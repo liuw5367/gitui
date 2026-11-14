@@ -1,0 +1,411 @@
+"""历史改写仅在自动清理的临时仓库里运行，任何远程访问均禁用。"""
+from pathlib import Path
+import os
+import subprocess
+import sys
+import tempfile
+
+os.chdir(Path(__file__).resolve().parents[2])
+env = dict(os.environ, GIT_ALLOW_PROTOCOL="", GIT_CONFIG_GLOBAL="/dev/null",
+           GIT_CONFIG_NOSYSTEM="1", GIT_AUTHOR_NAME="Test", GIT_COMMITTER_NAME="Test",
+           GIT_AUTHOR_EMAIL="a@example.invalid", GIT_COMMITTER_EMAIL="a@example.invalid")
+
+
+def git(*args):
+    return subprocess.check_output(["/usr/bin/git", *args], cwd=repo, env=env, text=True).strip()
+
+
+def add(name, subject):
+    (repo/name).write_text(name+" content "+subject.lower()+"\n")
+    git("add",name)
+    git("commit","-qm",subject)
+
+
+def drive(actions, ready="Working tree clean", latest="Seed"):
+    start = f"""
+await app.setViewport(1100,720)
+await app.type("Repository path","{repo}")
+await app.press("Open")
+await app.waitUntil(() => app.texts().includes("{latest}") && app.texts().includes("{ready}"))
+await app.wait(300)
+"""
+    subprocess.run(["/opt/homebrew/bin/nsh","test","--target","macos","App.tsx"],
+                   text=True,input=start+actions,env=env,check=True)
+
+
+def cherry():
+    git("switch","-qc","source")
+    add("one","First patch")
+    add("two","Second patch")
+    git("switch","-q","main")
+    add("mine","Local only")
+    drive("""
+await app.press("Second patch")
+await app.waitUntil(()=>app.texts().includes("Changed files"))
+await app.rightClick("First patch")
+await app.chooseMenuItem("Add to selection")
+await app.waitUntil(()=>app.texts().includes("2 commits"))
+await app.rightClick("First patch")
+await app.chooseMenuItem("Cherry-pick")
+await app.wait(250)
+await app.press("Cherry-pick")
+await app.waitUntil(() => app.texts().includes("Cherry-pick succeeded"))
+""")
+    assert git("log","-3","--format=%s").splitlines()==["Second patch","First patch","Local only"]
+    assert (repo/"one").exists() and (repo/"two").exists()
+
+
+def conflict():
+    git("switch","-qc","other")
+    add("base","Conflicting patch")
+    git("switch","-q","main")
+    add("base","Local update")
+    original=git("rev-parse","HEAD")
+    for action in ["Abort","Skip"]:
+        drive(f"""
+await app.rightClick("Conflicting patch")
+await app.chooseMenuItem("Cherry-pick")
+await app.wait(250)
+await app.press("Cherry-pick")
+await app.waitUntil(() => app.texts().includes("Cherry-pick in progress") && app.texts().includes("1 conflict"))
+await app.press("{action}")
+await app.press("Confirm {action}")
+await app.waitUntil(() => app.texts().includes("{action} succeeded"))
+""")
+        assert git("rev-parse","HEAD")==original
+        assert not git("status","--porcelain")
+
+
+def reword():
+    add("first","Early change")
+    add("second","Later change")
+    for i in range(205):
+        git("commit","-q","--allow-empty","-m",f"Later filler {i}")
+    old_tree=git("rev-parse","HEAD^{tree}")
+    drive("""
+await app.type("Search commits","Early change")
+await app.waitUntil(()=>app.count("Loaded commits 1–1")>0)
+await app.rightClick("id:history-list >> Early change")
+await app.chooseMenuItem("Edit commit message")
+await app.waitUntil(() => app.value("New commit message")==="Early change")
+await app.clear("New commit message")
+await app.type("New commit message","中文 $(echo literal) & update")
+await app.press("Edit message")
+await app.waitUntil(() => app.texts().includes("Edit message succeeded") && app.texts().includes("中文 $(echo literal) & update"))
+if (app.value("Search commits")) throw Error("Result was not revealed in the unfiltered history")
+""",latest="Later filler 204")
+    assert git("show","-s","--format=%B","HEAD~206")=="中文 $(echo literal) & update"
+    assert git("show","-s","--format=%B","HEAD~205")=="Later change"
+    assert git("rev-parse","HEAD^{tree}")==old_tree
+
+
+def squash():
+    add("first","Early change")
+    add("second","Middle change")
+    add("third","Last change")
+    tree=git("rev-parse","HEAD^{tree}")
+    drive("""
+await app.press("Last change")
+await app.waitUntil(()=>app.texts().includes("Changed files"))
+await app.rightClick("Early change")
+await app.chooseMenuItem("Add to selection")
+await app.waitUntil(()=>app.texts().includes("2 commits"))
+await app.rightClick("Early change")
+await app.chooseMenuItem("Squash commits")
+await app.waitUntil(() => app.texts().some(t=>t.includes("without gaps")))
+await app.press("Cancel")
+await app.press("Early change")
+await app.waitUntil(()=>app.texts().includes("Changed files"))
+await app.rightClick("Middle change")
+await app.chooseMenuItem("Add to selection")
+await app.waitUntil(()=>app.texts().includes("2 commits"))
+await app.rightClick("Middle change")
+await app.chooseMenuItem("Squash commits")
+await app.waitUntil(() => !!app.value("New commit message")?.includes("Middle change"))
+await app.clear("New commit message")
+await app.type("New commit message","Joined")
+await app.press("Squash")
+await app.waitUntil(() => app.texts().includes("Squash succeeded") && app.texts().includes("Joined"))
+""")
+    assert git("rev-parse","HEAD^{tree}")==tree
+    assert git("log","--format=%s").splitlines()==["Last change","Joined","Seed"]
+
+
+def interactive():
+    Path("files.local/shots").mkdir(parents=True,exist_ok=True)
+    for title in ["Alpha","Beta","Gamma","Delta"]:
+        add(title.lower(),title)
+    drive("""
+await app.rightClick("Alpha")
+await app.chooseMenuItem("Interactive rebase")
+await app.waitUntil(() => app.texts().includes("Replay order · oldest first"))
+await app.press("Earlier Beta")
+await app.wait(200)
+await app.screenshot("files.local/shots/interactive-rebase.png")
+await app.press("Action Gamma")
+await app.chooseMenuItem("fixup")
+await app.wait(300)
+await app.press("Action Delta")
+await app.chooseMenuItem("drop")
+await app.wait(300)
+await app.press("Interactive rebase")
+await app.waitUntil(() => app.texts().includes("Interactive rebase succeeded"))
+""")
+    assert git("log","--format=%s").splitlines()==["Alpha","Beta","Seed"]
+    assert (repo/"gamma").exists() and not (repo/"delta").exists()
+
+
+def undo():
+    add("first","Original")
+    original=git("rev-parse","HEAD")
+    drive("""
+await app.rightClick("Seed")
+await app.chooseMenuItem("Edit commit message")
+await app.waitUntil(() => app.value("New commit message")==="Seed")
+await app.clear("New commit message")
+await app.type("New commit message","Rewritten root")
+await app.press("Edit message")
+await app.waitUntil(() => app.texts().includes("Rewritten root"))
+await app.rightClick("Original")
+await app.chooseMenuItem("Undo last rewrite")
+await app.wait(250)
+await app.press("Restore history")
+await app.waitUntil(() => app.texts().includes("Restore history succeeded"))
+""")
+    assert git("rev-parse","HEAD")==original
+
+
+def merge_pick():
+    git("switch","-qc","topic")
+    add("topic","Feature addition")
+    git("switch","-q","main")
+    add("baseline","Baseline")
+    git("merge","--no-ff","-qm","Join topic","topic")
+    git("switch","-qc","destination","HEAD~2")
+    drive("""
+await app.rightClick("Join topic")
+await app.chooseMenuItem("Cherry-pick")
+await app.wait(250)
+await app.press("Choose mainline")
+await app.chooseMenuItem("Parent 1 · PARENT")
+await app.wait(250)
+await app.press("Cherry-pick")
+await app.waitUntil(() => app.texts().includes("Cherry-pick succeeded"))
+""".replace("PARENT",git("rev-parse","main^1")[:8]))
+    assert (repo/"topic").exists() and not (repo/"baseline").exists()
+
+
+def blocked():
+    add("tracked","Dirty check")
+    (repo/"tracked").write_text("only staged")
+    git("add","tracked")
+    (repo/"tracked").write_text("unsaved")
+    original=git("rev-parse","HEAD")
+    drive("""
+await app.rightClick("Seed")
+await app.chooseMenuItem("Edit commit message")
+await app.waitUntil(()=>app.texts().includes("Auto stash"))
+await app.press("Auto stash")
+await app.waitUntil(() => app.texts().some(t=>t.includes("stash tracked changes")))
+""","Default Changelist")
+    assert git("rev-parse","HEAD")==original
+    assert (repo/"tracked").read_text()=="unsaved"
+    drive("""
+await app.rightClick("Seed")
+await app.chooseMenuItem("Edit commit message")
+await app.waitUntil(()=>app.texts().includes("Auto stash"))
+await app.clear("New commit message")
+await app.type("New commit message","New seed")
+await app.press("Edit message")
+await app.waitUntil(()=>app.texts().includes("Edit message succeeded"))
+""","Default Changelist")
+    assert git("log","-1","--format=%s","HEAD^")=="New seed"
+    assert not git("stash","list")
+    assert (repo/"tracked").read_text()=="unsaved"
+    assert git("show",":tracked")=="only staged"
+    git("restore","--staged","--worktree","tracked")
+
+
+def direct_line():
+    Path("files.local/shots").mkdir(parents=True,exist_ok=True)
+    file=repo/"selected.txt"
+    file.write_text("base\n")
+    git("add",file.name)
+    git("commit","-qm","Line selection")
+    file.write_text("first\nbase\nsecond\n")
+    drive("""
+await app.press("selected.txt")
+await app.wait(600)
+await app.press("Select change 1")
+await app.press("Select additions")
+await app.wait(250)
+await app.screenshot("files.local/shots/diff-line.png")
+await app.press("Copy text")
+await app.waitUntil(()=>app.clipboard()==="first")
+await app.press("Dismiss")
+await app.press("Stage")
+await app.waitUntil(()=>app.texts().includes("Stage lines succeeded"))
+""","Default Changelist")
+    assert git("show",":selected.txt")=="first\nbase"
+    assert file.read_text()=="first\nbase\nsecond\n"
+    git("restore","--staged","--worktree",file.name)
+
+
+def direct():
+    Path("files.local/shots").mkdir(parents=True,exist_ok=True)
+    file=repo/"part.txt"
+    before="".join(str(i)+"\n" for i in range(20))
+    file.write_text(before)
+    git("add",file.name)
+    git("commit","-qm","Twenty lines")
+    after="inserted\n"+before.replace("18\n","updated\n")
+    file.write_text(after)
+    def show(actions):
+        drive("""
+await app.press("part.txt")
+await app.wait(600)
+"""+actions,"Default Changelist")
+    show("""
+await app.press("Select change 2")
+await app.press("Copy patch")
+await app.waitUntil(()=>app.clipboard().includes("+updated"))
+if (app.clipboard().includes("+inserted")) throw Error("unrelated change")
+await app.press("Dismiss")
+await app.screenshot("files.local/shots/diff-direct.png")
+await app.press("Stage")
+await app.waitUntil(()=>app.texts().includes("Stage lines succeeded"))
+""")
+    assert git("show",":part.txt")==before.replace("18\n","updated\n").strip()
+    assert file.read_text()==after
+    git("add",file.name)
+    show("""
+await app.press("Select change 2")
+await app.press("Unstage")
+await app.waitUntil(()=>app.texts().includes("Unstage lines succeeded"))
+""")
+    assert git("show",":part.txt")=="inserted\n"+before.strip()
+    git("reset","-q","--",file.name)
+    show("""
+await app.press("Select change 2")
+await app.press("Discard…")
+await app.press("Clear selection")
+await app.press("Select change 2")
+await app.press("Discard…")
+await app.press("Confirm discard")
+await app.waitUntil(()=>app.texts().includes("Discard lines succeeded"))
+""")
+    assert file.read_text()=="inserted\n"+before
+    git("restore",file.name)
+
+
+def partial_lines():
+    file=repo/"part.txt"
+    before="".join(str(i)+"\n" for i in range(20))
+    file.write_text(before)
+    git("add",file.name)
+    git("commit","-qm","Twenty lines")
+    after="inserted\n"+before.replace("18\n","updated\n")
+    file.write_text(after)
+    def select(action,selector,finish=""):
+        drive(f"""
+await app.press("part.txt")
+await app.wait(500)
+await app.press("Diff options")
+await app.chooseMenuItem("Select changes…")
+await app.waitUntil(() => app.texts().includes("0 lines selected"))
+await app.press("{selector}")
+await app.press("{action}")
+{finish}
+await app.waitUntil(() => app.texts().includes("{action} succeeded"))
+""","Default Changelist")
+    select("Stage lines","Line 6")
+    assert git("show",":part.txt")=="inserted\n"+before.strip()
+    assert file.read_text()==after
+    git("add","part.txt")
+    select("Unstage lines","Block 2")
+    assert git("show",":part.txt")=="inserted\n"+before.strip()
+    assert file.read_text()==after
+    git("reset","-q","--","part.txt")
+    select("Discard lines","Block 2",'await app.press("Confirm discard")')
+    assert file.read_text()=="inserted\n"+before
+    assert git("show",":part.txt")==before.strip()
+    file.write_text(after)
+    select("Stage lines","Line 6")
+    drive("""
+await app.press("Include index:part.txt")
+await app.type("Draft","Partial commit")
+await app.press("Commit checked")
+await app.waitUntil(() => app.texts().includes("Commit succeeded"))
+""","Default Changelist")
+    assert git("show","HEAD:part.txt")=="inserted\n"+before.strip()
+    assert file.read_text()==after
+    file.write_text("")
+    select("Stage lines","Block 1")
+    assert git("show",":part.txt")==""
+    select("Unstage lines","Block 1")
+    assert git("show",":part.txt")=="inserted\n"+before.strip()
+    git("restore","part.txt")
+
+
+def edges():
+    file=repo/"示例 🐈.txt"
+    middle=b"same\r\n"*15
+    before=b"old\r\n"+middle+b"end"
+    after=b"new\r\n"+middle+b"changed\r\n"
+    file.write_bytes(before)
+    git("add",file.name)
+    git("commit","-qm","Mixed endings")
+    file.write_bytes(after)
+    drive("""
+await app.press("示例 🐈.txt")
+await app.waitUntil(()=>app.texts().some(t=>t.endsWith(" / 2")))
+await app.press("Select change 1")
+await app.press("Stage")
+await app.waitUntil(()=>app.texts().includes("Stage lines succeeded"))
+""","Default Changelist")
+    assert subprocess.check_output(["/usr/bin/git","show",":"+file.name],cwd=repo,env=env)==b"new\r\n"+middle+b"end"
+    assert file.read_bytes()==after
+    git("restore","--staged","--worktree","--",file.name)
+
+def revert_reset():
+    add("extra","Add extra")
+    tip=git("rev-parse","HEAD")
+    drive('''
+await app.rightClick("Add extra")
+await app.chooseMenuItem("Revert Commit")
+await app.waitFor("Revert")
+await app.press("Revert")
+await app.waitUntil(()=>app.texts().includes("Revert succeeded"))
+''')
+    assert git("rev-parse","HEAD^")==tip
+    assert not (repo/"extra").exists()
+    for mode, label in [("soft","Soft: Keep staged and working changes"),
+                        ("mixed","Mixed: Unstage changes, keep working files"),
+                        ("hard","Hard: Discard staged and working changes")]:
+        add("extra","Restore extra")
+        extra=repo/"extra"
+        confirm='await app.press("Confirm hard reset")' if mode=="hard" else ""
+        drive(f'''
+await app.rightClick("Seed")
+await app.chooseMenuItem("Reset to This Commit > {label}")
+await app.waitFor("Reset {mode}")
+{confirm}
+await app.press("Reset {mode}")
+await app.waitUntil(()=>app.texts().includes("Reset {mode} succeeded"))
+''')
+        assert git("log","-1","--format=%s")=="Seed"
+        assert extra.exists()==(mode!="hard")
+        assert bool(git("diff","--cached","--name-only"))==(mode=="soft")
+        if extra.exists():
+            if mode=="soft": git("reset","-q","--","extra")
+            extra.unlink()
+
+for case in [revert_reset,edges,cherry,conflict,reword,squash,interactive,undo,merge_pick,blocked,partial_lines,direct,direct_line]:
+    if len(sys.argv)>1 and case.__name__ not in sys.argv[1:]:
+        continue
+    with tempfile.TemporaryDirectory(dir="/private/tmp",prefix="gitui-history-") as folder:
+        repo=Path(folder)
+        git("init","-qb","main")
+        add("base","Seed")
+        case()
+        assert not git("status","--porcelain")

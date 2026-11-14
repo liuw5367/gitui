@@ -1,0 +1,314 @@
+import { DiffToolbar } from "./DiffToolbar";
+import { navigation } from "../ui/diff/navigation";
+import { shortcut } from "../settings/shortcuts";
+import { saveCodeStyle } from "../settings/code";
+import { defaults, type Preferences } from "../ui/diff/preferences";
+import { Blame } from "./Blame";
+import { planRestore, restoreVersion } from "../git/restoreVersion";
+import { commitById, history } from "../git/history";
+import { treeEntries } from "../git/snapshot";
+import { cleanup, effect, untracked, signal, View } from "nsh";
+import { DiffView, Input } from "nsh/base";
+import { colors } from "../design/theme";
+import { shortSha } from "../git/parse";
+import { readPreview } from "../git/previewLimit";
+import { t } from "../settings/i18n";
+import { Button, Label, fieldStyle } from "../ui/Controls";
+import { diffStyles } from "../ui/diff/display";
+import type { Workbench } from "./workbench";
+
+export const versionActions = [
+  "Compare with Local",
+  "Compare with Commit…",
+  "Compare previous version",
+  "Blame",
+  "Restore file…",
+];
+type Request = NonNullable<ReturnType<Workbench["version"]>>;
+export function VersionView(p: { w: Workbench; request: Request }) {
+  const w = p.w;
+  const { file, revision, mode } = p.request;
+  const options = w.diffOptions;
+  const patch = signal("");
+  const expanded = signal(false);
+  const nav = navigation((message) => w.errors.update((e) => ({ ...e, Version: message })));
+  function save(change: Partial<Preferences>) {
+    if (change === defaults || change.context !== undefined) expanded.set(false);
+    void saveCodeStyle({ ...options(), ...change }).catch((e) =>
+      w.errors.update((old) => ({ ...old, Version: String(e) })),
+    );
+  }
+  const caption = signal(shortSha(revision.sha) + " → " + t("Working Tree"));
+  const close = () => w.version.set(null);
+  function resetResult() {
+    w.cancel("Version");
+    w.errors.update((errors) => ({ ...errors, Version: "" }));
+    patch.set("");
+    caption.set("");
+    compared = undefined;
+  }
+  cleanup(() => {
+    w.cancel("Version");
+    w.errors.update((errors) => ({ ...errors, Version: "" }));
+  });
+  const flags = () => [
+    "--no-ext-diff",
+    "--no-textconv",
+    "--no-color",
+    "--no-renames",
+    "-U" + (expanded() ? 2097152 : options().context),
+    ...(options().ignore ? ["-w"] : []),
+  ];
+  function compare(args: string[]) {
+    const diffFlags = flags();
+    patch.set("");
+    void w.read(
+      "Version",
+      (git) => readPreview(git, ["diff", ...diffFlags, ...args]),
+      (result) => {
+        patch.set(result.text ?? "");
+        if (result.message) w.errors.update((e) => ({ ...e, Version: t(result.message!) }));
+      },
+    );
+  }
+  const target = signal("");
+  let compared: { id: string; path: string } | undefined;
+  const path = signal(file.path);
+  const choose = mode === "Compare with Commit…";
+  function compareCommit(revisionId = target().trim(), other = path()) {
+    const id = revisionId,
+      diffFlags = flags();
+    compared = { id, path: other };
+    patch.set("");
+    caption.set("");
+    void w.read(
+      "Version",
+      async (git) => {
+        // 限制为短或完整的十六进制提交号，避免将输入解析为 Git 参数。
+        if (!/^[a-f0-9]{4,64}$/i.test(id)) throw Error(t("Enter a commit SHA"));
+        const to = await commitById(git, id);
+        if (!to || !to.sha.startsWith(id.toLowerCase())) throw Error(t("Unknown commit"));
+        async function blob(commit: typeof revision, name: string) {
+          if (!name) throw Error(t("File not found"));
+          const entries = treeEntries(
+            await git.run(["ls-tree", "-z", commit.sha, "--", name]),
+            commit,
+          );
+          const item = entries.find((f) => f.path === name && !f.submodule && f.mode !== "040000");
+          if (!item?.object) throw Error(t("File not found") + " · " + name);
+          return item.object;
+        }
+        const from = await blob(revision, file.path),
+          dest = await blob(to, other);
+        return { to, result: await readPreview(git, ["diff", ...diffFlags, from, dest, "--"]) };
+      },
+      ({ to, result }) => {
+        caption.set(shortSha(revision.sha) + " → " + shortSha(to.sha) + " · " + other);
+        patch.set(result.text ?? "");
+        if (result.message) w.errors.update((e) => ({ ...e, Version: t(result.message!) }));
+      },
+    );
+  }
+  const restore = signal<Awaited<ReturnType<typeof planRestore>> | null>(null);
+  const confirm = signal(false);
+  function apply() {
+    const plan = restore();
+    if (!plan || !plan.patch || !confirm() || w.version() !== p.request) return;
+    void w.write(
+      "Restore file",
+      async (git) => {
+        if (w.fileDrafts.has(file.path)) throw Error(t("Unsaved file draft"));
+        await restoreVersion(git, plan);
+        if (w.version() === p.request) close();
+      },
+      true,
+    );
+  }
+  if (mode === "Blame") return <Blame w={w} sha={revision.sha} path={file.path} close={close} />;
+  if (mode === "Compare previous version") {
+    const rows = w.history();
+    const i = rows.findIndex((c) => c.sha === revision.sha);
+    const previous = rows[i + 1];
+    if (
+      w.fileScope() &&
+      i >= 0 &&
+      rows[i].historicalPath === file.path &&
+      previous?.historicalPath
+    ) {
+      target.set(previous.sha);
+      path.set(previous.historicalPath);
+      compareCommit();
+    } else {
+      caption.set(t("File history"));
+      void w.read(
+        "Version",
+        (git) =>
+          history(git, { file: { path: file.path, revision: revision.sha }, text: "" }, 0, 2),
+        (page) => {
+          const older = page.rows[1];
+          if (!older?.historicalPath) {
+            w.errors.update((e) => ({ ...e, Version: t("No earlier version") }));
+            return;
+          }
+          target.set(older.sha);
+          path.set(older.historicalPath);
+          compareCommit();
+        },
+      );
+    }
+  } else if (mode === "Restore file…") {
+    caption.set(t("Working Tree") + " → " + shortSha(revision.sha));
+    void w.read(
+      "Version",
+      (git) => planRestore(git, revision, file.path),
+      (plan) => {
+        restore.set(plan);
+        patch.set(plan.patch);
+      },
+    );
+  } else if (choose) resetResult();
+  else compare([revision.sha, "--", file.path]);
+  let previous = JSON.stringify(flags());
+  effect(() => {
+    const current = JSON.stringify(flags());
+    if (current === previous) return;
+    previous = current;
+    untracked(() => {
+      if (mode === "Compare with Local") compare([revision.sha, "--", file.path]);
+      else if (compared && !restore()) compareCommit(compared.id, compared.path);
+    });
+  });
+  shortcut(
+    "next",
+    () => {
+      if (w.version() === p.request) void nav.jump(true);
+    },
+    { when: "notEditing" },
+  );
+  shortcut(
+    "previous",
+    () => {
+      if (w.version() === p.request) void nav.jump(false);
+    },
+    { when: "notEditing" },
+  );
+  return (
+    <View class="absolute inset-0" style={{ backgroundColor: colors().canvas }}>
+      <View
+        class="flex-row items-center px-3 gap-2 h-10"
+        style={{ backgroundColor: colors().toolbar }}
+      >
+        <Label text={t(mode)} bold />
+        <Label text={file.path} grow />
+        <If when={patch()}>
+          <DiffToolbar
+            options={options()}
+            save={save}
+            nav={nav}
+            expanded={expanded()}
+            fixedPatch={mode === "Restore file…"}
+            expand={mode === "Restore file…" ? undefined : () => expanded.set(true)}
+            collapse={() => expanded.set(false)}
+          />
+        </If>
+        <Button label="Close versions" compact icon="X" action={close} />
+      </View>
+      <If when={restore()?.patch}>
+        <View class="flex-row items-center px-3 gap-2">
+          <Label
+            text={t(
+              w.fileDrafts.has(file.path)
+                ? "Unsaved file draft"
+                : "Overwrite local edits. Index unchanged.",
+            )}
+            grow
+            tone="negative"
+            size="meta"
+          />
+          <Button
+            label={confirm() ? "Confirm overwrite" : "Restore file"}
+            disabled={
+              !!w.writing() ||
+              !!w.pending() ||
+              w.busy().includes("Changes") ||
+              w.fileDrafts.has(file.path)
+            }
+            action={() => (confirm() ? apply() : confirm.set(true))}
+          />
+        </View>
+      </If>
+      <If when={choose}>
+        <View class="flex-row items-center gap-2 px-3 py-1">
+          <Input
+            accessibilityLabel="Commit SHA"
+            placeholder="SHA"
+            style={{ ...fieldStyle(), width: 126 }}
+            value={target()}
+            onChange={(e) => {
+              resetResult();
+              target.set(e.value);
+            }}
+            onSubmit={() => compareCommit()}
+          />
+          <Input
+            accessibilityLabel="Revision path"
+            class="flex-1"
+            style={fieldStyle()}
+            value={path()}
+            onChange={(e) => {
+              resetResult();
+              path.set(e.value);
+            }}
+            onSubmit={() => compareCommit()}
+          />
+          <Button label="Compare" action={() => compareCommit()} />
+        </View>
+      </If>
+      <View class="px-3 py-2">
+        <Label text={caption()} tone="accent" mono size="meta" />
+      </View>
+      <If
+        when={patch()}
+        else={
+          <View class="flex-1 items-center justify-center">
+            <Label
+              text={
+                w.errors().Version ||
+                t(
+                  w.busy().includes("Version")
+                    ? "Loading…"
+                    : choose && !caption()
+                      ? "Enter a commit SHA"
+                      : "No differences",
+                )
+              }
+              tone={w.errors().Version ? "negative" : "muted"}
+            />
+          </View>
+        }
+      >
+        <Each of={[patch()]}>
+          {(data) => (
+            <DiffView
+              accessibilityLabel="Version diff"
+              class="flex-1"
+              patch={data()}
+              ref={(node) => nav.attach(node, caption())}
+              onScroll={(e) => nav.scroll(e.offset.y, e.size.height, e.contentSize.height)}
+              styles={diffStyles()}
+              language={file.path}
+              inline={options().inline}
+              lineNumbers={options().numbers}
+              highlighting={options().syntax}
+              softWrap={options().wrap}
+              fontFamily={options().family}
+              fontSize={options().size}
+              lineHeight={options().size + options().spacing}
+              layout={options().mode === "Split" ? "split" : "unified"}
+            />
+          )}
+        </Each>
+      </If>
+    </View>
+  );
+}

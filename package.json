@@ -1,0 +1,20 @@
+{
+  "name": "gitui",
+  "private": true,
+  "scripts": {
+    "hooks:install": "simple-git-hooks",
+    "format:staged": "lint-staged"
+  },
+  "devDependencies": {
+    "lint-staged": "17.7.0",
+    "oxfmt": "0.83.0",
+    "simple-git-hooks": "2.14.0"
+  },
+  "simple-git-hooks": {
+    "pre-commit": "pnpm run format:staged"
+  },
+  "lint-staged": {
+    "*.{ts,tsx,json,md,yaml,yml}": "oxfmt --write"
+  },
+  "packageManager": "pnpm@12.30.1"
+}

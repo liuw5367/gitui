@@ -1,0 +1,85 @@
+"""文件编辑仅在自动清理的临时仓库里运行，任何远程访问均禁用。"""
+from pathlib import Path
+import os
+import subprocess
+import tempfile
+
+os.chdir(Path(__file__).resolve().parents[2])
+env = dict(os.environ, GIT_ALLOW_PROTOCOL="", GIT_CONFIG_GLOBAL="/dev/null",
+           GIT_CONFIG_NOSYSTEM="1", GIT_AUTHOR_NAME="Test", GIT_COMMITTER_NAME="Test",
+           GIT_AUTHOR_EMAIL="a@example.invalid", GIT_COMMITTER_EMAIL="a@example.invalid")
+
+
+def git(*args):
+    return subprocess.check_output(["/usr/bin/git", *args], cwd=repo, env=env, text=True).strip()
+
+
+def add(name, subject):
+    (repo/name).write_text(name+" content "+subject.lower()+"\n")
+    git("add",name)
+    git("commit","-qm",subject)
+
+
+def drive(actions, ready="Working tree clean"):
+    start = f"""
+await app.setViewport(1100,720)
+await app.type("Repository path","{repo}")
+await app.press("Open")
+await app.waitUntil(() => app.texts().includes("Seed") && app.texts().includes("{ready}"))
+await app.wait(300)
+"""
+    subprocess.run(["/opt/homebrew/bin/nsh","test","--target","macos","App.tsx"],
+                   text=True,input=start+actions,env=env,check=True)
+
+
+with tempfile.TemporaryDirectory(dir="/private/tmp",prefix="gitui-edit-") as folder:
+    repo=Path(folder)
+    git("init","-qb","main")
+    add("例 file.txt","Seed")
+    path=repo/"例 file.txt"
+    path.write_text("staged")
+    git("add",path.name)
+    path.write_text("working")
+    (repo/"nested").mkdir()
+    (repo/"nested"/"hidden.txt").write_text("nested content")
+    (repo/"empty").touch()
+    (repo/"link").symlink_to(path)
+    drive("""
+await app.press("Open file editor")
+await app.waitUntil(()=>app.texts().includes("empty") && app.count("nested >> nth=1")>0)
+await app.waitFor("id:file-editor-divider")
+if (app.count("hidden.txt")) throw Error("Editor expanded nested folder by default")
+await app.press("nested >> nth=1")
+await app.waitFor("hidden.txt")
+await app.press("例 file.txt >> nth=2")
+await app.wait(450)
+await app.press("Editor options")
+await app.chooseMenuItem("Line numbers")
+await app.wait(250)
+await app.press("Editor options")
+await app.chooseMenuItem("Line numbers")
+await app.wait(250)
+await app.clear("File contents")
+await app.type("File contents","new text")
+await app.waitUntil(()=>app.texts().some(t=>t.startsWith("Draft ·")))
+await app.press("empty >> nth=1")
+await app.wait(400)
+await app.press("例 file.txt >> nth=2")
+await app.waitUntil(()=>app.texts().some(t=>t.startsWith("Draft ·")))
+await app.press("Save")
+await app.waitUntil(()=>app.texts().includes("Saved to working tree"))
+await app.press("Close editor")
+""","Default Changelist")
+    assert path.read_text()=="new text" and git("show",":"+path.name)=="staged"
+    drive("""
+await app.press("Open file editor")
+await app.wait(400)
+await app.press("empty >> nth=1")
+await app.wait(400)
+await app.type("File contents","hello")
+await app.press("Save")
+await app.waitUntil(()=>app.texts().includes("Saved to working tree"))
+await app.press("link >> nth=1")
+await app.waitUntil(()=>app.texts().some(t=>t.includes("regular file")))
+""","Default Changelist")
+    assert (repo/"empty").read_text()=="hello" and path.read_text()=="new text"

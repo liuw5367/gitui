@@ -1,0 +1,481 @@
+"""分支与同步原生集成测试，全部仓库、远程和用户配置均限定在临时目录。"""
+from pathlib import Path
+import sys
+import os
+import subprocess
+import tempfile
+
+os.chdir(Path(__file__).resolve().parents[2])
+with tempfile.TemporaryDirectory(dir="/private/tmp",prefix="gitui-sync-") as folder:
+    root = Path(folder)
+    repo, remote, peer = (root/name for name in ["work","remote.git","peer"])
+    env = dict(os.environ,GIT_ALLOW_PROTOCOL="file",GIT_CONFIG_GLOBAL="/dev/null",GIT_CONFIG_NOSYSTEM="1",
+               GIT_AUTHOR_NAME="Fixture",GIT_COMMITTER_NAME="Fixture",
+               GIT_AUTHOR_EMAIL="user@example.invalid",GIT_COMMITTER_EMAIL="user@example.invalid")
+
+    def git(*args, cwd=None):
+        return subprocess.check_output(["/usr/bin/git",*args],cwd=cwd or repo,env=env,text=True).strip()
+
+    def drive(actions,ready="Working tree clean"):
+        start = f"""
+await app.setViewport(1100,720)
+await app.type("Repository path","{repo}")
+await app.press("Open")
+await app.waitUntil(() => app.texts().includes("Seed") && app.texts().includes("{ready}"))
+await app.wait(300)
+"""
+        subprocess.run(["/opt/homebrew/bin/nsh","test","--target","macos","App.tsx"],
+                       text=True,input=start+actions,env=env,check=True)
+
+    git("init","-q","-b","main",str(repo),cwd=root)
+    git("init","-q","--bare","-b","main",str(remote),cwd=root)
+    (repo/"readme").write_text("base\n")
+    git("add","readme")
+    git("commit","-qm","Seed")
+    drive("""
+await app.rightClick("Seed")
+await app.chooseMenuItem("New tag")
+await app.wait(300)
+await app.type("Tag name","test/seed")
+await app.press("Tag")
+await app.waitUntil(()=>app.texts().includes("Tag succeeded"))
+await app.waitUntil(()=>app.count("Current HEAD")===1 && app.count("refs/tags/test/seed")>0 && app.count("refs/heads/main")>0)
+await app.setViewport(760,480)
+await app.waitUntil(()=>app.texts().includes("HEAD") && app.texts().includes("test/seed") && app.texts().includes("Seed"))
+""")
+    assert git("rev-parse","refs/tags/test/seed")==git("rev-parse","HEAD")
+    git("remote","add","origin",str(remote))
+    git("push","-qu","origin","main")
+    git("push","-q","origin","main:topic")
+    drive("""
+await app.rightClick("Seed")
+await app.chooseMenuItem("New tag")
+await app.wait(300)
+await app.type("Tag name","test/annotated")
+await app.type("Tag message","Release notes")
+await app.press("Create & Push")
+await app.waitUntil(()=>app.texts().includes("Create & Push succeeded"))
+""")
+    assert git("cat-file","-t","refs/tags/test/annotated",cwd=remote)=="tag"
+    assert "Release notes" in git("cat-file","-p","refs/tags/test/annotated",cwd=remote)
+    assert git("rev-parse","refs/tags/test/annotated^{}",cwd=remote)==git("rev-parse","HEAD")
+    assert not git("tag","--list","test/seed",cwd=remote)
+    assert git("rev-parse","--abbrev-ref","@{u}")=="origin/main"
+    git("branch","local")
+    def suite(name):
+        return len(sys.argv)==1 or name in sys.argv[1:]
+
+    def sync_action(label, action, confirm=True):
+        menu = "Fetch" if action.startswith("Fetch") else "Pull" if action.startswith("Pull") else "Push"
+        button = f'await app.press("{action}")' if confirm else ""
+        return f"""
+await app.rightClick("{menu} actions")
+await app.chooseMenuItem("{label}")
+await app.wait(250)
+{button}
+await app.waitUntil(() => app.texts().includes("{action} succeeded"))
+await app.wait(350)
+"""
+
+    if suite("fetch"):
+        git("branch","incoming",cwd=remote)
+        git("branch","-d","topic",cwd=remote)
+        drive('''
+await app.press("Fetch actions")
+await app.waitUntil(()=>app.texts().includes("Fetch succeeded"))
+'''+sync_action("Fetch all","Fetch all",False))
+        assert git("branch","-r","--list","origin/topic")
+        assert git("branch","-r","--list","origin/incoming")
+        drive(sync_action("Fetch & prune origin…","Fetch & prune"))
+        assert not git("branch","-r","--list","origin/topic")
+        git("push","-q","origin","main:topic")
+
+    if suite("ref-menus"):
+        git("branch","topic")
+        git("tag","-am","Menu fixture","main")
+        drive("""
+await app.rightClick("Seed")
+await app.waitUntil(()=>!!app.menu()?.length)
+const labels=app.menu().map(item=>item.label)
+for (const expected of ["local > Push branch", "main · Local > Push branch", "origin/main > Delete remote branch", "origin/topic > Delete remote branch", "main · Tags > Push tag", "test/seed > Delete tag", "New tag"]) {
+  if (!labels.includes(expected)) throw Error("Missing menu item: "+expected+" in "+labels.join(", "))
+}
+if (labels.indexOf("local > Push branch") >= labels.indexOf("origin/topic > Delete remote branch") ||
+    labels.indexOf("origin/topic > Delete remote branch") >= labels.indexOf("test/seed > Delete tag") ||
+    labels.indexOf("test/seed > Delete tag") >= labels.indexOf("New tag")) throw Error("Bad menu group order")
+await app.chooseMenuItem("local > Push branch")
+await app.waitFor("Push")
+await app.press("Push")
+await app.waitUntil(()=>app.texts().includes("Push ref succeeded"))
+await app.rightClick("Seed")
+await app.chooseMenuItem("main · Tags > Push tag")
+await app.waitFor("Push")
+await app.press("Push")
+await app.waitUntil(()=>app.count("Cancel push")===0 && app.texts().includes("Push ref succeeded"))
+await app.press("Branches")
+await app.rightClick("Locate refs/tags/main")
+await app.waitUntil(()=>!!app.menu()?.length)
+const tagActions=labels.filter(label=>label.startsWith("main · Tags > ")).map(label=>label.slice("main · Tags > ".length))
+if (JSON.stringify(app.menu().map(item=>item.label))!==JSON.stringify(tagActions)) throw Error("Sidebar and History menus differ")
+await app.chooseMenuItem("Delete tag")
+await app.waitFor("Delete tag")
+await app.press("Delete tag")
+await app.waitUntil(()=>app.texts().includes("Delete tag succeeded"))
+await app.rightClick("Seed")
+await app.chooseMenuItem("origin/topic > Delete remote branch")
+await app.waitFor("Delete remote branch")
+await app.press("Delete remote branch")
+await app.waitUntil(()=>app.texts().includes("Delete remote branch succeeded"))
+""")
+        assert git("branch","--show-current")=="main"
+        assert git("rev-parse","refs/heads/local",cwd=remote)==git("rev-parse","refs/heads/local")
+        assert not git("tag","--list","main")
+        assert git("cat-file","-t","refs/tags/main",cwd=remote)=="tag"
+        assert not git("branch","--list","topic",cwd=remote)
+        assert git("branch","--list","topic")
+        git("push","-q","origin","main:topic")
+        changed=git("commit-tree","-m","Remote advanced","-p","topic","topic^{tree}",cwd=remote)
+        git("update-ref","refs/heads/topic",changed,cwd=remote)
+        drive("""
+await app.rightClick("Seed")
+await app.chooseMenuItem("origin/topic > Delete remote branch")
+await app.waitFor("Delete remote branch")
+await app.press("Delete remote branch")
+await app.waitUntil(()=>app.texts().some(t=>t.includes("stale info")))
+""")
+        assert git("rev-parse","refs/heads/topic",cwd=remote)==changed
+        git("update-ref","refs/heads/topic",git("rev-parse","HEAD"),cwd=remote)
+        git("branch","-d","topic")
+
+    if suite("remotes"):
+        second=root/"second.git"
+        git("remote","add","backup",str(remote))
+        git("remote","set-url","--push","backup",str(remote))
+        git("branch","folder/collapsed-leaf")
+        drive(f"""
+await app.press("Branches")
+await app.waitFor("Remote actions backup")
+const sections=app.texts().filter(t=>t.startsWith("Local ·") || t.startsWith("Remotes ·") || t.startsWith("Tags ·"))
+if (sections.map(t=>t.split(" · ")[0]).join()!=="Local,Remotes,Tags") throw Error("Wrong section order")
+if (app.count("Locate refs/remotes/origin/topic") || app.count("Locate refs/heads/folder/collapsed-leaf")) throw Error("Unexpected expanded folder")
+await app.press("Local/folder")
+await app.waitFor("Locate refs/heads/folder/collapsed-leaf")
+await app.press("Remote origin")
+await app.waitFor("Locate refs/remotes/origin/topic")
+await app.rightClick("Locate refs/remotes/origin/topic")
+await app.waitUntil(()=>!!app.menu()?.some(item=>item.label==="Delete remote branch"))
+if (app.menu()?.some(item=>item.label==="Remove remote")) throw Error("Remote repository action on branch")
+await app.closeMenu()
+await app.wait(350)
+await app.press("Remote actions backup")
+await app.waitUntil(()=>!!app.menu()?.some(item=>item.label==="Edit remote URL"))
+await app.chooseMenuItem("Edit remote URL")
+await app.waitFor("Remote URL")
+await app.clear("Remote URL")
+await app.type("Remote URL","{second}")
+await app.press("Save")
+await app.waitUntil(()=>app.texts().includes("Edit remote succeeded"))
+await app.waitFor("Remote actions backup")
+if (app.texts().some(t=>t.includes("second.git"))) throw Error("URL visible in tree")
+""")
+        assert git("remote","get-url","backup")==str(second)
+        assert git("remote","get-url","--push","backup")==str(remote)
+        git("branch","-d","folder/collapsed-leaf")
+        assert git("remote","get-url","origin")==str(remote)
+        drive("""
+await app.press("Branches")
+await app.waitFor("Remote actions backup")
+await app.press("Remote actions backup")
+await app.chooseMenuItem("Remove remote")
+await app.waitFor("Remove remote")
+await app.press("Remove remote")
+await app.waitUntil(()=>app.texts().includes("Remove remote succeeded"))
+""")
+        assert git("remote")=="origin"
+
+    if suite("delete"):
+        git("switch","-qc","unmerged")
+        git("commit","--allow-empty","-qm","Unmerged work")
+        git("push","-qu","origin","HEAD:refs/heads/feature/remote-name")
+        git("switch","-q","main")
+        drive("""
+await app.rightClick("Unmerged work")
+await app.chooseMenuItem("unmerged > Delete branch")
+await app.waitUntil(()=>app.texts().includes("origin · refs/heads/feature/remote-name"))
+await app.press("Confirm deletion")
+await app.press("Delete remote")
+await app.press("Delete")
+await app.waitUntil(()=>app.texts().includes("Delete succeeded"))
+""")
+        assert not git("branch","--list","unmerged")
+        assert not git("branch","--list","feature/remote-name",cwd=remote)
+
+    if suite("branches"):
+        drive("""
+await app.press("Switch branch")
+await app.waitUntil(()=>app.texts().includes("origin/topic"))
+if (app.texts().includes("Local") || app.texts().includes("Remotes")) throw Error("Unexpected branch kind label")
+await app.press("Switch to local")
+await app.press("Switch")
+await app.waitUntil(() => app.texts().includes("Switch succeeded") && app.texts().includes("local"))
+await app.press("Switch branch")
+await app.type("Find branch","topic")
+await app.press("Switch to origin/topic")
+await app.press("Track")
+await app.waitUntil(() => app.texts().includes("Track succeeded"))
+""")
+        assert git("branch","--show-current")=="topic"
+        assert git("rev-parse","--abbrev-ref","@{u}")=="origin/topic"
+        def menu(branch, title, action, name=""):
+            enter = f'await app.type("Branch name","{name}")' if name else ""
+            checkout = 'await app.press("Switch to new branch")' if action=="Create" else ""
+            return f"""
+await app.press("Switch branch")
+await app.press("Actions {branch}")
+await app.chooseMenuItem("{title}")
+await app.wait(240)
+{enter}
+{checkout}
+{'await app.press("Confirm deletion")' if action=="Delete" else ""}
+await app.press("{action}")
+await app.waitUntil(() => app.texts().includes("{action} succeeded"))
+await app.wait(350)
+"""
+        drive(menu("topic","New branch","Create","feature/ui")+
+              menu("feature/ui","Rename branch","Rename","feature/new")+
+              menu("local","Delete branch","Delete"))
+        assert git("branch","--show-current")=="feature/new"
+        assert not git("branch","--list","local","feature/ui")
+        drive("""
+await app.rightClick("Seed")
+await app.chooseMenuItem("Checkout commit")
+await app.wait(250)
+await app.press("Detach")
+await app.waitUntil(() => app.texts().includes("Detached") && app.count("Current HEAD")===1)
+await app.rightClick("Seed")
+await app.chooseMenuItem("New branch")
+await app.wait(250)
+await app.type("Branch name","from-history")
+await app.keyboard.press("Enter")
+await app.waitUntil(() => app.texts().includes("Create succeeded"))
+""")
+        assert not git("branch","--show-current")
+        assert git("rev-parse","from-history")==git("rev-parse","HEAD")
+
+    def advance(path, title, cwd):
+        (cwd/path).write_text(title+"\n")
+        git("add",path,cwd=cwd)
+        git("commit","-qm",title,cwd=cwd)
+
+    if suite("pull"):
+        git("switch","-q","main")
+        git("clone","-q",str(remote),str(peer))
+        advance("upstream","First update",peer)
+        git("push","-q",cwd=peer)
+        def pull_with_stash(action):
+            (repo/"readme").write_text("index edit")
+            git("add","readme")
+            (repo/"readme").write_text("local edit")
+            direct='await app.press("Pull actions")\nawait app.waitUntil(()=>app.texts().includes("Pull succeeded"))'
+            drive(direct if action=="Pull" else sync_action(action+"…",action),"Default Changelist")
+            assert git("show",":readme")=="index edit"
+            assert (repo/"readme").read_text()=="local edit"
+            assert not git("stash","list")
+            git("restore","--staged","--worktree","readme")
+        pull_with_stash("Pull")
+        assert (repo/"upstream").read_text()=="First update\n"
+        advance("upstream","Second update",peer)
+        git("push","-q",cwd=peer)
+        advance("mine","Local work",repo)
+        pull_with_stash("Pull with rebase")
+        assert git("rev-parse","HEAD^")==git("rev-parse","origin/main")
+        assert git("log","-1","--format=%s")=="Local work"
+        git("switch","-q","main")
+
+    if suite("push"):
+        git("switch","-qc","publish-me")
+        drive("""
+await app.press("Push actions")
+await app.waitFor("Target branch")
+await app.press("Publish with upstream")
+await app.waitFor("Publish")
+await app.press("Publish")
+await app.waitUntil(()=>app.texts().includes("Publish succeeded"))
+""")
+        assert git("rev-parse","--abbrev-ref","@{u}")=="origin/publish-me"
+        advance("published","Published",repo)
+        drive('''
+await app.type("Search commits","Seed")
+await app.waitUntil(()=>!app.texts().includes("Published"))
+await app.press("Push actions")
+await app.waitUntil(()=>app.texts().includes("Push succeeded"))
+await app.waitUntil(()=>app.texts().includes("Published"))
+''')
+        assert git("rev-parse","HEAD")==git("rev-parse","publish-me",cwd=remote)
+        drive("""
+await app.rightClick("Push actions")
+await app.waitFor("Target branch")
+await app.press("Source branch")
+await app.chooseMenuItem("local")
+await app.waitUntil(()=>app.value("Target branch")==="local")
+await app.wait(300)
+await app.press("Choose target branch")
+await app.waitUntil(()=>!!app.menu()?.length)
+await app.chooseMenuItem("topic")
+await app.waitUntil(()=>app.value("Target branch")==="topic")
+await app.clear("Target branch")
+await app.type("Target branch","new/from-ui")
+await app.press("Push")
+await app.waitUntil(()=>app.texts().includes("Push to succeeded"))
+""")
+        assert git("rev-parse","local")==git("rev-parse","refs/heads/new/from-ui",cwd=remote)
+        assert git("branch","--show-current")=="publish-me"
+
+    if suite("lease"):
+        git("switch","-qc","lease-demo")
+        base = git("rev-parse","HEAD")
+        advance("original","Original",repo)
+        git("push","-qu","origin","lease-demo")
+        git("commit","--amend","-qm","Replacement")
+        def force(result):
+            drive(f"""
+await app.rightClick("Push actions")
+await app.waitFor("Force push with lease")
+await app.setViewport(650,440)
+await app.press("Force push with lease")
+await app.wait(250)
+await app.waitUntil(()=>app.texts().includes("Source branch") && app.texts().includes("Target branch"))
+await app.waitUntil(()=>app.texts().includes("Remote commits to replace · 1") && app.texts().includes("Local only · 1"))
+if (app.count("Confirm remote branch")) throw Error("Force push should not require retyping the target")
+await app.press("Force push")
+await app.waitUntil(() => app.texts().some(t => t.includes("{result}")))
+""")
+        force("Force push succeeded")
+        assert git("rev-parse","HEAD")==git("rev-parse","lease-demo",cwd=remote)
+        git("update-ref","refs/heads/lease-demo",base,cwd=remote)
+        git("commit","--amend","-qm","Stale replacement")
+        force("stale info")
+        assert git("rev-parse","lease-demo",cwd=remote)==base
+
+    def integrate(branch, action):
+        title = "Merge into current" if action=="Merge" else "Rebase current onto"
+        return f"""
+await app.press("Switch branch")
+await app.press("Actions {branch}")
+await app.chooseMenuItem("{title}")
+await app.wait(250)
+await app.press("{action}")
+"""
+    if suite("integrate"):
+        git("switch","-qc","source")
+        advance("source","First source",repo)
+        git("switch","-qc","destination","HEAD^")
+        advance("local","First local",repo)
+        (repo/"readme").write_text("index only\n")
+        git("add","readme")
+        (repo/"readme").write_text("keep edits\n")
+        drive(integrate("source","Merge")+"""
+await app.waitUntil(() => app.texts().includes("Merge succeeded"))
+""","Default Changelist")
+        assert (repo/"readme").read_text()=="keep edits\n"
+        assert git("show",":readme")=="index only"
+        assert git("rev-parse","HEAD^2")==git("rev-parse","source")
+        git("switch","-q","source")
+        (repo/"another").write_text("Second source\n")
+        git("add","another")
+        git("commit","-qm","Second source","--","another")
+        git("switch","-q","destination")
+        drive('''
+await app.type("Search commits","Seed")
+await app.waitUntil(()=>app.count("Loaded commits 1–1")>0)
+'''+integrate("source","Rebase")+"""
+await app.waitUntil(() => app.texts().includes("Rebase succeeded") && app.texts().includes("First local"))
+""","Default Changelist")
+        assert (repo/"readme").read_text()=="keep edits\n"
+        assert git("show",":readme")=="index only"
+        assert git("rev-parse","HEAD^")==git("rev-parse","source")
+        assert not git("stash","list")
+        git("restore","--staged","--worktree","readme")
+
+    if suite("conflict"):
+        git("switch","-qc","left")
+        advance("readme","Left edit",repo)
+        git("switch","-qc","right","HEAD^")
+        advance("readme","Right edit",repo)
+        before=git("rev-parse","HEAD")
+        for action in ["Merge","Rebase"]:
+            drive(integrate("left",action)+f"""
+await app.waitUntil(() => app.texts().includes("{action} in progress") && app.texts().includes("1 conflict"))
+const abort=app.layout("Abort"), resolved=app.layout("Resolved files"), review=app.layout("Review conflicts")
+if (!abort || !resolved || !review || !(abort.x < resolved.x && resolved.x < review.x)) throw Error("Review conflicts is not the rightmost action")
+await app.press("Abort")
+await app.waitFor("Confirm Abort")
+const divider=app.layout("id:recovery-confirm-divider"), toolbar=app.layout("Repository title bar"), confirm=app.layout("Confirm Abort")
+if (!divider || !toolbar || !confirm || divider.height !== 1 || divider.width < toolbar.width - 2 || !(review.y + review.height <= divider.y && divider.y < confirm.y))
+  throw Error("Expected a full-width divider between the conflict row and its confirmation")
+await app.press("Confirm Abort")
+await app.waitUntil(() => app.texts().includes("Abort succeeded"))
+""")
+            assert git("rev-parse","HEAD")==before
+            assert not git("status","--porcelain")
+            assert git("branch","--show-current")=="right"
+        drive(integrate("left","Merge")+"""
+await app.waitUntil(() => app.texts().includes("Merge in progress") && app.texts().includes("1 conflict"))
+""")
+        (repo/"readme").write_text("Resolved\n")
+        drive("""
+await app.waitUntil(() => app.texts().includes("Merge in progress") && app.texts().includes("1 conflict"))
+await app.press("Resolved files")
+await app.chooseMenuItem("readme")
+await app.wait(250)
+await app.press("Confirm Mark resolved")
+await app.waitUntil(() => app.texts().includes("Merge in progress") && app.texts().includes("Ready to continue"))
+await app.press("Continue")
+await app.press("Confirm Continue")
+await app.waitUntil(() => app.texts().includes("Continue succeeded"))
+""","Conflicts")
+        assert git("rev-parse","HEAD^2")==git("rev-parse","left")
+        assert git("show","HEAD:readme")=="Resolved"
+        git("switch","-qc","replay",before)
+        drive(integrate("left","Rebase")+"""
+await app.waitUntil(() => app.texts().includes("Rebase in progress") && app.texts().includes("1 conflict"))
+""")
+        (repo/"readme").write_text("Replayed\n")
+        drive("""
+await app.waitUntil(() => app.texts().includes("Rebase in progress") && app.texts().includes("1 conflict"))
+await app.press("Resolved files")
+await app.chooseMenuItem("readme")
+await app.wait(250)
+await app.press("Confirm Mark resolved")
+await app.waitUntil(() => app.texts().includes("Rebase in progress") && app.texts().includes("Ready to continue"))
+await app.press("Continue")
+await app.press("Confirm Continue")
+await app.waitUntil(() => app.texts().includes("Continue succeeded"))
+""","Conflicts")
+        assert git("rev-parse","HEAD^")==git("rev-parse","left")
+        assert git("show","HEAD:readme")=="Replayed"
+        # 继续变基后重新打开仓库，即使仍残留 REBASE_HEAD，也必须可以切换分支。
+        drive("""
+await app.press("Switch branch")
+await app.waitUntil(() => app.texts().includes("New branch"))
+""")
+
+    if suite("sidebar"):
+        Path("files.local/shots").mkdir(parents=True,exist_ok=True)
+        drive("""
+await app.press("Switch branch")
+await app.wait(300)
+await app.screenshot("files.local/shots/branch-picker.png")
+await app.press("New branch")
+await app.type("Branch name","quick-start")
+await app.press("Switch to new branch")
+await app.press("Create")
+await app.waitUntil(() => app.texts().includes("quick-start") && app.texts().includes("Create succeeded"))
+await app.press("Branches")
+await app.rightClick("main >> nth=0")
+await app.chooseMenuItem("Switch")
+await app.wait(250)
+await app.press("Switch")
+await app.waitUntil(() => app.texts().includes("Switch succeeded"))
+""")
+        assert git("branch","--show-current")=="main"

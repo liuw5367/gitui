@@ -1,0 +1,372 @@
+"""独立打包探针。只在临时副本插入计数器与关窗计时器，正式包不包含测试代码或文件权限。"""
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+import time
+import argparse
+import struct
+import zlib
+
+parser=argparse.ArgumentParser()
+mode=parser.add_mutually_exclusive_group()
+mode.add_argument("--images",action="store_true")
+mode.add_argument("--cycles",type=int,default=10)
+parser.add_argument("--welcome",action="store_true")
+parser.add_argument("--no-history",action="store_true")
+parser.add_argument("--no-graph",action="store_true")
+parser.add_argument("--no-timeline",action="store_true")
+scenario=parser.add_mutually_exclusive_group()
+scenario.add_argument("--sidebar",type=int,choices=[100,1000,10000],help="exercise sidebar tabs and file tree")
+scenario.add_argument("--repositories",action="store_true",help="alternate two repositories")
+scenario.add_argument("--commits",action="store_true",help="select successive commits and wait for each diff")
+scenario.add_argument("--filters",action="store_true",help="open and close the actual history filters")
+scenario.add_argument("--toggle-list",action="store_true",help="remount only the history list in one window")
+scenario.add_argument("--idle",action="store_true",help="sample the same open window every four seconds")
+parser.add_argument("--regions",action="store_true",help="sample vmmap on first, middle and last rounds")
+parser.add_argument("--no-details",action="store_true",help="skip the commit sidebar while loading the same data")
+parser.add_argument("--timeline-only",action="store_true",help="omit both commit sidebar and preview panel")
+parser.add_argument("--no-diff-view",action="store_true",help="read patches but omit the native DiffView")
+parser.add_argument("--simple-list",action="store_true")
+args=parser.parse_args()
+if (args.no_diff_view or args.no_details or args.timeline_only) and not args.commits: parser.error("panel controls require --commits")
+if (args.repositories or args.commits) and (args.images or args.no_history or args.welcome or (args.commits and args.no_timeline)): parser.error("requires repository history")
+if args.images and (args.idle or args.toggle_list or args.filters or args.welcome or args.no_history): parser.error("choose one scenario")
+if (args.toggle_list or args.filters) and (args.simple_list or args.welcome or args.no_history or args.no_timeline): parser.error("toggle requires history")
+if args.sidebar and (args.images or args.no_history or args.welcome): parser.error("sidebar requires repository history")
+same_window=bool(args.sidebar) or args.repositories or args.commits or args.idle or args.toggle_list or args.filters
+if args.cycles<1:
+    parser.error("--cycles must be positive")
+images=args.images
+cycles=1 if images else args.cycles
+
+os.chdir(Path(__file__).resolve().parents[2])
+with tempfile.TemporaryDirectory(dir="/private/tmp", prefix="gitui-perf-") as directory:
+    root=Path(directory)
+    repo=root/"sample"
+    repo.mkdir()
+    env=dict(os.environ, GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_NOSYSTEM="1",
+             PATH="/usr/bin:/bin:/usr/sbin:/sbin",GIT_ALLOW_PROTOCOL="file")
+    def git(*args, data=None):
+        subprocess.run(["git",*args],input=data,cwd=repo,env=env,text=True,check=True)
+    git("init","-qb","main")
+    def history():
+        for i in range(3000):
+            message=f"Revision {i}"
+            change=f"M 100644 inline sample.txt\ndata {len(message)}\n{message}\n" if args.commits else ""
+            if args.sidebar and i==2999:
+                # 索引记录这些文件，工作区保持为空，同时得到等量已跟踪删除和提交变更。
+                change="".join(f"M 100644 inline src/group{n//100}/nested/sample{n}.ts\ndata 1\nx\n" for n in range(args.sidebar))
+            yield f"commit refs/heads/main\ncommitter Test <probe@example.invalid> {1650000000+i} +0000\ndata {len(message)}\n{message}\n{change}\n"
+        yield "done\n"
+    git("fast-import","--quiet",data="".join(history()))
+    if args.sidebar: git("read-tree","HEAD")
+    if images:
+        # 每侧使用不同颜色，防止解码缓存把全部测试样本视为同一张图。
+        def png(n):
+            def chunk(kind,data):
+                return struct.pack(">I",len(data))+kind+data+struct.pack(">I",zlib.crc32(kind+data))
+            rows=(b"\0"+bytes([10*n,100,150])*3200)*2000
+            return (b"\x89PNG\r\n\x1a\n"+chunk(b"IHDR",struct.pack(">2I5B",3200,2000,8,2,0,0,0))+
+                    chunk(b"IDAT",zlib.compress(rows))+chunk(b"IEND",b""))
+        for i in range(10):
+            (repo/f"sample{i}.png").write_bytes(png(i))
+        git("add",".")
+        for i in range(10):
+            (repo/f"sample{i}.png").write_bytes(png(i+10))
+    app=root/"probe"
+    shutil.copytree("src",app/"src")
+    for name in ["App.tsx","nsh.lock","icon.png","tsconfig.json"]:
+        shutil.copy(name,app/name)
+    config=json.loads(Path("nsh.json").read_text())
+    config.update(name="GitUIMemory",id="dev.gitui.memoryprobe."+str(os.getpid()))
+    config["capabilities"]["application"]=True
+    config["capabilities"]["fs"]={"write":[directory]}
+    if args.regions: config["capabilities"]["fs"]["read"]=[directory]
+    def inject(name, old, new):
+        file=app/name
+        content=file.read_text()
+        assert old in content
+        file.write_text(content.replace(old,new,1))
+    # 性能测试不访问 GitHub。
+    inject("src/repository/Browser.tsx","if (alive) void checkOnLaunch","if (false) void checkOnLaunch")
+    config.pop("updater",None)
+    (app/"nsh.json").write_text(json.dumps(config))
+    if args.simple_list:
+        path="src/repository/Timeline.tsx"
+        source=(app/path).read_text()
+        start=source.index("{c => <View",source.index("<List "))
+        inject(path,source[start:source.index("</List>",start)],'{c => <View style={{height:layout.historyRow}}><Label text={c().title}/></View>}')
+    if args.no_graph: inject("src/repository/Timeline.tsx","const showGraph = () =>","const showGraph = () => false &&")
+    if args.no_timeline:
+        inject("src/repository/Viewer.tsx","<Timeline w={p.w} />","<View />")
+    if args.no_history:
+        inject("src/repository/workbench.ts","    this.loadHistory();\n    this.cancel(\"Statistics\");",'    this.cancel("Statistics");')
+    inject("src/repository/Browser.tsx","recent().then",'Promise.resolve([]).then' if args.welcome else f'Promise.resolve(["{repo}"]).then')
+    inject("src/repository/Browser.tsx","save([repo.root, ...paths().filter(p => p !== repo.root)].slice(0, 20));","")
+    inject("src/repository/Workspace.tsx","cleanup(() => w.dispose());","cleanup(() => { w.dispose(); live.commits=w.history().length; });")
+    inject("src/repository/Workspace.tsx","  w.refresh();", """  w.refresh();
+  live.sessions++;
+  cleanup(()=>{live.sessions--;});
+  effect(()=>{live.commits=w.history().length;});""")
+    inject("src/repository/Workspace.tsx","import { Recovery }",'import { live } from "../../probe";\nimport { Recovery }')
+    (app/"probe.ts").write_text("export const live={sessions:0,commits:0};")
+    if not args.simple_list and not args.no_timeline:
+        timeline="src/repository/Timeline.tsx"
+        inject("probe.ts","sessions:0","rows:0,created:0,sessions:0")
+        inject(timeline,"import { t }",'import { live } from "../../probe";\nimport { t }')
+        inject(timeline,"{c => <View", "{c => { live.created++; live.rows++; cleanup(()=>{live.rows--;}); return <View")
+        inject(timeline,"</View>}\n    </List>", "</View>; }}\n    </List>")
+    inject("App.tsx","import { Feedback }",'import { live } from "./probe";\nimport { writeFile } from "fs/promises";\nimport { Feedback }')
+    inject("App.tsx",'  keymap.bind("mod+shift+d"', '''  let round=0;
+  const wait=(ms:number)=>new Promise<void>(done=>setTimeout(done,ms));
+  async function cycle() {
+    await wait(1800);
+    for (round=0;round<CYCLES;round++) {
+      await writeFile("ROOT/open"+round,JSON.stringify(live));
+      await wait(600);
+      Window.get("main")?.close();
+      await wait(1700);
+      await writeFile("ROOT/closed"+round,JSON.stringify({...live,open:visible()}));
+      if (round+1<CYCLES) {
+        for (let i=0;i<100 && !visible();i++) await wait(100);
+        await wait(1500);
+      }
+    }
+    await wait(800);
+    Application.quit();
+  }
+  void cycle();
+  keymap.bind("mod+shift+d"'''.replace('ROOT',directory).replace('CYCLES',str(cycles)))
+    samples=sorted({0,cycles//2,cycles-1}) if args.regions else []
+    if samples:
+        # 采样完成后再改变窗口状态，避免 heap 和 vmmap 读到不同场景或进程已退出。
+        inject("App.tsx","import { writeFile }","import { writeFile, stat }")
+        for point in (["open","closed"] if same_window else ["closed"]):
+            marker=next(line for line in (app/"App.tsx").read_text().splitlines() if "await writeFile" in line and "/"+point in line)
+            inject("App.tsx",marker,marker+"""
+          if (SAMPLES.includes(round)) {
+            for (let n=0;n<300;n++) {
+              try { await stat("ROOT/resumePOINT"+round); break; }
+              catch { await wait(100); }
+            }
+          }""".replace("POINT",point).replace("SAMPLES",json.dumps(samples)).replace("ROOT",directory))
+    if args.no_details or args.timeline_only:
+        inject("src/repository/Panel.tsx","<Details w={w} />","<View />")
+        inject("src/repository/Panel.tsx",'const commit=()=>w.tab()','const commit=()=>false && w.tab()')
+    if args.timeline_only:
+        workspace="src/repository/Workspace.tsx"
+        inject(workspace,'import { Viewer } from "./Viewer";','import { Timeline } from "./Timeline";')
+        inject(workspace,"<Viewer w={p.w} />","<Timeline w={p.w} />")
+    if args.no_diff_view:
+        path="src/repository/Viewer.tsx"
+        source=(app/path).read_text()
+        start=source.index("<DiffView ")
+        end=source.index('<View style={{width:9',start)
+        inject(path,source[start:end],'<View class="flex-1"/>')
+    if args.repositories:
+        other=root/"other"
+        shutil.copytree(repo,other)
+        browser="src/repository/Browser.tsx"
+        inject("probe.ts","sessions:0","mounted:0,activate:async (_path:string)=>{},root:'',sessions:0")
+        inject(browser,"import { t }",'import { live } from "../../probe";\nimport { t }')
+        inject(browser,"  void loadSettings()", "  live.activate=activate; cleanup(()=>{live.activate=async()=>{};});\n  void loadSettings()")
+        inject("src/repository/Workspace.tsx","  live.sessions++;","  live.sessions++; live.mounted++; live.root=w.repo.root;")
+        inject("App.tsx","await wait(600);","""if (round+1<COUNT) {
+        const path=round%2?"FIRST":"SECOND";
+        const mounted=live.mounted;
+        await live.activate(live.root);
+        if(live.mounted!==mounted) throw Error("Reopened active workspace");
+        await live.activate(path);
+        for(let i=0;i<100 && (live.root!==path || live.commits!==200);i++) await wait(50);
+        await wait(300);
+        continue;
+      } await wait(600);""".replace("COUNT",str(cycles)).replace("FIRST",str(repo)).replace("SECOND",str(other)))
+    if args.commits:
+        inject("probe.ts","sessions:0","select:async (_index:number)=>{},loaded:0,sessions:0")
+        inject("src/repository/Workspace.tsx","  live.sessions++;","""  live.sessions++;
+  live.select=async index=>{
+    const commit=w.history()[index%200];
+    w.select(commit);
+    for(let n=0;n<100;n++){
+      await new Promise<void>(resolve=>setTimeout(resolve,50));
+      if(w.selected()?.sha===commit.sha && w.preview().patch && !w.busy().includes("Diff") && !w.busy().includes("Details")) {
+        live.loaded++;
+        return;
+      }
+    }
+    throw Error("Diff unavailable");
+  };
+  cleanup(()=>{live.select=async()=>{};});""")
+        inject("App.tsx",'      await writeFile("'+directory+'/open','      await live.select(round); await wait(200);\n      await writeFile("'+directory+'/open')
+        inject("App.tsx","await wait(600);","if (round+1<"+str(cycles)+") continue; await wait(600);")
+    if args.idle:
+        inject("App.tsx","await wait(600);", "if (round+1<"+str(cycles)+") { await wait(4000); continue; } await wait(600);")
+    if args.sidebar:
+        inject("probe.ts","sessions:0","step:async()=>{},files:0,trees:0,mounts:0,visible:0,treeMs:0,sessions:0")
+        tree="src/ui/files/FileTree.tsx"
+        inject(tree,"import { Hint }",'import { live } from "../../../probe";\nimport { Hint }')
+        inject(tree,"  function choose(", """
+  live.trees++; live.mounts++;
+  cleanup(()=>{live.trees--;});
+  if(p.check) {
+    const step=async()=>{
+      const wait=(ms:number)=>new Promise<void>(done=>setTimeout(done,ms));
+      const start=Date.now();
+      collapse(); await wait(150);
+      if(visible().length!==1) throw Error("Collapse failed");
+      closed.set(new Set()); await wait(150);
+      search("sample0.ts"); await wait(250);
+      if(visible().filter(r=>r.file).length!==1) throw Error("Search failed");
+      search("");
+      for(const next of ["List","Tree","Compact"] as const) {
+        mode.set(next); await wait(150);
+        if(visible().filter(r=>r.file).length!==COUNT) throw Error(next);
+      }
+      live.visible=visible().length;
+      live.treeMs=Date.now()-start;
+    };
+    live.step=step;
+    cleanup(()=>{if(live.step===step) live.step=async()=>{};});
+  }
+  function choose(""".replace("COUNT",str(args.sidebar)))
+        inject("probe.ts","sessions:0","tabs:async(_mark:(tab:string)=>Promise<void>)=>{},sessions:0")
+        inject("src/repository/Workspace.tsx","  live.sessions++;","""
+  live.sessions++;
+  live.tabs=async mark=>{
+    const wait=(ms:number)=>new Promise<void>(done=>setTimeout(done,ms));
+    w.showTab("Branches"); await wait(200); await mark("branches");
+    w.select(w.history()[0]);
+    for(let i=0;i<100 && w.busy().includes("Details");i++) await wait(50);
+    await wait(200);
+    if(w.detail().files.length!==COUNT) throw Error("Commit size");
+    await mark("commit");
+    w.showTab("Changes"); await wait(250); await mark("changes");
+    live.files=w.files().length;
+  };
+  cleanup(()=>{live.tabs=async()=>{};});""".replace("COUNT",str(args.sidebar)))
+        mark="async()=>{}"
+        if samples:
+            mark="""async (tab:string)=>{
+              if(!SAMPLES.includes(round)) return;
+              await writeFile("ROOT/"+tab+round,JSON.stringify(live));
+              for(let n=0;n<300;n++){
+                try { await stat("ROOT/resume"+tab+round); return; }
+                catch { await wait(50); }
+              }
+              throw Error("Panel sampling timed out");
+            }""".replace("ROOT",directory).replace("SAMPLES",json.dumps(samples))
+        inject("App.tsx",'      await writeFile("'+directory+'/open','      await live.tabs('+mark+'); await live.step();\n      await writeFile("'+directory+'/open')
+        inject("App.tsx","await wait(600);","if (round+1<"+str(cycles)+") continue; await wait(600);")
+    if args.filters:
+        inject("probe.ts","sessions:0","filter:(_value:boolean)=>{},sessions:0")
+        inject("src/repository/Workspace.tsx","  live.sessions++;","  live.sessions++; live.filter=v=>w.filtering.set(v); cleanup(()=>{live.filter=()=>{};});")
+        inject("App.tsx","await wait(600);","if (round+1<"+str(cycles)+") { live.filter(true); await wait(250); live.filter(false); await wait(400); continue; } await wait(600);")
+    if args.toggle_list:
+        inject("probe.ts","export const live=", 'import { signal } from "nsh"; export const show=signal(true); export const live=')
+        inject("App.tsx","import { live }","import { live, show }")
+        inject("App.tsx","await wait(600);","if (round+1<"+str(cycles)+") { show.set(false); await wait(200); if(live.rows) throw Error('Rows retained'); show.set(true); await wait(400); continue; } await wait(600);")
+        path="src/repository/Timeline.tsx"
+        inject(path,"import { t }",'import { show } from "../../probe";\nimport { t }')
+        inject(path,"<List ",'<If when={show()}><List ')
+        inject(path,"</List>","</List></If>")
+    if images:
+        inject("probe.ts","sessions:0","loaded:0,sessions:0")
+        inject("src/ui/diff/ImagePreview.tsx","import { Image,", 'import { live } from "../../../probe";\nimport { Image,')
+        inject("src/ui/diff/ImagePreview.tsx",'<Image class="flex-1"', '<Image onLoad={()=>live.loaded++} class="flex-1"')
+        inject("src/repository/Workspace.tsx","  live.sessions++;", """
+  live.sessions++;
+  async function compare() {
+    const wait=(ms:number)=>new Promise<void>(done=>setTimeout(done,ms));
+    await wait(2100);
+    for (let i=0;i<10;i++) {
+      const file=w.files().find(f=>f.source==="work" && f.path==="sample"+i+".png");
+      if (!file) throw Error("Image missing");
+      w.showFile(file);
+      for (let j=0;j<100 && live.loaded<(i+1)*2;j++) await wait(100);
+      if (live.loaded<(i+1)*2) throw Error("Images did not load");
+      await wait(300);
+      await writeFile("ROOT/image"+i,JSON.stringify(live));
+    }
+    w.showFile(null);
+    await wait(2000);
+    await writeFile("ROOT/released",JSON.stringify({...live,preview:!!w.preview().media}));
+    await wait(500);
+    Window.get("main")?.close();
+  }
+  void compare();
+""".replace("ROOT",directory))
+        inject("src/repository/Workspace.tsx","import { live }",'import { writeFile } from "fs/promises";\nimport { Window } from "nsh/desktop";\nimport { live }')
+        inject("App.tsx","await wait(600);","while(visible()) await wait(100);")
+    subprocess.run(["/opt/homebrew/bin/nsh","package","--target","macos","--sign","-","-o","dist"],
+                   cwd=app,env=env,check=True)
+    bundle=app/"dist/GitUIMemory.app"
+    child=subprocess.Popen([str(bundle/"Contents/MacOS/GitUIMemory")],env=env)
+    try:
+        peak=0
+        for i in range(cycles):
+            phases=["open"]+(["image"+str(n) for n in range(10)]+["released"] if images else [])+["closed"]
+            if same_window and i+1<cycles: phases=["open"]
+            panels=["branches","commit","changes"] if args.sidebar and i in samples else []
+            for phase in panels+phases:
+                marker=root/(phase+str(i) if phase in ("open","closed") or phase in panels else phase)
+                for tick in range(150):
+                    if marker.exists() and marker.stat().st_size: break
+                    if child.poll() is not None: raise RuntimeError("Probe exited early")
+                    if images:
+                        peak=max(peak,int(subprocess.check_output(["ps","-o","rss=","-p",str(child.pid)])))
+                    time.sleep(.1)
+                else: raise TimeoutError(f"Missing {phase} marker in round {i}")
+                state=json.loads(marker.read_text())
+                rss=int(subprocess.check_output(["ps","-o","rss=","-p",str(child.pid)]))
+                print(i,phase,rss,"KiB",state,flush=True)
+                if phase in panels:
+                    report=subprocess.check_output(["vmmap","-summary",str(child.pid)],text=True,timeout=10)
+                    print(phase,next(line for line in report.splitlines() if line.startswith("Physical footprint:")),flush=True)
+                    (root/f"resume{phase}{i}").touch()
+                    continue
+                if i in samples and (phase=="closed" or (same_window and phase=="open")):
+                    heap=subprocess.run(["heap","-s","--noContent",str(child.pid)],capture_output=True,text=True,timeout=10)
+                    for line in heap.stdout.splitlines():
+                        if (line.startswith("All zones:") and line.endswith("bytes)")) or " non-object " in line: print(line.strip(),flush=True)
+                    heap.check_returncode()
+                    result=subprocess.run(["vmmap","-summary",str(child.pid)],capture_output=True,text=True,timeout=15)
+                    result.check_returncode()
+                    if args.repositories and phase=="closed":
+                        # 保持窗口关闭，等待运行时和原生分配器延迟回收，再用相同口径采样。
+                        time.sleep(10)
+                        later=subprocess.check_output(["vmmap","-summary",str(child.pid)],text=True,timeout=10)
+                        print("After 10s",next(line for line in later.splitlines() if line.startswith("Physical footprint:")),flush=True)
+                    (root/f"resume{phase}{i}").touch()
+                    for line in result.stdout.splitlines():
+                        if line.startswith(("Physical footprint","MALLOC","VM_ALLOCATE","IOSurface","TOTAL ")): print(line,flush=True)
+                if phase.startswith("image"):
+                    assert state["loaded"]==2*(int(phase[5:])+1)
+                elif phase=="released":
+                    assert not state["preview"]
+                elif phase=="open":
+                    if args.sidebar: assert state["files"]==args.sidebar and state["visible"]>args.sidebar and state["trees"]==state["mounts"]==1
+                    if args.commits: assert state["loaded"]==i+1
+                    if args.repositories:
+                        assert state["root"]==str(other if i%2 else repo)
+                        if "rows" in state:
+                            if i==0: initial_rows=state["rows"]
+                            assert initial_rows>0 and state["rows"]<=initial_rows*2, "Previous repository rows retained"
+                            assert state["created"]<initial_rows*2, "History list rebuilt on switch"
+                    if args.filters:
+                        # 允许初次布局调整可见行，但打开筛选不应每次重建整张列表。
+                        if i==0: initial_rows=state["created"]
+                        assert initial_rows>0 and state["created"]<initial_rows*2, "History list rebuilt"
+                    assert state["sessions"]==(0 if args.welcome else 1) and state["commits"]==(0 if args.welcome or args.no_history else 200)
+                else:
+                    assert not state.get("trees")
+                    assert not state.get("rows") and not state["open"] and not state["sessions"] and not state["commits"]
+                    if images: print("sampled peak",max(peak,rss),"KiB")
+                    elif i+1<cycles: subprocess.run(["open",str(bundle)],check=True)
+        child.wait(timeout=5)
+    finally:
+        if child.poll() is None:
+            child.terminate()
+            child.wait(timeout=5)

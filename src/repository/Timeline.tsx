@@ -1,0 +1,363 @@
+import { stashRowKey } from "../git/stash";
+import { stashMenu } from "./StashManager";
+import { splitPreference } from "../ui/split";
+import { t } from "../settings/i18n";
+import { settings } from "../settings/store";
+import { formatDate } from "../settings/format";
+import { context } from "./BranchMenu";
+import { graph } from "../git/graph";
+import { groupBadges, RefBadges } from "../ui/RefBadges";
+import { Graph } from "../ui/Graph";
+import { ShortSha } from "../ui/Sha";
+import { cleanup, computed, effect, List, signal, View } from "nsh";
+import { Input } from "nsh/base";
+import type { ListRef } from "nsh/types";
+import { colors, glyph, layout, type } from "../design/theme";
+import { searchStyle, Hint, Label, Button } from "../ui/Controls";
+import { Icon } from "../ui/Icon";
+import type { Workbench } from "./workbench";
+
+export function Timeline(p: { w: Workbench }) {
+  function openFilter(tab: string) {
+    p.w.filterTab.set(tab);
+    p.w.filtering.set(true);
+  }
+  const wide = signal(true);
+  const author = splitPreference("history.author", 105, 80, 200);
+  const date = splitPreference("history.date.extra", 0, 0, 75);
+  let origin = 0;
+  function grip(pref: typeof author) {
+    return (
+      <View
+        accessibilityLabel={pref === author ? "Resize author" : "Resize date"}
+        class="absolute items-center justify-center hover:bg-black/5 dark:hover:bg-white/10"
+        style={{ cursor: "col-resize", left: -11, top: 0, bottom: 0, width: 10 }}
+        onTouchStart={(e) => {
+          pref.begin();
+          origin = e.pageX + pref.value();
+        }}
+        onTouchMove={(e) => pref.move(Math.round(origin - e.pageX))}
+        onTouchEnd={() => pref.save()}
+      >
+        <View style={{ width: 1, height: 14, backgroundColor: colors().line }} />
+      </View>
+    );
+  }
+  const dateWidth = () =>
+    (wide() ? date.value() : 0) +
+    Math.ceil(((settings().date === "Absolute" ? 145 : 85) * type.meta) / 12);
+  const shaWidth = () => Math.ceil((58 * type.small) / 11);
+  let ref: ListRef | undefined;
+  let delay: number | undefined;
+  cleanup(() => {
+    ref = undefined;
+  });
+  effect(() => {
+    // 会话改变时取消上一仓库的搜索延时。
+    void p.w;
+    return () => clearTimeout(delay);
+  });
+  const showGraph = () => !p.w.fileScope() && !p.w.search() && !p.w.authors().length;
+  const picked = computed(() => new Set(p.w.picked().map((item) => item.sha)));
+  const stashRows = computed(() =>
+    !p.w.start() && !p.w.filtered() && showGraph()
+      ? p.w.stashes().map((stash) => ({
+          sha: stashRowKey(stash),
+          parents: stash.parent ? [stash.parent] : [],
+          title: stash.title,
+          author: "",
+          email: "",
+          committer: "",
+          authored: stash.time ?? 0,
+          time: stash.time ?? 0,
+          stash,
+        }))
+      : [],
+  );
+  const historyRows = computed(() => [...stashRows(), ...p.w.history()]);
+  const stashes = computed(() => new Map(stashRows().map((row) => [row.sha, row.stash])));
+  const lanes = computed(() => graph(showGraph() ? historyRows() : []));
+  const graphWidth = computed(() =>
+    Math.min(
+      wide() ? 100 : 48,
+      16 + 12 * Math.max(0, ...Array.from(lanes().values(), (l) => l.column)),
+    ),
+  );
+  const badges = computed(() => groupBadges(p.w.refs()));
+  // 新查询与刷新回到首行，防止旧滚动位置在新列表底部立即触发翻页。
+  effect(() => {
+    void p.w.historyReset();
+    ref?.scrollToOffset({ offset: 0, animated: false });
+  });
+  let scrolled: ReturnType<typeof p.w.target> = null;
+  effect(() => {
+    const target = p.w.target();
+    if (!target || scrolled === target || p.w.busy().includes("History")) return;
+    const index = historyRows().findIndex((c) => c.sha === target.sha);
+    if (index >= 0) {
+      const timer = setTimeout(() => {
+        ref?.scrollToIndex({ index, viewPosition: 0.35, animated: false });
+        scrolled = target;
+      }, 40);
+      return () => clearTimeout(timer);
+    }
+  });
+  function move(delta: number, shift: boolean) {
+    const current = p.w.history().findIndex((c) => c.sha === p.w.selected()?.sha);
+    const last = p.w.history().length - 1;
+    const i = current < 0 ? (delta > 1 ? last : 0) : Math.max(0, Math.min(last, current + delta));
+    if (i === current) return;
+    if (p.w.history()[i]) {
+      p.w.select(p.w.history()[i], { platform: false, shift });
+      ref?.scrollToIndex({ index: i + stashRows().length, viewPosition: 0.5, animated: false });
+    }
+  }
+  const versionIndex = () => p.w.history().findIndex((c) => c.sha === p.w.selected()?.sha);
+  function versionStep(delta: number) {
+    const i = versionIndex();
+    const next = i < 0 ? 0 : i + delta;
+    const row = p.w.history()[next];
+    if (!row || p.w.busy().includes("History")) return;
+    p.w.select(row);
+    ref?.scrollToIndex({ index: next + stashRows().length, viewPosition: 0.5, animated: false });
+  }
+  // 原生列表可能刚切换数据源，丢弃仍指向旧行的点击和右键事件。
+  const currentRow = (sha: string) => p.w.history().some((row) => row.sha === sha);
+  return (
+    <View class="flex-1" onLayout={(e) => wide.set(e.bounds.size.width > 670)}>
+      <View class="flex-row items-center px-3 gap-2 h-11">
+        <If when={p.w.fileScope()} else={<Label text={t("History")} size="title" bold />}>
+          {(scope) => (
+            <View class="flex-row items-center" style={{ maxWidth: wide() ? 320 : 190 }}>
+              <Label text={scope().path} size="meta" bold tone="accent" />
+              <Button
+                label="Newer version"
+                compact
+                icon="ArrowUp"
+                disabled={versionIndex() <= 0}
+                action={() => versionStep(-1)}
+              />
+              <Button
+                label="Older version"
+                compact
+                icon="ArrowDown"
+                disabled={!p.w.history().length || versionIndex() === p.w.history().length - 1}
+                action={() => versionStep(1)}
+              />
+              <Button label="Exit file history" compact icon="X" action={() => p.w.follow(null)} />
+            </View>
+          )}
+        </If>
+        <Label text={String(p.w.historyTotal() ?? "…")} tone="muted" size="meta" grow />
+        <If when={!p.w.fileScope()}>
+          <Each of={["Branches", "Authors"]}>
+            {(tab) => {
+              const count = () =>
+                tab() === "Branches" ? p.w.branches().length : p.w.authors().length;
+              return (
+                <View
+                  role="button"
+                  focusable
+                  accessibilityLabel={"Filter " + tab()}
+                  onPress={() => openFilter(tab())}
+                  class="flex-row items-center gap-1 px-1 rounded-md hover:bg-black/5 dark:hover:bg-white/10"
+                  style={{
+                    height: layout.button,
+                    backgroundColor: count() ? colors().selected : undefined,
+                  }}
+                >
+                  <Label
+                    text={t(tab()) + (count() && wide() ? " " + count() : "")}
+                    size="meta"
+                    tone={count() ? "accent" : "ink"}
+                  />
+                  <Icon name="ChevronDown" size={11} color={colors().muted} />
+                </View>
+              );
+            }}
+          </Each>
+        </If>
+        <If when={!p.w.fileScope()}>
+          <View
+            class="flex-row items-center px-2 gap-1 rounded-md"
+            style={{ backgroundColor: colors().sidebar }}
+          >
+            <Icon name="Search" color={colors().muted} size={glyph.small} />
+            <Input
+              accessibilityLabel="Search commits"
+              value={p.w.search()}
+              placeholder={t(wide() ? "Message or SHA" : "Search commits")}
+              onChange={(e) => {
+                p.w.search.set(e.value);
+                p.w.cancel("History");
+                p.w.cancel("History count");
+                p.w.historyTotal.set(null);
+                p.w.more.set(false);
+                clearTimeout(delay);
+                const owner = p.w;
+                const text = e.value;
+                delay = setTimeout(() => {
+                  if (p.w === owner && owner.search() === text) owner.loadHistory();
+                }, 240);
+              }}
+              style={searchStyle(wide() ? 190 : 104)}
+            />
+          </View>
+        </If>
+      </View>
+      <View class="flex-1" style={{ flexDirection: "column" }}>
+        <View
+          testID="history-columns"
+          class="flex-row items-center h-7 px-4 gap-3"
+          style={{
+            backgroundColor: colors().toolbar,
+            borderTopWidth: 1,
+            borderBottomWidth: 1,
+            borderColor: colors().line,
+          }}
+        >
+          <Label
+            text={t("Commit") + (picked().size > 1 ? " · " + picked().size : "")}
+            tone="muted"
+            size="meta"
+            grow
+          />
+          <If when={wide()}>
+            <View class="self-stretch justify-center" style={{ width: author.value() }}>
+              {grip(author)}
+              <Label text={t("Author")} size="meta" tone="muted" />
+            </View>
+          </If>
+          <View class="self-stretch justify-center" style={{ width: dateWidth() }}>
+            <If when={wide()}>{grip(date)}</If>
+            <Label text={t("Date")} size="meta" tone="muted" />
+          </View>
+          <View style={{ width: shaWidth() }}>
+            <Label text={t("SHA")} size="meta" tone="muted" />
+          </View>
+        </View>
+        <If when={!p.w.history().length && !p.w.busy().includes("History")}>
+          <View class="items-center py-8">
+            <Label text={p.w.errors().History || t("No matching commits")} tone="muted" />
+          </View>
+        </If>
+        <List
+          testID="history-list"
+          accessibilityLabel={
+            t("Loaded commits") +
+            " " +
+            (p.w.start() + 1) +
+            "–" +
+            (p.w.start() + p.w.history().length)
+          }
+          onLoadMoreAtStart={() => p.w.loadHistory(false, true)}
+          class="flex-1"
+          maintainVisibleContentPosition={{}}
+          each={historyRows()}
+          estimatedItemSize={layout.historyRow}
+          keyExtractor={(item) => item.sha}
+          ref={(node) => {
+            ref = node;
+          }}
+          onLoadMore={() => p.w.loadHistory(true)}
+          loadMoreThreshold={1}
+          onKeyDown={(e) => {
+            if (p.w.filtering()) return;
+            const step =
+              e.key === "ArrowUp"
+                ? -1
+                : e.key === "ArrowDown"
+                  ? 1
+                  : e.key === "Home"
+                    ? -p.w.history().length
+                    : e.key === "End"
+                      ? p.w.history().length
+                      : 0;
+            if (step) move(step, e.modifiers.shift);
+          }}
+        >
+          {(c) => (
+            <View
+              class="flex-row items-center px-4 gap-3 hover:bg-black/5 dark:hover:bg-white/10"
+              style={{
+                height: layout.historyRow,
+                backgroundColor: (
+                  stashes().has(c().sha)
+                    ? (p.w.selectedStash()?.oid === stashes().get(c().sha)?.oid &&
+                        p.w.selectedStash()?.index === stashes().get(c().sha)?.index) ||
+                      p.w.target()?.sha === c().sha
+                    : picked().size
+                      ? picked().has(c().sha)
+                      : p.w.selected()?.sha === c().sha
+                )
+                  ? colors().selected
+                  : undefined,
+              }}
+              onContextMenu={(e) => {
+                const stash = stashes().get(c().sha);
+                if (stash) stashMenu(p.w, stash, e);
+                else if (currentRow(c().sha))
+                  context(
+                    p.w,
+                    { kind: "Commit", name: c().title, sha: c().sha, current: false },
+                    e,
+                  );
+              }}
+              tooltip={<Hint label={c().title + " · " + c().author + " <" + c().email + ">"} />}
+              role="button"
+              focusable
+              onPress={(e) => {
+                const stash = stashes().get(c().sha);
+                if (stash) p.w.selectStash(stash, c());
+                else if (currentRow(c().sha))
+                  p.w.select(c(), { platform: e.modifiers.platform, shift: e.modifiers.shift });
+              }}
+            >
+              <If
+                when={
+                  showGraph() &&
+                  lanes().get(c().sha) &&
+                  lanes().get(c().sha)!.column * 12 + 12 <= graphWidth()
+                }
+                else={
+                  <Icon
+                    name={c().parents.length > 1 ? "GitMerge" : "GitCommitHorizontal"}
+                    color={colors().accent}
+                  />
+                }
+              >
+                <View accessibilityLabel="Commit graph" role="image">
+                  <Graph row={lanes().get(c().sha)!} width={graphWidth()} />
+                </View>
+              </If>
+              <If when={c().sha === p.w.headSha() || badges().has(c().sha)}>
+                <RefBadges
+                  head={c().sha === p.w.headSha()}
+                  items={badges().get(c().sha) ?? []}
+                  wide={wide()}
+                />
+              </If>
+              <If when={stashes().get(c().sha)}>
+                {(stash) => (
+                  <Label text={"stash@{" + stash().index + "}"} tone="accent" size="small" bold />
+                )}
+              </If>
+              <Label text={c().title || "(no subject)"} size="meta" grow />
+              <If when={wide()}>
+                <View style={{ width: author.value() }}>
+                  <Label text={c().author} size="meta" tone="muted" />
+                </View>
+              </If>
+              <View style={{ width: dateWidth() }}>
+                <Label text={formatDate(c().time)} size="meta" tone="muted" />
+              </View>
+              <View style={{ width: shaWidth() }}>
+                <ShortSha value={stashes().get(c().sha)?.oid ?? c().sha} />
+              </View>
+            </View>
+          )}
+        </List>
+      </View>
+    </View>
+  );
+}

@@ -1,0 +1,281 @@
+import { shortcut, settingsOpen } from "../settings/shortcuts";
+import { uiFamily } from "../design/appearance";
+import { checkOnLaunch } from "../settings/release";
+import { t } from "../settings/i18n";
+import { loadSettings, settings, settingsError } from "../settings/store";
+import { SettingsPanel } from "../settings/SettingsPanel";
+import { pendingWrite, Workbench } from "./workbench";
+import { Workspace } from "./Workspace";
+import { cleanup, effect, keymap, Scroll, signal, Text, View } from "nsh";
+import { Input, TitleBar } from "nsh/base";
+import { colors, layout, type } from "../design/theme";
+import { Git } from "../git/executor";
+import { fieldStyle, Button, Label } from "../ui/Controls";
+import { Icon } from "../ui/Icon";
+import { chooseFolder, discover, recent, remember, repositoryPathKeys } from "./open";
+
+export function Browser() {
+  const preferences = settingsOpen;
+  cleanup(() => preferences.set(false));
+  shortcut("settings", () => {
+    if (!writing()) preferences.set(true);
+  });
+  const session = signal<Workbench | null>(null);
+  const current = () => session()?.repo;
+  const paths = signal<string[]>([]);
+  const picker = signal(false);
+  const query = signal("");
+  const error = signal("");
+  const writing = signal(false);
+  const busy = signal(false);
+  let pending: Git | undefined;
+  let alive = true;
+  let generation = 0;
+  cleanup(() => {
+    alive = false;
+    generation++;
+    pending?.cancel();
+  });
+  function save(next: string[]) {
+    paths.set(next);
+    remember(next).catch(() => error.set("Could not save recent repositories"));
+  }
+  async function activate(path: string) {
+    if (settingsError() || writing() || !path || !alive) return;
+    const token = ++generation;
+    pending?.cancel();
+    pending = new Git(path);
+    busy.set(true);
+    error.set("");
+    try {
+      const repo = await discover(path, pending);
+      const previous = pendingWrite(repo.root);
+      if (previous) await previous;
+      if (writing() || token !== generation || !alive) return;
+      // 同一仓库也可能从子目录或别名打开，规范化后保留当前选区和工作台。
+      if (current()?.root !== repo.root) session.set(new Workbench(repo));
+      save([repo.root, ...paths().filter((p) => p !== repo.root)].slice(0, 20));
+      picker.set(false);
+      query.set("");
+    } catch (e) {
+      if (token === generation) error.set(String(e));
+    } finally {
+      if (token === generation) {
+        pending = undefined;
+        busy.set(false);
+      }
+    }
+  }
+  void loadSettings().then(() => {
+    if (alive) void checkOnLaunch(settings().updates, settings().language === "中文");
+    return recent()
+      .then((items) => {
+        if (!alive || generation) return;
+        paths.set(items);
+        if (settingsError()) return;
+        if (items.length && settings().git.reopen) void activate(items[0]);
+      })
+      .catch(() => error.set("Unable to read recent repositories"));
+  });
+  async function browse() {
+    if (writing()) return;
+    const token = ++generation;
+    pending?.cancel();
+    pending = undefined;
+    busy.set(false);
+    try {
+      const path = await chooseFolder();
+      if (token === generation) await activate(path);
+    } catch (e) {
+      if (token === generation) error.set(String(e));
+    }
+  }
+  function toggle() {
+    if (writing() && !picker()) return;
+    generation++;
+    pending?.cancel();
+    pending = undefined;
+    busy.set(false);
+    query.set("");
+    error.set("");
+    picker.set(!picker());
+  }
+  shortcut("open", browse);
+  shortcut("switcher", toggle);
+  // 只在弹层可见时注册，确保 Esc 先关闭最上层，保留工作区当前状态。
+  effect(() => {
+    if (preferences()) return;
+    if (picker()) return keymap.bind("escape", toggle);
+  });
+  const term = () => query().trim().toLowerCase();
+  const keys = signal<Map<string, string> | null>(null);
+  effect(() => {
+    const visible = !current() || picker();
+    const recent = paths(),
+      scanned = settings().repositories;
+    if (!visible || !recent.length || !scanned.length) return;
+    let active = true;
+    keys.set(null);
+    void repositoryPathKeys([...new Set([...recent, ...scanned])]).then(
+      (resolved) => {
+        if (active) keys.set(resolved);
+      },
+      () => {
+        if (active) keys.set(new Map());
+      },
+    );
+    return () => {
+      active = false;
+    };
+  });
+  const matches = (path: string) => path.toLowerCase().includes(term());
+  const recentMatches = () => [...new Set(paths())].filter(matches);
+  const scannedMatches = () => {
+    if (paths().length && (!term() || !keys())) return [];
+    const key = (path: string) => keys()?.get(path) ?? path;
+    const seen = new Set(paths().map(key));
+    const rows = settings().repositories.filter((path) => {
+      const id = key(path);
+      if (seen.has(id) || !matches(path)) return false;
+      seen.add(id);
+      return true;
+    });
+    return term() ? rows : rows.slice(0, 10);
+  };
+  const firstMatch = () => recentMatches()[0] ?? scannedMatches()[0] ?? "";
+  return (
+    <View class="flex-1" style={{ backgroundColor: colors().sidebar }}>
+      <If when={!session()}>
+        <TitleBar accessibilityLabel="Welcome title bar" style={{ height: layout.toolbar }} />
+      </If>
+      <If when={!!session()}>
+        <Workspace
+          picking={picker()}
+          w={session()!}
+          settings={() => preferences.set(true)}
+          switcher={toggle}
+          onWriting={(v) => writing.set(v)}
+        />
+      </If>
+      <If when={picker() && current()}>
+        <View class="absolute inset-0" onPress={toggle} />
+      </If>
+      <If when={!current() || picker()}>
+        <View
+          class="absolute self-center p-3 gap-2 rounded-xl shadow-lg"
+          style={{
+            top: current() ? layout.toolbar : layout.toolbar + 12,
+            left: current() ? layout.repositoryLeft : undefined,
+            width: 470,
+            maxHeight: "82%",
+            borderWidth: 1,
+            borderColor: colors().line,
+            backgroundColor: colors().canvas,
+          }}
+        >
+          <View class="flex-row items-center gap-2">
+            <Icon name="FolderGit2" size={22} color={colors().accent} />
+            <Label
+              text={current() ? t("Switch repository") : "GitUI"}
+              size={current() ? "title" : "heading"}
+              bold
+              grow
+            />
+            <Button
+              compact
+              icon="Settings2"
+              label="Settings"
+              action={() => preferences.set(true)}
+            />
+            <Button primary icon="FolderOpen" label="Open Repository…" action={browse} />
+          </View>
+          <View class="flex-row items-center gap-2">
+            <Input
+              autoFocus
+              onKeyDown={(e) => {
+                if (e.key === "Escape" && picker()) toggle();
+              }}
+              accessibilityLabel="Repository path"
+              class="flex-1"
+              placeholder={t("Search or paste an absolute path")}
+              value={query()}
+              onChange={(e) => query.set(e.value)}
+              onSubmit={() => activate(query().startsWith("/") ? query() : firstMatch())}
+              style={fieldStyle()}
+            />
+            <Button
+              label="Open"
+              disabled={!query().startsWith("/") || busy()}
+              action={() => activate(query())}
+            />
+          </View>
+          <If when={busy()}>
+            <Label text={t("Opening repository…")} tone="muted" />
+          </If>
+          <If when={settingsError() || error()}>
+            <View selectable>
+              <Text
+                style={{ color: colors().negative, fontFamily: uiFamily(), fontSize: type.meta }}
+              >
+                {settingsError() || t(error())}
+              </Text>
+            </View>
+          </If>
+          <Scroll style={{ flexShrink: 1, marginRight: -12 }}>
+            <View class="gap-2" style={{ paddingRight: 12 }}>
+              <If when={!firstMatch()}>
+                <Label
+                  text={t(term() ? "No matching repositories" : "No recent repositories")}
+                  size="meta"
+                  tone="muted"
+                />
+              </If>
+              <Each of={["Recent repositories", "Scanned repositories"]}>
+                {(section) => {
+                  const recent = () => section() === "Recent repositories";
+                  const rows = () => (recent() ? recentMatches() : scannedMatches());
+                  return (
+                    <If when={rows().length}>
+                      <Label text={t(section())} size="meta" bold tone="muted" />
+                      <View>
+                        <Each of={rows()}>
+                          {(path) => (
+                            <View class="flex-row items-center gap-2 mb-0.5">
+                              <View
+                                class="flex-1 py-2 px-2 rounded-md hover:bg-black/5 dark:hover:bg-white/10"
+                                style={{
+                                  backgroundColor:
+                                    path() === current()?.root ? colors().selected : undefined,
+                                }}
+                                role="button"
+                                onPress={() => activate(path())}
+                              >
+                                <Label text={path().split("/").pop()!} bold />
+                                <Label text={path()} size="meta" tone="muted" />
+                              </View>
+                              <If when={recent()}>
+                                <Button
+                                  compact
+                                  icon="X"
+                                  label="Forget repository"
+                                  action={() => save(paths().filter((p) => p !== path()))}
+                                />
+                              </If>
+                            </View>
+                          )}
+                        </Each>
+                      </View>
+                    </If>
+                  );
+                }}
+              </Each>
+            </View>
+          </Scroll>
+        </View>
+      </If>
+      <If when={preferences()}>
+        <SettingsPanel close={() => preferences.set(false)} open={(path) => void activate(path)} />
+      </If>
+    </View>
+  );
+}

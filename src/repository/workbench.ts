@@ -1,0 +1,621 @@
+import type { DraftFile } from "../git/editor";
+import { stashFiles, stashHistory } from "../git/stashHistory";
+import type { MergeDraft } from "../git/mergeBlocks";
+import { stashRowKey, type Stash } from "../git/stash";
+import { conflictPreview } from "../git/conflicts";
+import { binaryDetails, imagePreview, type Preview } from "../git/media";
+import type { Rewrite, RestorePoint } from "../git/rewrite";
+import { pending, type Pending } from "../git/operation";
+import type { Remote } from "../git/remotes";
+import { remotes, type SyncRequest } from "../git/sync";
+import type { Action, Request, Target } from "../git/branches";
+import { snapshot, contents } from "../git/snapshot";
+import { Git } from "../git/executor";
+import { settings } from "../settings/store";
+import { codeStyle } from "../settings/code";
+import { diff } from "../git/diff";
+import { combined, details } from "../git/details";
+import { transition } from "../design/theme";
+import { history, historyCount, historyOffset } from "../git/history";
+import type { Commit } from "../git/parse";
+import { references, type Ref } from "../git/refs";
+import { defaults, loadLists, reconcile, saveLists } from "./changelists";
+import { Storage, signal } from "nsh";
+import { changes, statistics } from "../git/changes";
+import type { Change } from "../git/parse";
+import { Session } from "./session";
+import { identity, rows, type Group } from "../ui/files/tree";
+
+// 同一工作树关闭后立即重开时，等上一笔 Git 写操作结束再加载，避免两次写入并发。
+const writes = new Map<string, Promise<void>>();
+export function pendingWrite(root: string) {
+  return writes.get(root);
+}
+
+export class Workbench extends Session {
+  favorites = signal<string[]>([]);
+  recentBranches = signal<string[]>([]);
+  private branchStore(key: string) {
+    return "branches." + key + ":" + this.repo.root;
+  }
+  private branchReady = Promise.all(
+    ["favorites", "recent"].map(async (key) => {
+      const raw = await Storage.getItem(this.branchStore(key));
+      const ids = JSON.parse(raw || "[]");
+      if (Array.isArray(ids))
+        (key === "favorites" ? this.favorites : this.recentBranches).set(
+          ids.filter((v) => typeof v === "string"),
+        );
+    }),
+  ).catch(() => {});
+  private saveBranches(key: string, ids: string[]) {
+    void Storage.setItem(this.branchStore(key), JSON.stringify(ids)).catch(() =>
+      this.errors.update((old) => ({ ...old, Storage: "Could not save branch preferences" })),
+    );
+  }
+  async favorite(full: string) {
+    await this.branchReady;
+    const ids = this.favorites();
+    this.favorites.set(ids.includes(full) ? ids.filter((id) => id !== full) : [full, ...ids]);
+    this.saveBranches("favorites", this.favorites());
+  }
+  async rememberBranch() {
+    await this.branchReady;
+    const full = this.current()?.full;
+    if (!full || this.recentBranches()[0] === full) return;
+    this.recentBranches.set(
+      [full, ...this.recentBranches().filter((id) => id !== full)].slice(0, 6),
+    );
+    this.saveBranches("recent", this.recentBranches());
+  }
+  stashes = signal<Stash[]>([]);
+  stashAction = signal<
+    { action: "Save" } | { stash: Stash; action: "Apply" | "Pop" | "Drop" } | null
+  >(null);
+  locateStash(stash: Stash) {
+    this.selectedStash.set(null);
+    this.anchor = "";
+    this.picked.set([]);
+    this.selected.set(null);
+    this.tree.set(false);
+    this.comparing.set(false);
+    this.filtering.set(false);
+    this.showTab("Branches");
+    if (
+      this.start() ||
+      this.search() ||
+      this.filtered() ||
+      this.fileScope() ||
+      this.busy().includes("History")
+    ) {
+      this.fileScope.set(null);
+      this.branches.set([]);
+      this.authors.set([]);
+      this.search.set("");
+      this.loadHistory();
+    }
+    this.target.set({ sha: stashRowKey(stash) });
+  }
+  recoveryStash = signal<Stash | null>(null);
+  autoStash = () => settings().git.autoStash;
+  stash = signal<Stash | null>(null);
+  undo = signal<RestorePoint | null>(null);
+  restoring = signal(false);
+  rewrite = signal<Rewrite | null>(null);
+  pending = signal<Pending | null>(null);
+  remotes = signal<string[]>([]);
+  remoteDialog = signal<{ remote: Remote; remove: boolean } | null>(null);
+  syncDialog = signal<SyncRequest | null>(null);
+  dialog = signal<"picker" | Request | null>(null);
+  current() {
+    return this.refs().find((r) => r.current);
+  }
+  request(action: Action, target: Target) {
+    if (this.pending() || this.writing()) return;
+    // 历史按拓扑逆序显示，重放时先应用祖先。右键未选行仅操作该行。
+    const commits =
+      target.kind === "Commit"
+        ? action === "Cherry-pick" && this.picked().some((c) => c.sha === target.sha)
+          ? [...this.picked()].reverse()
+          : this.history().filter((c) => c.sha === target.sha)
+        : [];
+    this.dialog.set({
+      action,
+      target,
+      commits,
+      head: this.head(),
+      sha: this.headSha(),
+      ref: this.current(),
+    });
+  }
+  resetNavigation() {
+    this.selectedStash.set(null);
+    this.target.set(null);
+    this.anchor = "";
+    this.selected.set(null);
+    this.picked.set([]);
+    this.search.set("");
+    this.branches.set([]);
+    this.authors.set([]);
+    this.fileScope.set(null);
+    this.filtering.set(false);
+    this.showTab("Changes");
+  }
+  private historyAfterWrite = "";
+  focusAfterWrite(revision = "HEAD") {
+    this.historyAfterWrite = revision;
+  }
+  discard = signal<Change[]>([]);
+  discardAction = signal<"Discard" | "Reset" | "Delete">("Discard");
+  pushing = signal<Git | null>(null);
+  writing = signal("");
+  notice = signal("");
+  async write(label: string, run: (git: Git) => Promise<void>, preserveChecks = false) {
+    if (this.writing() || this.busy().includes("Changes") || writes.has(this.repo.root)) return;
+    let done!: () => void;
+    writes.set(
+      this.repo.root,
+      new Promise<void>((resolve) => {
+        done = resolve;
+      }),
+    );
+    this.writing.set(label);
+    this.notice.set("");
+    this.errors.update((old) => ({ ...old, Write: "" }));
+    // 读取可随视图销毁。写入必须等待 Git 退出，避免取消时留下不确定的索引状态。
+    const git = new Git(
+      this.repo.root,
+      (entry) => this.entries.update((old) => [entry, ...old.slice(0, 59)]),
+      true,
+    );
+    try {
+      await run(git);
+      this.notice.set(label + " succeeded");
+      if (!preserveChecks) this.checked.set(new Set());
+    } catch (e) {
+      this.errors.update((old) => ({ ...old, Write: String(e) }));
+    } finally {
+      writes.delete(this.repo.root);
+      done();
+      this.pushing.set(null);
+      this.writing.set("");
+      this.refresh();
+    }
+  }
+  // 写入完成回调可能继续持有工作台。关窗或切库时先断开大对象引用，不等待子进程退出。
+  fileDrafts = new Map<string, DraftFile>();
+  editorPath = signal<string | null>(null);
+  mergeDrafts = new Map<string, MergeDraft>();
+  override dispose() {
+    this.mergeDrafts.clear();
+    this.fileDrafts.clear();
+    super.dispose();
+    this.selectedStash.set(null);
+    this.pages = [];
+    this.history.set([]);
+    this.historyTotal.set(null);
+    this.files.set([]);
+    this.refs.set([]);
+    this.stash.set(null);
+    this.stashes.set([]);
+    this.stashAction.set(null);
+    this.remoteDialog.set(null);
+    this.recoveryStash.set(null);
+    this.target.set(null);
+    this.undo.set(null);
+    this.fileScope.set(null);
+    this.syncDialog.set(null);
+    this.selected.set(null);
+    this.picked.set([]);
+    this.active.set(null);
+    this.detail.set({ body: "", files: [] });
+    this.preview.set({});
+    this.checked.set(new Set());
+    this.discard.set([]);
+    this.dialog.set(null);
+    this.rewrite.set(null);
+    this.lists.set(defaults());
+    this.authors.set([]);
+    this.branches.set([]);
+  }
+  checked = signal(new Set<string>());
+  included() {
+    return this.files().filter((f) => this.checked().has(identity(f)));
+  }
+  files = signal<Change[]>([]);
+  active = signal<Change | null>(null);
+  tab = signal("Changes");
+  sidebar = signal(true);
+  head = signal("");
+  headSha = signal("");
+  refs = signal<Ref[]>([]);
+  target = signal<{ sha: string; full?: string } | null>(null);
+  selected = signal<Commit | null>(null);
+  filterTab = signal("Branches");
+  filtering = signal(false);
+  fileScope = signal<{ path: string; revision: string } | null>(null);
+  follow(file: Change | null) {
+    this.filtering.set(false);
+    const revision = file?.source === "commit" ? (file.revision ?? this.selected())?.sha : "HEAD";
+    this.fileScope.set(file && revision ? { path: file.path, revision } : null);
+    this.full.set(false);
+    this.loadHistory();
+  }
+  branches = signal<string[]>([]);
+  authors = signal<string[]>([]);
+  filtered() {
+    return this.branches().length + this.authors().length;
+  }
+  search = signal("");
+  history = signal<Commit[]>([]);
+  more = signal(false);
+  start = signal(0);
+  historyReset = signal(0);
+  private pages: Commit[][] = [];
+  private windowOptions = settings().performance;
+  historyTotal = signal<number | null>(null);
+  loadHistory(append = false, newer = false, locateSha = "", focusRevision = "") {
+    if (append && (!this.more() || this.busy().includes("History"))) return;
+    if (newer && (!this.start() || this.busy().includes("History"))) return;
+    if (!newer && !append) {
+      this.cancel("History count");
+      this.historyTotal.set(null);
+      this.more.set(false);
+      if (!locateSha) this.historyReset.update((value) => value + 1);
+    }
+    // 同一次翻页序列沿用原来的页长；只有重新加载第一页才切换到新配置。
+    const options = append || newer ? this.windowOptions : settings().performance;
+    const { pageSize, pages: limit } = options;
+    const start = newer
+      ? this.start() - pageSize
+      : append
+        ? this.start() + this.pages.length * pageSize
+        : 0;
+    const query = {
+      file: this.fileScope(),
+      text: this.search(),
+      branches: this.branches(),
+      authors: this.authors(),
+    };
+    void this.read(
+      "History",
+      async (git) => {
+        const sha = focusRevision
+          ? (await git.run(["rev-parse", "--verify", focusRevision])).trim()
+          : locateSha;
+        const first = focusRevision ? await history(git, query, 0, pageSize) : undefined;
+        const offset =
+          sha && !first?.rows.some((c) => c.sha === sha)
+            ? await historyOffset(git, sha, pageSize)
+            : start;
+        const page = first && !offset ? first : await history(git, query, offset, pageSize);
+        const target = sha ? page.rows.find((c) => c.sha === sha) : undefined;
+        if (sha && !target) throw Error("Target moved. Refresh and retry.");
+        return { offset, page, target };
+      },
+      ({ offset, page, target }) => {
+        if (target && !focusRevision && this.target()?.sha !== target.sha) return;
+        if (target) {
+          if (focusRevision) this.target.set({ sha: target.sha });
+          this.selected.set(target);
+        }
+        this.windowOptions = options;
+        // 按页偏移，避免最后一页不足整页时向前翻页出现缺口。
+        const pages = newer
+          ? [page.rows, ...this.pages]
+          : append
+            ? [...this.pages, page.rows]
+            : [page.rows];
+        const trimmed = pages.length > limit;
+        this.pages = newer ? pages.slice(0, limit) : pages.slice(-limit);
+        this.start.set(append ? this.start() + (trimmed ? pageSize : 0) : offset);
+        const items = new Map<string, Commit>();
+        for (const page of this.pages) for (const row of page) items.set(row.sha, row);
+        this.history.set([...items.values()]);
+        this.more.set(newer ? trimmed || this.more() : page.more);
+        if (!append && !newer) {
+          if (!page.more) this.historyTotal.set(offset + items.size);
+          else
+            void this.read(
+              "History count",
+              (git) => historyCount(git, query, page.pinned),
+              (count) => this.historyTotal.set(count),
+            );
+        }
+      },
+    );
+  }
+  picked = signal<Commit[]>([]);
+  tree = signal(false);
+  comparing = signal(false);
+  private anchor = "";
+  selectedStash = signal<Stash | null>(null);
+  detail = signal<{ body: string; files: Change[]; groups?: Group[] }>({ body: "", files: [] });
+  // 只在已有 Diff 的连续提交切换期间保留面板位置。
+  holdDiff = signal(false);
+  showTab(tab: string) {
+    this.holdDiff.set(
+      tab === "Commit" &&
+        !this.tree() &&
+        (!!this.active() || (this.holdDiff() && this.busy().includes("Details"))),
+    );
+    if (tab !== this.tab()) transition();
+    this.tab.set(tab);
+    this.cancel("Details");
+    this.showFile(null);
+    this.detail.set({ body: "", files: [] });
+    const c = this.selected();
+    const selected = this.picked();
+    const stash = this.selectedStash();
+    if (tab === "Commit" && stash) {
+      void this.read(
+        "Details",
+        (git) => stashFiles(git, stash),
+        ({ tip, groups }) => {
+          this.selected.set({ ...tip, title: stash.title });
+          const files = groups.flatMap((group) => group.files);
+          this.detail.set({ body: "", files, groups });
+          this.showFile(files.find((f) => !f.binary) ?? files[0] ?? null);
+        },
+      );
+      return;
+    }
+    if (tab === "Commit" && c && this.tree()) {
+      void this.read(
+        "Details",
+        (git) => snapshot(git, c),
+        (value) => this.detail.set(value),
+      );
+      return;
+    }
+    if (tab === "Commit" && c)
+      void this.read(
+        "Details",
+        (git) =>
+          selected.length > 1 ? combined(git, selected, this.comparing()) : details(git, c),
+        (value) => {
+          this.detail.set(value);
+          const first = rows(
+            [{ title: "Changed files", files: value.files }],
+            "Tree",
+            "",
+            new Set(),
+            false,
+          ).find((r) => r.file && !r.file.binary);
+          this.showFile(
+            value.files.find((f) => f.path === c.historicalPath) ??
+              first?.file ??
+              value.files[0] ??
+              null,
+          );
+        },
+      );
+  }
+  selectStash(stash: Stash, row: Commit) {
+    this.target.set(null);
+    this.anchor = "";
+    this.picked.set([]);
+    this.tree.set(false);
+    this.comparing.set(false);
+    this.selectedStash.set(stash);
+    this.selected.set({ ...row, sha: stash.oid });
+    this.sidebar.set(true);
+    this.showTab("Commit");
+  }
+  select(c: Commit, mods?: { platform: boolean; shift: boolean }) {
+    this.selectedStash.set(null);
+    this.target.set(null);
+    const all = this.history();
+    const start = all.findIndex((row) => row.sha === this.anchor);
+    const end = all.findIndex((row) => row.sha === c.sha);
+    let selected = [c];
+    if (mods?.shift && start >= 0 && end >= 0) {
+      selected = all.slice(Math.min(start, end), Math.max(start, end) + 1);
+    } else {
+      this.anchor = c.sha;
+      if (mods?.platform) {
+        const ids = new Set(this.picked().map((row) => row.sha));
+        if (ids.has(c.sha)) ids.delete(c.sha);
+        else ids.add(c.sha);
+        selected = all.filter((row) => ids.has(row.sha));
+      }
+    }
+    this.tree.set(false);
+    this.comparing.set(false);
+    this.picked.set(selected);
+    this.selected.set(selected.find((row) => row.sha === c.sha) ?? selected[0] ?? null);
+    if (!selected.length) return this.showTab("Changes");
+    this.sidebar.set(true);
+    this.showTab("Commit");
+  }
+  locate(ref: Ref) {
+    this.selectedStash.set(null);
+    this.filtering.set(false);
+    this.anchor = "";
+    this.picked.set([]);
+    this.tree.set(false);
+    this.comparing.set(false);
+    this.full.set(false);
+    this.showTab("Branches");
+    this.target.set({ ...ref });
+    const filtered = this.search() || this.filtered() || this.fileScope();
+    const row =
+      filtered || this.busy().includes("History")
+        ? undefined
+        : this.history().find((c) => c.sha === ref.sha);
+    this.selected.set(row ?? null);
+    if (!row) {
+      this.fileScope.set(null);
+      this.branches.set([]);
+      this.authors.set([]);
+      this.search.set("");
+      this.loadHistory(false, false, ref.sha);
+    }
+  }
+  lists = signal(defaults());
+  moveFiles(paths: string[], id: string) {
+    const state = this.lists();
+    if (this.writing() || !state.lists.some((list) => list.id === id)) return;
+    const owners = new Map(state.assignments);
+    const requested = new Set(paths);
+    for (const file of this.files()) {
+      if (file.source !== "conflict" && requested.has(file.path)) owners.set(file.path, id);
+    }
+    this.updateLists({ ...state, assignments: [...owners] });
+  }
+  updateLists(state: ReturnType<typeof defaults>) {
+    this.lists.set(reconcile(state, this.files()));
+    this.persist();
+  }
+  setMode(staging: boolean) {
+    this.lists.set({ ...this.lists(), staging });
+    this.persist();
+  }
+  private persist() {
+    void saveLists(this.repo.root, this.lists()).catch(() =>
+      this.errors.update((old) => ({ ...old, Storage: "Could not save changelists" })),
+    );
+  }
+  groups(): Group[] {
+    const names = {
+      conflict: "Conflicts",
+      work: "Unstaged",
+      index: "Staged",
+      untracked: "Unversioned Files",
+    };
+    const state = this.lists();
+    if (!state.staging) {
+      const owners = new Map(state.assignments);
+      const tracked = this.files().filter(
+        (f) =>
+          f.source === "work" ||
+          f.source === "index" ||
+          (f.source === "untracked" && owners.has(f.path)),
+      );
+      return [
+        { title: names.conflict, files: this.files().filter((f) => f.source === "conflict") },
+        ...state.lists.map((list) => ({
+          custom: list.id !== "default" || list.title !== "Default Changelist",
+          title: list.title,
+          files: tracked.filter((f) => (owners.get(f.path) ?? "default") === list.id),
+        })),
+        {
+          title: names.untracked,
+          files: this.files().filter((f) => f.source === "untracked" && !owners.has(f.path)),
+        },
+      ];
+    }
+    return Object.entries(names).map(([source, title]) => ({
+      title,
+      files: this.files().filter((f) => f.source === source),
+    }));
+  }
+  expandedDiff = signal(false);
+  diffOptions = codeStyle;
+  lines = signal(false);
+  full = signal(false);
+  version = signal<{ file: Change; revision: Commit; mode: string } | null>(null);
+  inspectVersion(file: Change, mode: string) {
+    const revision = file.revision ?? this.selected();
+    if (revision && file.source === "commit" && !this.writing())
+      this.version.set({ file, revision, mode });
+  }
+  preview = signal<Preview>({});
+  showFile(file: Change | null, expanded = false, zoom = -1) {
+    this.version.set(null);
+    this.expandedDiff.set(expanded);
+    // 切换文件或刷新同一补丁时保持面板静止。
+    if (!!file !== !!this.active() && !this.holdDiff()) transition();
+    if (file) this.holdDiff.set(false);
+    this.lines.set(false);
+    this.cancel("Diff");
+    this.preview.set({});
+    if (!file) this.full.set(false);
+    this.active.set(file);
+    if (file) {
+      const revision = file.revision ?? this.selected();
+      const { context, ignore } = this.diffOptions();
+      void this.read<Preview>(
+        "Diff",
+        async (git) => {
+          if (file.source === "conflict") return conflictPreview(git, file);
+          const image = await imagePreview(git, file, revision, zoom);
+          if (image) return image;
+          const result = file.object
+            ? await contents(git, file)
+            : await diff(git, file, revision, expanded ? 2097152 : context, ignore);
+          if (result.message !== "Binary file") return result;
+          return binaryDetails(git, file, revision).catch(() => result);
+        },
+        (data) => this.preview.set(data),
+      );
+    }
+  }
+  refresh() {
+    if (this.writing()) return;
+    this.discard.set([]);
+    const focus = this.historyAfterWrite;
+    this.historyAfterWrite = "";
+    if (focus) this.resetNavigation();
+    this.loadHistory(false, false, "", focus);
+    this.cancel("Statistics");
+    void this.read(
+      "Changes",
+      async (git) => Promise.all([changes(git), loadLists(this.repo.root, settings().git.staging)]),
+      ([rows, lists]) => {
+        this.lists.set(reconcile(lists, rows));
+        this.persist();
+        this.files.set(rows);
+        if (this.mergeDrafts.size) {
+          const unresolved = new Set(
+            rows.filter((f) => f.source === "conflict").map((f) => f.path),
+          );
+          for (const key of this.mergeDrafts.keys())
+            if (!unresolved.has(key)) this.mergeDrafts.delete(key);
+        }
+        this.checked.set(new Set(this.included().map(identity)));
+        const active = this.active();
+        if (active && active.source !== "commit")
+          this.showFile(
+            rows.find((f) => f.source === active.source && f.path === active.path) ?? null,
+          );
+        if (settings().performance.statistics)
+          void this.read(
+            "Statistics",
+            (git) => statistics(git, rows),
+            (files) => this.files.set(files),
+          );
+      },
+    );
+    void this.read("Stash", stashHistory, (rows) => {
+      this.stashes.set(rows);
+      const selected = this.selectedStash();
+      if (selected) {
+        const match =
+          rows.find((row) => row.index === selected.index && row.oid === selected.oid) ??
+          rows.find((row) => row.oid === selected.oid);
+        if (match) this.selectedStash.set(match);
+        else {
+          this.selectedStash.set(null);
+          this.selected.set(null);
+          if (this.tab() === "Commit") this.showTab("Changes");
+        }
+      }
+      this.stash.set(rows[0] ?? null);
+      this.recoveryStash.set(rows.find((row) => row.title.includes(": GitUI · Auto · ")) ?? null);
+    });
+    void this.read("Operation", pending, (state) => this.pending.set(state));
+    void this.read("Remotes", remotes, (value) => this.remotes.set(value));
+    void this.read("Branches", references, (value) => {
+      const undo = this.undo();
+      if (undo && (undo.sha !== value.sha || undo.head !== value.head)) {
+        this.restoring.set(false);
+        this.undo.set(null);
+      }
+      this.head.set(value.head);
+      this.headSha.set(value.sha ?? "");
+      this.refs.set(value.refs);
+      void this.rememberBranch();
+    });
+  }
+}

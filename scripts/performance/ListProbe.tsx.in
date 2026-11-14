@@ -1,0 +1,101 @@
+// 仅供 list_memory.py 在临时包内运行。各组复用同一数据与窗口尺寸。
+import { cleanup, effect, Image, List, mount, Scroll, signal, Text, View } from "nsh";
+import { Window } from "nsh/desktop";
+import { stat, writeFile } from "fs/promises";
+import { GitBranch } from "./src/ui/lucide";
+import { Graph } from "./src/ui/Graph";
+import { Label } from "./src/ui/Controls";
+import { directory, mode, samples } from "./probe";
+
+function records(group:number) {
+  return Array.from({length:200},(_,i)=>({
+    id:(group*200+i).toString(16).padStart(8,"0").padEnd(40,"0"),
+    title:"Workspace "+group+" update "+i
+  }));
+}
+const rows=signal(records(0));
+const persistent=["reuse","same","switch","clear","verify"].includes(mode);
+const commits=["commit","view","reuse","same","switch","clear","verify","remount"].includes(mode);
+const generation=signal(0);
+const svg=(n:number)=>"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16'%3E%3Ccircle cx='8' cy='8' r='6' fill='rgb(10,100,"+n+")'/%3E%3C/svg%3E";
+const visible=signal(false);
+let live=0, created=0, cleared:number|undefined;
+// 单独验证复用行的数据绑定，避免增加内存测量组的响应式订阅。
+const bound=new Map<number,string>();
+function Row(p:{title:string;id:string}) {
+  live++; created++;
+  if(mode==="verify") {
+    const key=created;
+    effect(()=>{bound.set(key,p.id+" "+p.title);});
+    cleanup(()=>{bound.delete(key);});
+  }
+  cleanup(()=>{live--;});
+  return <View class="flex-row items-center gap-3" style={{height:28}}>
+    <If when={mode==="icons"}><Image src={GitBranch} style={{width:16,height:16}}/></If>
+    <If when={mode==="fixed" || mode==="dynamic"}>
+      <Image src={svg(mode==="fixed"?1:generation())} style={{width:16,height:16}}/>
+    </If>
+    <If when={commits} else={<Text>{p.title}</Text>}>
+      <Graph width={24} row={{column:0,incoming:[0],outgoing:[0]}}/>
+      <Label grow text={p.title} size="meta"/>
+      <Label text="Author" size="meta"/>
+      <Label text="2026-12-20 12:00:00" size="meta"/>
+      <Label text={p.id.slice(0,8)} mono size="small"/>
+    </If>
+  </View>;
+}
+const wait=(ms:number)=>new Promise<void>(done=>setTimeout(done,ms));
+async function sample(round:number) {
+  await writeFile(directory+"/sample"+round,JSON.stringify({live,created,cleared}));
+  for (;;) {
+    try { await stat(directory+"/resume"+round); return; }
+    catch { await wait(50); }
+  }
+}
+async function run() {
+  await wait(600);
+  for(let i=1;i<=samples[samples.length-1];i++){
+    generation.set(i);
+    if(mode==="same" || mode==="clear") rows.set(records(0));
+    if(["switch","verify","remount"].includes(mode)) rows.set(records(i%2));
+    visible.set(true);
+    await wait(180);
+    if(mode==="verify") {
+      const expected=new Set(rows().map(r=>r.id+" "+r.title));
+      if(!live || bound.size!==live || [...bound.values()].some(value=>!expected.has(value)))
+        throw Error("Stale row binding");
+    }
+    if(samples.includes(i)) await sample(i);
+    // 数据替换组保留 List，清空组在两轮之间移除数据。
+    if(persistent && i<samples[samples.length-1]) {
+      if(mode==="clear") rows.set([]);
+      await wait(100);
+      // 空数据不保证回收虚拟行，单独记录组件池，最终卸载仍须归零。
+      if(mode==="clear") cleared=live;
+      continue;
+    }
+    visible.set(false);
+    await wait(100);
+    if(live) throw Error("Rows retained");
+  }
+  await wait(500);
+  await sample(0);
+  if(mode==="commit" || mode==="switch" || mode==="remount") {
+    await wait(10000);
+    await sample(-1);
+  }
+}
+function Probe(){
+  void run();
+  return <Window id="main" title={mode} defaultSize={{width:900,height:600}}>
+    <If when={visible()}>
+      {/* 普通滚动容器只挂载与虚拟列表首屏缓冲区相同的 65 行。 */}
+      <If when={mode==="view"} else={<List class="flex-1" each={mode==="empty"?[]:rows()} estimatedItemSize={28} keyExtractor={r=>r.id}>
+        {r=><Row title={r().title} id={r().id}/>}
+      </List>}>
+        <Scroll class="flex-1"><View>{rows().slice(0,65).map(r=><Row title={r.title} id={r.id}/>)}</View></Scroll>
+      </If>
+    </If>
+  </Window>;
+}
+mount(Probe);

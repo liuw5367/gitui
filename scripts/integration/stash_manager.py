@@ -1,0 +1,110 @@
+"""储藏和还原仅在自动清理的临时仓库里运行，任何远程访问均禁用。"""
+from pathlib import Path
+import os
+import subprocess
+import tempfile
+
+os.chdir(Path(__file__).resolve().parents[2])
+env = dict(os.environ, GIT_ALLOW_PROTOCOL="", GIT_CONFIG_GLOBAL="/dev/null",
+           GIT_CONFIG_NOSYSTEM="1", GIT_AUTHOR_NAME="Test", GIT_COMMITTER_NAME="Test",
+           GIT_AUTHOR_EMAIL="a@example.invalid", GIT_COMMITTER_EMAIL="a@example.invalid")
+
+
+def git(*args):
+    return subprocess.check_output(["/usr/bin/git", *args], cwd=repo, env=env, text=True).strip()
+
+
+def add(name, subject):
+    (repo/name).write_text(name+" content "+subject.lower()+"\n")
+    git("add",name)
+    git("commit","-qm",subject)
+
+
+def drive(actions, ready="Working tree clean"):
+    start = f"""
+await app.setViewport(1100,720)
+await app.type("Repository path","{repo}")
+await app.press("Open")
+await app.waitUntil(() => app.texts().includes("Seed") && app.texts().includes("{ready}"))
+await app.wait(300)
+"""
+    subprocess.run(["/opt/homebrew/bin/nsh","test","--target","macos","App.tsx"],
+                   text=True,input=start+actions,env=env,check=True)
+
+
+with tempfile.TemporaryDirectory(dir="/private/tmp",prefix="gitui-stashes-") as folder:
+    repo=Path(folder)
+    git("init","-qb","main")
+    add("base","Seed")
+    file=repo/"base"
+    file.write_text("edited")
+    git("add","base")
+    file.write_text("local")
+    extra=repo/"extra.txt"
+    extra.write_text("extra")
+    menu="""
+await app.press("Branches")
+await app.rightClick("Stashes · 0")
+await app.chooseMenuItem("Save stash")
+await app.waitFor("Stash name")
+"""
+    drive(menu+"""
+await app.type("Stash name","Example")
+await app.press("Include untracked")
+await app.press("Confirm Save")
+await app.waitUntil(()=>app.texts().includes("Save stash succeeded"))
+""","Default Changelist")
+    assert not extra.exists() and "Example" in git("stash","list"), (extra.exists(),git("stash","list"),git("status","--short"))
+    file.write_text("newer")
+    git("stash","push","-m","Keep this")
+    top=git("rev-parse","refs/stash")
+    drive("""
+await app.waitUntil(()=>app.texts().includes("stash@{1}"))
+await app.press("stash@{1}")
+await app.waitUntil(()=>app.texts().includes("extra.txt") && app.texts().includes("Staged") && app.texts().includes("Unstaged"))
+if (app.count("Close stashes")) throw Error("History stash opened as a modal")
+await app.press("extra.txt")
+await app.waitFor("Code diff")
+await app.waitUntil(()=>app.texts().includes("extra"))
+await app.press("Seed")
+await app.waitUntil(()=>app.texts().includes("Changed files") && !app.texts().includes("extra.txt"))
+await app.press("Branches")
+await app.waitFor("Locate stash 1")
+await app.type("Search commits","not a commit")
+await app.waitUntil(()=>!app.count("stash@{1}"))
+await app.press("Locate stash 1")
+await app.waitFor("stash@{1}")
+if (app.value("Search commits") || app.count("Close stashes")) throw Error("Stash was not located in History")
+await app.rightClick("Locate stash 1")
+await app.chooseMenuItem("Pop")
+await app.waitFor("Confirm Pop")
+await app.press("Cancel")
+""")
+    assert len(git("stash","list").splitlines())==2
+    for action in ["Apply","Pop"]:
+        drive(f"""
+await app.press("Branches")
+await app.waitFor("Locate stash 1")
+await app.rightClick("Locate stash 1")
+await app.chooseMenuItem("{action}")
+await app.waitFor("Confirm {action}")
+await app.press("Confirm {action}")
+await app.waitUntil(()=>app.texts().includes("{action} stash succeeded"))
+""")
+        assert file.read_text()=="local" and git("show",":base")=="edited" and extra.read_text()=="extra"
+        if action=="Apply":
+            git("restore","--staged","--worktree","base")
+            extra.unlink()
+        else:
+            git("stash","push","-u","-m","Discard this")
+            break
+    drive("""
+await app.press("Branches")
+await app.waitFor("Locate stash 0")
+await app.rightClick("Locate stash 0")
+await app.chooseMenuItem("Drop")
+await app.waitFor("Confirm Drop")
+await app.press("Confirm Drop")
+await app.waitUntil(()=>app.texts().includes("Drop stash succeeded"))
+""")
+    assert git("rev-parse","refs/stash")==top and len(git("stash","list").splitlines())==1

@@ -1,0 +1,161 @@
+import { Tooltip } from "nsh/base";
+import { uiFamily } from "../design/appearance";
+import { t } from "../settings/i18n";
+import { Text, View } from "nsh";
+import { colors, glyph, layout, type, type Tone } from "../design/theme";
+import { Icon, type IconName } from "./Icon";
+import { Tabs } from "./Tabs";
+
+export function Label(p: {
+  text: string;
+  tone?: Tone;
+  size?: keyof typeof type;
+  bold?: boolean;
+  mono?: boolean;
+  grow?: boolean;
+}) {
+  return (
+    <Text
+      style={{
+        color: colors()[p.tone ?? "ink"],
+        fontSize: type[p.size ?? "body"],
+        fontFamily: p.mono ? "Menlo" : uiFamily(),
+        fontWeight: p.bold ? 600 : 400,
+        flex: p.grow ? 1 : undefined,
+        flexShrink: 1,
+        numberOfLines: 1,
+        textOverflow: "ellipsis",
+      }}
+    >
+      {p.text}
+    </Text>
+  );
+}
+
+// 保留原生 Input 的焦点、编辑和提交行为，外层负责分配宽度。
+export function searchStyle(width?: number) {
+  return {
+    width,
+    height: layout.search,
+    fontFamily: uiFamily(),
+    fontSize: type.meta,
+    color: colors().ink,
+    paddingHorizontal: 4,
+  };
+}
+
+export function fieldStyle(surface: "sidebar" | "canvas" = "sidebar") {
+  return {
+    height: layout.field,
+    fontFamily: uiFamily(),
+    fontSize: type.body,
+    color: colors().ink,
+    paddingHorizontal: 8,
+    backgroundColor: colors()[surface],
+    borderRadius: layout.radius,
+  };
+}
+
+export function Hint(p: { label: string; shortcut?: string }) {
+  return (
+    <Tooltip>
+      <View
+        class="px-2 py-1 rounded-md"
+        style={{ backgroundColor: colors().toolbar, borderWidth: 1, borderColor: colors().line }}
+      >
+        <Label text={t(p.label) + (p.shortcut ? "  " + p.shortcut : "")} size="meta" />
+      </View>
+    </Tooltip>
+  );
+}
+
+export function Button(p: {
+  label: string;
+  icon?: IconName;
+  compact?: boolean;
+  small?: boolean;
+  primary?: boolean;
+  shortcut?: string;
+  disabled?: boolean;
+  action: () => void;
+}) {
+  return (
+    <View
+      role="button"
+      accessibilityLabel={p.label}
+      tooltip={p.compact ? <Hint label={p.label} shortcut={p.shortcut} /> : undefined}
+      disabled={p.disabled}
+      class="flex-row items-center justify-center gap-1.5 hover:bg-black/5 dark:hover:bg-white/10 active:opacity-60"
+      style={{
+        height: p.small ? layout.search : layout.button,
+        width: p.compact ? layout.button : undefined,
+        paddingHorizontal: p.compact ? 0 : 8,
+        borderRadius: layout.radius,
+        opacity: p.disabled ? 0.48 : 1,
+        backgroundColor: p.primary ? colors().accent : undefined,
+      }}
+      onPress={() => {
+        if (!p.disabled) p.action();
+      }}
+    >
+      <If when={p.icon}>
+        {(icon) => (
+          <Icon
+            name={icon()}
+            size={p.compact || p.small ? glyph.small : glyph.normal}
+            color={p.primary ? colors().contrast : colors().ink}
+          />
+        )}
+      </If>
+      <If when={!p.compact}>
+        <Label
+          text={t(p.label)}
+          size={p.small ? "meta" : undefined}
+          bold={p.primary}
+          tone={p.primary ? "contrast" : "ink"}
+        />
+      </If>
+    </View>
+  );
+}
+
+export function Segments(p: {
+  label: string;
+  options: string[];
+  value: string;
+  change: (v: string) => void;
+  disabled?: string;
+}) {
+  return (
+    <Tabs.Root
+      accessibilityLabel={p.label}
+      value={p.value}
+      onValueChange={(v) => {
+        if (v && v !== p.disabled) p.change(v);
+      }}
+    >
+      <Tabs.List
+        class="flex-row p-0.5 gap-0.5"
+        style={{ borderRadius: 8, backgroundColor: colors().chip }}
+      >
+        <Each of={p.options}>
+          {(item) => (
+            <Tabs.Tab value={item()} label={item()} disabled={item() === p.disabled} class="flex-1">
+              <View
+                class="items-center justify-center hover:bg-black/5 dark:hover:bg-white/10 active:opacity-60"
+                style={{
+                  height: layout.segment,
+                  borderRadius: layout.radius,
+                  opacity: item() === p.disabled ? 0.45 : 1,
+                  backgroundColor: p.value === item() ? colors().canvas : undefined,
+                }}
+              >
+                <Label text={t(item())} size="meta" bold={p.value === item()} />
+              </View>
+            </Tabs.Tab>
+          )}
+        </Each>
+      </Tabs.List>
+    </Tabs.Root>
+  );
+}

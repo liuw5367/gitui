@@ -1,0 +1,8 @@
+# AGENTS.md
+
+先读 README.md；改动稳定行为或配置时同步相关文档。
+
+- 仓库根目录是 macOS 原生 TSX 应用入口。保持无应用层 Rust、Node 运行时和 WebView。
+- 组件与主题优先复用，兼顾 macOS 15、系统明暗模式、窄窗口和键盘。内容区支持文本选择。组件改动同步核对 Gallery。
+- UI 改动运行 sh scripts/check-ui.sh；原生交互用 sh scripts/check-ui.sh --target macos。截图只放 files.local/shots/。测试 Git 写操作使用临时仓库。
+- scripts/fixtures/gen-repo.sh 改动需 bash -n 和 .tmp/ 实际生成验证。

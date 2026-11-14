@@ -1,0 +1,123 @@
+import { expect, open, test } from "nsh/test";
+
+test("desktop entry", async () => {
+  const app = await open("./Preview.tsx", { platform: "macos", width: 1160, height: 740 });
+  await app.press("Switch repository");
+  await app.press("reader-web");
+  expect(app.texts()).toContain("main");
+});
+
+test("Gallery opens independently", async () => {
+  const app = await open("./Preview.tsx", { platform: "macos", width: 1100, height: 720 });
+  await app.keyboard.press("mod+shift+d");
+  await app.wait(240);
+  expect(app.window("gallery").state()?.visible).toBe(true);
+  await app.window("gallery").pressClose();
+});
+
+test("branch navigation preserves the branch tab", async () => {
+  const app = await open("./Preview.tsx", { platform: "macos", width: 820, height: 540 });
+  expect(app.texts()).toContain("Unstaged");
+  await app.press("Branches");
+  await app.press("feature/search");
+  expect(app.texts()).toContain("Remotes");
+  await app.press("Commit");
+  expect(app.texts()).toContain("Changed files");
+  await app.press("Changes");
+  expect(app.texts()).toContain("Staged");
+});
+
+test("history opens the first diff and restores the workspace", async () => {
+  const app = await open("./Preview.tsx", { platform: "macos", width: 1100, height: 720 });
+  await app.press("Restore workspace state on launch");
+  expect(app.texts()).toContain("Changed files");
+  expect(app.texts()).toContain("src/workspace.ts");
+  await app.press("Split");
+  await app.press("Maximize");
+  await app.press("Restore");
+  await app.press("Close diff");
+  await app.press("Changes");
+  await app.press("App.tsx");
+  expect(app.texts()).toContain("src/App.tsx");
+});
+
+test("copy the selected SHA and file path", async () => {
+  const app = await open("./Preview.tsx", { platform: "macos", width: 1100, height: 720 });
+  await app.press("Keep search results in sync");
+  await app.press("Copy SHA");
+  expect(app.clipboard()).toBe("ea9c26e".padEnd(40, "0"));
+  await app.press("Copy path");
+  expect(app.clipboard()).toBe("src/workspace.ts");
+  await app.waitUntil(() =>
+    app.texts().some((t) => t === "Copied to clipboard" || t === "Copy requested"),
+  );
+  await app.press("Dismiss");
+});
+
+test("repository switches keep only independent input drafts", async () => {
+  const app = await open("./Preview.tsx", { platform: "macos", width: 940, height: 600 });
+  await app.type("Draft", "draft one");
+  await app.press("Switch repository");
+  await app.press("Mirage");
+  expect(app.value("Draft")).toBe("");
+  await app.press("Switch repository");
+  await app.press("GitUI");
+  expect(app.value("Draft")).toBe("draft one");
+});
+
+test("Welcome and invalid path", async () => {
+  const app = await open("../App.tsx", { platform: "macos", width: 920, height: 600, storage: {} });
+  await app.type("Repository path", "/missing-gitui-test");
+  await app.press("Open");
+  await app.waitUntil(() => app.texts().some((t) => t.includes("Error")));
+  expect(app.texts()).toContain("Open Repository…");
+});
+
+test("Gallery file statistics and tree controls", async () => {
+  const app = await open("./GalleryPreview.tsx", {
+    platform: "macos",
+    reducedMotion: true,
+    width: 850,
+    height: 640,
+  });
+  await app.press("File Tree");
+  await app.waitUntil(() => app.texts().includes("+36"));
+  await app.press("Include group:Default Changelist");
+  await app.press("Collapse all");
+  expect(app.texts().includes("Sidebar.tsx")).toBe(false);
+  await app.press("Expand all");
+  await app.press("File view");
+  await app.chooseMenuItem("List");
+  await app.waitUntil(() => app.texts().includes("Sidebar.tsx"));
+});
+
+test("Gallery controls and Git details share desktop components", async () => {
+  const app = await open("./GalleryPreview.tsx", { platform: "macos", width: 850, height: 640 });
+  await app.press("Refresh");
+  expect(app.texts()).toContain("Refreshed");
+  await app.type("Gallery search", "App.tsx");
+  expect(app.value("Gallery search")).toBe("App.tsx");
+  await app.press("Git details");
+  await app.waitUntil(() => app.texts().includes("1a527a90"));
+  expect(app.texts()).toContain("+30");
+  expect(app.texts()).toContain("−45");
+  expect(app.texts()).toContain("头像.png");
+});
+
+test("repository picker caps scanned fallback but not search results", async () => {
+  const repositories = Array.from({ length: 12 }, (_, i) => "/fixture/scan-" + (i + 10));
+  const app = await open("../App.tsx", {
+    platform: "macos",
+    width: 920,
+    height: 600,
+    storage: {
+      "gitui.settings.1": JSON.stringify({ repositories }),
+    },
+  });
+  await app.waitFor("Scanned repositories");
+  expect(app.texts()).toContain("scan-19");
+  expect(app.texts()).not.toContain("scan-20");
+  await app.type("Repository path", "scan-");
+  await app.waitFor("scan-21");
+  expect(app.texts()).toContain("scan-20");
+});

@@ -1,0 +1,417 @@
+import { Menu, type MenuItem } from "nsh/desktop";
+import { run } from "process";
+import { Hint } from "../Controls";
+import { t } from "../../settings/i18n";
+import { ChangeStats } from "./ChangeStats";
+import { fileIcon, statusTone } from "./appearance";
+import { cleanup, computed, effect, List, signal, View } from "nsh";
+import { Input, MenuButton } from "nsh/base";
+import type { ListRef, Modifiers } from "nsh/types";
+import { colors, glyph, layout, transition } from "../../design/theme";
+import { searchStyle, Button, Label } from "../Controls";
+import { Icon } from "../Icon";
+import { useCopy } from "../Copy";
+import { collapsedIds, identity, rows, type Group, type Mode, type Row } from "./tree";
+import type { Change } from "../../git/parse";
+
+// 只将绝对路径作为独立参数传入固定脚本，不拼接文件名到脚本中。
+async function reveal(paths: string[]) {
+  const script =
+    'function run(paths) { ObjC.import("AppKit"); const urls=paths.map(path=>$.NSURL.fileURLWithPath(path)); $.NSWorkspace.sharedWorkspace.activateFileViewerSelectingURLs(urls); }';
+  const result = await run("osascript", ["-l", "JavaScript", "-e", script, ...paths], {
+    timeoutMs: 10000,
+  });
+  if (result.code !== 0) throw Error(result.stderr || "Could not reveal in Finder");
+}
+
+export function FileTree(p: {
+  groups: Group[];
+  select: (file: Change) => void;
+  current?: Change | null;
+  actions?: string[];
+  run?: (file: Change, id: string) => void;
+  context?: (file: Change | undefined, files: Change[]) => MenuItem[];
+  error?: (message: string) => void;
+  gutter?: number;
+  rootOnly?: boolean;
+  resetKey?: string;
+  checked?: Set<string>;
+  check?: (ids: Set<string>) => void;
+  empty?: string;
+  clean?: boolean;
+  loading?: boolean;
+  root?: string;
+}) {
+  const copy = useCopy();
+  const mode = signal<Mode>("Tree");
+  const query = signal("");
+  const filter = signal("");
+  let timer: number | undefined;
+  cleanup(() => clearTimeout(timer));
+  function search(text: string) {
+    query.set(text);
+    clearTimeout(timer);
+    // 只在大型文件树合并连续输入，小列表保持即时反馈。
+    if (text && p.groups.some((g) => g.files.length > 2000))
+      timer = setTimeout(() => filter.set(text), 120);
+    else filter.set(text);
+  }
+  const rootOnly = signal(p.rootOnly ?? p.resetKey === "work");
+  const closed = signal(new Set<string>());
+  const selected = signal(new Set<string>());
+  const cursor = signal("");
+  const anchor = signal("");
+  const visible = computed(() => rows(p.groups, mode(), filter(), closed(), !!p.check, rootOnly()));
+  const byId = computed(
+    () =>
+      new Map(
+        p.context
+          ? p.groups.flatMap((group) => group.files.map((file) => [identity(file), file] as const))
+          : [],
+      ),
+  );
+  let list: ListRef | undefined;
+  // 提交切换时复用虚拟列表和工具栏，清空上一版本的搜索、折叠和选择状态。
+  effect(() => {
+    if (p.resetKey === undefined) return;
+    search("");
+    mode.set("Tree");
+    rootOnly.set(p.rootOnly ?? p.resetKey === "work");
+    closed.set(new Set());
+    selected.set(new Set());
+    cursor.set("");
+    anchor.set("");
+  });
+  function collapse() {
+    closed.set(collapsedIds(p.groups, mode()));
+  }
+  function choose(row: Row, mods: Pick<Modifiers, "platform" | "shift">) {
+    cursor.set(row.id);
+    if (!row.file) {
+      const hidden = new Set(closed());
+      const inverted = rootOnly() && !!row.directory;
+      if (row.open !== inverted) hidden.add(row.id);
+      else hidden.delete(row.id);
+      transition("control");
+      closed.set(hidden);
+      return;
+    }
+    let next = new Set<string>();
+    const from = visible().findIndex((r) => r.id === anchor());
+    const to = visible().indexOf(row);
+    if (mods.shift && from >= 0) {
+      for (const r of visible().slice(Math.min(from, to), Math.max(from, to) + 1))
+        if (r.file) next.add(r.id);
+    } else {
+      if (mods.platform) next = new Set(selected());
+      if (next.has(row.id)) next.delete(row.id);
+      else next.add(row.id);
+      anchor.set(row.id);
+    }
+    selected.set(next);
+    if (next.has(row.id)) p.select(row.file);
+  }
+  function move(row: Row, key: string, mods: Modifiers) {
+    const items = visible();
+    let i = items.indexOf(row);
+    if (key === "ArrowLeft" && !row.open) i = items.findIndex((r) => r.id === row.parent);
+    else if (key === "ArrowDown" || (key === "ArrowRight" && row.open)) i++;
+    else if (key === "ArrowUp") i--;
+    else if (!row.file && (key === "ArrowRight" || key === "ArrowLeft")) return choose(row, mods);
+    else return;
+    if (!items[i]) return;
+    cursor.set(items[i].id);
+    if (items[i].file) choose(items[i], mods);
+    list?.scrollToIndex({ index: i, animated: false, viewPosition: 0.5 });
+  }
+  function mark(row: Row) {
+    const ids = row.members ?? [];
+    const n = ids.filter((id) => p.checked?.has(id)).length;
+    return !n ? "Square" : n === ids.length ? "SquareCheck" : "SquareMinus";
+  }
+  function toggle(row: Row) {
+    const next = new Set(p.checked);
+    const clear = mark(row) === "SquareCheck";
+    for (const id of row.members ?? [])
+      if (clear) next.delete(id);
+      else next.add(id);
+    p.check?.(next);
+  }
+  return (
+    <View class="flex-1 gap-1">
+      <View class="flex-row items-center">
+        <View
+          class="flex-row flex-1 items-center gap-1 px-1.5 rounded-md"
+          style={{ backgroundColor: p.check ? colors().canvas : undefined }}
+        >
+          <If when={p.check}>
+            <Icon name="Search" size={glyph.small} color={colors().muted} />
+          </If>
+          <Input
+            accessibilityLabel="Filter files"
+            placeholder={t("Filter files")}
+            class="flex-1"
+            value={query()}
+            onSubmit={() => {
+              if (!query().trim()) return;
+              clearTimeout(timer);
+              filter.set(query());
+              const items = visible();
+              const name = query().trim().toLowerCase();
+              const hit =
+                items.find((r) => r.file?.path.toLowerCase() === name) ??
+                items.find((r) => r.file?.path.split("/").pop()?.toLowerCase() === name) ??
+                items.find((r) => r.file);
+              if (!hit) return;
+              choose(hit, { platform: false, shift: false });
+              list?.scrollToIndex({
+                index: items.indexOf(hit),
+                animated: false,
+                viewPosition: 0.5,
+              });
+            }}
+            onChange={(e) => search(e.value)}
+            style={searchStyle()}
+          />
+        </View>
+        <Button
+          label="Expand all"
+          icon="Maximize2"
+          compact
+          action={() => {
+            search("");
+            rootOnly.set(false);
+            closed.set(new Set());
+          }}
+        />
+        <Button
+          label="Collapse all"
+          icon="Minimize2"
+          compact
+          action={() => {
+            search("");
+            rootOnly.set(false);
+            collapse();
+          }}
+        />
+        <MenuButton
+          tooltip={<Hint label="File view" />}
+          accessibilityLabel="File view"
+          class="items-center justify-center rounded-md hover:bg-black/5 dark:hover:bg-white/10"
+          style={{ width: layout.button, height: layout.button }}
+          items={["List", "Tree", "Compact"].map((id) => ({
+            id,
+            label: t(id),
+            checked: mode() === id,
+          }))}
+          onSelect={(e) => {
+            transition("control");
+            mode.set(e.id as Mode);
+          }}
+        >
+          <Icon
+            name={mode() === "List" ? "List" : mode() === "Tree" ? "FolderTree" : "ListTree"}
+            color={colors().ink}
+          />
+        </MenuButton>
+      </View>
+      <If when={!visible().length}>
+        <If
+          when={p.loading || (p.clean && !query().trim())}
+          else={
+            <Label
+              text={query() ? t("No matching files") : (p.empty ?? t("No changes"))}
+              tone="muted"
+            />
+          }
+        >
+          <View
+            class="items-center gap-2 py-5"
+            accessibilityLabel={p.loading ? "Loading working tree" : "Clean working tree"}
+          >
+            <View
+              class="items-center justify-center rounded-lg"
+              style={{
+                width: 32,
+                height: 32,
+                backgroundColor: p.loading ? colors().chip : colors().addition,
+              }}
+            >
+              <Icon
+                name={p.loading ? "RefreshCw" : "CircleCheck"}
+                size={18}
+                color={p.loading ? colors().muted : colors().positive}
+              />
+            </View>
+            <Label
+              text={p.loading ? t("Loading…") : (p.empty ?? t("Working tree clean"))}
+              bold
+              size="meta"
+            />
+            <View style={{ height: 16 }}>
+              <If when={!p.loading}>
+                <Label text={t("No local changes")} tone="muted" size="small" />
+              </If>
+            </View>
+          </View>
+        </If>
+      </If>
+      <List
+        class="flex-1"
+        style={{ marginRight: -(p.gutter ?? 0) }}
+        each={visible()}
+        estimatedItemSize={layout.fileRow + 2}
+        separator={<View style={{ height: 2 }} />}
+        ref={(ref) => {
+          list = ref;
+        }}
+        keyExtractor={(r) => r.id}
+      >
+        {(row) => (
+          <View class="flex-row items-center" style={{ paddingRight: p.gutter }}>
+            <If when={p.check && row().members?.length}>
+              <View
+                role="button"
+                tooltip={<Hint label={mark(row()) === "SquareCheck" ? "Uncheck" : "Check"} />}
+                focusable
+                accessibilityLabel={"Include " + row().id}
+                class="items-center justify-center"
+                style={{ width: 20, height: layout.fileRow }}
+                onPress={() => toggle(row())}
+              >
+                <Icon
+                  size={glyph.file}
+                  name={mark(row())}
+                  color={mark(row()) === "Square" ? colors().muted : colors().accent}
+                />
+              </View>
+            </If>
+            <View
+              role="button"
+              focusable
+              accessibilityLabel={row().file?.path ?? row().title}
+              class="flex-1 flex-row items-center gap-1 rounded-md hover:bg-black/5 dark:hover:bg-white/10"
+              style={{
+                height: layout.fileRow,
+                paddingLeft: Math.min(row().depth, 4) * 10 + 3,
+                paddingRight: 4,
+                backgroundColor:
+                  (row().file &&
+                    (selected().size
+                      ? selected().has(row().id)
+                      : p.current && identity(p.current) === row().id)) ||
+                  (!row().file && cursor() === row().id)
+                    ? colors().selected
+                    : undefined,
+              }}
+              onKeyDown={(e) =>
+                move(visible().find((i) => i.id === cursor()) ?? row(), e.key, e.modifiers)
+              }
+              onContextMenu={(e) => {
+                const file = row().file;
+                const path = file?.path ?? row().directory;
+                const files =
+                  file && selected().has(row().id)
+                    ? visible().flatMap((r) => (r.file && selected().has(r.id) ? [r.file] : []))
+                    : file
+                      ? [file]
+                      : (row().members ?? []).flatMap((id) => byId().get(id) ?? []);
+                const actions =
+                  p.context?.(file, files) ??
+                  (file && !file.submodule
+                    ? (p.actions ?? []).map((id) => ({
+                        label: t(id),
+                        onSelect: () => p.run?.(file, id),
+                      }))
+                    : []);
+                if (!actions.length && !path) return;
+                const paths = file
+                  ? [...new Set(files.map((f) => f.path))]
+                  : path
+                    ? [path.slice(0, -1)]
+                    : [];
+                const directory = file
+                  ? file.path.slice(0, file.path.lastIndexOf("/") + 1)
+                  : row().directory;
+                const root = p.root;
+                const absolute = paths.map((item) => root + "/" + item);
+                void Menu.popup(
+                  [
+                    ...actions,
+                    actions.length > 0 && paths.length > 0 && { type: "separator" },
+                    !!paths.length && {
+                      label: t("Copy names"),
+                      onSelect: () =>
+                        void copy(paths.map((item) => item.split("/").pop()).join("\n")),
+                    },
+                    !!paths.length && {
+                      label: t("Copy relative paths"),
+                      onSelect: () => void copy(paths.join("\n")),
+                    },
+                    !!root &&
+                      !!paths.length && {
+                        label: t("Copy absolute paths"),
+                        onSelect: () => void copy(absolute.join("\n")),
+                      },
+                    ((!!root && !!paths.length) || !!directory) && { type: "separator" },
+                    !!root &&
+                      !!paths.length && {
+                        label: t("Reveal in Finder"),
+                        onSelect: () =>
+                          void reveal(absolute).catch((error) => p.error?.(String(error))),
+                      },
+                    !!directory && {
+                      label: t("Filter by directory"),
+                      onSelect: () => search(directory),
+                    },
+                  ],
+                  e.pagePosition,
+                ).catch((error) => p.error?.(String(error)));
+              }}
+              onPress={(e) => choose(row(), e.modifiers)}
+            >
+              <Icon
+                name={
+                  row().file ? fileIcon(row().file!) : row().open ? "ChevronDown" : "ChevronRight"
+                }
+                size={glyph.file}
+                color={colors().muted}
+              />
+              <Label
+                text={row().depth || row().custom ? row().title : t(row().title)}
+                size="meta"
+                tone={statusTone(row().file?.status)}
+                bold={!row().depth}
+                grow
+              />
+              <If when={row().folder}>
+                <View style={{ maxWidth: 60 }}>
+                  <Label text={row().folder!} tone="muted" size="small" />
+                </View>
+              </If>
+              <If when={row().count}>
+                <Label text={String(row().count)} size="small" tone="muted" />
+              </If>
+              <If when={row().file}>
+                {(file) => (
+                  <>
+                    <If when={file().source === "index"}>
+                      <Label text={t("Index")} size="small" tone="muted" />
+                    </If>
+                    <ChangeStats added={file().added} deleted={file().deleted} />
+                    <Label
+                      text={file().status}
+                      size="small"
+                      bold
+                      tone={statusTone(file().status)}
+                    />
+                  </>
+                )}
+              </If>
+            </View>
+          </View>
+        )}
+      </List>
+    </View>
+  );
+}

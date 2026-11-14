@@ -1,0 +1,50 @@
+import { test, expect } from "nsh/test";
+import { mergeSource, assemble, mergePatch } from "../src/git/mergeBlocks";
+
+function source(text: string) {
+  const body = text
+    .split("\n")
+    .map((row) => "+" + row)
+    .join("\n");
+  return mergeSource(
+    "--- /dev/null\n+++ b/test\n@@ -0,0 +1," +
+      text.split("\n").length +
+      " @@\n" +
+      body +
+      "\n\\ No newline at end of file\n",
+  );
+}
+const first =
+  "<<<<<<< HEAD\r\nours\r\n||||||| base\r\nold\r\n=======\r\ntheirs\r\n>>>>>>> branch\r\n";
+const second = "<<<<<<< HEAD\n=======\nadded\n>>>>>>> incoming\n";
+test("diff3 and ordinary conflicts preserve untouched edits, CRLF and EOF", () => {
+  const data = source("edited\n" + first + "middle\n" + second + "end")!;
+  expect(data.blocks.length).toBe(2);
+  expect(assemble(data, [])).toBe(data.text);
+  expect(assemble(data, ["Both", "Left"])).toBe("edited\nours\r\ntheirs\r\nmiddle\nend");
+  expect(assemble(data, ["Right", "Right"])).toBe("edited\ntheirs\r\nmiddle\nadded\nend");
+  expect(() => mergePatch(data, ["Left"])).toThrow();
+  expect(mergePatch(data, ["Left", "Right"]).endsWith("+end\n\\ No newline at end of file\n")).toBe(
+    true,
+  );
+});
+test("malformed, nested and nonstandard markers cannot create a resolution", () => {
+  for (const raw of [
+    "plain",
+    first + "<<<<<<< x",
+    first + ">>>>>>> x",
+    first + "========",
+    first + "<<<<<<< x\n" + second,
+    first + "=======\n",
+    first + "\0",
+  ]) {
+    expect(!!source(raw)).toBe(false);
+  }
+});
+
+test("custom text supports empty choices, full overrides and marker checks", () => {
+  const data = source("prefix\n" + first + second + "tail")!;
+  expect(assemble(data, [{ text: "" }, { text: "custom\n" }])).toBe("prefix\ncustom\ntail");
+  expect(mergePatch(data, ["Left", "Right"], "hand edited").includes("+hand edited")).toBe(true);
+  expect(() => mergePatch(data, ["Left", "Right"], "<<<<<<< HEAD")).toThrow();
+});

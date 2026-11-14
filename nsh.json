@@ -1,0 +1,23 @@
+{
+  "name": "GitUI",
+  "id": "dev.gitui.desktop",
+  "version": "0.1.0",
+  "build": 1,
+  "appearance": "system",
+  "updater": {
+    "github": "liuw5367/gitui",
+    "publicKey": "kf2jsahsGC1Vi1byks8XfPN0yQ2ldvAYdlwuWN8hFyo="
+  },
+  "capabilities": {
+    "clipboard": true,
+    "windows": true,
+    "process": { "execute": ["git", "osascript", "env", "/usr/bin/open", "/bin/rm"] }
+  },
+  "icon": "icon.png",
+  "dependencies": {
+    "nsh-ui-sdk": {
+      "github": "realmorrisliu/nsh-ui-sdk",
+      "version": "^0.16.0"
+    }
+  }
+}

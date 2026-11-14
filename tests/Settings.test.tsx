@@ -1,0 +1,73 @@
+import { test, expect } from "nsh/test";
+import { formatDate } from "../src/settings/format";
+import { system, validateTools } from "../src/settings/tools";
+test("tool paths exclude relative commands, lists and incorrect basenames", () => {
+  validateTools({ ...system, node: "/tmp/tool path/node" });
+  for (const git of ["../git", "/bin/sh", "/dir:/bin/git", "/a/../git"])
+    expect(() => validateTools({ ...system, git })).toThrow();
+});
+test("absolute and relative formats use the selected timestamp", () => {
+  const instant = new Date(2024, 0, 2, 3, 4, 5).getTime() / 1000;
+  expect(formatDate(instant, false, "Absolute")).toBe("2024-01-02 03:04:05");
+  expect(formatDate(instant, true, "Absolute")).toBe("2024-01-02 03:04:05");
+  expect(formatDate(instant, false, "Compact")).toBe("01/02 03:04");
+  expect(formatDate(instant, false, "Relative", instant * 1000 + 7200000)).toBe("2h ago");
+});
+
+import { due, frequency } from "../src/settings/schedule";
+test("update preferences migrate and weekly checks wait seven full days", () => {
+  const start = 1700000000000,
+    week = 7 * 86400000;
+  expect(frequency(undefined)).toBe("Weekly");
+  expect(frequency("invalid")).toBe("Weekly");
+  expect(frequency("Never")).toBe("Never");
+  expect(due("Never", 0, start)).toBe(false);
+  expect(due("Every launch", start, start)).toBe(true);
+  expect(due("Weekly", 0, start)).toBe(true);
+  expect(due("Weekly", start, start + week - 1)).toBe(false);
+  expect(due("Weekly", start, start + week)).toBe(true);
+  expect(due("Weekly", start, start - 1)).toBe(true);
+});
+
+import { parseAppearance, standard } from "../src/design/appearance";
+test("appearance defaults and invalid sizes preserve readable controls", () => {
+  expect(parseAppearance()).toEqual(standard);
+  expect(parseAppearance({ size: 99, density: "broken" as never })).toEqual(standard);
+  expect(parseAppearance({ size: 16, density: "Relaxed" }).size).toBe(16);
+});
+
+import { defaultKeys, allowed, parseKeys, recorded } from "../src/settings/actions";
+test("keyboard mapping rejects reserved and duplicate combinations and preserves cleared actions", () => {
+  expect(Object.values(defaultKeys).every(allowed)).toBe(true);
+  for (const key of ["mod+q", "mod+c", "mod+ctrl+f", "a", "shift+s", "escape", "ctrl+ctrl+a"])
+    expect(allowed(key)).toBe(false);
+  expect(parseKeys({ refresh: "mod+o" })).toEqual(defaultKeys);
+  expect(parseKeys({ refresh: "mod+1" }).sidebar).toBe("");
+  expect(parseKeys({ refresh: "mod+1" }).refresh).toBe("mod+1");
+  expect(parseKeys({ refresh: "" }).refresh).toBe("");
+  expect(
+    recorded({
+      code: "KeyR",
+      key: "R",
+      modifiers: { platform: true, control: false, alt: false, altGraph: false, shift: true },
+    }),
+  ).toBe("mod+shift+r");
+});
+
+import { gitDefaults, parseGit } from "../src/settings/git";
+test("git settings preserve legacy auto stash without silently changing new repositories", () => {
+  expect(parseGit()).toEqual(gitDefaults);
+  expect(parseGit(undefined, true).autoStash).toBe(true);
+  expect(parseGit({ autoStash: false }, true).autoStash).toBe(false);
+  expect(parseGit({ recent: -1 }).recent).toBe(20);
+});
+
+import { historyDefaults, parsePerformance } from "../src/settings/performance";
+test("history pagination accepts bounded page sizes and counts", () => {
+  expect(parsePerformance({ pages: 0, pageSize: 999999 })).toEqual(historyDefaults);
+  expect(parsePerformance({ pages: 2, pageSize: 100, statistics: false })).toEqual({
+    pages: 2,
+    pageSize: 100,
+    statistics: false,
+  });
+});

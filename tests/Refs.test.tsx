@@ -1,0 +1,91 @@
+import { test, expect } from "nsh/test";
+import type { Ref } from "../src/git/refs";
+import { refRows } from "../src/repository/refTree";
+
+function local(name: string): Ref {
+  return {
+    name,
+    full: "refs/heads/" + name,
+    sha: "abc",
+    current: false,
+    kind: "Local",
+    upstream: "",
+    tracking: "",
+  };
+}
+test("reference tree sorts folders first at every level and retains full names", () => {
+  const refs = ["z", "feat/z", "fix/a", "feat/b/c", "feat/a", "a"].map(local);
+  const rows = refRows(refs, new Set(["Local/feat", "Local/feat/b", "Local/fix"]), "Local", false);
+  expect(rows.map((r) => r.depth + ":" + r.name).join()).toBe(
+    "0:feat,1:b,2:c,1:a,1:z,0:fix,1:a,0:a,0:z",
+  );
+  expect(rows[3].ref?.full).toBe("refs/heads/feat/a");
+  expect(rows[6].ref?.full).toBe("refs/heads/fix/a");
+});
+test("search reveals matches without changing per-group folder state", () => {
+  const refs = [local("feat/a")],
+    expanded = new Set(["Favorites/feat"]);
+  expect(refRows(refs, expanded, "Local", false).length).toBe(1);
+  expect(refRows(refs, expanded, "Local", true).length).toBe(2);
+  expect(refRows(refs, expanded, "Favorites", false).length).toBe(2);
+  expect(refRows(refs, expanded, "Local", false).length).toBe(1);
+});
+
+import { groupBadges, visibleBadges } from "../src/ui/RefBadges";
+
+test("history reserves space for a tag alongside the current branch", () => {
+  const head = { ...local("main"), current: true };
+  const tag: Ref = { ...local("v1"), full: "refs/tags/v1", kind: "Tags" };
+  const items = groupBadges([local("topic"), tag, head]).get(head.sha)!;
+  for (const wide of [true, false])
+    expect(
+      visibleBadges(items, wide)
+        .map((r) => r.full)
+        .join(),
+    ).toBe("refs/heads/main,refs/tags/v1");
+  expect(items.length).toBe(3);
+  expect(visibleBadges([tag], false)[0].kind).toBe("Tags");
+});
+
+test("distinct branches use available colors across commits before reusing one", () => {
+  const refs = ["feat/a", "feat/b", "fix/ui", "main"].map((name) => ({
+    ...local(name),
+    sha: name,
+  }));
+  const badges = groupBadges(refs);
+  expect(new Set(refs.map((ref) => badges.get(ref.sha)![0].slot)).size).toBe(4);
+});
+
+test("remote prefixes are hidden without changing the full branch identity", () => {
+  const ref: Ref = {
+    ...local("team/origin/feature/ui"),
+    full: "refs/remotes/team/origin/feature/ui",
+    kind: "Remotes",
+  };
+  const group = "Remotes/team/origin";
+  expect(
+    refRows([ref], new Set(), group, false, "team/origin/".length).map((row) => row.name),
+  ).toEqual(["feature"]);
+  expect(
+    refRows([ref], new Set([group + "/feature"]), group, false, "team/origin/".length)[1].ref?.full,
+  ).toBe(ref.full);
+});
+
+test("history merges a local branch only with its upstream on the same commit", () => {
+  const remote: Ref = {
+    ...local("origin/main"),
+    full: "refs/remotes/origin/main",
+    kind: "Remotes",
+  };
+  const tracked = { ...local("main"), trackingRef: remote.full };
+  const unrelated = { ...remote, name: "backup/main", full: "refs/remotes/backup/main" };
+  const items = groupBadges([tracked, remote, unrelated]).get(tracked.sha)!;
+  expect(items.map((item) => item.full)).toEqual([tracked.full, unrelated.full]);
+  expect(items[0].mergedRemote).toBe(remote.full);
+  for (const wide of [true, false])
+    expect(visibleBadges(groupBadges([tracked, remote]).get(tracked.sha)!, wide).length).toBe(1);
+  expect(groupBadges([tracked, { ...remote, sha: "old" }]).get(tracked.sha)![0].mergedRemote).toBe(
+    undefined,
+  );
+  expect(groupBadges([local("main"), remote]).get(remote.sha)!.length).toBe(2);
+});
