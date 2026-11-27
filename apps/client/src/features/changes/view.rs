@@ -10,7 +10,7 @@ use super::commands::ChangesCommands;
 use crate::app::session::{ChangeEntry, StashDiff, Tab};
 use crate::design::{self, metrics};
 use crate::i18n;
-use nsh_core::element::desktop::MenuItem;
+use crate::ui::menu::ContextItem;
 use nsh_core::prelude::*;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -494,17 +494,17 @@ pub(crate) fn changelists_panel(
                         let set_cmd = row_cmd.clone();
                         let set_name = name.clone();
                         items.push(
-                            MenuItem::new(i18n::t(lang.as_str(), "changelists.setDefault"))
+                            ContextItem::new(i18n::t(lang.as_str(), "changelists.setDefault"))
                                 .on_select(move || {
                                     set_cmd.set_active_changelist(Some(set_name.clone()));
                                 }),
                         );
-                        items.push(MenuItem::separator());
+                        items.push(ContextItem::separator());
 
                         let rename_cmd = row_cmd.clone();
                         let rename_name = name.clone();
                         items.push(
-                            MenuItem::new(i18n::t(lang.as_str(), "changelists.renameAction"))
+                            ContextItem::new(i18n::t(lang.as_str(), "changelists.renameAction"))
                                 .on_select(move || {
                                     rename_cmd.open_rename_changelist(rename_name.clone());
                                 }),
@@ -512,23 +512,24 @@ pub(crate) fn changelists_panel(
                         let delete_cmd = row_cmd.clone();
                         let delete_name = name;
                         items.push(
-                            MenuItem::new(i18n::t(lang.as_str(), "changelists.delete")).on_select(
-                                move || delete_cmd.delete_changelist(delete_name.clone()),
-                            ),
+                            ContextItem::new(i18n::t(lang.as_str(), "changelists.delete"))
+                                .on_select(move || {
+                                    delete_cmd.delete_changelist(delete_name.clone())
+                                }),
                         );
-                        items.push(MenuItem::separator());
+                        items.push(ContextItem::separator());
                     }
                     let stage_cmd = row_stage_cmd.clone();
                     let stage_name = row_name.clone();
                     items.push(
-                        MenuItem::new(i18n::t(lang.as_str(), "changes.stageAll")).on_select(
+                        ContextItem::new(i18n::t(lang.as_str(), "changes.stageAll")).on_select(
                             move || stage_cmd.stage_changelist(stage_name.clone(), true),
                         ),
                     );
                     let unstage_cmd = row_stage_cmd.clone();
                     let unstage_name = row_name.clone();
                     items.push(
-                        MenuItem::new(i18n::t(lang.as_str(), "changes.unstageAll")).on_select(
+                        ContextItem::new(i18n::t(lang.as_str(), "changes.unstageAll")).on_select(
                             move || unstage_cmd.stage_changelist(unstage_name.clone(), false),
                         ),
                     );
@@ -688,8 +689,12 @@ pub(crate) fn changelists_panel(
                                     let unstage_command = unstage_command.clone();
                                     let unstage_directory = unstage_directory.clone();
                                     let unstage_changelist = unstage_changelist.clone();
-                                    let items = vec![
-                                        MenuItem::new(i18n::t(lang.as_str(), "changes.stageAll"))
+                                    let items =
+                                        vec![
+                                            ContextItem::new(i18n::t(
+                                                lang.as_str(),
+                                                "changes.stageAll",
+                                            ))
                                             .on_select(move || {
                                                 stage_command.stage_directory(
                                                     stage_directory.clone(),
@@ -697,7 +702,10 @@ pub(crate) fn changelists_panel(
                                                     true,
                                                 );
                                             }),
-                                        MenuItem::new(i18n::t(lang.as_str(), "changes.unstageAll"))
+                                            ContextItem::new(i18n::t(
+                                                lang.as_str(),
+                                                "changes.unstageAll",
+                                            ))
                                             .on_select(move || {
                                                 unstage_command.stage_directory(
                                                     unstage_directory.clone(),
@@ -705,7 +713,7 @@ pub(crate) fn changelists_panel(
                                                     false,
                                                 );
                                             }),
-                                    ];
+                                        ];
                                     crate::ui::menu::popup_at(items, event.page_position);
                                 })
                                 .into_element();
@@ -1410,12 +1418,12 @@ fn file_menu(
     open_editor: std::sync::Arc<dyn Fn(String)>,
     reveal_path: std::sync::Arc<dyn Fn(String)>,
     move_to_changelist: std::sync::Arc<dyn Fn(String, Option<String>)>,
-) -> Vec<MenuItem> {
+) -> Vec<ContextItem> {
     let language_now = language.get_untracked();
     let lang = language_now.as_str();
     let absolute = format!("{}/{}", repo_root.trim_end_matches('/'), path);
     let mut items = vec![
-        MenuItem::new(i18n::t(
+        ContextItem::new(i18n::t(
             lang,
             if is_staged {
                 "changes.unstage"
@@ -1427,18 +1435,18 @@ fn file_menu(
             let toggle_stage = toggle_stage.clone();
             move || toggle_stage(index)
         }),
-        MenuItem::separator(),
-        MenuItem::new(i18n::t(lang, "files.openInEditor")).on_select({
+        ContextItem::separator(),
+        ContextItem::new(i18n::t(lang, "files.openInEditor")).on_select({
             let open_editor = open_editor.clone();
             let absolute = absolute.clone();
             move || open_editor(absolute.clone())
         }),
-        MenuItem::new(i18n::t(lang, "files.revealInFinder")).on_select({
+        ContextItem::new(i18n::t(lang, "files.revealInFinder")).on_select({
             let reveal_path = reveal_path.clone();
             let absolute = absolute.clone();
             move || reveal_path(absolute.clone())
         }),
-        MenuItem::new(i18n::t(lang, "files.copyPath")).on_select({
+        ContextItem::new(i18n::t(lang, "files.copyPath")).on_select({
             let copy_text = copy_text.clone();
             let absolute = absolute.clone();
             move || copy_text(absolute.clone())
@@ -1446,37 +1454,37 @@ fn file_menu(
     ];
 
     // 移入清单：不改暂存状态，所以不受 staged / untracked 限制。
-    let mut targets: Vec<MenuItem> = changelists
+    let mut targets: Vec<ContextItem> = changelists
         .iter()
         .map(|list| {
             let move_to_changelist = move_to_changelist.clone();
             let name = list.name.clone();
             let path = path.to_string();
             let target = name.clone();
-            MenuItem::new(name).on_select(move || {
+            ContextItem::new(name).on_select(move || {
                 move_to_changelist(path.clone(), Some(target.clone()));
             })
         })
         .collect();
     if !targets.is_empty() {
-        targets.push(MenuItem::separator());
+        targets.push(ContextItem::separator());
     }
     targets.push(
-        MenuItem::new(i18n::t(lang, "changelists.default")).on_select({
+        ContextItem::new(i18n::t(lang, "changelists.default")).on_select({
             let move_to_changelist = move_to_changelist.clone();
             let path = path.to_string();
             move || move_to_changelist(path.clone(), None)
         }),
     );
-    items.push(MenuItem::separator());
-    items.push(MenuItem::submenu(
+    items.push(ContextItem::separator());
+    items.push(ContextItem::submenu(
         i18n::t(lang, "changelists.moveTo"),
         targets,
     ));
 
-    items.push(MenuItem::separator());
+    items.push(ContextItem::separator());
     items.push(
-        MenuItem::new(i18n::t(lang, "changes.revert"))
+        ContextItem::new(i18n::t(lang, "changes.revert"))
             .disabled(is_staged || is_untracked)
             .on_select({
                 let discard_change = discard_change.clone();

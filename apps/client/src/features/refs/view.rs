@@ -15,7 +15,7 @@ use crate::design::{self, metrics};
 use crate::features::search::commands::SearchCommands;
 use crate::i18n;
 use crate::ui;
-use nsh_core::element::desktop::MenuItem;
+use crate::ui::menu::ContextItem;
 use nsh_core::prelude::*;
 
 pub(crate) fn refs_sidebar(
@@ -1160,7 +1160,7 @@ pub(crate) fn local_branch_menu_items(
     current_branch: String,
     can_rebase: bool,
     _has_origin: bool,
-) -> Vec<MenuItem> {
+) -> Vec<ContextItem> {
     let mut items = Vec::with_capacity(12);
     let checkout_cmd = cmd.clone();
     let checkout_name = branch_name.clone();
@@ -1290,7 +1290,7 @@ pub(crate) fn remote_branch_menu_items(
     branch_name: String,
     current_branch: String,
     can_rebase: bool,
-) -> Vec<MenuItem> {
+) -> Vec<ContextItem> {
     let full_name = format!("{remote}/{branch_name}");
     let mut items = Vec::with_capacity(8);
     let search = cmd.search.clone();
@@ -1367,7 +1367,7 @@ pub(crate) fn tag_menu_items(
     name: String,
     remotes: Vec<String>,
     commit: Option<String>,
-) -> Vec<MenuItem> {
+) -> Vec<ContextItem> {
     let has_local = cmd.session.tabs.with_untracked(|tabs| {
         tabs.iter()
             .find(|tab| tab.id == tab_id)
@@ -3306,7 +3306,7 @@ fn menu_row(
     note: String,
     track: String,
     color: fn() -> AdaptiveColor,
-    items: Vec<MenuItem>,
+    items: Vec<ContextItem>,
     _index: usize,
 ) -> AnyElement {
     return view()

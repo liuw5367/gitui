@@ -19,7 +19,7 @@ use crate::features::refs::commands::RefsCommands;
 use crate::features::search::commands::SearchCommands;
 use crate::filters::When;
 use crate::i18n;
-use nsh_core::element::desktop::MenuItem;
+use crate::ui::menu::ContextItem;
 use nsh_core::prelude::*;
 
 const AUTHOR_MIN_W: f32 = 80.0;
@@ -1522,7 +1522,7 @@ fn commit_menu(
     squash_range: Option<(String, String, Vec<(String, String)>)>,
     refs: &RefsCommands,
     commit_cmd: &CommitCommands,
-) -> Vec<MenuItem> {
+) -> Vec<ContextItem> {
     let lang = language.get_untracked();
     let lang = lang.as_str();
     let short = commit.short.as_str();
@@ -1565,52 +1565,52 @@ fn commit_menu(
     };
 
     let mut items = vec![
-        MenuItem::new(i18n::t(lang, "menu.openDiff")).on_select({
+        ContextItem::new(i18n::t(lang, "menu.openDiff")).on_select({
             let open = open.clone();
             move || open()
         }),
-        MenuItem::separator(),
-        MenuItem::new(i18n::t(lang, "menu.checkout")).on_select({
+        ContextItem::separator(),
+        ContextItem::new(i18n::t(lang, "menu.checkout")).on_select({
             let checkout = checkout.clone();
             let sha = sha.clone();
             move || checkout(sha.clone())
         }),
-        MenuItem::new(i18n::t(lang, "form.newBranch")).on_select({
+        ContextItem::new(i18n::t(lang, "form.newBranch")).on_select({
             let search = search_for_form.clone();
             let sha = sha.clone();
             move || search.open_form_from(crate::features::search::FormKind::NewBranch, sha.clone())
         }),
-        MenuItem::new(i18n::t(lang, "form.newTag")).on_select({
+        ContextItem::new(i18n::t(lang, "form.newTag")).on_select({
             let search = search_for_form.clone();
             let sha = sha.clone();
             move || search.open_form_from(crate::features::search::FormKind::NewTag, sha.clone())
         }),
-        MenuItem::separator(),
-        MenuItem::new(i18n::t(lang, "menu.cherryPick")).on_select({
+        ContextItem::separator(),
+        ContextItem::new(i18n::t(lang, "menu.cherryPick")).on_select({
             let cherry = cherry.clone();
             let sha = sha.clone();
             move || cherry(sha.clone())
         }),
-        MenuItem::new(i18n::t(lang, "menu.revert")).on_select({
+        ContextItem::new(i18n::t(lang, "menu.revert")).on_select({
             let revert = revert.clone();
             let sha = sha.clone();
             move || revert(sha.clone())
         }),
-        MenuItem::new(i18n::t(lang, "menu.mergeIntoCurrent")).on_select({
+        ContextItem::new(i18n::t(lang, "menu.mergeIntoCurrent")).on_select({
             let merge = merge.clone();
             let sha = sha.clone();
             move || {
                 let _ = merge(sha.clone());
             }
         }),
-        MenuItem::new(i18n::t(lang, "rewrite.editMessage")).on_select({
+        ContextItem::new(i18n::t(lang, "rewrite.editMessage")).on_select({
             let open_reword = open_reword.clone();
             let sha = sha.clone();
             let summary = summary.to_string();
             let short = short.to_string();
             move || open_reword(sha.clone(), short.clone(), summary.clone())
         }),
-        MenuItem::new(i18n::t(lang, "rewrite.squashTitle"))
+        ContextItem::new(i18n::t(lang, "rewrite.squashTitle"))
             .disabled(!can_squash)
             .on_select({
                 let open_squash = open_squash.clone();
@@ -1621,31 +1621,31 @@ fn commit_menu(
                     }
                 }
             }),
-        MenuItem::separator(),
-        MenuItem::new(i18n::t(lang, "branch.resetSoft")).on_select({
+        ContextItem::separator(),
+        ContextItem::new(i18n::t(lang, "branch.resetSoft")).on_select({
             let recovery = recovery.clone();
             let sha = sha.clone();
             move || recovery.reset_to(sha.clone(), git::ResetMode::Soft)
         }),
-        MenuItem::new(i18n::t(lang, "branch.resetMixed")).on_select({
+        ContextItem::new(i18n::t(lang, "branch.resetMixed")).on_select({
             let recovery = recovery.clone();
             let sha = sha.clone();
             move || recovery.reset_to(sha.clone(), git::ResetMode::Mixed)
         }),
-        MenuItem::new(i18n::t(lang, "branch.resetHard")).on_select({
+        ContextItem::new(i18n::t(lang, "branch.resetHard")).on_select({
             let recovery = recovery.clone();
             let sha = sha.clone();
             move || recovery.reset_to(sha.clone(), git::ResetMode::Hard)
         }),
-        MenuItem::separator(),
-        MenuItem::new(i18n::t(lang, "menu.copySha")).on_select({
+        ContextItem::separator(),
+        ContextItem::new(i18n::t(lang, "menu.copySha")).on_select({
             let search = search_for_copy.clone();
             let sha = sha.clone();
             move || {
                 crate::shared::os::copy_text(search.session.notice, search.language, sha.clone())
             }
         }),
-        MenuItem::new(i18n::t(lang, "menu.copyMessage")).on_select({
+        ContextItem::new(i18n::t(lang, "menu.copyMessage")).on_select({
             let search = search_for_copy.clone();
             let summary = summary.to_string();
             move || {
@@ -2284,11 +2284,11 @@ fn commit_ref_menu_items(
     targets: &[CommitRefTarget],
     context: &RefBadgeMenuContext,
     sha: &str,
-) -> Vec<MenuItem> {
+) -> Vec<ContextItem> {
     return targets
         .iter()
         .map(|target| {
-            MenuItem::submenu(
+            ContextItem::submenu(
                 target.full_reference(),
                 commit_ref_target_menu_items(target, context, sha),
             )
@@ -2300,7 +2300,7 @@ fn commit_ref_target_menu_items(
     target: &CommitRefTarget,
     context: &RefBadgeMenuContext,
     sha: &str,
-) -> Vec<MenuItem> {
+) -> Vec<ContextItem> {
     match target {
         CommitRefTarget::LocalBranch { name } => {
             crate::features::refs::view::local_branch_menu_items(

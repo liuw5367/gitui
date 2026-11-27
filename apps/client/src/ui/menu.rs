@@ -18,51 +18,104 @@
 use nsh_core::element::desktop::MenuItem;
 use nsh_core::prelude::*;
 
-/// 在给定页面坐标弹出原生菜单。
-///
-/// 页面只组装 [`MenuItem`]，NSH 的原生菜单入口由 UI 层统一持有。
-pub(crate) fn popup_at(items: Vec<MenuItem>, position: nsh_core::Point<Points>) {
-    let _ = nsh_core::element::desktop::popup_menu_at(items, position);
+/// 在交给 NSMenu 前保留可见性和分组信息。
+#[derive(Clone)]
+pub(crate) enum ContextItem {
+    Action(MenuItem, bool),
+    Separator,
 }
 
-/// 一个普通动作项。`enabled` 为 false 时置灰且不可选。
+impl ContextItem {
+    pub(crate) fn new(label: impl Into<String>) -> Self {
+        Self::Action(MenuItem::new(label), true)
+    }
+
+    pub(crate) fn separator() -> Self {
+        Self::Separator
+    }
+
+    pub(crate) fn submenu(label: impl Into<String>, items: Vec<Self>) -> Self {
+        let items = visible_items(items);
+        let visible = !items.is_empty();
+        Self::Action(MenuItem::submenu(label, items), visible)
+    }
+
+    pub(crate) fn disabled(mut self, disabled: bool) -> Self {
+        if let Self::Action(_, visible) = &mut self {
+            *visible = !disabled;
+        }
+        self
+    }
+
+    pub(crate) fn on_select(self, select: impl Fn() + 'static) -> Self {
+        match self {
+            Self::Action(item, visible) => Self::Action(item.on_select(select), visible),
+            Self::Separator => Self::Separator,
+        }
+    }
+}
+
+fn visible_items(items: Vec<ContextItem>) -> Vec<MenuItem> {
+    let mut visible = Vec::new();
+    let mut separator_pending = false;
+    for item in items {
+        match item {
+            ContextItem::Separator => separator_pending = !visible.is_empty(),
+            ContextItem::Action(item, true) => {
+                if separator_pending {
+                    visible.push(MenuItem::separator());
+                    separator_pending = false;
+                }
+                visible.push(item);
+            }
+            ContextItem::Action(_, false) => {}
+        }
+    }
+    visible
+}
+
+/// 在给定页面坐标弹出原生菜单。
+pub(crate) fn popup_at(items: Vec<ContextItem>, position: nsh_core::Point<Points>) {
+    let items = visible_items(items);
+    if !items.is_empty() {
+        let _ = nsh_core::element::desktop::popup_menu_at(items, position);
+    }
+}
+
+/// 不适用于当前对象的动作不会进入原生右键菜单。
 pub(crate) fn action(
     label: impl Into<String>,
     enabled: bool,
     on_select: impl Fn() + 'static,
-) -> MenuItem {
-    return MenuItem::new(label).disabled(!enabled).on_select(on_select);
+) -> ContextItem {
+    ContextItem::new(label)
+        .disabled(!enabled)
+        .on_select(on_select)
 }
 
-/// 一个可勾选项。`checked` 由调用方持有，选中时回调只负责切换。
 pub(crate) fn checkable(
     label: impl Into<String>,
     checked: bool,
     enabled: bool,
     on_select: impl Fn() + 'static,
-) -> MenuItem {
-    return MenuItem::new(label)
-        .checked(checked)
-        .disabled(!enabled)
-        .on_select(on_select);
+) -> ContextItem {
+    ContextItem::Action(
+        MenuItem::new(label).checked(checked).on_select(on_select),
+        enabled,
+    )
 }
 
-/// 一个危险动作项（删除、丢弃、强制推送、跳过钩子）。
-///
-/// 与普通项在 `NSMenu` 里外观相同——系统菜单不支持自定义颜色，因此「危险」的
-/// 表达完全靠：1) 调用方在选择后弹确认框；2) 文案写清对象与后果。这个函数存在
-/// 的意义是让危险项在代码里可被检索与审查，而不是伪装成视觉差异。
+/// 危险动作的确认由调用方负责。
 pub(crate) fn danger(
     label: impl Into<String>,
     enabled: bool,
     on_select: impl Fn() + 'static,
-) -> MenuItem {
-    return MenuItem::new(label).disabled(!enabled).on_select(on_select);
+) -> ContextItem {
+    action(label, enabled, on_select)
 }
 
-/// 分隔线。
-pub(crate) fn divider() -> MenuItem {
-    return MenuItem::separator();
+pub(crate) fn divider() -> ContextItem {
+    ContextItem::separator()
 }
 
 /// 一个「点一下就弹菜单」的按钮。
@@ -217,7 +270,7 @@ fn menu_button_at(
 pub(crate) fn menu_icon_button(
     name: &'static str,
     label: impl Fn() -> String + 'static,
-    build_items: impl Fn() -> Vec<MenuItem> + 'static,
+    build_items: impl Fn() -> Vec<ContextItem> + 'static,
 ) -> impl IntoElement {
     let build_items = std::rc::Rc::new(build_items);
     let a11y = label();
@@ -236,7 +289,7 @@ pub(crate) fn menu_icon_button(
         // `nsh_base::button` 的按压不带坐标，这里用不带锚点的 `popup_menu`：
         // 菜单在指针处弹出，指针就落在这个按钮上。
         .on_press(move |_: &()| {
-            let items = build_items();
+            let items = visible_items(build_items());
             let _ = nsh_core::element::desktop::popup_menu(items);
         })
         .child(crate::ui::icon::icon_view(
@@ -249,4 +302,24 @@ pub(crate) fn menu_icon_button(
 /// 一级菜单标题（菜单栏用，与右键菜单无关）。
 pub(crate) fn section(label: impl Into<String>) -> MenuItem {
     return MenuItem::new(label);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn context_menu_hides_unavailable_actions_and_empty_groups() {
+        let items = visible_items(vec![
+            ContextItem::separator(),
+            ContextItem::new("First"),
+            ContextItem::separator(),
+            ContextItem::new("Unavailable").disabled(true),
+            ContextItem::separator(),
+            ContextItem::submenu("Empty", vec![ContextItem::new("Hidden").disabled(true)]),
+            ContextItem::new("Last"),
+            ContextItem::separator(),
+        ]);
+        assert_eq!(items.len(), 3);
+    }
 }
