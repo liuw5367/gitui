@@ -130,6 +130,69 @@ impl RecoveryCommands {
         self.history_action("cherry", sha);
     }
 
+    /// 按选区快照中的顺序拣选，目标仓库不随确认期间的标签切换而改变。
+    pub(crate) fn cherry_pick_selection(&self, tab_id: u64, shas: Vec<String>) {
+        let tabs = self.session.tabs;
+        let Some((branch, head)) = tabs.with_untracked(|tabs| {
+            tabs.iter()
+                .find(|tab| tab.id == tab_id)
+                .map(|tab| (tab.branch.clone(), tab.head_oid.clone()))
+        }) else {
+            return;
+        };
+        let language = self.language;
+        let notice = self.notice;
+        let lang = language.get_untracked();
+        let short_ids = shas
+            .iter()
+            .map(|sha| sha.chars().take(7).collect::<String>())
+            .collect::<Vec<_>>()
+            .join(", ");
+        let pending = interactions::confirm(
+            i18n::with_arguments(
+                lang.as_str(),
+                "confirm.cherryPickManyTitle",
+                &[("count", shas.len().to_string())],
+            ),
+            i18n::with_arguments(
+                lang.as_str(),
+                "confirm.cherryPickManyMessage",
+                &[("commits", short_ids), ("branch", branch.clone())],
+            ),
+            "pick",
+            i18n::t(lang.as_str(), "confirm.cherryPickAction"),
+            i18n::t(lang.as_str(), "common.cancel"),
+            false,
+        );
+        spawn(async move {
+            if !pending.await {
+                return;
+            }
+            let mut list = tabs.get_untracked();
+            let Some(tab) = list.iter_mut().find(|tab| tab.id == tab_id) else {
+                return;
+            };
+            let lang = language.get_untracked();
+            let unchanged = tab.open_repo().is_ok_and(|repo| {
+                repo.operation() == git::Operation::None
+                    && repo.resolve_commit("HEAD").ok() == head
+                    && repo.abbrev_branch().ok().as_deref() == Some(branch.as_str())
+            });
+            if !unchanged {
+                interactions::notify(notice, i18n::t(lang.as_str(), "branch.targetChanged"));
+                return;
+            }
+            match ops::cherry_pick_many(tab, &shas.iter().map(String::as_str).collect::<Vec<_>>()) {
+                Ok(Some(_)) => {
+                    interactions::notify(notice, i18n::t(lang.as_str(), "toast.historyDone"))
+                }
+                Ok(None) => {}
+                Err(detail) => interactions::notify(notice, detail),
+            }
+            tabs.set(list);
+        });
+    }
+
     /// 反向提交（原 `revert_commit`）：先确认。
     pub(crate) fn revert_commit(&self, sha: String) {
         self.history_action("revert", sha);

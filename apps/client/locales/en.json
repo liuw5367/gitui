@@ -479,6 +479,8 @@
     "checkoutTitle": "Checkout %{short}?",
     "checkoutMessage": "The repository leaves the current branch and works on a detached HEAD. Commits made here belong to no branch until you create one.",
     "checkoutAction": "Checkout",
+    "cherryPickManyTitle": "Cherry-pick %{count} commits?",
+    "cherryPickManyMessage": "Apply these commits to %{branch}, oldest first: %{commits}",
     "cherryPickTitle": "Cherry-pick %{short}?",
     "cherryPickMessage": "The commit is replayed on the current branch as a new commit. Conflicts, if any, are resolved in the conflict view.",
     "cherryPickAction": "Cherry-pick",

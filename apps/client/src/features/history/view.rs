@@ -338,11 +338,19 @@ pub(crate) fn history(
         .map(|(_, _, commits)| commits.len() >= 2)
         .unwrap_or(false);
     let squash_range = squash_range.filter(|_| can_squash);
-    let squash_range_for_bar = squash_range.clone();
+    let pick_range = tab.compare_range();
+    let pick_commits = commits.clone();
+    let recovery_for_bar = cmd.recovery.clone();
+    let pick_has_target =
+        tab.operation == git::Operation::None && matches!(&tab.head, git::HeadState::Branch(_));
     // 「清空选择」复用对比模式的取消：把 compare 集合清掉。
     let clear_selection: std::sync::Arc<dyn Fn()> = {
         let cmd = cmd.clone();
-        std::sync::Arc::new(move || cmd.set_compare_mode(false))
+        std::sync::Arc::new(move || {
+            cmd.state.multi_commit_selection.set(None);
+            cmd.state.multi_commit_data.set(None);
+            cmd.set_compare_mode(false);
+        })
     };
     let total = commits.len();
     let now = store::now_unix();
@@ -851,9 +859,21 @@ pub(crate) fn history(
         )
         // 06 板的多选操作栏：选中两个以上提交时出现。
         .child(dynamic(move || -> AnyElement {
-            if !can_squash {
+            let selected = multi_commit_selection.get().filter(|selection| selection.tab_id == tab_id);
+            let selected_commits: Vec<_> = if let Some(selection) = selected {
+                pick_commits.iter().rev().filter(|commit| selection.shas.contains(&commit.sha)).collect()
+            } else if let Some((newest, oldest)) = pick_range {
+                pick_commits.get(newest..=oldest).unwrap_or_default().iter().rev().collect()
+            } else {
+                Vec::new()
+            };
+            let count = selected_commits.len();
+            if count < 2 {
                 return view().w_full().h(px(0.0)).into_element();
             }
+            let can_pick = pick_has_target && selected_commits.iter().all(|commit| commit.parents.len() <= 1);
+            let shas: Vec<_> = selected_commits.iter().map(|commit| commit.sha.clone()).collect();
+            let recovery = recovery_for_bar.clone();
             // 这个动态块是 `Fn`，每次渲染都取一份新的克隆。
             let open_squash = {
                 let commit = commit_for_bar.clone();
@@ -863,8 +883,8 @@ pub(crate) fn history(
                     },
                 )
             };
-            let range = squash_range_for_bar.clone();
-            let range_for_text = range.clone();
+            let range = squash_range_for_shas(&pick_commits, &shas);
+
             let clear = clear_selection.clone();
             return view()
                 .w_full()
@@ -881,14 +901,7 @@ pub(crate) fn history(
                         i18n::with_arguments(
                             language_value.get().as_str(),
                             "compare.selected",
-                            &[(
-                                "count",
-                                range_for_text
-                                    .as_ref()
-                                    .map(|(_, _, commits)| commits.len())
-                                    .unwrap_or(0)
-                                    .to_string(),
-                            )],
+                            &[("count", count.to_string())],
                         )
                     })
                     .text_size(px(crate::ui::SECONDARY))
@@ -900,7 +913,7 @@ pub(crate) fn history(
                     move || i18n::t(language_value.get().as_str(), "rewrite.squashTitle"),
                     crate::ui::button::ButtonVariant::Secondary,
                     crate::ui::button::ButtonSize::Small,
-                    false,
+                    range.is_none(),
                     {
                         let open_squash = open_squash.clone();
                         let range = range.clone();
@@ -910,6 +923,13 @@ pub(crate) fn history(
                             }
                         }
                     },
+                ))
+                .child(crate::ui::button::button(
+                    move || i18n::t(language_value.get().as_str(), "confirm.cherryPickAction"),
+                    crate::ui::button::ButtonVariant::Secondary,
+                    crate::ui::button::ButtonSize::Small,
+                    !can_pick,
+                    move || recovery.cherry_pick_selection(tab_id, shas.clone()),
                 ))
                 .child(crate::ui::button::button(
                     move || i18n::t(language_value.get().as_str(), "compare.clear"),

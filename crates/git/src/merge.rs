@@ -57,7 +57,15 @@ impl Repo {
     /// 冲突时命令失败，但仓库已经进入冲突状态；调用方据 [`Repo::operation`]
     /// 判断该走解决还是放弃。
     pub fn cherry_pick(&self, sha: &str) -> Result<(), GitError> {
-        self.run_git(&["cherry-pick", sha])?;
+        return self.cherry_pick_many(&[sha]);
+    }
+
+    /// 一次交给 Git sequencer，冲突后可继续处理剩余提交。
+    pub fn cherry_pick_many(&self, shas: &[&str]) -> Result<(), GitError> {
+        let mut args = vec!["cherry-pick", "--no-walk=unsorted"];
+        args.extend_from_slice(shas);
+        args.push("--");
+        self.run_git(&args)?;
         return Ok(());
     }
 

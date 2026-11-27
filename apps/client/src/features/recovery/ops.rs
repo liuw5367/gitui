@@ -13,9 +13,13 @@ pub(crate) fn checkout_commit(tab: &mut Tab, sha: &str) -> Result<String, String
 
 /// 拣选一个提交到当前分支；冲突时进入冲突态，由冲突界面接手。
 pub(crate) fn cherry_pick(tab: &mut Tab, sha: &str) -> Result<Option<String>, String> {
+    return cherry_pick_many(tab, &[sha]);
+}
+
+pub(crate) fn cherry_pick_many(tab: &mut Tab, shas: &[&str]) -> Result<Option<String>, String> {
     let repo = tab.open_repo().map_err(|error| error.detail())?;
     let previous = repo.operation();
-    let outcome = repo.cherry_pick(sha);
+    let outcome = repo.cherry_pick_many(shas);
     let summary = reload_after_history_change(tab)?;
     match outcome {
         Ok(()) => return Ok(Some(summary)),
@@ -94,6 +98,57 @@ mod tests {
     use crate::features::commit::ops::commit_staged;
     use crate::test_support::TempRepo;
     use git::LogFilter;
+
+    #[test]
+    fn batch_cherry_pick_resumes_remaining_commits_after_conflict() {
+        let fixture = TempRepo::new("pick-sequence");
+        let path = fixture.path.to_str().unwrap();
+        let run = |args: &[&str]| {
+            let output = std::process::Command::new("git")
+                .arg("-C")
+                .arg(path)
+                .args(args)
+                .output()
+                .unwrap();
+            assert!(
+                output.status.success(),
+                "{args:?}: {}",
+                String::from_utf8_lossy(&output.stderr)
+            );
+            String::from_utf8(output.stdout).unwrap().trim().to_string()
+        };
+        run(&["checkout", "-qb", "topic"]);
+        std::fs::write(fixture.path.join("a.txt"), "topic\n").unwrap();
+        run(&["commit", "-qam", "first pick"]);
+        let first = run(&["rev-parse", "HEAD"]);
+        std::fs::write(fixture.path.join("b.txt"), "second\n").unwrap();
+        run(&["add", "b.txt"]);
+        run(&["commit", "-qm", "second pick"]);
+        let second = run(&["rev-parse", "HEAD"]);
+        run(&["checkout", "-q", "main"]);
+        std::fs::write(fixture.path.join("a.txt"), "main\n").unwrap();
+        run(&["commit", "-qam", "conflicting change"]);
+
+        let mut tab = load_tab(path, &LogFilter::default());
+        assert_eq!(cherry_pick_many(&mut tab, &[&first, &second]), Ok(None));
+        assert_eq!(tab.operation, git::Operation::CherryPick);
+        assert_eq!(tab.conflicts, ["a.txt"]);
+        assert!(!fixture.path.join("b.txt").exists());
+
+        std::fs::write(fixture.path.join("a.txt"), "resolved\n").unwrap();
+        run(&["add", "a.txt"]);
+        let repo = tab.open_repo().unwrap();
+        repo.continue_operation(git::Operation::CherryPick).unwrap();
+        assert_eq!(repo.operation(), git::Operation::None);
+        assert_eq!(
+            run(&["log", "-2", "--format=%s"]),
+            "second pick\nfirst pick"
+        );
+        assert_eq!(
+            std::fs::read_to_string(fixture.path.join("b.txt")).unwrap(),
+            "second\n"
+        );
+    }
 
     #[test]
     fn conflicting_history_operations_leave_the_workspace_available() {

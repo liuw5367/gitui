@@ -479,6 +479,8 @@
     "checkoutTitle": "检出 %{short}？",
     "checkoutMessage": "仓库会离开当前分支，进入 detached HEAD。在这里产生的提交不属于任何分支，除非你新建一个。",
     "checkoutAction": "检出",
+    "cherryPickManyTitle": "拣选 %{count} 条提交？",
+    "cherryPickManyMessage": "按从旧到新的顺序将以下提交应用到 %{branch}：%{commits}",
     "cherryPickTitle": "拣选 %{short}？",
     "cherryPickMessage": "该提交会在当前分支上重放为一个新提交；若有冲突，进入冲突界面解决。",
     "cherryPickAction": "拣选",
