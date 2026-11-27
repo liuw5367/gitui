@@ -118,6 +118,8 @@ pub(crate) fn select_with_limit<I: AsRef<str> + Clone + 'static>(
         })
         .disabled(disabled)
         .accessibility_label(accessibility)
+        // 高度受限的列表从触发器边缘展开，避免 macOS 将选中项叠在触发器上。
+        .cover(max_height.map(|_| false))
         .offset(px(4.0))
         .list_style(move |style| {
             if let Some(height) = max_height {
