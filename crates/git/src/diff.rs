@@ -20,6 +20,49 @@ impl Repo {
         path: &str,
         untracked: bool,
     ) -> Result<(), GitError> {
+        if untracked {
+            return self.run_difftool(tool, &["--no-index", "--", "/dev/null", path], true);
+        }
+        let base = self.diff_base_oid()?;
+        self.run_difftool(tool, &[base.as_str(), "--no-renames", "--", path], false)
+    }
+
+    /// 与提交详情一致，合并提交比较第一父提交，根提交比较空树。
+    pub fn open_commit_difftool(
+        &self,
+        tool: &str,
+        commit: &str,
+        path: Option<&str>,
+        ignore_whitespace: bool,
+    ) -> Result<(), GitError> {
+        let details = self.commit_details(commit)?;
+        let base = match details.parents.first() {
+            Some(parent) => parent.clone(),
+            None => self.empty_tree_oid()?,
+        };
+        self.open_comparison_difftool(tool, &base, Some(&details.sha), path, ignore_whitespace)
+    }
+
+    pub fn open_comparison_difftool(
+        &self,
+        tool: &str,
+        base: &str,
+        target: Option<&str>,
+        path: Option<&str>,
+        ignore_whitespace: bool,
+    ) -> Result<(), GitError> {
+        let mut args = Vec::new();
+        if ignore_whitespace {
+            args.push("--ignore-all-space");
+        }
+        args.push(base);
+        args.extend(target);
+        args.push("--");
+        args.extend(path);
+        self.run_difftool(tool, &args, false)
+    }
+
+    fn run_difftool(&self, tool: &str, arguments: &[&str], no_index: bool) -> Result<(), GitError> {
         let tool = match tool {
             "filemerge" => "--tool=opendiff",
             "kaleidoscope" => "--extcmd=ksdiff --wait",
@@ -32,12 +75,10 @@ impl Repo {
             "--trust-exit-code",
             tool,
         ];
-        if untracked {
-            args.extend(["--no-index", "--", "/dev/null", path]);
+        args.extend_from_slice(arguments);
+        if no_index {
             self.run_git_allow_exit_code(&args, 1)?;
         } else {
-            let base = self.diff_base_oid()?;
-            args.extend([base.as_str(), "--no-renames", "--", path]);
             self.run_git(&args)?;
         }
         Ok(())
@@ -277,6 +318,10 @@ impl Repo {
         if let Some(head) = self.head_oid() {
             return Ok(head);
         }
+        self.empty_tree_oid()
+    }
+
+    fn empty_tree_oid(&self) -> Result<String, GitError> {
         let output = self.run_git(&["hash-object", "-t", "tree", "--", "/dev/null"])?;
         return Ok(String::from_utf8_lossy(&output).trim().to_string());
     }
@@ -456,6 +501,32 @@ fn parse_numstat_z(output: &[u8]) -> Vec<DiffStat> {
 mod tests {
     use super::*;
     use crate::query::testkit::*;
+
+    #[test]
+    fn external_commit_diff_opened_with_the_first_parent_and_selected_path() {
+        let (_guard, path) = fixture(
+            "external-diff",
+            &[("a.txt", "old\n"), ("b.txt", "other\n")],
+            "base",
+        );
+        let repo = Repo::open(&path).unwrap();
+        std::fs::write(repo.root().join("a.txt"), "new\n").unwrap();
+        std::fs::write(repo.root().join("b.txt"), "changed\n").unwrap();
+        run_git(repo.root(), &["commit", "-q", "-am", "change files"]).unwrap();
+        repo.config_set(
+            "difftool.opendiff.cmd",
+            r#"cat "$LOCAL" "$REMOTE" >> external-observed.txt"#,
+        )
+        .unwrap();
+
+        let sha = repo.head_oid().unwrap();
+        repo.open_commit_difftool("filemerge", &sha, Some("a.txt"), false)
+            .unwrap();
+        assert_eq!(
+            std::fs::read_to_string(repo.root().join("external-observed.txt")).unwrap(),
+            "old\nnew\n"
+        );
+    }
 
     #[test]
     fn patch_and_numstat_describe_one_commit() {

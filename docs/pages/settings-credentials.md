@@ -6,7 +6,7 @@
 
 启用外部提交信息编辑后，Changes 提交面板可把当前草稿交给所选编辑器。保存后点「导入已保存的提交信息」，第一行填入 Summary，其余内容填入 Description。导入只更新草稿，实际提交仍由 Commit 按钮发起。导入、取消、提交成功或关闭仓库标签时清理临时文件。
 
-选择 FileMerge 或 Kaleidoscope 后，Changes 单文件差异标题栏提供「打开外部差异工具」。已跟踪文件比较 HEAD 与工作区，未跟踪文件与空文件比较。FileMerge 使用 Git 的 opendiff 工具，Kaleidoscope 需要 PATH 中的 ksdiff。
+选择 FileMerge 或 Kaleidoscope 后，Changes 单文件差异标题栏提供「打开外部差异工具」。已跟踪文件比较 HEAD 与工作区，未跟踪文件与空文件比较。FileMerge 使用 Git 的 opendiff 工具，Kaleidoscope 需要 PATH 中的 ksdiff。 History 的提交、提交内单文件和引用比较也提供同一入口，包括三点比较及引用与工作区比较。
 
 
 

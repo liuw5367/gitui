@@ -108,6 +108,33 @@ impl DiffCommands {
     }
 }
 
+pub(crate) fn launch_external_diff(
+    notice: Signal<Option<String>>,
+    language: Signal<SharedString>,
+    run: impl FnOnce() -> Result<(), String> + Send + 'static,
+) {
+    let (sender, receiver) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let _ = sender.send(run());
+    });
+    spawn(async move {
+        loop {
+            match receiver.try_recv() {
+                Ok(Ok(())) => break,
+                Ok(Err(error)) => {
+                    let label = i18n::t(language.get_untracked().as_str(), "diff.externalFailed");
+                    crate::interactions::notify(notice, format!("{label}: {error}"));
+                    break;
+                }
+                Err(std::sync::mpsc::TryRecvError::Empty) => {
+                    timer(std::time::Duration::from_millis(50)).await
+                }
+                Err(std::sync::mpsc::TryRecvError::Disconnected) => break,
+            }
+        }
+    });
+}
+
 #[derive(Clone)]
 pub(crate) struct FileNavigation {
     pub(crate) current: usize,
@@ -123,6 +150,7 @@ pub(crate) fn diff_title_bar(
     title: String,
     file_name: Option<String>,
     file_navigation: Option<FileNavigation>,
+    external_diff: Option<std::sync::Arc<dyn Fn()>>,
 ) -> AnyElement {
     let title_bar = view()
         .w_full()
@@ -207,7 +235,17 @@ pub(crate) fn diff_title_bar(
     } else {
         title_bar
     };
-    return title_bar.into_element();
+    return title_bar
+        .child(external_diff.map(|open| {
+            crate::ui::button::button(
+                move || i18n::t(language.get().as_str(), "diff.openExternal"),
+                crate::ui::button::ButtonVariant::Secondary,
+                crate::ui::button::ButtonSize::Small,
+                false,
+                move || open(),
+            )
+        }))
+        .into_element();
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -223,6 +261,7 @@ pub(crate) fn diff(
     open_blame: Option<std::sync::Arc<dyn Fn()>>,
     file_name: Option<String>,
     file_navigation: Option<FileNavigation>,
+    external_diff: Option<std::sync::Arc<dyn Fn()>>,
 ) -> impl IntoElement {
     let title_bar = diff_title_bar(
         language,
@@ -231,6 +270,7 @@ pub(crate) fn diff(
         return_title,
         file_name,
         file_navigation,
+        external_diff,
     );
 
     return view()

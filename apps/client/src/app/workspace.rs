@@ -447,6 +447,25 @@ fn center_content(
                     } else {
                         None
                     };
+                    let tool = history.session.settings.with(|settings| settings.diff_tool.clone());
+                    let external_diff: Option<std::sync::Arc<dyn Fn()>> =
+                        if matches!(tool.as_str(), "filemerge" | "kaleidoscope")
+                            && compare_feedback.is_none()
+                            && (compare_active || tab.selected_commit().is_some())
+                        {
+                            let notice = history.notice;
+                            Some(std::sync::Arc::new(move || {
+                                let tab = tab.clone();
+                                let tool = tool.clone();
+                                diff::launch_external_diff(notice, language, move || {
+                                    crate::features::history::ops::open_history_difftool(
+                                        &tab, &tool, compare_active, ignore_whitespace,
+                                    )
+                                });
+                            }))
+                        } else {
+                            None
+                        };
                     return diff::diff(
                         &history.diff.state,
                         &history.diff,
@@ -459,6 +478,7 @@ fn center_content(
                         open_blame,
                         file_name,
                         file_navigation,
+                        external_diff,
                     )
                     .into_element();
                 }
@@ -606,6 +626,7 @@ fn reflog_file_diff_view(
         title,
         Some(file_diff.path.clone()),
         Some(file_navigation),
+        None,
     );
     let reload_refs = refs.clone();
     let on_ignore_whitespace: std::sync::Arc<dyn Fn(bool)> =

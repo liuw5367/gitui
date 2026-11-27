@@ -4,6 +4,7 @@ use crate::app::session::Tab;
 use git::{GitExecutable, LogFilter, Repo};
 use std::collections::HashSet;
 
+#[derive(Debug)]
 pub(crate) enum CompareFailure {
     IdenticalEndpoints,
     UnrelatedHistories,
@@ -791,14 +792,24 @@ pub(crate) fn comparison_patch(
     ignore_whitespace: bool,
 ) -> Result<domain::diff::Patch, CompareFailure> {
     let repo = tab.open_repo().map_err(|_| CompareFailure::Git)?;
+    let (base, target) = comparison_endpoints(&repo, tab)?;
+    match target {
+        Some(target) => repo.diff_trees_with_whitespace(&base, &target, ignore_whitespace),
+        None => repo.diff_worktree_with_whitespace(&base, ignore_whitespace),
+    }
+    .map_err(|_| CompareFailure::Git)
+}
+
+fn comparison_endpoints(
+    repo: &Repo,
+    tab: &Tab,
+) -> Result<(String, Option<String>), CompareFailure> {
     if tab.compare_worktree {
         let target = tab.compare_target.as_deref().ok_or(CompareFailure::Git)?;
         let target = repo
             .resolve_commit(target)
             .map_err(|_| CompareFailure::Git)?;
-        return repo
-            .diff_worktree_with_whitespace(target.as_str(), ignore_whitespace)
-            .map_err(|_| CompareFailure::Git);
+        return Ok((target, None));
     }
     let (base, target) = if let (Some(base), Some(target)) =
         (tab.compare_base.as_deref(), tab.compare_target.as_deref())
@@ -836,9 +847,29 @@ pub(crate) fn comparison_patch(
     } else {
         base
     };
-    return repo
-        .diff_trees_with_whitespace(base.as_str(), target.as_str(), ignore_whitespace)
-        .map_err(|_| CompareFailure::Git);
+    Ok((base, Some(target)))
+}
+
+pub(crate) fn open_history_difftool(
+    tab: &Tab,
+    tool: &str,
+    compare: bool,
+    ignore_whitespace: bool,
+) -> Result<(), String> {
+    let repo = tab.open_repo().map_err(|error| error.detail())?;
+    if compare {
+        let (base, target) =
+            comparison_endpoints(&repo, tab).map_err(|error| format!("{error:?}"))?;
+        return repo
+            .open_comparison_difftool(tool, &base, target.as_deref(), None, ignore_whitespace)
+            .map_err(|error| error.detail());
+    }
+    if let Some(commit) = tab.selected_commit() {
+        let path = tab.file_patch.as_ref().map(|(path, _)| path.as_str());
+        repo.open_commit_difftool(tool, &commit.sha, path, ignore_whitespace)
+            .map_err(|error| error.detail())?;
+    }
+    Ok(())
 }
 
 /// Commit comparison patch. Fewer than two selected commits means no range.

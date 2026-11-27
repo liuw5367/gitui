@@ -44,32 +44,10 @@ impl ChangesCommands {
         }) else {
             return;
         };
-        let (sender, receiver) = std::sync::mpsc::channel();
-        std::thread::spawn(move || {
-            let result = git::Repo::open_with_executable(&root, &executable)
-                .and_then(|repo| repo.open_worktree_difftool(&tool, &path, untracked));
-            let _ = sender.send(result);
-        });
-        let notice = self.notice;
-        let language = self.language;
-        spawn(async move {
-            loop {
-                match receiver.try_recv() {
-                    Ok(Ok(())) => break,
-                    Ok(Err(error)) => {
-                        let label = crate::i18n::t(
-                            language.get_untracked().as_str(),
-                            "diff.externalFailed",
-                        );
-                        crate::interactions::notify(notice, format!("{label}: {}", error.detail()));
-                        break;
-                    }
-                    Err(std::sync::mpsc::TryRecvError::Empty) => {
-                        timer(std::time::Duration::from_millis(50)).await
-                    }
-                    Err(std::sync::mpsc::TryRecvError::Disconnected) => break,
-                }
-            }
+        crate::shared::diff::launch_external_diff(self.notice, self.language, move || {
+            git::Repo::open_with_executable(&root, &executable)
+                .and_then(|repo| repo.open_worktree_difftool(&tool, &path, untracked))
+                .map_err(|error| error.detail())
         });
     }
 
