@@ -206,6 +206,28 @@ pub(crate) fn form_dialog(
                 let Some((kind, track_upstream, worktree_branch)) = structure.get() else {
                     return view().into_element();
                 };
+                let disabled = computed(move || {
+                    state.with(|state| {
+                        state.as_ref().is_none_or(|form| {
+                            (form.kind == FormKind::StashSelectedFiles
+                                && form.selected_stash_paths().is_empty())
+                                || (form.kind == FormKind::NewTag
+                                    && form.tag_push_remote.as_ref().is_some_and(|remote| {
+                                        !tag_remotes.with(|remotes| remotes.contains(remote))
+                                    }))
+                        })
+                    })
+                });
+                let submit: std::rc::Rc<dyn Fn()> = {
+                    let on_submit = on_submit.clone();
+                    std::rc::Rc::new(move || {
+                        if !disabled.get_untracked()
+                            && let Some(form) = state.get_untracked()
+                        {
+                            on_submit(form);
+                        }
+                    })
+                };
                 let mut fields = vec![
                     field(
                         language,
@@ -214,6 +236,8 @@ pub(crate) fn form_dialog(
                         state,
                         |form| form.first.clone(),
                         |form, value| form.first = value,
+                        true,
+                        Some(submit.clone()),
                     )
                     .into_element(),
                 ];
@@ -234,6 +258,8 @@ pub(crate) fn form_dialog(
                             state,
                             |form| form.second.clone(),
                             |form, value| form.second = value,
+                            false,
+                            Some(submit.clone()),
                         )
                         .into_element(),
                     );
@@ -254,6 +280,8 @@ pub(crate) fn form_dialog(
                                 state,
                                 |form| form.third.clone(),
                                 |form, value| form.third = value,
+                                false,
+                                Some(submit.clone()),
                             )
                             .into_element(),
                         );
@@ -284,15 +312,20 @@ pub(crate) fn form_dialog(
                                 move || {
                                     state.with(|form| form.as_ref().is_some_and(|form| form.flag))
                                 },
-                                move || {
-                                    field(
-                                        language,
-                                        "form.message",
-                                        "form.placeholders.tagMessage",
-                                        state,
-                                        |form| form.third.clone(),
-                                        |form, value| form.third = value,
-                                    )
+                                {
+                                    let submit = submit.clone();
+                                    move || {
+                                        field(
+                                            language,
+                                            "form.message",
+                                            "form.placeholders.tagMessage",
+                                            state,
+                                            |form| form.third.clone(),
+                                            |form, value| form.third = value,
+                                            false,
+                                            Some(submit.clone()),
+                                        )
+                                    }
                                 },
                             ))
                             .child(tag_push_fields(language, state, tag_remotes))
@@ -322,20 +355,7 @@ pub(crate) fn form_dialog(
                     .gap(px(crate::ui::GAP))
                     .children(fields);
                 let cancel_button = on_cancel.clone();
-                let submit = on_submit.clone();
                 let close = on_cancel.clone();
-                let disabled = computed(move || {
-                    state.with(|state| {
-                        state.as_ref().is_none_or(|form| {
-                            (form.kind == FormKind::StashSelectedFiles
-                                && form.selected_stash_paths().is_empty())
-                                || (form.kind == FormKind::NewTag
-                                    && form.tag_push_remote.as_ref().is_some_and(|remote| {
-                                        !tag_remotes.with(|remotes| remotes.contains(remote))
-                                    }))
-                        })
-                    })
-                });
                 let footer = vec![
                     crate::ui::button::button(
                         move || i18n::t(language.get().as_str(), "common.cancel"),
@@ -366,11 +386,7 @@ pub(crate) fn form_dialog(
                             crate::ui::button::ButtonVariant::Primary,
                             crate::ui::button::ButtonSize::Regular,
                             disabled.get(),
-                            move || {
-                                if let Some(form) = state.get_untracked() {
-                                    submit(form);
-                                }
-                            },
+                            move || submit(),
                         )
                     })
                     .into_element(),
@@ -679,13 +695,15 @@ fn field(
     state: Signal<Option<FormState>>,
     read: fn(&FormState) -> String,
     write: fn(&mut FormState, String),
+    autofocus: bool,
+    submit: Option<std::rc::Rc<dyn Fn()>>,
 ) -> impl IntoElement {
     view()
         .w_full()
         .flex_col()
         .gap(px(crate::ui::GAP_XS))
         .child(field_label(language, label_key))
-        .child(crate::ui::text_input::text_input_bound(
+        .child(crate::ui::text_input::text_input_bound_with_submit(
             move || state.with(|form| form.as_ref().map(read).unwrap_or_default()),
             move || i18n::t(language.get().as_str(), placeholder_key),
             false,
@@ -697,6 +715,8 @@ fn field(
                     }
                 })
             },
+            autofocus,
+            submit,
         ))
 }
 

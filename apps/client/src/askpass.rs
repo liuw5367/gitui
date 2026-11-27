@@ -137,7 +137,8 @@ impl AskPassUi {
 
     fn prompt_panel(&self, prompt: PromptState, language: Signal<SharedString>) -> AnyElement {
         let input = prompt.input;
-        let update = input;
+        let submit_ui = self.clone();
+        let id = prompt.id;
         let placeholder_key = if prompt.secret {
             "askpass.secretPlaceholder"
         } else {
@@ -147,14 +148,14 @@ impl AskPassUi {
             input,
             move || crate::i18n::t(language.get().as_str(), placeholder_key),
             prompt.secret,
-            move |text| update.set(text),
+            move |text| input.set(text),
+            move |text| submit_ui.answer(id, Some(text.to_string())),
         )
         .into_element();
         let prompt_text = prompt.prompt.clone();
         let answer_ui = self.clone();
         let cancel_ui = self.clone();
         let dismiss_ui = self.clone();
-        let id = prompt.id;
         let body = view()
             .w_full()
             .flex_col()

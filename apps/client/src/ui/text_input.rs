@@ -189,17 +189,26 @@ pub(crate) fn text_input_bound(
     invalid: bool,
     set: impl Fn(String) + 'static,
 ) -> impl IntoElement {
-    return style_input(
-        nsh_base::input()
-            .value(move || get())
-            .placeholder(placeholder)
-            .on_change(move |text: &str| set(text.to_string())),
-        invalid,
-        Some(ui::CONTROL),
-        None,
-        ui::BODY,
-        None,
-    );
+    return text_input_bound_with_submit(get, placeholder, invalid, set, false, None);
+}
+
+pub(crate) fn text_input_bound_with_submit(
+    get: impl Fn() -> String + 'static,
+    placeholder: impl Fn() -> String + 'static,
+    invalid: bool,
+    set: impl Fn(String) + 'static,
+    autofocus: bool,
+    submit: Option<std::rc::Rc<dyn Fn()>>,
+) -> impl IntoElement {
+    let mut input = nsh_base::input()
+        .value(move || get())
+        .placeholder(placeholder)
+        .auto_focus(autofocus)
+        .on_change(move |text: &str| set(text.to_string()));
+    if let Some(submit) = submit {
+        input = input.on_submit(move |_: &str| submit());
+    }
+    return style_input(input, invalid, Some(ui::CONTROL), None, ui::BODY, None);
 }
 
 /// 多行字段使用与单行字段相同的外观，值由调用方状态承载。
@@ -285,6 +294,7 @@ pub(crate) fn askpass_input(
     placeholder: impl Fn() -> String + 'static,
     secret: bool,
     on_change: impl Fn(String) + 'static,
+    on_submit: impl Fn(&str) + 'static,
 ) -> impl IntoElement {
     return style_input(
         nsh_base::input()
@@ -292,7 +302,8 @@ pub(crate) fn askpass_input(
             .auto_focus(true)
             .value(value)
             .placeholder(placeholder)
-            .on_change(move |text: &str| on_change(text.to_string())),
+            .on_change(move |text: &str| on_change(text.to_string()))
+            .on_submit(move |text: &str| on_submit(text)),
         false,
         Some(ui::CONTROL),
         None,

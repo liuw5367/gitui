@@ -57,8 +57,7 @@ pub(crate) fn notice(
 
 /// 由 NSH Modal 承载应用绘制的遮罩与面板。
 ///
-/// `content` 每次打开时重建，使打开状态跟随 NSH 的条件区域；Esc 与遮罩点击
-/// 都回调到调用方，由原有状态源关闭这一层。
+/// 内容只在打开时挂载。Escape 或显式操作关闭，遮罩点击保留当前内容。
 pub(crate) fn modal(
     open: impl Fn() -> bool + 'static,
     title: impl Fn() -> String + 'static,
@@ -66,7 +65,13 @@ pub(crate) fn modal(
     content: impl Fn() -> AnyElement + 'static,
     on_dismiss: impl Fn() + 'static,
 ) -> impl IntoElement {
-    return modal_with_dismissal(open, title, z_index, content, || true, || true, on_dismiss);
+    let title = std::rc::Rc::new(title);
+    let dismiss = std::rc::Rc::new(on_dismiss);
+    return when(open, move || {
+        let title = title.clone();
+        let dismiss = dismiss.clone();
+        modal_open(move || title(), z_index, content(), move || dismiss())
+    });
 }
 
 /// 用响应式关闭能力呈现模态层；空会话的 Welcome 用它拦截 Escape 与遮罩关闭。
@@ -108,14 +113,25 @@ pub(crate) fn modal_open(
     content: impl IntoElement,
     on_dismiss: impl Fn() + 'static,
 ) -> AnyElement {
-    return modal_open_with_dismissal(title, z_index, content, || true, || true, on_dismiss);
+    return modal_element(
+        title,
+        z_index,
+        content,
+        on_dismiss,
+        || {},
+        true,
+        None,
+        false,
+        ModalAnimation::Fade,
+    )
+    .into_element();
 }
 
 /// 关闭能力由调用方状态决定的模态层。
 ///
 /// `close_on_escape` 是响应式条件；事件回调通过 `may_dismiss` 再检查一次未跟踪状态，
 /// 让关闭语义在状态刚发生变化时仍由业务规则兜底。
-pub(crate) fn modal_open_with_dismissal(
+fn modal_open_with_dismissal(
     title: impl Fn() -> String + 'static,
     z_index: i32,
     content: impl IntoElement,
