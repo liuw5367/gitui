@@ -433,6 +433,43 @@ mod tests {
     }
 
     #[test]
+    fn pull_conflicts_leave_merge_or_rebase_for_the_workspace_banner() {
+        for (strategy, expected) in [
+            (git::PullStrategy::Merge, git::Operation::Merge),
+            (git::PullStrategy::Rebase, git::Operation::Rebase),
+        ] {
+            let fixture = RemoteFixture::new(expected.id());
+            let path = fixture.repo.path.to_str().unwrap();
+            std::fs::write(fixture.repo.path.join("a.txt"), "local\n").unwrap();
+            git(&fixture.repo.path, &["commit", "-qam", "local"]);
+            std::fs::write(fixture.other.join("a.txt"), "remote\n").unwrap();
+            git(&fixture.other, &["commit", "-qam", "remote"]);
+            git(&fixture.other, &["push", "-q", "origin", "main"]);
+
+            let mut tab = crate::app::session::load_tab(path, &git::LogFilter::default());
+            let repo = tab.open_repo().unwrap();
+            let previous = repo.operation();
+            let result = repo.pull_with(&git::PullOptions {
+                strategy,
+                ..Default::default()
+            });
+            assert!(result.is_err());
+            assert!(ops::finish_sync_result(
+                &mut tab,
+                Sync::Pull,
+                result,
+                Some(previous)
+            ));
+            assert_eq!(tab.operation, expected);
+            assert_eq!(tab.conflicts, ["a.txt"]);
+            assert_eq!(tab.conflict_paths, ["a.txt"]);
+            assert!(!tab.sync_failed);
+            assert!(tab.error.is_none());
+            assert!(!git(&fixture.repo.path, &["ls-files", "-u"]).is_empty());
+        }
+    }
+
+    #[test]
     fn pull_summary_uses_upstream_delta_that_reached_head() {
         let fixture = RemoteFixture::new("sync-pull-summary");
         fixture.other_commit("remote-1");
@@ -1061,26 +1098,15 @@ impl SyncCommands {
                                 if cancelled {
                                     ops::finish_sync_cancelled(target, cancelled_text.clone());
                                 } else if let Some(result) = result {
-                                    ops::finish_sync_result(target, kind, result);
+                                    pull_conflict = ops::finish_sync_result(
+                                        target,
+                                        kind,
+                                        result,
+                                        previous_operation,
+                                    );
                                 }
-                                pull_conflict = target.sync_failed
-                                    && matches!(
-                                        target.operation,
-                                        git::Operation::Merge | git::Operation::Rebase
-                                    )
-                                    && previous_operation.is_some_and(|previous| {
-                                        crate::app::session::entered_conflict(
-                                            target,
-                                            previous,
-                                            target.operation,
-                                        )
-                                    });
-                                if pull_conflict {
-                                    target.sync_failed = false;
-                                    target.sync_fault = None;
-                                    target.sync_message = None;
-                                    target.conflict_paths = target.conflicts.clone();
-                                } else if let Some(message) = localized_failure.as_ref() {
+                                if !pull_conflict && let Some(message) = localized_failure.as_ref()
+                                {
                                     target.sync_message = Some(message.clone());
                                 }
                                 rejected = kind == Sync::Push

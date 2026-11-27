@@ -32,15 +32,21 @@ pub(crate) fn sync_with_remote(
             .and_then(|refs| refs.remotes.first().cloned())
             .unwrap_or_else(|| "origin".to_string())
     });
+    let previous = (kind == Sync::Pull).then(|| repo.operation());
     let result = match kind {
         Sync::Fetch => repo.fetch_with(remote.as_str(), &options.fetch),
         Sync::Pull => repo.pull_with(&options.pull),
         Sync::Push => repo.push_with(Some(remote.as_str()), &options.push),
     };
-    finish_sync_result(tab, kind, result);
+    finish_sync_result(tab, kind, result, previous);
 }
 
-pub(crate) fn finish_sync_result(tab: &mut Tab, kind: Sync, result: Result<String, GitError>) {
+pub(crate) fn finish_sync_result(
+    tab: &mut Tab,
+    kind: Sync,
+    result: Result<String, GitError>,
+    previous: Option<git::Operation>,
+) -> bool {
     match result {
         Ok(message) => {
             tab.sync_failed = false;
@@ -57,8 +63,24 @@ pub(crate) fn finish_sync_result(tab: &mut Tab, kind: Sync, result: Result<Strin
             tab.sync_fault = git::classify_network_error(error.detail().as_str());
             tab.sync_message = Some(error.detail());
             refresh_synced_tab(tab);
+            if kind == Sync::Pull
+                && matches!(
+                    tab.operation,
+                    git::Operation::Merge | git::Operation::Rebase
+                )
+                && previous.is_some_and(|previous| {
+                    crate::app::session::entered_conflict(tab, previous, tab.operation)
+                })
+            {
+                tab.sync_failed = false;
+                tab.sync_fault = None;
+                tab.sync_message = None;
+                tab.conflict_paths = tab.conflicts.clone();
+                return true;
+            }
         }
     }
+    return false;
 }
 
 pub(crate) fn finish_sync_cancelled(tab: &mut Tab, message: String) {
