@@ -51,6 +51,7 @@ pub(crate) fn form_overlay(
         language,
         state,
         remotes,
+        commands.settings.state.settings_state,
         std::sync::Arc::new(move |form: FormState| submit.submit_form(form, &refs)),
         std::sync::Arc::new(move || cancel.cancel_form()),
     );

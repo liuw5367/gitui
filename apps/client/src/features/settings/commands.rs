@@ -191,8 +191,13 @@ impl SettingsCommands {
     pub(crate) fn update_settings(&self, update: impl FnOnce(&mut store::Settings)) {
         let settings_state = self.state.settings_state;
         let mut next = settings_state.get_untracked();
+        let previous_git = configured_git(&next);
         update(&mut next);
+        let git_changed = configured_git(&next) != previous_git;
         settings_state.set(next.clone());
+        if git_changed {
+            self.session.refresh_git_executable();
+        }
         store::save_settings(&self.store_dir, &next);
     }
 
@@ -557,6 +562,76 @@ mod scan_search_tests {
 }
 
 /// 没有打开仓库时编辑框显示的全局身份。
+/// 为应用启动的 Git 进程应用用户偏好，保留应用外部的 Git 配置。
+pub(crate) fn configured_git(settings: &store::Settings) -> git::GitExecutable {
+    let mut git = if settings.use_system_git {
+        git::GitExecutable::system()
+    } else {
+        git::GitExecutable::from_path(&settings.git_path)
+    };
+    if !settings.use_system_git_config {
+        git = git
+            .with_env("GIT_CONFIG_NOSYSTEM", "1")
+            .with_env("GIT_CONFIG_GLOBAL", "/dev/null");
+    }
+    git = git.with_env(
+        "GIT_SSL_NO_VERIFY",
+        if settings.verify_ssl { "0" } else { "1" },
+    );
+    let proxy = match settings.proxy_mode.as_str() {
+        "none" => Some(""),
+        "manual" if !settings.proxy_url.trim().is_empty() => Some(settings.proxy_url.trim()),
+        _ => None,
+    };
+    if let Some(proxy) = proxy {
+        let index = std::env::var("GIT_CONFIG_COUNT")
+            .ok()
+            .and_then(|value| value.parse::<u32>().ok())
+            .filter(|index| *index < u32::MAX)
+            .unwrap_or(0);
+        git = git
+            .with_env("GIT_CONFIG_COUNT", (index + 1).to_string())
+            .with_env(format!("GIT_CONFIG_KEY_{index}"), "http.proxy")
+            .with_env(format!("GIT_CONFIG_VALUE_{index}"), proxy)
+            .with_env("no_proxy", if proxy.is_empty() { "*" } else { "" })
+            .with_env("NO_PROXY", if proxy.is_empty() { "*" } else { "" });
+    }
+    git
+}
+
+#[cfg(test)]
+#[test]
+fn configured_git_applies_network_preferences_to_child_processes() {
+    let mut settings = store::Settings {
+        proxy_mode: "manual".into(),
+        proxy_url: "http://127.0.0.1:8181".into(),
+        use_system_git_config: false,
+        verify_ssl: false,
+        ..Default::default()
+    };
+    let proxy = |settings: &store::Settings| {
+        let output = configured_git(settings)
+            .command()
+            .args(["config", "--get", "http.proxy"])
+            .output()
+            .unwrap();
+        assert!(output.status.success());
+        String::from_utf8(output.stdout).unwrap()
+    };
+    assert_eq!(proxy(&settings).trim(), "http://127.0.0.1:8181");
+    settings.proxy_mode = "none".into();
+    assert_eq!(proxy(&settings).trim(), "");
+    let command = configured_git(&settings).command();
+    let env: std::collections::HashMap<_, _> = command
+        .get_envs()
+        .filter_map(|(name, value)| Some((name.to_str()?, value?.to_str()?)))
+        .collect();
+    assert_eq!(env["no_proxy"], "*");
+    assert_eq!(env["GIT_CONFIG_NOSYSTEM"], "1");
+    assert_eq!(env["GIT_CONFIG_GLOBAL"], "/dev/null");
+    assert_eq!(env["GIT_SSL_NO_VERIFY"], "1");
+}
+
 fn global_identity(executable: &git::GitExecutable) -> (String, String) {
     let read = |key: &str| {
         return executable

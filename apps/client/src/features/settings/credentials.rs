@@ -164,6 +164,25 @@ pub(super) fn credentials_page(cmd: SettingsCommands) -> AnyElement {
             Arc::new(move |id| cmd.update_settings(|settings| settings.proxy_mode = id.to_string()))
         },
     );
+    let proxy_url = signal(settings.proxy_url.clone());
+    let save_proxy = cmd.clone();
+    let proxy_input = ui::text_input::text_input_bound_commit(
+        move || proxy_url.get(),
+        || "http://proxy.example:8080".to_string(),
+        false,
+        false,
+        move |value| proxy_url.set(value),
+        move || {
+            let value = proxy_url.get_untracked().trim().to_string();
+            if save_proxy
+                .state
+                .settings_state
+                .with_untracked(|settings| settings.proxy_url != value)
+            {
+                save_proxy.update_settings(|settings| settings.proxy_url = value);
+            }
+        },
+    );
     let verify_ssl = ui::check::check_control(
         move || i18n::t(language.get().as_str(), "settings.verifySsl"),
         settings.verify_ssl,
@@ -279,6 +298,17 @@ pub(super) fn credentials_page(cmd: SettingsCommands) -> AnyElement {
                     proxy,
                     true,
                 ))
+                .child(if settings.proxy_mode == "manual" {
+                    setting_row(
+                        language,
+                        "settings.proxyUrl",
+                        None,
+                        proxy_input.into_element(),
+                        true,
+                    )
+                } else {
+                    view().into_element()
+                })
                 .child(setting_row(
                     language,
                     "settings.verifySsl",

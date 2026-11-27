@@ -174,6 +174,7 @@ pub(crate) fn form_dialog(
     language: Signal<SharedString>,
     state: Signal<Option<FormState>>,
     tag_remotes: Memo<Vec<String>>,
+    settings: Signal<store::Settings>,
     on_submit: std::sync::Arc<dyn Fn(FormState)>,
     on_cancel: std::sync::Arc<dyn Fn()>,
 ) -> impl IntoElement {
@@ -254,7 +255,14 @@ pub(crate) fn form_dialog(
                         field(
                             language,
                             label,
-                            kind.placeholder(label),
+                            if kind == FormKind::AddRemote
+                                && label == "form.url"
+                                && settings.with(|settings| settings.ssh_for_new_remotes)
+                            {
+                                "form.placeholders.remoteSshUrl"
+                            } else {
+                                kind.placeholder(label)
+                            },
                             state,
                             |form| form.second.clone(),
                             |form, value| form.second = value,
@@ -748,6 +756,7 @@ mod tests {
             signal(SharedString::from("en")),
             state,
             computed(Vec::new),
+            signal(store::Settings::default()),
             std::sync::Arc::new(move |_| state.set(None)),
             std::sync::Arc::new(move || state.set(None)),
         )

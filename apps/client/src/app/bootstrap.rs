@@ -86,11 +86,7 @@ pub(crate) fn app() -> impl IntoElement {
         let settings_state = settings_state;
         Arc::new(move || {
             let settings = settings_state.get_untracked();
-            if settings.use_system_git {
-                git::GitExecutable::system()
-            } else {
-                git::GitExecutable::from_path(settings.git_path)
-            }
+            features::settings::commands::configured_git(&settings)
         })
     };
     let initial_git_executable = git_executable();
@@ -740,6 +736,16 @@ pub(crate) fn app() -> impl IntoElement {
         language,
     };
     crate::app::windows::install_worktree_opener(&mut handles);
+
+    let worktree_windows = handles.refs.worktree_windows;
+    let git_preferences =
+        computed(move || settings_state.with(features::settings::commands::configured_git));
+    effect(move || {
+        let _ = git_preferences.get();
+        for window in worktree_windows.get_untracked() {
+            window.search.session.refresh_git_executable();
+        }
+    });
 
     // 欢迎页的相对时间与分组每分钟刷新一次，窗口开着时不会停在挂载时刻。
     {

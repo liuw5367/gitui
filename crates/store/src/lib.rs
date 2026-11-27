@@ -201,6 +201,8 @@ pub struct Settings {
     pub external_editor_for_messages: bool,
     /// 代理方式：`system` / `none` / `manual`。
     pub proxy_mode: String,
+    /// 手动 HTTP 代理地址。
+    pub proxy_url: String,
     /// 校验 SSL 证书。
     pub verify_ssl: bool,
     /// 其余 Git 设置读取 `~/.gitconfig`。
@@ -238,6 +240,7 @@ impl Default for Settings {
             terminal: "terminal".to_string(),
             external_editor_for_messages: false,
             proxy_mode: "system".to_string(),
+            proxy_url: String::new(),
             verify_ssl: true,
             use_system_git_config: true,
         };
@@ -325,6 +328,7 @@ struct GitPreferences {
     terminal: String,
     external_editor_for_messages: bool,
     proxy_mode: String,
+    proxy_url: String,
     verify_ssl: bool,
     use_system_git_config: bool,
     scan_folders: Vec<String>,
@@ -344,6 +348,7 @@ impl Default for GitPreferences {
             terminal: settings.terminal,
             external_editor_for_messages: settings.external_editor_for_messages,
             proxy_mode: settings.proxy_mode,
+            proxy_url: settings.proxy_url,
             verify_ssl: settings.verify_ssl,
             use_system_git_config: settings.use_system_git_config,
             scan_folders: Vec::new(),
@@ -480,6 +485,7 @@ impl StoredConfig {
             terminal: self.git.terminal.clone(),
             external_editor_for_messages: self.git.external_editor_for_messages,
             proxy_mode: self.git.proxy_mode.clone(),
+            proxy_url: self.git.proxy_url.clone(),
             verify_ssl: self.git.verify_ssl,
             use_system_git_config: self.git.use_system_git_config,
         };
@@ -508,6 +514,7 @@ impl StoredConfig {
         self.git.terminal = settings.terminal.clone();
         self.git.external_editor_for_messages = settings.external_editor_for_messages;
         self.git.proxy_mode = settings.proxy_mode.clone();
+        self.git.proxy_url = settings.proxy_url.clone();
         self.git.verify_ssl = settings.verify_ssl;
         self.git.use_system_git_config = settings.use_system_git_config;
 
