@@ -12,6 +12,9 @@ Mark Resolved 会验证 Result 不含未解决标记，然后只写回并暂存�
 
 Cherry-pick、Revert、Merge、Rebase 或 Pull 首次进入冲突时，工作区直接显示顶部操作横幅，Resolve 打开冲突编辑器。Pull 对话框随冲突交接关闭。应用读取当前仓库的操作类型和未合并路径来区分冲突与普通命令失败。
 
+Credentials 选择 FileMerge 或 Kaleidoscope 后，双方文件都存在的文本冲突可使用「外部合并…」。工具读取临时副本。保存结果后，应用会核对冲突和草稿版本，把结果导入 Result 编辑器；检查后再用 Mark Resolved 写回并暂存。缺少一侧或二进制冲突可继续使用内置处理。
+
+
 
 - **画板**：14 Merge conflict（有 3 个冲突文件的第 1 个 · 有 Base 条 · 有 Files 浮层 · `Apply & Continue` 禁用；无已解决态、无失败态、无二进制冲突）
 - **来源**：`designs/graft-git/project/MergeConflict.dc.html` 与共享样式表 `assets/0a859d3b7b7fd8e4958bfb63b7af439a.bin`。只按画板描述目标，不取自实现。

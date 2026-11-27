@@ -519,6 +519,10 @@
     "stashRestoredAfterCheckout": "改动已恢复到切换后的分支"
   },
   "conflicts": {
+    "openExternal": "外部合并…",
+    "externalFailed": "无法打开外部合并工具或读取结果",
+    "externalChanged": "冲突或草稿已变化，外部结果未导入。",
+    "externalImported": "已导入外部合并结果。请检查后标记为已解决。",
     "title": "冲突",
     "resolveTitle": "解决冲突",
     "operationSummary": "%{operation} · 目标分支 %{branch}",

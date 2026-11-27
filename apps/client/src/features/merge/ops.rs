@@ -146,6 +146,71 @@ pub(crate) fn conflict_result(tab: &Tab) -> String {
     };
 }
 
+/// 外部工具只读冲突副本，保存结果后由调用方导入编辑器草稿。
+pub(crate) fn external_merge(
+    tool: &str,
+    sides: &domain::conflict::ConflictSides,
+) -> Result<Option<String>, String> {
+    use std::os::unix::fs::DirBuilderExt;
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    static NEXT_SESSION: AtomicU64 = AtomicU64::new(0);
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_nanos();
+    let serial = NEXT_SESSION.fetch_add(1, Ordering::Relaxed);
+    let directory = std::env::temp_dir().join(format!(
+        "gitui-merge-{}-{stamp}-{serial}",
+        std::process::id(),
+    ));
+    std::fs::DirBuilder::new()
+        .mode(0o700)
+        .create(&directory)
+        .map_err(|error| error.to_string())?;
+    let result = (|| {
+        let ours = directory.join("ours");
+        let theirs = directory.join("theirs");
+        let base = directory.join("base");
+        let merged = directory.join("result");
+        std::fs::write(&ours, sides.ours.as_deref().unwrap_or_default())?;
+        std::fs::write(&theirs, sides.theirs.as_deref().unwrap_or_default())?;
+        if let Some(bytes) = &sides.base {
+            std::fs::write(&base, bytes)?;
+        }
+        let mut command = if tool == "filemerge" {
+            let mut command = std::process::Command::new("/usr/bin/opendiff");
+            command.arg(&ours).arg(&theirs).arg("-merge").arg(&merged);
+            if sides.base.is_some() {
+                command.arg("-ancestor").arg(&base);
+            }
+            command
+        } else {
+            let mut command = std::process::Command::new("ksdiff");
+            command.args(["--merge", "--wait", "--output"]).arg(&merged);
+            if sides.base.is_some() {
+                command.arg("--base").arg(&base);
+            }
+            command.arg("--").arg(&ours).arg(&theirs);
+            command
+        };
+        let output = command.output()?;
+        if !output.status.success() {
+            let error = String::from_utf8_lossy(&output.stderr);
+            return Err(std::io::Error::other(
+                error.lines().next().unwrap_or_default().to_string(),
+            ));
+        }
+        match std::fs::read_to_string(&merged) {
+            Ok(text) => Ok(Some(text)),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
+            Err(error) => Err(error),
+        }
+    })();
+    let _ = std::fs::remove_dir_all(&directory);
+    result.map_err(|error| error.to_string())
+}
+
 /// 立即把编辑器变化写入当前仓库标签的路径草稿。
 pub(crate) fn update_conflict_result(tab: &mut Tab, value: String) {
     let Some(path) = tab.conflict_paths.get(tab.conflict_index).cloned() else {

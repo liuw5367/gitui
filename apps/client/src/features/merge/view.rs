@@ -93,6 +93,8 @@ pub(crate) fn conflict_view(
     tab: Memo<Option<Tab>>,
 ) -> impl IntoElement {
     let base_open = state.base_open;
+    let settings = cmd.session.settings;
+    let external_cmd = cmd.clone();
     let files_open = state.files_open;
     let files_mode = state.files_mode;
     let close = {
@@ -547,6 +549,29 @@ pub(crate) fn conflict_view(
                                 move || mark()
                             },
                         ))
+                        .child(
+                            if settings.with(|settings| settings.merge_tool != "builtin")
+                                && selected_is_unresolved
+                                && !current.conflict_binary
+                                && conflict_sides.as_ref().is_some_and(|sides| {
+                                    sides.ours.is_some() && sides.theirs.is_some()
+                                })
+                            {
+                                let cmd = external_cmd.clone();
+                                crate::ui::button::button(
+                                    move || {
+                                        i18n::t(language.get().as_str(), "conflicts.openExternal")
+                                    },
+                                    crate::ui::button::ButtonVariant::Secondary,
+                                    crate::ui::button::ButtonSize::Small,
+                                    false,
+                                    move || cmd.open_external_merge(),
+                                )
+                                .into_element()
+                            } else {
+                                view().into_element()
+                            },
+                        )
                         .child(view().flex_1())
                         .child(crate::ui::button::icon_button(
                             "chev-left",

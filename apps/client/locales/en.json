@@ -519,6 +519,10 @@
     "stashRestoredAfterCheckout": "Changes restored on the switched branch"
   },
   "conflicts": {
+    "openExternal": "External Merge…",
+    "externalFailed": "Could not open or read the external merge result",
+    "externalChanged": "The conflict or its draft changed. The external result was not imported.",
+    "externalImported": "External result imported. Review it and mark the file as resolved.",
     "title": "Conflicted",
     "resolveTitle": "Resolve Conflicts",
     "operationSummary": "%{operation} · target %{branch}",

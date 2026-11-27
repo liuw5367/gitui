@@ -80,6 +80,112 @@ impl MergeCommands {
     }
 
     /// 把结果区写回文件并 `git add`（原 `mark_resolved`）。
+    pub(crate) fn open_external_merge(&self) {
+        let tabs = self.session.tabs;
+        let active = self.session.active;
+        let tool = self
+            .session
+            .settings
+            .with_untracked(|settings| settings.merge_tool.clone());
+        if !matches!(tool.as_str(), "filemerge" | "kaleidoscope") {
+            return;
+        }
+        let Some((id, operation, root, executable, sides, before)) = tabs.with_untracked(|tabs| {
+            let tab = tabs.get(active.get_untracked())?;
+            let path = tab.conflict_paths.get(tab.conflict_index)?;
+            let sides = tab
+                .conflict_sides
+                .as_ref()
+                .filter(|sides| &sides.path == path)?;
+            if !tab.conflicts.contains(path)
+                || tab.conflict_binary
+                || sides.ours.is_none()
+                || sides.theirs.is_none()
+            {
+                return None;
+            }
+            Some((
+                tab.id,
+                tab.operation,
+                tab.path.clone(),
+                tab.git_executable.clone(),
+                sides.clone(),
+                tab.conflict_drafts.get(path).cloned(),
+            ))
+        }) else {
+            return;
+        };
+        let path = sides.path.clone();
+        let expected_sides = sides.clone();
+        let (sender, receiver) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let result = ops::external_merge(&tool, &sides).and_then(|result| {
+                if result.is_some() {
+                    let repo = git::Repo::open_with_executable(&root, &executable)
+                        .map_err(|error| error.detail())?;
+                    if repo.operation() != operation
+                        || repo.conflict_sides(&sides.path).ok().as_ref() != Some(&sides)
+                    {
+                        return Ok((None, true));
+                    }
+                }
+                Ok((result, false))
+            });
+            let _ = sender.send(result);
+        });
+
+        let notice = self.notice;
+        let language = self.language;
+        spawn(async move {
+            let result = loop {
+                match receiver.try_recv() {
+                    Ok(result) => break result,
+                    Err(std::sync::mpsc::TryRecvError::Empty) => {
+                        timer(std::time::Duration::from_millis(50)).await
+                    }
+                    Err(std::sync::mpsc::TryRecvError::Disconnected) => return,
+                }
+            };
+            let lang = language.get_untracked();
+            let changed = || {
+                crate::interactions::notify(
+                    notice,
+                    crate::i18n::t(lang.as_str(), "conflicts.externalChanged"),
+                )
+            };
+            match result {
+                Ok((Some(text), false)) => {
+                    let mut list = tabs.get_untracked();
+                    let Some(tab) = list.iter_mut().find(|tab| tab.id == id) else {
+                        return;
+                    };
+                    let same_selection = tab.conflict_paths.get(tab.conflict_index) == Some(&path);
+                    if tab.operation != operation
+                        || !tab.conflicts.contains(&path)
+                        || tab.conflict_drafts.get(&path) != before.as_ref()
+                        || (same_selection && tab.conflict_sides.as_ref() != Some(&expected_sides))
+                    {
+                        changed();
+                        return;
+                    }
+                    tab.conflict_drafts
+                        .insert(path, crate::app::session::ConflictDraft::Text(text));
+                    tabs.set(list);
+                    crate::interactions::notify(
+                        notice,
+                        crate::i18n::t(lang.as_str(), "conflicts.externalImported"),
+                    );
+                }
+                Ok((_, true)) => changed(),
+                Ok((None, false)) => {}
+                Err(error) => {
+                    let label = crate::i18n::t(lang.as_str(), "conflicts.externalFailed");
+                    crate::interactions::notify(notice, format!("{label}: {error}"));
+                }
+            }
+        });
+    }
+
     pub(crate) fn mark_resolved(&self) {
         let tabs = self.session.tabs;
         let active = self.session.active;
