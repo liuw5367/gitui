@@ -1,7 +1,7 @@
 //! 引用的操作：分支/标签/远程/贮藏的写路径与工作区是否干净的判断。
 
 use crate::app::ops::refresh_refs;
-use crate::app::session::{Tab, reload_after_history_change};
+use crate::app::session::{Tab, entered_conflict, reload_after_history_change};
 use crate::features::changes::ops::{load_change_diff, refresh_changes};
 use git::Repo;
 
@@ -177,35 +177,28 @@ pub(crate) fn checkout_default_branch(tab: &mut Tab) -> Result<(), String> {
     return Ok(());
 }
 
-pub(crate) fn merge_reference(tab: &mut Tab, reference: &str) -> Result<String, String> {
+pub(crate) fn merge_reference(tab: &mut Tab, reference: &str) -> Result<(), String> {
     let repo = tab.open_repo().map_err(|error| error.detail())?;
-    let summary = repo.merge(reference).map_err(|error| error.detail())?;
-    refresh_changes(tab);
-    let filter = tab.filter.clone();
-    let refreshed = crate::app::session::load_tab_with_executable(
-        tab.path.as_str(),
-        &filter,
-        &tab.git_executable,
-    );
-    tab.commits = refreshed.commits;
-    tab.refs = refreshed.refs;
-    tab.operation = refreshed.operation;
-    tab.conflicts = refreshed.conflicts;
-    return Ok(summary);
-}
-
-/// 把当前分支变基到指定本地分支；冲突时保留 Git 的 rebase 状态供冲突面板继续处理。
-pub(crate) fn rebase_reference(tab: &mut Tab, reference: &str) -> Result<(), String> {
-    let repo = tab.open_repo().map_err(|error| error.detail())?;
-    let result = repo.rebase_onto(reference).map_err(|error| error.detail());
+    let previous = repo.operation();
+    let result = repo.merge(reference);
     reload_after_history_change(tab)?;
     match result {
         Ok(_) => Ok(()),
-        Err(_) if tab.operation == git::Operation::Rebase => {
-            tab.error = None;
-            Ok(())
-        }
-        Err(detail) => Err(detail),
+        Err(_) if entered_conflict(tab, previous, git::Operation::Merge) => Ok(()),
+        Err(error) => Err(error.detail()),
+    }
+}
+
+/// 把当前分支变基到指定分支，并刷新 Git 实际留下的状态。
+pub(crate) fn rebase_reference(tab: &mut Tab, reference: &str) -> Result<bool, String> {
+    let repo = tab.open_repo().map_err(|error| error.detail())?;
+    let previous = repo.operation();
+    let result = repo.rebase_onto(reference);
+    reload_after_history_change(tab)?;
+    match result {
+        Ok(_) => Ok(false),
+        Err(_) if entered_conflict(tab, previous, git::Operation::Rebase) => Ok(true),
+        Err(error) => Err(error.detail()),
     }
 }
 

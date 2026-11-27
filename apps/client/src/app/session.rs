@@ -1149,6 +1149,18 @@ pub(crate) fn parent_path(path: &str) -> String {
         .unwrap_or_default();
 }
 
+/// 只识别这次命令开始的冲突，避免接管仓库里原有的操作。
+pub(crate) fn entered_conflict(
+    tab: &Tab,
+    previous: git::Operation,
+    expected: git::Operation,
+) -> bool {
+    return previous == git::Operation::None
+        && expected != git::Operation::None
+        && tab.operation == expected
+        && !tab.conflicts.is_empty();
+}
+
 /// 历史被改写或切走后，把列表、引用与操作状态一起刷新。
 pub(crate) fn reload_after_history_change(tab: &mut Tab) -> Result<String, String> {
     refresh_changes(tab);

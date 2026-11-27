@@ -1,6 +1,6 @@
 //! 恢复的操作：检出提交、拣选、回滚、重置与按 reflog 撤销。
 
-use crate::app::session::{Tab, reload_after_history_change};
+use crate::app::session::{Tab, entered_conflict, reload_after_history_change};
 use crate::features::changes::ops::refresh_changes;
 
 /// 把某个引用合并进当前分支。
@@ -12,23 +12,27 @@ pub(crate) fn checkout_commit(tab: &mut Tab, sha: &str) -> Result<String, String
 }
 
 /// 拣选一个提交到当前分支；冲突时进入冲突态，由冲突界面接手。
-pub(crate) fn cherry_pick(tab: &mut Tab, sha: &str) -> Result<String, String> {
+pub(crate) fn cherry_pick(tab: &mut Tab, sha: &str) -> Result<Option<String>, String> {
     let repo = tab.open_repo().map_err(|error| error.detail())?;
+    let previous = repo.operation();
     let outcome = repo.cherry_pick(sha);
     let summary = reload_after_history_change(tab)?;
     match outcome {
-        Ok(()) => return Ok(summary),
+        Ok(()) => return Ok(Some(summary)),
+        Err(_) if entered_conflict(tab, previous, git::Operation::CherryPick) => return Ok(None),
         Err(error) => return Err(error.detail()),
     }
 }
 
 /// 反向提交一个提交；冲突处理同上。
-pub(crate) fn revert_commit(tab: &mut Tab, sha: &str) -> Result<String, String> {
+pub(crate) fn revert_commit(tab: &mut Tab, sha: &str) -> Result<Option<String>, String> {
     let repo = tab.open_repo().map_err(|error| error.detail())?;
+    let previous = repo.operation();
     let outcome = repo.revert(sha);
     let summary = reload_after_history_change(tab)?;
     match outcome {
-        Ok(()) => return Ok(summary),
+        Ok(()) => return Ok(Some(summary)),
+        Err(_) if entered_conflict(tab, previous, git::Operation::Revert) => return Ok(None),
         Err(error) => return Err(error.detail()),
     }
 }
@@ -90,6 +94,65 @@ mod tests {
     use crate::features::commit::ops::commit_staged;
     use crate::test_support::TempRepo;
     use git::LogFilter;
+
+    #[test]
+    fn conflicting_history_operations_leave_the_workspace_available() {
+        use crate::features::refs::ops::{merge_reference, rebase_reference};
+        use git::Operation;
+
+        for operation in [
+            Operation::CherryPick,
+            Operation::Revert,
+            Operation::Merge,
+            Operation::Rebase,
+        ] {
+            let fixture = TempRepo::new(operation.id());
+            let path = fixture.path.to_str().unwrap();
+            let run = |args: &[&str]| {
+                let output = std::process::Command::new("git")
+                    .arg("-C")
+                    .arg(path)
+                    .args(args)
+                    .output()
+                    .unwrap();
+                assert!(
+                    output.status.success(),
+                    "{args:?}: {}",
+                    String::from_utf8_lossy(&output.stderr)
+                );
+                String::from_utf8(output.stdout).unwrap().trim().to_string()
+            };
+            run(&["checkout", "-qb", "topic"]);
+            std::fs::write(fixture.path.join("a.txt"), "topic\n").unwrap();
+            run(&["commit", "-qam", "topic"]);
+            let topic = run(&["rev-parse", "HEAD"]);
+            let base = if operation == Operation::Revert {
+                "topic"
+            } else {
+                "main"
+            };
+            run(&["checkout", "-qb", "current", base]);
+            std::fs::write(fixture.path.join("a.txt"), "current\n").unwrap();
+            run(&["commit", "-qam", "current"]);
+            let mut tab = load_tab(path, &LogFilter::default());
+
+            match operation {
+                Operation::CherryPick => assert_eq!(cherry_pick(&mut tab, &topic), Ok(None)),
+                Operation::Revert => assert_eq!(revert_commit(&mut tab, &topic), Ok(None)),
+                Operation::Merge => merge_reference(&mut tab, "topic").unwrap(),
+                Operation::Rebase => assert_eq!(rebase_reference(&mut tab, "topic"), Ok(true)),
+                Operation::None => unreachable!(),
+            }
+            assert_eq!(tab.operation, operation);
+            assert_eq!(tab.conflicts, ["a.txt"]);
+            assert_eq!(tab.conflict_paths, ["a.txt"]);
+            assert!(tab.error.is_none());
+            assert!(!run(&["ls-files", "-u"]).is_empty());
+            crate::features::merge::ops::abort_operation(&mut tab, operation).unwrap();
+            assert_eq!(tab.operation, Operation::None);
+            assert!(run(&["ls-files", "-u"]).is_empty());
+        }
+    }
 
     #[test]
     fn cherry_pick_and_revert_round_trip_through_the_model() {

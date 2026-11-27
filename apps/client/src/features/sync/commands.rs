@@ -15,6 +15,7 @@ use std::time::Duration;
 enum SyncWorkerEvent {
     Progress(String),
     Finished {
+        previous_operation: Option<git::Operation>,
         result: Option<Result<String, domain::GitError>>,
         summary: Option<SyncSummary>,
         output: String,
@@ -907,6 +908,7 @@ impl SyncCommands {
                 Ok(session) => session,
                 Err(error) => {
                     let _ = sender.send(SyncWorkerEvent::Finished {
+                        previous_operation: None,
                         output: error.to_string(),
                         result: Some(Err(domain::GitError::Spawn {
                             program: "AskPass".to_string(),
@@ -923,6 +925,7 @@ impl SyncCommands {
                     Ok(repo) => repo,
                     Err(error) => {
                         let _ = sender.send(SyncWorkerEvent::Finished {
+                            previous_operation: None,
                             output: error.detail(),
                             result: Some(Err(error)),
                             summary: None,
@@ -940,6 +943,7 @@ impl SyncCommands {
                 })
                 .unwrap_or_else(|| "origin".to_string());
             let before = sync_before(&repo, kind);
+            let previous_operation = (kind == Sync::Pull).then(|| repo.operation());
             let started = match kind {
                 Sync::Fetch => repo.start_fetch_with(remote_name.as_str(), &worker_options.fetch),
                 Sync::Pull => repo.start_pull_with(&worker_options.pull),
@@ -951,6 +955,7 @@ impl SyncCommands {
                 Ok(run) => run,
                 Err(error) => {
                     let _ = sender.send(SyncWorkerEvent::Finished {
+                        previous_operation: None,
                         output: error.detail(),
                         result: Some(Err(error)),
                         summary: None,
@@ -977,6 +982,7 @@ impl SyncCommands {
                         status_complete,
                     );
                     let _ = sender.send(SyncWorkerEvent::Finished {
+                        previous_operation,
                         result: if cancelled { None } else { Some(result) },
                         summary: if cancelled { None } else { summary },
                         output,
@@ -987,6 +993,7 @@ impl SyncCommands {
                 if worker_cancel.load(Ordering::Acquire) {
                     let output = run.cancel();
                     let _ = sender.send(SyncWorkerEvent::Finished {
+                        previous_operation: None,
                         result: None,
                         summary: None,
                         output,
@@ -1022,6 +1029,7 @@ impl SyncCommands {
                             }
                         }
                         Ok(SyncWorkerEvent::Finished {
+                            previous_operation,
                             result,
                             summary,
                             output,
@@ -1048,13 +1056,31 @@ impl SyncCommands {
                                 .iter_mut()
                                 .find(|tab| tab.id == target_tab_id && tab.path == path);
                             let mut rejected = false;
+                            let mut pull_conflict = false;
                             let outcome = if let Some(target) = target {
                                 if cancelled {
                                     ops::finish_sync_cancelled(target, cancelled_text.clone());
                                 } else if let Some(result) = result {
                                     ops::finish_sync_result(target, kind, result);
                                 }
-                                if let Some(message) = localized_failure.as_ref() {
+                                pull_conflict = target.sync_failed
+                                    && matches!(
+                                        target.operation,
+                                        git::Operation::Merge | git::Operation::Rebase
+                                    )
+                                    && previous_operation.is_some_and(|previous| {
+                                        crate::app::session::entered_conflict(
+                                            target,
+                                            previous,
+                                            target.operation,
+                                        )
+                                    });
+                                if pull_conflict {
+                                    target.sync_failed = false;
+                                    target.sync_fault = None;
+                                    target.sync_message = None;
+                                    target.conflict_paths = target.conflicts.clone();
+                                } else if let Some(message) = localized_failure.as_ref() {
                                     target.sync_message = Some(message.clone());
                                 }
                                 rejected = kind == Sync::Push
@@ -1109,25 +1135,31 @@ impl SyncCommands {
                                     None => Ok(String::new()),
                                 }
                             };
-                            let workflow_continues =
-                                follow_up_push.is_some() && !cancelled && outcome.is_ok();
+                            let workflow_continues = follow_up_push.is_some()
+                                && !cancelled
+                                && !pull_conflict
+                                && outcome.is_ok();
                             tabs.set(tabs_now);
 
                             if let Some(mut task) = task_signal.get_untracked() {
                                 if task.target_tab_id == target_tab_id && task.path == path {
-                                    task.progress = if output.trim().is_empty() {
-                                        task.progress
+                                    if pull_conflict {
+                                        task_signal.set(None);
                                     } else {
-                                        output
-                                    };
-                                    task.result = Some(outcome.clone());
-                                    task.summary = summary.clone();
-                                    task.cancelled = cancelled;
-                                    if let Some(mut progress) = task.workflow_progress {
-                                        progress.running = workflow_continues;
-                                        task.workflow_progress = Some(progress);
+                                        task.progress = if output.trim().is_empty() {
+                                            task.progress
+                                        } else {
+                                            output
+                                        };
+                                        task.result = Some(outcome.clone());
+                                        task.summary = summary.clone();
+                                        task.cancelled = cancelled;
+                                        if let Some(mut progress) = task.workflow_progress {
+                                            progress.running = workflow_continues;
+                                            task.workflow_progress = Some(progress);
+                                        }
+                                        task_signal.set(Some(task));
                                     }
-                                    task_signal.set(Some(task));
                                 }
                             }
                             if let Some(mut dialog) = dialog_signal.get_untracked()
@@ -1135,12 +1167,19 @@ impl SyncCommands {
                                 && dialog.kind == kind
                                 && (presentation == SyncPresentation::Dialog || dialog.running)
                             {
-                                dialog.running = false;
-                                dialog.result = Some(outcome.clone());
-                                dialog.summary = summary;
-                                dialog_signal.set(Some(dialog));
+                                if pull_conflict {
+                                    dialog_signal.set(None);
+                                } else {
+                                    dialog.running = false;
+                                    dialog.result = Some(outcome.clone());
+                                    dialog.summary = summary;
+                                    dialog_signal.set(Some(dialog));
+                                }
                             }
 
+                            if pull_conflict {
+                                return;
+                            }
                             if let Some(push_options) = follow_up_push {
                                 if !cancelled && outcome.is_ok() {
                                     commands.start_sync_with(

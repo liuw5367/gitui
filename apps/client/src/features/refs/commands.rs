@@ -1980,7 +1980,7 @@ impl RefsCommands {
         let mut list = tabs.get_untracked();
         if let Some(tab) = list.iter_mut().find(|tab| tab.id == tab_id) {
             if let Err(detail) = ops::merge_reference(tab, reference.as_str()) {
-                tab.error = Some(detail);
+                crate::interactions::notify(self.notice, detail);
             }
             tabs.set(list);
         }
@@ -2058,8 +2058,7 @@ impl RefsCommands {
                 return;
             }
             match ops::rebase_reference(tab, target_branch.as_str()) {
-                Ok(()) => {
-                    let rebase_conflict = tab.operation == git::Operation::Rebase;
+                Ok(rebase_conflict) => {
                     tabs.set(list);
                     if !rebase_conflict {
                         crate::interactions::notify(
@@ -2069,7 +2068,6 @@ impl RefsCommands {
                     }
                 }
                 Err(detail) => {
-                    tab.error = Some(detail.clone());
                     tabs.set(list);
                     crate::interactions::notify(notice, detail);
                 }

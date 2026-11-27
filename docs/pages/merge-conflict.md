@@ -10,6 +10,9 @@ Result 的文本编辑随当前仓库 Tab、文件路径保存；切换冲突文
 
 Mark Resolved 会验证 Result 不含未解决标记，然后只写回并暂存当前路径；选择删除时用 `git rm` 暂存该路径。所有冲突解决后视图保留“全部解决”状态，Continue 可点击；操作横幅也提供 Resolve 或 Continue 入口，以便关闭视图后继续。Continue 会在执行前重新读取操作类型与未解决路径，并拒绝存在未解决文件或草稿的情况。若 Rebase Continue 进入后续冲突轮次，客户端会重新读取操作与冲突文件，刷新文件级计数并打开新冲突；其它 Git 错误会通过状态提示展示，同时保留操作上下文。Continue 和 Abort 都会核对页面所见操作与仓库现场操作，避免使用过期状态继续或放弃。stash apply / pop 的冲突没有 Merge / Rebase 等操作标记，留在 Changes 文件列表中逐文件解决，不显示操作级 Continue / Abort。操作成功结束或 Abort 后会清理冲突视图状态。
 
+Cherry-pick、Revert、Merge、Rebase 或 Pull 首次进入冲突时，工作区直接显示顶部操作横幅，Resolve 打开冲突编辑器。Pull 对话框随冲突交接关闭。应用读取当前仓库的操作类型和未合并路径来区分冲突与普通命令失败。
+
+
 - **画板**：14 Merge conflict（有 3 个冲突文件的第 1 个 · 有 Base 条 · 有 Files 浮层 · `Apply & Continue` 禁用；无已解决态、无失败态、无二进制冲突）
 - **来源**：`designs/graft-git/project/MergeConflict.dc.html` 与共享样式表 `assets/0a859d3b7b7fd8e4958bfb63b7af439a.bin`。只按画板描述目标，不取自实现。
 - **实现差异**：见 [../design/DEVIATIONS.md](../design/DEVIATIONS.md)，本文不重复。

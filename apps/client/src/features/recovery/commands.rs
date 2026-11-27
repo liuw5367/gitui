@@ -23,7 +23,12 @@ impl RecoveryCommands {
     /// 到 `ops` → git。检出与拣选/回滚共用同一个确认框，因此留在同一处。
     fn history_action(&self, kind: &'static str, sha: String) {
         let tabs = self.session.tabs;
-        let active = self.session.active;
+        let Some(tab_id) = tabs.with_untracked(|tabs| {
+            tabs.get(self.session.active.get_untracked())
+                .map(|tab| tab.id)
+        }) else {
+            return;
+        };
         let language = self.language;
         let notice = self.notice;
         let language_now = language.get_untracked();
@@ -58,20 +63,20 @@ impl RecoveryCommands {
             if !pending.await {
                 return;
             }
-            let current = active.get_untracked();
             let mut list = tabs.get_untracked();
-            if let Some(tab) = list.get_mut(current) {
+            if let Some(tab) = list.iter_mut().find(|tab| tab.id == tab_id) {
                 let result = match kind {
-                    "checkout" => ops::checkout_commit(tab, sha.as_str()),
+                    "checkout" => ops::checkout_commit(tab, sha.as_str()).map(Some),
                     "cherry" => ops::cherry_pick(tab, sha.as_str()),
                     _ => ops::revert_commit(tab, sha.as_str()),
                 };
                 match result {
-                    Ok(_) => {
+                    Ok(Some(_)) => {
                         let lang = language.get_untracked();
                         interactions::notify(notice, i18n::t(lang.as_str(), "toast.historyDone"));
                     }
-                    Err(detail) => tab.error = Some(detail),
+                    Ok(None) => {}
+                    Err(detail) => interactions::notify(notice, detail),
                 }
                 tabs.set(list);
             }
