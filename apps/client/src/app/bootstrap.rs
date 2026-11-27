@@ -459,6 +459,7 @@ pub(crate) fn app() -> impl IntoElement {
         compare_refs_open: signal(false),
         compare_refs_query: signal(String::new()),
         compare_refs_draft: signal(features::history::state::CompareRefsDraft::default()),
+        selected_reference: signal(None),
         fast_selection: signal(None),
         multi_commit_selection: signal(None),
         multi_commit_data: signal(None),
@@ -833,6 +834,7 @@ pub(crate) fn app() -> impl IntoElement {
                     inspector_open: workspace.is_some_and(|(_, _, inspector)| inspector),
                     tab_navigation_enabled: workspace.is_some_and(|(count, _, _)| count > 1),
                     windows,
+                    reference_actions: crate::app::menu::selected_reference_actions(&menu_handles),
                 };
                 let items = crate::app::menu::build_menu(
                     lang.as_str(),
@@ -845,6 +847,15 @@ pub(crate) fn app() -> impl IntoElement {
                     shortcuts_enabled,
                 );
                 nsh_core::element::desktop::set_application_menu(items);
+                #[cfg(target_os = "macos")]
+                {
+                    let label = crate::i18n::t(lang.as_str(), "menu.services");
+                    spawn(async move {
+                        // SetMenu is queued by NSH. Link the AppKit submenu once it is installed.
+                        next_frame().await;
+                        crate::app::menu::register_services(&label);
+                    });
+                }
             }
         });
     }

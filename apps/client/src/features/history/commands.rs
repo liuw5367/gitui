@@ -58,6 +58,7 @@ impl HistoryCommands {
         if !valid {
             return;
         }
+        self.state.selected_reference.set(None);
         // 每次选择提交都从完整展开的文件树开始，避免把上个提交的折叠路径带过来。
         self.state.file_tree_expanded.set(None);
         self.state.fast_selection.set(Some((tab_id, sha.clone())));
@@ -665,25 +666,28 @@ impl HistoryCommands {
                 return;
             }
         };
-        self.show_reference_sha_at(tab_id, sha);
+        if self.show_reference_sha_at(tab_id, sha) {
+            self.state.selected_reference.set(Some((tab_id, reference)));
+        }
     }
 
     /// 贮藏引用已保存完整提交 OID，无需按会变化的 stash 序号解析。
     pub(crate) fn show_commit_at(&self, tab_id: u64, sha: String) {
+        self.state.selected_reference.set(None);
         self.show_reference_sha_at(tab_id, sha);
     }
 
-    fn show_reference_sha_at(&self, tab_id: u64, sha: String) {
+    fn show_reference_sha_at(&self, tab_id: u64, sha: String) -> bool {
         let mut list = self.session.tabs.get_untracked();
         let Some(index) = list.iter().position(|tab| tab.id == tab_id) else {
-            return;
+            return false;
         };
         let tab = &mut list[index];
         let hidden_by_filter = !tab.commits.iter().any(|commit| commit.sha == sha);
         if hidden_by_filter {
             if !ops::select_reference_sha(tab, sha.as_str(), &LogFilter::default()) {
                 self.notify_reference_not_found();
-                return;
+                return false;
             }
         } else if let Some(commit_index) = tab.commits.iter().position(|commit| commit.sha == sha) {
             ops::select_commit(tab, commit_index);
@@ -696,12 +700,13 @@ impl HistoryCommands {
         );
         let Some(row) = visible.iter().position(|commit| *commit == selected) else {
             self.notify_reference_not_found();
-            return;
+            return false;
         };
         self.state.scroll_request.set(Some(row));
         self.session.tabs.set(list);
         self.session.activate_tab(index);
         self.mode.set(crate::Mode::History);
+        return true;
     }
 
     fn notify_reference_not_found(&self) {

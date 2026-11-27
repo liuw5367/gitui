@@ -1234,6 +1234,8 @@
     "noRecent": "No Recent Repositories",
     "clearRecent": "Clear Recent",
     "newTab": "New Tab",
+    "referenceActions": "Selected Reference",
+    "services": "Services",
     "closeTab": "Close Tab",
     "closeWindow": "Close Window",
     "closeAllWindows": "Close All Windows",

@@ -126,6 +126,7 @@ impl AppHandles {
             compare_refs_open: signal(false),
             compare_refs_query: signal(String::new()),
             compare_refs_draft: signal(crate::features::history::state::CompareRefsDraft::default()),
+            selected_reference: signal(None),
             fast_selection: signal(None),
             multi_commit_selection: signal(None),
             multi_commit_data: signal(None),

@@ -21,6 +21,7 @@ pub(crate) struct MenuState {
     pub(crate) inspector_open: bool,
     pub(crate) tab_navigation_enabled: bool,
     pub(crate) windows: Vec<WindowMenuEntry>,
+    pub(crate) reference_actions: Vec<MenuItem>,
 }
 
 /// 构建原生菜单。`language` 取当前语言，切换语言后重建即可。
@@ -83,6 +84,8 @@ pub(crate) fn build_menu(
                 shortcut_item(MenuItem::new(menu("menu.settings")), "settings")
                     .on_select(menu_run("settings")),
                 MenuItem::separator(),
+                MenuItem::submenu(menu("menu.services"), Vec::new()),
+                MenuItem::separator(),
                 MenuItem::role(MenuRole::Hide),
                 MenuItem::role(MenuRole::HideOthers),
                 MenuItem::role(MenuRole::ShowAll),
@@ -102,7 +105,7 @@ pub(crate) fn build_menu(
                 MenuItem::separator(),
                 shortcut_item(MenuItem::new(menu("menu.newTab")), "newTab")
                     .on_select(menu_run("newTab")),
-                MenuItem::new(menu("menu.closeTab"))
+                shortcut_item(MenuItem::new(menu("menu.closeTab")), "closeTab")
                     .disabled(!state.has_active_repo)
                     .on_select(menu_run("closeTab")),
                 MenuItem::new(menu("menu.closeWindow")).on_select(menu_run("closeWindow")),
@@ -175,6 +178,11 @@ pub(crate) fn build_menu(
                     .disabled(!state.has_active_repo)
                     .on_select(menu_run("refresh")),
                 MenuItem::new(menu("menu.repoManager")).on_select(menu_run("repoManager")),
+                MenuItem::submenu(
+                    menu("menu.referenceActions"),
+                    state.reference_actions.clone(),
+                )
+                .disabled(state.reference_actions.is_empty()),
             ],
         ),
         MenuItem::submenu(
@@ -190,6 +198,112 @@ pub(crate) fn build_menu(
             ],
         ),
     ];
+}
+
+pub(crate) fn selected_reference_actions(
+    handles: &crate::app::handles::AppHandles,
+) -> Vec<MenuItem> {
+    use crate::features::refs::view::{
+        local_branch_menu_items, remote_branch_menu_items, tag_menu_items,
+    };
+    let refs = if nsh_core::element::desktop::main_window()
+        .state()
+        .is_some_and(|state| state.focused)
+    {
+        handles.refs.clone()
+    } else {
+        let Some(window) = handles
+            .refs
+            .worktree_windows
+            .get()
+            .into_iter()
+            .find(|window| window.window.state().is_some_and(|state| state.focused))
+        else {
+            return Vec::new();
+        };
+        window.refs
+    };
+    let Some((id, reference)) = refs.history.state.selected_reference.get() else {
+        return Vec::new();
+    };
+    let active = refs.session.active.get();
+    refs.session.tabs.with(|tabs| {
+        let Some(tab) = tabs
+            .get(active)
+            .filter(|tab| tab.id == id && tab.error.is_none())
+        else {
+            return Vec::new();
+        };
+        let lang = handles.language;
+        let can_rebase = matches!(&tab.head, git::HeadState::Branch(_))
+            && tab.operation == git::Operation::None
+            && tab.status.is_empty();
+        let items = if let Some(branch) = reference
+            .strip_prefix("refs/heads/")
+            .and_then(|name| tab.refs.branches.iter().find(|branch| branch.name == name))
+        {
+            local_branch_menu_items(
+                lang,
+                &refs,
+                id,
+                branch.name.clone(),
+                branch.current,
+                tab.branch.clone(),
+                can_rebase,
+                false,
+            )
+        } else if let Some(branch) = reference.strip_prefix("refs/remotes/").and_then(|name| {
+            tab.refs
+                .remote_branches
+                .iter()
+                .find(|branch| branch.full_name() == name)
+        }) {
+            remote_branch_menu_items(
+                lang,
+                &refs,
+                id,
+                branch.remote.clone(),
+                branch.name.clone(),
+                tab.branch.clone(),
+                can_rebase,
+            )
+        } else if let Some(name) = reference.strip_prefix("refs/tags/")
+            && tab.refs.tags.iter().any(|tag| tag == name)
+        {
+            tag_menu_items(
+                lang,
+                &refs,
+                id,
+                name.to_string(),
+                tab.refs.remotes.clone(),
+                None,
+            )
+        } else {
+            return Vec::new();
+        };
+        crate::ui::menu::visible_items(items)
+    })
+}
+
+/// AppKit populates and validates the current Services submenu.
+#[cfg(target_os = "macos")]
+pub(crate) fn register_services(label: &str) {
+    use nsh_platform_macos::objc2_foundation::NSString;
+    use nsh_platform_macos::{objc2::MainThreadMarker, objc2_app_kit::NSApplication};
+
+    let Some(mtm) = MainThreadMarker::new() else {
+        return;
+    };
+    let app = NSApplication::sharedApplication(mtm);
+    let services = app
+        .mainMenu()
+        .and_then(|bar| bar.itemAtIndex(0))
+        .and_then(|item| item.submenu())
+        .and_then(|menu| menu.itemWithTitle(&NSString::from_str(label)))
+        .and_then(|item| item.submenu());
+    if let Some(menu) = services.as_deref() {
+        app.setServicesMenu(Some(menu));
+    }
 }
 
 fn window_menu(
@@ -279,6 +393,8 @@ mod menu_tests {
             "menu.noRecent",
             "menu.clearRecent",
             "menu.closeTab",
+            "menu.services",
+            "menu.referenceActions",
             "menu.closeWindow",
             "menu.closeAllWindows",
             "menu.commandPalette",
@@ -345,6 +461,7 @@ mod menu_tests {
             sidebar_open: false,
             inspector_open: false,
             tab_navigation_enabled: false,
+            reference_actions: Vec::new(),
             windows: Vec::new(),
         };
         let items = build_menu(

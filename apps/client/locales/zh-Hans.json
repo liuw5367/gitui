@@ -1234,6 +1234,8 @@
     "noRecent": "没有最近使用的仓库",
     "clearRecent": "清除最近使用记录",
     "newTab": "新建标签页",
+    "referenceActions": "所选引用",
+    "services": "服务",
     "closeTab": "关闭标签",
     "closeWindow": "关闭窗口",
     "closeAllWindows": "关闭所有窗口",

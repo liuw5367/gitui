@@ -116,6 +116,8 @@ pub(crate) struct HistoryState {
     pub(crate) compare_refs_query: Signal<String>,
     /// Compare refs 窗口中尚未应用的选项。
     pub(crate) compare_refs_draft: Signal<CompareRefsDraft>,
+    /// Repository 主菜单所用的侧栏引用，绑定仓库标签 ID 和完整 ref。
+    pub(crate) selected_reference: Signal<Option<(u64, String)>>,
     /// 提交行先用此信号即时反馈选中，再异步更新仓库标签页数据。
     pub(crate) fast_selection: Signal<Option<(u64, String)>>,
     /// ⌘ 点击选中的提交，按仓库标签页隔离。

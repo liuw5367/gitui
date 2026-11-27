@@ -55,7 +55,7 @@ impl ContextItem {
     }
 }
 
-fn visible_items(items: Vec<ContextItem>) -> Vec<MenuItem> {
+pub(crate) fn visible_items(items: Vec<ContextItem>) -> Vec<MenuItem> {
     let mut visible = Vec::new();
     let mut separator_pending = false;
     for item in items {

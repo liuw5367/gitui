@@ -21,6 +21,7 @@ pub(crate) struct WorktreeWindow {
     pub(crate) path: String,
     pub(crate) window: nsh_core::element::desktop::WindowRef,
     pub(crate) search: crate::features::search::commands::SearchCommands,
+    pub(crate) refs: crate::features::refs::commands::RefsCommands,
 }
 
 impl PartialEq for WorktreeWindow {
@@ -395,6 +396,7 @@ pub(crate) fn open_worktree_window(handles: &AppHandles, tab_id: u64, path: Stri
     worktree_handles.session.open_path(path.clone());
     let session = worktree_handles.session.clone();
     let search = worktree_handles.search.clone();
+    let refs = worktree_handles.refs.clone();
     let content_handles = worktree_handles.clone();
     let id = worktree_window_id(path.as_str());
     let title = repo.name();
@@ -423,6 +425,7 @@ pub(crate) fn open_worktree_window(handles: &AppHandles, tab_id: u64, path: Stri
                 path,
                 window: window_ref,
                 search,
+                refs,
             });
         });
     } else {
