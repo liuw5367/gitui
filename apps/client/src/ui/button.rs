@@ -167,10 +167,10 @@ fn button_shell<MD>(
     disabled: impl IntoProp<bool, MD> + 'static,
     on_press: impl Fn() + 'static,
 ) -> nsh_base::ButtonElement {
-    let disabled: Prop<bool> = disabled.into_prop().into();
+    let disabled = disabled.into_prop();
     let mut element = nsh_base::button()
-        .disabled(disabled)
-        .opacity(move || if disabled.get() { 0.45 } else { 1.0_f32 })
+        .disabled(disabled.clone())
+        .opacity(disabled.map(|disabled| if disabled { 0.45 } else { 1.0_f32 }))
         .h(px(size.height()))
         .px(px(size.pad_x()))
         .flex_row()
