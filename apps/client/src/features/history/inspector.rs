@@ -44,6 +44,7 @@ pub(crate) fn inspector(
         std::sync::Arc::new(move |id: String| cmd.select_tree_path(id))
     };
     let notice = cmd.notice;
+    let settings = cmd.session.settings;
     let tab_for_info = tab.clone();
     let tab_id = tab.id;
     let repo_path = tab.path.clone();
@@ -81,6 +82,7 @@ pub(crate) fn inspector(
                 tree,
                 file_tree_expanded,
                 notice,
+                settings,
                 Some(selection.shas.len()),
                 loading,
                 failed,
@@ -102,6 +104,7 @@ pub(crate) fn inspector(
             tree,
             file_tree_expanded,
             notice,
+            settings,
             None,
             files_loading,
             false,
@@ -174,6 +177,7 @@ pub(crate) fn reflog_commit_inspector(
     tree: crate::app::session::TreeOptions,
     file_tree_expanded: Signal<Option<Vec<SharedString>>>,
     notice: Signal<Option<String>>,
+    settings: Signal<store::Settings>,
     file_history: std::sync::Arc<dyn Fn(String)>,
     select_file: std::sync::Arc<dyn Fn(String)>,
 ) -> impl IntoElement + use<> {
@@ -207,6 +211,7 @@ pub(crate) fn reflog_commit_inspector(
         tree,
         file_tree_expanded,
         notice,
+        settings,
         None,
         false,
         false,
@@ -252,6 +257,7 @@ fn files_body(
     tree: crate::app::session::TreeOptions,
     file_tree_expanded: Signal<Option<Vec<SharedString>>>,
     notice: Signal<Option<String>>,
+    settings: Signal<store::Settings>,
     multi_commit_count: Option<usize>,
     loading: bool,
     failed: bool,
@@ -455,6 +461,7 @@ fn files_body(
                                             &root,
                                             notice,
                                             language,
+                                            settings,
                                             history.clone(),
                                         )
                                     }
@@ -469,6 +476,7 @@ fn files_body(
                             root_path.clone(),
                             notice,
                             language,
+                            settings,
                             file_history.clone(),
                         ),
                     }
@@ -483,6 +491,7 @@ fn tree_file_row(
     root: &str,
     notice: Signal<Option<String>>,
     language: Signal<SharedString>,
+    settings: Signal<store::Settings>,
     file_history: Option<std::sync::Arc<dyn Fn(String)>>,
 ) -> AnyElement {
     let directory = entry.folder;
@@ -598,7 +607,9 @@ fn tree_file_row(
                     crate::ui::menu::action(
                         i18n::t(language.get_untracked().as_str(), "files.openInEditor"),
                         true,
-                        move || crate::shared::os::open_editor(notice, language, path.clone()),
+                        move || {
+                            crate::shared::os::open_editor(notice, language, settings, path.clone())
+                        },
                     ),
                     crate::ui::menu::action(
                         i18n::t(language.get_untracked().as_str(), "shell.history"),
@@ -623,6 +634,7 @@ fn flat_file_list(
     root: String,
     notice: Signal<Option<String>>,
     language: Signal<SharedString>,
+    settings: Signal<store::Settings>,
     file_history: Option<std::sync::Arc<dyn Fn(String)>>,
 ) -> AnyElement {
     let items = files
@@ -639,7 +651,17 @@ fn flat_file_list(
         selected,
         move |id| select_file(id.to_string()),
         |_| {},
-        move |entry| tree_file_row(entry, &files, &root, notice, language, file_history.clone()),
+        move |entry| {
+            tree_file_row(
+                entry,
+                &files,
+                &root,
+                notice,
+                language,
+                settings,
+                file_history.clone(),
+            )
+        },
     )
     .into_element()
 }
@@ -1056,6 +1078,7 @@ mod tests {
             crate::app::session::TreeOptions::default(),
             signal(None),
             notice,
+            signal(store::Settings::default()),
             None,
             false,
             false,
@@ -1089,6 +1112,7 @@ mod tests {
             crate::app::session::TreeOptions::default(),
             signal(None),
             notice,
+            signal(store::Settings::default()),
             None,
             false,
             false,

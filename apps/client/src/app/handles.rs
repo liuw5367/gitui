@@ -68,6 +68,7 @@ impl AppHandles {
             welcome_open: self.session.welcome_open,
             dock_reopen_pending: self.session.dock_reopen_pending,
             settings_open: self.session.settings_open,
+            settings: self.session.settings,
             mode,
             recent: self.session.recent,
             store_dir: self.session.store_dir.clone(),

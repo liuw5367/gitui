@@ -41,6 +41,7 @@ pub(crate) struct SessionHandle {
     pub(crate) dock_reopen_pending: Signal<bool>,
     /// 设置窗口是否打开（独立窗口；菜单、工具栏与 Done 都只改这个信号）。
     pub(crate) settings_open: Signal<bool>,
+    pub(crate) settings: Signal<store::Settings>,
     /// 当前主区模式；刷新时只重读当前页面的文件级补丁。
     pub(crate) mode: Signal<crate::Mode>,
     /// 最近仓库列表：仓库成功打开后写入，扫描发现不修改此列表。
@@ -953,6 +954,7 @@ mod session_tab_tests {
             welcome_open: signal(false),
             dock_reopen_pending: signal(false),
             settings_open: signal(false),
+            settings: signal(store::Settings::default()),
             mode: signal(crate::Mode::History),
             recent: signal(Vec::new()),
             store_dir: std::path::PathBuf::new(),

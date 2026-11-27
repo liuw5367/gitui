@@ -256,7 +256,10 @@ pub(crate) fn changelists_panel(
     };
     let open_editor: std::sync::Arc<dyn Fn(String)> = {
         let language = language;
-        std::sync::Arc::new(move |path| crate::shared::os::open_editor(notice, language, path))
+        let settings = cmd.session.settings;
+        std::sync::Arc::new(move |path| {
+            crate::shared::os::open_editor(notice, language, settings, path)
+        })
     };
     let reveal_path: std::sync::Arc<dyn Fn(String)> = {
         let language = language;

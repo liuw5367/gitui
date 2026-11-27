@@ -377,6 +377,7 @@ pub(crate) fn app() -> impl IntoElement {
         welcome_open,
         dock_reopen_pending: signal(false),
         settings_open,
+        settings: settings_state,
         mode,
         recent,
         store_dir: store_dir.clone(),

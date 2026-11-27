@@ -2,6 +2,9 @@
 
 当前 Network 设置用于应用启动的 Git 进程。System 沿用 Git 的代理配置，None 绕过代理，Manual 使用输入的 HTTP 代理地址。Verify SSL 控制 Git 的 HTTPS 证书校验。关闭系统 Git 配置时跳过系统级和用户级配置，继续读取仓库级配置。SSH 偏好决定新增远端的地址示例，保存时使用用户输入的地址。
 
+工作区文件的「在编辑器中打开」使用设置中的编辑器。Repository 菜单的「在终端中打开」将当前仓库目录交给所选终端。应用启动失败时在工作区显示错误反馈。
+
+
 
 - **画板**：27 Settings · Credentials & tools（设置窗口第 5 项 Credentials；有 Connections / SSH keys / Tools / Network 四段十五行；无 OAuth 流程、无密钥生成、无 Manual 代理表单）
 - **来源**：`designs/graft-git/project/SettingsCredentials.dc.html` 与共享样式表 `assets/0a859d3b7b7fd8e4958bfb63b7af439a.bin`。只按画板描述目标，不取自实现。

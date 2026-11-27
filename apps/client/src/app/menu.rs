@@ -177,6 +177,9 @@ pub(crate) fn build_menu(
                 shortcut_item(MenuItem::new(menu("menu.refresh")), "refresh")
                     .disabled(!state.has_active_repo)
                     .on_select(menu_run("refresh")),
+                MenuItem::new(menu("menu.openTerminal"))
+                    .disabled(!state.has_active_repo)
+                    .on_select(menu_run("openTerminal")),
                 MenuItem::new(menu("menu.repoManager")).on_select(menu_run("repoManager")),
                 MenuItem::submenu(
                     menu("menu.referenceActions"),
@@ -416,6 +419,7 @@ mod menu_tests {
             "menu.push",
             "menu.refresh",
             "menu.repoManager",
+            "menu.openTerminal",
             "menu.settings",
             "menu.welcome",
             "menu.keyboardShortcuts",

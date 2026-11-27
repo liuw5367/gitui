@@ -1056,6 +1056,7 @@ fn right_content(
                                     ),
                                     reflog_file_tree_expanded,
                                     refs.notice,
+                                    settings_state,
                                     file_history,
                                     select_file,
                                 )

@@ -19,7 +19,7 @@ const DEFAULT_COMMAND_IDS: [&str; 5] = ["open", "refresh", "history", "changes",
 
 /// 面板里的命令（顺序即显示顺序）。每条的 `id` 由 `SearchCommands::run_command` 处理；
 /// 未接入的动作不列在这里。
-pub(crate) const COMMANDS: [(&str, &str, &str); 15] = [
+pub(crate) const COMMANDS: [(&str, &str, &str); 16] = [
     ("open", "command.openRepo", "⌘O"),
     ("openPalette", "command.openPalette", "⌘P"),
     ("closeTab", "command.closeTab", "⌘W"),
@@ -32,6 +32,7 @@ pub(crate) const COMMANDS: [(&str, &str, &str); 15] = [
     ("pull", "command.pull", ""),
     ("push", "command.push", ""),
     ("repoManager", "command.repoManager", ""),
+    ("openTerminal", "menu.openTerminal", ""),
     ("toggleLanguage", "command.toggleLanguage", ""),
     ("toggleTheme", "command.toggleTheme", "⇧⌘A"),
     ("settings", "command.settings", "⌘,"),

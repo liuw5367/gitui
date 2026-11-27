@@ -1264,6 +1264,7 @@
     "pull": "拉取…",
     "push": "推送…",
     "refresh": "刷新",
+    "openTerminal": "在终端中打开",
     "repoManager": "仓库管理",
     "settings": "设置…",
     "welcome": "欢迎页",

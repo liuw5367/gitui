@@ -193,7 +193,14 @@ pub(crate) fn blame_history_panel(
                     path_is_empty(&copy_path),
                     {
                         let copy_path = copy_path.clone();
-                        move || crate::shared::os::open_editor(notice, language, copy_path.clone())
+                        move || {
+                            crate::shared::os::open_editor(
+                                notice,
+                                language,
+                                settings_state,
+                                copy_path.clone(),
+                            )
+                        }
                     },
                 ))
                 .child(view().flex_1())

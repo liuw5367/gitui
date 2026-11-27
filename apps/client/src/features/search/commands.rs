@@ -357,6 +357,25 @@ impl SearchCommands {
             "tab9" => self.session.activate_slot(8),
             "welcome" => self.session.go_welcome(),
             "repoManager" => self.session.go_repo_manager(),
+            "openTerminal" => {
+                let active = self.session.active.get_untracked();
+                if let Some(path) = self
+                    .session
+                    .tabs
+                    .with_untracked(|tabs| tabs.get(active).map(|tab| tab.path.clone()))
+                {
+                    let terminal = self
+                        .session
+                        .settings
+                        .with_untracked(|settings| settings.terminal.clone());
+                    crate::shared::os::open_terminal(
+                        self.session.notice,
+                        self.language,
+                        &terminal,
+                        &path,
+                    );
+                }
+            }
             "settings" => self.settings.go_settings(),
             "toggleLanguage" => self.settings.toggle_language(),
             "toggleTheme" => {
