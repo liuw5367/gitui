@@ -26,7 +26,7 @@
     "settingsEntry": "Settings",
     "moreActions": "More actions",
     "removeFromList": "Remove from List",
-    "scanUnavailable": "Repository scanning isn't available in this build.",
+    "scanFound": "Found %{count} repositories. Enter a name or path to search.",
     "branch": "Branch",
     "branchHint": "default branch",
     "depth": "Depth",

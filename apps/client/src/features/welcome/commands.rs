@@ -72,14 +72,18 @@ impl WelcomeCommands {
         });
     }
 
-    /// 空列表里的扫描入口：扫描尚未接入，给出真实状态说明。
+    /// 使用与 Git 设置相同的目录和扫描结果。
     pub(crate) fn scan_repositories(&self) {
-        let language = self.language.get_untracked();
-        crate::interactions::alert(
-            i18n::t(language.as_str(), "welcome.scan"),
-            i18n::t(language.as_str(), "welcome.scanUnavailable"),
-            i18n::t(language.as_str(), "common.close"),
-        );
+        if self
+            .settings
+            .state
+            .scan_folders
+            .with_untracked(Vec::is_empty)
+        {
+            self.settings.go_settings_section(Section::Git);
+        } else {
+            self.settings.scan_now();
+        }
     }
 
     /// Clone 表单的 Choose…：只填目标目录，不打开仓库。

@@ -26,7 +26,7 @@
     "settingsEntry": "设置",
     "moreActions": "更多操作",
     "removeFromList": "从列表移除",
-    "scanUnavailable": "这个构建还没有接入仓库扫描。",
+    "scanFound": "找到 %{count} 个仓库。输入名称或路径进行搜索。",
     "branch": "分支",
     "branchHint": "默认分支",
     "depth": "深度",

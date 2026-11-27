@@ -309,6 +309,7 @@ fn sidebar(
     let settings = cmd.clone();
     let forget = cmd.clone();
     let scan = cmd.clone();
+    let scan_last_at = cmd.settings.state.scan_last_at;
     let search_ref = cmd.state.search_ref;
     let count_open = session.tabs;
     return view()
@@ -401,7 +402,22 @@ fn sidebar(
                                             i18n::t(language.get().as_str(), "welcome.noRecent")
                                         },
                                         Some(Box::new(move || {
-                                            i18n::t(language.get().as_str(), "welcome.noRecentHint")
+                                            let lang = language.get();
+                                            if scan_last_at.get().is_some() {
+                                                let count = scanned.with(Vec::len);
+                                                if count == 0 {
+                                                    return i18n::t(
+                                                        lang.as_str(),
+                                                        "settings.scanEmpty",
+                                                    );
+                                                }
+                                                return i18n::with_arguments(
+                                                    lang.as_str(),
+                                                    "welcome.scanFound",
+                                                    &[("count", count.to_string())],
+                                                );
+                                            }
+                                            i18n::t(lang.as_str(), "welcome.noRecentHint")
                                         })),
                                         Some(
                                             button(
