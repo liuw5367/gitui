@@ -985,7 +985,7 @@
     "updateLatest": "更新到最新版本",
     "syncUrl": "同步 URL",
     "open": "在新标签页中打开",
-    "commitChange": "提交子模块变更",
+    "stageChange": "暂存子模块变更…",
     "remove": "移除子模块…",
     "copyPath": "复制路径",
     "updateAll": "更新所有子模块…",
@@ -1006,7 +1006,7 @@
     "uninitialized": "未初始化",
     "noChange": "子模块没有新的提交可暂存。",
     "commitTitle": "前往提交面板？",
-    "commitMessage": "以下已暂存路径将包含在本次提交中：\n%{paths}",
+    "commitMessage": "子模块变更已暂存。当前已暂存路径：\n%{paths}",
     "continueToCommit": "前往提交",
     "removeTitle": "移除这个子模块？",
     "removeMessage": "移除 %{path} 并暂存删除。若含有本地改动或尚未记录的提交，Git 会拒绝移除。"

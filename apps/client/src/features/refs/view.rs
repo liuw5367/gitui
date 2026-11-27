@@ -2010,7 +2010,7 @@ fn submodule_row(
             let commit_cmd = menu_cmd.clone();
             let commit_path = menu_path.clone();
             items.push(ui::menu::action(
-                i18n::t(language.get().as_str(), "submodule.commitChange"),
+                i18n::t(language.get().as_str(), "submodule.stageChange"),
                 can_commit,
                 move || commit_cmd.stage_submodule_change_at(tab_id, commit_path.clone()),
             ));

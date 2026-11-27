@@ -985,7 +985,7 @@
     "updateLatest": "Update to Latest",
     "syncUrl": "Sync URL",
     "open": "Open in New Tab",
-    "commitChange": "Commit Submodule Change",
+    "stageChange": "Stage Submodule Change…",
     "remove": "Remove Submodule…",
     "copyPath": "Copy Path",
     "updateAll": "Update All Submodules…",
@@ -1006,7 +1006,7 @@
     "uninitialized": "not initialized",
     "noChange": "The submodule has no new commit to stage.",
     "commitTitle": "Continue to the commit panel?",
-    "commitMessage": "These staged paths will be included in the commit:\n%{paths}",
+    "commitMessage": "The submodule change is staged. The following paths are currently staged:\n%{paths}",
     "continueToCommit": "Continue to Commit",
     "removeTitle": "Remove this submodule?",
     "removeMessage": "Remove %{path} and stage its removal. Git will refuse if it contains local changes or an unrecorded commit."

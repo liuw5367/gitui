@@ -74,7 +74,7 @@ macOS 原生菜单栏不在本画板内：最左侧应用名称菜单取 `brand:
 | Remote branch · context menu | `Checkout as New Local Branch` · `Compare with Current` · `Merge into Current` · `Rebase Current onto` ｜ `Pull into Current` · `Delete Remote Branch…` · `Copy Name` | 7，1 分隔 | 无 |
 | Commit filters | 标题 `Show commits`；`☑ Only my commits` · `☑ Hide merge commits` · `☐ Hide tagged commits` ｜ `Last 7 days` · `Author · Mia Chen` · `Path · src/` · `Message · hunk` ｜ `Apply Filter` | 8，2 分隔 | `⌘7`、`Apply Filter ↵` |
 | Stash · context menu | `Stash Changes…` · `Stash Selected Files…` ｜ `Apply Stash` · `Pop Stash` · `Drop Stash…` ｜ `Show Diff` · `Copy Stash Name` | 8，2 分隔 | `Copy Stash Name ⌥⌘C` |
-| Submodule · context menu | `Update Submodule` · `Update to Latest` · `Sync URL` ｜ `Open in New Tab` · `Commit Submodule Change` ｜ `Remove Submodule…` · `Copy Path` | 8，2 分隔 | 无 |
+| Submodule · context menu | `Update Submodule` · `Update to Latest` · `Sync URL` ｜ `Open in New Tab` · `Stage Submodule Change…` ｜ `Remove Submodule…` · `Copy Path` | 8，2 分隔 | 无 |
 | Worktree · context menu | `Open in New Window` · `New Worktree…` ｜ `Remove Worktree…` · `Prune Worktrees` ｜ `Reveal in Finder` · `Copy Path` | 7，2 分隔 | 无 |
 
 分支菜单把分支名写进文案（`'main'` 带单引号），远端菜单刻意留空宾语（`Rebase Current onto`），两条口径并存。
