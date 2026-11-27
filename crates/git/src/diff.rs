@@ -13,6 +13,36 @@ use crate::query::Repo;
 use crate::exec::run_git;
 
 impl Repo {
+    /// 打开工作区文件的外部 Diff，使用与 Changes 相同的比较基准。
+    pub fn open_worktree_difftool(
+        &self,
+        tool: &str,
+        path: &str,
+        untracked: bool,
+    ) -> Result<(), GitError> {
+        let tool = match tool {
+            "filemerge" => "--tool=opendiff",
+            "kaleidoscope" => "--extcmd=ksdiff --wait",
+            _ => return Ok(()),
+        };
+        let mut args = vec![
+            "--literal-pathspecs",
+            "difftool",
+            "--no-prompt",
+            "--trust-exit-code",
+            tool,
+        ];
+        if untracked {
+            args.extend(["--no-index", "--", "/dev/null", path]);
+            self.run_git_allow_exit_code(&args, 1)?;
+        } else {
+            let base = self.diff_base_oid()?;
+            args.extend([base.as_str(), "--no-renames", "--", path]);
+            self.run_git(&args)?;
+        }
+        Ok(())
+    }
+
     /// 比较两个 tree-ish 端点；`from` 为空时以 `to` 为基准比较当前工作区。
     ///
     /// 需要原始文本时用返回值的 [`Patch::raw`]。

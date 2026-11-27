@@ -61,6 +61,9 @@ pub(crate) fn change_diff(
         }
     };
     let blame_path = label.clone();
+    let external_path = label.clone();
+    let external_cmd = cmd.clone();
+    let external_settings = cmd.session.settings;
     let ignore_whitespace = diff_state.ignore_whitespace.get();
     // 视图回调要 `Arc<dyn Fn>`，这里把本功能的命令包一层。
     let apply_piece: std::sync::Arc<dyn Fn(usize, bool)> = {
@@ -124,7 +127,21 @@ pub(crate) fn change_diff(
                 .text_size(px(crate::ui::CODE))
                 .text_color(move || design::text())
                 .text_overflow(nsh_core::EllipsizeMode::Tail),
-        );
+        )
+        .child(when(
+            move || external_settings.with(|settings| settings.diff_tool != "builtin"),
+            move || {
+                let cmd = external_cmd.clone();
+                let path = external_path.clone();
+                crate::ui::button::button(
+                    move || i18n::t(language.get().as_str(), "diff.openExternal"),
+                    crate::ui::button::ButtonVariant::Secondary,
+                    crate::ui::button::ButtonSize::Small,
+                    path.is_empty(),
+                    move || cmd.open_external_diff(tab_id, path.clone()),
+                )
+            },
+        ));
     let location_patch = SharedString::from(patch.raw.clone());
     let raw_patch = patch.clone();
     return view()

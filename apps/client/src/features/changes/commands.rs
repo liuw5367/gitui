@@ -28,6 +28,51 @@ pub(crate) struct ChangesCommands {
 }
 
 impl ChangesCommands {
+    pub(crate) fn open_external_diff(&self, tab_id: u64, path: String) {
+        let tool = self
+            .session
+            .settings
+            .with_untracked(|settings| settings.diff_tool.clone());
+        let Some((root, executable, untracked)) = self.session.tabs.with_untracked(|tabs| {
+            let tab = tabs.iter().find(|tab| tab.id == tab_id)?;
+            let entry = tab.changes.iter().find(|entry| entry.path == path)?;
+            Some((
+                tab.path.clone(),
+                tab.git_executable.clone(),
+                entry.untracked,
+            ))
+        }) else {
+            return;
+        };
+        let (sender, receiver) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let result = git::Repo::open_with_executable(&root, &executable)
+                .and_then(|repo| repo.open_worktree_difftool(&tool, &path, untracked));
+            let _ = sender.send(result);
+        });
+        let notice = self.notice;
+        let language = self.language;
+        spawn(async move {
+            loop {
+                match receiver.try_recv() {
+                    Ok(Ok(())) => break,
+                    Ok(Err(error)) => {
+                        let label = crate::i18n::t(
+                            language.get_untracked().as_str(),
+                            "diff.externalFailed",
+                        );
+                        crate::interactions::notify(notice, format!("{label}: {}", error.detail()));
+                        break;
+                    }
+                    Err(std::sync::mpsc::TryRecvError::Empty) => {
+                        timer(std::time::Duration::from_millis(50)).await
+                    }
+                    Err(std::sync::mpsc::TryRecvError::Disconnected) => break,
+                }
+            }
+        });
+    }
+
     pub(crate) fn open_blame(&self, path: String) {
         let current = self.session.active.get_untracked();
         let mut list = self.session.tabs.get_untracked();

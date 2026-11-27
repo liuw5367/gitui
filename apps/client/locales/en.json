@@ -1310,6 +1310,8 @@
     "openParent": "Open parent"
   },
   "diff": {
+    "openExternal": "Open External Diff",
+    "externalFailed": "Could not open the external diff tool",
     "folded": "%{count} unchanged lines",
     "fold": "Fold unchanged lines",
     "unfold": "Expand unchanged lines",

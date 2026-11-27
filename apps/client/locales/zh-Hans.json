@@ -1310,6 +1310,8 @@
     "openParent": "打开上级目录"
   },
   "diff": {
+    "openExternal": "打开外部差异工具",
+    "externalFailed": "无法打开外部差异工具",
     "folded": "%{count} 行未改动",
     "fold": "折叠未改动行",
     "unfold": "展开未改动行",
