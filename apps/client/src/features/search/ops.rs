@@ -194,7 +194,7 @@ pub(crate) fn edit_remote(tab: &mut Tab, name: &str, url: &str) -> Result<(), St
 mod tests {
     use super::*;
     use crate::app::session::load_tab;
-    use crate::features::refs::ops::drop_stash;
+    use crate::features::refs::ops::drop_stash_by_oid;
     use crate::test_support::TempRepo;
     use git::LogFilter;
 
@@ -234,8 +234,8 @@ mod tests {
         assert!(tab.changes.is_empty(), "贮藏后变更列表应为空");
         assert_eq!(tab.refs.stashes.len(), 1);
 
-        let reference = tab.refs.stashes[0].reference.clone();
-        drop_stash(&mut tab, reference.as_str()).expect("drop");
+        let oid = tab.refs.stashes[0].oid.clone();
+        assert!(drop_stash_by_oid(&mut tab, oid.as_str()).expect("drop"));
         assert!(tab.refs.stashes.is_empty());
     }
 

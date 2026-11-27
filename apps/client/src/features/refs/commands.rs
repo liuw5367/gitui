@@ -1794,37 +1794,6 @@ impl RefsCommands {
         }
     }
 
-    /// 丢弃贮藏（原 `drop_stash`）：先确认。
-    pub(crate) fn drop_stash(&self, reference: String) {
-        let tabs = self.session.tabs;
-        let active = self.session.active;
-        let language = self.language;
-        let language_now = language.get_untracked();
-        let pending = crate::interactions::confirm(
-            crate::i18n::t(language_now.as_str(), "confirm.dropStashTitle"),
-            crate::i18n::with_arguments(
-                language_now.as_str(),
-                "confirm.dropStashMessage",
-                &[("name", reference.clone())],
-            ),
-            "drop",
-            crate::i18n::t(language_now.as_str(), "confirm.dropAction"),
-            crate::i18n::t(language_now.as_str(), "common.cancel"),
-            true,
-        );
-        spawn(async move {
-            if !pending.await {
-                return;
-            }
-            let current = active.get_untracked();
-            let mut list = tabs.get_untracked();
-            if let Some(tab) = list.get_mut(current) {
-                let _ = ops::drop_stash(tab, reference.as_str());
-                tabs.set(list);
-            }
-        });
-    }
-
     pub(crate) fn drop_stash_at(
         &self,
         tab_id: u64,

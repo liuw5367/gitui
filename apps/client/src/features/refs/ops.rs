@@ -202,15 +202,6 @@ pub(crate) fn rebase_reference(tab: &mut Tab, reference: &str) -> Result<bool, S
     }
 }
 
-/// 丢弃一条贮藏。
-pub(crate) fn drop_stash(tab: &mut Tab, reference: &str) -> Result<(), String> {
-    let repo = tab.open_repo().map_err(|error| error.detail())?;
-    repo.stash_drop(reference).map_err(|error| error.detail())?;
-    refresh_refs(tab, &repo);
-    tab.stash_diff = None;
-    return Ok(());
-}
-
 /// 按贮藏 OID 应用、弹出或删除，避免 `stash@{n}` 重排后指向另一条记录。
 pub(crate) fn apply_stash_by_oid(tab: &mut Tab, oid: &str) -> Result<bool, String> {
     let repo = tab.open_repo().map_err(|error| error.detail())?;

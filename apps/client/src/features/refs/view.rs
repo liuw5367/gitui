@@ -2463,10 +2463,6 @@ fn refs_table(
         let cmd = cmd.clone();
         std::sync::Arc::new(move |reference: String| cmd.pop_stash(reference))
     };
-    let drop_stash: std::sync::Arc<dyn Fn(String)> = {
-        let cmd = cmd.clone();
-        std::sync::Arc::new(move |reference: String| cmd.drop_stash(reference))
-    };
     // 远程行的「取回」打开同步面板：那是同步功能的入口，走它的用例。
     let fetch: std::sync::Arc<dyn Fn(crate::app::session::Sync)> = {
         let sync = cmd.sync.clone();
@@ -2705,7 +2701,9 @@ fn refs_table(
         let summary = stash.summary.clone();
         let apply = apply_stash.clone();
         let pop = pop_stash.clone();
-        let drop_stash = drop_stash.clone();
+        let drop_cmd = cmd.clone();
+        let tab_id = tab.id;
+        let oid = stash.oid.clone();
         let copy_text = copy_text.clone();
         let items = vec![
             ui::menu::action(
@@ -2740,9 +2738,16 @@ fn refs_table(
                 i18n::t(language.get_untracked().as_str(), "form.dropStash"),
                 true,
                 {
-                    let drop_stash = drop_stash.clone();
                     let reference = reference.clone();
-                    move || drop_stash(reference.clone())
+                    let summary = summary.clone();
+                    move || {
+                        drop_cmd.drop_stash_at(
+                            tab_id,
+                            oid.clone(),
+                            reference.clone(),
+                            summary.clone(),
+                        )
+                    }
                 },
             ),
         ];
