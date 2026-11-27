@@ -378,6 +378,9 @@
     "pieceApplied": "已应用"
   },
   "commit": {
+    "editExternalMessage": "在外部编辑提交信息…",
+    "importExternalMessage": "导入已保存的提交信息",
+    "externalMessageError": "无法打开或读取提交信息草稿",
     "completedSha": "已提交 %{sha}",
     "summaryRequired": "提交说明不能为空。",
     "tab": "提交",

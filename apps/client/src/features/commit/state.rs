@@ -62,6 +62,24 @@ impl RewriteState {
     }
 }
 
+#[derive(PartialEq, Eq)]
+pub(crate) struct ExternalMessageDraft {
+    pub(crate) directory: std::path::PathBuf,
+}
+
+impl ExternalMessageDraft {
+    pub(crate) fn path(&self) -> std::path::PathBuf {
+        self.directory.join("COMMIT_MESSAGE.txt")
+    }
+}
+
+impl Drop for ExternalMessageDraft {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(self.path());
+        let _ = std::fs::remove_dir(&self.directory);
+    }
+}
+
 #[derive(Clone)]
 pub(crate) struct CommitState {
     /// 提交说明（Summary 输入框）。
@@ -70,4 +88,6 @@ pub(crate) struct CommitState {
     pub(crate) description: Signal<String>,
     /// 打开的历史改写弹窗；`None` 表示没打开。
     pub(crate) rewrite: Signal<Option<RewriteState>>,
+    pub(crate) external_message:
+        Signal<std::collections::BTreeMap<u64, std::sync::Arc<ExternalMessageDraft>>>,
 }

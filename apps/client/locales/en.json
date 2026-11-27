@@ -378,6 +378,9 @@
     "pieceApplied": "Applied"
   },
   "commit": {
+    "editExternalMessage": "Edit Message Externally…",
+    "importExternalMessage": "Import Saved Message",
+    "externalMessageError": "Could not open or read the commit message draft",
     "completedSha": "Committed %{sha}",
     "summaryRequired": "Enter a commit summary.",
     "tab": "Commit",

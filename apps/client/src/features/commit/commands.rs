@@ -22,6 +22,102 @@ pub(crate) struct CommitCommands {
 }
 
 impl CommitCommands {
+    pub(crate) fn open_external_message(&self, tab_id: u64) {
+        use std::os::unix::fs::DirBuilderExt;
+        use std::sync::atomic::{AtomicU64, Ordering};
+
+        static NEXT_DRAFT: AtomicU64 = AtomicU64::new(0);
+        if !self.session.tabs.with_untracked(|tabs| {
+            tabs.get(self.session.active.get_untracked())
+                .is_some_and(|tab| tab.id == tab_id)
+        }) {
+            return;
+        }
+        let stamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_nanos();
+        let serial = NEXT_DRAFT.fetch_add(1, Ordering::Relaxed);
+        let directory = std::env::temp_dir().join(format!(
+            "gitui-message-{}-{stamp}-{serial}",
+            std::process::id(),
+        ));
+        let result = std::fs::DirBuilder::new()
+            .mode(0o700)
+            .create(&directory)
+            .and_then(|_| {
+                let draft = super::state::ExternalMessageDraft { directory };
+                let summary = self.state.summary.get_untracked();
+                let description = self.state.description.get_untracked();
+                std::fs::write(draft.path(), format!("{summary}\n\n{description}"))?;
+                Ok(draft)
+            });
+        match result {
+            Ok(draft) => {
+                crate::shared::os::open_editor(
+                    self.notice,
+                    self.language,
+                    self.session.settings,
+                    draft.path().to_string_lossy().into_owned(),
+                );
+                self.state.external_message.update(|drafts| {
+                    drafts.insert(tab_id, std::sync::Arc::new(draft));
+                });
+            }
+            Err(error) => self.external_message_error(error),
+        }
+    }
+
+    pub(crate) fn import_external_message(&self, tab_id: u64) {
+        let Some(draft) = self
+            .state
+            .external_message
+            .with_untracked(|drafts| drafts.get(&tab_id).cloned())
+        else {
+            return;
+        };
+        if !self.session.tabs.with_untracked(|tabs| {
+            tabs.get(self.session.active.get_untracked())
+                .is_some_and(|tab| tab.id == tab_id)
+        }) {
+            return;
+        }
+        match std::fs::read_to_string(draft.path()) {
+            Ok(message) => {
+                let message = message.replace("\r\n", "\n");
+                let (summary, description) = message.split_once('\n').unwrap_or((&message, ""));
+                batch(|| {
+                    self.state.summary.set(summary.trim().to_string());
+                    self.state
+                        .description
+                        .set(description.trim_matches('\n').to_string());
+                    self.discard_external_message(tab_id);
+                });
+            }
+            Err(error) => self.external_message_error(error),
+        }
+    }
+
+    pub(crate) fn discard_external_message(&self, tab_id: u64) {
+        if self
+            .state
+            .external_message
+            .with_untracked(|drafts| drafts.contains_key(&tab_id))
+        {
+            self.state.external_message.update(|drafts| {
+                drafts.remove(&tab_id);
+            });
+        }
+    }
+
+    fn external_message_error(&self, error: std::io::Error) {
+        let label = crate::i18n::t(
+            self.language.get_untracked().as_str(),
+            "commit.externalMessageError",
+        );
+        crate::interactions::notify(self.notice, format!("{label}: {error}"));
+    }
+
     /// 提交暂存内容（原 `commit`）。
     pub(crate) fn commit(&self) {
         if self.no_verify_selected() {
@@ -59,6 +155,7 @@ impl CommitCommands {
             }
         }
         if tab.hook_ok {
+            self.discard_external_message(tab_id);
             commit_summary.set(String::new());
             commit_description.set(String::new());
         }

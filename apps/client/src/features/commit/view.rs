@@ -58,6 +58,10 @@ fn changes_commit_panel(
         }
     });
     let hook_cmd = cmd.clone();
+    let message_cmd = cmd.clone();
+    let settings = cmd.session.settings;
+    let external_message = state.external_message;
+    let tab_id = tab.id;
 
     return view()
         .w_full()
@@ -116,6 +120,51 @@ fn changes_commit_panel(
                     crate::ui::CONTROL + crate::ui::BODY_LINE * 2.0,
                     move |text| description.set(text.to_string()),
                 ))
+                .child(dynamic(move || -> AnyElement {
+                    let active = external_message.with(|drafts| drafts.contains_key(&tab_id));
+                    if !active && !settings.with(|settings| settings.external_editor_for_messages) {
+                        return view().into_element();
+                    }
+                    let message_cmd = message_cmd.clone();
+                    let mut row = view().w_full().flex_row().gap(px(crate::ui::GAP_SM)).child(
+                        crate::ui::button::button(
+                            move || {
+                                i18n::t(
+                                    language.get().as_str(),
+                                    if active {
+                                        "commit.importExternalMessage"
+                                    } else {
+                                        "commit.editExternalMessage"
+                                    },
+                                )
+                            },
+                            crate::ui::button::ButtonVariant::Secondary,
+                            crate::ui::button::ButtonSize::Small,
+                            false,
+                            move || {
+                                if active {
+                                    message_cmd.import_external_message(tab_id);
+                                } else {
+                                    message_cmd.open_external_message(tab_id);
+                                }
+                            },
+                        ),
+                    );
+                    if active {
+                        row = row.child(crate::ui::button::button(
+                            move || i18n::t(language.get().as_str(), "common.cancel"),
+                            crate::ui::button::ButtonVariant::Secondary,
+                            crate::ui::button::ButtonSize::Small,
+                            false,
+                            move || {
+                                external_message.update(|drafts| {
+                                    drafts.remove(&tab_id);
+                                })
+                            },
+                        ));
+                    }
+                    row.into_element()
+                }))
                 .child(
                     view()
                         .w_full()

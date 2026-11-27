@@ -403,6 +403,7 @@ pub(crate) fn open_worktree_window(handles: &AppHandles, tab_id: u64, path: Stri
     let registry = windows;
     let close_path = path.clone();
     let auxiliary_gallery = signal(false);
+    let message_drafts = worktree_handles.commit.state.external_message;
     let window = nsh_core::element::desktop::window()
         .id(id)
         .title(title)
@@ -410,6 +411,7 @@ pub(crate) fn open_worktree_window(handles: &AppHandles, tab_id: u64, path: Stri
         .attributes(worktree_window_attributes())
         .on_open_change(move |change| {
             if !change.open {
+                message_drafts.set(Default::default());
                 registry.update(|open| open.retain(|window| window.path != close_path));
             }
         })

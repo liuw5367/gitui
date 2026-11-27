@@ -509,12 +509,28 @@ pub(crate) fn app() -> impl IntoElement {
             summary: commit_summary,
             description: commit_description,
             rewrite: rewrite_state,
+            external_message: signal(Default::default()),
         },
         session: session.clone(),
         language,
         notice,
         sync: sync_commands.clone(),
     };
+    let message_drafts = commit_commands.state.external_message;
+    effect(move || {
+        tabs.with(|tabs| {
+            if message_drafts.with_untracked(|drafts| {
+                drafts
+                    .keys()
+                    .any(|id| !tabs.iter().any(|tab| tab.id == *id))
+            }) {
+                message_drafts.update(|drafts| {
+                    drafts.retain(|id, _| tabs.iter().any(|tab| tab.id == *id));
+                });
+            }
+        });
+    });
+
     // Agent（P3 批 B）：计划、权限、运行设置与审计收进 AgentState，用例收进
     // AgentCommands；设置页的 Agent 分区与提交面板的「请 Agent 起草」都用它。
     let agent_commands = features::agent::commands::AgentCommands {

@@ -4,6 +4,9 @@
 
 工作区文件的「在编辑器中打开」使用设置中的编辑器。Repository 菜单的「在终端中打开」将当前仓库目录交给所选终端。应用启动失败时在工作区显示错误反馈。
 
+启用外部提交信息编辑后，Changes 提交面板可把当前草稿交给所选编辑器。保存后点「导入已保存的提交信息」，第一行填入 Summary，其余内容填入 Description。导入只更新草稿，实际提交仍由 Commit 按钮发起。导入、取消、提交成功或关闭仓库标签时清理临时文件。
+
+
 
 
 - **画板**：27 Settings · Credentials & tools（设置窗口第 5 项 Credentials；有 Connections / SSH keys / Tools / Network 四段十五行；无 OAuth 流程、无密钥生成、无 Manual 代理表单）
