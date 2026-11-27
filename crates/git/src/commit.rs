@@ -68,6 +68,24 @@ impl RewriteMark {
     }
 }
 
+/// 交互式变基中允许应用生成的 todo 动作。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RebaseAction {
+    Pick,
+    Fixup,
+    Drop,
+}
+
+impl RebaseAction {
+    fn command(self) -> &'static str {
+        match self {
+            Self::Pick => "pick",
+            Self::Fixup => "fixup",
+            Self::Drop => "drop",
+        }
+    }
+}
+
 /// `git reset` 的三种模式（设计板 22 的 Move current branch）。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ResetMode {
@@ -140,6 +158,93 @@ impl Repo {
             sha: String::from_utf8_lossy(&sha).trim().to_string(),
             log,
         });
+    }
+
+    /// 改写连续线性区间，原样重放区间之后的提交。冲突由调用方继续或放弃。
+    pub fn rebase_todo(
+        &self,
+        branch: &str,
+        head: &str,
+        selected: &[String],
+        steps: &[(String, RebaseAction)],
+    ) -> Result<(), GitError> {
+        self.ensure_clean_for_rewrite()?;
+        if !matches!(self.head_state(), crate::HeadState::Branch(name) if name == branch)
+            || self.head_oid().as_deref() != Some(head)
+        {
+            return Err(rewrite_error("The branch or HEAD changed.".into()));
+        }
+        let Some(oldest) = selected.first() else {
+            return Err(rewrite_error("Select at least two commits.".into()));
+        };
+        if selected.len() < 2
+            || selected.len() != steps.len()
+            || selected
+                .iter()
+                .any(|sha| steps.iter().filter(|(step, _)| step == sha).count() != 1)
+        {
+            return Err(rewrite_error(
+                "The todo must include each selected commit exactly once.".into(),
+            ));
+        }
+        let ancestry = self.lines(&["rev-list", "--first-parent", head])?;
+        let Some(index) = ancestry.iter().position(|sha| sha == oldest) else {
+            return Err(rewrite_error(
+                "The selection must be on the current branch.".into(),
+            ));
+        };
+        let base = ancestry.get(index + 1);
+        let range = base.map_or_else(|| head.to_string(), |base| format!("{base}..{head}"));
+        let history = self.lines(&["rev-list", "--reverse", range.as_str()])?;
+        if !history.starts_with(selected)
+            || history.len() != index + 1
+            || !self
+                .lines(&["rev-list", "--merges", range.as_str()])?
+                .is_empty()
+        {
+            return Err(rewrite_error(
+                "Select consecutive commits in a linear branch history.".into(),
+            ));
+        }
+        if steps
+            .iter()
+            .find(|(_, action)| *action != RebaseAction::Drop)
+            .is_none_or(|(_, action)| *action != RebaseAction::Pick)
+        {
+            return Err(rewrite_error(
+                "The first retained commit must be Pick.".into(),
+            ));
+        }
+
+        let mut todo = String::new();
+        for (sha, action) in steps {
+            todo.push_str(&format!("{} {sha}\n", action.command()));
+        }
+        for sha in &history[selected.len()..] {
+            todo.push_str(&format!("pick {sha}\n"));
+        }
+        self.run_git_combined_with_env(
+            &[
+                "rebase",
+                "-i",
+                "--no-autostash",
+                "--no-rebase-merges",
+                "--no-update-refs",
+                "--reapply-cherry-picks",
+                "--empty=keep",
+                base.map_or("--root", String::as_str),
+            ],
+            &[
+                (
+                    "GIT_SEQUENCE_EDITOR",
+                    "sh -c 'printf \"%s\" \"$GITUI_REBASE_TODO\" > \"$1\"' gitui",
+                ),
+                ("GITUI_REBASE_TODO", &todo),
+                ("GIT_EDITOR", "true"),
+                ("GIT_TERMINAL_PROMPT", "0"),
+            ],
+        )?;
+        Ok(())
     }
 
     /// 改写某个提交的说明，不改内容（脚本化 `git rebase -i`）。
@@ -357,6 +462,73 @@ mod tests {
     use super::*;
     use crate::query::testkit::*;
     use std::path::Path;
+
+    #[test]
+    fn rebase_todo_reorders_drops_and_fixes_up_without_omitting_the_tail() {
+        let (_guard, path) = fixture("interactive-todo", &[("base.txt", "base\n")], "base");
+        let repo = Repo::open(&path).unwrap();
+        let add = |file: &str, subject: &str| {
+            std::fs::write(repo.root().join(file), subject).unwrap();
+            repo.stage_all().unwrap();
+            repo.commit(subject, "").unwrap().sha
+        };
+        let first = add("a.txt", "first");
+        let second = add("b.txt", "second");
+        let third = add("c.txt", "third");
+        let drop = add("d.txt", "drop");
+        let head = add("tail.txt", "tail");
+        let branch = repo.abbrev_branch().unwrap();
+        let selected = [first.clone(), second.clone(), third.clone(), drop.clone()];
+        let steps = [
+            (second, RebaseAction::Pick),
+            (first, RebaseAction::Fixup),
+            (third, RebaseAction::Pick),
+            (drop, RebaseAction::Drop),
+        ];
+        repo.rebase_todo(&branch, &head, &selected, &steps).unwrap();
+
+        let history = repo.log(10, "").unwrap();
+        assert_eq!(
+            history
+                .iter()
+                .map(|commit| commit.summary.as_str())
+                .collect::<Vec<_>>(),
+            ["tail", "third", "second", "base"]
+        );
+        assert!(repo.root().join("a.txt").exists());
+        assert!(repo.root().join("b.txt").exists());
+        assert!(!repo.root().join("d.txt").exists());
+    }
+
+    #[test]
+    fn rebase_todo_conflict_can_be_aborted_to_the_original_head() {
+        let (_guard, path) = fixture("interactive-conflict", &[("a.txt", "base\n")], "base");
+        let repo = Repo::open(&path).unwrap();
+        let change = |contents: &str, subject: &str| {
+            std::fs::write(repo.root().join("a.txt"), contents).unwrap();
+            repo.stage_all().unwrap();
+            repo.commit(subject, "").unwrap().sha
+        };
+        let first = change("one\n", "first");
+        let head = change("two\n", "second");
+        let branch = repo.abbrev_branch().unwrap();
+        assert!(
+            repo.rebase_todo(
+                &branch,
+                &head,
+                &[first.clone(), head.clone()],
+                &[
+                    (head.clone(), RebaseAction::Pick),
+                    (first, RebaseAction::Pick)
+                ]
+            )
+            .is_err()
+        );
+        assert_eq!(repo.operation(), crate::Operation::Rebase);
+        assert!(repo.conflict_sides("a.txt").is_ok());
+        repo.abort_operation(crate::Operation::Rebase).unwrap();
+        assert_eq!(repo.head_oid().as_deref(), Some(head.as_str()));
+    }
 
     #[test]
     fn commit_records_summary_and_description() {

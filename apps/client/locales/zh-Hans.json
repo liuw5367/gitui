@@ -1278,6 +1278,14 @@
     "keyboardShortcuts": "键盘快捷键…"
   },
   "rewrite": {
+    "rebaseTitle": "交互式变基…",
+    "rebaseAction": "开始变基",
+    "rebasePick": "保留",
+    "rebaseFixup": "并入上一提交",
+    "rebaseDrop": "丢弃",
+    "rebaseMoveUp": "上移",
+    "rebaseMoveDown": "下移",
+    "rebaseHint": "改写 %{branch}。点击动作可切换，并入动作前必须先有保留的提交。",
     "rewordTitle": "改写提交说明",
     "squashTitle": "合并提交",
     "rewordAction": "保存说明",

@@ -1278,6 +1278,14 @@
     "keyboardShortcuts": "Keyboard Shortcuts…"
   },
   "rewrite": {
+    "rebaseTitle": "Interactive Rebase…",
+    "rebaseAction": "Start Rebase",
+    "rebasePick": "Pick",
+    "rebaseFixup": "Fixup",
+    "rebaseDrop": "Drop",
+    "rebaseMoveUp": "Move Up",
+    "rebaseMoveDown": "Move Down",
+    "rebaseHint": "Rewrite %{branch}. Click an action to change it. Keep a Pick before any Fixup.",
     "rewordTitle": "Edit Commit Message",
     "squashTitle": "Squash Commits",
     "rewordAction": "Save Message",

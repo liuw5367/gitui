@@ -62,6 +62,16 @@ impl RewriteState {
     }
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct RebaseTodo {
+    pub tab_id: u64,
+    pub branch: String,
+    pub head: String,
+    pub selected: Vec<String>,
+    pub rows: Vec<(String, String, git::RebaseAction)>,
+    pub error: Option<String>,
+}
+
 #[derive(PartialEq, Eq)]
 pub(crate) struct ExternalMessageDraft {
     pub(crate) directory: std::path::PathBuf,
@@ -88,6 +98,7 @@ pub(crate) struct CommitState {
     pub(crate) description: Signal<String>,
     /// 打开的历史改写弹窗；`None` 表示没打开。
     pub(crate) rewrite: Signal<Option<RewriteState>>,
+    pub(crate) rebase_todo: Signal<Option<RebaseTodo>>,
     pub(crate) external_message:
         Signal<std::collections::BTreeMap<u64, std::sync::Arc<ExternalMessageDraft>>>,
 }

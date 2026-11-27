@@ -22,6 +22,68 @@ pub(crate) struct CommitCommands {
 }
 
 impl CommitCommands {
+    pub(crate) fn open_rebase_todo(&self, tab_id: u64, selected: Vec<(String, String)>) {
+        let tabs = self.session.tabs;
+        let Some((branch, head)) = tabs.with_untracked(|tabs| {
+            let tab = tabs
+                .get(self.session.active.get_untracked())
+                .filter(|tab| tab.id == tab_id)?;
+            Some((tab.branch.clone(), tab.head_oid.clone()?))
+        }) else {
+            return;
+        };
+        self.state.rebase_todo.set(Some(super::state::RebaseTodo {
+            tab_id,
+            branch,
+            head,
+            selected: selected.iter().map(|(sha, _)| sha.clone()).collect(),
+            rows: selected
+                .into_iter()
+                .map(|(sha, subject)| (sha, subject, git::RebaseAction::Pick))
+                .collect(),
+            error: None,
+        }));
+    }
+
+    pub(crate) fn submit_rebase_todo(&self) {
+        let Some(todo) = self.state.rebase_todo.get_untracked() else {
+            return;
+        };
+        let tabs = self.session.tabs;
+        let mut list = tabs.get_untracked();
+        let Some(tab) = list.iter_mut().find(|tab| tab.id == todo.tab_id) else {
+            self.state.rebase_todo.set(None);
+            return;
+        };
+        let steps = todo
+            .rows
+            .iter()
+            .map(|(sha, _, action)| (sha.clone(), *action))
+            .collect::<Vec<_>>();
+        let mut interrupted = false;
+        let result = tab.open_repo().and_then(|repo| {
+            let previous = repo.operation();
+            let result = repo.rebase_todo(&todo.branch, &todo.head, &todo.selected, &steps);
+            interrupted =
+                previous == git::Operation::None && repo.operation() == git::Operation::Rebase;
+            result
+        });
+        if result.is_ok() || interrupted {
+            let _ = crate::app::session::reload_after_history_change(tab);
+            if interrupted {
+                tab.error = None;
+            }
+            tabs.set(list);
+            self.state.rebase_todo.set(None);
+        } else if let Err(error) = result {
+            self.state.rebase_todo.update(|todo| {
+                if let Some(todo) = todo {
+                    todo.error = Some(error.detail());
+                }
+            });
+        }
+    }
+
     pub(crate) fn open_external_message(&self, tab_id: u64) {
         use std::os::unix::fs::DirBuilderExt;
         use std::sync::atomic::{AtomicU64, Ordering};

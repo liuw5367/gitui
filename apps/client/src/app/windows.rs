@@ -464,6 +464,10 @@ fn worktree_window_content(handles: AppHandles) -> impl IntoElement + use<> {
             &handles.commit,
             language,
         ))
+        .child(crate::features::commit::rewrite_dialog::rebase_todo_dialog(
+            &handles.commit,
+            language,
+        ))
         .child(crate::features::merge::view::conflict_view(
             &handles.merge.state,
             &handles.merge,

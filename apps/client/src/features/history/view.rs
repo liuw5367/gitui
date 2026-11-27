@@ -925,6 +925,19 @@ pub(crate) fn history(
                     },
                 ))
                 .child(crate::ui::button::button(
+                    move || i18n::t(language_value.get().as_str(), "rewrite.rebaseTitle"),
+                    crate::ui::button::ButtonVariant::Secondary,
+                    crate::ui::button::ButtonSize::Small,
+                    !can_pick || range.is_none(),
+                    {
+                        let commit = commit_for_bar.clone();
+                        let rows = selected_commits.iter()
+                            .map(|commit| (commit.sha.clone(), commit.summary.clone()))
+                            .collect::<Vec<_>>();
+                        move || commit.open_rebase_todo(tab_id, rows.clone())
+                    },
+                ))
+                .child(crate::ui::button::button(
                     move || i18n::t(language_value.get().as_str(), "confirm.cherryPickAction"),
                     crate::ui::button::ButtonVariant::Secondary,
                     crate::ui::button::ButtonSize::Small,

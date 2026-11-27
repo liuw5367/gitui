@@ -509,6 +509,7 @@ pub(crate) fn app() -> impl IntoElement {
             summary: commit_summary,
             description: commit_description,
             rewrite: rewrite_state,
+            rebase_todo: signal(None),
             external_message: signal(Default::default()),
         },
         session: session.clone(),
@@ -974,6 +975,10 @@ pub(crate) fn app() -> impl IntoElement {
         .child(crate::app::windows::windows(&handles))
         .child(features::commit::rewrite_dialog::rewrite_dialog(
             &handles.commit.state,
+            &handles.commit,
+            language_value,
+        ))
+        .child(features::commit::rewrite_dialog::rebase_todo_dialog(
             &handles.commit,
             language_value,
         ))

@@ -102,6 +102,7 @@ impl AppHandles {
             summary: signal(String::new()),
             description: signal(String::new()),
             rewrite: signal(None),
+            rebase_todo: signal(None),
             external_message: signal(Default::default()),
         };
         handles.agent.session = session.clone();
