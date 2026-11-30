@@ -245,6 +245,7 @@
     "initAction": "Create Repository"
   },
   "filter": {
+    "selectMatches": "Select matching results",
     "whenLabel": "Date",
     "title": "Filter commits",
     "branch": "Branch",

@@ -53,6 +53,7 @@ pub(crate) fn reset_to(tab: &mut Tab, sha: &str, mode: git::ResetMode) -> Result
         &tab.git_executable,
     );
     tab.commits = refreshed.commits;
+    tab.refs = refreshed.refs;
     tab.branch = refreshed.branch;
     tab.head = refreshed.head;
     tab.head_oid = refreshed.head_oid;

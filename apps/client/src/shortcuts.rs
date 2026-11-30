@@ -220,8 +220,8 @@ pub fn catalog() -> Vec<String> {
     combos.push("mod+shift+]".to_string());
     combos.push("mod+enter".to_string());
     combos.push("mod+,".to_string());
-    // Close All Windows owns this native menu shortcut; it must not become user-rebindable.
-    combos.retain(|combo| combo != "alt+mod+w");
+    // Native Copy and Close All Windows own these shortcuts.
+    combos.retain(|combo| !matches!(combo.as_str(), "mod+c" | "alt+mod+w"));
     return combos;
 }
 
@@ -443,12 +443,14 @@ mod tests {
     }
 
     #[test]
-    fn close_all_windows_shortcut_is_not_bindable() {
-        assert!(!catalog().iter().any(|combo| combo == "alt+mod+w"));
-        assert_eq!(
-            Registry::defaults().rebind("closeTab", "alt+mod+w"),
-            Err(BindError::NotBindable)
-        );
+    fn native_copy_and_close_all_windows_shortcuts_are_not_bindable() {
+        for shortcut in ["mod+c", "alt+mod+w"] {
+            assert!(!catalog().iter().any(|combo| combo == shortcut));
+            assert_eq!(
+                Registry::defaults().rebind("closeTab", shortcut),
+                Err(BindError::NotBindable)
+            );
+        }
     }
 
     #[test]

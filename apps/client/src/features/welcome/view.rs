@@ -90,32 +90,8 @@ pub(crate) fn empty_welcome(
     when(
         move || tabs.with(|tabs| tabs.is_empty()),
         move || {
-            let graph = |left: f32, first: f32| {
-                view()
-                    .absolute()
-                    .left(px(left))
-                    .top(px(0.0))
-                    .bottom(px(0.0))
-                    .w(px(1.0))
-                    .bg(move || design::line_soft())
-                    .child(
-                        (0..8)
-                            .map(move |index| {
-                                view()
-                                    .absolute()
-                                    .left(px(-3.0))
-                                    .top(px(first + index as f32 * 92.0))
-                                    .w(px(7.0))
-                                    .h(px(7.0))
-                                    .rounded(px(4.0))
-                                    .border_1()
-                                    .border_color(move || design::line_strong())
-                                    .bg(move || design::content())
-                                    .into_element()
-                            })
-                            .collect::<Vec<_>>(),
-                    )
-            };
+            const CARD_MAX_HEIGHT: f32 = 600.0;
+            let vertical_gap = signal(ui::GAP_XL);
             view()
                 .w_full()
                 .flex_1()
@@ -126,8 +102,16 @@ pub(crate) fn empty_welcome(
                         .w_full()
                         .h(px(crate::design::metrics::TITLEBAR_H))
                         .flex_shrink_0()
-                        .bg(move || design::titlebar())
-                        .window_drag(true),
+                        .bg(design::titlebar)
+                        .items_center()
+                        .justify_center()
+                        .window_drag(true)
+                        .child(
+                            text(crate::brand::PRODUCT_NAME)
+                                .text_size(px(ui::BODY))
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .text_color(design::text),
+                        ),
                 )
                 .child(
                     view()
@@ -139,15 +123,24 @@ pub(crate) fn empty_welcome(
                         .items_center()
                         .justify_center()
                         .p(px(ui::GAP_XL))
-                        .child(graph(64.0, 26.0))
-                        .child(graph(106.0, 72.0))
+                        .on_layout(move |bounds: &Bounds<Points>| {
+                            let gap =
+                                ((bounds.size.height.0 - CARD_MAX_HEIGHT) / 2.0).max(ui::GAP_XL);
+                            if (vertical_gap.get_untracked() - gap).abs() > 0.5 {
+                                vertical_gap.set(gap);
+                            }
+                        })
+                        .child(welcome_graph(false))
+                        .child(welcome_graph(true))
+                        .child(welcome_horizontal_graph(false, vertical_gap))
+                        .child(welcome_horizontal_graph(true, vertical_gap))
                         .child(
                             view()
                                 .relative()
                                 .w_full()
                                 .h_full()
                                 .max_w(px(900.0))
-                                .max_h(px(600.0))
+                                .max_h(px(CARD_MAX_HEIGHT))
                                 .rounded(px(crate::design::metrics::RADIUS_PANEL + 2.0))
                                 .overflow_hidden()
                                 .border_1()
@@ -157,6 +150,78 @@ pub(crate) fn empty_welcome(
                         ),
                 )
         },
+    )
+}
+
+fn welcome_graph(right: bool) -> impl IntoElement {
+    let drawing = if right {
+        r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 700" width="160" height="700" fill="none">
+          <g stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
+            <path d="M117 20v185c0 35-22 60-63 60H12 M76 75h68 M144 122v236c0 34-17 54-50 54H22 M112 305v196c0 31-21 51-51 51H5 M141 468v177 M44 351h48 M30 630h86"/>
+            <circle cx="117" cy="20" r="4"/><circle cx="76" cy="75" r="4"/><circle cx="54" cy="265" r="4"/><circle cx="144" cy="122" r="4"/><circle cx="22" cy="412" r="4"/><circle cx="61" cy="552" r="4"/><circle cx="30" cy="630" r="4"/>
+          </g>
+          <g fill="currentColor"><circle cx="144" cy="75" r="4"/><circle cx="117" cy="205" r="4"/><circle cx="112" cy="305" r="4"/><circle cx="94" cy="412" r="4"/><circle cx="141" cy="645" r="4"/></g>
+        </svg>"#
+    } else {
+        r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 700" width="160" height="700" fill="none">
+          <g stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
+            <path d="M21 34v225 M21 123c0 38 33 67 76 67h62 M52 81h94 M47 273v174c0 31 23 55 56 55h47 M78 313h62 M15 385v189c0 32 22 49 56 49h72 M86 408h70 M49 669h80"/>
+            <circle cx="21" cy="34" r="4"/><circle cx="52" cy="81" r="4"/><circle cx="97" cy="190" r="4"/><circle cx="47" cy="273" r="4"/><circle cx="78" cy="313" r="4"/><circle cx="103" cy="502" r="4"/><circle cx="71" cy="623" r="4"/><circle cx="129" cy="669" r="4"/>
+          </g>
+          <g fill="currentColor"><circle cx="21" cy="123" r="4"/><circle cx="146" cy="81" r="4"/><circle cx="15" cy="385" r="4"/><circle cx="86" cy="408" r="4"/><circle cx="47" cy="447" r="4"/><circle cx="49" cy="669" r="4"/></g>
+        </svg>"#
+    };
+    let graph = view().absolute().top(px(0.0)).bottom(px(0.0)).w(px(160.0));
+    let graph = if right {
+        graph.right(px(0.0))
+    } else {
+        graph.left(px(0.0))
+    };
+    graph.child(
+        svg(nsh_core::element::ImageSrc::svg_markup(drawing))
+            .w_full()
+            .h_full()
+            .text_color(design::line_soft),
+    )
+}
+
+fn welcome_horizontal_graph(bottom: bool, gap: Signal<f32>) -> impl IntoElement {
+    let drawing = if bottom {
+        r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 32" width="900" height="32" fill="none">
+          <g stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
+            <path d="M46 19h185c24 0 33-11 58-11h67 M170 27h155 M410 13h76 M524 23h174c19 0 28-12 49-12h99 M752 27h81"/>
+            <circle cx="46" cy="19" r="3"/><circle cx="356" cy="8" r="3"/><circle cx="524" cy="23" r="3"/><circle cx="846" cy="11" r="3"/>
+          </g>
+          <g fill="currentColor"><circle cx="231" cy="19" r="3"/><circle cx="486" cy="13" r="3"/><circle cx="698" cy="23" r="3"/><circle cx="833" cy="27" r="3"/></g>
+        </svg>"#
+    } else {
+        r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 32" width="900" height="32" fill="none">
+          <g stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
+            <path d="M35 12h148c21 0 32 13 55 13h74 M121 5h126 M367 21h120c19 0 31-14 52-14h102 M682 22h160 M761 9h85"/>
+            <circle cx="35" cy="12" r="3"/><circle cx="312" cy="25" r="3"/><circle cx="367" cy="21" r="3"/><circle cx="641" cy="7" r="3"/><circle cx="842" cy="22" r="3"/>
+          </g>
+          <g fill="currentColor"><circle cx="183" cy="12" r="3"/><circle cx="247" cy="5" r="3"/><circle cx="487" cy="21" r="3"/><circle cx="682" cy="22" r="3"/></g>
+        </svg>"#
+    };
+    let graph = view()
+        .absolute()
+        .left(px(0.0))
+        .right(px(0.0))
+        .h(move || px(gap.get()))
+        .flex_col()
+        .items_center()
+        .justify_center();
+    let graph = if bottom {
+        graph.bottom(px(0.0))
+    } else {
+        graph.top(px(0.0))
+    };
+    graph.child(
+        svg(nsh_core::element::ImageSrc::svg_markup(drawing))
+            .w_full()
+            .max_w(px(900.0))
+            .h(move || px((gap.get() - 8.0).min(32.0)))
+            .text_color(design::line_soft),
     )
 }
 

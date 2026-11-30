@@ -51,12 +51,26 @@ pub(crate) struct SyncDialogState {
 
 impl SyncDialogState {
     pub fn new(kind: Sync, target_tab_id: Option<u64>, remote: Option<String>) -> SyncDialogState {
+        let all_remotes = remote.is_none();
         return SyncDialogState {
             kind,
             target_tab_id,
             target_path: None,
             remote,
-            options: SyncOptions::default(),
+            options: SyncOptions {
+                fetch: git::FetchOptions {
+                    prune: true,
+                    tags: true,
+                    all_remotes,
+                },
+                pull: git::PullOptions {
+                    strategy: git::PullStrategy::Rebase,
+                    autostash: true,
+                    autostash_pop: true,
+                    rebase_local: true,
+                },
+                ..Default::default()
+            },
             result: None,
             summary: None,
             running: false,

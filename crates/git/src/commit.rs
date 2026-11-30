@@ -681,6 +681,16 @@ mod tests {
                 .any(|entry| entry.is_staged())
         );
 
+        repo.reset_to(base.as_str(), ResetMode::Mixed)
+            .expect("mixed");
+        let status = repo.status().expect("status");
+        assert_eq!(status.len(), 1);
+        assert!(!status[0].is_staged());
+        assert_eq!(
+            std::fs::read_to_string(repo.root().join("a.txt")).unwrap(),
+            "two\n"
+        );
+
         // --hard 丢掉改动。
         repo.reset_to(base.as_str(), ResetMode::Hard).expect("hard");
         assert!(repo.status().expect("status").is_empty());

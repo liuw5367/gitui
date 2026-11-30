@@ -829,6 +829,7 @@ pub(crate) fn history(
                                             items.push(crate::ui::menu::divider());
                                         }
                                         items.extend(commit_menu(
+                                            tab_id,
                                             language_value,
                                             &commit,
                                             {
@@ -1547,6 +1548,7 @@ fn squash_range_for_indices(
 /// 顺序：查看 → 引用类（检出/新建分支/新建标签）→ 改写类（拣选/回滚/合并）→
 /// 重置 → 复制。重置放在最后并用分隔线隔开，因为它会移动当前分支。
 fn commit_menu(
+    tab_id: u64,
     language: Signal<SharedString>,
     commit: &domain::Commit,
     open: std::sync::Arc<dyn Fn()>,
@@ -1657,18 +1659,18 @@ fn commit_menu(
         ContextItem::separator(),
         ContextItem::new(i18n::t(lang, "branch.resetSoft")).on_select({
             let recovery = recovery.clone();
-            let sha = sha.clone();
-            move || recovery.reset_to(sha.clone(), git::ResetMode::Soft)
+            let sha = commit.sha.clone();
+            move || recovery.reset_to(tab_id, sha.clone(), git::ResetMode::Soft)
         }),
         ContextItem::new(i18n::t(lang, "branch.resetMixed")).on_select({
             let recovery = recovery.clone();
-            let sha = sha.clone();
-            move || recovery.reset_to(sha.clone(), git::ResetMode::Mixed)
+            let sha = commit.sha.clone();
+            move || recovery.reset_to(tab_id, sha.clone(), git::ResetMode::Mixed)
         }),
         ContextItem::new(i18n::t(lang, "branch.resetHard")).on_select({
             let recovery = recovery.clone();
-            let sha = sha.clone();
-            move || recovery.reset_to(sha.clone(), git::ResetMode::Hard)
+            let sha = commit.sha.clone();
+            move || recovery.reset_to(tab_id, sha.clone(), git::ResetMode::Hard)
         }),
         ContextItem::separator(),
         ContextItem::new(i18n::t(lang, "menu.copySha")).on_select({
@@ -1736,6 +1738,21 @@ fn quick_filter_pop(
             .filter(|(_, label)| label.to_lowercase().contains(&search))
             .cloned()
             .collect::<Vec<_>>()
+    });
+    let visible_selection = computed(move || {
+        visible_choices.with(|choices| {
+            draft.with(|draft| {
+                let selected = match kind {
+                    super::state::FilterMenu::Branches => &draft.references,
+                    super::state::FilterMenu::Authors => &draft.authors,
+                };
+                let count = choices
+                    .iter()
+                    .filter(|(id, _)| selected.contains(id))
+                    .count();
+                (count, choices.len())
+            })
+        })
     });
     let reset = cmd.clone();
     let apply = cmd.clone();
@@ -1858,8 +1875,52 @@ fn quick_filter_pop(
                 .border_t_1()
                 .border_color(design::line)
                 .flex_row()
-                .justify_end()
+                .items_center()
                 .gap(px(crate::ui::GAP_SM))
+                .child(when(
+                    move || !query.get().trim().is_empty(),
+                    move || {
+                        dynamic(move || {
+                            let (_, total) = visible_selection.get();
+                            if total == 0 {
+                                return crate::ui::check::indicator(false).into_element();
+                            }
+                            crate::ui::check::indicator_action_state(
+                                move || visible_selection.with(|(count, total)| count == total),
+                                move || {
+                                    visible_selection
+                                        .with(|(count, total)| *count > 0 && count < total)
+                                },
+                                i18n::t(language.get().as_str(), "filter.selectMatches"),
+                                move |_| {
+                                    let (count, total) = visible_selection.get_untracked();
+                                    let choices = visible_choices.get_untracked();
+                                    draft.update(|draft| {
+                                        let selected = match kind {
+                                            super::state::FilterMenu::Branches => {
+                                                &mut draft.references
+                                            }
+                                            super::state::FilterMenu::Authors => &mut draft.authors,
+                                        };
+                                        if count == total {
+                                            selected.retain(|item| {
+                                                !choices.iter().any(|(id, _)| id == item)
+                                            });
+                                        } else {
+                                            for (id, _) in choices {
+                                                if !selected.contains(&id) {
+                                                    selected.push(id);
+                                                }
+                                            }
+                                        }
+                                    });
+                                },
+                            )
+                            .into_element()
+                        })
+                    },
+                ))
+                .child(view().flex_1())
                 .child(crate::ui::button::button(
                     move || i18n::t(language.get().as_str(), "filter.reset"),
                     crate::ui::button::ButtonVariant::Secondary,

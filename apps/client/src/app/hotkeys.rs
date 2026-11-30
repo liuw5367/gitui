@@ -12,6 +12,8 @@ use std::sync::Arc;
 /// 安装全部全局快捷键；`gallery_open` 是组件画廊的开关（⌘⇧D，调试入口）。
 pub(crate) fn install(handles: &AppHandles, gallery_open: Signal<bool>) {
     let auxiliary = handles.session.auxiliary;
+    let tabs = handles.session.tabs;
+    let session = handles.session.clone();
     for combo in shortcuts::catalog() {
         let pressed = combo.clone();
         let settings_cmd = handles.settings.clone();
@@ -21,8 +23,7 @@ pub(crate) fn install(handles: &AppHandles, gallery_open: Signal<bool>) {
             let search = handles.search.clone();
             Arc::new(move |id: &'static str| search.run_command(id))
         };
-        // Auto leaves Return to focused text inputs, so the primary commit binding must run there.
-        let options = if combo == "mod+enter" {
+        let options = if matches!(combo.as_str(), "mod+enter" | "mod+w") {
             KeyOptions {
                 when: nsh_core::keymap::When::Always,
                 ..Default::default()
@@ -30,9 +31,19 @@ pub(crate) fn install(handles: &AppHandles, gallery_open: Signal<bool>) {
         } else {
             KeyOptions::default()
         };
+        let session = session.clone();
         on_key_with(combo.as_str(), options, move |_| {
             // 录制期间按键只用于改键，不执行命令。
             if recording.get_untracked().is_some() {
+                return;
+            }
+            if pressed == "mod+w" && !auxiliary && tabs.with_untracked(|tabs| tabs.is_empty()) {
+                if nsh_core::element::desktop::main_window()
+                    .state()
+                    .is_some_and(|window| window.focused)
+                {
+                    session.close_workspace();
+                }
                 return;
             }
             if let Some(id) = registry.get_untracked().action_for(pressed.as_str()) {

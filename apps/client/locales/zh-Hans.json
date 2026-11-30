@@ -245,6 +245,7 @@
     "initAction": "新建仓库"
   },
   "filter": {
+    "selectMatches": "选择当前搜索结果",
     "whenLabel": "日期",
     "title": "筛选提交",
     "branch": "分支",

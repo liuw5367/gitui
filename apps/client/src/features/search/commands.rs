@@ -308,7 +308,13 @@ impl SearchCommands {
                         .state()
                         .is_some_and(|state| state.focused)
                 {
-                    self.session.close_tab(self.session.active.get_untracked());
+                    if !self.session.auxiliary
+                        && self.session.tabs.with_untracked(|tabs| tabs.is_empty())
+                    {
+                        self.session.close_workspace();
+                    } else {
+                        self.session.close_tab(self.session.active.get_untracked());
+                    }
                 }
             }
             "refresh" => self.history.refresh(),

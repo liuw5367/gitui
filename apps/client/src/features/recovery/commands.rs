@@ -199,9 +199,8 @@ impl RecoveryCommands {
     }
 
     /// 重置到某个提交（原 `reset_to`）：`--hard` 会丢改动，先确认。
-    pub(crate) fn reset_to(&self, sha: String, mode: git::ResetMode) {
+    pub(crate) fn reset_to(&self, tab_id: u64, sha: String, mode: git::ResetMode) {
         let tabs = self.session.tabs;
-        let active = self.session.active;
         let language = self.language;
         let language_now = language.get_untracked();
         let pending = crate::ui::dialog::confirm_destructive(
@@ -216,12 +215,11 @@ impl RecoveryCommands {
         );
         spawn(async move {
             if let Ok(result) = pending.await {
-                if result.action.as_deref() != Some("reset") {
+                if result.action.as_deref() != Some("confirm") {
                     return;
                 }
-                let current = active.get_untracked();
                 let mut list = tabs.get_untracked();
-                if let Some(tab) = list.get_mut(current) {
+                if let Some(tab) = list.iter_mut().find(|tab| tab.id == tab_id) {
                     if let Err(detail) = ops::reset_to(tab, sha.as_str(), mode) {
                         tab.error = Some(detail);
                     }

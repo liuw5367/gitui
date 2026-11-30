@@ -25,7 +25,7 @@ RUST_LOG=gitui::history=debug,gitui::diff=debug,nsh_base=debug nsh run
 
 - 应用数据目录默认是 `~/.config/gitui`，由 `src/brand.rs` 的 `STORAGE_DIR` 决定；`APP_HOME` 可以直接覆盖。解析规则见 [store README](../../crates/store/README.md)。
 - 窗口初始内容区 1392×852，与设计板的内容区一致；最小尺寸为 1100×700。
-- 启动行为由设置的 `Launch behavior` 决定：恢复上次会话时按保存顺序显示主窗口标签，活动仓库在后台优先加载，其它仓库首次激活时再加载；此时不打开 Welcome。切换到已加载标签或主窗口重新聚焦时，应用在后台校验当前仓库的 Changes、HEAD、refs、History、操作与可见 diff；结果未变时不写回仓库状态。没有标签页时主窗口默认显示 Welcome 模态层；即使设置为恢复会话，空会话也会显示它。`Show Welcome` 跳过会话恢复并打开该模态层。主窗口 `+`、Help > Welcome 与 Repository Manager 都打开模态层；关闭最后一个标签会清空会话并回到 Welcome。已有仓库时可用 Escape、遮罩或关闭按钮关闭；无仓库时关闭请求无效。关闭主窗口不会清空标签，会保存当前顺序和活动仓库，供下次启动恢复；应用退出也会保存会话。
+- 启动行为由设置的 `Launch behavior` 决定：恢复上次会话时按保存顺序显示主窗口标签，活动仓库在后台优先加载，其它仓库首次激活时再加载；此时不打开 Welcome。切换到已加载标签或主窗口重新聚焦时，应用在后台校验当前仓库的 Changes、HEAD、refs、History、操作与可见 diff；结果未变时不写回仓库状态。没有标签页时主窗口默认显示 Welcome 卡片，标题栏显示应用名称，卡片外侧绘制带同色节点的浅色分支线。即使设置为恢复会话，空会话也会显示 Welcome。`Show Welcome` 跳过会话恢复并打开该模态层。主窗口 `+`、Help > Welcome 与 Repository Manager 都打开模态层；关闭最后一个标签会清空会话并回到 Welcome。已有仓库时可用 Escape、遮罩或关闭按钮关闭；无仓库时可按 ⌘W 关闭主窗口。关闭主窗口不会清空标签，会保存当前顺序和活动仓库，供下次启动恢复；应用退出也会保存会话。
 - 主窗口默认进入 Changes，中栏显示变更列表、右栏显示 Commit，左侧引用栏也默认打开。左右栏与弹性中栏都可拖拽调整宽度；工具栏按钮可分别隐藏或恢复左右栏，宽度保留到当前窗口关闭。仓库标签的右键菜单可复制仓库路径、在 Finder 中显示目录，以及关闭当前、左侧、右侧或全部标签。Settings 是独立普通窗口，支持系统最小化、缩放和关闭；Welcome、主窗口和 macOS 应用菜单（⌘,）均可打开 Settings，重复调用会聚焦已有设置窗口。File 菜单可重开最近仓库、清除打开历史、关闭焦点窗口或以 ⌥⌘W 关闭全部窗口；关闭主窗口会保存会话并留在 Dock，重开时依照当前恢复会话设置选择工作区或 Welcome 模态层。View 菜单可切换引用侧栏、检查器并进入全屏；Window 菜单可切换标签、聚焦 Settings、主工作区和关联工作树窗口，也可将所有原生窗口移至前台；Welcome 模态层不作为独立窗口列出。Help 菜单直接打开快捷键设置或 Welcome。⌘W 在 Settings 与关联工作树窗口关闭当前窗口，在主窗口关闭活动仓库标签页。
 - Worktrees 侧栏的 `Open in New Window` 为关联工作树打开独立单仓库窗口，不显示仓库标签栏或加号；重复打开同一路径会聚焦已有工作树窗口，关闭辅助窗口不会改动主窗口会话。
 - 打包用 `scripts/release-macos.sh`：脚本调用 `nsh package --target macos`，设置 `APP_SIGN_IDENTITY` 与 `APP_NOTARY_PROFILE` 后继续签名、公证与 stapling。
@@ -75,6 +75,8 @@ History 单选提交时，右栏文件数左侧可切换到 File Tree，浏览�
 Refs 主区保留 Refs 总表与 Reflog 页签，并可来回切换；工具栏的 Reflog 入口直接打开 Reflog。选择 Reflog 记录后，右侧检查器只读显示提交摘要、SHA、作者与时间、父提交和文件变更统计；不可读取的提交显示本地化错误，不会改动 HEAD、工作区或索引。工具栏不显示 Branch，Stash 按钮位于 Reflog 左侧并打开 Stash Changes 表单，两者与 Fetch／Pull／Push 使用同样的颜色与控件；Reflog 页面不显示新建分支、标签、远程和贮藏操作，左侧引用树中的分支和贮藏管理仍保留。
 
 工具栏 Reflog 右侧的「操作日志」在中栏显示当前仓库的 Git 命令、退出码、耗时和 stdout／stderr。用左右箭头切换已有日志的日期，搜索框可搜索当天的命令和输出，记录之间以细线分隔。日志收集同步、提交、历史改写和其他用户 Git 操作，跳过后台查询和自动取消暂存。文件按命令开始时的本地日期追加写入 `~/Library/Caches/gitui/logs/<仓库名>-<路径哈希>/YYYYMMDD.jsonl`，设置了 `APP_HOME` 时使用其下的 `logs`。与仓库无关的命令写入 `_global`。此前保存在 `logs` 根目录的日志仍按仓库读取。单次命令最多保留 256 KiB 输出，截断会标记。写入前遮盖 URL 凭据、授权头及可识别的令牌，日志可能仍包含仓库正文或其他 Git 输出。
+
+工具栏打开 Fetch 面板时默认勾选清理远端已删除的分支、同步标签和对所有远端执行。从指定远端打开时，默认抓取该远端。Pull 面板初次打开时默认使用 Rebase 策略，并勾选自动贮藏、恢复自动贮藏和变基本地提交。
 
 Fetch、Pull、Push 完成后，面板状态会说明目标是否已是最新，或列出确认到的引用更新数与新增提交节点数；Push 部分拒绝会同时说明已成功和被拒绝的引用数。提交数无法确认时显示未确认，不伪装成 0；Git 原始输出仍在日志区保留。
 

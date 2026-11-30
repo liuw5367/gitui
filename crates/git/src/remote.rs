@@ -681,7 +681,12 @@ impl Repo {
     }
 
     fn prepare_pull_args(&self, options: &PullOptions) -> Result<Vec<&'static str>, GitError> {
-        let mut args = vec!["pull", options.strategy.flag(), "--no-edit"];
+        let rebase_flag = if options.rebase_local && options.strategy == PullStrategy::Rebase {
+            "--rebase=merges"
+        } else {
+            options.strategy.flag()
+        };
+        let mut args = vec!["pull", rebase_flag, "--no-edit"];
         if options.autostash {
             if options.autostash_pop {
                 args.push("--autostash");
@@ -690,9 +695,6 @@ impl Repo {
                 self.stash_push_with("Auto stash before pull", false)?;
                 args.push("--no-autostash");
             }
-        }
-        if options.rebase_local && options.strategy == PullStrategy::Rebase {
-            args.push("--rebase-merges");
         }
         Ok(args)
     }
@@ -1350,6 +1352,22 @@ mod tests {
             run_git(repo.root(), &["rev-parse", "refs/heads/topic/one"]).expect("local branch");
         assert_eq!(remote_head, local_head);
         assert_eq!(repo.abbrev_branch().expect("current branch"), "main");
+    }
+
+    #[test]
+    fn pull_with_rebase_merges_restores_autostashed_changes() {
+        let (_guard, path, _remote_guard, _remote) = with_remote("pull-rebase-merges");
+        let repo = Repo::open(&path).expect("open");
+        let changed = repo.root().join("a.txt");
+        std::fs::write(&changed, "local change\n").expect("write");
+        repo.pull_with(&PullOptions {
+            strategy: PullStrategy::Rebase,
+            autostash: true,
+            autostash_pop: true,
+            rebase_local: true,
+        })
+        .expect("pull with rebase merges and autostash");
+        assert_eq!(std::fs::read_to_string(changed).unwrap(), "local change\n");
     }
 
     #[test]

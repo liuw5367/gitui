@@ -971,6 +971,64 @@ mod session_tab_tests {
         };
     }
 
+    #[derive(Clone, PartialEq, Props)]
+    struct HistoryResetFixtureProps {
+        path: String,
+        sha: String,
+    }
+
+    #[component]
+    fn HistoryResetFixture(props: HistoryResetFixtureProps) -> impl IntoElement {
+        let HistoryResetFixtureProps { path, sha } = props;
+        let session = session_with_tabs(&[1, 2], 1);
+        let mut target = crate::app::session::load_tab(&path, &git::LogFilter::default());
+        target.id = 1;
+        session.tabs.update(|tabs| tabs[0] = target);
+        let recovery = crate::features::recovery::commands::RecoveryCommands {
+            language: session.language,
+            notice: session.notice,
+            session,
+        };
+        crate::ui::button::button(
+            || "Reset commit".to_string(),
+            crate::ui::button::ButtonVariant::Danger,
+            crate::ui::button::ButtonSize::Small,
+            false,
+            move || recovery.reset_to(1, sha.clone(), git::ResetMode::Hard),
+        )
+    }
+
+    #[test]
+    fn confirmed_history_reset_targets_the_repository_from_the_menu() {
+        let temp = crate::test_support::TempRepo::new("history-reset-confirm");
+        let path = temp.path.display().to_string();
+        let repo = git::Repo::open(&path).unwrap();
+        let base = repo.head_oid().unwrap();
+        std::fs::write(temp.path.join("a.txt"), "second\n").unwrap();
+        repo.stage_all().unwrap();
+        repo.commit_with("second", "", &git::CommitOptions::default())
+            .unwrap();
+        let before = repo.head_oid().unwrap();
+        let sha = base.clone();
+        let mut app = nsh_testing::Headless::start(nsh_engine::EngineConfig::new(
+            nsh_core::element::Root::new::<HistoryResetFixture>(move || HistoryResetFixtureProps {
+                path: path.clone(),
+                sha: sha.clone(),
+            }),
+        ))
+        .unwrap();
+        app.first_render().unwrap();
+        app.answer_dialogs_myself();
+        app.press("Reset commit").unwrap();
+        app.answer_dialog(nsh_testing::DialogAnswer::Press("Cancel".into()))
+            .unwrap();
+        assert_eq!(repo.head_oid().as_deref(), Some(before.as_str()));
+        app.press("Reset commit").unwrap();
+        app.answer_dialog(nsh_testing::DialogAnswer::Press("Reset".into()))
+            .unwrap();
+        assert_eq!(repo.head_oid().as_deref(), Some(base.as_str()));
+    }
+
     #[test]
     fn changing_git_executable_updates_open_tabs_and_keeps_operation_snapshot() {
         let runtime = nsh_core::element::reactive::Runtime::default();
