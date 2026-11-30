@@ -109,6 +109,10 @@ pub(crate) struct HistoryState {
     pub(crate) quick_filter_baseline: Signal<Option<(Vec<String>, Vec<String>)>>,
     /// 提交文件树的展开路径，切换提交时继续显示同一目录层级。
     pub(crate) file_tree_expanded: Signal<Option<Vec<SharedString>>>,
+    pub(crate) snapshot_tabs: Signal<std::collections::HashSet<u64>>,
+    pub(crate) snapshot_tree: Signal<Option<super::snapshot::TreeLoad>>,
+    pub(crate) snapshot_expanded: Signal<std::collections::HashMap<u64, Vec<SharedString>>>,
+    pub(crate) snapshot_preview: Signal<Option<super::snapshot::Preview>>,
     /// 对比模式（设计板 06）。
     pub(crate) compare_mode: Signal<bool>,
     /// Compare refs 窗口与搜索框状态。

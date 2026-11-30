@@ -12,7 +12,7 @@ use crate::features::agent::commands::AgentCommands;
 use crate::features::changes::commands::ChangesCommands;
 use crate::features::commit::commands::CommitCommands;
 use crate::features::history::commands::HistoryCommands;
-use crate::features::history::{inspector, view as history_view};
+use crate::features::history::{inspector, snapshot, view as history_view};
 use crate::features::refs;
 use crate::features::refs::commands::RefsCommands;
 use crate::features::search::commands::SearchCommands;
@@ -282,11 +282,49 @@ fn center_content(
         let current = current;
         move || current.get().is_some()
     });
+    let snapshot_commands = history.clone();
+    let snapshot_state = history.state.clone();
+    let snapshot_revision = computed({
+        let state = snapshot_state.clone();
+        move || {
+            if mode.get() != crate::Mode::History {
+                return None;
+            }
+            current.with(|tab| {
+                let tab = tab.as_ref()?;
+                if !snapshot::enabled(&state, tab.id)
+                    || state
+                        .multi_commit_selection
+                        .get()
+                        .is_some_and(|selection| selection.tab_id == tab.id)
+                {
+                    return None;
+                }
+                snapshot::revision(
+                    &state,
+                    tab.id,
+                    tab.selected_commit().map(|commit| commit.sha.as_str()),
+                )
+            })
+        }
+    });
+    let preview = snapshot_state.snapshot_preview;
+    effect(move || {
+        let revision = snapshot_revision.get();
+        if preview.with_untracked(|preview| {
+            preview
+                .as_ref()
+                .is_some_and(|preview| Some(&preview.revision) != revision.as_ref())
+        }) {
+            preview.set(None);
+        }
+    });
     return view()
         .w_full()
         .h_full()
         .min_w_0()
         .min_h_0()
+        .relative()
         .child(dynamic(move || -> AnyElement {
             let current_mode = mode.get();
             let reflog_visible = current_mode == crate::Mode::Refs
@@ -589,6 +627,32 @@ fn center_content(
                     }
                 }
             };
+        }))
+        .child(dynamic(move || -> AnyElement {
+            let revision = snapshot_revision.get();
+            let Some(entry) = preview
+                .get()
+                .filter(|entry| Some(&entry.revision) == revision.as_ref())
+            else {
+                return view().into_element();
+            };
+            let commands = snapshot_commands.clone();
+            let close = move || {
+                preview.set(None);
+                if current_has_history_diff.get_untracked() {
+                    commands.return_to_history();
+                }
+            };
+            // 预览覆盖中栏，保留底层 History 表格实例及滚动位置。
+            view()
+                .absolute()
+                .top(px(0.0))
+                .left(px(0.0))
+                .w_full()
+                .h_full()
+                .z_index(1)
+                .child(snapshot::preview_panel(entry, &snapshot_commands, language, close))
+                .into_element()
         }));
 }
 

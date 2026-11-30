@@ -8,7 +8,7 @@
 //! 复制与编辑器打开走 `shared::os` 的自由函数。
 
 use super::commands::HistoryCommands;
-use super::state::HistoryState;
+use super::{snapshot, state::HistoryState};
 use crate::app::session::Tab;
 use crate::design;
 use crate::i18n;
@@ -61,6 +61,24 @@ pub(crate) fn inspector(
         let cmd = cmd.clone();
         std::sync::Arc::new(move |path| cmd.show_file_history(tab_id, path))
     };
+    let snapshot_state = state.clone();
+    let snapshot_commands = cmd.clone();
+    let selected_sha = tab.selected_commit().map(|commit| commit.sha.clone());
+    {
+        let commands = snapshot_commands.clone();
+        let state = snapshot_state.clone();
+        let selected_sha = selected_sha.clone();
+        effect(move || {
+            if snapshot::enabled(&state, tab_id)
+                && !multi_commit_selection
+                    .get()
+                    .is_some_and(|selection| selection.tab_id == tab_id)
+                && let Some(revision) = snapshot::revision(&state, tab_id, selected_sha.as_deref())
+            {
+                commands.load_snapshot_tree(revision, false);
+            }
+        });
+    }
     let files = dynamic(move || -> AnyElement {
         let selection = multi_commit_selection
             .get()
@@ -88,7 +106,14 @@ pub(crate) fn inspector(
                 failed,
                 retry_multi_files.clone(),
                 Some(file_history.clone()),
+                None,
             );
+        }
+        let revision = snapshot::revision(&snapshot_state, tab_id, selected_sha.as_deref());
+        if let Some(revision) = revision.clone()
+            && snapshot::enabled(&snapshot_state, tab_id)
+        {
+            return snapshot::panel(snapshot_commands.clone(), revision, language, tree);
         }
         let files_loading = commit_info_loading
             .get()
@@ -110,6 +135,7 @@ pub(crate) fn inspector(
             false,
             std::sync::Arc::new(|| {}),
             Some(file_history.clone()),
+            revision.map(|_| snapshot::toggle(&snapshot_state, tab_id, language, false)),
         );
     })
     .into_element();
@@ -217,6 +243,7 @@ pub(crate) fn reflog_commit_inspector(
         false,
         std::sync::Arc::new(|| {}),
         Some(file_history),
+        None,
     );
     let info = commit_info_entry(language, commit, Some(details), &[], &[], notice, false);
     return inspector_shell(file_content, info_panel(info));
@@ -263,6 +290,7 @@ fn files_body(
     failed: bool,
     retry: std::sync::Arc<dyn Fn()>,
     file_history: Option<std::sync::Arc<dyn Fn(String)>>,
+    snapshot_toggle: Option<AnyElement>,
 ) -> AnyElement {
     let selected_id = selected_path
         .as_ref()
@@ -296,6 +324,7 @@ fn files_body(
                 .gap(px(crate::ui::GAP_SM))
                 .border_b_1()
                 .border_color(move || design::line_soft())
+                .children(snapshot_toggle)
                 .child(
                     text(move || {
                         if let Some(commits) = multi_commit_count {
@@ -485,20 +514,9 @@ fn files_body(
         .into_element();
 }
 
-fn tree_file_row(
-    entry: &crate::ui::tree::TreeEntry,
-    files: &[domain::DiffStat],
-    root: &str,
-    notice: Signal<Option<String>>,
-    language: Signal<SharedString>,
-    settings: Signal<store::Settings>,
-    file_history: Option<std::sync::Arc<dyn Fn(String)>>,
-) -> AnyElement {
+pub(super) fn file_path_row(entry: &crate::ui::tree::TreeEntry, color: AdaptiveColor) -> View {
     let directory = entry.folder;
     let id = entry.id.as_ref();
-    let file = id
-        .strip_prefix("file:")
-        .and_then(|path| files.iter().find(|file| file.path == path));
     let depth = entry.depth as f32;
     let mut row = view()
         .test_id(&format!("commit-path:{id}"))
@@ -523,9 +541,6 @@ fn tree_file_row(
         row = row.child(view().w(px(11.0)).h(px(11.0)));
     }
     let label = entry.label.to_string();
-    let color = file
-        .map(|file| status_color(file.status))
-        .unwrap_or_else(design::text2);
     let label_view = text(label)
         .text_size(px(crate::ui::CODE))
         .text_color(move || color)
@@ -535,23 +550,42 @@ fn tree_file_row(
         } else {
             nsh_core::EllipsizeMode::Tail
         });
-    row = row
-        .child(crate::ui::icon::icon_view(
-            if directory { "folder" } else { "file" },
-            crate::ui::icon::IconSize::Button,
-            design::text3,
-        ))
-        .child(
-            view()
-                .flex_1()
-                .min_w_0()
-                .child(label_view)
-                .tooltip(crate::ui::button::text_tooltip(
-                    id.strip_prefix("file:")
-                        .unwrap_or(entry.label.as_ref())
-                        .to_string(),
-                )),
-        );
+    row.child(crate::ui::icon::icon_view(
+        if directory { "folder" } else { "file" },
+        crate::ui::icon::IconSize::Button,
+        design::text3,
+    ))
+    .child(
+        view()
+            .flex_1()
+            .min_w_0()
+            .child(label_view)
+            .tooltip(crate::ui::button::text_tooltip(
+                id.strip_prefix("file:")
+                    .unwrap_or(entry.label.as_ref())
+                    .to_string(),
+            )),
+    )
+}
+
+fn tree_file_row(
+    entry: &crate::ui::tree::TreeEntry,
+    files: &[domain::DiffStat],
+    root: &str,
+    notice: Signal<Option<String>>,
+    language: Signal<SharedString>,
+    settings: Signal<store::Settings>,
+    file_history: Option<std::sync::Arc<dyn Fn(String)>>,
+) -> AnyElement {
+    let directory = entry.folder;
+    let id = entry.id.as_ref();
+    let file = id
+        .strip_prefix("file:")
+        .and_then(|path| files.iter().find(|file| file.path == path));
+    let color = file
+        .map(|file| status_color(file.status))
+        .unwrap_or_else(design::text2);
+    let mut row = file_path_row(entry, color);
     if let Some(file) = file {
         let color = status_color(file.status);
         row = row
@@ -1084,6 +1118,7 @@ mod tests {
             false,
             std::sync::Arc::new(|| {}),
             None,
+            None,
         )
     }
 
@@ -1120,6 +1155,7 @@ mod tests {
             Some(std::sync::Arc::new(move |path| {
                 crate::shared::os::copy_text(notice, language, path)
             })),
+            None,
         )
     }
 

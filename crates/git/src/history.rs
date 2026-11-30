@@ -14,6 +14,20 @@ const LOG_FORMAT: &str =
 const FILE_HISTORY_FORMAT: &str =
     "--pretty=format:%x1e%H%x1f%h%x1f%an%x1f%ae%x1f%at%x1f%s%x1f%B%x1f%D%x1f%P";
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SnapshotEntry {
+    pub path: String,
+    pub oid: String,
+    pub submodule: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum SnapshotContent {
+    Text(String),
+    Binary,
+    TooLarge,
+}
+
 /// An author identity from the repository history.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Author {
@@ -311,6 +325,74 @@ impl Repo {
         let range = format!("{}..{}", base, target);
         let output = self.run_git(&["log", "--date=unix", LOG_FORMAT, range.as_str()])?;
         return parse_log(&String::from_utf8_lossy(&output));
+    }
+
+    /// 枚举提交快照的所有叶节点，包括子模块引用。
+    pub fn snapshot_entries(&self, sha: &str) -> Result<Vec<SnapshotEntry>, GitError> {
+        let output =
+            self.run_git_full(&["ls-tree", "-rz", "--full-tree", "--end-of-options", sha])?;
+        output
+            .split(|byte| *byte == 0)
+            .filter(|record| !record.is_empty())
+            .map(|record| {
+                let invalid = || GitError::Parse {
+                    context: "ls-tree".into(),
+                    detail: "invalid snapshot entry".into(),
+                };
+                let tab = record
+                    .iter()
+                    .position(|byte| *byte == b'\t')
+                    .ok_or_else(invalid)?;
+                let fields = std::str::from_utf8(&record[..tab]).map_err(|_| invalid())?;
+                let mut fields = fields.split(' ');
+                let _mode = fields.next();
+                let kind = fields.next().ok_or_else(invalid)?;
+                let oid = fields.next().ok_or_else(invalid)?;
+                let mut path = String::new();
+                // 转义无效 UTF-8 和反斜杠，避免不同 Git 路径合并为同一树节点。
+                for chunk in record[tab + 1..].utf8_chunks() {
+                    path.push_str(&chunk.valid().replace('\\', "\\\\"));
+                    for byte in chunk.invalid() {
+                        use std::fmt::Write as _;
+                        let _ = write!(path, "\\x{byte:02x}");
+                    }
+                }
+                Ok(SnapshotEntry {
+                    path,
+                    oid: oid.into(),
+                    submodule: kind == "commit",
+                })
+            })
+            .collect()
+    }
+
+    /// 以对象 ID 读取历史文件，预览上限为 1 MiB。
+    pub fn snapshot_content(&self, oid: &str) -> Result<SnapshotContent, GitError> {
+        if !matches!(oid.len(), 40 | 64) || !oid.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+            return Err(GitError::Parse {
+                context: "cat-file".into(),
+                detail: "invalid snapshot object id".into(),
+            });
+        }
+        let size = self.run_git(&["cat-file", "-s", oid])?;
+        let size = String::from_utf8_lossy(&size)
+            .trim()
+            .parse::<u64>()
+            .map_err(|_| GitError::Parse {
+                context: "cat-file".into(),
+                detail: "invalid blob size".into(),
+            })?;
+        if size > 1024 * 1024 {
+            return Ok(SnapshotContent::TooLarge);
+        }
+        let bytes = self.run_git_full(&["cat-file", "blob", oid])?;
+        if bytes.contains(&0) {
+            return Ok(SnapshotContent::Binary);
+        }
+        Ok(match String::from_utf8(bytes) {
+            Ok(content) => SnapshotContent::Text(content),
+            Err(_) => SnapshotContent::Binary,
+        })
     }
 
     /// A file's line attribution at `revision`; `--follow` tracks renames backward.
@@ -685,6 +767,53 @@ mod tests {
     use super::*;
     use crate::query::testkit::*;
     use std::process::Command as StdCommand;
+
+    #[test]
+    fn snapshot_reads_all_paths_and_original_blobs() {
+        let (_guard, path) = fixture(
+            "commit-snapshot",
+            &[
+                ("nested/unchanged.txt", "unchanged"),
+                ("later removed.txt", "old"),
+                ("empty", ""),
+            ],
+            "root",
+        );
+        let repo = Repo::open(&path).expect("open");
+        std::fs::write(repo.root().join("binary"), [0, 1, 2]).unwrap();
+        std::fs::write(repo.root().join("large"), vec![b'x'; 1024 * 1024 + 1]).unwrap();
+        std::fs::write(repo.root().join("tab\tline\nname"), "special path").unwrap();
+        std::fs::remove_file(repo.root().join("later removed.txt")).unwrap();
+        run_git(repo.root(), &["add", "-A"]).unwrap();
+        run_git(repo.root(), &["commit", "-qm", "second"]).unwrap();
+        std::fs::write(repo.root().join("nested/unchanged.txt"), "worktree").unwrap();
+
+        let first = repo.snapshot_entries("HEAD^").unwrap();
+        let second = repo.snapshot_entries("HEAD").unwrap();
+        let content = |entries: &[SnapshotEntry], path: &str| {
+            let entry = entries.iter().find(|entry| entry.path == path).unwrap();
+            repo.snapshot_content(&entry.oid).unwrap()
+        };
+        assert_eq!(
+            content(&first, "later removed.txt"),
+            SnapshotContent::Text("old".into())
+        );
+        assert!(!second.iter().any(|entry| entry.path == "later removed.txt"));
+        assert_eq!(
+            content(&second, "nested/unchanged.txt"),
+            SnapshotContent::Text("unchanged".into())
+        );
+        assert_eq!(
+            content(&second, "empty"),
+            SnapshotContent::Text(String::new())
+        );
+        assert_eq!(
+            content(&second, "tab\tline\nname"),
+            SnapshotContent::Text("special path".into())
+        );
+        assert_eq!(content(&second, "binary"), SnapshotContent::Binary);
+        assert_eq!(content(&second, "large"), SnapshotContent::TooLarge);
+    }
 
     #[test]
     fn branch_history_reaches_ancestor_commits_and_prioritizes_current_branch() {

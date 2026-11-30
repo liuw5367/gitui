@@ -4,6 +4,7 @@
 //! 这里只调本功能的 `ops` 并更新状态，不写布局。
 
 use super::ops;
+use super::snapshot::{Preview, Revision, TreeLoad};
 use super::state::{CommitLoadRequest, HistoryState, MultiCommitData, MultiCommitSelection};
 use crate::features::SessionHandle;
 use crate::features::commit::commands::CommitCommands;
@@ -11,7 +12,9 @@ use crate::features::recovery::commands::RecoveryCommands;
 use crate::filters::{self, FilterError};
 use crate::shared::diff::DiffCommands;
 use git::{LogFilter, Repo};
+use git::{SnapshotContent, SnapshotEntry};
 use nsh_core::prelude::*;
+use std::sync::Arc;
 
 #[derive(Clone)]
 pub(crate) struct HistoryCommands {
@@ -31,6 +34,89 @@ pub(crate) struct HistoryCommands {
 }
 
 impl HistoryCommands {
+    fn snapshot_repository(&self, tab_id: u64) -> Option<(String, git::GitExecutable)> {
+        let active = self.session.active.get_untracked();
+        self.session.tabs.with_untracked(|tabs| {
+            tabs.get(active)
+                .filter(|tab| tab.id == tab_id)
+                .map(|tab| (tab.path.clone(), tab.git_executable.clone()))
+        })
+    }
+
+    pub(crate) fn load_snapshot_tree(&self, revision: Revision, retry: bool) {
+        let tree = self.state.snapshot_tree;
+        if !retry
+            && tree
+                .with_untracked(|tree| tree.as_ref().is_some_and(|tree| tree.revision == revision))
+        {
+            return;
+        }
+        let Some((path, executable)) = self.snapshot_repository(revision.0) else {
+            return;
+        };
+        let request = Arc::new(());
+        tree.set(Some(TreeLoad {
+            revision: revision.clone(),
+            result: None,
+            request: request.clone(),
+        }));
+        load_snapshot(
+            move || {
+                git::Repo::open_with_executable(&path, &executable)?
+                    .snapshot_entries(&revision.1)
+                    .map(Arc::new)
+            },
+            move |result| {
+                if let Some(Some(mut pending)) = tree.try_get()
+                    && Arc::ptr_eq(&pending.request, &request)
+                {
+                    pending.result = Some(result);
+                    tree.try_set(Some(pending));
+                }
+            },
+        );
+    }
+
+    pub(super) fn open_snapshot_file(&self, revision: Revision, entry: SnapshotEntry) {
+        let preview = self.state.snapshot_preview;
+        let Some((path, executable)) = self.snapshot_repository(revision.0) else {
+            return;
+        };
+        let request = Arc::new(());
+        let result = entry
+            .submodule
+            .then(|| Ok(SnapshotContent::Text(entry.oid.clone())));
+        preview.set(Some(Preview {
+            revision,
+            entry: entry.clone(),
+            result,
+            request: request.clone(),
+        }));
+        if entry.submodule {
+            return;
+        }
+        load_snapshot(
+            move || {
+                git::Repo::open_with_executable(&path, &executable)?.snapshot_content(&entry.oid)
+            },
+            move |result| {
+                if let Some(Some(mut pending)) = preview.try_get()
+                    && Arc::ptr_eq(&pending.request, &request)
+                {
+                    pending.result = Some(result);
+                    preview.try_set(Some(pending));
+                }
+            },
+        );
+    }
+
+    pub(super) fn retry_snapshot_file(&self) {
+        let Some(preview) = self.state.snapshot_preview.get_untracked() else {
+            return;
+        };
+        self.open_snapshot_file(preview.revision, preview.entry);
+    }
+
     /// 关闭筛选浮层并聚焦 History 工具栏搜索框。
     pub(crate) fn focus_search(&self) {
         self.state.filter_open.set(false);
@@ -1126,4 +1212,27 @@ mod tests {
         };
         assert!(quick_filter_unchanged(&filter, &draft));
     }
+}
+
+fn load_snapshot<T: Send + 'static>(
+    work: impl FnOnce() -> T + Send + 'static,
+    complete: impl FnOnce(T) + 'static,
+) {
+    let (sender, receiver) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let _ = sender.send(work());
+    });
+    Owner::detached().run(|| {
+        spawn(async move {
+            loop {
+                match receiver.try_recv() {
+                    Ok(result) => return complete(result),
+                    Err(std::sync::mpsc::TryRecvError::Disconnected) => return,
+                    Err(std::sync::mpsc::TryRecvError::Empty) => {
+                        timer(std::time::Duration::from_millis(16)).await
+                    }
+                }
+            }
+        });
+    });
 }
