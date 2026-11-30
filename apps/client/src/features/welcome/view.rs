@@ -19,12 +19,12 @@ use crate::i18n;
 use crate::ui;
 use crate::ui::button::{ButtonSize, ButtonVariant, button, icon_button_tip};
 use nsh_core::prelude::*;
+use std::cell::Cell;
 use std::collections::HashSet;
 use std::path::PathBuf;
+use std::rc::Rc;
 use store::RecentRepo;
 
-/// 欢迎页左栏宽度（设计板 01 的 `.wside`）。
-const SIDE_WIDTH: f32 = 312.0;
 /// 右栏内容的最大宽度（设计板 01 的 `.wsection`；窗口收窄后同步收窄）。
 const MAIN_MAX_WIDTH: f32 = 520.0;
 /// 右栏内边距：上、左右、下。
@@ -54,6 +54,7 @@ pub(crate) fn welcome(state: &WelcomeState, cmd: &WelcomeCommands) -> impl IntoE
         .child(
             view()
                 .flex_1()
+                .flex_grow(3.0)
                 .min_w_0()
                 .h_full()
                 .overflow_hidden()
@@ -312,10 +313,55 @@ fn sidebar(
     let scan_last_at = cmd.settings.state.scan_last_at;
     let search_ref = cmd.state.search_ref;
     let count_open = session.tabs;
+    let selected_repo = cmd.state.selected_repo;
+    let navigation_recent = recent;
+    let navigation_scanned = scanned;
+    let navigation_query = query;
+    let navigation_now = now;
+    let navigation_cmd = cmd.clone();
+    let focus_selection = selected_repo;
+    let navigation_owner = Rc::new(Cell::new(None::<Owner>));
+    let install_navigation = navigation_owner.clone();
+    let navigation_recent_for_focus = navigation_recent;
+    let navigation_scanned_for_focus = navigation_scanned;
+    let navigation_query_for_focus = navigation_query;
+    let navigation_now_for_focus = navigation_now;
+    let navigation_cmd_for_focus = navigation_cmd.clone();
+    search_ref.on_focus_in(move || {
+        focus_selection.set(Some(0));
+        if install_navigation
+            .get()
+            .is_none_or(|owner| !owner.is_live())
+        {
+            install_navigation.set(Some(register_repository_navigation(
+                navigation_recent_for_focus,
+                navigation_scanned_for_focus,
+                navigation_query_for_focus,
+                navigation_now_for_focus,
+                focus_selection,
+                navigation_cmd_for_focus.clone(),
+            )));
+        }
+    });
+    let blur_selection = selected_repo;
+    let remove_navigation = navigation_owner.clone();
+    search_ref.on_focus_out(move || {
+        blur_selection.set(None);
+        if let Some(owner) = remove_navigation.take() {
+            owner.dispose();
+        }
+    });
+    let dispose_navigation = navigation_owner;
+    cleanup(move || {
+        if let Some(owner) = dispose_navigation.take() {
+            owner.dispose();
+        }
+    });
     return view()
-        .w(px(SIDE_WIDTH))
+        .flex_1()
+        .flex_grow(2.0)
+        .min_w_0()
         .h_full()
-        .flex_shrink_0()
         .flex_col()
         .bg(move || design::sidebar())
         .border_r_1()
@@ -375,7 +421,10 @@ fn sidebar(
                 query,
                 move || i18n::t(language.get().as_str(), "welcome.search"),
                 Some("⌘F"),
-                move |text| query.set(text.to_string()),
+                move |text| {
+                    query.set(text.to_string());
+                    selected_repo.set(Some(0));
+                },
                 &search_ref,
             ),
         ))
@@ -434,23 +483,8 @@ fn sidebar(
                                     ))
                                     .into_element();
                             }
-                            let visible: Vec<RecentRepo> = all
-                                .into_iter()
-                                .filter(|repo| matches_query(&repo.path, &query_value))
-                                .collect();
-                            let mut seen: HashSet<PathBuf> = visible
-                                .iter()
-                                .map(|repo| repository_identity(&repo.path))
-                                .collect();
-                            let visible_scanned: Vec<String> = if query_empty {
-                                Vec::new()
-                            } else {
-                                scanned_all
-                                    .into_iter()
-                                    .filter(|path| matches_query(path, &query_value))
-                                    .filter(|path| seen.insert(repository_identity(path)))
-                                    .collect()
-                            };
+                            let (visible, visible_scanned) =
+                                matching_repositories(&all, &scanned_all, &query_value);
                             if visible.is_empty() && visible_scanned.is_empty() {
                                 return ui::section::empty(
                                     move || i18n::t(language.get().as_str(), "welcome.noMatch"),
@@ -461,12 +495,19 @@ fn sidebar(
                                 )
                                 .into_element();
                             }
-                            // 已打开的仓库同时读取标签页，标签变化后选中态跟着更新。
+                            // 已打开状态从当前标签页读取，标签变化后图标标记跟着更新。
                             let open_paths: HashSet<PathBuf> = count_open
                                 .get()
                                 .iter()
                                 .map(|tab| repository_identity(&tab.path))
                                 .collect();
+                            let ordered_paths =
+                                ordered_repo_paths(&visible, &visible_scanned, now_value);
+                            let selected_index = selected_repo
+                                .get()
+                                .map(|index| index.min(ordered_paths.len().saturating_sub(1)));
+                            let mut row_refs = Vec::with_capacity(ordered_paths.len());
+                            let mut row_index = 0;
                             // 画板只有 Today / Previous 7 days；超过 7 天的记录
                             // 单独放进 Earlier，否则会从 12 条上限里消失。
                             let mut list = view().w_full().flex_col();
@@ -488,16 +529,23 @@ fn sidebar(
                                 }));
                                 let mut rows = view().w_full().flex_col().gap(px(ui::GAP_XS));
                                 for repo in items {
-                                    let selected =
+                                    let is_open =
                                         open_paths.contains(&repository_identity(&repo.path));
-                                    rows = rows.child(repo_row(
-                                        language,
-                                        repo.path,
-                                        repo.branch,
-                                        selected,
-                                        true,
-                                        session.clone(),
-                                        forget.clone(),
+                                    let selected = selected_index == Some(row_index);
+                                    row_index += 1;
+                                    let row_ref = element_ref();
+                                    row_refs.push(row_ref);
+                                    rows = rows.child(view().w_full().element_ref(&row_ref).child(
+                                        repo_row(
+                                            language,
+                                            repo.path,
+                                            repo.branch,
+                                            is_open,
+                                            selected,
+                                            true,
+                                            session.clone(),
+                                            forget.clone(),
+                                        ),
                                     ));
                                 }
                                 list = list.child(rows);
@@ -508,19 +556,40 @@ fn sidebar(
                                 }));
                                 let mut rows = view().w_full().flex_col().gap(px(ui::GAP_XS));
                                 for path in visible_scanned {
-                                    let selected = open_paths.contains(&repository_identity(&path));
-                                    rows = rows.child(repo_row(
-                                        language,
-                                        path,
-                                        String::new(),
-                                        selected,
-                                        false,
-                                        session.clone(),
-                                        forget.clone(),
+                                    let is_open = open_paths.contains(&repository_identity(&path));
+                                    let selected = selected_index == Some(row_index);
+                                    row_index += 1;
+                                    let row_ref = element_ref();
+                                    row_refs.push(row_ref);
+                                    rows = rows.child(view().w_full().element_ref(&row_ref).child(
+                                        repo_row(
+                                            language,
+                                            path,
+                                            String::new(),
+                                            is_open,
+                                            selected,
+                                            false,
+                                            session.clone(),
+                                            forget.clone(),
+                                        ),
                                     ));
                                 }
                                 list = list.child(rows);
                             }
+                            let rows = row_refs;
+                            effect(move || {
+                                let selected_index = selected_repo.get();
+                                if let Some(index) = selected_index
+                                    .map(|index| index.min(rows.len().saturating_sub(1)))
+                                    && let Some(row_ref) = rows.get(index)
+                                {
+                                    row_ref.reveal(
+                                        nsh_core::RevealOptions::default()
+                                            .vertical(nsh_core::ScrollAlignment::Nearest)
+                                            .animated(false),
+                                    );
+                                }
+                            });
                             return list.into_element();
                         },
                     )),
@@ -574,6 +643,7 @@ fn repo_row(
     language: Signal<SharedString>,
     path: String,
     branch: String,
+    is_open: bool,
     selected: bool,
     remove_allowed: bool,
     session: SessionHandle,
@@ -597,8 +667,8 @@ fn repo_row(
         .border_1()
         .border_color(move || design::line())
         .bg(move || {
-            if selected {
-                design::content()
+            if is_open {
+                design::accent_soft()
             } else {
                 design::panel()
             }
@@ -607,7 +677,7 @@ fn repo_row(
             "folder",
             ui::icon::IconSize::Inline,
             move || {
-                if selected {
+                if is_open {
                     design::accent()
                 } else {
                     design::text2()
@@ -1301,6 +1371,169 @@ fn bucket_of(opened_at: i64, now: i64) -> RecentBucket {
         days if days <= 7 => RecentBucket::Week,
         _ => RecentBucket::Earlier,
     };
+}
+
+/// 注册输入框聚焦期间的仓库导航快捷键；失焦时由调用方释放 owner。
+fn register_repository_navigation(
+    recent: Signal<Vec<RecentRepo>>,
+    scanned: Signal<Vec<String>>,
+    query: Signal<String>,
+    now: Signal<i64>,
+    selected: Signal<Option<usize>>,
+    cmd: WelcomeCommands,
+) -> Owner {
+    let (owner, ()) = nsh_core::element::reactive::create_root(|| {
+        let recent_down = recent;
+        let scanned_down = scanned;
+        let query_down = query;
+        let now_down = now;
+        let selected_down = selected;
+        on_key_with(
+            "down",
+            KeyOptions {
+                when: nsh_core::keymap::When::Always,
+                repeat: true,
+                ..Default::default()
+            },
+            move |_| {
+                move_repository_selection(
+                    recent_down,
+                    scanned_down,
+                    query_down,
+                    now_down,
+                    selected_down,
+                    true,
+                );
+            },
+        );
+
+        let recent_up = recent;
+        let scanned_up = scanned;
+        let query_up = query;
+        let now_up = now;
+        let selected_up = selected;
+        on_key_with(
+            "up",
+            KeyOptions {
+                when: nsh_core::keymap::When::Always,
+                repeat: true,
+                ..Default::default()
+            },
+            move |_| {
+                move_repository_selection(
+                    recent_up,
+                    scanned_up,
+                    query_up,
+                    now_up,
+                    selected_up,
+                    false,
+                );
+            },
+        );
+
+        let selected_enter = selected;
+        let cmd_enter = cmd;
+        on_key_with(
+            "enter",
+            KeyOptions {
+                when: nsh_core::keymap::When::Always,
+                repeat: false,
+                ..Default::default()
+            },
+            move |_| {
+                let paths = repository_navigation_paths(recent, scanned, query, now);
+                if let Some(path) = selected_enter
+                    .get_untracked()
+                    .and_then(|index| paths.get(index.min(paths.len().saturating_sub(1))))
+                {
+                    cmd_enter.open_recent(path.clone());
+                }
+            },
+        );
+    });
+    owner
+}
+
+fn move_repository_selection(
+    recent: Signal<Vec<RecentRepo>>,
+    scanned: Signal<Vec<String>>,
+    query: Signal<String>,
+    now: Signal<i64>,
+    selected: Signal<Option<usize>>,
+    down: bool,
+) {
+    let paths = repository_navigation_paths(recent, scanned, query, now);
+    if paths.is_empty() {
+        return;
+    }
+    let current = selected.get_untracked().unwrap_or(0).min(paths.len() - 1);
+    let next = if down {
+        (current + 1).min(paths.len() - 1)
+    } else {
+        current.saturating_sub(1)
+    };
+    selected.set(Some(next));
+}
+
+fn repository_navigation_paths(
+    recent: Signal<Vec<RecentRepo>>,
+    scanned: Signal<Vec<String>>,
+    query: Signal<String>,
+    now: Signal<i64>,
+) -> Vec<String> {
+    let (visible, visible_scanned) = matching_repositories(
+        &recent.get_untracked(),
+        &scanned.get_untracked(),
+        &query.get_untracked(),
+    );
+    ordered_repo_paths(&visible, &visible_scanned, now.get_untracked())
+}
+
+/// 保持列表显示、键盘上下键和回车激活使用同一组匹配结果。
+fn matching_repositories(
+    recent: &[RecentRepo],
+    scanned: &[String],
+    query: &str,
+) -> (Vec<RecentRepo>, Vec<String>) {
+    let visible: Vec<RecentRepo> = recent
+        .iter()
+        .filter(|repo| matches_query(&repo.path, query))
+        .cloned()
+        .collect();
+    let mut seen: HashSet<PathBuf> = visible
+        .iter()
+        .map(|repo| repository_identity(&repo.path))
+        .collect();
+    let visible_scanned: Vec<String> = if query.trim().is_empty() {
+        Vec::new()
+    } else {
+        scanned
+            .iter()
+            .filter(|path| matches_query(path, query))
+            .filter(|path| seen.insert(repository_identity(path)))
+            .cloned()
+            .collect()
+    };
+    return (visible, visible_scanned);
+}
+
+/// 仓库行按分组顺序排列；扫描结果总在最近记录之后。
+fn ordered_repo_paths(recent: &[RecentRepo], scanned: &[String], now: i64) -> Vec<String> {
+    let mut paths = Vec::with_capacity(recent.len() + scanned.len());
+    for bucket in [
+        RecentBucket::Today,
+        RecentBucket::Week,
+        RecentBucket::Earlier,
+    ] {
+        paths.extend(
+            recent
+                .iter()
+                .filter(|repo| bucket_of(repo.opened_at, now) == bucket)
+                .map(|repo| repo.path.clone()),
+        );
+    }
+    paths.extend(scanned.iter().cloned());
+    return paths;
 }
 
 fn matches_query(path: &str, query: &str) -> bool {

@@ -662,6 +662,7 @@ pub(crate) fn app() -> impl IntoElement {
     let welcome_commands = features::welcome::commands::WelcomeCommands {
         state: features::welcome::state::WelcomeState {
             query: welcome_query,
+            selected_repo: signal(None),
             clone_url,
             clone_destination,
             clone_options,

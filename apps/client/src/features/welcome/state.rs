@@ -68,6 +68,8 @@ impl Default for CloneOptions {
 pub(crate) struct WelcomeState {
     /// 左栏仓库搜索词。
     pub(crate) query: Signal<String>,
+    /// 左栏仓库列表中由键盘上下键移动的行下标；搜索框失焦时清除。
+    pub(crate) selected_repo: Signal<Option<usize>>,
     /// 克隆源地址。
     pub(crate) clone_url: Signal<String>,
     /// 克隆目标目录。
