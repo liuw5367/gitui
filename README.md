@@ -60,7 +60,14 @@ APP_HOME=/tmp/app-home nsh run
 
 应用数据默认在 `~/.config/gitui`，目录名取 `apps/client/src/brand.rs` 的 `STORAGE_DIR`；`APP_HOME` 可以覆盖。其中保存会话、成功打开过的最近仓库、扫描发现结果及其命令面板搜索资格、设置、变更清单、快捷键、语言、外观与 Agent 状态。扫描结果与打开历史分别保存。
 
-打包用 `apps/client/scripts/release-macos.sh`。脚本调用 `nsh package --target macos`；设置 `APP_SIGN_IDENTITY` 与 `APP_NOTARY_PROFILE` 后继续签名、公证与 stapling。
+本地预览 macOS 应用时，在仓库根目录运行：
+
+```sh
+cd apps/client
+nsh package --target macos --out dist
+```
+
+产物为 `apps/client/dist/Git Client.app`。NSH 会为 macOS 应用添加 ad-hoc 签名；本地预览不需要 Developer ID 证书或公证。正式打包用 `apps/client/scripts/release-macos.sh`；脚本调用 `nsh package --target macos`，设置 `APP_SIGN_IDENTITY` 与 `APP_NOTARY_PROFILE` 后继续 Developer ID 签名、公证与 stapling。
 
 ## 验证
 
