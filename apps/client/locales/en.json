@@ -1,4 +1,18 @@
 {
+  "gitLog": {
+    "title": "Operation Log",
+    "search": "Search commands and output",
+    "noMatches": "No matching operations on this day.",
+    "older": "Older day",
+    "newer": "Newer day",
+    "empty": "No Git commands recorded for this repository on this day.",
+    "readFailed": "Unable to read the operation log.",
+    "cancelled": "Cancelled",
+    "exit": "Exit %{code}",
+    "noExit": "Process did not return an exit code",
+    "truncated": "Output truncated",
+    "more": "Show more"
+  },
   "app": {
     "name": "gitui",
     "tagline": "A native Git client."

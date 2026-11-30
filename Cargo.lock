@@ -1765,6 +1765,8 @@ dependencies = [
  "nsh-engine",
  "nsh-platform-macos",
  "nsh-testing",
+ "regex",
+ "serde",
  "serde_json",
  "store",
 ]

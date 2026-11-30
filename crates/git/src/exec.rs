@@ -122,10 +122,11 @@ fn run_git_inner(
         .args(args)
         .env("GIT_TERMINAL_PROMPT", "0")
         .env("GIT_OPTIONAL_LOCKS", "0");
-    let output = command.output().map_err(|error| GitError::Spawn {
-        program: program.clone(),
-        reason: error.to_string(),
-    })?;
+    let output =
+        observed_output(&mut command, Some(directory)).map_err(|error| GitError::Spawn {
+            program: program.clone(),
+            reason: error.to_string(),
+        })?;
     if !output.status.success()
         && (output.status.code() != allowed_exit_code || !output.stderr.is_empty())
     {
@@ -164,10 +165,11 @@ pub(crate) fn run_git_combined_with_executable_env(
     for (key, value) in envs {
         command.env(key, value);
     }
-    let output = command.output().map_err(|error| GitError::Spawn {
-        program: program.clone(),
-        reason: error.to_string(),
-    })?;
+    let output =
+        observed_output(&mut command, Some(directory)).map_err(|error| GitError::Spawn {
+            program: program.clone(),
+            reason: error.to_string(),
+        })?;
     let mut text = String::from_utf8_lossy(&output.stdout).to_string();
     let stderr = String::from_utf8_lossy(&output.stderr).to_string();
     if !stderr.trim().is_empty() {
@@ -196,10 +198,11 @@ pub(crate) fn run_git_combined_with_executable(
         .arg(directory)
         .args(args)
         .env("GIT_TERMINAL_PROMPT", "0");
-    let output = command.output().map_err(|error| GitError::Spawn {
-        program: program.clone(),
-        reason: error.to_string(),
-    })?;
+    let output =
+        observed_output(&mut command, Some(directory)).map_err(|error| GitError::Spawn {
+            program: program.clone(),
+            reason: error.to_string(),
+        })?;
     let mut text = String::from_utf8_lossy(&output.stdout).to_string();
     let stderr = String::from_utf8_lossy(&output.stderr).to_string();
     if !stderr.trim().is_empty() {
@@ -227,4 +230,103 @@ pub(crate) fn truncate(text: &str, limit: usize) -> String {
     }
     let kept: String = text.chars().take(limit).collect();
     return format!("{}…", kept);
+}
+
+/// Captures a completed Git invocation before callers interpret or truncate its output.
+pub struct CommandRecord {
+    pub directory: Option<PathBuf>,
+    pub program: OsString,
+    pub args: Vec<OsString>,
+    pub started: std::time::SystemTime,
+    pub elapsed: std::time::Duration,
+    pub code: Option<i32>,
+    pub cancelled: bool,
+}
+
+type Observer = dyn Fn(CommandRecord, &[u8], &[u8], bool) + Send + Sync;
+static OBSERVER: std::sync::OnceLock<Box<Observer>> = std::sync::OnceLock::new();
+
+pub fn observe_commands(
+    observer: impl Fn(CommandRecord, &[u8], &[u8], bool) + Send + Sync + 'static,
+) {
+    let _ = OBSERVER.set(Box::new(observer));
+}
+
+thread_local! {
+    static OBSERVATION_PAUSED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Excludes synchronous repository maintenance performed by the application.
+pub fn without_command_observation<T>(run: impl FnOnce() -> T) -> T {
+    struct Restore(bool);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            OBSERVATION_PAUSED.set(self.0);
+        }
+    }
+    let _restore = Restore(OBSERVATION_PAUSED.replace(true));
+    run()
+}
+
+pub(crate) struct Invocation {
+    record: CommandRecord,
+    start: std::time::Instant,
+}
+
+impl Invocation {
+    pub(crate) fn new(command: &Command, directory: Option<&Path>) -> Option<Self> {
+        OBSERVER.get()?;
+        if OBSERVATION_PAUSED.get() {
+            return None;
+        }
+        Some(Self {
+            record: CommandRecord {
+                directory: directory.map(Path::to_path_buf),
+                program: command.get_program().to_owned(),
+                args: command.get_args().map(OsStr::to_owned).collect(),
+                started: std::time::SystemTime::now(),
+                elapsed: Default::default(),
+                code: None,
+                cancelled: false,
+            },
+            start: std::time::Instant::now(),
+        })
+    }
+
+    pub(crate) fn finish(
+        mut self,
+        code: Option<i32>,
+        cancelled: bool,
+        stdout: &[u8],
+        stderr: &[u8],
+        truncated: bool,
+    ) {
+        self.record.elapsed = self.start.elapsed();
+        self.record.code = code;
+        self.record.cancelled = cancelled;
+        if let Some(observer) = OBSERVER.get() {
+            observer(self.record, stdout, stderr, truncated);
+        }
+    }
+}
+
+pub fn observed_output(
+    command: &mut Command,
+    directory: Option<&Path>,
+) -> std::io::Result<std::process::Output> {
+    let invocation = Invocation::new(command, directory);
+    let result = command.output();
+    if let Some(invocation) = invocation {
+        match &result {
+            Ok(output) => invocation.finish(
+                output.status.code(),
+                false,
+                &output.stdout,
+                &output.stderr,
+                false,
+            ),
+            Err(error) => invocation.finish(None, false, &[], error.to_string().as_bytes(), false),
+        }
+    }
+    result
 }

@@ -133,17 +133,18 @@ impl Repo {
         args.push("-m");
         args.push(message.as_str());
         let program = self.executable.path().display().to_string();
-        let output = self
-            .executable
-            .command()
+        let mut command = self.executable.command();
+        command
             .arg("-C")
             .arg(&self.root)
             .args(&args)
-            .env("GIT_TERMINAL_PROMPT", "0")
-            .output()
-            .map_err(|error| GitError::Spawn {
-                program: program.clone(),
-                reason: error.to_string(),
+            .env("GIT_TERMINAL_PROMPT", "0");
+        let output =
+            crate::exec::observed_output(&mut command, Some(&self.root)).map_err(|error| {
+                GitError::Spawn {
+                    program: program.clone(),
+                    reason: error.to_string(),
+                }
             })?;
         let log = {
             let mut text = String::from_utf8_lossy(&output.stdout).to_string();
@@ -334,20 +335,21 @@ impl Repo {
 
     pub fn is_ancestor(&self, ancestor: &str, descendant: &str) -> Result<bool, GitError> {
         let program = self.executable.path().display().to_string();
-        let status = self
-            .executable
-            .command()
+        let mut command = self.executable.command();
+        command
             .arg("-C")
             .arg(&self.root)
             .args(["merge-base", "--is-ancestor", ancestor, descendant])
-            .env("GIT_TERMINAL_PROMPT", "0")
-            .status()
-            .map_err(|error| GitError::Spawn {
-                program,
-                reason: error.to_string(),
+            .env("GIT_TERMINAL_PROMPT", "0");
+        let output =
+            crate::exec::observed_output(&mut command, Some(&self.root)).map_err(|error| {
+                GitError::Spawn {
+                    program,
+                    reason: error.to_string(),
+                }
             })?;
         // 0 = 是祖先，1 = 不是，其它按失败处理。
-        return Ok(status.code() == Some(0));
+        return Ok(output.status.code() == Some(0));
     }
 
     /// 生成 todo 与提交说明，跑一次脚本化 `rebase -i`；失败一律回滚。

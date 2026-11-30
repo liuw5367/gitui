@@ -8,7 +8,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 
-use crate::exec::{GitExecutable, MAX_DETAIL, truncate};
+use crate::exec::{GitExecutable, Invocation, MAX_DETAIL};
 use crate::parse::summarise;
 use crate::query::Repo;
 
@@ -174,6 +174,9 @@ pub fn parse_push_porcelain(output: &str) -> Vec<PushRefUpdate> {
 
 pub struct SyncRun {
     child: Child,
+    invocation: Option<Invocation>,
+    stderr: Arc<Mutex<String>>,
+    stderr_truncated: Arc<AtomicBool>,
     program: String,
     process_group: Option<u32>,
     args: String,
@@ -192,32 +195,46 @@ impl SyncRun {
     ) -> Result<SyncRun, GitError> {
         let mut command = executable.command();
         command.arg("-C").arg(directory).args(args);
-        return Self::spawn_with_program(command, args, executable.path().display().to_string());
+        return Self::spawn_with_program(
+            command,
+            args,
+            executable.path().display().to_string(),
+            Some(directory),
+        );
     }
 
     #[cfg(test)]
     fn spawn(command: Command, args: &[String]) -> Result<SyncRun, GitError> {
-        return Self::spawn_with_program(command, args, "git".to_string());
+        return Self::spawn_with_program(command, args, "git".to_string(), None);
     }
 
     fn spawn_with_program(
         mut command: Command,
         args: &[String],
         program: String,
+        directory: Option<&Path>,
     ) -> Result<SyncRun, GitError> {
         let process_group = configure_sync_process_group(&mut command);
+        let mut invocation = Invocation::new(&command, directory);
         let mut child = command
             .env("GIT_TERMINAL_PROMPT", "0")
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .spawn()
-            .map_err(|error| GitError::Spawn {
-                program: program.clone(),
-                reason: error.to_string(),
+            .map_err(|error| {
+                if let Some(invocation) = invocation.take() {
+                    invocation.finish(None, false, &[], error.to_string().as_bytes(), false);
+                }
+                GitError::Spawn {
+                    program: program.clone(),
+                    reason: error.to_string(),
+                }
             })?;
         let output = Arc::new(Mutex::new(String::new()));
         let status_output = Arc::new(Mutex::new(String::new()));
         let status_truncated = Arc::new(AtomicBool::new(false));
+        let stderr = Arc::new(Mutex::new(String::new()));
+        let stderr_truncated = Arc::new(AtomicBool::new(false));
         let stop_readers = Arc::new(AtomicBool::new(false));
         let mut readers = Vec::new();
         if let Some(pipe) = child.stdout.take() {
@@ -233,14 +250,17 @@ impl SyncRun {
             readers.push(read_sync_output(
                 pipe,
                 output.clone(),
-                None,
-                None,
+                invocation.as_ref().map(|_| stderr.clone()),
+                invocation.as_ref().map(|_| stderr_truncated.clone()),
                 stop_readers.clone(),
             ));
         }
         return Ok(SyncRun {
             process_group: process_group.then(|| child.id()),
             child,
+            invocation,
+            stderr,
+            stderr_truncated,
             program,
             args: args.join(" "),
             output,
@@ -277,6 +297,7 @@ impl SyncRun {
         let status = match self.child.try_wait() {
             Ok(status) => status,
             Err(error) => {
+                self.record_result(None, false, Some(&error));
                 return Some(Err(GitError::Spawn {
                     program: self.program.clone(),
                     reason: error.to_string(),
@@ -286,6 +307,7 @@ impl SyncRun {
         self.terminate_remaining_processes();
         self.stop_readers.store(true, Ordering::Release);
         self.join_readers();
+        self.record_result(status.code(), false, None);
         let output = self.progress();
         if status.success() {
             return Some(Ok(summarise(&output)));
@@ -300,10 +322,37 @@ impl SyncRun {
 
     pub fn cancel(&mut self) -> String {
         self.terminate_remaining_processes();
-        let _ = self.child.wait();
+        let code = self.child.wait().ok().and_then(|status| status.code());
         self.stop_readers.store(true, Ordering::Release);
         self.join_readers();
+        self.record_result(code, true, None);
         return self.progress();
+    }
+
+    fn record_result(
+        &mut self,
+        code: Option<i32>,
+        cancelled: bool,
+        error: Option<&std::io::Error>,
+    ) {
+        if let Some(invocation) = self.invocation.take() {
+            let stderr = error.map(ToString::to_string).unwrap_or_else(|| {
+                self.stderr
+                    .lock()
+                    .map(|buffer| buffer.clone())
+                    .unwrap_or_default()
+            });
+            let stdout = self.status_output();
+            let stdout_truncated = self.status_output_truncated();
+            let stderr_truncated = self.stderr_truncated.load(Ordering::Acquire);
+            invocation.finish(
+                code,
+                cancelled,
+                complete_output(&stdout, stdout_truncated),
+                complete_output(&stderr, stderr_truncated),
+                stdout_truncated || stderr_truncated,
+            );
+        }
     }
 
     fn terminate_remaining_processes(&mut self) {
@@ -318,6 +367,17 @@ impl SyncRun {
             let _ = reader.join();
         }
     }
+}
+
+// The buffers retain the latest bytes. A partial first line could also
+// contain the tail of a credential whose prefix was already discarded.
+fn complete_output(output: &str, truncated: bool) -> &[u8] {
+    if truncated {
+        return output
+            .split_once('\n')
+            .map_or(&[], |(_, complete)| complete.as_bytes());
+    }
+    output.as_bytes()
 }
 
 fn configure_sync_process_group(command: &mut Command) -> bool {
@@ -1071,21 +1131,14 @@ pub fn clone_with_executable(
 /// `git clone` 的进度写在 stderr，所以这里用读线程把 stderr 收进共享缓冲，
 /// 调用方（界面）在主线程轮询 [`CloneRun::progress`]，不需要阻塞界面。
 pub struct CloneRun {
-    child: std::process::Child,
-    program: String,
-    stderr: std::sync::Arc<std::sync::Mutex<String>>,
-    reader: Option<std::thread::JoinHandle<()>>,
+    run: SyncRun,
     destination: std::path::PathBuf,
 }
 
 impl CloneRun {
     /// 最近一行输出（git 的进度行）；没有输出时为空串。
     pub fn progress(&self) -> String {
-        let text = self
-            .stderr
-            .lock()
-            .map(|buffer| buffer.clone())
-            .unwrap_or_default();
+        let text = self.run.progress();
         return text
             .lines()
             .last()
@@ -1095,35 +1148,7 @@ impl CloneRun {
 
     /// 轮询：还在跑返回 `None`，结束后返回克隆结果。
     pub fn try_finish(&mut self) -> Option<Result<(), GitError>> {
-        let status = match self.child.try_wait() {
-            Ok(status) => status,
-            Err(error) => {
-                return Some(Err(GitError::Spawn {
-                    program: self.program.clone(),
-                    reason: error.to_string(),
-                }));
-            }
-        };
-        let status = status?;
-        // 进程结束后读线程会读到 EOF，join 它把最后几行收完。
-        if let Some(reader) = self.reader.take() {
-            let _ = reader.join();
-        }
-        if status.success() {
-            return Some(Ok(()));
-        }
-        let detail = self
-            .stderr
-            .lock()
-            .map(|buffer| buffer.clone())
-            .unwrap_or_default();
-        let detail = truncate(detail.trim(), MAX_DETAIL);
-        return Some(Err(GitError::CommandFailed {
-            program: self.program.clone(),
-            args: "clone".to_string(),
-            code: status.code(),
-            detail,
-        }));
+        return self.run.try_finish().map(|result| result.map(|_| ()));
     }
 
     /// 取消：杀掉子进程、等它退出，并删掉这次创建的目标目录。
@@ -1131,11 +1156,7 @@ impl CloneRun {
     /// 只删除「本次克隆创建」的目录；用户给的目录如果原本就存在（空目录）也一并
     /// 清空，因为里面只可能是这次没写完的产物。
     pub fn cancel(&mut self) -> Result<(), GitError> {
-        let _ = self.child.kill();
-        let _ = self.child.wait();
-        if let Some(reader) = self.reader.take() {
-            let _ = reader.join();
-        }
+        self.run.cancel();
         let removed = std::fs::remove_dir_all(&self.destination);
         if let Err(error) = removed
             && error.kind() != std::io::ErrorKind::NotFound
@@ -1205,49 +1226,17 @@ pub fn start_clone_with_executable(
     }
     args.push(url);
     args.push(destination_text.as_str());
-    let program = executable.path().display().to_string();
+    let args: Vec<String> = args.into_iter().map(str::to_owned).collect();
     let mut command = executable.command();
-    command
-        .arg("-C")
-        .arg(".")
-        .args(&args)
-        .env("GIT_TERMINAL_PROMPT", "0")
-        .stderr(std::process::Stdio::piped())
-        .stdout(std::process::Stdio::null());
-    let mut child = command.spawn().map_err(|error| GitError::Spawn {
-        program: program.clone(),
-        reason: error.to_string(),
-    })?;
-    let stderr = std::sync::Arc::new(std::sync::Mutex::new(String::new()));
-    let reader = child.stderr.take().map(|pipe| {
-        let buffer = stderr.clone();
-        std::thread::spawn(move || {
-            use std::io::Read;
-            let mut reader = std::io::BufReader::new(pipe);
-            let mut chunk = [0u8; 512];
-            loop {
-                match reader.read(&mut chunk) {
-                    Ok(0) | Err(_) => break,
-                    Ok(read) => {
-                        // 进度里含 `\r`，按行与回车都切开，只保留可读文本。
-                        let text = String::from_utf8_lossy(&chunk[..read]).to_string();
-                        if let Ok(mut buffer) = buffer.lock() {
-                            buffer.push_str(text.replace('\r', "\n").as_str());
-                            if buffer.len() > MAX_DETAIL * 4 {
-                                let keep = buffer.len() - MAX_DETAIL * 2;
-                                *buffer = buffer[keep..].to_string();
-                            }
-                        }
-                    }
-                }
-            }
-        })
-    });
+    command.arg("-C").arg(".").args(&args);
+    let run = SyncRun::spawn_with_program(
+        command,
+        &args,
+        executable.path().display().to_string(),
+        Some(destination_path),
+    )?;
     return Ok(CloneRun {
-        child,
-        program,
-        stderr,
-        reader,
+        run,
         destination: destination_path.to_path_buf(),
     });
 }

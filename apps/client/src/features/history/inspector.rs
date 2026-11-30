@@ -262,6 +262,42 @@ fn inspector_shell(files: AnyElement, info: AnyElement) -> AnyElement {
 }
 
 fn info_panel(content: AnyElement) -> AnyElement {
+    use nsh_core::element::TextSelectionEvent;
+    use nsh_core::keyboard::{KeyCapture, KeyEvent};
+    use nsh_core::keymap::Keystroke;
+
+    let selection = signal(String::new());
+    let copy = Keystroke::parse("mod+c", os()).expect("valid copy shortcut");
+    let capture = KeyCapture::keys([copy]);
+    let selectable_content = view()
+        .test_id("commit-info-content")
+        .w_full()
+        .flex_col()
+        .selectable(true)
+        .focusable(true)
+        .app_class(Some(
+            "focus-visible:outline-2 focus-visible:outline-ring".into(),
+        ))
+        .on_text_selection_change(move |event: &TextSelectionEvent| {
+            selection.set(event.text.clone());
+        })
+        // 在 AppKit 的 Edit → Copy 分发前，只处理当前 Info 区域的非空选区。
+        .capture_keys(move || {
+            if selection.with(String::is_empty) {
+                KeyCapture::None
+            } else {
+                capture.clone()
+            }
+        })
+        .on_key_down(move |event: &KeyEvent| {
+            if event.default_prevented
+                && let Some(text) =
+                    selection.with_untracked(|text| (!text.is_empty()).then(|| text.clone()))
+            {
+                set_clipboard(text);
+            }
+        })
+        .child(content);
     return view()
         .w_full()
         .h(px(INFO_PANEL_H))
@@ -270,7 +306,13 @@ fn info_panel(content: AnyElement) -> AnyElement {
         .flex_col()
         .border_t_1()
         .border_color(move || design::line())
-        .child(scroll().w_full().flex_1().min_h_0().child(content))
+        .child(
+            scroll()
+                .w_full()
+                .flex_1()
+                .min_h_0()
+                .child(selectable_content),
+        )
         .into_element();
 }
 
@@ -778,12 +820,7 @@ fn info_fields(
             )
             .into_element();
     }
-    return view()
-        .w_full()
-        .flex_col()
-        .selectable(true)
-        .child(entries)
-        .into_element();
+    return view().w_full().flex_col().child(entries).into_element();
 }
 
 fn commit_info_entry(
@@ -805,7 +842,7 @@ fn commit_info_entry(
     } else {
         references.join(", ")
     };
-    let mut entry = view().w_full().flex_col().selectable(true);
+    let mut entry = view().w_full().flex_col();
     if show_separator {
         entry = entry.border_b_1().border_color(move || design::line());
     }
@@ -1289,7 +1326,7 @@ mod tests {
 
     #[component]
     fn CommitDescriptionFixture() -> impl IntoElement {
-        commit_info_entry(
+        info_panel(commit_info_entry(
             signal(SharedString::from("en")),
             domain::Commit {
                 sha: "abc".into(),
@@ -1306,7 +1343,7 @@ mod tests {
             &[],
             signal(None),
             false,
-        )
+        ))
     }
 
     #[test]
@@ -1339,6 +1376,39 @@ mod tests {
                 .iter()
                 .any(|text| text.contains("Second description line"))
         );
+    }
+
+    #[test]
+    fn commit_info_shortcut_copies_only_the_selected_text() {
+        use nsh_core::{EventKind, EventPayload, PayloadValue, platform::Os};
+
+        let mut config = nsh_engine::EngineConfig::new(nsh_core::element::Root::of::<
+            CommitDescriptionFixture,
+        >());
+        // NSH Headless 只在 Linux 桌面环境派发原始按键。
+        config.environment.os = Os::Linux;
+        config.environment.idiom = nsh_core::platform::Idiom::Desktop;
+        let mut app = nsh_testing::Headless::start(config).unwrap();
+        app.first_render().unwrap();
+        app.press_key("tab").unwrap();
+        let area = app.screen().id("id:commit-info-content").unwrap();
+        let select = |app: &mut nsh_testing::Headless, text: &str| {
+            app.engine().control().dispatch_event(
+                area,
+                EventKind::SelectionChange,
+                EventPayload::Map(vec![("text", PayloadValue::Str(text.into()))]),
+            );
+            app.idle(std::time::Duration::from_millis(20)).unwrap();
+        };
+
+        app.press_key("mod+c").unwrap();
+        assert_eq!(app.screen().clipboard(), None);
+        select(&mut app, "description line");
+        app.press_key("mod+c").unwrap();
+        assert_eq!(app.screen().clipboard(), Some("description line"));
+        select(&mut app, "");
+        app.press_key("mod+c").unwrap();
+        assert_eq!(app.screen().clipboard(), Some("description line"));
     }
 
     #[test]

@@ -21,6 +21,7 @@ const THEME_JSON: &str = include_str!("../../theme.json");
 
 /// 应用根组件的实体：构造状态与句柄，再把首屏交给 `app::workspace` 组装。
 pub(crate) fn app() -> impl IntoElement {
+    super::git_log::install();
     let tokens = theme_overrides(THEME_JSON).expect("theme.json 可以解析");
     set_tokens(tokens);
 
@@ -56,6 +57,7 @@ pub(crate) fn app() -> impl IntoElement {
         Some("changes") => Mode::Changes,
         Some("refs" | "reflog") => Mode::Refs,
         Some("agent") => Mode::Agent,
+        Some("git-log") => Mode::GitLog,
         Some("blame") => Mode::Blame,
         _ => Mode::Changes,
     });

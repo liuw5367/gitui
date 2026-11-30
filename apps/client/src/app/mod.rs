@@ -4,6 +4,7 @@
 //! `features/*/view.rs`。`Mode` 是主区模式的根类型，其余模块都经 `crate::Mode` 引用。
 
 pub(crate) mod bootstrap;
+pub(crate) mod git_log;
 pub(crate) mod handles;
 pub(crate) mod hotkeys;
 pub(crate) mod menu;
@@ -18,6 +19,7 @@ pub(crate) enum Mode {
     History,
     Changes,
     Refs,
+    GitLog,
     Agent,
     /// 单文件的 blame + 文件历史（板 19），从提交文件或工作区 diff 进入。
     Blame,

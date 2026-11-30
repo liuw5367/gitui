@@ -244,6 +244,8 @@ fn center_content(
             })
         }
     });
+    let log_repository =
+        computed(move || current.with(|tab| tab.as_ref().map(|tab| tab.path.clone())));
     let current_error = computed({
         let current = current;
         move || current.get().and_then(|tab| tab.error.clone())
@@ -334,6 +336,9 @@ fn center_content(
             if !reflog_visible {
                 refs.clear_reflog_cache();
             }
+            if current_mode == crate::Mode::GitLog {
+                return super::git_log::panel(language, log_repository.get()).into_element();
+            }
             if let Some(detail) = current_error.get() {
                 let session = session.clone();
                 let refresh = refresh.clone();
@@ -345,6 +350,7 @@ fn center_content(
                 return repository_loading().into_element();
             }
             return match current_mode {
+                crate::Mode::GitLog => unreachable!(),
                 crate::Mode::History => {
                     if !current_has_history_diff.get() {
                         let Some(tab) = history_tab.get() else {
@@ -1039,6 +1045,7 @@ fn right_content(
                 reflog_file_tree_expanded.set(None);
             }
             match current_mode {
+                crate::Mode::GitLog => view().into_element(),
                 crate::Mode::History => inspector::inspector(
                     &history.state,
                     &history,

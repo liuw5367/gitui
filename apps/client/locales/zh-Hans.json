@@ -1,4 +1,18 @@
 {
+  "gitLog": {
+    "title": "操作日志",
+    "search": "搜索命令和输出",
+    "noMatches": "这一天没有匹配的操作。",
+    "older": "前一天",
+    "newer": "后一天",
+    "empty": "这一天没有当前仓库的 Git 命令记录。",
+    "readFailed": "无法读取操作日志。",
+    "cancelled": "已取消",
+    "exit": "退出码 %{code}",
+    "noExit": "进程未返回退出码",
+    "truncated": "输出已截断",
+    "more": "加载更多"
+  },
   "app": {
     "name": "gitui",
     "tagline": "原生 Git 客户端。"

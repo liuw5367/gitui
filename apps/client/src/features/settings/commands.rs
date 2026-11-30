@@ -634,10 +634,7 @@ fn configured_git_applies_network_preferences_to_child_processes() {
 
 fn global_identity(executable: &git::GitExecutable) -> (String, String) {
     let read = |key: &str| {
-        return executable
-            .command()
-            .args(["config", "--get", key])
-            .output()
+        return git::observed_output(executable.command().args(["config", "--get", key]), None)
             .ok()
             .map(|output| String::from_utf8_lossy(&output.stdout).trim().to_string())
             .filter(|value| !value.is_empty())

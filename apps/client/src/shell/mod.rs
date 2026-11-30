@@ -698,6 +698,7 @@ pub(crate) fn toolbar(
         move || search.set_mode_agent()
     };
     let do_reflog = refs.clone();
+    let do_git_log = search.clone();
     let do_stash = search.clone();
     let set_history = {
         let search = search.clone();
@@ -761,6 +762,9 @@ pub(crate) fn toolbar(
         }))
         .child(tool_button(language, "clock", "shell.reflog", move || {
             do_reflog.open_reflog()
+        }))
+        .child(tool_button(language, "file", "gitLog.title", move || {
+            do_git_log.set_mode(crate::Mode::GitLog)
         }))
         .child(view().flex_1())
         .child(crate::ui::v_separator())

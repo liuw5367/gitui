@@ -74,6 +74,8 @@ History 单选提交时，右栏文件数左侧可切换到 File Tree，浏览�
 
 Refs 主区保留 Refs 总表与 Reflog 页签，并可来回切换；工具栏的 Reflog 入口直接打开 Reflog。选择 Reflog 记录后，右侧检查器只读显示提交摘要、SHA、作者与时间、父提交和文件变更统计；不可读取的提交显示本地化错误，不会改动 HEAD、工作区或索引。工具栏不显示 Branch，Stash 按钮位于 Reflog 左侧并打开 Stash Changes 表单，两者与 Fetch／Pull／Push 使用同样的颜色与控件；Reflog 页面不显示新建分支、标签、远程和贮藏操作，左侧引用树中的分支和贮藏管理仍保留。
 
+工具栏 Reflog 右侧的「操作日志」在中栏显示当前仓库的 Git 命令、退出码、耗时和 stdout／stderr。用左右箭头切换已有日志的日期，搜索框可搜索当天的命令和输出，记录之间以细线分隔。日志收集同步、提交、历史改写和其他用户 Git 操作，跳过后台查询和自动取消暂存。文件按命令开始时的本地日期追加写入 `~/Library/Caches/gitui/logs/<仓库名>-<路径哈希>/YYYYMMDD.jsonl`，设置了 `APP_HOME` 时使用其下的 `logs`。与仓库无关的命令写入 `_global`。此前保存在 `logs` 根目录的日志仍按仓库读取。单次命令最多保留 256 KiB 输出，截断会标记。写入前遮盖 URL 凭据、授权头及可识别的令牌，日志可能仍包含仓库正文或其他 Git 输出。
+
 Fetch、Pull、Push 完成后，面板状态会说明目标是否已是最新，或列出确认到的引用更新数与新增提交节点数；Push 部分拒绝会同时说明已成功和被拒绝的引用数。提交数无法确认时显示未确认，不伪装成 0；Git 原始输出仍在日志区保留。
 
 单文件 Diff 工具栏的 Blame 入口进入独立的 Blame / File History 页面：中栏显示逐行提交归属，也可切换到该 revision 的 Diff；右侧 Changes 返回来源视图，History 按文件版本列出提交。历史文件按所选 commit 读取，工作区文件按 HEAD 读取；文件历史跟踪重命名，删除提交显示其第一父版本内容。Blame 行聚焦右侧对应提交，文件历史行则切换 blame revision。

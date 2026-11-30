@@ -317,7 +317,7 @@ pub(crate) fn unstage_hunks_missing_from_worktree(
     let Some(patch) = hunks_patch(staged_file, &hunks_to_unstage) else {
         return Ok(false);
     };
-    repo.apply_cached(patch.as_str(), true)?;
+    git::without_command_observation(|| repo.apply_cached(patch.as_str(), true))?;
     return Ok(true);
 }
 
