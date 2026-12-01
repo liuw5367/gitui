@@ -11,8 +11,9 @@ use crate::features::commit::commands::CommitCommands;
 use crate::features::recovery::commands::RecoveryCommands;
 use crate::filters::{self, FilterError};
 use crate::shared::diff::DiffCommands;
+use crate::shared::file_preview;
+use git::SnapshotEntry;
 use git::{LogFilter, Repo};
-use git::{SnapshotContent, SnapshotEntry};
 use nsh_core::prelude::*;
 use std::sync::Arc;
 
@@ -60,7 +61,7 @@ impl HistoryCommands {
             result: None,
             request: request.clone(),
         }));
-        load_snapshot(
+        file_preview::load(
             move || {
                 git::Repo::open_with_executable(&path, &executable)?
                     .snapshot_entries(&revision.1)
@@ -85,7 +86,7 @@ impl HistoryCommands {
         let request = Arc::new(());
         let result = entry
             .submodule
-            .then(|| Ok(SnapshotContent::Text(entry.oid.clone())));
+            .then(|| Ok(file_preview::Content::Text(entry.oid.clone())));
         preview.set(Some(Preview {
             revision,
             entry: entry.clone(),
@@ -95,9 +96,16 @@ impl HistoryCommands {
         if entry.submodule {
             return;
         }
-        load_snapshot(
+        file_preview::load(
             move || {
-                git::Repo::open_with_executable(&path, &executable)?.snapshot_content(&entry.oid)
+                let repo = git::Repo::open_with_executable(&path, &executable)?;
+                file_preview::read(
+                    &repo,
+                    &domain::diff::PreviewSide {
+                        path: entry.path,
+                        oid: Some(entry.oid),
+                    },
+                )
             },
             move |result| {
                 if let Some(Some(mut pending)) = preview.try_get()
@@ -1288,27 +1296,4 @@ mod tests {
         };
         assert!(quick_filter_unchanged(&filter, &draft));
     }
-}
-
-fn load_snapshot<T: Send + 'static>(
-    work: impl FnOnce() -> T + Send + 'static,
-    complete: impl FnOnce(T) + 'static,
-) {
-    let (sender, receiver) = std::sync::mpsc::channel();
-    std::thread::spawn(move || {
-        let _ = sender.send(work());
-    });
-    Owner::detached().run(|| {
-        spawn(async move {
-            loop {
-                match receiver.try_recv() {
-                    Ok(result) => return complete(result),
-                    Err(std::sync::mpsc::TryRecvError::Disconnected) => return,
-                    Err(std::sync::mpsc::TryRecvError::Empty) => {
-                        timer(std::time::Duration::from_millis(16)).await
-                    }
-                }
-            }
-        });
-    });
 }

@@ -115,6 +115,47 @@ pub struct LogFilter {
     pub path: Option<String>,
 }
 
+fn validate_snapshot_oid(oid: &str) -> Result<(), GitError> {
+    if !matches!(oid.len(), 40 | 64) || !oid.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+        return Err(GitError::Parse {
+            context: "cat-file".into(),
+            detail: "invalid snapshot object id".into(),
+        });
+    }
+    Ok(())
+}
+
+/// 解码 Git 文本预览认可的编码，包含带 BOM 的 UTF-16。
+pub fn decode_snapshot_text(bytes: &[u8]) -> Option<String> {
+    if let [first, second, body @ ..] = bytes
+        && matches!((*first, *second), (0xff, 0xfe) | (0xfe, 0xff))
+    {
+        let (pairs, remainder) = body.as_chunks::<2>();
+        if !remainder.is_empty() {
+            return None;
+        }
+        let units = pairs
+            .iter()
+            .copied()
+            .map(|pair| {
+                if *first == 0xff {
+                    u16::from_le_bytes(pair)
+                } else {
+                    u16::from_be_bytes(pair)
+                }
+            })
+            .collect::<Vec<_>>();
+        return String::from_utf16(&units)
+            .ok()
+            .filter(|text| !text.contains('\0'));
+    }
+    if bytes.contains(&0) {
+        return None;
+    }
+    let bytes = bytes.strip_prefix(&[0xef, 0xbb, 0xbf]).unwrap_or(bytes);
+    std::str::from_utf8(bytes).ok().map(str::to_owned)
+}
+
 impl Repo {
     /// 全部引用与 stash 可达的提交，按拓扑顺序返回完整历史。
     pub fn log_all(&self) -> Result<Vec<Commit>, GitError> {
@@ -366,14 +407,42 @@ impl Repo {
             .collect()
     }
 
-    /// 以对象 ID 读取历史文件，预览上限为 1 MiB。
-    pub fn snapshot_content(&self, oid: &str) -> Result<SnapshotContent, GitError> {
-        if !matches!(oid.len(), 40 | 64) || !oid.bytes().all(|byte| byte.is_ascii_hexdigit()) {
-            return Err(GitError::Parse {
-                context: "cat-file".into(),
-                detail: "invalid snapshot object id".into(),
+    /// 把指定 blob 的原始字节流式写入预览文件。调用方负责关闭和清理文件。
+    pub fn stream_snapshot_blob(&self, oid: &str, output: std::fs::File) -> Result<(), GitError> {
+        use std::process::Stdio;
+
+        validate_snapshot_oid(oid)?;
+        let args = ["cat-file", "blob", oid];
+        let program = self.executable.path().display().to_string();
+        let status = self
+            .executable
+            .command()
+            .arg("-C")
+            .arg(self.root())
+            .args(args)
+            .env("GIT_TERMINAL_PROMPT", "0")
+            .stdin(Stdio::null())
+            .stdout(output)
+            .stderr(Stdio::null())
+            .status()
+            .map_err(|error| GitError::Spawn {
+                program: program.clone(),
+                reason: error.to_string(),
+            })?;
+        if !status.success() {
+            return Err(GitError::CommandFailed {
+                program,
+                args: args.join(" "),
+                code: status.code(),
+                detail: String::new(),
             });
         }
+        Ok(())
+    }
+
+    /// 以对象 ID 读取历史文件，预览上限为 1 MiB。
+    pub fn snapshot_content(&self, oid: &str) -> Result<SnapshotContent, GitError> {
+        validate_snapshot_oid(oid)?;
         let size = self.run_git(&["cat-file", "-s", oid])?;
         let size = String::from_utf8_lossy(&size)
             .trim()
@@ -386,13 +455,7 @@ impl Repo {
             return Ok(SnapshotContent::TooLarge);
         }
         let bytes = self.run_git_full(&["cat-file", "blob", oid])?;
-        if bytes.contains(&0) {
-            return Ok(SnapshotContent::Binary);
-        }
-        Ok(match String::from_utf8(bytes) {
-            Ok(content) => SnapshotContent::Text(content),
-            Err(_) => SnapshotContent::Binary,
-        })
+        Ok(decode_snapshot_text(&bytes).map_or(SnapshotContent::Binary, SnapshotContent::Text))
     }
 
     /// A file's line attribution at `revision`; `--follow` tracks renames backward.
@@ -767,6 +830,20 @@ mod tests {
     use super::*;
     use crate::query::testkit::*;
     use std::process::Command as StdCommand;
+
+    #[test]
+    fn preview_decodes_utf16_with_either_bom() {
+        assert_eq!(
+            decode_snapshot_text(&[0xff, 0xfe, 0x41, 0]),
+            Some("A".into())
+        );
+        assert_eq!(
+            decode_snapshot_text(&[0xfe, 0xff, 0, 0x41]),
+            Some("A".into())
+        );
+        assert_eq!(decode_snapshot_text(&[0xff, 0xfe, 0x41]), None);
+        assert_eq!(decode_snapshot_text(&[0, 0x41]), None);
+    }
 
     #[test]
     fn snapshot_reads_all_paths_and_original_blobs() {

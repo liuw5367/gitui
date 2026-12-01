@@ -104,5 +104,5 @@ python3 tools/design/tokens.py
 - 交互式 Rebase 支持对当前分支线性历史中的连续选区重新排序，并选择 Pick、Fixup 或 Drop。单提交 Reword 和连续区间 Squash 仍有独立入口。
 - Agent 根据仓库状态生成本地计划；批准后可运行已有的暂存、提交与同步动作，权限拒绝和受保护分支规则会拦截操作并记录审计。协议、端点、模型、温度与隐私偏好会保存，App key 只保存在会话内存；模型 provider、网络请求与模型生成计划尚未实现。
 - 同步用本机 bare 远程测试；第三方远程、HTTP(S) 凭据实际交互及 SSH 加密私钥的手动端到端操作尚未验收。应用不提供 GitHub / GitLab 账号服务。
-- DiffView 的语言高亮由文件扩展名识别；未知扩展名按纯文本展示。
+- DiffView 的语言高亮由文件扩展名识别；未知扩展名按纯文本展示。 图片、视频和文档的中栏预览取决于 macOS 的系统解码及 Quick Look 支持。具体入口与尺寸行为见[客户端说明](apps/client/README.md)。
 - 其他平台尚未适配，构建与验证只在 macOS 上完成。

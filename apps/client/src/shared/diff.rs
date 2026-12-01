@@ -474,6 +474,30 @@ pub(crate) fn diff_panel(
         },
         move || copy_patch(),
     ));
+    let repository = cmd.session.tabs.with_untracked(|tabs| {
+        tabs.get(cmd.session.active.get_untracked())
+            .map(|tab| (tab.path.clone(), tab.git_executable.clone()))
+    });
+    let previews = std::sync::Arc::new(raw_patch.preview_files.clone());
+    let preview_mode = signal(raw_patch.files.len() == 1 && !previews.is_empty());
+    if repository.is_some() && !previews.is_empty() {
+        toolbar = toolbar.child(crate::ui::button::button(
+            move || {
+                i18n::t(
+                    language.get().as_str(),
+                    if preview_mode.get() {
+                        "diff.showPatch"
+                    } else {
+                        "diff.showPreview"
+                    },
+                )
+            },
+            crate::ui::button::ButtonVariant::Ghost,
+            crate::ui::button::ButtonSize::Small,
+            false,
+            move || preview_mode.update(|show| *show = !*show),
+        ));
+    }
     let raw_empty = raw_patch.raw.trim().is_empty();
     let view_empty = patch.raw.trim().is_empty();
     return view()
@@ -488,6 +512,15 @@ pub(crate) fn diff_panel(
                 .flex_1()
                 .min_h_0()
                 .child(dynamic(move || -> AnyElement {
+                    if preview_mode.get()
+                        && let Some(repository) = repository.clone()
+                    {
+                        return super::file_preview::diff_view(
+                            previews.clone(),
+                            repository,
+                            language,
+                        );
+                    }
                     if raw_empty {
                         if let Some(key) = empty_feedback {
                             return feedback_state(language, key).into_element();

@@ -56,3 +56,8 @@ fn native(registry: &mut Registry) {
     registry.assets(assets!());
     app::hotkeys::register(registry);
 }
+
+#[nsh_core::element::native_components(macos)]
+fn native_previews(components: &nsh_platform_macos::Components) {
+    ui::file_preview::register(components);
+}

@@ -19,6 +19,7 @@ pub(crate) mod dialog;
 pub(crate) mod diff_surface;
 pub(crate) mod feedback;
 pub(crate) mod field;
+pub(crate) mod file_preview;
 pub(crate) mod gallery;
 pub(crate) mod icon;
 pub(crate) mod key_value;

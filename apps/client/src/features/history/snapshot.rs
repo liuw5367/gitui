@@ -1,6 +1,7 @@
 use super::{commands::HistoryCommands, state::HistoryState};
+use crate::shared::file_preview::Content;
 use crate::{i18n, ui};
-use git::{SnapshotContent, SnapshotEntry};
+use git::SnapshotEntry;
 use nsh_core::prelude::*;
 use std::sync::Arc;
 
@@ -19,7 +20,7 @@ pub(crate) struct TreeLoad {
 pub(crate) struct Preview {
     pub(crate) revision: Revision,
     pub(super) entry: SnapshotEntry,
-    pub(super) result: Load<SnapshotContent>,
+    pub(super) result: Load<Content>,
     pub(super) request: Arc<()>,
 }
 
@@ -186,11 +187,7 @@ pub(crate) fn preview_panel(
         .text_size(px(ui::SECONDARY))
         .text_color(crate::design::text);
     let content = match preview.result {
-        Some(Ok(SnapshotContent::Text(content))) => {
-            ui::text_input::code_view(path, content, "").into_element()
-        }
-        Some(Ok(SnapshotContent::Binary)) => status(language, "files.snapshotBinary"),
-        Some(Ok(SnapshotContent::TooLarge)) => status(language, "files.snapshotTooLarge"),
+        Some(Ok(content)) => ui::file_preview::content(path, content, language),
         Some(Err(_)) => {
             let commands = commands.clone();
             retry_status(language, "files.snapshotPreviewFailed", move || {

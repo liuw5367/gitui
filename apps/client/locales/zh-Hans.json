@@ -321,7 +321,8 @@
     "snapshotFailed": "无法加载文件树。",
     "snapshotEmpty": "此提交没有文件。",
     "snapshotBack": "返回提交历史",
-    "snapshotBinary": "二进制文件",
+    "snapshotBinary": "此文件无法预览。",
+    "previewLoading": "正在加载文件预览…",
     "snapshotTooLarge": "此文件超过 1 MiB 预览上限。",
     "snapshotPreviewFailed": "无法读取文件。",
     "changedCount": "%{count} 个文件",
@@ -1346,6 +1347,10 @@
     "openParent": "打开上级目录"
   },
   "diff": {
+    "showPreview": "预览文件",
+    "showPatch": "显示差异",
+    "previewBefore": "查看变更前",
+    "previewAfter": "查看变更后",
     "openExternal": "打开外部差异工具",
     "externalFailed": "无法打开外部差异工具",
     "folded": "%{count} 行未改动",

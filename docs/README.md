@@ -10,7 +10,7 @@ History、Changes、Stash、Blame 与 Reflog 的差异面板共享 NSH DiffView 
 
 History 页面优化要求：标题后显示提交数，分支、作者与高级筛选入口成组；分支和作者浮层输入即搜索、Apply 才应用选择，高级筛选移除重复条件。检查器统一文件视图切换，目录遵循设置，文件名与状态按变更类型着色，完整路径支持悬停查看。远端内部的分支目录组默认折叠。提交选择立即反馈，选择和详情读取不重建提交列表；目录展开保留文件树滚动状态。文件与目录的路径动作使用行右键菜单，统一 Reveal in Finder，文件还提供 History；移除顶部复制和编辑器按钮，增加展开／折叠全部按钮。提交 message 下方展示 description，统计与状态字母之间增加间距。快速搜索移到 Branch 左侧，宽度收窄到 128pt 并保留完整 placeholder，与 Author 等筛选按钮同高；Branch／Author 使用可滚动且有行间距的选项列表和右下角 Reset／Apply，关闭不应用，Reset 清空对应筛选后立即关闭生效，Apply 后台加载变化的条件，高级筛选日期标题按 `filter.whenLabel` 本地化且 Apply 位于最右。Inspector 移除底部 Cherry-pick／Revert 按钮栏；Compare 窗口的 Base／Target 选中项使用主题色，Swap／Clear 使用描边按钮。交互契约见[历史筛选](pages/history-filters.md)。
 
-History 单选提交的检查器支持切换到完整提交快照文件树，并在中栏只读查看当时的文件内容。拖选底部提交 Info 的文字后，可按 ⌘C 复制选中内容。操作和预览范围见[客户端 README](../apps/client/README.md)。
+History 单选提交的检查器支持切换到完整提交快照文件树，并在中栏只读查看当时的文件内容。 Diff 和快照文件树共用 macOS 原生文件预览，媒体预览按中栏可用尺寸保持比例。拖选底部提交 Info 的文字后，可按 ⌘C 复制选中内容。操作和预览范围见[客户端 README](../apps/client/README.md)。
 
 应用自绘弹窗统一采用 Compare reference 的标题栏和底栏，表单与 Compare 的操作按钮统一为 New Branch 的常规尺寸；分支、标签、远程、贮藏、工作树和身份表单均提供本地化 placeholder，未显示字段不占间距，输入不重建整张表单。Edit Commit Message、Squash、Hook 日志、凭据和设置确认沿用同一面板，同步窗口对齐标题栏／底栏；命令面板与轻量浮层保留专用结构。文件 History 列表左右增加内距。交互与样式入口见[菜单和对话框](pages/menus.md)、[组件层](design/UI-KIT.md)与[文件历史](pages/blame-history.md)。
 

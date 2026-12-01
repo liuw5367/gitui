@@ -12,6 +12,81 @@ use crate::query::Repo;
 #[cfg(test)]
 use crate::exec::run_git;
 
+fn preview_records(records: &[u8], requested: Option<&str>) -> Vec<domain::diff::PreviewFile> {
+    use domain::diff::{PreviewFile, PreviewSide, is_native_preview_container};
+    use std::path::Path;
+
+    let mut fields = records.split(|byte| *byte == 0).peekable();
+    let mut files = Vec::new();
+    while let Some(header) = fields.next_if(|field| field.starts_with(b":")) {
+        let Ok(header) = std::str::from_utf8(header) else {
+            break;
+        };
+        let parts = header.split_ascii_whitespace().collect::<Vec<_>>();
+        let [old_mode, new_mode, old_oid, new_oid, status] = parts.as_slice() else {
+            break;
+        };
+        let Some(old_path) = fields.next() else { break };
+        let new_path = if status.starts_with(['R', 'C']) {
+            let Some(path) = fields.next() else { break };
+            path
+        } else {
+            old_path
+        };
+        let side = |mode: &str, oid: &str, path: &[u8]| {
+            if !mode.starts_with("100") {
+                return None;
+            }
+            Some(PreviewSide {
+                path: std::str::from_utf8(path).ok()?.to_owned(),
+                oid: oid.bytes().any(|byte| byte != b'0').then(|| oid.to_owned()),
+            })
+        };
+        let before = side(old_mode.trim_start_matches(':'), old_oid, old_path);
+        let after = side(new_mode, new_oid, new_path);
+        if before.is_some() || after.is_some() {
+            files.push(PreviewFile {
+                before,
+                after,
+                worktree_stamp: None,
+            });
+        }
+    }
+
+    // --numstat -z follows --raw -z and reports binary paths without quoting.
+    let mut without_text = std::collections::HashSet::new();
+    while let Some(record) = fields.next().filter(|field| !field.is_empty()) {
+        let mut columns = record.splitn(3, |byte| *byte == b'\t');
+        let (Some(added), Some(deleted), Some(path)) =
+            (columns.next(), columns.next(), columns.next())
+        else {
+            break;
+        };
+        let path = if path.is_empty() {
+            fields.next(); // preimage path for a rename or copy
+            fields.next().unwrap_or_default()
+        } else {
+            path
+        };
+        if (added == b"-" && deleted == b"-") || (added == b"0" && deleted == b"0") {
+            without_text.insert(path);
+        }
+    }
+    files.retain(|file| {
+        let is_requested = requested.is_none_or(|path| {
+            file.path() == path || file.before.as_ref().is_some_and(|side| side.path == path)
+        });
+        is_requested
+            && (without_text.contains(file.path().as_bytes())
+                || is_native_preview_container(Path::new(file.path()))
+                || file
+                    .before
+                    .as_ref()
+                    .is_some_and(|side| is_native_preview_container(Path::new(&side.path))))
+    });
+    files
+}
+
 impl Repo {
     /// 打开工作区文件的外部 Diff，使用与 Changes 相同的比较基准。
     pub fn open_worktree_difftool(
@@ -343,6 +418,8 @@ impl Repo {
         let text = String::from_utf8_lossy(&output).to_string();
         let mut patch = Patch::parse(text.as_str());
 
+        self.attach_preview_files(args, &mut patch);
+
         let mut full_args = args.to_vec();
         let option_index = if args.first() == Some(&"stash") { 2 } else { 1 };
         full_args.insert(option_index, "--unified=999999999");
@@ -354,6 +431,68 @@ impl Repo {
             patch.full_context = Some(String::from_utf8_lossy(&output).to_string());
         }
         return Ok(patch);
+    }
+
+    fn attach_preview_files(&self, args: &[&str], patch: &mut Patch) {
+        use domain::diff::{PreviewFile, PreviewSide};
+
+        // 有文本行的文件继续进入文本 Diff。部分文本容器也提供系统预览。
+        let has_candidate = patch.files.iter().any(|file| {
+            file.additions + file.deletions == 0
+                || domain::diff::is_native_preview_container(std::path::Path::new(
+                    file.path.trim_end_matches('"'),
+                ))
+        });
+        if !has_candidate {
+            return;
+        }
+        if args.contains(&"--no-index") {
+            if let Some(path) = args.last() {
+                patch.preview_files.push(PreviewFile {
+                    before: None,
+                    after: Some(PreviewSide {
+                        path: (*path).into(),
+                        oid: None,
+                    }),
+                    worktree_stamp: self.preview_worktree_stamp(path),
+                });
+            }
+            return;
+        }
+        // NUL 分隔的原始记录提供完整对象 ID 和改名前后的实际路径。
+        let option_index = if args.first() == Some(&"stash") { 2 } else { 1 };
+        let mut raw = args[..option_index].to_vec();
+        raw.extend(["--raw", "--numstat", "--no-abbrev", "-z"]);
+        raw.extend(
+            args[option_index..]
+                .iter()
+                .copied()
+                .take_while(|arg| *arg != "--")
+                .filter(|arg| *arg != "--patch"),
+        );
+        let separator = args.iter().position(|arg| *arg == "--");
+        let requested = separator.and_then(|index| args.get(index + 1)).copied();
+        // 限制 show 的 pathspec 会让提交中的改名退化为单边新增或删除。
+        if args.first() != Some(&"show")
+            && let Some(separator) = separator
+        {
+            raw.extend_from_slice(&args[separator..]);
+        }
+        if let Ok(records) = self.run_git_full(&raw) {
+            patch.preview_files = preview_records(&records, requested);
+            for file in &mut patch.preview_files {
+                file.worktree_stamp = file
+                    .after
+                    .as_ref()
+                    .filter(|side| side.oid.is_none())
+                    .and_then(|side| self.preview_worktree_stamp(&side.path));
+            }
+        }
+    }
+
+    fn preview_worktree_stamp(&self, path: &str) -> Option<(std::time::SystemTime, u64)> {
+        let metadata = std::fs::symlink_metadata(self.root().join(path)).ok()?;
+        Some((metadata.modified().ok()?, metadata.len()))
     }
 
     /// 一个提交改动的文件与行数统计。
@@ -501,6 +640,69 @@ fn parse_numstat_z(output: &[u8]) -> Vec<DiffStat> {
 mod tests {
     use super::*;
     use crate::query::testkit::*;
+
+    #[test]
+    fn preview_versions_follow_binary_renames_and_worktree_changes() {
+        let (_guard, path) = fixture("native-preview", &[("readme", "base\n")], "base");
+        let repo = Repo::open(&path).unwrap();
+        let old = "旧文件 photo.png";
+        let new = "新\t文件 photo.png";
+        let bytes = vec![0; 1024 * 1024 + 16];
+        std::fs::write(repo.root().join(old), &bytes).unwrap();
+        let added = repo
+            .untracked_file_diff_with_whitespace(old, false)
+            .unwrap();
+        let preview = &added.preview_files[0];
+        assert!(preview.before.is_none());
+        assert_eq!(preview.after.as_ref().unwrap().oid, None);
+        run_git(repo.root(), &["add", "--", old]).unwrap();
+        run_git(repo.root(), &["commit", "-qm", "add binary"]).unwrap();
+        let original = repo.head_oid().unwrap();
+
+        run_git(repo.root(), &["mv", old, new]).unwrap();
+        std::fs::write(repo.root().join("readme"), "updated\n").unwrap();
+        run_git(repo.root(), &["commit", "-qam", "rename and edit text"]).unwrap();
+        let renamed = repo.head_oid().unwrap();
+        for patch in [
+            repo.patch_for_path(&renamed, new).unwrap(),
+            repo.diff_between(&original, &renamed).unwrap(),
+        ] {
+            let [preview] = patch.preview_files.as_slice() else {
+                panic!("{patch:?}")
+            };
+            let before = preview.before.as_ref().unwrap();
+            let after = preview.after.as_ref().unwrap();
+            assert_eq!(before.path, old);
+            assert_eq!(after.path, new);
+            assert_eq!(before.oid, after.oid);
+            let output = repo.root().join("streamed");
+            repo.stream_snapshot_blob(
+                after.oid.as_deref().unwrap(),
+                std::fs::File::create(&output).unwrap(),
+            )
+            .unwrap();
+            assert_eq!(std::fs::read(output).unwrap(), bytes);
+        }
+
+        std::fs::write(repo.root().join(new), b"\x00modified").unwrap();
+        let patch = repo
+            .file_diff_from_head_with_whitespace(new, false)
+            .unwrap();
+        let [preview] = patch.preview_files.as_slice() else {
+            panic!("{patch:?}")
+        };
+        assert!(preview.before.as_ref().unwrap().oid.is_some());
+        assert_eq!(preview.after.as_ref().unwrap().oid, None);
+        std::fs::remove_file(repo.root().join(new)).unwrap();
+        let patch = repo
+            .file_diff_from_head_with_whitespace(new, false)
+            .unwrap();
+        let [preview] = patch.preview_files.as_slice() else {
+            panic!("{patch:?}")
+        };
+        assert!(preview.before.is_some());
+        assert!(preview.after.is_none());
+    }
 
     #[test]
     fn external_commit_diff_opened_with_the_first_parent_and_selected_path() {

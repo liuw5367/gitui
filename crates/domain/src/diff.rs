@@ -40,6 +40,41 @@ pub struct DiffFile {
     pub start: usize,
 }
 
+/// 文本容器也可以由系统按文档或图像预览。
+pub fn is_native_preview_container(path: &std::path::Path) -> bool {
+    path.extension()
+        .and_then(|extension| extension.to_str())
+        .is_some_and(|extension| {
+            ["svg", "pdf", "rtf", "ics", "vcf"]
+                .iter()
+                .any(|kind| extension.eq_ignore_ascii_case(kind))
+        })
+}
+
+/// 单个预览版本，空对象 ID 表示工作区文件。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PreviewSide {
+    pub path: String,
+    pub oid: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PreviewFile {
+    pub before: Option<PreviewSide>,
+    pub after: Option<PreviewSide>,
+    /// 标识零对象 ID 的工作区版本，文件变化时使当前预览失效。
+    pub worktree_stamp: Option<(std::time::SystemTime, u64)>,
+}
+
+impl PreviewFile {
+    pub fn path(&self) -> &str {
+        self.after
+            .as_ref()
+            .or(self.before.as_ref())
+            .map_or("", |side| &side.path)
+    }
+}
+
 /// 解析后的补丁。
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Patch {
@@ -51,6 +86,7 @@ pub struct Patch {
     /// 同一差异的完整上下文版本，用于在 DiffView 中切换到整个文件。
     /// `raw` 仍是暂存、统计和普通复制所用的 Git 默认上下文补丁。
     pub full_context: Option<String>,
+    pub preview_files: Vec<PreviewFile>,
 }
 
 impl Patch {

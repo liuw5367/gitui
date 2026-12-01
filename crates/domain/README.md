@@ -7,7 +7,7 @@
 | 文件 | 内容 |
 |---|---|
 | `src/lib.rs` | `GitError`、`NetworkFault`、`Commit`、`StatusEntry`、`DiffStat`、`RepoSummary`；状态分类 |
-| `src/diff.rs` | 解析 unified diff：`Patch::parse`、行分类与行号、文件统计、原始文本 `Patch::raw` 与可选全文上下文 `Patch::full_context`、并排配对 `split_rows` |
+| `src/diff.rs` | 解析 unified diff：`Patch::parse`、行分类与行号、文件统计、原始文本 `Patch::raw` 与可选全文上下文 `Patch::full_context`、文件预览版本 `Patch::preview_files`、并排配对 `split_rows` |
 | `src/stage.rs` | 把补丁切成文件与 hunk：`Sections::parse`、`hunk_patch`、`line_patch` |
 | `src/conflict.rs` | Git index 三侧内容模型、冲突标记解析、单侧合并、冲突计数 |
 

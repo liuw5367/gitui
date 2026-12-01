@@ -321,7 +321,8 @@
     "snapshotFailed": "Unable to load the file tree.",
     "snapshotEmpty": "This commit contains no files.",
     "snapshotBack": "Back to History",
-    "snapshotBinary": "Binary file",
+    "snapshotBinary": "No preview is available for this file.",
+    "previewLoading": "Loading file preview…",
     "snapshotTooLarge": "This file exceeds the 1 MiB preview limit.",
     "snapshotPreviewFailed": "Unable to load the file.",
     "changedCount": "%{count} files",
@@ -1346,6 +1347,10 @@
     "openParent": "Open parent"
   },
   "diff": {
+    "showPreview": "Preview file",
+    "showPatch": "Show diff",
+    "previewBefore": "Show before",
+    "previewAfter": "Show after",
     "openExternal": "Open External Diff",
     "externalFailed": "Could not open the external diff tool",
     "folded": "%{count} unchanged lines",
