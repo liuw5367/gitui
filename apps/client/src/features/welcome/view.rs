@@ -822,19 +822,7 @@ fn hero(language: Signal<SharedString>) -> impl IntoElement {
         .flex_row()
         .items_center()
         .gap(px(ui::GAP_XL))
-        .child(
-            view()
-                .w(px(APP_MARK))
-                .h(px(APP_MARK))
-                .flex_shrink_0()
-                .items_center()
-                .justify_center()
-                .rounded(px(10.0))
-                .bg(move || design::accent2())
-                .child(ui::icon::brand_mark("branch", 20.0, || {
-                    design::token("primary-foreground")
-                })),
-        )
+        .child(ui::icon::brand_mark(APP_MARK))
         .child(
             view()
                 .min_w_0()

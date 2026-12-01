@@ -1,6 +1,6 @@
 # docs
 
-macOS 客户端使用白底 Git 提交图标，素材和 NSH 配置见[客户端运行说明](../apps/client/README.md#运行)。
+macOS 应用包、欢迎页和设置页共用客户端图标，素材和 NSH 配置见[客户端运行说明](../apps/client/README.md#运行)。
 
 本地运行与 macOS 预览打包步骤见根 README 的[「运行」](../README.md#运行)。当前能力与未接入项分别记录在根 README 的[「当前能力」](../README.md#当前能力)与[「已知限制」](../README.md#已知限制)中。页面目录包含 32 个画板条目与 30 份说明，Welcome 的 01b / 01c 合并在一份文档中；页面说明描述设计目标，不代表实现验收结果。页面完成标准见[页面验收规范](development/verification.md)。
 

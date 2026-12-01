@@ -29,7 +29,7 @@ RUST_LOG=gitui::history=debug,gitui::diff=debug,nsh_base=debug nsh run
 - 主窗口默认进入 Changes，中栏显示变更列表、右栏显示 Commit，左侧引用栏也默认打开。左右栏与弹性中栏都可拖拽调整宽度；工具栏按钮可分别隐藏或恢复左右栏，宽度保留到当前窗口关闭。仓库标签的右键菜单可复制仓库路径、在 Finder 中显示目录，以及关闭当前、左侧、右侧或全部标签。Settings 是独立普通窗口，支持系统最小化、缩放和关闭；Welcome、主窗口和 macOS 应用菜单（⌘,）均可打开 Settings，重复调用会聚焦已有设置窗口。File 菜单可重开最近仓库、清除打开历史、关闭焦点窗口或以 ⌥⌘W 关闭全部窗口；关闭主窗口会保存会话并留在 Dock，重开时依照当前恢复会话设置选择工作区或 Welcome 模态层。View 菜单可切换引用侧栏、检查器并进入全屏；Window 菜单可切换标签、聚焦 Settings、主工作区和关联工作树窗口，也可将所有原生窗口移至前台；Welcome 模态层不作为独立窗口列出。Help 菜单直接打开快捷键设置或 Welcome。⌘W 在 Settings 与关联工作树窗口关闭当前窗口，在主窗口关闭活动仓库标签页。
 - Worktrees 侧栏的 `Open in New Window` 为关联工作树打开独立单仓库窗口，不显示仓库标签栏或加号；重复打开同一路径会聚焦已有工作树窗口，关闭辅助窗口不会改动主窗口会话。
 - 打包用 `scripts/release-macos.sh`：脚本调用 `nsh package --target macos`，设置 `APP_SIGN_IDENTITY` 与 `APP_NOTARY_PROFILE` 后继续签名、公证与 stapling。
-- macOS 应用图标由 `nsh.json` 的 `icon` 指向 [icon.png](icon.png)。源图为 1024 × 1024 的 PNG，白色圆角底板外保留透明边距。NSH 打包时将其转换为 `Contents/Resources/AppIcon.icns`。
+- macOS 应用图标由 `nsh.json` 的 `icon` 指向 [icon.png](assets/icon.png)，欢迎页和设置页也使用同一素材。源图为 1024 × 1024 的 PNG，圆角底板外保留透明边距。NSH 打包时将其转换为 `Contents/Resources/AppIcon.icns`。
 
 ## 结构
 

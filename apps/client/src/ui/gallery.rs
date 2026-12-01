@@ -98,6 +98,16 @@ fn body(
                     )),
             )
             .child(section(
+                "App icon",
+                view()
+                    .flex_row()
+                    .items_center()
+                    .gap(px(ui::GAP_LG))
+                    .child(ui::icon::brand_mark(28.0))
+                    .child(ui::icon::brand_mark(36.0))
+                    .child(ui::icon::brand_mark(44.0)),
+            ))
+            .child(section(
                 "Staging diff",
                 view().w_full().h(px(240.0)).child(crate::ui::diff_surface::staging_surface(
                     SharedString::from("diff --git a/main.rs b/main.rs\n--- a/main.rs\n+++ b/main.rs\n@@ -1 +1 @@\n-let count = 41;\n+let count = 42;\n"),

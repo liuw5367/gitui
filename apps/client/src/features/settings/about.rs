@@ -78,18 +78,7 @@ pub(super) fn about(
                 .flex_row()
                 .items_center()
                 .gap(px(12.0))
-                .child(
-                    view()
-                        .w(px(36.0))
-                        .h(px(36.0))
-                        .items_center()
-                        .justify_center()
-                        .rounded(px(9.0))
-                        .bg(move || design::accent2())
-                        .child(crate::widgets::icon("branch", 18.0, || {
-                            design::token("primary-foreground")
-                        })),
-                )
+                .child(ui::icon::brand_mark(36.0))
                 .child(
                     view()
                         .flex_col()

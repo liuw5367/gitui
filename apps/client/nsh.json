@@ -6,7 +6,7 @@
   "rust": ".",
   "root": "App",
   "appearance": "system",
-  "icon": "icon.png",
+  "icon": "assets/icon.png",
   "window": {
     "defaultVisible": false,
     "closeOnPress": false

@@ -50,8 +50,9 @@ pub fn App() -> impl IntoElement {
 /// NSH 原生模块入口：注册本 crate 的组件。
 ///
 /// `#[native_module]` 必须在 crate 根（NSH 的生成代码按 `crate::__nsh_native_module`
-/// 调用），因此这里只转发到 `app::hotkeys::register`。
+/// 调用）。
 #[native_module("app/native")]
 fn native(registry: &mut Registry) {
+    registry.assets(assets!());
     app::hotkeys::register(registry);
 }
