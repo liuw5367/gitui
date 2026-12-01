@@ -607,6 +607,11 @@ pub(super) fn file_editor(
         let preview_text = get_text.clone();
         let head_editor = component_ref::<nsh_base::Editor>();
         let worktree_editor = component_ref::<nsh_base::Editor>();
+        crate::ui::code_alignment::sync_diff_editors(
+            split,
+            [head_editor.clone(), worktree_editor.clone()],
+            align,
+        );
         let locate = {
             let head = head_editor.clone();
             let worktree = worktree_editor.clone();
