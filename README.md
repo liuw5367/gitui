@@ -2,7 +2,7 @@
 
 跨平台的原生 Git 客户端，用 Rust 与 NSH 0.6.0 编写。界面由 NSH 的 Rust API 在当前平台的原生后端渲染，仓库中没有 TSX、JS 运行时或 HTML 界面。当前实现 macOS 端（AppKit 后端），其他平台的细节暂不展开。
 
-项目暂名 gitui，最终名称未定；名称与标识在 `apps/client/src/brand.rs`、`apps/client/nsh.json` 与[打包脚本](apps/client/scripts/release-macos.sh)中定义，改名位置见[客户端 README](apps/client/README.md) 的「改名」一节。
+应用显示名称由 `apps/client/nsh.json` 统一定义。配置方式见[客户端 README 的「改名」](apps/client/README.md#改名)。
 
 界面默认英文，可在设置页切换为简体中文。
 

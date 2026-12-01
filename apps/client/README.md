@@ -133,11 +133,7 @@ nsh check
 
 ## 改名
 
-产品名尚未最终确定。名称与标识分布在三处，改名时一起修改：
-
-1. `src/brand.rs`：`PRODUCT_NAME`、`STORAGE_DIR`。
-2. `nsh.json`：`name`、`id`，NSH 读取这两个字段。
-3. `scripts/release-macos.sh`：`nsh package` 的 `--name`、`--id` 以及产物文件名。
+修改 `nsh.json` 的 `name` 即可更新界面显示名称、macOS 应用包名称和发布压缩包名称。Rust 在构建时读取该字段，双语文案通过 `%{appName}` 引用它。
 
 ## 已知限制
 

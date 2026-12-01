@@ -15,6 +15,7 @@ cd "$(dirname "$0")/.."
 VERSION="${APP_VERSION:-1.0.0}"
 BUILD="${APP_BUILD:-$(date +%Y%m%d%H%M)}"
 OUT="${APP_OUT:-dist}"
+NAME="$(/usr/bin/plutil -extract name raw -expect string nsh.json)"
 IDENTITY="${APP_SIGN_IDENTITY:-}"
 PROFILE="${APP_NOTARY_PROFILE:-}"
 
@@ -28,13 +29,11 @@ mkdir -p "$OUT"
 nsh package \
   --target macos \
   --out "$OUT" \
-  --name "Git Client" \
-  --id dev.example.gitclient \
   --app-version "$VERSION" \
   --build "$BUILD"
 
-APP="$OUT/Git Client.app"
-ZIP="$OUT/Git-Client-$VERSION.zip"
+APP="$OUT/$NAME.app"
+ZIP="$OUT/${NAME// /-}-$VERSION.zip"
 
 if [[ -n "$IDENTITY" ]]; then
   codesign \

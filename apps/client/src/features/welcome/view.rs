@@ -828,7 +828,7 @@ fn hero(language: Signal<SharedString>) -> impl IntoElement {
                 .min_w_0()
                 .flex_col()
                 .child(
-                    text(move || i18n::t(language.get().as_str(), "app.name"))
+                    text(crate::brand::PRODUCT_NAME)
                         .text_size(px(ui::TITLE_LARGE))
                         .line_height(px(32.0))
                         .font_weight(FontWeight::BOLD)

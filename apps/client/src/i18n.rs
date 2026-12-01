@@ -78,7 +78,10 @@ fn flatten_into(prefix: &str, value: &serde_json::Value, out: &mut HashMap<Strin
             }
         }
         serde_json::Value::String(text) => {
-            out.insert(prefix.to_string(), text.clone());
+            out.insert(
+                prefix.to_string(),
+                text.replace("%{appName}", crate::brand::PRODUCT_NAME),
+            );
         }
         serde_json::Value::Array(items) => {
             for (index, item) in items.iter().enumerate() {
