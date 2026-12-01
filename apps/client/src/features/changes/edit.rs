@@ -265,7 +265,7 @@ pub(super) type NavigateHunk = Arc<dyn Fn(usize)>;
 #[derive(Clone)]
 pub(super) enum DiffTarget {
     Preview,
-    Gutter(ComponentRef<nsh_base::Editor>),
+    Gutter(crate::ui::diff_surface::HunkGeometry),
 }
 pub(super) type RenderDiff = std::rc::Rc<
     dyn Fn(
@@ -613,6 +613,12 @@ pub(super) fn file_editor(
         let preview_text = get_text.clone();
         let head_editor = component_ref::<nsh_base::Editor>();
         let worktree_editor = component_ref::<nsh_base::Editor>();
+        #[cfg(all(target_os = "macos", debug_assertions))]
+        let native_projection = crate::acceptance::flag("GITUI_PROJECTED_DIFF");
+        #[cfg(all(target_os = "macos", debug_assertions))]
+        let (native_head, native_worktree) = (element_ref(), element_ref());
+        #[cfg(all(target_os = "macos", debug_assertions))]
+        let native_rows = signal(None);
         crate::ui::code_alignment::sync_diff_editors(
             split,
             [head_editor.clone(), worktree_editor.clone()],
@@ -634,6 +640,14 @@ pub(super) fn file_editor(
                         return;
                     };
                     let (old, new) = hunk_editor_lines(hunk);
+                    #[cfg(all(target_os = "macos", debug_assertions))]
+                    if native_projection {
+                        if split.get_untracked() {
+                            native_head.command("revealLine", serde_json::json!(old));
+                        }
+                        native_worktree.command("revealLine", serde_json::json!(new));
+                        return;
+                    }
                     for (editor, line) in [(&head, old), (&worktree, new)] {
                         if let Some(api) = editor.api::<nsh_base::EditorApi>() {
                             let last = api.value().split('\n').count().saturating_sub(1) as u32;
@@ -684,11 +698,16 @@ pub(super) fn file_editor(
             dynamic(move || render_for(DiffTarget::Preview))
         };
         let gutter = {
-            let worktree_editor = worktree_editor.clone();
-            dynamic(move || render_for(DiffTarget::Gutter(worktree_editor.clone())))
+            use crate::ui::diff_surface::HunkGeometry;
+            let geometry = HunkGeometry::Editor(worktree_editor.clone());
+            #[cfg(all(target_os = "macos", debug_assertions))]
+            let geometry = if native_projection {
+                HunkGeometry::Native(native_worktree, native_rows)
+            } else {
+                geometry
+            };
+            dynamic(move || render_for(DiffTarget::Gutter(geometry.clone())))
         };
-        #[cfg(all(target_os = "macos", debug_assertions))]
-        let native_projection = crate::acceptance::flag("GITUI_PROJECTED_DIFF");
         let left = {
             let path = path.clone();
             let base = source.base.clone();
@@ -703,11 +722,13 @@ pub(super) fn file_editor(
                         language,
                         "diff.headVersion",
                         crate::ui::projected_text::editor(
+                            native_head,
                             base.clone(),
                             get,
                             || crate::ui::projected_text::Projection::SplitHead,
                             || true,
                             |_| {},
+                            signal(None),
                         )
                         .into_element(),
                     );
@@ -763,6 +784,7 @@ pub(super) fn file_editor(
             let write = write.clone();
             Some(
                 crate::ui::projected_text::editor(
+                    native_worktree,
                     source_head,
                     get_text,
                     move || {
@@ -774,6 +796,7 @@ pub(super) fn file_editor(
                     },
                     move || busy.get(),
                     move |value| write(value),
+                    native_rows,
                 )
                 .into_element(),
             )
@@ -807,15 +830,19 @@ pub(super) fn file_editor(
             .child(editor_columns(
                 split,
                 left,
-                projected.unwrap_or_else(|| {
-                    view()
-                        .flex_row()
-                        .size_full()
-                        .min_h_0()
-                        .child(gutter)
-                        .child(view().flex_1().min_w_0().min_h_0().child(right))
-                        .into_element()
-                }),
+                view()
+                    .flex_row()
+                    .size_full()
+                    .min_h_0()
+                    .child(gutter)
+                    .child(
+                        view()
+                            .flex_1()
+                            .min_w_0()
+                            .min_h_0()
+                            .child(projected.unwrap_or_else(|| right.into_element())),
+                    )
+                    .into_element(),
                 language,
             ))
             .child(view().flex_1().min_h_0().child(preview))

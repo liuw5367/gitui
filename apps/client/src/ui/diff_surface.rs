@@ -157,8 +157,15 @@ pub(crate) struct StagingActions {
     pub(crate) on_navigate: Option<std::sync::Arc<dyn Fn(usize)>>,
 }
 
+#[derive(Clone)]
+pub(crate) enum HunkGeometry {
+    Editor(ComponentRef<nsh_base::Editor>),
+    #[cfg(all(target_os = "macos", debug_assertions))]
+    Native(ElementRef, Signal<Option<serde_json::Value>>),
+}
+
 pub(crate) fn hunk_gutter(
-    editor: ComponentRef<nsh_base::Editor>,
+    geometry: HunkGeometry,
     lines: Vec<u32>,
     language: Signal<SharedString>,
     actions: StagingActions,
@@ -168,30 +175,54 @@ pub(crate) fn hunk_gutter(
     let height = signal(Points::ZERO);
     let rows = signal(Vec::<(usize, Points)>::new());
     if !lines.is_empty() {
+        #[cfg(all(target_os = "macos", debug_assertions))]
+        let requested = serde_json::json!(lines);
         spawn(async move {
             loop {
                 timer(std::time::Duration::from_millis(32)).await;
                 let Some(height) = height.try_get() else {
                     break;
                 };
-                let Some(editor) = editor.api::<EditorApi>() else {
-                    continue;
-                };
                 if height == Points::ZERO {
                     continue;
                 }
-                let visible = editor.visible_range();
-                let first = lines.partition_point(|&line| line < visible.start.line);
-                let last =
-                    lines.partition_point(|&line| line <= visible.end.line.saturating_add(1));
-                let next = (first..last)
-                    .filter_map(|index| {
-                        let position = EditorPosition::new(lines[index], 0);
-                        let bounds = editor.range_bounds(EditorRange::new(position, position));
-                        let y = bounds.first()?.bounds.origin.y;
-                        (y.0 + ui::CODE_LINE > 0.0 && y < height).then_some((index, y))
-                    })
-                    .collect();
+                let next = match &geometry {
+                    HunkGeometry::Editor(editor) => {
+                        let Some(editor) = editor.api::<EditorApi>() else {
+                            continue;
+                        };
+                        let visible = editor.visible_range();
+                        let first = lines.partition_point(|&line| line < visible.start.line);
+                        let last = lines
+                            .partition_point(|&line| line <= visible.end.line.saturating_add(1));
+                        (first..last)
+                            .filter_map(|index| {
+                                let position = EditorPosition::new(lines[index], 0);
+                                let bounds =
+                                    editor.range_bounds(EditorRange::new(position, position));
+                                let y = bounds.first()?.bounds.origin.y;
+                                (y.0 + ui::CODE_LINE > 0.0 && y < height).then_some((index, y))
+                            })
+                            .collect()
+                    }
+                    #[cfg(all(target_os = "macos", debug_assertions))]
+                    HunkGeometry::Native(editor, report) => report.with_untracked(|report| {
+                        let Some(report) = report
+                            .as_ref()
+                            .filter(|report| report["lines"] == requested)
+                        else {
+                            editor.command("hunkRows", requested.clone());
+                            return Vec::new();
+                        };
+                        editor.command("hunkRows", serde_json::Value::Null);
+                        serde_json::from_value::<Vec<(usize, f32)>>(report["rows"].clone())
+                            .unwrap_or_default()
+                            .into_iter()
+                            .filter(|(index, _)| *index < lines.len())
+                            .map(|(index, y)| (index, px(y)))
+                            .collect()
+                    }),
+                };
                 if rows.with_untracked(|current| *current != next) {
                     rows.set(next);
                 }
@@ -561,7 +592,7 @@ mod tests {
             .size_full()
             .flex_row()
             .child(hunk_gutter(
-                editor.clone(),
+                HunkGeometry::Editor(editor.clone()),
                 vec![1],
                 language,
                 StagingActions {

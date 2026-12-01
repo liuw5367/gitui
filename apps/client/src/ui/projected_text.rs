@@ -101,6 +101,9 @@ struct ProjectedText {
     scroll: Retained<NSScrollView>,
     editor: Retained<NSTextView>,
     labels: Vec<Retained<NSTextField>>,
+    paragraphs: Vec<NSRange>,
+    requested_lines: Vec<u64>,
+    last_hunk_rows: Option<Value>,
     _events: Option<Retained<TextEvents>>,
     mtm: MainThreadMarker,
 }
@@ -137,9 +140,54 @@ impl ProjectedText {
             scroll,
             editor,
             labels: Vec::new(),
+            paragraphs: Vec::new(),
+            requested_lines: Vec::new(),
+            last_hunk_rows: None,
             _events: events,
             mtm,
         }
+    }
+
+    fn clip(&self) -> Retained<NSView> {
+        // NSClipView inherits NSView; only its bounds are needed here.
+        unsafe { msg_send![&*self.scroll, contentView] }
+    }
+
+    fn visible_hunk_rows(&self, lines: &[u64]) -> Vec<(usize, f64)> {
+        let Some(layout) = (unsafe { self.editor.layoutManager() }) else {
+            return Vec::new();
+        };
+        let Some(container) = (unsafe { self.editor.textContainer() }) else {
+            return Vec::new();
+        };
+        layout.ensureLayoutForTextContainer(&container);
+        let viewport = self.clip().bounds();
+        let origin = self.editor.textContainerOrigin().y;
+        let stride = f64::from(CODE_LINE);
+        let top = |line: u64| {
+            if let Some(paragraph) = self.paragraphs.get(line as usize) {
+                let glyph = layout.glyphIndexForCharacterAtIndex(paragraph.location);
+                let frame = unsafe {
+                    layout
+                        .lineFragmentRectForGlyphAtIndex_effectiveRange(glyph, std::ptr::null_mut())
+                };
+                origin + frame.origin.y + frame.size.height - stride
+            } else {
+                let frame = layout.extraLineFragmentRect();
+                if frame.size.height > 0.0 {
+                    origin + frame.origin.y
+                } else {
+                    let used = layout.usedRectForTextContainer(&container);
+                    origin + used.origin.y + (used.size.height - stride).max(0.0)
+                }
+            }
+        };
+        let first = lines.partition_point(|&line| top(line) + stride <= viewport.origin.y);
+        let last =
+            lines.partition_point(|&line| top(line) < viewport.origin.y + viewport.size.height);
+        (first..last)
+            .map(|index| (index, top(lines[index]) - viewport.origin.y))
+            .collect()
     }
 
     fn display(&mut self, before: &str, after: &str, projection: Projection) {
@@ -168,7 +216,8 @@ impl ProjectedText {
         }
         let stride = f64::from(CODE_LINE);
         let rows = projected_rows(before, after, projection);
-        let paragraphs = utf16_paragraphs(value);
+        self.paragraphs = utf16_paragraphs(value);
+        let paragraphs = &self.paragraphs;
         let base_style = || {
             let style = NSMutableParagraphStyle::new();
             style.setMinimumLineHeight(stride);
@@ -276,6 +325,39 @@ impl NativeComponent for ProjectedText {
             }
         }
     }
+
+    fn command(&mut self, name: &str, args: &Value) {
+        if name == "hunkRows" {
+            if let Some(lines) = args.as_array() {
+                self.requested_lines = lines.iter().filter_map(Value::as_u64).collect();
+            }
+            if self.requested_lines.is_empty() {
+                return;
+            }
+            let visible = self.visible_hunk_rows(&self.requested_lines);
+            let rows = json!({"lines": self.requested_lines, "rows": visible});
+            if self.last_hunk_rows.as_ref() != Some(&rows) {
+                if let Some(events) = &self._events {
+                    events.ivars().context.emit("hunkRows", rows.clone());
+                }
+                self.last_hunk_rows = Some(rows);
+            }
+            return;
+        }
+        if name == "revealLine"
+            && let Some(line) = args.as_u64()
+        {
+            let location = self.paragraphs.get(line as usize).map_or_else(
+                || {
+                    self.paragraphs
+                        .last()
+                        .map_or(0, |range| range.location + range.length)
+                },
+                |range| range.location,
+            );
+            self.editor.scrollRangeToVisible(NSRange::new(location, 0));
+        }
+    }
 }
 
 pub(crate) fn register(components: &Components) {
@@ -291,14 +373,17 @@ pub(crate) fn register(components: &Components) {
 }
 
 pub(crate) fn editor(
+    element: ElementRef,
     head: String,
     get: impl Fn() -> String + 'static,
     projection: impl Fn() -> Projection + 'static,
     busy: impl Fn() -> bool + 'static,
     edit: impl Fn(&str) + 'static,
+    hunk_rows: Signal<Option<Value>>,
 ) -> impl IntoElement {
     native(COMPONENT)
         .size_full()
+        .element_ref(&element)
         .prop("document", move || {
             let projection = match projection() {
                 Projection::SplitHead => "head",
@@ -312,6 +397,8 @@ pub(crate) fn editor(
                 if let Some(text) = event.data.as_str() {
                     edit(text);
                 }
+            } else if event.name.as_ref() == "hunkRows" {
+                hunk_rows.set(Some(event.data.clone()));
             }
         })
 }
@@ -375,6 +462,25 @@ pub(crate) fn verify_on_main_thread() {
     assert_eq!(head.editor.string().to_string(), before);
     assert_eq!(text.editor.string().to_string(), after);
     text.display(before, after, Projection::Unified);
+    assert_eq!(text.editor.selectedRange(), NSRange::new(2, 0));
+
+    text.scroll.setFrameSize(NSSize::new(360.0, 120.0));
+    let visible = text.visible_hunk_rows(&[1]);
+    assert_eq!(visible.len(), 1);
+    let old = text.labels[1].frame();
+    let row_top = visible[0].1 + text.clip().bounds().origin.y;
+    assert!((row_top - old.origin.y - old.size.height).abs() < 0.5);
+
+    let long: String = (0..80).map(|line| format!("line {line}\n")).collect();
+    text.scroll.setFrameSize(NSSize::new(360.0, 120.0));
+    text.display(&long, &long, Projection::Unified);
+    text.editor.setSelectedRange(NSRange::new(2, 0));
+    text.command("revealLine", &json!(50));
+    assert!(text.clip().bounds().origin.y > 0.0);
+    text.command("hunkRows", &json!([0, 50, 79]));
+    let visible = &text.last_hunk_rows.unwrap()["rows"];
+    assert_eq!(visible.as_array().unwrap().len(), 1);
+    assert_eq!(visible[0][0], 1);
     assert_eq!(text.editor.selectedRange(), NSRange::new(2, 0));
 }
 
