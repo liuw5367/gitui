@@ -1394,6 +1394,7 @@
     "nextFile": "下一个文件",
     "copy": "复制 patch",
     "copyHunk": "复制此块",
+    "hiddenWhitespace": "已隐藏空白改动",
     "noTextChanges": "没有可显示的文本差异"
   }
 }

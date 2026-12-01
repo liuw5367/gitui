@@ -186,10 +186,11 @@ pub(crate) fn change_diff(
         tab_id,
         label.clone(),
         patch.preview_files.is_empty()
-            && patch
-                .lines
-                .iter()
-                .any(|line| line.kind == domain::diff::DiffLineKind::Hunk),
+            && ((ignore_whitespace && patch.raw.is_empty())
+                || patch
+                    .lines
+                    .iter()
+                    .any(|line| line.kind == domain::diff::DiffLineKind::Hunk)),
         patch.clone(),
         render_diff.clone(),
     );

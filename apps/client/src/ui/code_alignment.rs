@@ -10,6 +10,34 @@ use nsh_base::{
 };
 use nsh_core::prelude::*;
 
+// Keep a token for every source line, including an unterminated line made of spaces.
+pub(crate) fn without_inline_whitespace(text: &str) -> String {
+    let mut normalized = String::with_capacity(text.len());
+    for line in text.split_inclusive('\n') {
+        normalized.push('x');
+        normalized.extend(
+            line.chars()
+                .filter(|ch| *ch == '\n' || !matches!(ch, ' ' | '\t' | '\r' | '\x0b' | '\x0c')),
+        );
+    }
+    normalized
+}
+
+pub(crate) fn visible_changed_lines(
+    before: &str,
+    after: &str,
+    ignore: bool,
+) -> [Vec<Range<usize>>; 2] {
+    if ignore {
+        changed_lines(
+            &without_inline_whitespace(before),
+            &without_inline_whitespace(after),
+        )
+    } else {
+        changed_lines(before, after)
+    }
+}
+
 pub(crate) fn changed_lines(before: &str, after: &str) -> [Vec<Range<usize>>; 2] {
     let input = InternedInput::new(before, after);
     let mut diff = Diff::compute(Algorithm::Histogram, &input);
@@ -391,9 +419,12 @@ pub(crate) fn native_diff_connectors(
 }
 
 /// Debounce edits, then publish a background result only for the latest input.
-pub(crate) fn compute_alignment<T: Default + PartialEq + Clone + Send + 'static>(
-    inputs: impl Fn() -> Vec<String> + 'static,
-    calculate: impl Fn(Vec<String>) -> T + Send + Sync + 'static,
+pub(crate) fn compute_alignment<
+    I: Send + 'static,
+    T: Default + PartialEq + Clone + Send + 'static,
+>(
+    inputs: impl Fn() -> I + 'static,
+    calculate: impl Fn(I) -> T + Send + Sync + 'static,
 ) -> Signal<T> {
     let current = signal(T::default());
     let revision = Rc::new(Cell::new(0_u64));

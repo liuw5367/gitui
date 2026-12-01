@@ -1,3 +1,4 @@
+use std::fmt::Write as _;
 use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
@@ -379,6 +380,57 @@ fn draft_patch(header: &str, before: &str, after: &str) -> domain::diff::Patch {
     domain::diff::Patch::parse(&format!("{header}{body}"))
 }
 
+fn visible_draft_patch(
+    header: &str,
+    before: &str,
+    after: &str,
+    ignore: bool,
+) -> domain::diff::Patch {
+    use crate::ui::code_alignment::without_inline_whitespace;
+    use domain::stage::{LineKind, Sections, classify};
+    if !ignore {
+        return draft_patch(header, before, after);
+    }
+    let normalized = draft_patch(
+        header,
+        &without_inline_whitespace(before),
+        &without_inline_whitespace(after),
+    );
+    let sections = Sections::parse(&normalized.raw);
+    let Some(file) = sections.files.first() else {
+        return domain::diff::Patch::default();
+    };
+    let mut raw = header.to_owned();
+    for hunk in &file.hunks {
+        writeln!(&mut raw, "{}", hunk.header).unwrap();
+        let mut old = before
+            .split_inclusive('\n')
+            .skip(hunk.old_start.saturating_sub(1) as usize);
+        let mut new = after
+            .split_inclusive('\n')
+            .skip(hunk.new_start.saturating_sub(1) as usize);
+        for line in &hunk.lines {
+            let (prefix, original) = match classify(line) {
+                Some(LineKind::Context) => {
+                    new.next();
+                    (' ', old.next())
+                }
+                Some(LineKind::Remove) => ('-', old.next()),
+                Some(LineKind::Add) => ('+', new.next()),
+                None => continue,
+            };
+            if let Some(original) = original {
+                raw.push(prefix);
+                raw.push_str(original);
+                if !original.ends_with('\n') {
+                    raw.push_str("\n\\ No newline at end of file\n");
+                }
+            }
+        }
+    }
+    domain::diff::Patch::parse(&raw)
+}
+
 pub(super) struct FileEditor {
     pub(super) active: Memo<bool>,
     pub(super) button: AnyElement,
@@ -400,6 +452,7 @@ pub(super) fn file_editor(
     let dirty = computed(move || edits.with(|drafts| drafts.contains_key(&draft_key)));
     let has_document = computed(move || loaded.with(Option::is_some) || dirty.get());
     let split = cmd.diff_state.split;
+    let ignore_whitespace = cmd.diff_state.ignore_whitespace;
     #[cfg(target_os = "macos")]
     let diff_options = cmd.diff_state.options;
     let language = cmd.language;
@@ -574,7 +627,7 @@ pub(super) fn file_editor(
                     move || save_draft(),
                 ))
         });
-        use crate::ui::code_alignment::{changed_lines, compute_alignment, decorate};
+        use crate::ui::code_alignment::{compute_alignment, decorate, visible_changed_lines};
         let saved_text = source.text.clone();
         let get_text = move || {
             edits.with(|drafts| {
@@ -588,12 +641,12 @@ pub(super) fn file_editor(
         let align = compute_alignment(
             {
                 let get_text = get_text.clone();
-                move || vec![base.clone(), get_text()]
+                move || (base.clone(), get_text(), ignore_whitespace.get())
             },
-            |inputs| changed_lines(&inputs[0], &inputs[1]),
+            |(base, worktree, ignore)| visible_changed_lines(&base, &worktree, ignore),
         );
         let live = {
-            let header = patch
+            let mut header = patch
                 .raw
                 .lines()
                 .take_while(|line| !line.starts_with("@@"))
@@ -604,15 +657,25 @@ pub(super) fn file_editor(
                 })
                 .map(|line| format!("{line}\n"))
                 .collect::<String>();
+            if header.is_empty() {
+                let old = format!("a/{path}");
+                let new = format!("b/{path}");
+                header = if path
+                    .bytes()
+                    .any(|byte| byte.is_ascii_control() || matches!(byte, b'"' | b'\\'))
+                {
+                    format!("diff --git {old:?} {new:?}\n--- {old:?}\n+++ {new:?}\n")
+                } else {
+                    format!("diff --git {old} {new}\n--- {old}\n+++ {new}\n")
+                };
+            }
             let get_text = get_text.clone();
             let base = source.base.clone();
             compute_alignment(
-                move || vec![base.clone(), get_text()],
-                move |inputs| {
-                    Some((
-                        inputs[1].clone(),
-                        draft_patch(&header, &inputs[0], &inputs[1]),
-                    ))
+                move || (base.clone(), get_text(), ignore_whitespace.get()),
+                move |(base, worktree, ignore)| {
+                    let patch = visible_draft_patch(&header, &base, &worktree, ignore);
+                    Some((worktree, ignore, patch))
                 },
             )
         };
@@ -654,6 +717,8 @@ pub(super) fn file_editor(
         let locate = {
             let head = head_editor.clone();
             let worktree = worktree_editor.clone();
+            let base = source.base.clone();
+            let text = get_text.clone();
             move |patch: &domain::diff::Patch| -> NavigateHunk {
                 let sections = domain::stage::Sections::parse(&patch.raw);
                 let head = head.clone();
@@ -662,6 +727,7 @@ pub(super) fn file_editor(
                     .files
                     .first()
                     .map_or(0, |file| file.hunks.len() as u32);
+                let hidden_whitespace = count == 0 && ignore_whitespace.get() && base != text();
                 let reveal = Arc::new(move |index| {
                     let Some(hunk) = sections
                         .files
@@ -689,6 +755,7 @@ pub(super) fn file_editor(
                 NavigateHunk {
                     position,
                     count,
+                    hidden_whitespace,
                     reveal,
                 }
             }
@@ -699,10 +766,11 @@ pub(super) fn file_editor(
                 return render_diff(None, false, None, Some(locate(&saved_patch)), target);
             }
             live.with(|result| {
-                let Some((revision, patch)) = result else {
+                let Some((revision, filtered, patch)) = result else {
                     return render_diff(None, true, None, Some(locate(&saved_patch)), target);
                 };
-                if busy.get() || *revision != preview_text() {
+                if busy.get() || *revision != preview_text() || *filtered != ignore_whitespace.get()
+                {
                     return render_diff(Some(patch), true, None, Some(locate(patch)), target);
                 }
                 let key = preview_key.clone();
@@ -777,7 +845,9 @@ pub(super) fn file_editor(
                                     get,
                                     || crate::ui::projected_text::Projection::SplitHead,
                                     || true,
-                                    move || diff_options.get().whitespace,
+                                    move || {
+                                        (diff_options.get().whitespace, ignore_whitespace.get())
+                                    },
                                     |_| {},
                                     signal(None),
                                     head_offset,
@@ -855,7 +925,7 @@ pub(super) fn file_editor(
                         }
                     },
                     move || busy.get(),
-                    move || diff_options.get().whitespace,
+                    move || (diff_options.get().whitespace, ignore_whitespace.get()),
                     move |value| write(value),
                     native_rows,
                     worktree_offset,
@@ -981,6 +1051,8 @@ fn confirm_draft_hunk(
     else {
         return;
     };
+    let ignore = cmd.diff_state.ignore_whitespace;
+    let filtered = ignore.get_untracked();
     let index_snapshot = || {
         tab.open_repo()
             .map_err(|error| error.detail())
@@ -1032,7 +1104,7 @@ fn confirm_draft_hunk(
                         .is_some_and(|entry| entry.path == key.1)
             })
         });
-        if !selected {
+        if !selected || filtered != ignore.get_untracked() {
             notice.set(Some(i18n::t(lang.as_str(), "changes.hunkChanged")));
             return;
         }
@@ -1066,7 +1138,7 @@ fn confirm_draft_hunk(
                 {
                     Err("changes.hunkChanged".to_string())
                 } else {
-                    apply_saved_draft_hunk(&mut tab, &path, &target, action)
+                    apply_saved_draft_hunk(&mut tab, &path, &target, action, filtered)
                 };
                 Ok(action_result)
             },
@@ -1246,6 +1318,28 @@ mod tests {
         app.wait_for("text:HEAD").unwrap();
         app.press("Inspect editor").unwrap();
         app.wait_for("text:edited original true").unwrap();
+    }
+
+    #[test]
+    fn ignored_whitespace_keeps_real_hunk_text_and_source_line_numbers() {
+        let header = "diff --git a/a.txt b/a.txt\n--- a/a.txt\n+++ b/a.txt\n";
+        let before = "leading space\nkeep\nold value\n";
+        let after = " leading\tspace  \nkeep\n  new\tvalue\n";
+        let patch = visible_draft_patch(header, before, after, true);
+        assert_eq!((patch.files[0].additions, patch.files[0].deletions), (1, 1));
+        assert!(
+            patch
+                .raw
+                .contains(" leading space\n keep\n-old value\n+  new\tvalue\n")
+        );
+        let sections = domain::stage::Sections::parse(&patch.raw);
+        assert_eq!(hunk_editor_lines(&sections.files[0].hunks[0]), (2, 2));
+        assert!(
+            visible_draft_patch(header, " a \n", "a\n", true)
+                .raw
+                .is_empty()
+        );
+        assert!(!visible_draft_patch(header, "", " ", true).raw.is_empty());
     }
 
     #[test]

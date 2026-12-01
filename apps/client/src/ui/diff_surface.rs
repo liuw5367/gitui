@@ -148,6 +148,7 @@ pub(crate) fn source_file(
 pub(crate) struct InlineNavigation {
     pub(crate) position: Signal<Option<u32>>,
     pub(crate) count: u32,
+    pub(crate) hidden_whitespace: bool,
     pub(crate) reveal: std::sync::Arc<dyn Fn(usize)>,
 }
 

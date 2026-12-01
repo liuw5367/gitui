@@ -571,6 +571,7 @@ pub(super) fn apply_saved_draft_hunk(
     path: &str,
     target: &domain::stage::Hunk,
     action: HunkAction,
+    ignore_whitespace: bool,
 ) -> Result<(), String> {
     let repo = tab.open_repo().map_err(|error| error.detail())?;
     let status = repo.status().map_err(|error| error.detail())?;
@@ -579,13 +580,18 @@ pub(super) fn apply_saved_draft_hunk(
         .find(|entry| entry.path == path)
         .ok_or_else(|| "changes.hunkChanged".to_string())?;
     let current = if entry.index == '?' {
-        repo.untracked_file_diff_with_whitespace(path, false)
+        repo.untracked_file_diff_with_whitespace(path, ignore_whitespace)
     } else {
-        repo.file_diff_from_head_with_whitespace(path, false)
+        repo.file_diff_from_head_with_whitespace(path, ignore_whitespace)
     }
     .map_err(|error| error.detail())?;
-    let sections = domain::stage::Sections::parse(&current.raw);
+    let mut sections = domain::stage::Sections::parse(&current.raw);
     let index = unique_hunk(&sections, target).ok_or_else(|| "changes.hunkChanged".to_string())?;
+    if ignore_whitespace && action == HunkAction::Stage {
+        // Git's filtered patch prints the working-tree context. The draft patch
+        // carries HEAD context, which the index can match beside unstaged whitespace.
+        sections.files[0].hunks[index] = target.clone();
+    }
     let patch = sections
         .hunk_patch(0, index)
         .ok_or_else(|| "changes.hunkChanged".to_string())?;
@@ -595,14 +601,14 @@ pub(super) fn apply_saved_draft_hunk(
             .map_err(|error| error.detail()),
         HunkAction::Unstage => {
             let staged = repo
-                .staged_file_patch_from_head_with_whitespace(path, false)
+                .staged_file_patch_from_head_with_whitespace(path, ignore_whitespace)
                 .map_err(|error| error.detail())?;
             let patch = staged_patch_for_hunk(&sections.files[0].hunks[index], &staged)?
                 .ok_or_else(|| "changes.hunkChanged".to_string())?;
             repo.apply_cached(&patch, true)
                 .map_err(|error| error.detail())
         }
-        HunkAction::Discard => discard_hunk(tab, path, &patch, false),
+        HunkAction::Discard => discard_hunk(tab, path, &patch, ignore_whitespace),
     }
 }
 
@@ -1202,24 +1208,58 @@ mod tests {
             .unwrap();
         let sections = domain::stage::Sections::parse(&patch.raw);
         let target = &sections.files[0].hunks[0];
-        apply_saved_draft_hunk(&mut tab, "a.txt", target, HunkAction::Stage).unwrap();
+        apply_saved_draft_hunk(&mut tab, "a.txt", target, HunkAction::Stage, false).unwrap();
         let staged = git
             .staged_file_patch_from_head_with_whitespace("a.txt", false)
             .unwrap();
         assert!(staged.contains("first edit"));
         assert!(!staged.contains("second edit"));
-        apply_saved_draft_hunk(&mut tab, "a.txt", target, HunkAction::Unstage).unwrap();
+        apply_saved_draft_hunk(&mut tab, "a.txt", target, HunkAction::Unstage, false).unwrap();
         assert!(
             git.staged_file_patch_from_head_with_whitespace("a.txt", false)
                 .unwrap()
                 .is_empty()
         );
         assert_eq!(std::fs::read_to_string(&path).unwrap(), edited);
-        apply_saved_draft_hunk(&mut tab, "a.txt", target, HunkAction::Discard).unwrap();
+        apply_saved_draft_hunk(&mut tab, "a.txt", target, HunkAction::Discard, false).unwrap();
         assert_eq!(
             std::fs::read_to_string(&path).unwrap(),
             original.replace("line20\n", "second edit\n")
         );
+    }
+
+    #[test]
+    fn filtered_draft_actions_preserve_an_adjacent_whitespace_edit() {
+        let repo = TempRepo::new("filtered-draft-hunk");
+        let original = "a b\nold\nkeep\n";
+        let edited = " a  b\nnew\nkeep\n";
+        let path = repo.path.join("a.txt");
+        std::fs::write(&path, original).unwrap();
+        run_test_git(&repo.path, &["add", "a.txt"]);
+        run_test_git(&repo.path, &["commit", "-qm", "base"]);
+        std::fs::write(&path, edited).unwrap();
+        let mut tab = load_tab(&repo.path.display().to_string(), &LogFilter::default());
+        let target = domain::stage::Sections::parse(
+            "diff --git a/a.txt b/a.txt\n--- a/a.txt\n+++ b/a.txt\n@@ -1,3 +1,3 @@\n a b\n-old\n+new\n keep\n",
+        );
+        let target = &target.files[0].hunks[0];
+        let index_contents = || {
+            let output = std::process::Command::new("git")
+                .current_dir(&repo.path)
+                .args(["show", ":a.txt"])
+                .output()
+                .unwrap();
+            assert!(output.status.success());
+            String::from_utf8(output.stdout).unwrap()
+        };
+        apply_saved_draft_hunk(&mut tab, "a.txt", target, HunkAction::Stage, true).unwrap();
+        assert_eq!(index_contents(), "a b\nnew\nkeep\n");
+        apply_saved_draft_hunk(&mut tab, "a.txt", target, HunkAction::Discard, true).unwrap();
+        assert_eq!(
+            std::fs::read_to_string(&path).unwrap(),
+            " a  b\nold\nkeep\n"
+        );
+        assert_eq!(index_contents(), original);
     }
 
     #[test]

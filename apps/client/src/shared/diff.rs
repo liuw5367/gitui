@@ -342,6 +342,7 @@ pub(crate) fn diff_panel(
         let cmd = cmd.clone();
         std::sync::Arc::new(move |value| cmd.set_diff_split(value))
     };
+    let hidden_whitespace = inline.as_ref().is_some_and(|nav| nav.hidden_whitespace);
     let inline_enabled = inline.is_some();
     let inline_navigation = inline;
     let nav_handle = handle.clone();
@@ -429,6 +430,16 @@ pub(crate) fn diff_panel(
         .child(toolbar_separator())
         .child(
             text(move || {
+                if inline_enabled && change_count == 0 {
+                    return i18n::t(
+                        language.get().as_str(),
+                        if hidden_whitespace {
+                            "diff.hiddenWhitespace"
+                        } else {
+                            "diff.noTextChanges"
+                        },
+                    );
+                }
                 i18n::with_arguments(
                     language.get().as_str(),
                     "diff.changePosition",

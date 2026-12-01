@@ -25,7 +25,7 @@ use serde_json::{Value, json};
 
 use super::{
     CODE, CODE_LINE,
-    code_alignment::changed_lines,
+    code_alignment::visible_changed_lines,
     diff_rows::{ChangeBlock, DisplayRows, RowKind},
 };
 
@@ -168,6 +168,7 @@ struct ProjectedText {
     paragraphs: Vec<NSRange>,
     final_line: bool,
     show_whitespace: bool,
+    ignore_whitespace: bool,
     requested_lines: Vec<u64>,
     last_hunk_rows: Option<Value>,
     reported_scroll: Option<f64>,
@@ -212,6 +213,7 @@ impl ProjectedText {
             paragraphs: Vec::new(),
             final_line: true,
             show_whitespace: false,
+            ignore_whitespace: false,
             requested_lines: Vec::new(),
             last_hunk_rows: None,
             reported_scroll: None,
@@ -326,7 +328,7 @@ impl ProjectedText {
             label.removeFromSuperview();
         }
         let stride = f64::from(CODE_LINE);
-        let changes = changed_lines(before, after);
+        let changes = visible_changed_lines(before, after, self.ignore_whitespace);
         let rows = projected_rows(&changes, projection);
         self.paragraphs = utf16_paragraphs(value);
         self.final_line = value.is_empty() || value.ends_with('\n');
@@ -537,6 +539,7 @@ impl NativeComponent for ProjectedText {
                         && !value["busy"].as_bool().unwrap_or(false),
                 );
                 self.show_whitespace = value["whitespace"].as_bool().unwrap_or(false);
+                self.ignore_whitespace = value["ignoreWhitespace"].as_bool().unwrap_or(false);
                 self.display(before, after, projection);
             }
         }
@@ -632,7 +635,7 @@ pub(crate) fn editor(
     get: impl Fn() -> String + 'static,
     projection: impl Fn() -> Projection + 'static,
     busy: impl Fn() -> bool + 'static,
-    show_whitespace: impl Fn() -> bool + 'static,
+    whitespace: impl Fn() -> (bool, bool) + 'static,
     edit: impl Fn(&str) + 'static,
     hunk_rows: Signal<Option<Value>>,
     scroll_position: Signal<Option<f64>>,
@@ -647,7 +650,8 @@ pub(crate) fn editor(
                 Projection::SplitWorktree => "worktree",
                 Projection::Unified => "unified",
             };
-            json!({"head": head, "worktree": get(), "busy": busy(), "projection": projection, "whitespace": show_whitespace()})
+            let (show, ignore) = whitespace();
+            json!({"head": head, "worktree": get(), "busy": busy(), "projection": projection, "whitespace": show, "ignoreWhitespace": ignore})
         })
         .on_native_event(move |event: &nsh_core::element::NativeEvent| {
             if event.name.as_ref() == "edit" {
@@ -777,6 +781,17 @@ pub(crate) fn sync_scroll(split: Signal<bool>, panes: [(ElementRef, Signal<Optio
 pub(crate) fn verify_on_main_thread() {
     let mtm = MainThreadMarker::new().expect("AppKit test must be on the main thread");
     let mut text = ProjectedText::new(None, mtm);
+    let mut whitespace = ProjectedText::new(None, mtm);
+    whitespace.set_prop(
+        "document",
+        Some(&json!({
+            "head": "a b\nold\n", "worktree": "a\tb\nnew\n",
+            "projection": "unified", "ignoreWhitespace": true,
+        })),
+    );
+    assert_eq!(whitespace.labels.len(), 1);
+    assert_eq!(whitespace.labels[0].stringValue().to_string(), "old");
+    assert_eq!(whitespace.editor.string().to_string(), "a\tb\nnew\n");
     let before = "context before\nold line one\nold line two\ncontext after\n";
     let after = "context before\nnew line\ncontext after\n";
     text.display(before, after, Projection::Unified);
@@ -946,7 +961,7 @@ mod tests {
             [NSRange::new(0, 3), NSRange::new(3, 1)]
         );
         let rows = projected_rows(
-            &changed_lines("old\nkeep\ntail\n", "new\nkeep\n"),
+            &visible_changed_lines("old\nkeep\ntail\n", "new\nkeep\n", false),
             Projection::Unified,
         );
         assert_eq!(rows.len(), 2);
