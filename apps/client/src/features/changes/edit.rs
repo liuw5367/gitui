@@ -261,7 +261,7 @@ pub(crate) fn before_closing(
 }
 
 pub(super) type DraftHunkAction = Arc<dyn Fn(usize, HunkAction)>;
-pub(super) type NavigateHunk = Arc<dyn Fn(usize)>;
+pub(super) type NavigateHunk = crate::ui::diff_surface::InlineNavigation;
 #[derive(Clone)]
 pub(super) enum DiffTarget {
     Preview,
@@ -648,6 +648,7 @@ pub(super) fn file_editor(
             [head_editor.clone(), worktree_editor.clone()],
             align,
         );
+        let position = signal(None);
         let locate = {
             let head = head_editor.clone();
             let worktree = worktree_editor.clone();
@@ -655,7 +656,11 @@ pub(super) fn file_editor(
                 let sections = domain::stage::Sections::parse(&patch.raw);
                 let head = head.clone();
                 let worktree = worktree.clone();
-                Arc::new(move |index| {
+                let count = sections
+                    .files
+                    .first()
+                    .map_or(0, |file| file.hunks.len() as u32);
+                let reveal = Arc::new(move |index| {
                     let Some(hunk) = sections
                         .files
                         .first()
@@ -678,7 +683,12 @@ pub(super) fn file_editor(
                             api.scroll_to_line(line.min(last));
                         }
                     }
-                })
+                });
+                NavigateHunk {
+                    position,
+                    count,
+                    reveal,
+                }
             }
         };
         let saved_patch = patch.clone();
@@ -717,7 +727,7 @@ pub(super) fn file_editor(
                 )
             })
         });
-        let preview = {
+        let toolbar = {
             let render_for = render_for.clone();
             dynamic(move || render_for(DiffTarget::Preview))
         };
@@ -875,6 +885,7 @@ pub(super) fn file_editor(
             .flex_col()
             .flex_1()
             .min_h_0()
+            .child(toolbar)
             .child(save_controls)
             .child(editor_columns(
                 split,
@@ -902,7 +913,6 @@ pub(super) fn file_editor(
                     .into_element(),
                 language,
             ))
-            .child(view().flex_1().min_h_0().child(preview))
             .into_element()
     });
     FileEditor {

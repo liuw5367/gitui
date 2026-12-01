@@ -310,26 +310,20 @@ pub(crate) fn diff_panel(
         || SharedString::from(std::sync::Arc::<str>::from(raw_patch.raw.as_str())),
         |staging| staging.location_patch.clone(),
     );
-    let patch_for_view = (!options.fold)
-        .then_some(patch.full_context.as_deref())
-        .flatten()
-        .filter(|text| !text.trim().is_empty())
-        .unwrap_or(patch.raw.as_str());
-    let patch_text = if patch_for_view == original.as_str() {
-        original.clone()
-    } else {
-        SharedString::from(std::sync::Arc::<str>::from(patch_for_view))
-    };
-    let copy_hunk = copy_hunk_handler(patch_text.clone(), cmd.session.notice, language);
-    let display_patch = if options.whitespace {
-        SharedString::from(show_whitespace(patch_text.as_str()))
-    } else {
-        patch_text
-    };
     let additions: u32 = raw_patch.files.iter().map(|file| file.additions).sum();
     let deletions: u32 = raw_patch.files.iter().map(|file| file.deletions).sum();
-    let change_count = change_group_count(patch);
-    let hunk_position = signal(if change_count > 0 { Some(1_u32) } else { None });
+    let inline = staging
+        .as_ref()
+        .and_then(|actions| actions.on_navigate.clone());
+    let inline_locked =
+        inline.is_some() && staging.as_ref().is_some_and(|actions| actions.disabled);
+    let change_count = inline
+        .as_ref()
+        .map_or_else(|| change_group_count(patch), |nav| nav.count);
+    let hunk_position = inline.as_ref().map_or_else(
+        || signal((change_count > 0).then_some(1)),
+        |nav| nav.position,
+    );
     let handle = crate::ui::diff_surface::DiffHandle::new();
     let split = state.split.get();
     let toggle: std::sync::Arc<dyn Fn(&'static str)> = {
@@ -348,38 +342,38 @@ pub(crate) fn diff_panel(
         let cmd = cmd.clone();
         std::sync::Arc::new(move |value| cmd.set_diff_split(value))
     };
-    let navigate = staging
-        .as_ref()
-        .and_then(|actions| actions.on_navigate.clone());
+    let inline_enabled = inline.is_some();
+    let inline_navigation = inline;
+    let nav_handle = handle.clone();
+    let step = move |forward| {
+        if inline_locked {
+            return;
+        }
+        if let Some(nav) = &inline_navigation {
+            let current = hunk_position.get_untracked().unwrap_or(0).min(change_count);
+            let destination = if forward {
+                current.saturating_add(1)
+            } else {
+                current.saturating_sub(1)
+            };
+            if (1..=change_count).contains(&destination) {
+                hunk_position.set(Some(destination));
+                (nav.reveal)(destination as usize - 1);
+            }
+        } else if let Some(index) = if forward {
+            nav_handle.next_hunk()
+        } else {
+            nav_handle.previous_hunk()
+        } {
+            hunk_position.set(Some(index + 1));
+        }
+    };
     let previous = {
-        let navigate = navigate.clone();
-        let handle = handle.clone();
-        let position = hunk_position;
-        move || {
-            if let Some(index) = handle.previous_hunk() {
-                position.set(Some(index + 1));
-                if let Some(navigate) = &navigate {
-                    navigate(index as usize);
-                }
-            }
-        }
+        let step = step.clone();
+        move || step(false)
     };
-    let next = {
-        let handle = handle.clone();
-        let position = hunk_position;
-        move || {
-            if let Some(index) = handle.next_hunk() {
-                position.set(Some(index + 1));
-                if let Some(navigate) = &navigate {
-                    navigate(index as usize);
-                }
-            }
-        }
-    };
-    if staging
-        .as_ref()
-        .is_some_and(|actions| actions.on_navigate.is_some())
-    {
+    let next = move || step(true);
+    if inline_enabled {
         let previous = previous.clone();
         let next = next.clone();
         on_key("shift+f7", move |_| previous());
@@ -391,11 +385,13 @@ pub(crate) fn diff_panel(
             .is_some_and(|actions| actions.copy_disabled);
     let copy_patch = {
         let notice = cmd.session.notice;
+        let original = original.clone();
         move || crate::shared::os::copy_text(notice, language, original.to_string())
     };
     let mut toolbar = view()
         .w_full()
         .h(px(metrics::DIFFBAR_H))
+        .flex_shrink_0()
         .flex_row()
         .items_center()
         .gap(px(8.0))
@@ -437,7 +433,14 @@ pub(crate) fn diff_panel(
                     language.get().as_str(),
                     "diff.changePosition",
                     &[
-                        ("current", hunk_position.get().unwrap_or(0).to_string()),
+                        (
+                            "current",
+                            hunk_position
+                                .get()
+                                .unwrap_or(0)
+                                .min(change_count)
+                                .to_string(),
+                        ),
                         ("total", change_count.to_string()),
                     ],
                 )
@@ -445,34 +448,34 @@ pub(crate) fn diff_panel(
             .text_size(px(crate::ui::CODE))
             .text_color(move || design::text3()),
         )
-        .child(crate::ui::button::icon_button_tip(
-            "chev-left",
-            {
-                let language = language;
-                move || i18n::t(language.get().as_str(), "diff.previousChange")
-            },
-            crate::ui::button::ButtonSize::Small,
-            change_count == 0,
-            {
-                let language = language;
-                move || i18n::t(language.get().as_str(), "diff.previousChange")
-            },
-            move || previous(),
-        ))
-        .child(crate::ui::button::icon_button_tip(
-            "chev-right",
-            {
-                let language = language;
-                move || i18n::t(language.get().as_str(), "diff.nextChange")
-            },
-            crate::ui::button::ButtonSize::Small,
-            change_count == 0,
-            {
-                let language = language;
-                move || i18n::t(language.get().as_str(), "diff.nextChange")
-            },
-            move || next(),
-        ));
+        .child(dynamic(move || {
+            let disabled = change_count == 0
+                || inline_locked
+                || (inline_enabled && hunk_position.get().unwrap_or(0) <= 1);
+            let previous = previous.clone();
+            crate::ui::button::icon_button_tip(
+                "chev-left",
+                move || i18n::t(language.get().as_str(), "diff.previousChange"),
+                crate::ui::button::ButtonSize::Small,
+                disabled,
+                move || i18n::t(language.get().as_str(), "diff.previousChange"),
+                move || previous(),
+            )
+        }))
+        .child(dynamic(move || {
+            let disabled = change_count == 0
+                || inline_locked
+                || (inline_enabled && hunk_position.get().unwrap_or(0) >= change_count);
+            let next = next.clone();
+            crate::ui::button::icon_button_tip(
+                "chev-right",
+                move || i18n::t(language.get().as_str(), "diff.nextChange"),
+                crate::ui::button::ButtonSize::Small,
+                disabled,
+                move || i18n::t(language.get().as_str(), "diff.nextChange"),
+                move || next(),
+            )
+        }));
     if let Some(open_blame) = open_blame {
         toolbar = toolbar.child(crate::ui::button::button(
             move || i18n::t(language.get().as_str(), "files.blame"),
@@ -496,6 +499,25 @@ pub(crate) fn diff_panel(
         },
         move || copy_patch(),
     ));
+    if inline_enabled {
+        return toolbar.into_element();
+    }
+    let patch_for_view = (!options.fold)
+        .then_some(patch.full_context.as_deref())
+        .flatten()
+        .filter(|text| !text.trim().is_empty())
+        .unwrap_or(patch.raw.as_str());
+    let patch_text = if patch_for_view == original.as_str() {
+        original
+    } else {
+        SharedString::from(std::sync::Arc::<str>::from(patch_for_view))
+    };
+    let copy_hunk = copy_hunk_handler(patch_text.clone(), cmd.session.notice, language);
+    let display_patch = if options.whitespace {
+        SharedString::from(show_whitespace(patch_text.as_str()))
+    } else {
+        patch_text
+    };
     let repository = cmd.session.tabs.with_untracked(|tabs| {
         tabs.get(cmd.session.active.get_untracked())
             .map(|tab| (tab.path.clone(), tab.git_executable.clone()))

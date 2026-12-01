@@ -145,6 +145,13 @@ pub(crate) fn source_file(
 }
 
 #[derive(Clone)]
+pub(crate) struct InlineNavigation {
+    pub(crate) position: Signal<Option<u32>>,
+    pub(crate) count: u32,
+    pub(crate) reveal: std::sync::Arc<dyn Fn(usize)>,
+}
+
+#[derive(Clone)]
 pub(crate) struct StagingActions {
     pub(crate) disabled: bool,
     pub(crate) copy_disabled: bool,
@@ -154,7 +161,7 @@ pub(crate) struct StagingActions {
     pub(crate) location_patch: SharedString,
     pub(crate) on_piece: std::sync::Arc<dyn Fn(usize, bool)>,
     pub(crate) on_discard: std::sync::Arc<dyn Fn(usize)>,
-    pub(crate) on_navigate: Option<std::sync::Arc<dyn Fn(usize)>>,
+    pub(crate) on_navigate: Option<InlineNavigation>,
 }
 
 #[derive(Clone)]
@@ -381,7 +388,6 @@ pub(crate) fn configured_surface(
         let disabled = staging.disabled;
         let on_piece = staging.on_piece.clone();
         let on_discard = staging.on_discard.clone();
-        let on_navigate = staging.on_navigate.clone();
         let hunk_staged = staging.hunk_staged.clone();
         let stage_handle = handle.clone();
         surface = surface.render_separator(move |separator: &DiffSeparator| -> AnyElement {
@@ -415,16 +421,6 @@ pub(crate) fn configured_surface(
                         .text_size(px(ui::CODE))
                         .text_color(move || crate::design::text3()),
                 );
-                if let Some(navigate) = on_navigate.clone() {
-                    let label = move || crate::i18n::t(language.get().as_str(), "diff.goToHunk");
-                    row = row.child(crate::ui::button::button(
-                        label,
-                        crate::ui::button::ButtonVariant::Ghost,
-                        crate::ui::button::ButtonSize::Small,
-                        false,
-                        move || navigate(gap as usize),
-                    ));
-                }
                 let apply = on_piece.clone();
                 let gap = separator.gap as usize;
                 let checked = {

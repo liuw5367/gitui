@@ -144,7 +144,7 @@ pub(crate) fn change_diff(
                 hunk_staged: staged,
                 location_patch,
                 disabled: locked,
-                copy_disabled: draft.is_some(),
+                copy_disabled: locked,
                 on_piece,
                 on_discard,
                 on_navigate,
