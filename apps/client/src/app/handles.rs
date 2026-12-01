@@ -126,6 +126,7 @@ impl AppHandles {
             quick_filter_baseline: signal(None),
             file_tree_expanded: signal(None),
             snapshot_tabs: signal(Default::default()),
+            inspector_demand: signal(None),
             snapshot_tree: signal_with(None, SignalEquals::Never),
             snapshot_expanded: signal(Default::default()),
             snapshot_preview: signal_with(None, SignalEquals::Never),

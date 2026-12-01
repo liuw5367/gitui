@@ -548,8 +548,8 @@ fn load_blame_data(
     tab.blame_patch = patch;
 }
 
-fn clear_blame(tab: &mut Tab) {
-    tab.blame.clear();
+pub(crate) fn clear_blame(tab: &mut Tab) {
+    tab.blame = Vec::new();
     tab.blame_path.clear();
     tab.blame_revision.clear();
     tab.blame_return_mode = None;
@@ -558,7 +558,7 @@ fn clear_blame(tab: &mut Tab) {
     tab.blame_show_diff = false;
     tab.blame_patch = domain::diff::Patch::default();
     tab.blame_error = None;
-    tab.file_history.clear();
+    tab.file_history = Vec::new();
 }
 
 /// 当前历史差异的展示补丁。忽略空白只改变 Git 生成的可见差异，调用方仍保留普通补丁

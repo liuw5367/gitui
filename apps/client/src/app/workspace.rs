@@ -199,11 +199,71 @@ fn match_body(
 ) -> impl IntoElement {
     let left_current = current;
     let right_current = current;
+    let mode = search.state.mode;
+    let session_tabs = session.tabs;
+    let state = history.state.clone();
+    let inspector_history = history.clone();
+    let demand = computed(move || {
+        current.with(|tab| {
+            let tab = tab
+                .as_ref()
+                .filter(|tab| tab.loaded && tab.error.is_none())?;
+            (right_panel_open.get() && mode.get() == crate::Mode::History)
+                .then_some((tab.id, tab.load_id))
+        })
+    });
+    effect(move || {
+        let requested = demand.get();
+        if requested == state.inspector_demand.get_untracked() {
+            return;
+        }
+        state.inspector_demand.set(requested);
+        state.snapshot_tree.set(None);
+        state.multi_commit_data.set(None);
+        if let Some((tab_id, _)) = requested {
+            if state
+                .multi_commit_selection
+                .get_untracked()
+                .is_some_and(|selection| selection.tab_id == tab_id)
+            {
+                inspector_history.retry_multi_commit_files();
+            } else {
+                inspector_history.load_visible_inspector();
+            }
+        }
+    });
+    let release = computed(move || {
+        let mode = mode.get();
+        current.with(|tab| {
+            let tab = tab.as_ref().filter(|tab| tab.loaded)?;
+            let right = right_panel_open.get();
+            tab.has_invisible_payload(mode, right)
+                .then_some((tab.id, mode, right))
+        })
+    });
+    effect(move || {
+        if let Some((id, mode, right)) = release.get() {
+            session_tabs.update(|tabs| {
+                if let Some(tab) = tabs.iter_mut().find(|tab| tab.id == id) {
+                    tab.release_invisible_payload(mode, right);
+                }
+            });
+        }
+    });
     let show_tree = settings_state.get_untracked().file_tree;
     let tree = crate::app::session::TreeOptions::from_settings(&settings_state.get_untracked());
     return crate::ui::split::horizontal(vec![
         crate::ui::split::Pane::fixed(
-            refs_sidebar_content(language, current, refs.clone()),
+            dynamic({
+                let refs = refs.clone();
+                move || -> AnyElement {
+                    if sidebar_open.get() {
+                        refs_sidebar_content(language, current, refs.clone()).into_element()
+                    } else {
+                        view().into_element()
+                    }
+                }
+            }),
             crate::design::metrics::SIDEBAR_W,
         )
         .min(180.0)
@@ -222,19 +282,26 @@ fn match_body(
         ))
         .min(320.0),
         crate::ui::split::Pane::fixed(
-            right_content(
-                language,
-                current,
-                agent,
-                history,
-                commit,
-                changes,
-                show_tree,
-                tree,
-                search,
-                refs,
-                settings_state,
-            ),
+            dynamic(move || -> AnyElement {
+                if right_panel_open.get() {
+                    right_content(
+                        language,
+                        current,
+                        agent.clone(),
+                        history.clone(),
+                        commit.clone(),
+                        changes.clone(),
+                        show_tree,
+                        tree.clone(),
+                        search.clone(),
+                        refs.clone(),
+                        settings_state,
+                    )
+                    .into_element()
+                } else {
+                    view().into_element()
+                }
+            }),
             crate::features::commit::view::WIDTH,
         )
         .min(280.0)

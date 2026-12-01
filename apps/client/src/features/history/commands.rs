@@ -292,8 +292,12 @@ impl HistoryCommands {
                 loop {
                     match receiver.try_recv() {
                         Ok(result) => {
-                            if state.multi_commit_selection.get_untracked().as_ref()
-                                == Some(&selection)
+                            if state
+                                .inspector_demand
+                                .get_untracked()
+                                .is_some_and(|(id, _)| id == tab_id)
+                                && state.multi_commit_selection.get_untracked().as_ref()
+                                    == Some(&selection)
                             {
                                 let (files, details, failed) = match result {
                                     Ok((files, details)) => (files, details, false),
@@ -387,6 +391,11 @@ impl HistoryCommands {
             self.clear_fast_selection(tab_id, requested_sha.as_str());
             return;
         };
+        if self.state.inspector_demand.get_untracked() != Some((tab_id, tab.load_id)) {
+            self.session.tabs.set(list);
+            self.clear_fast_selection(tab_id, sha.as_str());
+            return;
+        }
         let load_id = tab.load_id;
         let path = tab.path.clone();
         let git_executable = tab.git_executable.clone();
@@ -406,6 +415,40 @@ impl HistoryCommands {
             sha,
             short,
         };
+        let start = self
+            .state
+            .commit_load_queue
+            .lock()
+            .unwrap()
+            .enqueue(request);
+        if let Some(request) = start {
+            self.start_commit_load(request);
+        }
+    }
+
+    pub(crate) fn load_visible_inspector(&self) {
+        let Some(request) = self.session.tabs.with_untracked(|tabs| {
+            let tab = tabs.get(self.session.active.get_untracked())?;
+            let commit = tab.selected_commit()?;
+            if tab.details.is_some() {
+                return None;
+            }
+            Some(CommitLoadRequest {
+                tab_id: tab.id,
+                load_id: tab.load_id,
+                path: tab.path.clone(),
+                git_executable: tab.git_executable.clone(),
+                sha: commit.sha.clone(),
+                short: commit.short.clone(),
+            })
+        }) else {
+            return;
+        };
+        self.state.commit_info_loading.update(|loading| {
+            if !loading.contains(&(request.tab_id, request.sha.clone())) {
+                loading.push((request.tab_id, request.sha.clone()));
+            }
+        });
         let start = self
             .state
             .commit_load_queue
@@ -451,6 +494,8 @@ impl HistoryCommands {
                                 tab.id == tab_id
                                     && tab.loaded
                                     && tab.load_id == load_id
+                                    && command.state.inspector_demand.get_untracked()
+                                        == Some((tab_id, load_id))
                                     && command
                                         .state
                                         .fast_selection
@@ -499,26 +544,29 @@ impl HistoryCommands {
     }
 
     fn start_next_commit_load(&self) {
-        let next = self.state.commit_load_queue.lock().unwrap().finish();
-        if let Some(request) = next {
-            let already_loaded = self
-                .session
-                .tabs
-                .get_untracked()
-                .iter()
-                .find(|tab| tab.id == request.tab_id)
-                .is_some_and(|tab| {
-                    tab.details.is_some()
-                        && tab.error.is_none()
-                        && tab
-                            .selected_commit()
-                            .is_some_and(|commit| commit.sha == request.sha)
+        loop {
+            let next = self.state.commit_load_queue.lock().unwrap().finish();
+            let Some(request) = next else { return };
+            let demand = (request.tab_id, request.load_id);
+            let still_needed = self.state.inspector_demand.get_untracked() == Some(demand)
+                && self.session.tabs.with_untracked(|tabs| {
+                    tabs.iter()
+                        .find(|tab| tab.id == request.tab_id)
+                        .is_some_and(|tab| {
+                            tab.details.is_none()
+                                && tab.error.is_none()
+                                && tab
+                                    .selected_commit()
+                                    .is_some_and(|commit| commit.sha == request.sha)
+                        })
                 });
-            if already_loaded {
-                self.start_next_commit_load();
-            } else {
+            if still_needed {
                 self.start_commit_load(request);
+                return;
             }
+            self.state.commit_info_loading.update(|items| {
+                items.retain(|(id, sha)| *id != request.tab_id || sha != &request.sha);
+            });
         }
     }
 
@@ -733,6 +781,11 @@ impl HistoryCommands {
                 })
             })
             .unwrap_or(crate::Mode::History);
+        self.session.tabs.update(|tabs| {
+            if let Some(tab) = tabs.get_mut(current) {
+                ops::clear_blame(tab);
+            }
+        });
         self.mode.set(target);
     }
 

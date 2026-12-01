@@ -457,7 +457,17 @@ impl Tab {
                 .and_then(|path| self.changes.iter().position(|file| file.path == path))
             {
                 self.selected_change = Some(index);
-                crate::features::changes::ops::load_change_diff(self, index);
+                if let Ok(repo) = self.open_repo()
+                    && let Ok((patch, staged_hunks, _)) =
+                        crate::features::changes::ops::read_change_diff(
+                            &repo,
+                            &self.changes[index],
+                            false,
+                        )
+                {
+                    self.change_diff = patch;
+                    self.change_hunk_staged = staged_hunks;
+                }
             }
             if let Some(oid) = resume.stash_oid {
                 self.stash_diff = crate::features::refs::ops::show_stash_diff(self, &oid, false)
@@ -517,6 +527,50 @@ impl Tab {
                     self.show_commit_diff = false;
                 }
             }
+        }
+    }
+
+    pub(crate) fn has_invisible_payload(&self, mode: crate::Mode, right_open: bool) -> bool {
+        let history = mode == crate::Mode::History;
+        let blame = mode == crate::Mode::Blame;
+        (!blame
+            && (!self.blame.is_empty()
+                || !self.file_history.is_empty()
+                || !self.blame_patch.raw.is_empty()))
+            || (!history
+                && !blame
+                && (self.show_commit_diff
+                    || self.file_patch.is_some()
+                    || !self.patch.raw.is_empty()))
+            || (!blame
+                && mode != crate::Mode::Changes
+                && (self.selected_change.is_some() || self.stash_diff.is_some()))
+            || (!(history && right_open)
+                && self.file_patch.is_none()
+                && (self.details.is_some() || !self.files.is_empty()))
+    }
+
+    pub(crate) fn release_invisible_payload(&mut self, mode: crate::Mode, right_open: bool) {
+        let history = mode == crate::Mode::History;
+        let blame = mode == crate::Mode::Blame;
+        if !blame {
+            crate::features::history::ops::clear_blame(self);
+        }
+        if !history && !blame {
+            self.show_commit_diff = false;
+            self.file_patch = None;
+            self.patch = Default::default();
+            self.selected_file = None;
+        }
+        if !blame && mode != crate::Mode::Changes {
+            self.selected_change = None;
+            self.change_diff = Default::default();
+            self.change_hunk_staged = Vec::new();
+            self.stash_diff = None;
+        }
+        if !(history && right_open) && self.file_patch.is_none() {
+            self.details = None;
+            self.files = Vec::new();
         }
     }
 
@@ -1912,6 +1966,24 @@ mod tests {
         let loaded = load_tab(&repo.path.display().to_string(), &LogFilter::default());
         assert!(!loaded.loading, "装载完成后应清掉 loading");
         assert!(loaded.loaded, "装载完成后应标记仓库数据可用");
+    }
+
+    #[test]
+    fn hidden_inspector_releases_details_but_keeps_the_visible_file_diff() {
+        let fixture = crate::test_support::TempRepo::new("hidden-inspector");
+        let mut tab = load_tab(fixture.path.to_str().unwrap(), &LogFilter::default());
+        assert!(tab.details.is_some());
+        assert!(tab.has_invisible_payload(crate::Mode::History, false));
+        tab.release_invisible_payload(crate::Mode::History, false);
+        assert!(tab.details.is_none());
+        assert!(tab.files.is_empty());
+        assert!(tab.selected_commit().is_some());
+
+        tab.file_patch = Some(("a.txt".into(), Default::default()));
+        tab.release_invisible_payload(crate::Mode::History, false);
+        assert!(tab.file_patch.is_some());
+        tab.release_invisible_payload(crate::Mode::Agent, false);
+        assert!(tab.file_patch.is_none());
     }
 
     #[test]
