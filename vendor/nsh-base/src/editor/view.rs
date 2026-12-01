@@ -1203,7 +1203,9 @@ fn row_view(
                             .and_then(|d| d.line_style.clone())
                     })
                     .collect();
-                Style::from_decls(styles.iter().flat_map(|s| s.decls().iter().cloned()))
+                styles
+                    .iter()
+                    .fold(Style::default(), |merged, style| merged.then(style))
             }
         });
     let span_ed = ed.clone();

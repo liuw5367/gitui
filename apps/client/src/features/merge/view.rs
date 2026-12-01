@@ -1,5 +1,6 @@
 //! 冲突解决视图（设计板 14）：操作说明、快捷工具栏、Base 与三方结果编辑区。
 
+mod blocks;
 mod files;
 
 use super::commands::MergeCommands;
@@ -7,6 +8,7 @@ use super::state::MergeState;
 use crate::app::session::{ConflictDraft, Tab};
 use crate::design::{self, metrics};
 use crate::i18n;
+use crate::ui::code_alignment::{AlignedScroll, align_three, compute_alignment, decorate, spacers};
 use domain::conflict::Side;
 use nsh_core::prelude::*;
 
@@ -22,18 +24,16 @@ fn code_pane(
     title_key: &'static str,
     path: String,
     bytes: Option<&[u8]>,
+    configure: impl FnOnce(crate::ui::text_input::CodeEditor) -> AnyElement,
 ) -> AnyElement {
     let body = match bytes {
-        None => crate::ui::text_input::code_view(
+        None => configure(crate::ui::text_input::code_view(
             path,
             String::new(),
             i18n::t(language.get_untracked().as_str(), "conflicts.sideDeleted"),
-        )
-        .into_element(),
+        )),
         Some(bytes) => match conflict_text(bytes) {
-            Some(value) => {
-                crate::ui::text_input::code_view(path, value, String::new()).into_element()
-            }
+            Some(value) => configure(crate::ui::text_input::code_view(path, value, String::new())),
             None => view()
                 .w_full()
                 .flex_1()
@@ -127,6 +127,34 @@ pub(crate) fn conflict_view(
         move || cmd.abort_operation()
     };
 
+    // Draft text updates the mounted editor and its controls without
+    // replacing the split view, which would lose focus and undo history.
+    let structure = computed(move || {
+        tab.get().map(|mut current| {
+            for draft in current.conflict_drafts.values_mut() {
+                if let ConflictDraft::Text(text) = draft {
+                    text.clear();
+                }
+            }
+            if !current.conflict_binary
+                && let Some(path) = current.conflict_paths.get(current.conflict_index)
+                && current.conflicts.contains(path)
+            {
+                current
+                    .conflict_drafts
+                    .entry(path.clone())
+                    .or_insert_with(|| ConflictDraft::Text(String::new()));
+            }
+            current
+        })
+    });
+    let result_value = computed(move || {
+        tab.with(|tab| {
+            tab.as_ref()
+                .map(super::ops::conflict_result)
+                .unwrap_or_default()
+        })
+    });
     return view()
         .absolute()
         .inset(px(0.0))
@@ -150,7 +178,7 @@ pub(crate) fn conflict_view(
             }
         })
         .child(dynamic(move || -> AnyElement {
-            let Some(current) = tab.get() else {
+            let Some(current) = structure.get() else {
                 return view().w(px(0.0)).h(px(0.0)).into_element();
             };
             if !current.conflict_open {
@@ -182,17 +210,56 @@ pub(crate) fn conflict_view(
             let result_is_delete = matches!(result_draft.as_ref(), Some(ConflictDraft::Delete));
             let result_is_binary = matches!(result_draft.as_ref(), Some(ConflictDraft::Binary(_)))
                 || (result_draft.is_none() && current.conflict_binary);
-            let result_text = super::ops::conflict_result(&current);
-            let has_markers = domain::conflict::has_markers(result_text.as_str());
+            let result_text = result_value.get_untracked();
             let operation = current.operation;
             let can_continue = unresolved_count == 0
                 && current.conflict_drafts.is_empty()
                 && operation != git::Operation::None;
             let can_mark = selected_is_unresolved
-                && !has_markers
                 && (!result_is_binary
                     || matches!(result_draft.as_ref(), Some(ConflictDraft::Binary(_))));
 
+            let scroll = AlignedScroll::<3>::new();
+            let use_alignment = !result_is_binary
+                && !result_is_delete
+                && conflict_sides.as_ref().is_some_and(|sides| {
+                    [&sides.ours, &sides.theirs].into_iter().all(|bytes| {
+                        bytes
+                            .as_deref()
+                            .is_some_and(|bytes| conflict_text(bytes).is_some())
+                    })
+                });
+            let align = use_alignment.then(|| {
+                let sides = conflict_sides.as_ref().unwrap();
+                let ours = conflict_text(sides.ours.as_deref().unwrap()).unwrap();
+                let theirs = conflict_text(sides.theirs.as_deref().unwrap()).unwrap();
+                compute_alignment(
+                    move || vec![ours.clone(), result_value.get(), theirs.clone()],
+                    |inputs| align_three(&inputs[0], &inputs[1], &inputs[2]),
+                )
+            });
+            let configure = |pane: usize, editor: crate::ui::text_input::CodeEditor| {
+                let editor = if let Some(align) = align {
+                    editor
+                        .spacer_rows(move || align.with(|panes| spacers(&panes[pane])))
+                        .decorations(move || {
+                            align.with(|panes| decorate(&panes[pane].changes, pane == 1))
+                        })
+                } else {
+                    editor
+                };
+                if use_alignment || pane == 1 {
+                    scroll.bind(pane, editor).into_element()
+                } else {
+                    editor.into_element()
+                }
+            };
+            let block_toolbar = if selected_is_unresolved && !result_is_binary && !result_is_delete
+            {
+                blocks::toolbar(language, result_value, scroll.clone())
+            } else {
+                view().into_element()
+            };
             let detail: AnyElement = if let Some(path) = selected_path.clone() {
                 let sides = conflict_sides.clone();
                 let ours = code_pane(
@@ -200,6 +267,7 @@ pub(crate) fn conflict_view(
                     "conflicts.ours",
                     path.clone(),
                     sides.as_ref().and_then(|sides| sides.ours.as_deref()),
+                    |editor| configure(0, editor),
                 );
                 let sides = conflict_sides.clone();
                 let theirs = code_pane(
@@ -207,6 +275,7 @@ pub(crate) fn conflict_view(
                     "conflicts.theirs",
                     path.clone(),
                     sides.as_ref().and_then(|sides| sides.theirs.as_deref()),
+                    |editor| configure(2, editor),
                 );
                 let result_body: AnyElement = if result_is_binary {
                     view()
@@ -227,40 +296,38 @@ pub(crate) fn conflict_view(
                         )
                         .into_element()
                 } else if !selected_is_unresolved {
-                    crate::ui::text_input::code_view(
-                        path.clone(),
-                        result_text.clone(),
-                        if result_is_delete {
-                            i18n::t(
-                                language.get_untracked().as_str(),
-                                "conflicts.resultWillDelete",
-                            )
-                        } else {
-                            String::new()
-                        },
+                    configure(
+                        1,
+                        crate::ui::text_input::code_view(
+                            path.clone(),
+                            result_text.clone(),
+                            if result_is_delete {
+                                i18n::t(
+                                    language.get_untracked().as_str(),
+                                    "conflicts.resultWillDelete",
+                                )
+                            } else {
+                                String::new()
+                            },
+                        ),
                     )
-                    .into_element()
                 } else {
                     let placeholder_key = if result_is_delete {
                         "conflicts.resultWillDelete"
                     } else {
                         "conflicts.resultPlaceholder"
                     };
-                    let result_tab = tab.clone();
                     let update_result = update_result.clone();
-                    crate::ui::text_input::code_editor(
-                        path.clone(),
-                        move || {
-                            result_tab
-                                .get()
-                                .map(|tab| super::ops::conflict_result(&tab))
-                                .unwrap_or_default()
-                        },
-                        i18n::t(language.get_untracked().as_str(), placeholder_key),
-                        || false,
-                        move |value| update_result(value.to_string()),
+                    configure(
+                        1,
+                        crate::ui::text_input::code_editor(
+                            path.clone(),
+                            move || result_value.get(),
+                            i18n::t(language.get_untracked().as_str(), placeholder_key),
+                            || false,
+                            move |value| update_result(value.to_string()),
+                        ),
                     )
-                    .into_element()
                 };
                 let result_header_key = if selected_is_unresolved {
                     "conflicts.resultEditable"
@@ -540,16 +607,22 @@ pub(crate) fn conflict_view(
                             },
                         ))
                         .child(small_separator())
-                        .child(crate::ui::button::button(
-                            move || i18n::t(language.get().as_str(), "conflicts.markResolved"),
-                            crate::ui::button::ButtonVariant::Secondary,
-                            crate::ui::button::ButtonSize::Small,
-                            !can_mark,
-                            {
-                                let mark = mark.clone();
-                                move || mark()
-                            },
-                        ))
+                        .child(dynamic({
+                            let mark = mark.clone();
+                            move || {
+                                crate::ui::button::button(
+                                    move || {
+                                        i18n::t(language.get().as_str(), "conflicts.markResolved")
+                                    },
+                                    crate::ui::button::ButtonVariant::Secondary,
+                                    crate::ui::button::ButtonSize::Small,
+                                    !can_mark
+                                        || result_value
+                                            .with(|text| domain::conflict::has_markers(text)),
+                                    mark.clone(),
+                                )
+                            }
+                        }))
                         .child(
                             if settings.with(|settings| settings.merge_tool != "builtin")
                                 && selected_is_unresolved
@@ -616,6 +689,7 @@ pub(crate) fn conflict_view(
                             move || files_open.set(!files_open.get_untracked()),
                         )),
                 )
+                .child(block_toolbar)
                 .child(base_strip)
                 .child(view().w_full().flex_1().min_h_0().child(detail))
                 .child(

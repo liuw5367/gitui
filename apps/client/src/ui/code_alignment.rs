@@ -105,6 +105,7 @@ impl<const N: usize> AlignedScroll<N> {
     pub(crate) fn bind(&self, pane: usize, editor: EditorElement) -> EditorElement {
         let scroll = self.clone();
         editor
+            .scroll_beyond_last_line(nsh_base::EditorScrollBeyond::from(false))
             .component_ref(&self.editors[pane])
             .on_vertical_scroll(move |offset: &Points| {
                 let mut pending = scroll.forwarded.get();
@@ -168,5 +169,112 @@ mod tests {
         assert_eq!(left.spacers, vec![(1, 2)]);
         assert!(right.spacers.is_empty());
         assert_eq!(right.changes, vec![1..3]);
+    }
+}
+
+/// Project both comparisons onto the Result lines. A gap belonging to either
+/// source gets the same number of visual rows in all three panes.
+pub(crate) fn align_three(ours: &str, result: &str, theirs: &str) -> [PaneAlignment; 3] {
+    let ours = ours.replace("\r\n", "\n");
+    let result = result.replace("\r\n", "\n");
+    let theirs = theirs.replace("\r\n", "\n");
+    let lines = result.split('\n').count();
+    let (left, center_left) = projection(&ours, &result, lines);
+    let (right, center_right) = projection(&theirs, &result, lines);
+    let [mut ours_pane, mut result_pane, mut theirs_pane] = <[PaneAlignment; 3]>::default();
+    for boundary in 0..=lines {
+        let (left_at, left_extra, left_line) = left[boundary];
+        let (right_at, right_extra, right_line) = right[boundary];
+        let extra = left_extra.max(right_extra);
+        for (pane, at, count) in [
+            (&mut ours_pane, left_at + left_extra, extra - left_extra),
+            (&mut result_pane, boundary, extra),
+            (
+                &mut theirs_pane,
+                right_at + right_extra,
+                extra - right_extra,
+            ),
+        ] {
+            if count > 0 {
+                pane.spacers.push((at, count));
+            }
+        }
+        if boundary < lines {
+            if !left_line {
+                ours_pane.spacers.push((left_at + left_extra, 1));
+            }
+            if !right_line {
+                theirs_pane.spacers.push((right_at + right_extra, 1));
+            }
+        }
+    }
+    ours_pane.changes = center_left.iter().map(|(ours, _)| ours.clone()).collect();
+    theirs_pane.changes = center_right
+        .iter()
+        .map(|(theirs, _)| theirs.clone())
+        .collect();
+    result_pane.changes = center_left
+        .iter()
+        .chain(&center_right)
+        .map(|(_, result)| result.clone())
+        .collect();
+    [ours_pane, result_pane, theirs_pane]
+}
+
+type LineChanges = Vec<(Range<usize>, Range<usize>)>;
+type Projection = Vec<(usize, usize, bool)>;
+
+fn projection(source: &str, center: &str, lines: usize) -> (Projection, LineChanges) {
+    let changes = nsh_base::diff_line_changes(source, center);
+    let mut data = vec![(0, 0, false); lines + 1];
+    let mut old_at = 0;
+    let mut new_at = 0;
+    for (old, new) in &changes {
+        for entry in &mut data[new_at..new.start] {
+            entry.2 = true;
+        }
+        for (index, entry) in data[new.clone()].iter_mut().enumerate() {
+            entry.2 = index < old.len();
+        }
+        data[new.end].1 += old.len().saturating_sub(new.len());
+        new_at = new.end;
+        old_at = old.end;
+    }
+    let source_lines = source.split('\n').count();
+    for entry in &mut data[new_at..lines] {
+        entry.2 = old_at < source_lines;
+        old_at += usize::from(entry.2);
+    }
+    data[lines].1 += source_lines.saturating_sub(old_at);
+    // Gaps between two hunks were recorded when closing the preceding
+    // hunk. Their anchor is before the source line mapped to the center.
+    let mut consumed = 0;
+    for (at, extra, real) in &mut data {
+        *at = consumed;
+        consumed += *extra + usize::from(*real);
+    }
+    (data, changes)
+}
+
+#[cfg(test)]
+mod merge_tests {
+    use super::*;
+
+    #[test]
+    fn aligns_matching_lines_after_insertions_from_different_sides() {
+        let [ours, result, theirs] =
+            align_three("a\nx\nb\nd\n", "a\nb\nc\nd\n", "a\nb\ny\nz\nc\nd\n");
+        let row = |pane: &PaneAlignment, line| {
+            line + pane
+                .spacers
+                .iter()
+                .filter(|(at, _)| *at <= line)
+                .map(|(_, rows)| rows)
+                .sum::<usize>()
+        };
+        assert_eq!(row(&ours, 2), row(&result, 1));
+        assert_eq!(row(&theirs, 1), row(&result, 1));
+        assert_eq!(row(&ours, 3), row(&result, 3));
+        assert_eq!(row(&theirs, 5), row(&result, 3));
     }
 }

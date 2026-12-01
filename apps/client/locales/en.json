@@ -544,6 +544,11 @@
     "stashRestoredAfterCheckout": "Changes restored on the switched branch"
   },
   "conflicts": {
+    "previousBlock": "Previous conflict block",
+    "nextBlock": "Next conflict block",
+    "acceptBlockOurs": "Accept block from Ours",
+    "acceptBlockTheirs": "Accept block from Theirs",
+    "acceptBlockBoth": "Accept both for block",
     "openExternal": "External Merge…",
     "externalFailed": "Could not open or read the external merge result",
     "externalChanged": "The conflict or its draft changed. The external result was not imported.",

@@ -145,6 +145,8 @@ pub(crate) fn text_area_auto_grow(
     );
 }
 
+pub(crate) type CodeEditor = nsh_base::EditorElement;
+
 /// Syntax-highlighted, controlled code editor used by the merge result pane.
 pub(crate) fn code_editor(
     path: String,
@@ -152,7 +154,7 @@ pub(crate) fn code_editor(
     placeholder: impl Into<String>,
     read_only: impl Fn() -> bool + 'static,
     on_change: impl Fn(&str) + 'static,
-) -> nsh_base::EditorElement {
+) -> CodeEditor {
     return nsh_base::editor()
         .language(path)
         .value(move || SharedString::from(get()))
@@ -167,11 +169,7 @@ pub(crate) fn code_editor(
 }
 
 /// Syntax-highlighted read-only code pane for merge base/ours/theirs.
-pub(crate) fn code_view(
-    path: String,
-    value: String,
-    placeholder: impl Into<String>,
-) -> nsh_base::EditorElement {
+pub(crate) fn code_view(path: String, value: String, placeholder: impl Into<String>) -> CodeEditor {
     return nsh_base::editor()
         .language(path)
         .default_value(value)

@@ -544,6 +544,11 @@
     "stashRestoredAfterCheckout": "改动已恢复到切换后的分支"
   },
   "conflicts": {
+    "previousBlock": "上一处冲突",
+    "nextBlock": "下一处冲突",
+    "acceptBlockOurs": "本块接受我方",
+    "acceptBlockTheirs": "本块接受对方",
+    "acceptBlockBoth": "本块接受双方",
     "openExternal": "外部合并…",
     "externalFailed": "无法打开外部合并工具或读取结果",
     "externalChanged": "冲突或草稿已变化，外部结果未导入。",
