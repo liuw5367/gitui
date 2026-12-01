@@ -7,7 +7,7 @@ use nsh_core::prelude::*;
 use nsh_platform_macos::{
     ComponentContext, Components, NativeComponent,
     objc2::{
-        DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send,
+        AnyThread, DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send,
         rc::Retained,
         runtime::{NSObjectProtocol, ProtocolObject},
     },
@@ -16,7 +16,10 @@ use nsh_platform_macos::{
         NSMutableParagraphStyle, NSParagraphStyleAttributeName, NSScrollView, NSTextDelegate,
         NSTextField, NSTextInputClient, NSTextView, NSTextViewDelegate, NSView,
     },
-    objc2_foundation::{NSNotification, NSObject, NSPoint, NSRange, NSRect, NSSize, NSString},
+    objc2_foundation::{
+        NSMutableAttributedString, NSNotification, NSObject, NSPoint, NSRange, NSRect, NSSize,
+        NSString,
+    },
 };
 use serde_json::{Value, json};
 
@@ -59,6 +62,61 @@ fn row_count(block: &DisplayRows) -> usize {
         RowKind::Head(lines) => lines.len(),
         RowKind::Padding(count) => *count,
     }
+}
+
+fn changed_words(before: &str, after: &str) -> [Vec<NSRange>; 2] {
+    use imara_diff::{Algorithm, Diff, InternedInput};
+    fn words(line: &str) -> Vec<&str> {
+        let mut starts = Vec::new();
+        let mut previous = None;
+        for (offset, ch) in line.char_indices() {
+            let kind = if ch.is_alphanumeric() || ch == '_' {
+                0
+            } else if ch.is_whitespace() {
+                1
+            } else {
+                2
+            };
+            if previous != Some(kind) || kind == 2 {
+                starts.push(offset);
+            }
+            previous = Some(kind);
+        }
+        starts.push(line.len());
+        starts
+            .windows(2)
+            .map(|range| &line[range[0]..range[1]])
+            .collect()
+    }
+
+    // 单行过长时保留整行着色，避免在 AppKit 布局线程比较大段压缩文本。
+    if before.len().max(after.len()) > 4096 {
+        return Default::default();
+    }
+    let words = [words(before), words(after)];
+    let offsets = words.each_ref().map(|tokens| {
+        let mut offsets = Vec::with_capacity(tokens.len() + 1);
+        offsets.push(0);
+        for token in tokens {
+            offsets.push(offsets.last().copied().unwrap_or(0) + token.encode_utf16().count());
+        }
+        offsets
+    });
+    let mut input = InternedInput::default();
+    input.update_before(words[0].iter().copied());
+    input.update_after(words[1].iter().copied());
+    let diff = Diff::compute(Algorithm::Myers, &input);
+    let mut result = [Vec::new(), Vec::new()];
+    for hunk in diff.hunks() {
+        for (side, range) in [hunk.before, hunk.after].into_iter().enumerate() {
+            if !range.is_empty() {
+                let start = offsets[side][range.start as usize];
+                let end = offsets[side][range.end as usize];
+                result[side].push(NSRange::new(start, end - start));
+            }
+        }
+    }
+    result
 }
 
 fn utf16_paragraphs(text: &str) -> Vec<NSRange> {
@@ -324,9 +382,41 @@ impl ProjectedText {
                 );
             }
         }
+        let source: Vec<_> = before.lines().collect();
+        let worktree: Vec<_> = after.lines().collect();
+        let mut old_words = std::collections::BTreeMap::new();
+        let old_word_color = NSColor::systemRedColor().colorWithAlphaComponent(0.27);
+        let new_word_color = NSColor::systemGreenColor().colorWithAlphaComponent(0.32);
+        for (head, new) in changes[0].iter().zip(&changes[1]) {
+            for (old_line, new_line) in head.clone().zip(new.clone()) {
+                let (Some(old), Some(new)) = (source.get(old_line), worktree.get(new_line)) else {
+                    continue;
+                };
+                let [old_ranges, new_ranges] = changed_words(old, new);
+                if projection == Projection::Unified && !old_ranges.is_empty() {
+                    old_words.insert(old_line, old_ranges.clone());
+                }
+                let (line, ranges, color) = if side == 0 {
+                    (old_line, old_ranges, &old_word_color)
+                } else {
+                    (new_line, new_ranges, &new_word_color)
+                };
+                if let Some(line) = paragraphs.get(line) {
+                    for range in ranges {
+                        let range = NSRange::new(line.location + range.location, range.length);
+                        unsafe {
+                            layout.addTemporaryAttribute_value_forCharacterRange(
+                                NSBackgroundColorAttributeName,
+                                color,
+                                range,
+                            )
+                        };
+                    }
+                }
+            }
+        }
         layout.ensureLayoutForTextContainer(&container);
         let origin = self.editor.textContainerOrigin();
-        let source: Vec<_> = before.lines().collect();
         let mut bottom = 0.0_f64;
         for block in rows {
             let count = row_count(&block);
@@ -360,6 +450,33 @@ impl ProjectedText {
                 label.setBackgroundColor(Some(
                     &NSColor::systemRedColor().colorWithAlphaComponent(0.1),
                 ));
+                if let Some(ranges) = old_words.get(&(start + offset)) {
+                    let contents = NSMutableAttributedString::initWithString(
+                        NSMutableAttributedString::alloc(),
+                        &NSString::from_str(line),
+                    );
+                    let whole = NSRange::new(0, contents.length());
+                    unsafe {
+                        contents.addAttribute_value_range(
+                            nsh_platform_macos::objc2_app_kit::NSFontAttributeName,
+                            &font(),
+                            whole,
+                        );
+                        contents.addAttribute_value_range(
+                            nsh_platform_macos::objc2_app_kit::NSForegroundColorAttributeName,
+                            &NSColor::systemRedColor(),
+                            whole,
+                        );
+                        for range in ranges {
+                            contents.addAttribute_value_range(
+                                NSBackgroundColorAttributeName,
+                                &old_word_color,
+                                *range,
+                            );
+                        }
+                    }
+                    label.setAttributedStringValue(&contents);
+                }
                 label.setSelectable(false);
                 let y = top + stride * offset as f64;
                 let width = self
@@ -670,10 +787,23 @@ pub(crate) fn verify_on_main_thread() {
                 index,
                 std::ptr::null_mut(),
             )
-            .is_some()
+            .and_then(|color| color.downcast::<NSColor>().ok())
     };
-    assert!(!background(0));
-    assert!(background(changed_at));
+    assert!(background(0).is_none());
+    assert!(
+        background(changed_at).unwrap().alphaComponent()
+            > background(changed_at + 4).unwrap().alphaComponent()
+    );
+    let old_label = text.labels[0].attributedStringValue();
+    let old_word = |index| unsafe {
+        old_label.attribute_atIndex_effectiveRange(
+            NSBackgroundColorAttributeName,
+            index,
+            std::ptr::null_mut(),
+        )
+    };
+    assert!(old_word(0).is_some());
+    assert!(old_word(4).is_none());
     let row_frame = |character| {
         let glyph = layout.glyphIndexForCharacterAtIndex(character);
         unsafe {
@@ -769,6 +899,16 @@ pub(crate) fn verify_on_main_thread() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn inline_diff_keeps_unchanged_words_and_respects_utf16_boundaries() {
+        let [old, new] = changed_words("🙂 let count = 41;", "🙂 let count = 42;");
+        assert_eq!(old, [NSRange::new(15, 2)]);
+        assert_eq!(new, [NSRange::new(15, 2)]);
+        let [old, new] = changed_words("x😀!", "x🦀!");
+        assert_eq!(old, [NSRange::new(1, 2)]);
+        assert_eq!(new, [NSRange::new(1, 2)]);
+    }
 
     #[test]
     fn utf16_offsets_keep_worktree_text_and_old_rows_separate() {
