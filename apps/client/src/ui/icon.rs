@@ -61,10 +61,10 @@ pub(crate) fn icon_view(
 }
 
 pub(crate) fn brand_mark(points: f32) -> impl IntoElement {
-    return image(asset!("icon.png"))
-        .w(px(points))
-        .h(px(points))
-        .flex_shrink_0();
+    let points = px(points);
+    // NSH 会用图像的固有尺寸计算滚动溢出，布局尺寸应与显示尺寸一致。
+    let source = nsh_core::element::ImageSrc::from(asset!("icon.png")).size(size(points, points));
+    return image(source).w(points).h(points).flex_shrink_0();
 }
 
 /// 行内默认色图标（三级文字色）。
@@ -82,6 +82,33 @@ mod tests {
     use super::*;
     use std::fs;
     use std::path::PathBuf;
+
+    #[component]
+    fn BrandMarkScrollFixture() -> impl IntoElement {
+        scroll()
+            .w(px(240.0))
+            .h(px(200.0))
+            .child(view().flex_row().child(brand_mark(44.0)))
+    }
+
+    #[test]
+    fn brand_mark_does_not_extend_scroll_content() {
+        let mut app = nsh_testing::Headless::start(nsh_engine::EngineConfig::new(
+            nsh_core::element::Root::of::<BrandMarkScrollFixture>(),
+        ))
+        .unwrap();
+        let extent = std::sync::Arc::new(std::sync::Mutex::new(None));
+        let observed = extent.clone();
+        app.observe(move |_, batch| {
+            for item in &batch.items {
+                if let nsh_core::MountItem::ScrollContent { size, .. } = item {
+                    *observed.lock().unwrap() = Some(size.height.0);
+                }
+            }
+        });
+        app.first_render().unwrap();
+        assert_eq!(*extent.lock().unwrap(), Some(200.0));
+    }
 
     /// 扫描 `src/` 里所有 `icon_view("name"` / `icon_button("name"` / `icon("name"`
     /// 的字面量，确认图标表里都有。图标名写错时，以前只会渲染空占位。
