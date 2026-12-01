@@ -572,14 +572,23 @@ pub(crate) fn discard_hunk(
         .first()
         .and_then(|file| file.hunks.first())
         .ok_or_else(|| "changes.noDiscardableHunk".to_string())?;
-    let worktree_patch = sections
-        .hunk_patch(0, 0)
-        .ok_or_else(|| "changes.noDiscardableHunk".to_string())?;
     let repo = tab.open_repo().map_err(|error| error.detail())?;
     let status = repo.status().map_err(|error| error.detail())?;
     let Some(entry) = status.iter().find(|entry| entry.path == path) else {
         return Err("changes.noDiscardableFileChanges".to_string());
     };
+    let current = if entry.index == '?' {
+        repo.untracked_file_diff_with_whitespace(path, ignore_whitespace)
+    } else {
+        repo.file_diff_from_head_with_whitespace(path, ignore_whitespace)
+    }
+    .map_err(|error| error.detail())?;
+    let current = domain::stage::Sections::parse(current.raw.as_str());
+    let index = unique_hunk(&current, target).ok_or_else(|| "changes.hunkChanged".to_string())?;
+    let worktree_patch = current
+        .hunk_patch(0, index)
+        .ok_or_else(|| "changes.noDiscardableHunk".to_string())?;
+    let target = &current.files[0].hunks[index];
     let staged_patch = if entry.index == '?' {
         String::new()
     } else {
@@ -605,6 +614,46 @@ pub(crate) fn discard_hunk(
     }
     refresh_changes(tab);
     return Ok(());
+}
+
+/// 新侧行号会随着前面的编辑位移，旧侧位置与实际变更内容用于确认目标。
+pub(crate) fn unique_hunk(
+    current: &domain::stage::Sections,
+    target: &domain::stage::Hunk,
+) -> Option<usize> {
+    fn changes(hunk: &domain::stage::Hunk) -> impl Iterator<Item = (u32, &str)> {
+        use domain::stage::{LineKind, classify};
+        let mut old = hunk.old_start;
+        hunk.lines
+            .iter()
+            .map(String::as_str)
+            .filter_map(move |line| {
+                let at = old;
+                match classify(line) {
+                    Some(LineKind::Context) => {
+                        old += 1;
+                        None
+                    }
+                    Some(LineKind::Remove) => {
+                        old += 1;
+                        Some((at, line))
+                    }
+                    Some(LineKind::Add) => Some((at, line)),
+                    _ if line == "\\ No newline at end of file" => Some((at, line)),
+                    _ => None,
+                }
+            })
+    }
+    let [file] = current.files.as_slice() else {
+        return None;
+    };
+    let mut matches = file
+        .hunks
+        .iter()
+        .enumerate()
+        .filter(|(_, hunk)| changes(hunk).eq(changes(target)));
+    let (index, _) = matches.next()?;
+    matches.next().is_none().then_some(index)
 }
 
 fn staged_patch_for_hunk(
@@ -1044,6 +1093,23 @@ mod tests {
         let second_hunk = domain::stage::Sections::parse(tab.change_diff.raw.as_str())
             .hunk_patch(0, 1)
             .expect("second hunk");
+        let on_disk = repo.path.join("a.txt");
+        let original = std::fs::read_to_string(&on_disk).expect("read changes");
+        let edited = original.replace("line14-unstaged", "line14-edited-after-selection");
+        std::fs::write(&on_disk, &edited).expect("edit after hunk selection");
+        assert_eq!(
+            discard_hunk(&mut tab, "a.txt", &second_hunk, false).unwrap_err(),
+            "changes.hunkChanged"
+        );
+        assert_eq!(std::fs::read_to_string(&on_disk).unwrap(), edited);
+        assert!(
+            tab.open_repo()
+                .unwrap()
+                .staged_file_patch_from_head_with_whitespace("a.txt", false)
+                .unwrap()
+                .contains("line2-staged")
+        );
+        std::fs::write(&on_disk, original).expect("restore selected hunk");
         discard_hunk(&mut tab, "a.txt", second_hunk.as_str(), false)
             .expect("discard unstaged middle hunk");
         let content = std::fs::read_to_string(repo.path.join("a.txt")).expect("read worktree");

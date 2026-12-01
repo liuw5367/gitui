@@ -376,6 +376,7 @@
   },
   "changes": {
     "discardOverlappingHunk": "This hunk overlaps other staged changes and cannot be discarded separately.",
+    "hunkChanged": "This hunk has changed. Refresh the diff and select it again.",
     "noDiscardableFileChanges": "This file has no changes left to discard.",
     "noDiscardableHunk": "This hunk has no changes to discard.",
     "changesCount": "%{count} changed",

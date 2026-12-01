@@ -376,6 +376,7 @@
   },
   "changes": {
     "discardOverlappingHunk": "这一段与其他暂存改动交叠，无法安全单独丢弃。",
+    "hunkChanged": "这一段改动已变化，请刷新差异后重新选择。",
     "noDiscardableFileChanges": "文件已没有待丢弃的改动。",
     "noDiscardableHunk": "这一段没有可丢弃的内容。",
     "changesCount": "%{count} 项改动",
