@@ -302,7 +302,10 @@ pub(crate) fn vertical(
         return (offset, goal);
     }
     let last = layout.row_count().saturating_sub(1);
-    let target = row as isize + rows;
+    let mut target = row as isize + rows;
+    while (0..=last as isize).contains(&target) && layout.is_spacer(target as usize) {
+        target += rows.signum();
+    }
     if target < 0 {
         (0, goal)
     } else if target as usize > last {

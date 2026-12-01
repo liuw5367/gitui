@@ -152,7 +152,7 @@ pub(crate) fn code_editor(
     placeholder: impl Into<String>,
     read_only: impl Fn() -> bool + 'static,
     on_change: impl Fn(&str) + 'static,
-) -> impl IntoElement {
+) -> nsh_base::EditorElement {
     return nsh_base::editor()
         .language(path)
         .value(move || SharedString::from(get()))
@@ -171,7 +171,7 @@ pub(crate) fn code_view(
     path: String,
     value: String,
     placeholder: impl Into<String>,
-) -> impl IntoElement {
+) -> nsh_base::EditorElement {
     return nsh_base::editor()
         .language(path)
         .default_value(value)

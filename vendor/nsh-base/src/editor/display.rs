@@ -30,6 +30,7 @@ use super::{
 /// shows, or a fold's first line.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct Row {
+    pub(crate) spacer: bool,
     /// The line the row shows (a fold's row: the fold's first line).
     pub(crate) line: usize,
     /// What it shows: byte offsets of the text, without the line break.
@@ -52,6 +53,7 @@ pub(crate) struct DisplayMap {
     metrics: Metrics,
     wrap_width: Option<Points>,
     folds: Vec<FoldRange>,
+    spacers: Vec<(usize, usize)>,
     rows: Vec<Row>,
     /// The first row of every line; a hidden line has its fold's row.
     line_rows: Vec<usize>,
@@ -84,7 +86,9 @@ impl DisplayMap {
             metrics: Metrics::new(measure, tab_size),
             wrap_width: None,
             folds: Vec::new(),
+            spacers: Vec::new(),
             rows: vec![Row {
+                spacer: false,
                 line: 0,
                 range: 0..0,
                 first: true,
@@ -149,6 +153,11 @@ impl DisplayMap {
         &self.folds
     }
 
+    pub(crate) fn set_spacers(&mut self, mut spacers: Vec<(usize, usize)>) {
+        spacers.sort_unstable_by_key(|item| item.0);
+        self.spacers = spacers;
+    }
+
     /// Lays the whole text out again (a new text, font, tab size, width or
     /// folds).
     pub(crate) fn rebuild(&mut self, buffer: &Buffer) {
@@ -171,6 +180,59 @@ impl DisplayMap {
             &mut laid,
             &mut self.scratch,
         );
+        if !self.spacers.is_empty() {
+            let row_count = laid.rows.len();
+            let mut insertions = self
+                .spacers
+                .iter()
+                .map(|&(line, count)| {
+                    (
+                        laid.line_rows.get(line).copied().unwrap_or(row_count),
+                        count,
+                    )
+                })
+                .peekable();
+            let mut rows = Vec::new();
+            let mut widths = Vec::new();
+            let mut real_rows = Vec::with_capacity(laid.rows.len());
+            for (index, (row, width)) in laid.rows.into_iter().zip(laid.widths).enumerate() {
+                while let Some((_, count)) = insertions.next_if(|(at, _)| *at == index) {
+                    rows.extend(std::iter::repeat_n(
+                        Row {
+                            spacer: true,
+                            line: row.line,
+                            range: row.range.start..row.range.start,
+                            first: false,
+                            indent: Points::ZERO,
+                        },
+                        count,
+                    ));
+                    widths.extend(std::iter::repeat_n(0.0, count));
+                }
+                real_rows.push(rows.len());
+                rows.push(row);
+                widths.push(width);
+            }
+            for (_, count) in insertions {
+                let end = rope.len_bytes();
+                rows.extend(std::iter::repeat_n(
+                    Row {
+                        spacer: true,
+                        line: line_count.saturating_sub(1),
+                        range: end..end,
+                        first: false,
+                        indent: Points::ZERO,
+                    },
+                    count,
+                ));
+                widths.extend(std::iter::repeat_n(0.0, count));
+            }
+            for row in &mut laid.line_rows {
+                *row = real_rows[*row];
+            }
+            laid.rows = rows;
+            laid.widths = widths;
+        }
         self.rows = laid.rows;
         *self.widths.get_mut() = laid.widths;
         self.line_rows = laid.line_rows;
@@ -193,6 +255,7 @@ impl DisplayMap {
         // A span that does not fit the rows laid out (a change the map
         // missed, or a setting changed) lays everything out again.
         if self.dirty
+            || !self.spacers.is_empty()
             || first + old_count > old_lines
             || old_lines + new_count != buffer.line_count() + old_count
         {
@@ -361,7 +424,7 @@ impl DisplayMap {
         }
         let first = self.line_rows[line];
         let count = self.rows[first..]
-            .partition_point(|row| row.line == line)
+            .partition_point(|row| row.line == line && !row.spacer)
             .max(1);
         let at = self.rows[first..first + count].partition_point(|row| row.range.start <= offset);
         let row = first + at.saturating_sub(1);
@@ -392,7 +455,7 @@ impl DisplayMap {
         let wraps = self
             .rows
             .get(index + 1)
-            .is_some_and(|next| next.line == row.line && !next.first);
+            .is_some_and(|next| next.line == row.line && !next.first && !next.spacer);
         match last {
             Some(at) if wraps => row.range.start + at,
             _ => row.range.end,
@@ -598,6 +661,10 @@ struct MapLayout<'a> {
 }
 
 impl RowLayout for MapLayout<'_> {
+    fn is_spacer(&self, row: usize) -> bool {
+        self.map.row(row).spacer
+    }
+
     fn row_count(&self) -> usize {
         self.map.row_count()
     }
@@ -654,6 +721,7 @@ fn layout_lines(
             // A fold shows its first line as one row; its other lines
             // have none.
             out.rows.push(Row {
+                spacer: false,
                 line,
                 range,
                 first: true,
@@ -673,6 +741,7 @@ fn layout_lines(
         match wrap {
             None => {
                 out.rows.push(Row {
+                    spacer: false,
                     line,
                     range,
                     first: true,
@@ -773,6 +842,7 @@ fn wrap_line(
     };
     let mut push = |range: Range<usize>, row_indent: f32, row_width: f32| {
         out.rows.push(Row {
+            spacer: false,
             line,
             first: range.start == 0,
             range: start + range.start..start + range.end,
@@ -1304,6 +1374,24 @@ mod tests {
         );
         assert_same_as_rebuilt(&map, &buffer);
         assert_eq!(map.row_count(), 4);
+    }
+
+    #[test]
+    fn spacers_shift_display_rows_without_adding_buffer_text() {
+        let buffer = Buffer::new("a\nb\n");
+        let mut map = map(&buffer, None, vec![]);
+        map.set_spacers(vec![(1, 2), (3, 1)]);
+        map.rebuild(&buffer);
+        assert_eq!(map.row_count(), 6);
+        assert_eq!(map.line_row(1), 3);
+        assert_eq!(map.locate(&buffer, 2).0, 3);
+        assert!(map.row(1).spacer);
+        assert_eq!(map.row_text(&buffer, 1).text, "");
+        assert!(map.row(5).spacer);
+        assert_eq!(
+            super::super::movement::vertical(&buffer, &map.layout(&buffer), 0, None, 1).0,
+            2
+        );
     }
 
     #[test]

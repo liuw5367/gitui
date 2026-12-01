@@ -224,6 +224,10 @@ impl Selections {
 /// several rows, a folded range's lines none): what vertical movements,
 /// presses and the view need of the layout. The display map implements it.
 pub(crate) trait RowLayout {
+    fn is_spacer(&self, _row: usize) -> bool {
+        false
+    }
+
     /// How many display rows there are (at least 1).
     fn row_count(&self) -> usize;
 

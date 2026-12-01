@@ -19,6 +19,18 @@ pub use parts::{DiffViewClasses, DiffViewPart, DiffViewStyles};
 
 use self::controller::Dv;
 
+/// Changed zero-based line ranges in the original and modified text.
+pub fn diff_line_changes(
+    original: &str,
+    modified: &str,
+) -> Vec<(std::ops::Range<usize>, std::ops::Range<usize>)> {
+    model::DiffModel::compute(original, modified)
+        .hunks
+        .into_iter()
+        .map(|hunk| (hunk.old, hunk.new))
+        .collect()
+}
+
 /// How a [`DiffView`] lays the two texts out.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, PropEnum)]
 pub enum DiffLayout {

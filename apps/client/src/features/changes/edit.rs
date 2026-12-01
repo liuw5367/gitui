@@ -39,7 +39,7 @@ impl WorktreeEdit {
                 .find(|entry| Path::new(&entry.path) == relative)
             {
                 Some(entry) => match repo.snapshot_content(&entry.oid).map_err(|e| e.detail())? {
-                    git::SnapshotContent::Text(text) => text,
+                    git::SnapshotContent::Text(text) => text.replace("\r\n", "\n"),
                     _ => return Err("The HEAD version is not text".into()),
                 },
                 None => String::new(),
@@ -208,127 +208,133 @@ pub(super) fn file_editor(cmd: &ChangesCommands, tab_id: u64, path: String) -> F
     )
     .into_element();
     let session = cmd.session.clone();
-    let panel =
-        Box::new(move || {
-            let Some(source) = edits
-                .with_untracked(|drafts| drafts.get(&key).map(|draft| Arc::clone(&draft.source)))
-            else {
-                return view().into_element();
-            };
-            let get_key = key.clone();
-            let input_key = key.clone();
-            let save_key = key.clone();
-            let cancel_key = key.clone();
-            let busy_key = key.clone();
+    let panel = Box::new(move || {
+        let Some(source) =
+            edits.with_untracked(|drafts| drafts.get(&key).map(|draft| Arc::clone(&draft.source)))
+        else {
+            return view().into_element();
+        };
+        let get_key = key.clone();
+        let input_key = key.clone();
+        let save_key = key.clone();
+        let cancel_key = key.clone();
+        let busy_key = key.clone();
+        let session = session.clone();
+        let busy = computed(move || {
+            edits.with(|drafts| drafts.get(&busy_key).is_some_and(|draft| draft.saving))
+        });
+        let save_controls = dynamic(move || {
+            let cancel_key = cancel_key.clone();
+            let save_key = save_key.clone();
             let session = session.clone();
-            let busy = computed(move || {
-                edits.with(|drafts| drafts.get(&busy_key).is_some_and(|draft| draft.saving))
-            });
-            let save_controls = dynamic(move || {
-                let cancel_key = cancel_key.clone();
-                let save_key = save_key.clone();
-                let session = session.clone();
-                let disabled = busy.get();
+            let disabled = busy.get();
+            view()
+                .flex_row()
+                .gap(px(8.0))
+                .p(px(8.0))
+                .child(button(
+                    move || i18n::t(language.get().as_str(), "common.cancel"),
+                    ButtonVariant::Secondary,
+                    ButtonSize::Small,
+                    disabled,
+                    move || {
+                        edits.update(|drafts| {
+                            drafts.remove(&cancel_key);
+                        });
+                    },
+                ))
+                .child(button(
+                    move || i18n::t(language.get().as_str(), "form.save"),
+                    ButtonVariant::Primary,
+                    ButtonSize::Small,
+                    disabled,
+                    move || {
+                        let Some((source, text)) = edits.with_untracked(|drafts| {
+                            let draft = drafts.get(&save_key)?;
+                            (!draft.saving).then(|| (Arc::clone(&draft.source), draft.text.clone()))
+                        }) else {
+                            return;
+                        };
+                        edits.update(|drafts| {
+                            drafts.get_mut(&save_key).unwrap().saving = true;
+                        });
+                        let save_key = save_key.clone();
+                        let session = session.clone();
+                        crate::shared::file_preview::load(
+                            move || source.save(&text),
+                            move |result| match result {
+                                Ok(()) => {
+                                    edits.update(|drafts| {
+                                        drafts.remove(&save_key);
+                                    });
+                                    session.refresh_after_repo_write(tab_id, false);
+                                }
+                                Err(error) => {
+                                    edits.update(|drafts| {
+                                        if let Some(draft) = drafts.get_mut(&save_key) {
+                                            draft.saving = false;
+                                        }
+                                    });
+                                    notice.set(Some(error.to_string()));
+                                }
+                            },
+                        );
+                    },
+                ))
+        });
+        use crate::ui::code_alignment::{
+            AlignedScroll, align_pair, compute_alignment, decorate, spacers,
+        };
+        let get_text = move || {
+            edits.with(|drafts| {
+                drafts
+                    .get(&get_key)
+                    .map(|draft| draft.text.clone())
+                    .unwrap_or_default()
+            })
+        };
+        let base = source.base.clone();
+        let align = compute_alignment(
+            {
+                let get_text = get_text.clone();
+                move || vec![base.clone(), get_text()]
+            },
+            |inputs| align_pair(&inputs[0], &inputs[1]),
+        );
+        let scroll = AlignedScroll::<2>::new();
+        let left = crate::ui::text_input::code_view(path.clone(), source.base.clone(), "")
+            .spacer_rows(move || align.with(|panes| spacers(&panes[0])))
+            .decorations(move || align.with(|panes| decorate(&panes[0].changes, false)));
+        let right = crate::ui::text_input::code_editor(
+            path.clone(),
+            get_text,
+            "",
+            move || busy.get(),
+            move |value| {
+                edits.update(|drafts| {
+                    if let Some(draft) = drafts.get_mut(&input_key) {
+                        draft.text = value.to_string();
+                    }
+                })
+            },
+        )
+        .spacer_rows(move || align.with(|panes| spacers(&panes[1])))
+        .decorations(move || align.with(|panes| decorate(&panes[1].changes, true)));
+        view()
+            .flex_col()
+            .flex_1()
+            .min_h_0()
+            .child(save_controls)
+            .child(
                 view()
                     .flex_row()
-                    .gap(px(8.0))
-                    .p(px(8.0))
-                    .child(button(
-                        move || i18n::t(language.get().as_str(), "common.cancel"),
-                        ButtonVariant::Secondary,
-                        ButtonSize::Small,
-                        disabled,
-                        move || {
-                            edits.update(|drafts| {
-                                drafts.remove(&cancel_key);
-                            });
-                        },
-                    ))
-                    .child(button(
-                        move || i18n::t(language.get().as_str(), "form.save"),
-                        ButtonVariant::Primary,
-                        ButtonSize::Small,
-                        disabled,
-                        move || {
-                            let Some((source, text)) = edits.with_untracked(|drafts| {
-                                let draft = drafts.get(&save_key)?;
-                                (!draft.saving)
-                                    .then(|| (Arc::clone(&draft.source), draft.text.clone()))
-                            }) else {
-                                return;
-                            };
-                            edits.update(|drafts| {
-                                drafts.get_mut(&save_key).unwrap().saving = true;
-                            });
-                            let save_key = save_key.clone();
-                            let session = session.clone();
-                            crate::shared::file_preview::load(
-                                move || source.save(&text),
-                                move |result| match result {
-                                    Ok(()) => {
-                                        edits.update(|drafts| {
-                                            drafts.remove(&save_key);
-                                        });
-                                        session.refresh_after_repo_write(tab_id, false);
-                                    }
-                                    Err(error) => {
-                                        edits.update(|drafts| {
-                                            if let Some(draft) = drafts.get_mut(&save_key) {
-                                                draft.saving = false;
-                                            }
-                                        });
-                                        notice.set(Some(error.to_string()));
-                                    }
-                                },
-                            );
-                        },
-                    ))
-            });
-            view()
-                .flex_col()
-                .flex_1()
-                .min_h_0()
-                .child(save_controls)
-                .child(
-                    view()
-                        .flex_row()
-                        .flex_1()
-                        .min_h_0()
-                        .child(
-                            view()
-                                .flex_1()
-                                .min_w_0()
-                                .child(crate::ui::text_input::code_view(
-                                    path.clone(),
-                                    source.base.clone(),
-                                    "",
-                                )),
-                        )
-                        .child(view().flex_1().min_w_0().child(
-                            crate::ui::text_input::code_editor(
-                                path.clone(),
-                                move || {
-                                    edits.with(|drafts| {
-                                        drafts
-                                            .get(&get_key)
-                                            .map(|draft| draft.text.clone())
-                                            .unwrap_or_default()
-                                    })
-                                },
-                                "",
-                                move || busy.get(),
-                                move |value| {
-                                    edits.update(|drafts| {
-                                        if let Some(draft) = drafts.get_mut(&input_key) {
-                                            draft.text = value.to_string();
-                                        }
-                                    })
-                                },
-                            ),
-                        )),
-                )
-                .into_element()
-        });
+                    .flex_1()
+                    .min_h_0()
+                    .child(view().flex_1().min_w_0().child(scroll.bind(0, left)))
+                    .child(view().flex_1().min_w_0().child(scroll.bind(1, right))),
+            )
+            .into_element()
+    });
     FileEditor {
         active,
         button: button_view,

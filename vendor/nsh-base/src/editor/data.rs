@@ -422,3 +422,12 @@ impl EditorEdit {
         }
     }
 }
+
+/// Blank display rows anchored before a document line.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, JsObject)]
+pub struct EditorSpacer {
+    /// Zero-based anchor line. A line beyond the buffer appends the spacer.
+    pub line: u32,
+    /// Number of visual rows to insert at the anchor.
+    pub rows: u32,
+}

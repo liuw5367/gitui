@@ -321,10 +321,17 @@ impl Ed {
         effect(move || {
             let wrap = ed.props.soft_wrap.get();
             let width = ed.text_width.get();
+            let spacers = ed.props.spacer_rows.get();
             let mut st = ed.st.borrow_mut();
             let st = &mut *st;
             let wrap_width = (wrap && width.0 > 0.0).then_some(width);
             st.display.set_wrap_width(wrap_width);
+            st.display.set_spacers(
+                spacers
+                    .into_iter()
+                    .map(|spacer| (spacer.line as usize, spacer.rows as usize))
+                    .collect(),
+            );
             st.display.rebuild(&st.buffer);
             ed.bump_text();
         });

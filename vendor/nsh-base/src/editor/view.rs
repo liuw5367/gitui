@@ -11,7 +11,7 @@ use nsh_core::{
 };
 
 use super::{
-    EditorDiagnosticSeverity, EditorPart, EditorProps,
+    EditorDiagnosticSeverity, EditorEvent, EditorPart, EditorProps,
     controller::Ed,
     state::{GutterMark, GutterPlace, RowContent, RulerMark, SpanTags},
 };
@@ -107,6 +107,7 @@ pub(crate) fn render(ed: Ed) -> impl IntoElement {
                 .on_scroll(move |e: &ScrollEvent| {
                     vscroll_ed.scroll_y.set(e.offset.y);
                     vscroll_ed.viewport.set(e.size);
+                    vscroll_ed.cx.emit(EditorEvent::VerticalScroll(e.offset.y));
                     // Lines scrolled into view far past the parse are guessed.
                     vscroll_ed.schedule_highlight();
                 })

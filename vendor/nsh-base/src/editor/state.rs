@@ -736,7 +736,7 @@ impl State {
 
     /// The content of display row `row`.
     pub(crate) fn row_content(&self, row: usize) -> RowContent {
-        if row >= self.display.row_count() {
+        if row >= self.display.row_count() || self.display.row(row).spacer {
             return RowContent::default();
         }
         let info = self.display.row(row).clone();
@@ -897,7 +897,9 @@ impl State {
     }
 
     fn row_is_last_of_line(&self, row: usize) -> bool {
-        row + 1 >= self.display.row_count() || self.display.row(row + 1).first
+        row + 1 >= self.display.row_count()
+            || self.display.row(row + 1).first
+            || self.display.row(row + 1).spacer
     }
 
     /// What the gutter shows on row `row`.
@@ -1074,6 +1076,9 @@ impl State {
         let space = self.display.space_width();
         for row in first_row.max(rows.start)..=last_row.min(rows.end.saturating_sub(1)) {
             let info = self.display.row(row);
+            if info.spacer {
+                continue;
+            }
             let start = range.start.max(info.range.start);
             let end = range.end.min(info.range.end);
             let x0 = if start <= info.range.start {

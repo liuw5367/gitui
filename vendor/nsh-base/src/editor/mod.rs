@@ -48,7 +48,7 @@ pub use data::{
     EditorDiagnosticRelatedInformation, EditorDiagnosticSeverity, EditorDiagnosticTag, EditorEdit,
     EditorFoldRange, EditorGutterMark, EditorGutterPlacement, EditorLocation,
     EditorOverviewRulerLane, EditorOverviewRulerMark, EditorPosition, EditorRange, EditorSearch,
-    EditorSearchResult, EditorSelection, EditorToken,
+    EditorSearchResult, EditorSelection, EditorSpacer, EditorToken,
 };
 pub use definition::{EditorCodeActionRequest, EditorDefinitionRequest, EditorDefinitionTrigger};
 pub use highlighter::{
@@ -97,6 +97,9 @@ pub struct EditorProps {
     /// sideways.
     #[prop(default)]
     pub soft_wrap: Prop<bool>,
+    /// Extra display rows before each zero-based line (or after the document).
+    #[prop(default)]
+    pub spacer_rows: Prop<Vec<EditorSpacer>>,
     /// The columns of a tab and of an indentation level (default the
     /// language's: 4, 2 for web languages).
     pub tab_size: Prop<Option<u32>>,
@@ -210,6 +213,9 @@ pub enum EditorEvent {
     /// The text changed (the whole new text).
     #[args(value)]
     Change(SharedString),
+    /// The vertical scroll view moved.
+    #[args(offset)]
+    VerticalScroll(Points),
     /// The selections changed: every one, the primary (newest) last.
     #[args(selections)]
     SelectionChange(Vec<EditorSelection>),

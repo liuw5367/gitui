@@ -275,7 +275,7 @@ pub use crate::{
         DiffAnnotation, DiffChange, DiffExpand, DiffFile, DiffFileStatus, DiffHunk, DiffHunkBounds,
         DiffIndicators, DiffInline, DiffLayout, DiffLine, DiffLineRange, DiffSeparator, DiffSide,
         DiffStats, DiffView, DiffViewApi, DiffViewClasses, DiffViewElement, DiffViewEvent,
-        DiffViewPart, DiffViewProps, DiffViewStyles, diff_view,
+        DiffViewPart, DiffViewProps, DiffViewStyles, diff_line_changes, diff_view,
     },
     editor::{
         Editor, EditorApi, EditorBounds, EditorClasses, EditorCommand, EditorContextMenuEvent,
@@ -284,8 +284,8 @@ pub use crate::{
         EditorElement, EditorEvent, EditorFoldRange, EditorGutterMark, EditorGutterPlacement,
         EditorHoverEvent, EditorLocation, EditorOverviewRulerLane, EditorOverviewRulerMark,
         EditorPart, EditorPosition, EditorProps, EditorRange, EditorRect, EditorReplaceAll,
-        EditorScrollBeyond, EditorSearch, EditorSearchResult, EditorSelection, EditorStyles,
-        EditorTextPressEvent, EditorToken, editor,
+        EditorScrollBeyond, EditorSearch, EditorSearchResult, EditorSelection, EditorSpacer,
+        EditorStyles, EditorTextPressEvent, EditorToken, editor,
     },
 };
 

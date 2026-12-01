@@ -15,6 +15,7 @@ use nsh_core::prelude::*;
 pub(crate) mod badge;
 pub(crate) mod button;
 pub(crate) mod check;
+pub(crate) mod code_alignment;
 pub(crate) mod dialog;
 pub(crate) mod diff_surface;
 pub(crate) mod feedback;
