@@ -574,6 +574,7 @@ pub(crate) fn app() -> impl IntoElement {
     // 变更/暂存（P2 竖切的第二片）：清单浮层开关收进 ChangesState，用例收进
     // ChangesCommands；变更列表、选中项与选中补丁仍挂在 `Tab` 上。
     let changes_state = features::changes::state::ChangesState {
+        edits: signal(Default::default()),
         changelist_open,
         rename_changelist,
         rename_changelist_value,

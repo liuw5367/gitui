@@ -150,12 +150,14 @@ pub(crate) fn code_editor(
     path: String,
     get: impl Fn() -> String + 'static,
     placeholder: impl Into<String>,
+    read_only: impl Fn() -> bool + 'static,
     on_change: impl Fn(&str) + 'static,
 ) -> impl IntoElement {
     return nsh_base::editor()
         .language(path)
         .value(move || SharedString::from(get()))
         .placeholder(placeholder.into())
+        .read_only(read_only)
         .line_numbers(true)
         .soft_wrap(false)
         .font_size(px(ui::CODE))

@@ -60,6 +60,9 @@ pub(crate) fn change_diff(
             return stash_diff_view(language, cmd, diff_state, diff_cmd, tab_id, stash);
         }
     };
+    let edit = super::edit::file_editor(cmd, tab_id, label.clone());
+    let editing = edit.active;
+    let edit_panel = edit.panel;
     let blame_path = label.clone();
     let external_path = label.clone();
     let external_cmd = cmd.clone();
@@ -142,6 +145,7 @@ pub(crate) fn change_diff(
                 )
             },
         ));
+    let header = header.child(edit.button);
     let location_patch = SharedString::from(std::sync::Arc::<str>::from(patch.raw.as_str()));
     return view()
         .w_full()
@@ -149,22 +153,30 @@ pub(crate) fn change_diff(
         .min_h_0()
         .flex_col()
         .child(header)
-        .child(crate::shared::diff::diff_panel(
-            diff_state,
-            diff_cmd,
-            language,
-            &patch,
-            &patch,
-            Some("changes.selectFile"),
-            Some(open_blame),
-            Some(on_ignore_whitespace),
-            Some(crate::ui::diff_surface::StagingActions {
-                hunk_staged,
-                location_patch,
-                on_piece: apply_piece,
-                on_discard: discard_hunk,
+        .child(
+            when(move || editing.get(), move || edit_panel()).otherwise({
+                let state = diff_state.clone();
+                let commands = diff_cmd.clone();
+                move || {
+                    crate::shared::diff::diff_panel(
+                        &state,
+                        &commands,
+                        language,
+                        &patch,
+                        &patch,
+                        Some("changes.selectFile"),
+                        Some(open_blame.clone()),
+                        Some(on_ignore_whitespace.clone()),
+                        Some(crate::ui::diff_surface::StagingActions {
+                            hunk_staged: hunk_staged.clone(),
+                            location_patch: location_patch.clone(),
+                            on_piece: apply_piece.clone(),
+                            on_discard: discard_hunk.clone(),
+                        }),
+                    )
+                }
             }),
-        ))
+        )
         .into_element();
 }
 

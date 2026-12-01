@@ -257,6 +257,7 @@ pub(crate) fn conflict_view(
                                 .unwrap_or_default()
                         },
                         i18n::t(language.get_untracked().as_str(), placeholder_key),
+                        || false,
                         move |value| update_result(value.to_string()),
                     )
                     .into_element()

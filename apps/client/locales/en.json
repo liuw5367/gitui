@@ -1347,6 +1347,7 @@
     "openParent": "Open parent"
   },
   "diff": {
+    "editWorkingFile": "Edit right side",
     "showPreview": "Preview file",
     "showPatch": "Show diff",
     "previewBefore": "Show before",

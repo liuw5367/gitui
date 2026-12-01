@@ -1347,6 +1347,7 @@
     "openParent": "打开上级目录"
   },
   "diff": {
+    "editWorkingFile": "编辑右侧",
     "showPreview": "预览文件",
     "showPatch": "显示差异",
     "previewBefore": "查看变更前",
