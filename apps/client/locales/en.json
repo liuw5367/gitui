@@ -1356,6 +1356,7 @@
   },
   "diff": {
     "editWorkingFile": "Edit right side",
+    "reviewWorkingFile": "Review diff",
     "showPreview": "Preview file",
     "showPatch": "Show diff",
     "previewBefore": "Show before",

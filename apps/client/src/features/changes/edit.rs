@@ -131,86 +131,111 @@ pub(super) struct FileEditor {
     pub(super) panel: Box<dyn Fn() -> AnyElement>,
 }
 
-pub(super) fn file_editor(cmd: &ChangesCommands, tab_id: u64, path: String) -> FileEditor {
+pub(super) fn file_editor(
+    cmd: &ChangesCommands,
+    tab_id: u64,
+    path: String,
+    textual: bool,
+) -> FileEditor {
     let edits = cmd.state.edits;
     let key = (tab_id, path.clone());
-    let active_key = key.clone();
-    let active = computed(move || edits.with(|drafts| drafts.contains_key(&active_key)));
+    let loaded = signal(None::<Arc<WorktreeEdit>>);
+    let draft_key = key.clone();
+    let has_document = computed(move || {
+        loaded.with(Option::is_some) || edits.with(|drafts| drafts.contains_key(&draft_key))
+    });
     let split = cmd.diff_state.split;
     let language = cmd.language;
     let notice = cmd.notice;
     let tabs = cmd.session.tabs;
+    let review = signal(false);
     let loading = signal(false);
+    let failed = signal(false);
     let open_key = key.clone();
-    let eligible_path = path.clone();
     let eligible = computed(move || {
-        split.get()
-            && !active.get()
+        textual
             && tabs.with(|tabs| {
                 tabs.iter().find(|tab| tab.id == tab_id).is_some_and(|tab| {
-                    !tab.conflicts.contains(&eligible_path)
+                    !tab.conflicts.contains(&open_key.1)
                         && tab.changes.iter().any(|entry| {
-                            entry.path == eligible_path
-                                && entry.worktree != 'D'
-                                && entry.index != 'D'
+                            entry.path == open_key.1 && entry.worktree != 'D' && entry.index != 'D'
                         })
                 })
             })
     });
-    let button_view = when(
-        move || eligible.get(),
-        move || {
-            let key = open_key.clone();
-            button(
-                move || i18n::t(language.get().as_str(), "diff.editWorkingFile"),
-                ButtonVariant::Secondary,
-                ButtonSize::Small,
-                loading.get(),
-                move || {
-                    if loading.get_untracked() {
-                        return;
+    let active =
+        computed(move || eligible.get() && split.get() && !review.get() && has_document.get());
+    let load_key = key.clone();
+    effect(move || {
+        if !eligible.get() || !split.get() || review.get() || failed.get() || has_document.get() {
+            return;
+        }
+        if loading.get_untracked() {
+            return;
+        }
+        let Some((root, executable)) = tabs.with_untracked(|tabs| {
+            let tab = tabs.iter().find(|tab| tab.id == tab_id)?;
+            Some((tab.path.clone(), tab.git_executable.clone()))
+        }) else {
+            return;
+        };
+        let key = load_key.clone();
+        let path = key.1.clone();
+        loading.set(true);
+        crate::shared::file_preview::load(
+            move || WorktreeEdit::load(&root, &executable, &path),
+            move |result| {
+                if !loading.try_set(false) {
+                    return;
+                }
+                match result {
+                    Ok(source) if eligible.try_get() == Some(true) => {
+                        let _ = loaded.try_set(Some(Arc::new(source)));
                     }
-                    let Some((root, executable)) = tabs.with_untracked(|tabs| {
-                        let tab = tabs.iter().find(|tab| tab.id == tab_id)?;
-                        Some((tab.path.clone(), tab.git_executable.clone()))
-                    }) else {
-                        return;
-                    };
-                    let path = key.1.clone();
-                    let key = key.clone();
-                    loading.set(true);
-                    crate::shared::file_preview::load(
-                        move || WorktreeEdit::load(&root, &executable, &path),
-                        move |result| {
-                            let _ = loading.try_set(false);
-                            match result {
-                                Ok(source)
-                                    if tabs.with_untracked(|tabs| {
-                                        tabs.iter().any(|tab| tab.id == tab_id)
-                                    }) =>
-                                {
-                                    edits.update(|drafts| {
-                                        drafts.entry(key).or_insert_with(|| Draft {
-                                            text: source.text.clone(),
-                                            source: Arc::new(source),
-                                            saving: false,
-                                        });
-                                    });
-                                }
-                                Ok(_) => {}
-                                Err(error) => notice.set(Some(error)),
-                            }
-                        },
-                    );
-                },
-            )
+                    Ok(_) => {}
+                    Err(_) => {
+                        let _ = failed.try_set(true);
+                    }
+                }
+            },
+        );
+    });
+    let button_view = when(
+        move || eligible.get() && split.get(),
+        move || {
+            dynamic(move || {
+                let current = active.get();
+                let busy = loading.get();
+                button(
+                    move || {
+                        i18n::t(
+                            language.get().as_str(),
+                            if current {
+                                "diff.reviewWorkingFile"
+                            } else {
+                                "diff.editWorkingFile"
+                            },
+                        )
+                    },
+                    ButtonVariant::Secondary,
+                    ButtonSize::Small,
+                    busy,
+                    move || {
+                        review.set(current);
+                        if !current {
+                            failed.set(false);
+                        }
+                    },
+                )
+            })
         },
     )
     .into_element();
     let session = cmd.session.clone();
     let panel = Box::new(move || {
-        let Some(source) =
-            edits.with_untracked(|drafts| drafts.get(&key).map(|draft| Arc::clone(&draft.source)))
+        let Some(source) = edits
+            .with_untracked(|drafts| drafts.get(&key).map(|draft| Arc::clone(&draft.source)))
+            .or_else(|| loaded.get_untracked())
         else {
             return view().into_element();
         };
@@ -227,7 +252,7 @@ pub(super) fn file_editor(cmd: &ChangesCommands, tab_id: u64, path: String) -> F
             let cancel_key = cancel_key.clone();
             let save_key = save_key.clone();
             let session = session.clone();
-            let disabled = busy.get();
+            let disabled = busy.get() || !edits.with(|drafts| drafts.contains_key(&save_key));
             view()
                 .flex_row()
                 .gap(px(8.0))
@@ -264,6 +289,7 @@ pub(super) fn file_editor(cmd: &ChangesCommands, tab_id: u64, path: String) -> F
                             move || source.save(&text),
                             move |result| match result {
                                 Ok(()) => {
+                                    let _ = loaded.try_set(None);
                                     edits.update(|drafts| {
                                         drafts.remove(&save_key);
                                     });
@@ -283,12 +309,13 @@ pub(super) fn file_editor(cmd: &ChangesCommands, tab_id: u64, path: String) -> F
                 ))
         });
         use crate::ui::code_alignment::{changed_lines, compute_alignment, decorate};
+        let saved_text = source.text.clone();
         let get_text = move || {
             edits.with(|drafts| {
                 drafts
                     .get(&get_key)
                     .map(|draft| draft.text.clone())
-                    .unwrap_or_default()
+                    .unwrap_or_else(|| saved_text.clone())
             })
         };
         let base = source.base.clone();
@@ -308,8 +335,17 @@ pub(super) fn file_editor(cmd: &ChangesCommands, tab_id: u64, path: String) -> F
             move || busy.get(),
             move |value| {
                 edits.update(|drafts| {
-                    if let Some(draft) = drafts.get_mut(&input_key) {
-                        draft.text = value.to_string();
+                    if value == source.text && loaded.with_untracked(Option::is_some) {
+                        drafts.remove(&input_key);
+                    } else {
+                        drafts
+                            .entry(input_key.clone())
+                            .or_insert_with(|| Draft {
+                                source: Arc::clone(&source),
+                                text: String::new(),
+                                saving: false,
+                            })
+                            .text = value.to_string();
                     }
                 })
             },

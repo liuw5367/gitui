@@ -1356,6 +1356,7 @@
   },
   "diff": {
     "editWorkingFile": "编辑右侧",
+    "reviewWorkingFile": "查看差异",
     "showPreview": "预览文件",
     "showPatch": "显示差异",
     "previewBefore": "查看变更前",

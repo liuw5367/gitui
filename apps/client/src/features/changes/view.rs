@@ -60,7 +60,16 @@ pub(crate) fn change_diff(
             return stash_diff_view(language, cmd, diff_state, diff_cmd, tab_id, stash);
         }
     };
-    let edit = super::edit::file_editor(cmd, tab_id, label.clone());
+    let edit = super::edit::file_editor(
+        cmd,
+        tab_id,
+        label.clone(),
+        patch.preview_files.is_empty()
+            && patch
+                .lines
+                .iter()
+                .any(|line| line.kind == domain::diff::DiffLineKind::Hunk),
+    );
     let editing = edit.active;
     let edit_panel = edit.panel;
     let blame_path = label.clone();
