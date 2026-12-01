@@ -559,6 +559,53 @@ pub(crate) fn apply_piece_with_whitespace(
     return Ok(());
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum HunkAction {
+    Stage,
+    Unstage,
+    Discard,
+}
+
+pub(super) fn apply_saved_draft_hunk(
+    tab: &mut Tab,
+    path: &str,
+    target: &domain::stage::Hunk,
+    action: HunkAction,
+) -> Result<(), String> {
+    let repo = tab.open_repo().map_err(|error| error.detail())?;
+    let status = repo.status().map_err(|error| error.detail())?;
+    let entry = status
+        .iter()
+        .find(|entry| entry.path == path)
+        .ok_or_else(|| "changes.hunkChanged".to_string())?;
+    let current = if entry.index == '?' {
+        repo.untracked_file_diff_with_whitespace(path, false)
+    } else {
+        repo.file_diff_from_head_with_whitespace(path, false)
+    }
+    .map_err(|error| error.detail())?;
+    let sections = domain::stage::Sections::parse(&current.raw);
+    let index = unique_hunk(&sections, target).ok_or_else(|| "changes.hunkChanged".to_string())?;
+    let patch = sections
+        .hunk_patch(0, index)
+        .ok_or_else(|| "changes.hunkChanged".to_string())?;
+    match action {
+        HunkAction::Stage => repo
+            .apply_cached(&patch, false)
+            .map_err(|error| error.detail()),
+        HunkAction::Unstage => {
+            let staged = repo
+                .staged_file_patch_from_head_with_whitespace(path, false)
+                .map_err(|error| error.detail())?;
+            let patch = staged_patch_for_hunk(&sections.files[0].hunks[index], &staged)?
+                .ok_or_else(|| "changes.hunkChanged".to_string())?;
+            repo.apply_cached(&patch, true)
+                .map_err(|error| error.detail())
+        }
+        HunkAction::Discard => discard_hunk(tab, path, &patch, false),
+    }
+}
+
 /// 丢弃显示的 HEAD → 工作区 hunk，并移除暂存区内对应片段。
 pub(crate) fn discard_hunk(
     tab: &mut Tab,
@@ -1134,6 +1181,45 @@ mod tests {
             .expect("staged patch");
         assert!(!staged.contains("line2-staged"));
         assert_eq!(tab.change_hunk_staged, vec![false]);
+    }
+
+    #[test]
+    fn saved_draft_hunk_stages_unstages_and_discards_only_the_selected_segment() {
+        let repo = TempRepo::new("draft-hunk");
+        let original = (1..=24).map(|i| format!("line{i}\n")).collect::<String>();
+        let path = repo.path.join("a.txt");
+        std::fs::write(&path, &original).unwrap();
+        run_test_git(&repo.path, &["add", "a.txt"]);
+        run_test_git(&repo.path, &["commit", "-qm", "base"]);
+        let edited = original
+            .replace("line2\n", "first edit\n")
+            .replace("line20\n", "second edit\n");
+        std::fs::write(&path, &edited).unwrap();
+        let mut tab = load_tab(&repo.path.display().to_string(), &LogFilter::default());
+        let git = tab.open_repo().unwrap();
+        let patch = git
+            .file_diff_from_head_with_whitespace("a.txt", false)
+            .unwrap();
+        let sections = domain::stage::Sections::parse(&patch.raw);
+        let target = &sections.files[0].hunks[0];
+        apply_saved_draft_hunk(&mut tab, "a.txt", target, HunkAction::Stage).unwrap();
+        let staged = git
+            .staged_file_patch_from_head_with_whitespace("a.txt", false)
+            .unwrap();
+        assert!(staged.contains("first edit"));
+        assert!(!staged.contains("second edit"));
+        apply_saved_draft_hunk(&mut tab, "a.txt", target, HunkAction::Unstage).unwrap();
+        assert!(
+            git.staged_file_patch_from_head_with_whitespace("a.txt", false)
+                .unwrap()
+                .is_empty()
+        );
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), edited);
+        apply_saved_draft_hunk(&mut tab, "a.txt", target, HunkAction::Discard).unwrap();
+        assert_eq!(
+            std::fs::read_to_string(&path).unwrap(),
+            original.replace("line20\n", "second edit\n")
+        );
     }
 
     #[test]

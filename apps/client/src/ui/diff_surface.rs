@@ -147,6 +147,7 @@ pub(crate) fn source_file(
 #[derive(Clone)]
 pub(crate) struct StagingActions {
     pub(crate) disabled: bool,
+    pub(crate) copy_disabled: bool,
     /// 展开 diff 中每个 hunk 是否包含暂存改动。
     pub(crate) hunk_staged: std::rc::Rc<dyn Fn(usize) -> bool>,
     /// 原始 Git patch，保留真实 hunk 边界供全文视图重建分组。
@@ -208,7 +209,9 @@ pub(crate) fn configured_surface(
         "bg-green-600/15 data-dark:bg-green-400/15",
     ));
     classes.line_deleted = Some(SharedString::from("bg-red-600/15 data-dark:bg-red-400/15"));
-    let copy_disabled = staging.as_ref().is_some_and(|actions| actions.disabled);
+    let copy_disabled = staging
+        .as_ref()
+        .is_some_and(|actions| actions.copy_disabled);
     let on_hunk_copy = std::rc::Rc::new(on_hunk_copy);
     let mut surface = diff_view()
         .w_full()
@@ -425,6 +428,7 @@ pub(crate) fn staging_surface(
         std::sync::Arc::new(|_| {}),
         Some(StagingActions {
             disabled: false,
+            copy_disabled: false,
             hunk_staged: std::rc::Rc::new(move |_| staged),
             location_patch,
             on_piece,

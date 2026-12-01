@@ -8,6 +8,7 @@ pub(crate) struct WorktreeEdit {
     root: PathBuf,
     path: PathBuf,
     original: Vec<u8>,
+    head: Option<String>,
     pub(crate) base: String,
     pub(crate) text: String,
     crlf: bool,
@@ -33,7 +34,8 @@ impl WorktreeEdit {
             return Err("Unsupported text format".into());
         }
         let relative = path.strip_prefix(&root).map_err(|e| e.to_string())?;
-        let base = match repo.snapshot_entries("HEAD") {
+        let head = repo.head_oid();
+        let base = match repo.snapshot_entries(head.as_deref().unwrap_or("HEAD")) {
             Ok(entries) => match entries
                 .into_iter()
                 .find(|entry| Path::new(&entry.path) == relative)
@@ -44,13 +46,14 @@ impl WorktreeEdit {
                 },
                 None => String::new(),
             },
-            Err(_) if repo.head_oid().is_none() => String::new(),
+            Err(_) if head.is_none() => String::new(),
             Err(error) => return Err(error.detail()),
         };
         Ok(Self {
             root,
             path,
             original,
+            head,
             base,
             text,
             crlf,
@@ -113,6 +116,7 @@ fn checked_path(root: &Path, path: &Path) -> io::Result<PathBuf> {
 }
 
 use super::commands::ChangesCommands;
+use super::ops::{HunkAction, apply_saved_draft_hunk};
 use crate::i18n;
 use crate::ui::button::{ButtonSize, ButtonVariant, button};
 use nsh_core::prelude::*;
@@ -125,16 +129,74 @@ pub(crate) struct Draft {
     saving: bool,
 }
 
-pub(super) type RenderDiff = std::rc::Rc<dyn Fn(Option<&domain::diff::Patch>, bool) -> AnyElement>;
+pub(super) type DraftHunkAction = Arc<dyn Fn(usize, HunkAction)>;
+pub(super) type RenderDiff =
+    std::rc::Rc<dyn Fn(Option<&domain::diff::Patch>, bool, Option<DraftHunkAction>) -> AnyElement>;
 
 fn draft_patch(header: &str, before: &str, after: &str) -> domain::diff::Patch {
-    use imara_diff::{Algorithm, BasicLineDiffPrinter, Diff, InternedInput, UnifiedDiffConfig};
+    use imara_diff::{
+        Algorithm, Diff, InternedInput, Interner, Token, UnifiedDiffConfig, UnifiedDiffPrinter,
+    };
+    struct Printer<'a>(&'a Interner<&'a str>);
+    impl Printer<'_> {
+        fn line(
+            &self,
+            mut out: impl std::fmt::Write,
+            prefix: char,
+            token: Token,
+        ) -> std::fmt::Result {
+            let line = self.0[token];
+            write!(out, "{prefix}{line}")?;
+            if !line.ends_with('\n') {
+                writeln!(out, "\n\\ No newline at end of file")?;
+            }
+            Ok(())
+        }
+    }
+    impl UnifiedDiffPrinter for Printer<'_> {
+        fn display_header(
+            &self,
+            mut out: impl std::fmt::Write,
+            before: u32,
+            after: u32,
+            old: u32,
+            new: u32,
+        ) -> std::fmt::Result {
+            writeln!(
+                out,
+                "@@ -{},{old} +{},{new} @@",
+                before + u32::from(old != 0),
+                after + u32::from(new != 0)
+            )
+        }
+        fn display_context_token(
+            &self,
+            out: impl std::fmt::Write,
+            token: Token,
+        ) -> std::fmt::Result {
+            self.line(out, ' ', token)
+        }
+        fn display_hunk(
+            &self,
+            mut out: impl std::fmt::Write,
+            before: &[Token],
+            after: &[Token],
+        ) -> std::fmt::Result {
+            for &token in before {
+                self.line(&mut out, '-', token)?;
+            }
+            for &token in after {
+                self.line(&mut out, '+', token)?;
+            }
+            Ok(())
+        }
+    }
     let input = InternedInput::new(before, after);
     let mut diff = Diff::compute(Algorithm::Histogram, &input);
     diff.postprocess_lines(&input);
     let body = diff
         .unified_diff(
-            &BasicLineDiffPrinter(&input.interner),
+            &Printer(&input.interner),
             UnifiedDiffConfig::default(),
             &input,
         )
@@ -163,9 +225,8 @@ pub(super) fn file_editor(
     let key = (tab_id, path.clone());
     let loaded = signal(None::<Arc<WorktreeEdit>>);
     let draft_key = key.clone();
-    let has_document = computed(move || {
-        loaded.with(Option::is_some) || edits.with(|drafts| drafts.contains_key(&draft_key))
-    });
+    let dirty = computed(move || edits.with(|drafts| drafts.contains_key(&draft_key)));
+    let has_document = computed(move || loaded.with(Option::is_some) || dirty.get());
     let split = cmd.diff_state.split;
     let language = cmd.language;
     let notice = cmd.notice;
@@ -227,7 +288,7 @@ pub(super) fn file_editor(
         move || {
             dynamic(move || {
                 let current = active.get();
-                let busy = loading.get();
+                let busy = loading.get() || (current && dirty.get());
                 button(
                     move || {
                         i18n::t(
@@ -254,6 +315,7 @@ pub(super) fn file_editor(
     )
     .into_element();
     let session = cmd.session.clone();
+    let draft_commands = cmd.clone();
     let panel = Box::new(move || {
         let Some(source) = edits
             .with_untracked(|drafts| drafts.get(&key).map(|draft| Arc::clone(&draft.source)))
@@ -365,34 +427,47 @@ pub(super) fn file_editor(
             let base = source.base.clone();
             compute_alignment(
                 move || vec![base.clone(), get_text()],
-                move |inputs| Some(draft_patch(&header, &inputs[0], &inputs[1])),
+                move |inputs| {
+                    Some((
+                        inputs[1].clone(),
+                        draft_patch(&header, &inputs[0], &inputs[1]),
+                    ))
+                },
             )
         };
         let render_diff = render_diff.clone();
         let has_draft = computed(move || edits.with(|drafts| drafts.contains_key(&diff_key)));
+        let preview_key = key.clone();
+        let draft_commands = draft_commands.clone();
+        let preview_text = get_text.clone();
         let preview = dynamic(move || {
-            if has_draft.get() {
-                view()
-                    .size_full()
-                    .min_h_0()
-                    .flex_col()
-                    .child(
-                        text(move || i18n::t(language.get().as_str(), "diff.saveToApplyHunk"))
-                            .flex_shrink_0()
-                            .px(px(crate::ui::GAP_SM))
-                            .text_size(px(crate::ui::META))
-                            .text_color(crate::design::text3),
-                    )
-                    .child(
-                        view()
-                            .flex_1()
-                            .min_h_0()
-                            .child(live.with(|patch| render_diff(patch.as_ref(), true))),
-                    )
-                    .into_element()
-            } else {
-                render_diff(None, false)
+            if !has_draft.get() {
+                return render_diff(None, false, None);
             }
+            live.with(|result| {
+                let Some((revision, patch)) = result else {
+                    return render_diff(None, true, None);
+                };
+                if busy.get() || *revision != preview_text() {
+                    return render_diff(Some(patch), true, None);
+                }
+                let key = preview_key.clone();
+                let cmd = draft_commands.clone();
+                let revision = revision.clone();
+                let sections = domain::stage::Sections::parse(&patch.raw);
+                let action: DraftHunkAction = Arc::new(move |index, action| {
+                    let Some(target) = sections
+                        .files
+                        .first()
+                        .and_then(|file| file.hunks.get(index))
+                        .cloned()
+                    else {
+                        return;
+                    };
+                    confirm_draft_hunk(&cmd, loaded, key.clone(), revision.clone(), target, action);
+                });
+                render_diff(Some(patch), false, Some(action))
+            })
         });
         let left = crate::ui::text_input::code_view(path.clone(), source.base.clone(), "")
             .decorations(move || align.with(|panes| decorate(&panes[0], false)));
@@ -442,6 +517,142 @@ pub(super) fn file_editor(
     }
 }
 
+fn confirm_draft_hunk(
+    cmd: &ChangesCommands,
+    loaded: Signal<Option<Arc<WorktreeEdit>>>,
+    key: (u64, String),
+    revision: String,
+    target: domain::stage::Hunk,
+    action: HunkAction,
+) {
+    let session = cmd.session.clone();
+    let tabs = session.tabs;
+    let active = session.active;
+    let edits = cmd.state.edits;
+    let notice = cmd.notice;
+    let language = cmd.language;
+    let Some(tab) = tabs.with_untracked(|list| list.iter().find(|tab| tab.id == key.0).cloned())
+    else {
+        return;
+    };
+    let index_snapshot = || {
+        tab.open_repo()
+            .map_err(|error| error.detail())
+            .and_then(|repo| {
+                repo.staged_file_patch_from_head_with_whitespace(&key.1, false)
+                    .map_err(|error| error.detail())
+            })
+    };
+    let index_before = match index_snapshot() {
+        Ok(index) => index,
+        Err(error) => {
+            notice.set(Some(error));
+            return;
+        }
+    };
+    let lang = language.get_untracked();
+    let label = i18n::t(
+        lang.as_str(),
+        match action {
+            HunkAction::Stage => "diff.saveAndStage",
+            HunkAction::Unstage => "diff.saveAndUnstage",
+            HunkAction::Discard => "diff.saveAndDiscard",
+        },
+    );
+    let confirm = crate::ui::dialog::alert_with_actions(
+        label.clone(),
+        i18n::t(
+            lang.as_str(),
+            if action == HunkAction::Discard {
+                "diff.saveAndDiscardDetails"
+            } else {
+                "diff.saveAndStageDetails"
+            },
+        ),
+        vec![("confirm", label)],
+        (action == HunkAction::Discard).then_some("confirm"),
+        i18n::t(lang.as_str(), "common.cancel"),
+    );
+    spawn(async move {
+        if !matches!(confirm.await, Ok(result) if result.action.as_deref() == Some("confirm")) {
+            return;
+        }
+        let selected = tabs.with_untracked(|list| {
+            list.get(active.get_untracked()).is_some_and(|tab| {
+                tab.id == key.0
+                    && tab
+                        .selected_change
+                        .and_then(|index| tab.changes.get(index))
+                        .is_some_and(|entry| entry.path == key.1)
+            })
+        });
+        if !selected {
+            notice.set(Some(i18n::t(lang.as_str(), "changes.hunkChanged")));
+            return;
+        }
+        let Some(draft) = edits.with_untracked(|drafts| {
+            drafts
+                .get(&key)
+                .filter(|draft| !draft.saving && draft.text == revision)
+                .cloned()
+        }) else {
+            notice.set(Some(i18n::t(lang.as_str(), "changes.hunkChanged")));
+            return;
+        };
+        edits.update(|drafts| drafts.get_mut(&key).unwrap().saving = true);
+        let path = key.1.clone();
+        crate::shared::file_preview::load(
+            move || {
+                let mut tab = tab;
+                let repo = tab.open_repo().map_err(|error| error.detail())?;
+                let index = repo
+                    .staged_file_patch_from_head_with_whitespace(&path, false)
+                    .map_err(|error| error.detail())?;
+                if repo.head_oid() != draft.source.head || index != index_before {
+                    return Err("changes.hunkChanged".to_string());
+                }
+                draft
+                    .source
+                    .save(&draft.text)
+                    .map_err(|error| error.to_string())?;
+                let action_result = if repo.head_oid() != draft.source.head
+                    || !matches!(repo.staged_file_patch_from_head_with_whitespace(&path, false), Ok(index) if index == index_before)
+                {
+                    Err("changes.hunkChanged".to_string())
+                } else {
+                    apply_saved_draft_hunk(&mut tab, &path, &target, action)
+                };
+                Ok(action_result)
+            },
+            move |result| match result {
+                Ok(action_result) => {
+                    let _ = loaded.try_set(None);
+                    edits.update(|drafts| {
+                        drafts.remove(&key);
+                    });
+                    session.refresh_after_repo_write(key.0, false);
+                    if let Err(error) = action_result {
+                        let detail = i18n::t(lang.as_str(), &error);
+                        notice.set(Some(i18n::with_arguments(
+                            lang.as_str(),
+                            "diff.savedHunkNotApplied",
+                            &[("detail", detail)],
+                        )));
+                    }
+                }
+                Err(error) => {
+                    edits.update(|drafts| {
+                        if let Some(draft) = drafts.get_mut(&key) {
+                            draft.saving = false;
+                        }
+                    });
+                    notice.set(Some(i18n::t(lang.as_str(), &error)));
+                }
+            },
+        );
+    });
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -455,6 +666,12 @@ mod tests {
         assert_eq!((patch.files[0].additions, patch.files[0].deletions), (2, 1));
         assert!(patch.raw.contains("+updated\n+new\n"));
         assert!(draft_patch(header, before, before).raw.is_empty());
+        let no_newline = draft_patch(header, "", "new");
+        assert!(
+            no_newline
+                .raw
+                .contains("@@ -0,0 +1,1 @@\n+new\n\\ No newline at end of file\n")
+        );
     }
 
     #[test]
@@ -471,6 +688,7 @@ mod tests {
             root: root.clone(),
             path: path.clone(),
             original,
+            head: None,
             base: String::new(),
             text: "previous\n".into(),
             crlf: true,

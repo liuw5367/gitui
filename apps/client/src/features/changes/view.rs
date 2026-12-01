@@ -101,11 +101,11 @@ pub(crate) fn change_diff(
         let state = diff_state.clone();
         let commands = diff_cmd.clone();
         let saved = patch.clone();
-        std::rc::Rc::new(move |draft, locked| {
+        std::rc::Rc::new(move |draft, locked, action| {
             let displayed = draft.unwrap_or(&saved);
             let location_patch =
                 SharedString::from(std::sync::Arc::<str>::from(displayed.raw.as_str()));
-            let staged = if locked {
+            let staged = if draft.is_some() {
                 let staged = hunk_staged.clone();
                 let disk = domain::stage::Sections::parse(saved.raw.as_str());
                 let draft = domain::stage::Sections::parse(displayed.raw.as_str());
@@ -119,6 +119,26 @@ pub(crate) fn change_diff(
                 }) as std::rc::Rc<dyn Fn(usize) -> bool>
             } else {
                 hunk_staged.clone()
+            };
+            let (on_piece, on_discard) = if let Some(action) = action {
+                let stage = action.clone();
+                let on_piece: std::sync::Arc<dyn Fn(usize, bool)> =
+                    std::sync::Arc::new(move |index, reverse| {
+                        stage(
+                            index,
+                            if reverse {
+                                super::ops::HunkAction::Unstage
+                            } else {
+                                super::ops::HunkAction::Stage
+                            },
+                        );
+                    });
+                let on_discard: std::sync::Arc<dyn Fn(usize)> = std::sync::Arc::new(move |index| {
+                    action(index, super::ops::HunkAction::Discard);
+                });
+                (on_piece, on_discard)
+            } else {
+                (apply_piece.clone(), discard_hunk.clone())
             };
             crate::shared::diff::diff_panel(
                 &state,
@@ -137,8 +157,9 @@ pub(crate) fn change_diff(
                     hunk_staged: staged,
                     location_patch,
                     disabled: locked,
-                    on_piece: apply_piece.clone(),
-                    on_discard: discard_hunk.clone(),
+                    copy_disabled: draft.is_some(),
+                    on_piece,
+                    on_discard,
                 }),
             )
         })
@@ -157,6 +178,11 @@ pub(crate) fn change_diff(
     );
     let editing = edit.active;
     let edit_panel = edit.panel;
+    let pending_draft = {
+        let drafts = cmd.state.edits;
+        let key = (tab_id, label.clone());
+        computed(move || drafts.with(|drafts| drafts.contains_key(&key)))
+    };
     let header = view()
         .w_full()
         .h(px(metrics::DIFF_RETURN_H))
@@ -211,7 +237,7 @@ pub(crate) fn change_diff(
         .child(header)
         .child(
             when(move || editing.get(), move || edit_panel())
-                .otherwise(move || render_diff(None, false)),
+                .otherwise(move || render_diff(None, pending_draft.get(), None)),
         )
         .into_element();
 }

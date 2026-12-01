@@ -1357,7 +1357,12 @@
   "diff": {
     "editWorkingFile": "编辑右侧",
     "reviewWorkingFile": "查看差异",
-    "saveToApplyHunk": "保存文件后可以暂存或丢弃改动段。",
+    "saveAndStage": "保存并暂存此段",
+    "saveAndUnstage": "保存并取消暂存此段",
+    "saveAndDiscard": "保存并丢弃此段",
+    "saveAndStageDetails": "将先保存当前文件的全部编辑，再对所选改动段操作。",
+    "saveAndDiscardDetails": "将先保存当前文件的全部编辑，再从工作区和暂存区丢弃所选改动段。",
+    "savedHunkNotApplied": "文件已保存，未执行改动段操作：%{detail}",
     "showPreview": "预览文件",
     "showPatch": "显示差异",
     "previewBefore": "查看变更前",
