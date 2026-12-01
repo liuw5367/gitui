@@ -504,10 +504,50 @@ pub(super) fn file_editor(
         let busy = computed(move || {
             edits.with(|drafts| drafts.get(&busy_key).is_some_and(|draft| draft.saving))
         });
+        let save_draft = {
+            let save_key = save_key.clone();
+            std::rc::Rc::new(move || {
+                let Some((source, text)) = edits.with_untracked(|drafts| {
+                    let draft = drafts.get(&save_key)?;
+                    (!draft.saving).then(|| (Arc::clone(&draft.source), draft.text.clone()))
+                }) else {
+                    return;
+                };
+                edits.update(|drafts| {
+                    drafts.get_mut(&save_key).unwrap().saving = true;
+                });
+                let save_key = save_key.clone();
+                let session = session.clone();
+                crate::shared::file_preview::load(
+                    move || source.save(&text),
+                    move |result| match result {
+                        Ok(()) => {
+                            let _ = loaded.try_set(None);
+                            edits.update(|drafts| {
+                                drafts.remove(&save_key);
+                            });
+                            session.refresh_after_repo_write(tab_id, false);
+                        }
+                        Err(error) => {
+                            edits.update(|drafts| {
+                                if let Some(draft) = drafts.get_mut(&save_key) {
+                                    draft.saving = false;
+                                }
+                            });
+                            notice.set(Some(error.to_string()));
+                        }
+                    },
+                );
+            })
+        };
+        {
+            let save_draft = save_draft.clone();
+            on_key("mod+s", move |_| save_draft());
+        }
         let save_controls = dynamic(move || {
             let cancel_key = cancel_key.clone();
             let save_key = save_key.clone();
-            let session = session.clone();
+            let save_draft = save_draft.clone();
             let disabled = busy.get() || !edits.with(|drafts| drafts.contains_key(&save_key));
             view()
                 .flex_row()
@@ -529,39 +569,7 @@ pub(super) fn file_editor(
                     ButtonVariant::Primary,
                     ButtonSize::Small,
                     disabled,
-                    move || {
-                        let Some((source, text)) = edits.with_untracked(|drafts| {
-                            let draft = drafts.get(&save_key)?;
-                            (!draft.saving).then(|| (Arc::clone(&draft.source), draft.text.clone()))
-                        }) else {
-                            return;
-                        };
-                        edits.update(|drafts| {
-                            drafts.get_mut(&save_key).unwrap().saving = true;
-                        });
-                        let save_key = save_key.clone();
-                        let session = session.clone();
-                        crate::shared::file_preview::load(
-                            move || source.save(&text),
-                            move |result| match result {
-                                Ok(()) => {
-                                    let _ = loaded.try_set(None);
-                                    edits.update(|drafts| {
-                                        drafts.remove(&save_key);
-                                    });
-                                    session.refresh_after_repo_write(tab_id, false);
-                                }
-                                Err(error) => {
-                                    edits.update(|drafts| {
-                                        if let Some(draft) = drafts.get_mut(&save_key) {
-                                            draft.saving = false;
-                                        }
-                                    });
-                                    notice.set(Some(error.to_string()));
-                                }
-                            },
-                        );
-                    },
+                    move || save_draft(),
                 ))
         });
         use crate::ui::code_alignment::{changed_lines, compute_alignment, decorate};
