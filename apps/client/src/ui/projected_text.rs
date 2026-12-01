@@ -104,6 +104,7 @@ struct ProjectedText {
     paragraphs: Vec<NSRange>,
     requested_lines: Vec<u64>,
     last_hunk_rows: Option<Value>,
+    reported_scroll: Option<f64>,
     _events: Option<Retained<TextEvents>>,
     mtm: MainThreadMarker,
 }
@@ -143,6 +144,7 @@ impl ProjectedText {
             paragraphs: Vec::new(),
             requested_lines: Vec::new(),
             last_hunk_rows: None,
+            reported_scroll: None,
             _events: events,
             mtm,
         }
@@ -327,6 +329,34 @@ impl NativeComponent for ProjectedText {
     }
 
     fn command(&mut self, name: &str, args: &Value) {
+        if name == "resetScrollReport" {
+            self.reported_scroll = None;
+            return;
+        }
+        if name == "scrollPosition" {
+            let y = self.clip().bounds().origin.y;
+            if self.reported_scroll != Some(y) {
+                self.reported_scroll = Some(y);
+                if let Some(events) = &self._events {
+                    events.ivars().context.emit("scrollPosition", json!(y));
+                }
+            }
+            return;
+        }
+        if name == "setVerticalScroll" {
+            if let Some(y) = args.as_f64().filter(|y| y.is_finite()) {
+                let clip = self.clip();
+                let bounds = clip.bounds();
+                let desired = NSRect::new(NSPoint::new(bounds.origin.x, y.max(0.0)), bounds.size);
+                // The scroll view's content view is an NSClipView.
+                unsafe {
+                    let constrained: NSRect = msg_send![&*clip, constrainBoundsRect: desired];
+                    let _: () = msg_send![&*clip, scrollToPoint: constrained.origin];
+                    let _: () = msg_send![&*self.scroll, reflectScrolledClipView: &*clip];
+                }
+            }
+            return;
+        }
         if name == "hunkRows" {
             if let Some(lines) = args.as_array() {
                 self.requested_lines = lines.iter().filter_map(Value::as_u64).collect();
@@ -380,6 +410,7 @@ pub(crate) fn editor(
     busy: impl Fn() -> bool + 'static,
     edit: impl Fn(&str) + 'static,
     hunk_rows: Signal<Option<Value>>,
+    scroll_position: Signal<Option<f64>>,
 ) -> impl IntoElement {
     native(COMPONENT)
         .size_full()
@@ -399,8 +430,63 @@ pub(crate) fn editor(
                 }
             } else if event.name.as_ref() == "hunkRows" {
                 hunk_rows.set(Some(event.data.clone()));
+            } else if event.name.as_ref() == "scrollPosition" {
+                scroll_position.set(event.data.as_f64());
             }
         })
+}
+
+pub(crate) fn sync_scroll(split: Signal<bool>, panes: [(ElementRef, Signal<Option<f64>>); 2]) {
+    effect(move || {
+        if !split.get() {
+            return;
+        }
+        panes[0].1.set(None);
+        panes[1].1.set(None);
+        panes[0].0.command("resetScrollReport", Value::Null);
+        panes[1].0.command("resetScrollReport", Value::Null);
+        spawn(async move {
+            let mut previous: Option<[f64; 2]> = None;
+            let mut follower_echo: Option<(usize, u8)> = None;
+            loop {
+                timer(std::time::Duration::from_millis(32)).await;
+                if split.try_get() != Some(true) {
+                    break;
+                }
+                for (pane, _) in panes {
+                    pane.command("scrollPosition", Value::Null);
+                }
+                let [Some(left), Some(right)] = panes.map(|(_, offset)| offset.get_untracked())
+                else {
+                    continue;
+                };
+                let current = [left, right];
+                let Some(last) = previous.replace(current) else {
+                    continue;
+                };
+                let mut changed =
+                    std::array::from_fn::<_, 2, _>(|i| (current[i] - last[i]).abs() > 0.5);
+                if let Some((expected, remaining)) = follower_echo.take() {
+                    if changed[expected] {
+                        changed[expected] = false;
+                    } else if remaining > 1 {
+                        follower_echo = Some((expected, remaining - 1));
+                    }
+                }
+                let (leader, follower) = match changed {
+                    [true, false] => (0, 1),
+                    [false, true] => (1, 0),
+                    _ => continue,
+                };
+                if (current[leader] - current[follower]).abs() > 0.5 {
+                    follower_echo = Some((follower, 3));
+                    panes[follower]
+                        .0
+                        .command("setVerticalScroll", json!(current[leader]));
+                }
+            }
+        });
+    });
 }
 
 #[cfg(debug_assertions)]
@@ -478,10 +564,21 @@ pub(crate) fn verify_on_main_thread() {
     text.command("revealLine", &json!(50));
     assert!(text.clip().bounds().origin.y > 0.0);
     text.command("hunkRows", &json!([0, 50, 79]));
-    let visible = &text.last_hunk_rows.unwrap()["rows"];
+    let visible = &text.last_hunk_rows.as_ref().unwrap()["rows"];
     assert_eq!(visible.as_array().unwrap().len(), 1);
     assert_eq!(visible[0][0], 1);
     assert_eq!(text.editor.selectedRange(), NSRange::new(2, 0));
+
+    head.scroll.setFrameSize(NSSize::new(360.0, 120.0));
+    head.display(&long, &long, Projection::SplitHead);
+    text.command("scrollPosition", &Value::Null);
+    let y = text.reported_scroll.unwrap();
+    let head_x = head.clip().bounds().origin.x;
+    head.command("setVerticalScroll", &json!(y));
+    assert!((head.clip().bounds().origin.y - y).abs() < 0.5);
+    assert_eq!(head.clip().bounds().origin.x, head_x);
+    head.command("setVerticalScroll", &json!(1_000_000.0));
+    assert!(head.clip().bounds().origin.y < 1_000_000.0);
 }
 
 #[cfg(test)]

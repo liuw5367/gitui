@@ -619,6 +619,19 @@ pub(super) fn file_editor(
         let (native_head, native_worktree) = (element_ref(), element_ref());
         #[cfg(all(target_os = "macos", debug_assertions))]
         let native_rows = signal(None);
+        #[cfg(all(target_os = "macos", debug_assertions))]
+        let (head_offset, worktree_offset) = (signal(None), signal(None));
+        #[cfg(all(target_os = "macos", debug_assertions))]
+        if native_projection {
+            crate::ui::projected_text::sync_scroll(
+                split,
+                [
+                    (native_head, head_offset),
+                    (native_worktree, worktree_offset),
+                ],
+            );
+        }
+
         crate::ui::code_alignment::sync_diff_editors(
             split,
             [head_editor.clone(), worktree_editor.clone()],
@@ -729,6 +742,7 @@ pub(super) fn file_editor(
                             || true,
                             |_| {},
                             signal(None),
+                            head_offset,
                         )
                         .into_element(),
                     );
@@ -797,6 +811,7 @@ pub(super) fn file_editor(
                     move || busy.get(),
                     move |value| write(value),
                     native_rows,
+                    worktree_offset,
                 )
                 .into_element(),
             )
