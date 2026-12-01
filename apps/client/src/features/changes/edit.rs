@@ -129,6 +129,137 @@ pub(crate) struct Draft {
     saving: bool,
 }
 
+type DraftKey = (u64, String);
+pub(crate) type Drafts = Signal<std::collections::BTreeMap<DraftKey, Draft>>;
+
+fn save_on_close(drafts: &[(DraftKey, Draft)]) -> (usize, Option<String>) {
+    for (index, (key, draft)) in drafts.iter().enumerate() {
+        if let Err(error) = draft.source.save(&draft.text) {
+            return (index, Some(format!("{}: {error}", key.1)));
+        }
+    }
+    (drafts.len(), None)
+}
+
+pub(crate) fn before_closing(
+    session: &crate::features::SessionHandle,
+    ids: Option<Vec<u64>>,
+    close: impl FnOnce() + 'static,
+    cancel: impl FnOnce() + 'static,
+) {
+    let edits = session.change_drafts;
+    let pending = session.closing_drafts;
+    let session = session.clone();
+    let collect = move || {
+        edits.with_untracked(|drafts| {
+            drafts
+                .iter()
+                .filter(|(key, _)| ids.as_ref().is_none_or(|ids| ids.contains(&key.0)))
+                .map(|(key, draft)| (key.clone(), draft.clone()))
+                .collect::<Vec<_>>()
+        })
+    };
+    let selected = collect();
+    if pending.get_untracked() {
+        cancel();
+        return;
+    }
+    if selected.is_empty() {
+        close();
+        return;
+    }
+    let lang = session.language.get_untracked();
+    if selected.iter().any(|(_, draft)| draft.saving) {
+        session
+            .notice
+            .set(Some(i18n::t(lang.as_str(), "diff.closeWhileSaving")));
+        cancel();
+        return;
+    }
+    pending.set(true);
+    let confirmation = crate::ui::dialog::alert_with_actions(
+        i18n::t(lang.as_str(), "diff.closeDraftsTitle"),
+        i18n::with_arguments(
+            lang.as_str(),
+            "diff.closeDraftsDescription",
+            &[("count", selected.len().to_string())],
+        ),
+        vec![
+            ("save", i18n::t(lang.as_str(), "diff.saveAndClose")),
+            ("discard", i18n::t(lang.as_str(), "diff.discardDrafts")),
+        ],
+        Some("discard"),
+        i18n::t(lang.as_str(), "common.cancel"),
+    );
+    let owner = session.task_owner.clone();
+    owner.run(|| {
+        spawn(async move {
+            let action = confirmation.await.ok().and_then(|result| result.action);
+            if !matches!(action.as_deref(), Some("save" | "discard")) {
+                pending.set(false);
+                cancel();
+                return;
+            }
+            if collect() != selected {
+                pending.set(false);
+                session
+                    .notice
+                    .set(Some(i18n::t(lang.as_str(), "diff.closeDraftsChanged")));
+                cancel();
+                return;
+            }
+            if action.as_deref() == Some("discard") {
+                edits.update(|drafts| {
+                    for (key, _) in &selected {
+                        drafts.remove(key);
+                    }
+                });
+                pending.set(false);
+                close();
+                return;
+            }
+            let keys: Vec<_> = selected.iter().map(|(key, _)| key.clone()).collect();
+            edits.update(|drafts| {
+                for key in &keys {
+                    drafts.get_mut(key).unwrap().saving = true;
+                }
+            });
+            crate::shared::file_preview::load(
+                move || save_on_close(&selected),
+                move |(saved, error)| {
+                    edits.update(|drafts| {
+                        for (index, key) in keys.iter().enumerate() {
+                            if index < saved {
+                                drafts.remove(key);
+                            } else if let Some(draft) = drafts.get_mut(key) {
+                                draft.saving = false;
+                            }
+                        }
+                    });
+                    pending.set(false);
+                    if let Some(error) = error {
+                        for tab in keys[..saved]
+                            .iter()
+                            .map(|key| key.0)
+                            .collect::<std::collections::BTreeSet<_>>()
+                        {
+                            session.refresh_after_repo_write(tab, false);
+                        }
+                        session.notice.set(Some(i18n::with_arguments(
+                            lang.as_str(),
+                            "diff.closeDraftsSaveFailed",
+                            &[("count", saved.to_string()), ("detail", error)],
+                        )));
+                        cancel();
+                    } else {
+                        close();
+                    }
+                },
+            );
+        })
+    });
+}
+
 pub(super) type DraftHunkAction = Arc<dyn Fn(usize, HunkAction)>;
 pub(super) type RenderDiff =
     std::rc::Rc<dyn Fn(Option<&domain::diff::Patch>, bool, Option<DraftHunkAction>) -> AnyElement>;
@@ -698,6 +829,51 @@ fn confirm_draft_hunk(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn saving_on_close_stops_at_failed_file_and_keeps_later_files_unchanged() {
+        let root = std::env::temp_dir()
+            .canonicalize()
+            .unwrap()
+            .join(format!("gitui-close-edits-{}", std::process::id()));
+        fs::create_dir(&root).unwrap();
+        let drafts: Vec<_> = ["a.txt", "b.txt", "c.txt"]
+            .into_iter()
+            .map(|name| {
+                let path = root.join(name);
+                fs::write(&path, "old\n").unwrap();
+                let source = WorktreeEdit {
+                    root: root.clone(),
+                    path,
+                    original: b"old\n".to_vec(),
+                    head: None,
+                    base: "old\n".into(),
+                    text: "old\n".into(),
+                    crlf: false,
+                    bom: false,
+                };
+                (
+                    (1, name.into()),
+                    Draft {
+                        source: Arc::new(source),
+                        text: "new\n".into(),
+                        saving: false,
+                    },
+                )
+            })
+            .collect();
+        fs::write(root.join("b.txt"), "changed externally\n").unwrap();
+        let (saved, error) = save_on_close(&drafts);
+        assert_eq!(saved, 1);
+        assert!(error.unwrap().starts_with("b.txt:"));
+        assert_eq!(fs::read_to_string(root.join("a.txt")).unwrap(), "new\n");
+        assert_eq!(
+            fs::read_to_string(root.join("b.txt")).unwrap(),
+            "changed externally\n"
+        );
+        assert_eq!(fs::read_to_string(root.join("c.txt")).unwrap(), "old\n");
+        fs::remove_dir_all(root).unwrap();
+    }
 
     #[component]
     fn EditorLayouts() -> impl IntoElement {

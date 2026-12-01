@@ -378,6 +378,8 @@ pub(crate) fn app() -> impl IntoElement {
         tabs,
         active,
         task_owner: Owner::current(),
+        change_drafts: signal(Default::default()),
+        closing_drafts: signal(false),
         welcome_open,
         dock_reopen_pending: signal(false),
         settings_open,
@@ -401,10 +403,17 @@ pub(crate) fn app() -> impl IntoElement {
     let close_session = session.clone();
     main_window().on_close_press(move |reason| {
         if reason == CloseReason::System {
-            nsh_core::element::desktop::quit();
+            close_session.request_quit();
         } else {
             close_session.close_workspace();
         }
+    });
+    nsh_core::element::desktop::set_quit_request_options(
+        nsh_core::desktop::QuitRequestOptions::default().system(true),
+    );
+    let quit_session = session.clone();
+    nsh_core::element::desktop::on_quit_request(move || {
+        quit_session.request_quit();
     });
     let reopen_session = session.clone();
     let reopen_settings = settings_state;
@@ -574,7 +583,7 @@ pub(crate) fn app() -> impl IntoElement {
     // 变更/暂存（P2 竖切的第二片）：清单浮层开关收进 ChangesState，用例收进
     // ChangesCommands；变更列表、选中项与选中补丁仍挂在 `Tab` 上。
     let changes_state = features::changes::state::ChangesState {
-        edits: signal(Default::default()),
+        edits: session.change_drafts,
         changelist_open,
         rename_changelist,
         rename_changelist_value,

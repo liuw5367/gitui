@@ -172,7 +172,8 @@ pub(crate) fn close_focused_window(
         .into_iter()
         .find(|window| focused(&window.window))
     {
-        window.window.close();
+        let session = window.refs.session.clone();
+        session.before_closing(Some(session.tab_ids()), move || window.window.close());
         return;
     }
     if nsh_core::element::desktop::main_window()
@@ -185,6 +186,17 @@ pub(crate) fn close_focused_window(
 
 /// Close all app windows while keeping the process and saved workspace alive in the Dock.
 pub(crate) fn close_all_windows(
+    handles: &AppHandles,
+    gallery_open: Signal<bool>,
+    gallery_window: Signal<Option<nsh_core::element::desktop::WindowRef>>,
+) {
+    let owned = handles.clone();
+    handles.session.before_closing(None, move || {
+        close_confirmed_windows(&owned, gallery_open, gallery_window);
+    });
+}
+
+fn close_confirmed_windows(
     handles: &AppHandles,
     gallery_open: Signal<bool>,
     gallery_window: Signal<Option<nsh_core::element::desktop::WindowRef>>,
@@ -403,12 +415,18 @@ pub(crate) fn open_worktree_window(handles: &AppHandles, tab_id: u64, path: Stri
     let registry = windows;
     let close_path = path.clone();
     let auxiliary_gallery = signal(false);
+    let close_session = session.clone();
     let message_drafts = worktree_handles.commit.state.external_message;
     let window = nsh_core::element::desktop::window()
         .id(id)
         .title(title)
         .default_size(size(Points(1280.0), Points(820.0)))
         .attributes(worktree_window_attributes())
+        .on_close_press(move |_| {
+            if let Some(window) = close_session.window.get_untracked() {
+                close_session.before_closing(Some(close_session.tab_ids()), move || window.close());
+            }
+        })
         .on_open_change(move |change| {
             if !change.open {
                 message_drafts.set(Default::default());
@@ -450,7 +468,11 @@ fn worktree_window_content(handles: AppHandles) -> impl IntoElement + use<> {
     let refs = handles.refs.clone();
     let settings_open = handles.session.settings_open;
     let window = nsh_core::element::desktop::current_window();
-    on_key("mod+w", move |_| window.close());
+    let close_session = handles.session.clone();
+    on_key("mod+w", move |_| {
+        let window = window.clone();
+        close_session.before_closing(Some(close_session.tab_ids()), move || window.close());
+    });
     return view()
         .w_full()
         .h_full()
@@ -531,7 +553,7 @@ fn worktree_window_attributes() -> WindowAttributes {
     title_bar.style = TitleBarStyle::Hidden;
     title_bar.height = Some(Points(crate::design::metrics::TITLEBAR_H));
     attributes.title_bar = Some(title_bar);
-    attributes.close_on_press = Some(true);
+    attributes.close_on_press = Some(false);
     return attributes;
 }
 

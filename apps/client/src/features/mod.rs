@@ -33,6 +33,8 @@ pub(crate) mod welcome;
 pub(crate) struct SessionHandle {
     pub(crate) tabs: Signal<Vec<Tab>>,
     pub(crate) active: Signal<usize>,
+    pub(crate) change_drafts: changes::edit::Drafts,
+    pub(crate) closing_drafts: Signal<bool>,
     /// 仓库加载任务的 owner：不随 Welcome 等短生命周期视图关闭而取消。
     pub(crate) task_owner: Owner,
     /// Welcome 模态层是否打开；没有仓库时必须打开，打开仓库后关闭。
@@ -642,6 +644,11 @@ impl SessionHandle {
 
     /// 按运行期身份关闭标签，避免顺序变化时关闭错误的仓库。
     pub(crate) fn close_tab_id(&self, tab_id: u64) {
+        let session = self.clone();
+        self.before_closing(Some(vec![tab_id]), move || session.remove_tab(tab_id));
+    }
+
+    fn remove_tab(&self, tab_id: u64) {
         let mut list = self.tabs.get_untracked();
         let Some(index) = list.iter().position(|tab| tab.id == tab_id) else {
             return;
@@ -687,20 +694,29 @@ impl SessionHandle {
         let Some(anchor_index) = list.iter().position(|tab| tab.id == anchor_id) else {
             return;
         };
-        let old_len = list.len();
-        let active_index = self.active.get_untracked().min(old_len - 1);
-        let active_id = list.get(active_index).map(|tab| tab.id);
-        let mut next = Vec::with_capacity(old_len);
-        for (index, tab) in list.into_iter().enumerate() {
-            let remove = if close_left {
-                index < anchor_index
-            } else {
-                index > anchor_index
-            };
-            if !remove {
-                next.push(tab);
-            }
+        let ids: Vec<_> = if close_left {
+            &list[..anchor_index]
+        } else {
+            &list[anchor_index + 1..]
         }
+        .iter()
+        .map(|tab| tab.id)
+        .collect();
+        let session = self.clone();
+        self.before_closing(Some(ids.clone()), move || {
+            session.remove_tab_group(anchor_id, &ids)
+        });
+    }
+
+    fn remove_tab_group(&self, anchor_id: u64, ids: &[u64]) {
+        let list = self.tabs.get_untracked();
+        let old_len = list.len();
+        let active_index = self.active.get_untracked();
+        let active_id = list.get(active_index).map(|tab| tab.id);
+        let next: Vec<_> = list
+            .into_iter()
+            .filter(|tab| !ids.contains(&tab.id))
+            .collect();
         if next.len() == old_len {
             return;
         }
@@ -721,7 +737,18 @@ impl SessionHandle {
 
     /// 关闭全部仓库标签；标签为空时沿用空会话行为返回欢迎页或关闭辅助窗口。
     pub(crate) fn close_all_tabs(&self) {
-        if self.tabs.get_untracked().is_empty() {
+        let session = self.clone();
+        let ids = self.tab_ids();
+        self.before_closing(Some(ids.clone()), move || session.remove_all_tabs(&ids));
+    }
+
+    fn remove_all_tabs(&self, ids: &[u64]) {
+        let remaining = self.tab_ids();
+        if remaining.is_empty() {
+            return;
+        }
+        if let Some(&anchor) = remaining.iter().find(|id| !ids.contains(id)) {
+            self.remove_tab_group(anchor, ids);
             return;
         }
         batch(|| {
@@ -734,6 +761,25 @@ impl SessionHandle {
 
     /// 关闭主窗口时保存当前标签组并隐藏窗口，供 Dock 重开时复用。
     pub(crate) fn close_workspace(&self) {
+        let session = self.clone();
+        self.before_closing(Some(self.tab_ids()), move || session.hide_workspace());
+    }
+
+    pub(crate) fn tab_ids(&self) -> Vec<u64> {
+        self.tabs
+            .with_untracked(|tabs| tabs.iter().map(|tab| tab.id).collect())
+    }
+
+    pub(crate) fn before_closing(&self, ids: Option<Vec<u64>>, close: impl FnOnce() + 'static) {
+        changes::edit::before_closing(self, ids, close, || {});
+    }
+
+    pub(crate) fn request_quit(&self) {
+        use nsh_core::element::desktop::{cancel_quit_request, quit};
+        changes::edit::before_closing(self, None, quit, cancel_quit_request);
+    }
+
+    fn hide_workspace(&self) {
         self.persist();
         self.dock_reopen_pending.set(true);
         self.tabs
@@ -985,6 +1031,8 @@ mod session_tab_tests {
         return SessionHandle {
             tabs: signal(tabs),
             active: signal(active_index),
+            change_drafts: signal(Default::default()),
+            closing_drafts: signal(false),
             welcome_open: signal(false),
             dock_reopen_pending: signal(false),
             settings_open: signal(false),
