@@ -192,29 +192,12 @@ fn revision_label(revision: &str) -> String {
     return revision.chars().take(7).collect();
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum BlameScrollSide {
-    Metadata,
-    Source,
-}
-
-#[derive(Default)]
-struct BlameScroll {
-    source: std::cell::Cell<Option<BlameScrollSide>>,
-    offset: std::cell::Cell<Points>,
-}
-
-impl BlameScroll {
-    fn follow(&self, side: BlameScrollSide, offset: Points) -> bool {
-        let follows =
-            self.source.get() == Some(side) && (offset - self.offset.get()).abs() > px(0.5);
-        if follows {
-            self.offset.set(offset);
-        }
-        log::trace!(target: "gitui::history::scroll",
-            "blame side={side:?} source={:?} offset={offset:?} write={follows}", self.source.get());
-        follows
+fn sync_blame_offset(last: &std::cell::Cell<Points>, next: Points) -> bool {
+    if (next - last.get()).abs() <= px(0.5) {
+        return false;
     }
+    last.set(next);
+    true
 }
 
 fn blame_lines(
@@ -242,12 +225,9 @@ fn blame_lines(
     );
     let handle = crate::ui::diff_surface::DiffHandle::new();
     let metadata_ref = element_ref();
-    let scroll = std::rc::Rc::new(BlameScroll::default());
+    let synced_offset = std::rc::Rc::new(std::cell::Cell::new(Points::ZERO));
     let sidebar_rows = blame_rows.clone();
-    let sidebar_scroll = scroll.clone();
-    let sidebar_drag = scroll.clone();
-    let sidebar_wheel = scroll.clone();
-    let code_input = scroll.clone();
+    let sidebar_scroll = synced_offset.clone();
     let sidebar_handle = handle.clone();
     let sidebar = virtual_list(blame_rows.len(), move |at| {
         let (sha, author) = &sidebar_rows[at.index()];
@@ -287,19 +267,10 @@ fn blame_lines(
     .estimated_item_size(Points(ui::CODE_LINE))
     .scrollbar(false)
     .element_ref(&metadata_ref)
-    .on_scroll_drag_start(move |_: &Point<Points>| {
-        sidebar_drag.source.set(Some(BlameScrollSide::Metadata));
-    })
-    .on_wheel(move |event: &nsh_core::WheelEvent| {
-        let delta = event.delta.points(px(1.0));
-        if delta.y.abs() >= delta.x.abs() && delta.y != Points::ZERO {
-            sidebar_wheel.source.set(Some(BlameScrollSide::Metadata));
-        }
-    })
     .on_scroll(move |event: &ScrollEvent| {
         let limit = (event.content_size.height - event.size.height).max(Points::ZERO);
         let offset = event.offset.y.clamp(Points::ZERO, limit);
-        if sidebar_scroll.follow(BlameScrollSide::Metadata, offset) {
+        if sync_blame_offset(&sidebar_scroll, offset) {
             sidebar_handle.set_scroll_offset(offset);
         }
     })
@@ -323,9 +294,8 @@ fn blame_lines(
                 }
             }
         },
-        move || code_input.source.set(Some(BlameScrollSide::Source)),
         move |offset| {
-            if scroll.follow(BlameScrollSide::Source, offset) {
+            if sync_blame_offset(&synced_offset, offset) {
                 let mut point = Point::default();
                 point.y = offset;
                 code_metadata_ref.scroll_to(point, false);
@@ -387,21 +357,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn blame_scroll_ignores_clamped_and_delayed_follower_reports() {
-        use BlameScrollSide::{Metadata, Source};
-
-        let scroll = BlameScroll::default();
-        assert!(!scroll.follow(Source, px(100.0)));
-
-        scroll.source.set(Some(Source));
-        assert!(scroll.follow(Source, px(100.0)));
-        assert!(!scroll.follow(Metadata, px(95.0)));
-        assert!(!scroll.follow(Metadata, px(40.0)));
-
-        scroll.source.set(Some(Metadata));
-        assert!(scroll.follow(Metadata, px(30.0)));
-        assert!(!scroll.follow(Source, px(100.0)));
-        assert_eq!(scroll.offset.get(), px(30.0));
+    fn blame_scroll_ignores_repeated_offsets_from_the_other_pane() {
+        let last = std::cell::Cell::new(Points::ZERO);
+        assert!(sync_blame_offset(&last, px(100.0)));
+        assert!(!sync_blame_offset(&last, px(100.0)));
+        assert!(!sync_blame_offset(&last, px(99.75)));
+        assert!(sync_blame_offset(&last, px(95.0)));
+        assert_eq!(last.get(), px(95.0));
     }
 
     #[test]

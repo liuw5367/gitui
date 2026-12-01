@@ -282,9 +282,7 @@ pub(super) fn file_editor(cmd: &ChangesCommands, tab_id: u64, path: String) -> F
                     },
                 ))
         });
-        use crate::ui::code_alignment::{
-            AlignedScroll, align_pair, compute_alignment, decorate, spacers,
-        };
+        use crate::ui::code_alignment::{changed_lines, compute_alignment, decorate};
         let get_text = move || {
             edits.with(|drafts| {
                 drafts
@@ -299,12 +297,10 @@ pub(super) fn file_editor(cmd: &ChangesCommands, tab_id: u64, path: String) -> F
                 let get_text = get_text.clone();
                 move || vec![base.clone(), get_text()]
             },
-            |inputs| align_pair(&inputs[0], &inputs[1]),
+            |inputs| changed_lines(&inputs[0], &inputs[1]),
         );
-        let scroll = AlignedScroll::<2>::new();
         let left = crate::ui::text_input::code_view(path.clone(), source.base.clone(), "")
-            .spacer_rows(move || align.with(|panes| spacers(&panes[0])))
-            .decorations(move || align.with(|panes| decorate(&panes[0].changes, false)));
+            .decorations(move || align.with(|panes| decorate(&panes[0], false)));
         let right = crate::ui::text_input::code_editor(
             path.clone(),
             get_text,
@@ -318,8 +314,7 @@ pub(super) fn file_editor(cmd: &ChangesCommands, tab_id: u64, path: String) -> F
                 })
             },
         )
-        .spacer_rows(move || align.with(|panes| spacers(&panes[1])))
-        .decorations(move || align.with(|panes| decorate(&panes[1].changes, true)));
+        .decorations(move || align.with(|panes| decorate(&panes[1], true)));
         view()
             .flex_col()
             .flex_1()
@@ -330,8 +325,8 @@ pub(super) fn file_editor(cmd: &ChangesCommands, tab_id: u64, path: String) -> F
                     .flex_row()
                     .flex_1()
                     .min_h_0()
-                    .child(view().flex_1().min_w_0().child(scroll.bind(0, left)))
-                    .child(view().flex_1().min_w_0().child(scroll.bind(1, right))),
+                    .child(view().flex_1().min_w_0().child(left))
+                    .child(view().flex_1().min_w_0().child(right)),
             )
             .into_element()
     });

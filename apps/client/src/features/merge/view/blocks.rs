@@ -5,7 +5,7 @@ use nsh_core::prelude::*;
 
 use crate::i18n;
 use crate::ui::button::{ButtonSize, ButtonVariant, button, icon_button};
-use crate::ui::code_alignment::AlignedScroll;
+use nsh_base::{Editor, EditorApi};
 
 #[derive(Clone, Debug, PartialEq)]
 struct Block {
@@ -81,7 +81,7 @@ fn accept(mut text: String, block: &Block, side: Side) -> String {
 pub(super) fn toolbar(
     language: Signal<SharedString>,
     result: Memo<String>,
-    scroll: AlignedScroll<3>,
+    result_editor: ComponentRef<Editor>,
 ) -> AnyElement {
     let current = signal(0_usize);
     let all = computed(move || result.with(|text| blocks(text)));
@@ -89,13 +89,12 @@ pub(super) fn toolbar(
         let count = all.with(Vec::len);
         let index = current.get().min(count.saturating_sub(1));
         let navigate = {
-            let scroll = scroll.clone();
+            let result_editor = result_editor.clone();
             move |target: usize| {
                 let line =
                     all.with_untracked(|blocks| blocks.get(target).map(|block| block.start_line));
-                if let (Some(line), Some(editor)) = (line, scroll.editor(1)) {
+                if let (Some(line), Some(editor)) = (line, result_editor.api::<EditorApi>()) {
                     current.set(target);
-                    scroll.activate(1);
                     editor.go_to_line(line);
                     editor.focus();
                 }
@@ -139,14 +138,14 @@ pub(super) fn toolbar(
             (Side::Theirs, "conflicts.acceptBlockTheirs"),
             (Side::Both, "conflicts.acceptBlockBoth"),
         ] {
-            let scroll = scroll.clone();
+            let result_editor = result_editor.clone();
             controls = controls.child(button(
                 move || i18n::t(language.get().as_str(), label),
                 ButtonVariant::Secondary,
                 ButtonSize::Small,
                 count == 0,
                 move || {
-                    if let Some(editor) = scroll.editor(1) {
+                    if let Some(editor) = result_editor.api::<EditorApi>() {
                         let value = editor.value();
                         let live_blocks = blocks(&value);
                         if let Some(block) = live_blocks.get(index) {

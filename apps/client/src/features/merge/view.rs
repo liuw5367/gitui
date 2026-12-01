@@ -8,7 +8,7 @@ use super::state::MergeState;
 use crate::app::session::{ConflictDraft, Tab};
 use crate::design::{self, metrics};
 use crate::i18n;
-use crate::ui::code_alignment::{AlignedScroll, align_three, compute_alignment, decorate, spacers};
+use crate::ui::code_alignment::{changed_lines, compute_alignment, decorate};
 use domain::conflict::Side;
 use nsh_core::prelude::*;
 
@@ -219,8 +219,8 @@ pub(crate) fn conflict_view(
                 && (!result_is_binary
                     || matches!(result_draft.as_ref(), Some(ConflictDraft::Binary(_))));
 
-            let scroll = AlignedScroll::<3>::new();
-            let use_alignment = !result_is_binary
+            let result_editor = component_ref();
+            let can_highlight = !result_is_binary
                 && !result_is_delete
                 && conflict_sides.as_ref().is_some_and(|sides| {
                     [&sides.ours, &sides.theirs].into_iter().all(|bytes| {
@@ -229,34 +229,43 @@ pub(crate) fn conflict_view(
                             .is_some_and(|bytes| conflict_text(bytes).is_some())
                     })
                 });
-            let align = use_alignment.then(|| {
+            let changes = can_highlight.then(|| {
                 let sides = conflict_sides.as_ref().unwrap();
                 let ours = conflict_text(sides.ours.as_deref().unwrap()).unwrap();
                 let theirs = conflict_text(sides.theirs.as_deref().unwrap()).unwrap();
                 compute_alignment(
                     move || vec![ours.clone(), result_value.get(), theirs.clone()],
-                    |inputs| align_three(&inputs[0], &inputs[1], &inputs[2]),
+                    |inputs| {
+                        let result = inputs[1].replace("\r\n", "\n");
+                        let [ours, from_ours] =
+                            changed_lines(&inputs[0].replace("\r\n", "\n"), &result);
+                        let [theirs, from_theirs] =
+                            changed_lines(&inputs[2].replace("\r\n", "\n"), &result);
+                        [
+                            ours,
+                            from_ours.into_iter().chain(from_theirs).collect(),
+                            theirs,
+                        ]
+                    },
                 )
             });
             let configure = |pane: usize, editor: crate::ui::text_input::CodeEditor| {
-                let editor = if let Some(align) = align {
-                    editor
-                        .spacer_rows(move || align.with(|panes| spacers(&panes[pane])))
-                        .decorations(move || {
-                            align.with(|panes| decorate(&panes[pane].changes, pane == 1))
-                        })
+                let editor = if let Some(changes) = changes {
+                    editor.decorations(move || {
+                        changes.with(|panes| decorate(&panes[pane], pane == 1))
+                    })
                 } else {
                     editor
                 };
-                if use_alignment || pane == 1 {
-                    scroll.bind(pane, editor).into_element()
+                if pane == 1 {
+                    editor.component_ref(&result_editor).into_element()
                 } else {
                     editor.into_element()
                 }
             };
             let block_toolbar = if selected_is_unresolved && !result_is_binary && !result_is_delete
             {
-                blocks::toolbar(language, result_value, scroll.clone())
+                blocks::toolbar(language, result_value, result_editor.clone())
             } else {
                 view().into_element()
             };

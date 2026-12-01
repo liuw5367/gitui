@@ -6,7 +6,7 @@
 
 从 Git index 读取每个未解决路径的 stage 1（Base）、stage 2（Ours）与 stage 3（Theirs），不再从工作区冲突标记解析左右内容。每侧按原始字节读取；缺失 stage 显示“此侧删除了该文件”，二进制侧提示无法预览。三侧文本与 Result 都使用 NSH 原生 Editor，并依据路径扩展名启用语法高亮。工具条导航按文件切换；Git 不提供冲突块数量，因此计数显示文件数与未解决文件数，不伪报 hunk 数。
 
-双方为文本时，Ours / Result / Theirs 按变化块对齐并同步纵向滚动。使用冲突块工具条定位当前 Result 中的上一处或下一处标记，或仅接受当前块的一侧或双方。按块接受可在 Result 中撤销。
+双方为文本时，Ours / Result / Theirs 分栏显示并各自滚动，差异行随 Result 的编辑更新。使用冲突块工具条定位当前 Result 中的上一处或下一处标记，或仅接受当前块的一侧或双方。按块接受可在 Result 中撤销。
 
 Result 的文本编辑随当前仓库 Tab、文件路径保存；切换冲突文件或关闭冲突面板不会丢弃草稿。接受 Ours/Theirs 会从对应 index stage 取内容；该侧不存在时 Result 记录为删除。二进制 Result 必须先选择一侧。Accept Both 仅在原工作区含标准冲突标记的文本文件上可用。
 
