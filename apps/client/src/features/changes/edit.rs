@@ -719,27 +719,56 @@ pub(super) fn file_editor(
             let get_text = get_text.clone();
             computed(move || get_text().split('\n').count())
         };
+        #[cfg(all(target_os = "macos", debug_assertions))]
+        let source_head = source.base.clone();
+        let write = std::rc::Rc::new(move |value: &str| {
+            edits.update(|drafts| {
+                if value == source.text && loaded.with_untracked(Option::is_some) {
+                    drafts.remove(&input_key);
+                } else {
+                    drafts
+                        .entry(input_key.clone())
+                        .or_insert_with(|| Draft {
+                            source: Arc::clone(&source),
+                            text: String::new(),
+                            saving: false,
+                        })
+                        .text = value.to_string();
+                }
+            })
+        });
+        #[cfg(all(target_os = "macos", debug_assertions))]
+        let projected = if crate::acceptance::flag("GITUI_PROJECTED_DIFF") {
+            let head = source_head.clone();
+            let get_text = get_text.clone();
+            let write = write.clone();
+            Some(
+                when(
+                    move || !split.get(),
+                    move || {
+                        let get_text = get_text.clone();
+                        let write = write.clone();
+                        crate::ui::projected_text::editor(
+                            head.clone(),
+                            get_text,
+                            move || busy.get(),
+                            move |value| write(value),
+                        )
+                    },
+                )
+                .into_element(),
+            )
+        } else {
+            None
+        };
+        #[cfg(not(all(target_os = "macos", debug_assertions)))]
+        let projected: Option<AnyElement> = None;
         let right = crate::ui::text_input::code_editor(
             path.clone(),
             get_text,
             "",
             move || busy.get(),
-            move |value| {
-                edits.update(|drafts| {
-                    if value == source.text && loaded.with_untracked(Option::is_some) {
-                        drafts.remove(&input_key);
-                    } else {
-                        drafts
-                            .entry(input_key.clone())
-                            .or_insert_with(|| Draft {
-                                source: Arc::clone(&source),
-                                text: String::new(),
-                                saving: false,
-                            })
-                            .text = value.to_string();
-                    }
-                })
-            },
+            move |value| write(value),
         )
         .decorations(move || {
             align.with(|panes| {
@@ -763,8 +792,12 @@ pub(super) fn file_editor(
                     .flex_row()
                     .size_full()
                     .min_h_0()
+                    .relative()
                     .child(gutter)
                     .child(view().flex_1().min_w_0().min_h_0().child(right))
+                    .when_some(projected, |content, projected| {
+                        content.child(view().absolute().inset(px(0.0)).child(projected))
+                    })
                     .into_element(),
                 language,
             ))

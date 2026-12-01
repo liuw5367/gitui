@@ -60,4 +60,12 @@ fn native(registry: &mut Registry) {
 #[nsh_core::element::native_components(macos)]
 fn native_previews(components: &nsh_platform_macos::Components) {
     ui::file_preview::register(components);
+    #[cfg(debug_assertions)]
+    ui::projected_text::register(components);
+}
+
+#[cfg(all(target_os = "macos", debug_assertions))]
+#[doc(hidden)]
+pub fn verify_projected_text_on_main_thread() {
+    ui::projected_text::verify_on_main_thread();
 }

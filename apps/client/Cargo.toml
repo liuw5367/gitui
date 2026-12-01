@@ -28,3 +28,7 @@ serde_json = "1"
 [dev-dependencies]
 nsh-engine = { version = "=0.6.0", default-features = false }
 nsh-testing = { version = "=0.6.0", default-features = false }
+
+[[test]]
+name = "projected_text_appkit"
+harness = false

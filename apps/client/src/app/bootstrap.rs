@@ -109,7 +109,8 @@ pub(crate) fn app() -> impl IntoElement {
     let notice = signal(Option::<String>::None);
     // diff 的并排/合并切换（设计板 04）。
     let diff_preferences = settings_state.get_untracked();
-    let diff_split = signal(diff_preferences.diff_split);
+    let diff_split =
+        signal(diff_preferences.diff_split && !acceptance::flag("GITUI_PROJECTED_DIFF"));
     // diff 的布局与显示选项（设计板 04）。
     let diff_options = signal(crate::shared::diff::DiffOptions {
         fold: diff_preferences.diff_fold,
@@ -225,7 +226,8 @@ pub(crate) fn app() -> impl IntoElement {
     // 验收模式需要在首帧前读取提交、文件或冲突数据；正常启动则恢复成延迟装载的标签。
     let eager_acceptance = acceptance::value("GITUI_MODE").is_some()
         || acceptance::flag("GITUI_CONFLICT")
-        || acceptance::flag("GITUI_CONFLICT_FILES");
+        || acceptance::flag("GITUI_CONFLICT_FILES")
+        || acceptance::flag("GITUI_PROJECTED_DIFF");
     let mut initial_tabs: Vec<Tab> = if let Some(path) = repo_override {
         vec![crate::app::session::load_tab_with_executable(
             &path,
@@ -267,6 +269,13 @@ pub(crate) fn app() -> impl IntoElement {
             let path = change.path.clone();
             features::history::ops::open_blame(tab, path.as_str(), "HEAD", Mode::Changes);
         }
+    }
+    if mode.get_untracked() == Mode::Changes
+        && acceptance::flag("GITUI_PROJECTED_DIFF")
+        && let Some(tab) = initial_tabs.first_mut()
+        && !tab.changes.is_empty()
+    {
+        features::changes::ops::load_change_diff(tab, 0);
     }
     let preview_conflict = acceptance::flag("GITUI_CONFLICT");
     let preview_conflict_files = acceptance::flag("GITUI_CONFLICT_FILES");
