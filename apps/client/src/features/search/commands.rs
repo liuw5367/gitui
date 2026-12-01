@@ -61,11 +61,6 @@ impl SearchCommands {
         self.state.mode.set(mode);
     }
 
-    /// 切到 Agent 面板（原 `set_mode_agent`）。
-    pub(crate) fn set_mode_agent(&self) {
-        self.set_mode(crate::Mode::Agent);
-    }
-
     /// 打开表单浮层（原 `open_form`）。
     pub(crate) fn open_form(&self, kind: FormKind) {
         let mut state = FormState::new(kind);

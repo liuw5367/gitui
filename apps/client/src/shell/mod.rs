@@ -681,7 +681,7 @@ fn branch_picker_row(
         .into_element();
 }
 
-/// 工具栏：仓库操作、主区切换与 Agent 入口。
+/// 工具栏：仓库操作、主区切换。
 pub(crate) fn toolbar(
     language: Signal<SharedString>,
     change_count: impl Fn() -> u32 + 'static,
@@ -693,10 +693,6 @@ pub(crate) fn toolbar(
     right_panel_open: Signal<bool>,
 ) -> impl IntoElement {
     // 工具栏的主区入口分别由搜索与引用功能的用例负责。
-    let do_agent = {
-        let search = search.clone();
-        move || search.set_mode_agent()
-    };
     let do_reflog = refs.clone();
     let do_git_log = search.clone();
     let do_stash = search.clone();
@@ -796,15 +792,6 @@ pub(crate) fn toolbar(
                     Some(Arc::new(move || change_count())),
                 )),
         )
-        .child(crate::ui::button::icon_button_tip(
-            "sparkle",
-            move || i18n::t(language.get().as_str(), "shell.agent"),
-            crate::ui::button::ButtonSize::Toolbar,
-            false,
-            move || i18n::t(language.get().as_str(), "shell.agent"),
-            move || do_agent(),
-        ))
-        // 设计稿：Agent 右侧的 tb-icon 是右侧面板的显隐开关。
         .child(dynamic(move || -> AnyElement {
             let is_open = right_panel_open.get();
             let label_key = if is_open {

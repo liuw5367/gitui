@@ -5,11 +5,11 @@
 
 use nsh_core::prelude::*;
 
-/// 侧栏分组（设计板 23 的 `.sg` 标题）。Agent 是我们新增的一页，归在应用设置里。
+/// 侧栏分组（设计板 23 的 `.sg` 标题）。
 const GROUPS: [(&str, &[Section]); 3] = [
     (
         "settings.groupApplication",
-        &[Section::General, Section::Shortcuts, Section::Agent],
+        &[Section::General, Section::Shortcuts],
     ),
     ("settings.groupGit", &[Section::Git, Section::Credentials]),
     ("settings.groupAbout", &[Section::About]),

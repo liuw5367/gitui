@@ -14,8 +14,7 @@
 - **引用与恢复**：分支、标签、远程、贮藏、子模块与工作树的常用操作；侧栏分组可折叠，远端组显示实际 Fetch/Push URL 和可折叠的远端跟踪分支树，支持指定远端获取、建立本地跟踪分支、定向拉取与删除远端分支；贮藏支持全量或选择文件保存、指定条目应用/弹出/删除与差异查看；子模块支持更新到记录版本或配置分支最新版本、同步 URL、在新标签打开、暂存 gitlink 变更与安全移除；工作树支持创建已有分支或新分支的关联工作树、安全移除干净且未打开的工作树、清理失效登记，并可在独立窗口使用。Fetch、Pull、Push、远端分支/标签推送、删除远端分支、子模块更新与 Agent 发起的同步动作在 Git 实际请求输入时使用应用凭据窗口。工具栏可直接打开 Stash Changes 表单与 Reflog；Reflog 仅在打开列表时读取，每页 100 条，滚近列表底部时继续读取，分页追加后保留当前可见行；选择记录只更新对应行的选中样式，保留列表实例和滚动位置。离开页面后清空列表与检查器数据，并通过占满中栏筛选区下方剩余视口的虚拟化表格呈现已加载行。中栏保留 Refs 总表与 Reflog 页签互切，选择记录后右栏显示提交信息与文件变更统计。Reflog 可撤销；支持固定形态的 reword 与 squash。
 - **冲突**：从 Git index stage 1/2/3 显示 Base、Ours、Theirs，三侧按文件类型语法高亮；Result 可编辑并按路径保留草稿。缺少的 stage 显示为删除，二进制文件可选择一侧；标记解决只写回并暂存当前文件，残留冲突标记会阻止标记，继续操作前会重新读取 Git 状态。
 - **同步**：Fetch、Pull、Push 及各自选项；以后台 Git 子进程执行并显示实时输出；关闭弹窗后任务继续，Cancel 会终止子进程。只有 credential helper 没有提供可用凭据、Git 实际调用 AskPass 时，应用才询问用户名或密码/令牌；取消会中止当前操作，凭据持久化仍由 Git credential helper 决定。成功后说明目标是否已是最新，或列出更新引用和提交节点数；Push 部分拒绝时同时显示已推送与被拒绝数量，无法确认的计数明确标为未知。面板继续保留原始 Git 输出；强推警告与非快进处理保留现有安全语义。
-- **Agent**：根据当前仓库状态生成本地计划；可逐项编辑与确认，Approve & Run 会先列出执行范围，再运行已有的 Git 动作；权限、受保护分支与审计持续生效。Agent 发起的 Fetch、Pull、Push 也使用按需 AskPass，执行期间界面保持响应。模型接入状态见下方「已知限制」。
-- **设置与入口**：通用、Git、快捷键、凭据、Agent、About 六个分区；主题、语言、日期格式与启动行为；所有页面的时间按系统本地时区显示，日期格式设置统一用于历史、文件历史、引用、仓库扫描状态与 Agent 日志；凭据页显示 Git credential helper，不提供 GitHub / GitLab 账号连接；在 `~/.ssh` 只读列出本地密钥并可复制公钥；欢迎页和主窗口设置入口、macOS 应用菜单中的 Settings（⌘,）、File > Open Recent / Clear Recent / Close Window / Close All Windows、View > References Sidebar / Inspector / Full Screen、Window > Previous Tab / Next Tab / Bring All to Front 与原生窗口列表（Welcome 模态层不单列）、Help > Keyboard Shortcuts / Welcome；关闭主窗口后应用保留在 Dock，可按当前恢复会话设置重开工作区或必需的 Welcome 模态层；命令面板；可改键的快捷键；独立窗口中的组件画廊（⌘⇧D）。
+- **设置与入口**：通用、Git、快捷键、凭据、About 五个分区；主题、语言、日期格式与启动行为；所有页面的时间按系统本地时区显示，日期格式设置统一用于历史、文件历史、引用、仓库扫描状态与 Agent 日志；凭据页显示 Git credential helper，不提供 GitHub / GitLab 账号连接；在 `~/.ssh` 只读列出本地密钥并可复制公钥；欢迎页和主窗口设置入口、macOS 应用菜单中的 Settings（⌘,）、File > Open Recent / Clear Recent / Close Window / Close All Windows、View > References Sidebar / Inspector / Full Screen、Window > Previous Tab / Next Tab / Bring All to Front 与原生窗口列表（Welcome 模态层不单列）、Help > Keyboard Shortcuts / Welcome；关闭主窗口后应用保留在 Dock，可按当前恢复会话设置重开工作区或必需的 Welcome 模态层；命令面板；可改键的快捷键；独立窗口中的组件画廊（⌘⇧D）。
 
 ## 设计与实现
 
@@ -98,13 +97,13 @@ python3 tools/design/tokens.py
 
 ## 已知限制
 
-- 设置窗口的六个分区已按 `docs/pages/settings*.md` 实现。General、Shortcuts、Git 有对应的本地读写；Updates 与 Agent 保存本地偏好，尚未接入相应的发布或模型服务。
+- 设置窗口显示五个分区，页面说明见 `docs/pages/settings*.md`。General、Shortcuts、Git 有对应的本地读写；Updates 与 Agent 保存本地偏好，尚未接入相应的发布或模型服务。
 - 应用不连接 GitHub / GitLab 账号，也不保存 HTTP(S) 凭据。Git 先使用本机 credential helper；只有 Git 实际调用 AskPass 时，应用才询问所需内容。用户回答只返回给当前 Git 操作，保存、缓存与再次获取由 Git credential helper 决定。
 - 更新检查没有发布源。General 与 About 的更新状态显示 `Not checked`，Check Now 只给说明。
 - Credentials 的凭据助手读取本机 `git config`。SSH 密钥区只读列出当前用户 `~/.ssh` 中可识别的公钥、指纹与相邻私钥状态，并可复制公钥；页面不会添加、生成或删除本地密钥文件。私钥内容不会显示、复制到剪贴板或写入日志。这里不管理 SSH agent、SSH config、系统钥匙串或 known_hosts。工作区文件的「在编辑器中打开」使用选定编辑器，Repository 菜单的「在终端中打开」使用选定终端。启用外部提交信息编辑后，可从提交面板打开草稿并导入保存结果。Changes 单文件、History 提交与引用比较可交给选定的外部 Diff 工具。冲突编辑器可把双方都存在的文本冲突交给选定的外部 Merge 工具，再导入保存结果供检查和暂存。应用启动的 Git 进程使用配置的代理和证书校验策略，可以跳过系统级和用户级 Git 配置，仓库级配置仍会读取。新建远端表单根据 SSH 偏好显示地址示例，原样使用手填地址。
 - 设置里的 Git 路径（`use_system_git`、`git_path`）会用于应用直接启动的 Git 命令，包括仓库操作、克隆、初始化、同步、子模块、工作树与版本探测。自定义路径无效时操作报错，不静默回退到 PATH；已启动操作继续使用启动时的 executable。
 - 交互式 Rebase 支持对当前分支线性历史中的连续选区重新排序，并选择 Pick、Fixup 或 Drop。单提交 Reword 和连续区间 Squash 仍有独立入口。
-- Agent 根据仓库状态生成本地计划；批准后可运行已有的暂存、提交与同步动作，权限拒绝和受保护分支规则会拦截操作并记录审计。协议、端点、模型、温度与隐私偏好会保存，App key 只保存在会话内存；模型 provider、网络请求与模型生成计划尚未实现。
+- Agent 暂停开发，常规界面已隐藏相关入口。现有实现根据仓库状态生成本地计划；批准后可运行已有的暂存、提交与同步动作，权限拒绝和受保护分支规则会拦截操作并记录审计。协议、端点、模型、温度与隐私偏好会保存，App key 只保存在会话内存；模型 provider、网络请求与模型生成计划尚未实现。
 - 同步用本机 bare 远程测试；第三方远程、HTTP(S) 凭据实际交互及 SSH 加密私钥的手动端到端操作尚未验收。应用不提供 GitHub / GitLab 账号服务。
 - DiffView 的语言高亮由文件扩展名识别；未知扩展名按纯文本展示。 图片、视频和文档的中栏预览取决于 macOS 的系统解码及 Quick Look 支持。具体入口与尺寸行为见[客户端说明](apps/client/README.md)。
 - 其他平台尚未适配，构建与验证只在 macOS 上完成。
