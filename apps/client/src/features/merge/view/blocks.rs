@@ -95,6 +95,7 @@ pub(super) fn toolbar(
                     all.with_untracked(|blocks| blocks.get(target).map(|block| block.start_line));
                 if let (Some(line), Some(editor)) = (line, scroll.editor(1)) {
                     current.set(target);
+                    scroll.activate(1);
                     editor.go_to_line(line);
                     editor.focus();
                 }

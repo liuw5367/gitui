@@ -100,6 +100,9 @@ pub struct EditorProps {
     /// Extra display rows before each zero-based line (or after the document).
     #[prop(default)]
     pub spacer_rows: Prop<Vec<EditorSpacer>>,
+    /// Report local vertical scroll input for coordinating multiple editors.
+    #[prop(default)]
+    pub track_scroll_input: Prop<bool>,
     /// The columns of a tab and of an indentation level (default the
     /// language's: 4, 2 for web languages).
     pub tab_size: Prop<Option<u32>>,
@@ -216,6 +219,8 @@ pub enum EditorEvent {
     /// The vertical scroll view moved.
     #[args(offset)]
     VerticalScroll(Points),
+    /// Local vertical input started in this editor.
+    ScrollInput,
     /// The selections changed: every one, the primary (newest) last.
     #[args(selections)]
     SelectionChange(Vec<EditorSelection>),
@@ -645,6 +650,12 @@ impl EditorApi {
     /// lines wrap).
     pub fn set_scroll_offset(&self, offset: Point<Points>) {
         self.ed.set_scroll_offset(offset);
+    }
+
+    /// Scroll vertically within the current viewport's bounds, leaving the
+    /// horizontal offset alone.
+    pub fn set_vertical_scroll_offset(&self, offset: Points) {
+        self.ed.set_vertical_scroll_offset(offset);
     }
 
     /// The text the viewport shows: from the start of its first row to the

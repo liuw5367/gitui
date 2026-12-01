@@ -598,6 +598,16 @@ impl Ed {
         }
     }
 
+    pub(crate) fn set_vertical_scroll_offset(&self, offset: Points) {
+        let height = self.viewport.get_untracked().height;
+        let max = (self.content_height.get_untracked() - height).max(Points::ZERO);
+        let y = offset.clamp(Points::ZERO, max);
+        if (self.scroll_y.get_untracked() - y).abs() >= px(0.5) {
+            self.scroll_y.set(y);
+            self.vscroll.scroll_to(Point::new(px(0.0), y), false);
+        }
+    }
+
     pub(crate) fn visible_range(&self) -> EditorRange {
         let st = self.st.borrow();
         let rows = rows_in_view(

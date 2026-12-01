@@ -1348,6 +1348,12 @@ impl Ed {
     // Scrolling.
 
     /// Scrolls the primary caret into view.
+    pub(crate) fn scroll_input(&self) {
+        if self.props.track_scroll_input.get_untracked() {
+            self.cx.emit(EditorEvent::ScrollInput);
+        }
+    }
+
     pub(crate) fn show_caret(&self) {
         let (point, lh) = {
             let st = self.st.borrow();
@@ -1379,6 +1385,7 @@ impl Ed {
         }
         .filter(|&target| target != y);
         if let Some(target) = target_y {
+            self.scroll_input();
             self.scroll_y.set(target);
             self.vscroll.scroll_to(Point::new(px(0.0), target), false);
             self.schedule_highlight();
@@ -1620,6 +1627,7 @@ impl Ed {
             let from = self.scroll_y.get_untracked();
             let to = (from + speed.y).min(max).max(px(0.0));
             if to != from {
+                self.scroll_input();
                 self.scroll_y.set(to);
                 self.vscroll.scroll_to(Point::new(px(0.0), to), false);
                 moved = true;

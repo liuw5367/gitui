@@ -162,6 +162,7 @@ pub(crate) fn code_editor(
         .read_only(read_only)
         .line_numbers(true)
         .soft_wrap(false)
+        .font_family(ui::MONO)
         .font_size(px(ui::CODE))
         .line_height(px(ui::CODE_LINE))
         .on_change(move |text: &SharedString| on_change(text.as_ref()))
@@ -177,6 +178,7 @@ pub(crate) fn code_view(path: String, value: String, placeholder: impl Into<Stri
         .read_only(true)
         .line_numbers(true)
         .soft_wrap(false)
+        .font_family(ui::MONO)
         .font_size(px(ui::CODE))
         .line_height(px(ui::CODE_LINE))
         .size_full();

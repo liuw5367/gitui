@@ -87,14 +87,14 @@ pub(crate) fn compute_alignment<T: Default + PartialEq + Clone + Send + 'static>
 #[derive(Clone)]
 pub(crate) struct AlignedScroll<const N: usize> {
     editors: [ComponentRef<Editor>; N],
-    forwarded: Rc<Cell<[Option<Points>; N]>>,
+    source: Rc<Cell<Option<usize>>>,
 }
 
 impl<const N: usize> AlignedScroll<N> {
     pub(crate) fn new() -> Self {
         Self {
             editors: std::array::from_fn(|_| component_ref()),
-            forwarded: Rc::new(Cell::new([None; N])),
+            source: Rc::new(Cell::new(None)),
         }
     }
 
@@ -102,26 +102,27 @@ impl<const N: usize> AlignedScroll<N> {
         self.editors[pane].api::<EditorApi>()
     }
 
+    pub(crate) fn activate(&self, pane: usize) {
+        self.source.set(Some(pane));
+    }
+
     pub(crate) fn bind(&self, pane: usize, editor: EditorElement) -> EditorElement {
+        let input = self.clone();
         let scroll = self.clone();
         editor
             .scroll_beyond_last_line(nsh_base::EditorScrollBeyond::from(false))
+            .track_scroll_input(true)
             .component_ref(&self.editors[pane])
+            .on_scroll_input(move || input.activate(pane))
             .on_vertical_scroll(move |offset: &Points| {
-                let mut pending = scroll.forwarded.get();
-                let expected = pending[pane].take();
-                scroll.forwarded.set(pending);
-                if expected.is_some_and(|expected| (expected - *offset).abs() < px(1.0)) {
+                // AppKit can report clamped or delayed offsets after a programmatic
+                // scroll. Only a pane with its own input may drive the others.
+                if scroll.source.get() != Some(pane) {
                     return;
                 }
                 for follower in (0..N).filter(|index| *index != pane) {
                     if let Some(api) = scroll.editor(follower) {
-                        let previous = api.scroll_offset();
-                        if (previous.y - *offset).abs() >= px(1.0) {
-                            pending[follower] = Some(*offset);
-                            scroll.forwarded.set(pending);
-                            api.set_scroll_offset(Point::new(previous.x, *offset));
-                        }
+                        api.set_vertical_scroll_offset(*offset);
                     }
                 }
             })

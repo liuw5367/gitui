@@ -73,6 +73,8 @@ pub(crate) fn render(ed: Ed) -> impl IntoElement {
         }
     };
     let vscroll_ed = ed.clone();
+    let wheel_ed = ed.clone();
+    let drag_ed = ed.clone();
     let layout_ed = ed.clone();
     let place_ed = ed.clone();
     let grow_ed = ed.clone();
@@ -104,6 +106,16 @@ pub(crate) fn render(ed: Ed) -> impl IntoElement {
                 .element_ref(&ed.vscroll)
                 .absolute()
                 .inset_0()
+                .when(props.track_scroll_input.get_untracked(), |scroll| {
+                    scroll
+                        .on_scroll_drag_start(move |_: &Point<Points>| drag_ed.scroll_input())
+                        .on_wheel(move |event: &nsh_core::WheelEvent| {
+                            let delta = event.delta.points(px(1.0));
+                            if delta.y.abs() >= delta.x.abs() && delta.y != Points::ZERO {
+                                wheel_ed.scroll_input();
+                            }
+                        })
+                })
                 .on_scroll(move |e: &ScrollEvent| {
                     vscroll_ed.scroll_y.set(e.offset.y);
                     vscroll_ed.viewport.set(e.size);
