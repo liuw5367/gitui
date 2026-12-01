@@ -514,7 +514,7 @@ fn center_content(
                         return history_view::history(
                             &history.state,
                             &history,
-                            tab,
+                            tab.into_tab(),
                             &search,
                             &refs,
                             current_selection,
@@ -778,7 +778,7 @@ fn center_content(
                         history_view::history(
                             &history.state,
                             &history,
-                            tab,
+                            tab.into_tab(),
                             &search,
                             &refs,
                             current_selection,
@@ -877,7 +877,35 @@ fn reflog_file_diff_view(
         .into_element();
 }
 
-fn history_list_snapshot(tab: &Tab) -> Tab {
+#[derive(Clone, Debug)]
+struct HistoryListSnapshot {
+    view: Tab,
+    commits: std::sync::Arc<Vec<domain::Commit>>,
+}
+
+impl PartialEq for HistoryListSnapshot {
+    fn eq(&self, other: &Self) -> bool {
+        self.view == other.view
+            && (std::sync::Arc::ptr_eq(&self.commits, &other.commits)
+                || (self.commits.len() == other.commits.len()
+                    && self
+                        .commits
+                        .iter()
+                        .zip(other.commits.iter())
+                        .all(|(left, right)| left.sha == right.sha)))
+    }
+}
+
+impl HistoryListSnapshot {
+    fn into_tab(self) -> Tab {
+        Tab {
+            commits: self.commits,
+            ..self.view
+        }
+    }
+}
+
+fn history_list_snapshot(tab: &Tab) -> HistoryListSnapshot {
     let started = std::time::Instant::now();
     let snapshot = Tab {
         id: tab.id,
@@ -886,16 +914,6 @@ fn history_list_snapshot(tab: &Tab) -> Tab {
         } else {
             String::new()
         },
-        commits: tab
-            .commits
-            .iter()
-            .cloned()
-            .map(|mut commit| {
-                commit.refs.clear();
-                commit.branches.clear();
-                commit
-            })
-            .collect(),
         graph_commits: tab
             .graph_commits
             .iter()
@@ -930,7 +948,7 @@ fn history_list_snapshot(tab: &Tab) -> Tab {
     log::debug!(
         target: "gitui::history",
         "event=workspace.history_snapshot commits={} graph_commits={} refs={} elapsed_ms={}",
-        snapshot.commits.len(),
+        tab.commits.len(),
         snapshot.graph_commits.len(),
         snapshot.refs.branches.len()
             + snapshot.refs.remote_branches.len()
@@ -938,7 +956,10 @@ fn history_list_snapshot(tab: &Tab) -> Tab {
             + snapshot.refs.stashes.len(),
         started.elapsed().as_millis(),
     );
-    return snapshot;
+    return HistoryListSnapshot {
+        view: snapshot,
+        commits: tab.commits.clone(),
+    };
 }
 
 fn skeleton_block(width: f32, height: f32) -> AnyElement {
@@ -1454,6 +1475,8 @@ mod tests {
 
         assert_ne!(old.head, new.head);
         assert_ne!(old.refs, new.refs);
-        assert_eq!(history_list_snapshot(&old), history_list_snapshot(&new));
+        let old_snapshot = history_list_snapshot(&old);
+        assert!(std::sync::Arc::ptr_eq(&old_snapshot.commits, &old.commits));
+        assert_eq!(old_snapshot, history_list_snapshot(&new));
     }
 }

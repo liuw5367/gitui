@@ -37,7 +37,7 @@ pub(crate) fn select_by_sha(tab: &mut Tab, sha: &str) -> bool {
         let graph_commits = commits.clone();
         git::decorate_commit_branch_history(&mut commits, &graph_commits, &refs);
         tab.graph_commits = crate::app::session::compact_graph(graph_commits, &commits);
-        tab.commits = commits;
+        tab.commits = commits.into();
         tab.refs = refs;
         tab.filter = LogFilter::default();
         tab.compare = compare_shas
@@ -107,7 +107,7 @@ pub(crate) fn select_reference_sha(tab: &mut Tab, sha: &str, filter: &LogFilter)
     let refs = repo.refs().unwrap_or_default();
     git::decorate_commit_branch_history(&mut commits, &graph_commits, &refs);
     tab.graph_commits = crate::app::session::compact_graph(graph_commits, &commits);
-    tab.commits = commits;
+    tab.commits = commits.into();
     tab.refs = refs;
     tab.compare = compare_shas
         .iter()
@@ -636,11 +636,7 @@ pub(crate) fn visible_commit_indices(
         .iter()
         .enumerate()
         .filter_map(|(index, commit)| {
-            let matches = needle.is_empty()
-                || commit.message.to_lowercase().contains(&needle)
-                || commit.summary.to_lowercase().contains(&needle)
-                || commit.author.to_lowercase().contains(&needle)
-                || commit.short.contains(&needle)
+            let matches = commit_matches_query(commit, &needle)
                 || commit
                     .refs
                     .iter()
@@ -648,6 +644,14 @@ pub(crate) fn visible_commit_indices(
             (matches || selected == Some(index)).then_some(index)
         })
         .collect();
+}
+
+pub(super) fn commit_matches_query(commit: &domain::Commit, needle: &str) -> bool {
+    needle.is_empty()
+        || commit.message.to_lowercase().contains(needle)
+        || commit.summary.to_lowercase().contains(needle)
+        || commit.author.to_lowercase().contains(needle)
+        || commit.short.contains(needle)
 }
 
 /// 选中某个文件并读取它在当前提交里的补丁。
@@ -925,10 +929,12 @@ pub(crate) fn set_compare_refs(tab: &mut Tab, base: Option<String>, target: Opti
     };
     match repo.commits_between(base.as_str(), target.as_str()) {
         Ok(mut commits) => {
-            let graph_commits = repo.log_all().unwrap_or_else(|_| tab.commits.clone());
+            let graph_commits = repo
+                .log_all()
+                .unwrap_or_else(|_| tab.commits.as_ref().clone());
             let refs = repo.refs().unwrap_or_default();
             git::decorate_commit_branch_history(&mut commits, &graph_commits, &refs);
-            tab.commits = commits;
+            tab.commits = commits.into();
             tab.refs = refs;
             tab.compare.clear();
             tab.show_commit_diff = false;
@@ -980,7 +986,7 @@ pub(crate) fn reload_with_filter(tab: &Tab, filter: &LogFilter, selected_shas: &
             tab.compare_base.clone(),
             tab.compare_target.clone(),
         );
-        next.commits
+        std::sync::Arc::make_mut(&mut next.commits)
             .retain(|commit| visible_shas.contains(&commit.sha));
         next.selected = if next.commits.is_empty() {
             None

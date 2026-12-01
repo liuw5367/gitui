@@ -107,7 +107,7 @@ pub(crate) struct Tab {
     pub(crate) ref_oids: BTreeMap<String, String>,
     /// 刚创建的本地引用及其指向的提交，用于增量更新 History 徽标。
     pub(crate) new_history_refs: BTreeMap<String, String>,
-    pub(crate) commits: Vec<Commit>,
+    pub(crate) commits: std::sync::Arc<Vec<Commit>>,
     /// Ancestors retained to reconnect graph lanes after non-branch filters hide commits.
     pub(crate) graph_commits: Vec<Commit>,
     /// 普通 History 浏览只显示提交图；右键菜单可临时切到提交补丁。
@@ -356,7 +356,7 @@ impl Tab {
         self.loaded = false;
         self.loading = false;
         self.error = None;
-        self.commits = Vec::new();
+        self.commits = Default::default();
         self.graph_commits = Vec::new();
         self.refs = Refs::default();
         self.ref_oids = BTreeMap::new();
@@ -775,7 +775,7 @@ pub(crate) fn load_tab_with_executable(
         behind: summary.behind,
         head_oid: repo.head_oid(),
         ref_oids,
-        commits,
+        commits: commits.into(),
         graph_commits,
         refs,
         sidebar_collapsed,
@@ -992,7 +992,7 @@ impl RefreshInput {
 }
 
 struct HistoryRefresh {
-    commits: Vec<Commit>,
+    commits: std::sync::Arc<Vec<Commit>>,
     graph_commits: Vec<Commit>,
     authors: Vec<git::Author>,
     selected: Option<usize>,
@@ -1307,7 +1307,7 @@ fn read_history_refresh(
     };
     let authors = repo.authors_with_email().map_err(|error| error.detail())?;
     return Ok(HistoryRefresh {
-        commits,
+        commits: commits.into(),
         graph_commits,
         authors,
         selected,

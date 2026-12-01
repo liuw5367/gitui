@@ -143,7 +143,7 @@ pub(crate) fn history(
     let language = cmd.language;
     let inspector_open = search.right_panel_open;
     let tab_id = tab.id;
-    let commits = std::rc::Rc::new(tab.commits.clone());
+    let commits = tab.commits.clone();
     let remote_branches_by_name = std::sync::Arc::new(
         tab.refs
             .remote_branches
@@ -419,22 +419,25 @@ pub(crate) fn history(
         let remote_branches_for_search = remote_branches_by_name.clone();
         computed(move || {
             let query = query.get();
-            let indices = if query.is_empty() {
+            let indices: Vec<usize> = if query.is_empty() {
                 (0..commits.len()).collect()
             } else {
-                let mut searchable = commits.as_ref().clone();
-                for commit in &mut searchable {
-                    let (refs, branches) = row_badge_refs(&commit.sha, true);
-                    commit.refs = live_commit_refs(&refs, &branches, &remote_branches_for_search);
-                }
-                ops::visible_commit_indices(&searchable, &query, None)
+                let needle = query.to_lowercase();
+                commits
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(index, commit)| {
+                        let matches = ops::commit_matches_query(commit, &needle) || {
+                            let (refs, branches) = row_badge_refs(&commit.sha, true);
+                            live_commit_refs(&refs, &branches, &remote_branches_for_search)
+                                .iter()
+                                .any(|reference| reference.to_lowercase().contains(&needle))
+                        };
+                        matches.then_some(index)
+                    })
+                    .collect()
             };
-            return std::rc::Rc::new(
-                indices
-                    .into_iter()
-                    .filter_map(|index| commits.get(index).map(|commit| (index, commit.clone())))
-                    .collect::<Vec<_>>(),
-            );
+            return std::rc::Rc::new(indices);
         })
     };
     let remote_filter_branches = tab.refs.remote_branches.clone();
@@ -471,10 +474,11 @@ pub(crate) fn history(
     let filter_cmd = cmd.clone();
     let compare_refs_state = state.clone();
     let compare_refs_cmd = cmd.clone();
+    let commits_for_selection = commits.clone();
     let graph_ancestors = if tab.graph_commits.is_empty() {
         commits.clone()
     } else {
-        std::rc::Rc::new(tab.graph_commits.clone())
+        std::sync::Arc::new(tab.graph_commits.clone())
     };
     let table_ref = state.table_ref;
     let scroll_request = state.scroll_request;
@@ -629,9 +633,10 @@ pub(crate) fn history(
                             let rows_snapshot = visible_rows;
                             let rows: Vec<Vec<String>> = rows_snapshot
                                 .iter()
-                                .map(|(index, _commit)| vec![index.to_string()])
+                                .map(|index| vec![index.to_string()])
                                 .collect();
-                            let commits_for_render = rows_snapshot.clone();
+                            let rows_for_render = rows_snapshot.clone();
+                            let commits_for_render = commits.clone();
                             let remote_branches_for_render = remote_branches_by_name.clone();
                             let compare_for_render = compare_for_rows.clone();
                             let fast_selection = fast_selection;
@@ -639,9 +644,9 @@ pub(crate) fn history(
                             let graphs_for_render = if rows_snapshot.len() == total {
                                 graph_rows.clone()
                             } else {
-                                let visible_commits = rows_snapshot.iter().map(|(_, commit)| domain::Commit {
-                                    sha: commit.sha.clone(),
-                                    parents: commit.parents.clone(),
+                                let visible_commits = rows_snapshot.iter().map(|&index| domain::Commit {
+                                    sha: commits[index].sha.clone(),
+                                    parents: commits[index].parents.clone(),
                                     ..Default::default()
                                 }).collect::<Vec<_>>();
                                 std::rc::Rc::new(graph::layout_filtered(&visible_commits, &graph_ancestors))
@@ -660,9 +665,10 @@ pub(crate) fn history(
                             let all_commits_for_menu = commits.clone();
                             let menu_refs = refs_for_menu.clone();
                             let menu_recovery = recovery_for_menu.clone();
-                            let commits_for_press = rows_snapshot.clone();
+                            let rows_for_press = rows_snapshot.clone();
+                            let commits_for_press = commits.clone();
                             let range_commands = range_commands.clone();
-                            let commits_for_menu = rows_snapshot.clone();
+                            let rows_for_menu = rows_snapshot.clone();
                             let ref_badge_menu_for_menu = ref_badge_menu_context.clone();
                             let remotes_for_menu = remote_branches_by_name.clone();
                             let selected_sha = selected_commit
@@ -670,10 +676,10 @@ pub(crate) fn history(
                                 .filter(|(selected_tab, _)| *selected_tab == tab_id)
                                 .map(|(_, sha)| sha);
                             let visible_selected = rows_snapshot.iter().position(
-                                |(_, commit)| selected_sha.as_ref() == Some(&commit.sha),
+                                |&index| selected_sha.as_ref() == Some(&commits[index].sha),
                             );
                             let row_shas = std::rc::Rc::new(rows_snapshot.iter()
-                                .map(|(_, commit)| commit.sha.clone()).collect::<Vec<_>>());
+                                .map(|&index| commits[index].sha.clone()).collect::<Vec<_>>());
                             let query_at_mount = query.get_untracked();
                             let initial_row = visible_anchors.with_untracked(|anchors| {
                                 anchors.get(&tab_id)?.restore_row(&history_filter, &query_at_mount, &row_shas)
@@ -693,11 +699,11 @@ pub(crate) fn history(
                                     row_height: Some(metrics::COMMIT_ROW_H),
                                     on_select: Box::new(move |_index| {}),
                                     render: Some(Box::new(move |row, _key, _text| {
-                                        let Some((index, commit)) =
-                                            commits_for_render.get(row as usize).cloned()
-                                        else {
+                                        let Some(&index) = rows_for_render.get(row as usize) else {
                                             return view().w_full().h_full().into_element();
                                         };
+                                        let commit = &commits_for_render[index];
+                                        let date = commit.date.clone();
                                         let selected_commit_for_row = selected_commit;
                                         let multi_selection_for_row = multi_selection_for_render;
                                         let fast_selection_for_row = fast_selection;
@@ -804,7 +810,7 @@ pub(crate) fn history(
                                             .child(
                                                 text(move || {
                                                     let timestamp =
-                                                        commit.date.parse().unwrap_or(0);
+                                                        date.parse().unwrap_or(0);
                                                     crate::dates::format_reactive(
                                                         settings_state,
                                                         language_value.get().as_str(),
@@ -823,14 +829,12 @@ pub(crate) fn history(
                                             .into_element();
                                     })),
                                     on_row_press: Some(Box::new(move |row, platform, shift| {
-                                        let Some((index, _)) =
-                                            commits_for_press.get(row as usize).cloned()
-                                        else {
+                                        let Some(&index) = rows_for_press.get(row as usize) else {
                                             return;
                                         };
                                         if shift && !compare_mode_for_press.get_untracked() {
                                             let anchor = selected_commit.get_untracked().and_then(|(id, sha)| {
-                                                (id == tab_id).then(|| commits_for_press.iter().position(|(_, commit)| commit.sha == sha)).flatten()
+                                                (id == tab_id).then(|| rows_for_press.iter().position(|&index| commits_for_press[index].sha == sha)).flatten()
                                             });
                                             let Some(anchor) = anchor else {
                                                 inspector_open.set(true);
@@ -838,8 +842,8 @@ pub(crate) fn history(
                                                 return;
                                             };
                                             let end = row as usize;
-                                            let shas = commits_for_press[anchor.min(end)..=anchor.max(end)]
-                                                .iter().map(|(_, commit)| commit.sha.clone()).collect();
+                                            let shas = rows_for_press[anchor.min(end)..=anchor.max(end)]
+                                                .iter().map(|&index| commits_for_press[index].sha.clone()).collect();
                                             inspector_open.set(true);
                                             range_commands.select_commit_range(tab_id, shas, platform);
                                         } else if platform {
@@ -853,11 +857,10 @@ pub(crate) fn history(
                                         }
                                     })),
                                     on_context_menu: Some(Box::new(move |row, x, y| {
-                                        let Some((index, commit)) =
-                                            commits_for_menu.get(row as usize).cloned()
-                                        else {
+                                        let Some(&index) = rows_for_menu.get(row as usize) else {
                                             return;
                                         };
+                                        let commit = &all_commits_for_menu[index];
                                         let multi_selection = multi_selection_for_menu
                                             .get_untracked()
                                             .filter(|selection| selection.tab_id == tab_id);
@@ -1131,7 +1134,7 @@ pub(crate) fn history(
                 && selected_tab == tab_id
                 && let Some(row) = rows
                     .iter()
-                    .position(|(_, commit)| commit.sha == sha)
+                    .position(|&index| commits_for_selection[index].sha == sha)
             {
                 crate::ui::table::select_row(table_ref, row as u32);
             }
