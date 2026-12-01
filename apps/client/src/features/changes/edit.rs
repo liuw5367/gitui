@@ -690,17 +690,29 @@ pub(super) fn file_editor(
         let left = {
             let path = path.clone();
             let base = source.base.clone();
+            let worktree_editor = worktree_editor.clone();
             move || {
                 editor_column(
                     language,
                     "diff.headVersion",
-                    crate::ui::text_input::code_view(path.clone(), base.clone(), "")
-                        .decorations(move || align.with(|panes| decorate(&panes[0], false)))
-                        .component_ref(&head_editor)
+                    view()
+                        .size_full()
+                        .flex_row()
+                        .child(
+                            view().flex_1().min_w_0().min_h_0().child(
+                                crate::ui::text_input::code_view(path.clone(), base.clone(), "")
+                                    .decorations(move || {
+                                        align.with(|panes| decorate(&panes[0], false))
+                                    })
+                                    .component_ref(&head_editor),
+                            ),
+                        )
+                        .child(crate::ui::code_alignment::diff_connectors(
+                            [head_editor.clone(), worktree_editor.clone()],
+                            align,
+                        ))
                         .into_element(),
                 )
-                .border_r_1()
-                .border_color(crate::design::line)
             }
         };
         let right = crate::ui::text_input::code_editor(

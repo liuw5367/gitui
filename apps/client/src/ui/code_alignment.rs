@@ -120,6 +120,131 @@ pub(crate) fn sync_diff_editors(
     });
 }
 
+const CONNECTOR_WIDTH: f32 = 24.0;
+
+#[derive(Clone, Copy, PartialEq)]
+struct ChangeConnector {
+    head: [f32; 2],
+    worktree: [f32; 2],
+}
+
+impl ChangeConnector {
+    fn visible(self, height: f32) -> bool {
+        self.head[0].min(self.worktree[0]) < height && self.head[1].max(self.worktree[1]) >= 0.0
+    }
+
+    fn draw(self, painter: Painter) -> Painter {
+        let middle = CONNECTOR_WIDTH / 2.0;
+        painter
+            .begin_path()
+            .move_to(0.0, self.head[0])
+            .bezier_curve_to(
+                point(px(middle), px(self.head[0])),
+                point(px(middle), px(self.worktree[0])),
+                point(px(CONNECTOR_WIDTH), px(self.worktree[0])),
+            )
+            .line_to(CONNECTOR_WIDTH, self.worktree[1])
+            .bezier_curve_to(
+                point(px(middle), px(self.worktree[1])),
+                point(px(middle), px(self.head[1])),
+                point(px(0.0), px(self.head[1])),
+            )
+            .close_path()
+            .fill()
+    }
+}
+
+pub(crate) fn diff_connectors(
+    editors: [ComponentRef<Editor>; 2],
+    changes: Signal<[Vec<Range<usize>>; 2]>,
+) -> impl IntoElement {
+    let height = signal(Points::ZERO);
+    let connectors = signal(Vec::<ChangeConnector>::new());
+    spawn(async move {
+        loop {
+            timer(std::time::Duration::from_millis(32)).await;
+            let Some(height) = height.try_get() else {
+                break;
+            };
+            let [Some(head), Some(worktree)] =
+                editors.each_ref().map(|editor| editor.api::<EditorApi>())
+            else {
+                continue;
+            };
+            if height == Points::ZERO {
+                continue;
+            }
+            let top = |editor: &EditorApi, line: usize| {
+                let position = EditorPosition::new(line as u32, 0);
+                editor
+                    .range_bounds(EditorRange::new(position, position))
+                    .first()
+                    .map(|bounds| bounds.bounds.origin.y.0)
+            };
+            let rows = changes.with_untracked(|ranges| {
+                let head_visible = head.visible_range();
+                let worktree_visible = worktree.visible_range();
+                let first =
+                    ranges[0]
+                        .partition_point(|range| range.end < head_visible.start.line as usize)
+                        .min(ranges[1].partition_point(|range| {
+                            range.end < worktree_visible.start.line as usize
+                        }));
+                let last = ranges[0]
+                    .partition_point(|range| range.start <= head_visible.end.line as usize + 1)
+                    .max(ranges[1].partition_point(|range| {
+                        range.start <= worktree_visible.end.line as usize + 1
+                    }));
+                (first..last)
+                    .filter_map(|index| {
+                        let bounds = |editor: &EditorApi, range: &Range<usize>| {
+                            let start = top(editor, range.start)?;
+                            let end = if range.is_empty() {
+                                start + 1.0
+                            } else {
+                                top(editor, range.end - 1)? + crate::ui::CODE_LINE
+                            };
+                            Some([start, end])
+                        };
+                        let connector = ChangeConnector {
+                            head: bounds(&head, &ranges[0][index])?,
+                            worktree: bounds(&worktree, &ranges[1][index])?,
+                        };
+                        connector.visible(height.0).then_some(connector)
+                    })
+                    .collect::<Vec<_>>()
+            });
+            if connectors.with_untracked(|current| *current != rows) {
+                connectors.set(rows);
+            }
+        }
+    });
+    canvas(move || {
+        let painter = Painter::new()
+            .begin_path()
+            .rect(Bounds::new(
+                point(px(0.0), px(0.0)),
+                size(px(CONNECTOR_WIDTH), height.get()),
+            ))
+            .clip()
+            .fill_style_from_view(nsh_core::SvgPaint::CurrentColor);
+        connectors.with(|rows| {
+            rows.iter()
+                .fold(painter, |painter, connector| connector.draw(painter))
+        })
+    })
+    .w(px(CONNECTOR_WIDTH))
+    .h_full()
+    .flex_shrink_0()
+    .text_color(crate::design::line)
+    .bg(crate::design::panel)
+    .on_layout(move |bounds: &Bounds<Points>| {
+        if height.get_untracked() != bounds.size.height {
+            height.set(bounds.size.height);
+        }
+    })
+}
+
 /// Debounce edits, then publish a background result only for the latest input.
 pub(crate) fn compute_alignment<T: Default + PartialEq + Clone + Send + 'static>(
     inputs: impl Fn() -> Vec<String> + 'static,
@@ -176,6 +301,25 @@ pub(crate) fn decorate(ranges: &[Range<usize>], added: bool) -> Vec<EditorDecora
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn split_connector_is_visible_when_either_end_intersects_the_viewport() {
+        let crossing = ChangeConnector {
+            head: [-24.0, -23.0],
+            worktree: [20.0, 38.0],
+        };
+        assert!(crossing.visible(100.0));
+        let below = ChangeConnector {
+            head: [105.0, 106.0],
+            worktree: [120.0, 140.0],
+        };
+        assert!(!below.visible(100.0));
+        let above = ChangeConnector {
+            head: [-50.0, -30.0],
+            worktree: [-20.0, -19.0],
+        };
+        assert!(!above.visible(100.0));
+    }
 
     #[component]
     fn ScrollingEditors() -> impl IntoElement {
