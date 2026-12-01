@@ -118,6 +118,33 @@ pub(crate) fn check_inline<MC, MD>(
     disabled: impl IntoProp<bool, MD> + 'static,
     on_change: impl Fn(bool) + 'static,
 ) -> impl IntoElement {
+    inline_checkbox(checked, row_height, indicator, disabled, on_change).child(
+        text(move || caption())
+            .text_size(px(ui::SECONDARY))
+            .line_height(px(ui::SECONDARY_LINE))
+            .text_color(move || design::text()),
+    )
+}
+
+pub(crate) fn check_hunk(
+    label: impl Fn() -> String + 'static,
+    checked: impl Fn() -> bool + 'static,
+    disabled: bool,
+    on_change: impl Fn(bool) + 'static,
+) -> impl IntoElement {
+    inline_checkbox(checked, ui::CODE_LINE, 12.0, disabled, on_change)
+        .accessibility_label(move || Some(SharedString::from(label())))
+        .w(px(ui::CODE_LINE))
+        .justify_center()
+}
+
+fn inline_checkbox<MC, MD>(
+    checked: impl IntoProp<bool, MC> + 'static,
+    row_height: f32,
+    indicator: f32,
+    disabled: impl IntoProp<bool, MD> + 'static,
+    on_change: impl Fn(bool) + 'static,
+) -> nsh_base::CheckboxElement {
     let checked: Prop<bool> = checked.into_prop().into();
     let disabled: Prop<bool> = disabled.into_prop().into();
     return nsh_base::checkbox()
@@ -163,13 +190,7 @@ pub(crate) fn check_inline<MC, MD>(
             )
             .into_element();
         }))
-        .on_change(move |next: &bool| on_change(*next))
-        .child(
-            text(move || caption())
-                .text_size(px(ui::SECONDARY))
-                .line_height(px(ui::SECONDARY_LINE))
-                .text_color(move || design::text()),
-        );
+        .on_change(move |next: &bool| on_change(*next));
 }
 
 pub(crate) fn check_row<MC, MD>(

@@ -262,12 +262,18 @@ pub(crate) fn before_closing(
 
 pub(super) type DraftHunkAction = Arc<dyn Fn(usize, HunkAction)>;
 pub(super) type NavigateHunk = Arc<dyn Fn(usize)>;
+#[derive(Clone)]
+pub(super) enum DiffTarget {
+    Preview,
+    Gutter(ComponentRef<nsh_base::Editor>),
+}
 pub(super) type RenderDiff = std::rc::Rc<
     dyn Fn(
         Option<&domain::diff::Patch>,
         bool,
         Option<DraftHunkAction>,
         Option<NavigateHunk>,
+        DiffTarget,
     ) -> AnyElement,
 >;
 
@@ -638,16 +644,16 @@ pub(super) fn file_editor(
             }
         };
         let saved_patch = patch.clone();
-        let preview = dynamic(move || {
+        let render_for = std::rc::Rc::new(move |target: DiffTarget| {
             if !has_draft.get() {
-                return render_diff(None, false, None, Some(locate(&saved_patch)));
+                return render_diff(None, false, None, Some(locate(&saved_patch)), target);
             }
             live.with(|result| {
                 let Some((revision, patch)) = result else {
-                    return render_diff(None, true, None, Some(locate(&saved_patch)));
+                    return render_diff(None, true, None, Some(locate(&saved_patch)), target);
                 };
                 if busy.get() || *revision != preview_text() {
-                    return render_diff(Some(patch), true, None, Some(locate(patch)));
+                    return render_diff(Some(patch), true, None, Some(locate(patch)), target);
                 }
                 let key = preview_key.clone();
                 let cmd = draft_commands.clone();
@@ -664,9 +670,23 @@ pub(super) fn file_editor(
                     };
                     confirm_draft_hunk(&cmd, loaded, key.clone(), revision.clone(), target, action);
                 });
-                render_diff(Some(patch), false, Some(action), Some(locate(patch)))
+                render_diff(
+                    Some(patch),
+                    false,
+                    Some(action),
+                    Some(locate(patch)),
+                    target,
+                )
             })
         });
+        let preview = {
+            let render_for = render_for.clone();
+            dynamic(move || render_for(DiffTarget::Preview))
+        };
+        let gutter = {
+            let worktree_editor = worktree_editor.clone();
+            dynamic(move || render_for(DiffTarget::Gutter(worktree_editor.clone())))
+        };
         let left = {
             let path = path.clone();
             let base = source.base.clone();
@@ -712,7 +732,18 @@ pub(super) fn file_editor(
             .flex_1()
             .min_h_0()
             .child(save_controls)
-            .child(editor_columns(split, left, right.into_element(), language))
+            .child(editor_columns(
+                split,
+                left,
+                view()
+                    .flex_row()
+                    .size_full()
+                    .min_h_0()
+                    .child(gutter)
+                    .child(view().flex_1().min_w_0().min_h_0().child(right))
+                    .into_element(),
+                language,
+            ))
             .child(view().flex_1().min_h_0().child(preview))
             .into_element()
     });

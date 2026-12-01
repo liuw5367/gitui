@@ -157,6 +157,102 @@ pub(crate) struct StagingActions {
     pub(crate) on_navigate: Option<std::sync::Arc<dyn Fn(usize)>>,
 }
 
+pub(crate) fn hunk_gutter(
+    editor: ComponentRef<nsh_base::Editor>,
+    lines: Vec<u32>,
+    language: Signal<SharedString>,
+    actions: StagingActions,
+) -> impl IntoElement {
+    use nsh_base::{EditorApi, EditorPosition, EditorRange};
+
+    let height = signal(Points::ZERO);
+    let rows = signal(Vec::<(usize, Points)>::new());
+    if !lines.is_empty() {
+        spawn(async move {
+            loop {
+                timer(std::time::Duration::from_millis(32)).await;
+                let Some(height) = height.try_get() else {
+                    break;
+                };
+                let Some(editor) = editor.api::<EditorApi>() else {
+                    continue;
+                };
+                if height == Points::ZERO {
+                    continue;
+                }
+                let visible = editor.visible_range();
+                let first = lines.partition_point(|&line| line < visible.start.line);
+                let last =
+                    lines.partition_point(|&line| line <= visible.end.line.saturating_add(1));
+                let next = (first..last)
+                    .filter_map(|index| {
+                        let position = EditorPosition::new(lines[index], 0);
+                        let bounds = editor.range_bounds(EditorRange::new(position, position));
+                        let y = bounds.first()?.bounds.origin.y;
+                        (y.0 + ui::CODE_LINE > 0.0 && y < height).then_some((index, y))
+                    })
+                    .collect();
+                if rows.with_untracked(|current| *current != next) {
+                    rows.set(next);
+                }
+            }
+        });
+    }
+    view()
+        .h_full()
+        .w(px(ui::CODE_LINE * 2.5))
+        .flex_shrink_0()
+        .relative()
+        .overflow_hidden()
+        .bg(crate::design::panel)
+        .on_layout(move |bounds: &Bounds<Points>| height.set(bounds.size.height))
+        .child(each(
+            rows,
+            |row| row.0,
+            move |row, _| {
+                let index = row.get_untracked().0;
+                let staged = actions.hunk_staged.clone();
+                let label = staged.clone();
+                let apply = actions.on_piece.clone();
+                let discard = actions.on_discard.clone();
+                view()
+                    .absolute()
+                    .top(move || row.with(|row| row.1))
+                    .w_full()
+                    .h(px(ui::CODE_LINE))
+                    .flex_row()
+                    .items_center()
+                    .justify_center()
+                    .child(ui::check::check_hunk(
+                        move || {
+                            crate::i18n::t(
+                                language.get().as_str(),
+                                if label(index) {
+                                    "changes.unstageHunk"
+                                } else {
+                                    "changes.stageHunk"
+                                },
+                            )
+                        },
+                        move || staged(index),
+                        actions.disabled,
+                        move |next| apply(index, !next),
+                    ))
+                    .child(ui::button::icon_button_tuned_tip(
+                        "x",
+                        move || crate::i18n::t(language.get().as_str(), "changes.discardHunk"),
+                        ui::button::ButtonSize::Small,
+                        Some(ui::icon::IconSize::Compact),
+                        Some(std::rc::Rc::new(crate::design::danger)),
+                        None,
+                        actions.disabled,
+                        move || crate::i18n::t(language.get().as_str(), "changes.discardHunk"),
+                        move || discard(index),
+                    ))
+            },
+        ))
+}
+
 pub(crate) fn configured_surface(
     patch: SharedString,
     layout: Layout,
@@ -453,6 +549,62 @@ pub(crate) fn staging_surface(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    static GUTTER_ACTIONS: std::sync::Mutex<Vec<(usize, Option<bool>)>> =
+        std::sync::Mutex::new(Vec::new());
+
+    #[component]
+    fn GutterFixture() -> impl IntoElement {
+        let editor = component_ref();
+        let language = signal(SharedString::from("en"));
+        view()
+            .size_full()
+            .flex_row()
+            .child(hunk_gutter(
+                editor.clone(),
+                vec![1],
+                language,
+                StagingActions {
+                    disabled: false,
+                    copy_disabled: false,
+                    hunk_staged: std::rc::Rc::new(|_| false),
+                    location_patch: SharedString::default(),
+                    on_piece: std::sync::Arc::new(|index, reverse| {
+                        GUTTER_ACTIONS.lock().unwrap().push((index, Some(reverse)));
+                    }),
+                    on_discard: std::sync::Arc::new(|index| {
+                        GUTTER_ACTIONS.lock().unwrap().push((index, None));
+                    }),
+                    on_navigate: None,
+                },
+            ))
+            .child(
+                view().flex_1().min_w_0().child(
+                    crate::ui::text_input::code_view(
+                        "a.txt".into(),
+                        "one\ntwo\nthree\n".into(),
+                        "",
+                    )
+                    .component_ref(&editor),
+                ),
+            )
+    }
+
+    #[test]
+    fn editor_gutter_exposes_stage_and_discard_for_visible_hunk() {
+        use nsh_core::element::Root;
+        let mut app = nsh_testing::Headless::start(nsh_engine::EngineConfig::new(Root::of::<
+            GutterFixture,
+        >()))
+        .unwrap();
+        app.wait_for("Stage Hunk").unwrap();
+        app.press("Stage Hunk").unwrap();
+        app.press("Discard Hunk").unwrap();
+        assert_eq!(
+            *GUTTER_ACTIONS.lock().unwrap(),
+            [(0, Some(false)), (0, None)]
+        );
+    }
 
     #[component]
     fn DiffFixture() -> impl IntoElement {

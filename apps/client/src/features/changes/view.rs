@@ -101,7 +101,7 @@ pub(crate) fn change_diff(
         let state = diff_state.clone();
         let commands = diff_cmd.clone();
         let saved = patch.clone();
-        std::rc::Rc::new(move |draft, locked, action, on_navigate| {
+        std::rc::Rc::new(move |draft, locked, action, on_navigate, target| {
             let displayed = draft.unwrap_or(&saved);
             let location_patch =
                 SharedString::from(std::sync::Arc::<str>::from(displayed.raw.as_str()));
@@ -140,6 +140,30 @@ pub(crate) fn change_diff(
             } else {
                 (apply_piece.clone(), discard_hunk.clone())
             };
+            let actions = crate::ui::diff_surface::StagingActions {
+                hunk_staged: staged,
+                location_patch,
+                disabled: locked,
+                copy_disabled: draft.is_some(),
+                on_piece,
+                on_discard,
+                on_navigate,
+            };
+            if let super::edit::DiffTarget::Gutter(editor) = target {
+                let sections = domain::stage::Sections::parse(&displayed.raw);
+                let lines = sections
+                    .files
+                    .first()
+                    .map(|file| {
+                        file.hunks
+                            .iter()
+                            .map(|hunk| super::edit::hunk_editor_lines(hunk).1)
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                return crate::ui::diff_surface::hunk_gutter(editor, lines, language, actions)
+                    .into_element();
+            }
             crate::shared::diff::diff_panel(
                 &state,
                 &commands,
@@ -153,15 +177,7 @@ pub(crate) fn change_diff(
                 }),
                 Some(open_blame.clone()),
                 Some(on_ignore_whitespace.clone()),
-                Some(crate::ui::diff_surface::StagingActions {
-                    hunk_staged: staged,
-                    location_patch,
-                    disabled: locked,
-                    copy_disabled: draft.is_some(),
-                    on_piece,
-                    on_discard,
-                    on_navigate,
-                }),
+                Some(actions),
             )
         })
     };
@@ -237,8 +253,15 @@ pub(crate) fn change_diff(
         .flex_col()
         .child(header)
         .child(
-            when(move || editing.get(), move || edit_panel())
-                .otherwise(move || render_diff(None, pending_draft.get(), None, None)),
+            when(move || editing.get(), move || edit_panel()).otherwise(move || {
+                render_diff(
+                    None,
+                    pending_draft.get(),
+                    None,
+                    None,
+                    super::edit::DiffTarget::Preview,
+                )
+            }),
         )
         .into_element();
 }
