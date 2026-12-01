@@ -145,11 +145,18 @@ impl AgentCommands {
         }
 
         if let Some(kind) = sync_kind(step.action) {
-            let Some(tab) = tabs
-                .get_untracked()
-                .into_iter()
-                .find(|tab| tab.id == tab_id)
-            else {
+            let Some(tab) = tabs.with_untracked(|tabs| {
+                tabs.iter()
+                    .find(|tab| tab.id == tab_id)
+                    .map(|tab| crate::app::session::Tab {
+                        id: tab.id,
+                        path: tab.path.clone(),
+                        git_executable: tab.git_executable.clone(),
+                        filter: tab.filter.clone(),
+                        changelists: tab.changelists.clone(),
+                        ..Default::default()
+                    })
+            }) else {
                 return;
             };
             let (ok, detail) = self.run_sync_step(tab, kind).await;

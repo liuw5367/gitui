@@ -691,6 +691,7 @@ impl RefsCommands {
         });
 
         let detail_state = self.state.reflog_detail;
+        let panel_open = self.search.right_panel_open;
         let current_selection = self.state.reflog_selection;
         let entries = self.state.reflog_entries;
         Owner::detached().run(|| {
@@ -706,7 +707,7 @@ impl RefsCommands {
                                 .get_untracked()
                                 .as_ref()
                                 .is_some_and(|selected| selected == &selection);
-                            if still_exists && still_selected {
+                            if panel_open.get_untracked() && still_exists && still_selected {
                                 detail_state.set(Some(match result {
                                     Ok((details, files)) => ReflogDetailState::Loaded {
                                         selection,
@@ -723,7 +724,8 @@ impl RefsCommands {
                                 entries.get_untracked().as_slice(),
                                 &selection,
                             );
-                            if still_exists
+                            if panel_open.get_untracked()
+                                && still_exists
                                 && current_selection
                                     .get_untracked()
                                     .as_ref()

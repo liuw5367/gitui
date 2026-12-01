@@ -250,6 +250,24 @@ fn match_body(
             });
         }
     });
+    let reflog = refs.clone();
+    effect(move || {
+        if mode.get() != crate::Mode::Refs
+            || reflog.state.selected_tab.get() != refs::state::RefsTab::Reflog
+        {
+            return;
+        }
+        if !right_panel_open.get() {
+            // The middle column still uses these details while a Reflog file diff is visible.
+            if reflog.state.reflog_file_diff.get().is_none() {
+                reflog.state.reflog_detail.set(None);
+            }
+        } else if let Some(selection) = reflog.state.reflog_selection.get_untracked() {
+            if reflog.state.reflog_detail.get_untracked().is_none() {
+                reflog.select_reflog_entry(selection);
+            }
+        }
+    });
     let show_tree = settings_state.get_untracked().file_tree;
     let tree = crate::app::session::TreeOptions::from_settings(&settings_state.get_untracked());
     return crate::ui::split::horizontal(vec![
