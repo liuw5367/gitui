@@ -284,8 +284,8 @@ pub(crate) fn diff(
             state,
             cmd,
             language,
-            patch,
-            raw_patch,
+            &patch,
+            &raw_patch,
             empty_feedback,
             open_blame,
             None,
@@ -297,8 +297,8 @@ pub(crate) fn diff_panel(
     state: &DiffState,
     cmd: &DiffCommands,
     language: Signal<SharedString>,
-    patch: Patch,
-    raw_patch: Patch,
+    patch: &Patch,
+    raw_patch: &Patch,
     empty_feedback: Option<&'static str>,
     open_blame: Option<std::sync::Arc<dyn Fn()>>,
     on_ignore_whitespace: Option<std::sync::Arc<dyn Fn(bool)>>,
@@ -306,25 +306,29 @@ pub(crate) fn diff_panel(
 ) -> AnyElement {
     let options = state.options.get();
     let ignore_whitespace = state.ignore_whitespace.get();
-    let patch_for_view = if options.fold {
-        patch.raw.clone()
+    let original = staging.as_ref().map_or_else(
+        || SharedString::from(std::sync::Arc::<str>::from(raw_patch.raw.as_str())),
+        |staging| staging.location_patch.clone(),
+    );
+    let patch_for_view = (!options.fold)
+        .then_some(patch.full_context.as_deref())
+        .flatten()
+        .filter(|text| !text.trim().is_empty())
+        .unwrap_or(patch.raw.as_str());
+    let patch_text = if patch_for_view == original.as_str() {
+        original.clone()
     } else {
-        patch
-            .full_context
-            .as_deref()
-            .filter(|text| !text.trim().is_empty())
-            .unwrap_or(patch.raw.as_str())
-            .to_string()
+        SharedString::from(std::sync::Arc::<str>::from(patch_for_view))
     };
-    let copy_hunk = copy_hunk_handler(&patch_for_view, cmd.session.notice, language);
+    let copy_hunk = copy_hunk_handler(patch_text.clone(), cmd.session.notice, language);
     let display_patch = if options.whitespace {
-        show_whitespace(&patch_for_view)
+        SharedString::from(show_whitespace(patch_text.as_str()))
     } else {
-        patch_for_view.clone()
+        patch_text
     };
     let additions: u32 = raw_patch.files.iter().map(|file| file.additions).sum();
     let deletions: u32 = raw_patch.files.iter().map(|file| file.deletions).sum();
-    let change_count = change_group_count(&patch);
+    let change_count = change_group_count(patch);
     let hunk_position = signal(if change_count > 0 { Some(1_u32) } else { None });
     let handle = crate::ui::diff_surface::DiffHandle::new();
     let split = state.split.get();
@@ -362,12 +366,10 @@ pub(crate) fn diff_panel(
             }
         }
     };
-    let copy_patch_text = raw_patch.raw.clone();
-    let copy_patch_disabled = copy_patch_text.trim().is_empty();
+    let copy_patch_disabled = original.trim().is_empty();
     let copy_patch = {
         let notice = cmd.session.notice;
-        let text = copy_patch_text.clone();
-        move || crate::shared::os::copy_text(notice, language, text.clone())
+        move || crate::shared::os::copy_text(notice, language, original.to_string())
     };
     let mut toolbar = view()
         .w_full()
@@ -501,7 +503,7 @@ pub(crate) fn diff_panel(
                         crate::ui::diff_surface::Layout::Unified
                     };
                     crate::ui::diff_surface::configured_surface(
-                        SharedString::from(display_patch.clone()),
+                        display_patch.clone(),
                         layout,
                         options.wrap,
                         !options.fold,
@@ -656,39 +658,39 @@ fn show_whitespace(patch: &str) -> String {
 }
 
 /// 按原始 patch 的顺序提取 hunk 文本，供 DiffView 的复制动作使用。
-fn raw_hunks(patch: &str) -> Vec<String> {
+fn raw_hunks(patch: &str) -> Vec<std::ops::Range<usize>> {
     let mut hunks = Vec::new();
-    let mut current: Option<String> = None;
+    let mut current = None;
+    let mut offset = 0;
     for line in patch.split_inclusive('\n') {
         if line.starts_with("diff --git ") || line.starts_with("@@ ") {
-            if let Some(hunk) = current.take() {
-                hunks.push(hunk);
+            if let Some(start) = current.take() {
+                hunks.push(start..offset);
             }
             if line.starts_with("@@ ") {
-                current = Some(line.to_string());
+                current = Some(offset);
             }
-        } else if let Some(hunk) = current.as_mut() {
-            hunk.push_str(line);
         }
+        offset += line.len();
     }
-    if let Some(hunk) = current {
-        hunks.push(hunk);
+    if let Some(start) = current {
+        hunks.push(start..offset);
     }
-    return hunks;
+    hunks
 }
 
-/// Build the standard clipboard action used by read-only `DiffView` instances.
-pub(crate) fn copy_hunk_handler(
-    patch: &str,
+/// Keep shared text and byte ranges, and allocate the clipboard copy only on demand.
+fn copy_hunk_handler(
+    patch: SharedString,
     notice: Signal<Option<String>>,
     language: Signal<SharedString>,
 ) -> std::sync::Arc<dyn Fn(&DiffHunk)> {
-    let hunk_patches = raw_hunks(patch);
-    return std::sync::Arc::new(move |hunk: &DiffHunk| {
-        if let Some(raw) = hunk_patches.get(hunk.index as usize) {
-            crate::shared::os::copy_text(notice, language, raw.clone());
+    let ranges = raw_hunks(patch.as_str());
+    std::sync::Arc::new(move |hunk: &DiffHunk| {
+        if let Some(range) = ranges.get(hunk.index as usize) {
+            crate::shared::os::copy_text(notice, language, patch[range.clone()].to_string());
         }
-    });
+    })
 }
 
 #[cfg(test)]
@@ -710,7 +712,10 @@ mod tests {
         let patch = "diff --git a/a.rs b/a.rs\nindex 1..2\n@@ -1 +1 @@\n-old\n+new\ndiff --git a/b.ts b/b.ts\nindex 3..4\n@@ -2 +2 @@\n-before\n+after\n";
 
         assert_eq!(
-            raw_hunks(patch),
+            raw_hunks(patch)
+                .into_iter()
+                .map(|range| &patch[range])
+                .collect::<Vec<_>>(),
             vec![
                 "@@ -1 +1 @@\n-old\n+new\n",
                 "@@ -2 +2 @@\n-before\n+after\n"

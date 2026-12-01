@@ -352,8 +352,8 @@ fn blame_diff(
         &cmd.diff.state,
         &cmd.diff,
         language,
-        patch.clone(),
-        patch,
+        &patch,
+        &patch,
         Some("history.diffEmpty"),
         None,
         Some({

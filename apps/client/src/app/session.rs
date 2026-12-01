@@ -143,7 +143,7 @@ pub(crate) struct Tab {
     /// 选中的变更下标。
     pub(crate) selected_change: Option<usize>,
     /// 选中变更的 diff（加载期解析好，渲染期不再解析）。
-    pub(crate) change_diff: domain::diff::Patch,
+    pub(crate) change_diff: std::sync::Arc<domain::diff::Patch>,
     /// 选中变更每个 diff hunk 是否仍包含暂存改动。
     pub(crate) change_hunk_staged: Vec<bool>,
     /// 变更清单（本地存储，按仓库分组）。
@@ -465,7 +465,7 @@ impl Tab {
                             false,
                         )
                 {
-                    self.change_diff = patch;
+                    self.change_diff = patch.into();
                     self.change_hunk_staged = staged_hunks;
                 }
             }
@@ -1342,7 +1342,7 @@ pub(crate) fn apply_refresh_snapshot(tab: &mut Tab, snapshot: RefreshSnapshot) -
     changed |= replace_if_changed(&mut tab.remote_urls, snapshot.remote_urls);
     if let Some((selected, patch, staged_hunks, _)) = snapshot.selected_change {
         changed |= replace_if_changed(&mut tab.selected_change, selected);
-        changed |= replace_if_changed(&mut tab.change_diff, patch);
+        changed |= replace_if_changed(&mut tab.change_diff, patch.into());
         changed |= replace_if_changed(&mut tab.change_hunk_staged, staged_hunks);
     }
     changed |= apply_operation_refresh(tab, snapshot.operation, snapshot.conflicts);

@@ -117,7 +117,7 @@ impl ChangesCommands {
         let mut list = self.session.tabs.get_untracked();
         if let Some(tab) = list.get_mut(current) {
             tab.selected_change = None;
-            tab.change_diff = domain::diff::Patch::default();
+            tab.change_diff = Default::default();
             tab.change_hunk_staged.clear();
             self.session.tabs.set(list);
         }

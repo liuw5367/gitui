@@ -18,7 +18,7 @@ pub(crate) enum ChangesDiffSnapshot {
     Change {
         tab_id: u64,
         path: String,
-        patch: domain::diff::Patch,
+        patch: std::sync::Arc<domain::diff::Patch>,
     },
     Stash {
         tab_id: u64,
@@ -142,8 +142,7 @@ pub(crate) fn change_diff(
                 )
             },
         ));
-    let location_patch = SharedString::from(patch.raw.clone());
-    let raw_patch = patch.clone();
+    let location_patch = SharedString::from(std::sync::Arc::<str>::from(patch.raw.as_str()));
     return view()
         .w_full()
         .h_full()
@@ -154,8 +153,8 @@ pub(crate) fn change_diff(
             diff_state,
             diff_cmd,
             language,
-            patch,
-            raw_patch,
+            &patch,
+            &patch,
             Some("changes.selectFile"),
             Some(open_blame),
             Some(on_ignore_whitespace),
@@ -209,7 +208,6 @@ fn stash_diff_view(
                 .text_color(move || design::text())
                 .text_overflow(nsh_core::EllipsizeMode::Tail),
         );
-    let raw_patch = stash.patch.clone();
     let patch = stash.patch;
     return view()
         .w_full()
@@ -220,8 +218,8 @@ fn stash_diff_view(
             diff_state,
             diff_cmd,
             language,
-            patch,
-            raw_patch,
+            &patch,
+            &patch,
             Some("stash.diffEmpty"),
             None,
             Some({

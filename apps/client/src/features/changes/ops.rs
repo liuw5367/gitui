@@ -78,7 +78,7 @@ fn refresh_changes_for_path(tab: &mut Tab, changed_path: Option<&str>) {
             load_change_diff(tab, index);
         }
     } else {
-        tab.change_diff = domain::diff::Patch::default();
+        tab.change_diff = Default::default();
         tab.change_hunk_staged.clear();
     }
     tab.error = None;
@@ -139,7 +139,7 @@ fn refresh_staging_state(tab: &mut Tab, ignore_whitespace: bool) -> Result<(), G
         };
         tab.change_hunk_staged = hunks;
     } else {
-        tab.change_diff = domain::diff::Patch::default();
+        tab.change_diff = Default::default();
         tab.change_hunk_staged.clear();
     }
     tab.error = None;
@@ -180,7 +180,7 @@ pub(crate) fn load_change_diff_with_whitespace(
     tab.selected_change = Some(index);
     match read_change_diff(&repo, &entry, ignore_whitespace) {
         Ok((patch, staged_hunks, staged_patch)) => {
-            tab.change_diff = patch;
+            tab.change_diff = patch.into();
             tab.change_hunk_staged = staged_hunks;
             if !entry.untracked {
                 // 选择或重读 Diff 时若发现 index 中的 staged 行已不在当前工作区补丁里，
@@ -201,7 +201,7 @@ pub(crate) fn load_change_diff_with_whitespace(
             }
         }
         Err(error) => {
-            tab.change_diff = domain::diff::Patch::default();
+            tab.change_diff = Default::default();
             tab.change_hunk_staged.clear();
             tab.error = Some(error.detail());
         }
