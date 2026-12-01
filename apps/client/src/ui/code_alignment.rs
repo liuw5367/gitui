@@ -265,6 +265,13 @@ pub(crate) fn diff_connectors(
             }
         }
     });
+    connector_canvas(height, move |_| connectors.get())
+}
+
+fn connector_canvas(
+    height: Signal<Points>,
+    connectors: impl Fn(f32) -> Vec<ChangeConnector> + 'static,
+) -> impl IntoElement {
     canvas(move || {
         let painter = Painter::new()
             .begin_path()
@@ -274,10 +281,9 @@ pub(crate) fn diff_connectors(
             ))
             .clip()
             .fill_style_from_view(nsh_core::SvgPaint::CurrentColor);
-        connectors.with(|rows| {
-            rows.iter()
-                .fold(painter, |painter, connector| connector.draw(painter))
-        })
+        connectors(height.get().0)
+            .into_iter()
+            .fold(painter, |painter, connector| connector.draw(painter))
     })
     .w(px(CONNECTOR_WIDTH))
     .h_full()
@@ -288,6 +294,99 @@ pub(crate) fn diff_connectors(
         if height.get_untracked() != bounds.size.height {
             height.set(bounds.size.height);
         }
+    })
+}
+
+#[cfg(target_os = "macos")]
+fn projected_bounds(
+    rows: &[(bool, u32, Points)],
+    lines: &Range<usize>,
+    other_len: usize,
+    document_len: usize,
+    height: f32,
+) -> Option<[f32; 2]> {
+    let first = rows.first()?;
+    let last = rows.last()?;
+    if first.0 || last.0 {
+        return None;
+    }
+    let stride = crate::ui::CODE_LINE;
+    let y_at = |index: usize| {
+        let number = index.saturating_add(1);
+        match rows.binary_search_by_key(&number, |row| row.1 as usize) {
+            Ok(index) => rows[index].2.0,
+            Err(0) => first.2.0 - stride * (first.1 as usize - number) as f32,
+            Err(index) if index == rows.len() => {
+                last.2.0 + stride * (number - last.1 as usize) as f32
+            }
+            Err(index) => rows[index].2.0,
+        }
+    };
+    if lines.is_empty() {
+        let spacing = if lines.start < document_len {
+            other_len
+        } else {
+            0
+        };
+        let anchor = y_at(lines.start) - stride * spacing as f32;
+        return Some([
+            anchor.clamp(-stride, height),
+            (anchor + 1.0).clamp(-stride, height),
+        ]);
+    }
+    let start = y_at(lines.start);
+    let end = y_at(lines.end - 1) + stride;
+    Some([start.clamp(-stride, height), end.clamp(-stride, height)])
+}
+
+#[cfg(target_os = "macos")]
+pub(crate) fn native_diff_connectors(
+    head: Signal<Vec<(bool, u32, Points)>>,
+    worktree: Signal<Vec<(bool, u32, Points)>>,
+    changes: Signal<[Vec<Range<usize>>; 2]>,
+    document_lengths: Memo<[usize; 2]>,
+) -> impl IntoElement {
+    let height = signal(Points::ZERO);
+    connector_canvas(height, move |height| {
+        if height <= 0.0 {
+            return Vec::new();
+        }
+        let [head_len, worktree_len] = document_lengths.get();
+        head.with(|head| {
+            worktree.with(|worktree| {
+                changes.with(|ranges| {
+                    let (Some(first), Some(last)) = (
+                        head.first().zip(worktree.first()),
+                        head.last().zip(worktree.last()),
+                    ) else {
+                        return Vec::new();
+                    };
+                    let before = ranges[0]
+                        .partition_point(|range| range.end + 1 < first.0.1 as usize)
+                        .min(ranges[1].partition_point(|range| range.end + 1 < first.1.1 as usize));
+                    let after = ranges[0]
+                        .partition_point(|range| range.start <= last.0.1 as usize)
+                        .max(ranges[1].partition_point(|range| range.start <= last.1.1 as usize));
+                    (before..after)
+                        .filter_map(|index| {
+                            let left = &ranges[0][index];
+                            let right = &ranges[1][index];
+                            let connector = ChangeConnector {
+                                head: projected_bounds(head, left, right.len(), head_len, height)?,
+                                worktree: projected_bounds(
+                                    worktree,
+                                    right,
+                                    left.len(),
+                                    worktree_len,
+                                    height,
+                                )?,
+                            };
+                            connector.visible(height).then_some(connector)
+                        })
+                        .collect()
+                })
+            })
+        })
     })
 }
 
@@ -347,6 +446,25 @@ pub(crate) fn decorate(ranges: &[Range<usize>], added: bool) -> Vec<EditorDecora
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn native_connector_anchors_in_reserved_space_and_handles_a_tail_insert() {
+        let h = crate::ui::CODE_LINE;
+        let rows = [(false, 1, px(0.0)), (false, 2, px(h * 3.0))];
+        assert_eq!(
+            projected_bounds(&rows, &(1..1), 2, 2, 100.0),
+            Some([h, h + 1.0])
+        );
+        assert_eq!(
+            projected_bounds(&rows, &(2..2), 2, 2, 100.0),
+            Some([h * 4.0, h * 4.0 + 1.0])
+        );
+        assert_eq!(
+            projected_bounds(&rows, &(1..2), 1, 2, 100.0),
+            Some([h * 3.0, h * 4.0])
+        );
+    }
 
     #[component]
     fn ProjectedGutter() -> impl IntoElement {

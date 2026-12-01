@@ -730,6 +730,12 @@ pub(super) fn file_editor(
             let worktree_editor = worktree_editor.clone();
             #[cfg(target_os = "macos")]
             let native_text = get_text.clone();
+            #[cfg(target_os = "macos")]
+            let native_lengths = {
+                let text = get_text.clone();
+                let head = base.split_inclusive('\n').count();
+                computed(move || [head, text().split_inclusive('\n').count()])
+            };
             move || {
                 #[cfg(target_os = "macos")]
                 if native_projection {
@@ -756,6 +762,12 @@ pub(super) fn file_editor(
                                     head_offset,
                                     head_numbers,
                                 ),
+                            ))
+                            .child(crate::ui::code_alignment::native_diff_connectors(
+                                head_numbers,
+                                worktree_numbers,
+                                align,
+                                native_lengths,
                             ))
                             .into_element(),
                     );
