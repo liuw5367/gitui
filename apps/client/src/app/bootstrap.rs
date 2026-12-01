@@ -286,8 +286,10 @@ pub(crate) fn app() -> impl IntoElement {
     let suppress_welcome = acceptance::flag("GITUI_NO_WELCOME");
     let welcome_open = signal(initial_tabs.is_empty() && !suppress_welcome);
     let active = signal(session.active.min(initial_tabs.len().saturating_sub(1)));
-    if initial_tabs.is_empty() {
-        initial_tabs.clear();
+    for (index, tab) in initial_tabs.iter_mut().enumerate() {
+        if index != active.get_untracked() {
+            tab.suspend();
+        }
     }
     let tabs = signal(initial_tabs);
     let quit_tabs = tabs;
@@ -415,6 +417,7 @@ pub(crate) fn app() -> impl IntoElement {
             if reopen_settings.get_untracked().restore_session
                 && !reopen_session.tabs.get_untracked().is_empty()
             {
+                reopen_session.ensure_active_tab_loaded();
                 reopen_session.refresh_active_tab();
                 return;
             }

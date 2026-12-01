@@ -387,6 +387,7 @@ impl HistoryCommands {
             self.clear_fast_selection(tab_id, requested_sha.as_str());
             return;
         };
+        let load_id = tab.load_id;
         let path = tab.path.clone();
         let git_executable = tab.git_executable.clone();
         let tabs = self.session.tabs;
@@ -399,6 +400,7 @@ impl HistoryCommands {
 
         let request = CommitLoadRequest {
             tab_id,
+            load_id,
             path,
             git_executable,
             sha,
@@ -418,6 +420,7 @@ impl HistoryCommands {
     fn start_commit_load(&self, request: CommitLoadRequest) {
         let CommitLoadRequest {
             tab_id,
+            load_id,
             path,
             git_executable,
             sha,
@@ -446,6 +449,8 @@ impl HistoryCommands {
                             let mut changed = false;
                             if let Some(tab) = current_tabs.iter_mut().find(|tab| {
                                 tab.id == tab_id
+                                    && tab.loaded
+                                    && tab.load_id == load_id
                                     && command
                                         .state
                                         .fast_selection
@@ -1012,7 +1017,25 @@ impl HistoryCommands {
         tab.load_id = crate::app::session::next_tab_id();
         tab.filter = filter.clone();
         tab.loading = true;
-        let snapshot = tab.clone();
+        let snapshot = crate::app::session::Tab {
+            id: tab.id,
+            load_id: tab.load_id,
+            path: tab.path.clone(),
+            git_executable: tab.git_executable.clone(),
+            comparing: tab.comparing,
+            sidebar_collapsed: tab.sidebar_collapsed.clone(),
+            compare_base: tab.compare_base.clone(),
+            compare_target: tab.compare_target.clone(),
+            compare_three_dot: tab.compare_three_dot,
+            compare_worktree: tab.compare_worktree,
+            ..Default::default()
+        };
+        let compare_shas = tab
+            .compare
+            .iter()
+            .filter_map(|&index| tab.commits.get(index))
+            .map(|commit| commit.sha.clone())
+            .collect::<Vec<_>>();
         let tab_id = tab.id;
         let load_id = tab.load_id;
         let filter = filter.clone();
@@ -1020,7 +1043,7 @@ impl HistoryCommands {
         tabs.set(list);
         let (sender, receiver) = std::sync::mpsc::channel();
         std::thread::spawn(move || {
-            let _ = sender.send(ops::reload_with_filter(&snapshot, &filter));
+            let _ = sender.send(ops::reload_with_filter(&snapshot, &filter, &compare_shas));
         });
         self.session.task_owner.run(|| {
             spawn(async move {

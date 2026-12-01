@@ -50,6 +50,7 @@ pub(crate) struct MultiCommitData {
 #[derive(Clone)]
 pub(crate) struct CommitLoadRequest {
     pub(crate) tab_id: u64,
+    pub(crate) load_id: u64,
     pub(crate) path: String,
     pub(crate) git_executable: GitExecutable,
     pub(crate) sha: String,
@@ -199,6 +200,7 @@ mod tests {
     fn request(tab_id: u64, sha: &str) -> CommitLoadRequest {
         CommitLoadRequest {
             tab_id,
+            load_id: 0,
             path: String::from("/repo"),
             git_executable: GitExecutable::system(),
             sha: sha.to_string(),

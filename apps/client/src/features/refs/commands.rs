@@ -370,7 +370,9 @@ impl RefsCommands {
                                 {
                                     current.hidden_remote_tags.insert(name.clone());
                                 }
-                                operation_for_ui.apply_tab_updates(current, &result.tab);
+                                if current.loaded {
+                                    operation_for_ui.apply_tab_updates(current, &result.tab);
+                                }
                                 tabs.set(current_tabs);
                                 if matches!(
                                     operation_for_ui,

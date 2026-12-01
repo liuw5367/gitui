@@ -74,11 +74,21 @@ pub(crate) struct StashDiff {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct TabResume {
+    selected_commit: Option<String>,
+    selected_file: Option<String>,
+    selected_change: Option<String>,
+    compare: Vec<String>,
+    stash_oid: Option<String>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Tab {
     /// 运行期标签身份。重排和关闭确认使用它，不依赖可变位置或路径。
     pub(crate) id: u64,
     /// 每次装载请求的身份。关闭后同路径重开时，旧任务不能覆盖新标签。
     pub(crate) load_id: u64,
+    pub(crate) resume: Option<TabResume>,
     /// Invalidates a background read if a write finished after the read started.
     pub(crate) repo_write_generation: u64,
     pub(crate) history_dirty: bool,
@@ -313,6 +323,201 @@ fn normalise_status(status: char) -> char {
 impl Tab {
     pub(crate) fn open_repo(&self) -> Result<Repo, domain::GitError> {
         return Repo::open_with_executable(self.path.as_str(), &self.git_executable);
+    }
+
+    /// Release reloadable payloads while the tab is inactive. Owned drafts are kept.
+    pub(crate) fn suspend(&mut self) {
+        if !self.loaded && !self.loading {
+            return;
+        }
+        if self.loaded {
+            self.resume = Some(TabResume {
+                selected_commit: self.selected_commit().map(|commit| commit.sha.clone()),
+                selected_file: self
+                    .file_patch
+                    .as_ref()
+                    .and(self.selected_file)
+                    .and_then(|index| self.files.get(index))
+                    .map(|file| file.path.clone()),
+                selected_change: self
+                    .selected_change
+                    .and_then(|index| self.changes.get(index))
+                    .map(|file| file.path.clone()),
+                compare: self
+                    .compare
+                    .iter()
+                    .filter_map(|&index| self.commits.get(index))
+                    .map(|commit| commit.sha.clone())
+                    .collect(),
+                stash_oid: self.stash_diff.as_ref().map(|diff| diff.oid.clone()),
+            });
+        }
+        self.load_id = next_tab_id();
+        self.loaded = false;
+        self.loading = false;
+        self.error = None;
+        self.commits = Vec::new();
+        self.graph_commits = Vec::new();
+        self.refs = Refs::default();
+        self.ref_oids = BTreeMap::new();
+        self.new_history_refs = BTreeMap::new();
+        self.remote_tags = BTreeMap::new();
+        self.remote_urls = Vec::new();
+        self.status = Vec::new();
+        self.changes = Vec::new();
+        self.authors = Vec::new();
+        self.selected = None;
+        self.selected_file = None;
+        self.selected_change = None;
+        self.compare = Vec::new();
+        self.patch = Default::default();
+        self.file_patch = None;
+        self.files = Vec::new();
+        self.details = None;
+        self.change_diff = Default::default();
+        self.change_hunk_staged = Vec::new();
+        self.stash_diff = None;
+        self.blame = Vec::new();
+        self.blame_patch = Default::default();
+        self.file_history = Vec::new();
+        self.conflict_text = String::new();
+        self.conflict_sides = None;
+    }
+
+    /// Apply only disk-backed fields so drafts edited during loading survive.
+    pub(crate) fn install_loaded(&mut self, loaded: Tab) {
+        self.name = loaded.name;
+        self.sidebar_collapsed = loaded.sidebar_collapsed;
+        self.problem = loaded.problem;
+        self.branch = loaded.branch;
+        self.ahead = loaded.ahead;
+        self.behind = loaded.behind;
+        self.head = loaded.head;
+        self.head_oid = loaded.head_oid;
+        self.ref_oids = loaded.ref_oids;
+        self.commits = loaded.commits;
+        self.graph_commits = loaded.graph_commits;
+        self.refs = loaded.refs;
+        self.authors = loaded.authors;
+        self.status = loaded.status;
+        self.changes = loaded.changes;
+        self.remote_urls = loaded.remote_urls;
+        self.changelists = loaded.changelists;
+        self.selected = loaded.selected;
+        self.files = loaded.files;
+        self.details = loaded.details;
+        self.patch = loaded.patch;
+        self.resume = loaded.resume;
+        self.selected_file = loaded.selected_file;
+        self.selected_change = loaded.selected_change;
+        self.file_patch = loaded.file_patch;
+        self.change_diff = loaded.change_diff;
+        self.change_hunk_staged = loaded.change_hunk_staged;
+        self.stash_diff = loaded.stash_diff;
+        self.compare = loaded.compare;
+        self.show_commit_diff = loaded.show_commit_diff;
+        self.blame = loaded.blame;
+        self.blame_patch = loaded.blame_patch;
+        self.file_history = loaded.file_history;
+        self.blame_error = loaded.blame_error;
+        self.conflict_text = loaded.conflict_text;
+        self.conflict_sides = loaded.conflict_sides;
+        self.conflict_binary = loaded.conflict_binary;
+        if self.operation != loaded.operation {
+            self.conflict_open = false;
+            self.conflict_paths = loaded.conflict_paths;
+            self.conflict_index = 0;
+            self.resolved_conflicts.clear();
+        }
+        self.operation = loaded.operation;
+        self.conflicts = loaded.conflicts;
+        if self.operation != git::Operation::None {
+            for path in &self.conflicts {
+                if !self.conflict_paths.contains(path) {
+                    self.conflict_paths.push(path.clone());
+                }
+            }
+        }
+        self.error = loaded.error;
+        self.loaded = loaded.loaded;
+        self.loading = false;
+    }
+
+    pub(crate) fn restore_page(&mut self, mode: crate::Mode) {
+        let Some(resume) = self.resume.take() else {
+            return;
+        };
+        if self.conflict_open {
+            crate::features::merge::ops::select_conflict(self, self.conflict_index);
+        }
+        if mode == crate::Mode::Changes {
+            if let Some(index) = resume
+                .selected_change
+                .as_deref()
+                .and_then(|path| self.changes.iter().position(|file| file.path == path))
+            {
+                self.selected_change = Some(index);
+                crate::features::changes::ops::load_change_diff(self, index);
+            }
+            if let Some(oid) = resume.stash_oid {
+                self.stash_diff = crate::features::refs::ops::show_stash_diff(self, &oid, false)
+                    .ok()
+                    .flatten();
+            }
+        }
+        let show_commit_diff = self.show_commit_diff;
+        let blame_context = (
+            self.blame_path.clone(),
+            self.blame_revision.clone(),
+            self.blame_return_mode,
+            self.blame_focus_sha.clone(),
+            self.blame_selected_line,
+            self.blame_show_diff,
+        );
+        if let Some(index) = resume
+            .selected_commit
+            .as_deref()
+            .and_then(|sha| self.commits.iter().position(|commit| commit.sha == sha))
+            && self.selected != Some(index)
+        {
+            select_commit(self, index);
+        }
+        self.compare = resume
+            .compare
+            .iter()
+            .filter_map(|sha| self.commits.iter().position(|commit| &commit.sha == sha))
+            .collect();
+        self.show_commit_diff = show_commit_diff;
+        let (path, revision, return_mode, focus, line, show_diff) = blame_context;
+        if mode == crate::Mode::Blame && !path.is_empty() {
+            crate::features::history::ops::open_blame(
+                self,
+                &path,
+                &revision,
+                return_mode.unwrap_or(crate::Mode::History),
+            );
+            self.blame_focus_sha = focus;
+            self.blame_selected_line = line;
+            self.blame_show_diff = show_diff;
+        }
+        if mode == crate::Mode::History {
+            if let Some(index) = resume
+                .selected_file
+                .as_deref()
+                .and_then(|path| self.files.iter().position(|file| file.path == path))
+            {
+                crate::features::history::ops::select_file(self, index);
+            } else if self.show_commit_diff {
+                if let Some(patch) = self
+                    .selected_commit()
+                    .and_then(|commit| self.open_repo().ok()?.patch(&commit.sha).ok())
+                {
+                    self.patch = patch;
+                } else {
+                    self.show_commit_diff = false;
+                }
+            }
+        }
     }
 
     /// 当前选中的提交。
@@ -1707,6 +1912,44 @@ mod tests {
         let loaded = load_tab(&repo.path.display().to_string(), &LogFilter::default());
         assert!(!loaded.loading, "装载完成后应清掉 loading");
         assert!(loaded.loaded, "装载完成后应标记仓库数据可用");
+    }
+
+    #[test]
+    fn suspended_tab_releases_data_and_restores_selection_by_sha() {
+        let fixture = crate::test_support::TempRepo::new("suspend-history");
+        let path = fixture.path.to_str().unwrap();
+        let mut tab = load_tab(path, &LogFilter::default());
+        let sha = tab.selected_commit().unwrap().sha.clone();
+        let old_load = tab.load_id;
+        tab.summary = "unfinished draft".to_string();
+
+        tab.suspend();
+
+        assert!(!tab.loaded);
+        assert_ne!(tab.load_id, old_load);
+        assert!(tab.commits.is_empty());
+        assert!(tab.graph_commits.is_empty());
+        assert!(tab.refs.branches.is_empty());
+        assert!(tab.details.is_none());
+
+        tab.open_repo()
+            .unwrap()
+            .commit_with(
+                "new tip",
+                "",
+                &git::CommitOptions {
+                    allow_empty: true,
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        let mut loaded = load_tab(path, &LogFilter::default());
+        loaded.resume = tab.resume.take();
+        tab.install_loaded(loaded);
+        tab.restore_page(crate::Mode::History);
+        assert_eq!(tab.selected_commit().unwrap().sha, sha);
+        assert_eq!(tab.summary, "unfinished draft");
+        assert!(tab.loaded);
     }
 
     #[test]

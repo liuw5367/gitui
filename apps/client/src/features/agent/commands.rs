@@ -261,7 +261,9 @@ impl AgentCommands {
             .iter_mut()
             .find(|current| current.id == tab_id && current.path == path)
         {
-            apply_sync_updates(current, &result.tab);
+            if current.loaded {
+                apply_sync_updates(current, &result.tab);
+            }
             self.session.tabs.set(tabs);
         }
         let detail = result.tab.sync_message.clone().unwrap_or_default();

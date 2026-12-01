@@ -92,6 +92,9 @@ pub(crate) fn finish_sync_cancelled(tab: &mut Tab, message: String, defer_histor
 }
 
 fn refresh_synced_tab(tab: &mut Tab, defer_history: bool) {
+    if defer_history && !tab.loaded {
+        return;
+    }
     refresh_changes(tab);
     let refresh = if defer_history {
         crate::app::session::refresh_repo_metadata(tab)

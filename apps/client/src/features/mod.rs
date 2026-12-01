@@ -329,17 +329,9 @@ impl SessionHandle {
             list.iter()
                 .find(|tab| tab.id == tab_id)
                 .filter(|tab| !tab.loaded && !tab.loading && !tab.path.is_empty())
-                .map(|tab| {
-                    (
-                        tab.path.clone(),
-                        tab.filter.clone(),
-                        tab.git_executable.clone(),
-                    )
-                })
+                .cloned()
         });
-        let Some((path, filter, executable)) = request else {
-            return;
-        };
+        let Some(mut pending) = request else { return };
         tabs.update(|list| {
             if let Some(tab) = list.iter_mut().find(|tab| tab.id == tab_id) {
                 tab.load_id = load_id;
@@ -347,6 +339,8 @@ impl SessionHandle {
             }
         });
 
+        let current = self.active;
+        let mode = self.mode.get_untracked();
         let recent = self.recent;
         let store_dir = self.store_dir.clone();
         let persist_session = self.persist_session;
@@ -359,14 +353,26 @@ impl SessionHandle {
         self.task_owner.run(|| {
             spawn(async move {
                 let loaded_result = blocking(move || {
-                    crate::app::session::load_tab_with_executable(
-                        path.as_str(),
-                        &filter,
-                        &executable,
-                    )
+                    let mut loaded = crate::app::session::load_tab_with_executable(
+                        &pending.path,
+                        &pending.filter,
+                        &pending.git_executable,
+                    );
+                    loaded.resume = pending.resume.take();
+                    if loaded.resume.is_some() {
+                        loaded
+                            .sidebar_collapsed
+                            .clone_from(&pending.sidebar_collapsed);
+                    }
+                    loaded.show_commit_diff = pending.show_commit_diff;
+                    pending.install_loaded(loaded);
+                    if pending.error.is_none() {
+                        pending.restore_page(mode);
+                    }
+                    pending
                 })
                 .await;
-                let mut loaded = match loaded_result {
+                let loaded = match loaded_result {
                     Ok(loaded) => loaded,
                     Err(error) => {
                         tabs.update(|list| {
@@ -393,21 +399,19 @@ impl SessionHandle {
                     git::HeadState::Detached { .. } => None,
                 };
                 let loaded_path = loaded.path.clone();
-                let exists = tabs.with_untracked(|list| {
-                    list.iter()
-                        .any(|tab| tab.id == tab_id && tab.load_id == load_id)
+                let is_active = tabs.with_untracked(|list| {
+                    list.get(current.get_untracked())
+                        .is_some_and(|tab| tab.id == tab_id && tab.load_id == load_id)
                 });
-                if !exists {
+                if !is_active {
                     return;
                 }
-                loaded.id = tab_id;
-                loaded.load_id = load_id;
                 tabs.update(|list| {
                     if let Some(tab) = list
-                        .iter_mut()
-                        .find(|tab| tab.id == tab_id && tab.load_id == load_id)
+                        .get_mut(current.get_untracked())
+                        .filter(|tab| tab.id == tab_id && tab.load_id == load_id)
                     {
-                        *tab = loaded;
+                        tab.install_loaded(loaded);
                     }
                 });
                 log::debug!(
@@ -732,6 +736,8 @@ impl SessionHandle {
     pub(crate) fn close_workspace(&self) {
         self.persist();
         self.dock_reopen_pending.set(true);
+        self.tabs
+            .update(|tabs| tabs.iter_mut().for_each(Tab::suspend));
         nsh_core::element::desktop::main_window().hide();
     }
 
@@ -799,7 +805,16 @@ impl SessionHandle {
         let Some((tab_id, content_cached)) = tab else {
             return;
         };
-        active.set(index);
+        batch(|| {
+            active.set(index);
+            if !self.auxiliary {
+                tabs.update(|tabs| {
+                    for tab in tabs.iter_mut().filter(|tab| tab.id != tab_id) {
+                        tab.suspend();
+                    }
+                });
+            }
+        });
         self.schedule_active_tab_work(tab_id);
         let tab_count = tabs.with_untracked(|list| list.len());
         log::debug!(

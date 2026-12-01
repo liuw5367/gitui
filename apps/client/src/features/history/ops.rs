@@ -957,7 +957,7 @@ pub(crate) fn set_compare_refs(tab: &mut Tab, base: Option<String>, target: Opti
 }
 
 /// 换一组筛选条件后重新装载。
-pub(crate) fn reload_with_filter(tab: &Tab, filter: &LogFilter) -> Tab {
+pub(crate) fn reload_with_filter(tab: &Tab, filter: &LogFilter, selected_shas: &[String]) -> Tab {
     let mut next = crate::app::session::load_tab_with_executable(
         tab.path.as_str(),
         filter,
@@ -999,11 +999,6 @@ pub(crate) fn reload_with_filter(tab: &Tab, filter: &LogFilter) -> Tab {
         next.compare_base = tab.compare_base.clone();
         next.compare_target = tab.compare_target.clone();
         next.compare_worktree = tab.compare_worktree;
-        let selected_shas = tab
-            .compare
-            .iter()
-            .filter_map(|index| tab.commits.get(*index).map(|commit| commit.sha.clone()))
-            .collect::<Vec<_>>();
         next.compare = selected_shas
             .iter()
             .filter_map(|sha| next.commits.iter().position(|commit| commit.sha == *sha))
@@ -1032,7 +1027,7 @@ mod tests {
             authors: vec!["test@example.com".into()],
             ..Default::default()
         };
-        let reloaded = reload_with_filter(&tab, &filter);
+        let reloaded = reload_with_filter(&tab, &filter, &[]);
         assert_eq!(reloaded.id, tab.id);
         assert_eq!(reloaded.load_id, 12345);
         assert_eq!(reloaded.filter, filter);
