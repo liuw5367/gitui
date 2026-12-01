@@ -417,23 +417,30 @@ impl CommitCommands {
         let Some(tab) = list.get_mut(current) else {
             return;
         };
+        let tab_id = tab.id;
         let result = match &state.kind {
             RewriteKind::Reword { sha, .. } => {
-                ops::reword_commit(tab, sha.as_str(), state.message.as_str())
+                ops::reword_commit(tab, sha.as_str(), state.message.as_str(), true)
             }
-            RewriteKind::Squash { from, to, .. } => {
-                ops::squash_commits(tab, from.as_str(), to.as_str(), state.message.as_str())
-            }
+            RewriteKind::Squash { from, to, .. } => ops::squash_commits(
+                tab,
+                from.as_str(),
+                to.as_str(),
+                state.message.as_str(),
+                true,
+            ),
         };
         match result {
             Ok(()) => {
                 tabs.set(list);
+                self.session.refresh_after_repo_write(tab_id, false);
                 rewrite_state.set(None);
                 let lang = language.get_untracked();
                 crate::interactions::notify(notice, crate::i18n::t(lang.as_str(), "rewrite.done"));
             }
             Err(detail) => {
                 tabs.set(list);
+                self.session.refresh_after_repo_write(tab_id, false);
                 let mut next = state;
                 next.error = Some(detail);
                 rewrite_state.set(Some(next));

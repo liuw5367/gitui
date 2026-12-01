@@ -234,6 +234,16 @@ impl SearchCommands {
             form_state.set(Some(next));
             return;
         }
+        let tab_id = tab.id;
+        let refresh = matches!(
+            form.kind,
+            FormKind::NewBranch
+                | FormKind::NewTag
+                | FormKind::RenameBranch
+                | FormKind::NewStash
+                | FormKind::StashSelectedFiles
+                | FormKind::NewWorktree
+        );
         let result = match form.kind {
             FormKind::NewBranch if form.track_upstream => {
                 ops::checkout_tracking_branch(tab, first.as_str(), second.as_str())
@@ -271,6 +281,9 @@ impl SearchCommands {
             ),
         };
         tabs.set(list);
+        if refresh && result.is_ok() {
+            self.session.refresh_after_repo_write(tab_id, false);
+        }
         match result {
             Ok(()) => {
                 form_state.set(None);

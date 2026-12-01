@@ -59,6 +59,7 @@ impl RecoveryCommands {
             i18n::t(lang, "common.cancel"),
             kind == "checkout",
         );
+        let session = self.session.clone();
         spawn(async move {
             if !pending.await {
                 return;
@@ -66,9 +67,9 @@ impl RecoveryCommands {
             let mut list = tabs.get_untracked();
             if let Some(tab) = list.iter_mut().find(|tab| tab.id == tab_id) {
                 let result = match kind {
-                    "checkout" => ops::checkout_commit(tab, sha.as_str()).map(Some),
-                    "cherry" => ops::cherry_pick(tab, sha.as_str()),
-                    _ => ops::revert_commit(tab, sha.as_str()),
+                    "checkout" => ops::checkout_commit(tab, sha.as_str(), true).map(Some),
+                    "cherry" => ops::cherry_pick(tab, sha.as_str(), true),
+                    _ => ops::revert_commit(tab, sha.as_str(), true),
                 };
                 match result {
                     Ok(Some(_)) => {
@@ -79,6 +80,7 @@ impl RecoveryCommands {
                     Err(detail) => interactions::notify(notice, detail),
                 }
                 tabs.set(list);
+                session.refresh_after_repo_write(tab_id, false);
             }
         });
     }
@@ -164,6 +166,7 @@ impl RecoveryCommands {
             i18n::t(lang.as_str(), "common.cancel"),
             false,
         );
+        let session = self.session.clone();
         spawn(async move {
             if !pending.await {
                 return;
@@ -182,7 +185,11 @@ impl RecoveryCommands {
                 interactions::notify(notice, i18n::t(lang.as_str(), "branch.targetChanged"));
                 return;
             }
-            match ops::cherry_pick_many(tab, &shas.iter().map(String::as_str).collect::<Vec<_>>()) {
+            match ops::cherry_pick_many(
+                tab,
+                &shas.iter().map(String::as_str).collect::<Vec<_>>(),
+                true,
+            ) {
                 Ok(Some(_)) => {
                     interactions::notify(notice, i18n::t(lang.as_str(), "toast.historyDone"))
                 }
@@ -190,6 +197,7 @@ impl RecoveryCommands {
                 Err(detail) => interactions::notify(notice, detail),
             }
             tabs.set(list);
+            session.refresh_after_repo_write(tab_id, false);
         });
     }
 
@@ -213,6 +221,7 @@ impl RecoveryCommands {
             i18n::t(language_now.as_str(), "branch.resetAction"),
             i18n::t(language_now.as_str(), "common.cancel"),
         );
+        let session = self.session.clone();
         spawn(async move {
             if let Ok(result) = pending.await {
                 if result.action.as_deref() != Some("confirm") {
@@ -220,10 +229,11 @@ impl RecoveryCommands {
                 }
                 let mut list = tabs.get_untracked();
                 if let Some(tab) = list.iter_mut().find(|tab| tab.id == tab_id) {
-                    if let Err(detail) = ops::reset_to(tab, sha.as_str(), mode) {
+                    if let Err(detail) = ops::reset_to(tab, sha.as_str(), mode, true) {
                         tab.error = Some(detail);
                     }
                     tabs.set(list);
+                    session.refresh_after_repo_write(tab_id, false);
                 }
             }
         });

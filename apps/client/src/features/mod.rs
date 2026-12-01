@@ -98,10 +98,17 @@ impl SessionHandle {
         }
     }
 
+    pub(crate) fn refresh_after_repo_write(&self, tab_id: u64, history_dirty: bool) {
+        self.tabs.update(|tabs| {
+            if let Some(tab) = tabs.iter_mut().find(|tab| tab.id == tab_id) {
+                tab.repo_write_generation = tab.repo_write_generation.wrapping_add(1);
+                tab.history_dirty |= history_dirty;
+            }
+        });
+        self.refresh_tab(tab_id);
+    }
+
     fn refresh_tab(&self, tab_id: u64) {
-        if self.auxiliary {
-            return;
-        }
         let current = self.active.get_untracked();
         let can_refresh = self.tabs.with_untracked(|tabs| {
             tabs.get(current)
@@ -192,6 +199,7 @@ impl SessionHandle {
                                 session.finish_refresh_request(tab_id);
                                 return;
                             }
+                            let apply_input = refresh_input.clone();
                             let snapshot = match blocking(move || {
                                 crate::app::session::reconcile_refresh_snapshot(
                                     &refresh_input,
@@ -247,9 +255,12 @@ impl SessionHandle {
                                 tab.id == tab_id_at_start
                                     && tab.load_id == load_id_at_start
                                     && tab.path == path_at_start
-                            }) && crate::app::session::apply_refresh_snapshot(tab, snapshot)
-                            {
-                                session.tabs.set(list);
+                            }) {
+                                if crate::app::session::RefreshInput::from_tab(tab) != apply_input {
+                                    session.request_refresh_again(tab_id);
+                                } else if crate::app::session::apply_refresh_snapshot(tab, snapshot) {
+                                    session.tabs.set(list);
+                                }
                             }
                         }
                         Err(detail) => {
@@ -645,8 +656,10 @@ impl SessionHandle {
             old_active
         };
         let next_tab_id = list.get(next_active).map(|tab| tab.id);
-        self.tabs.set(list);
-        self.active.set(next_active);
+        batch(|| {
+            self.tabs.set(list);
+            self.active.set(next_active);
+        });
         if let Some(tab_id) = next_tab_id {
             self.schedule_active_tab_work(tab_id);
         } else {
@@ -694,8 +707,10 @@ impl SessionHandle {
             .iter()
             .position(|tab| tab.id == next_active_id)
             .unwrap_or(0);
-        self.tabs.set(next);
-        self.active.set(next_active);
+        batch(|| {
+            self.tabs.set(next);
+            self.active.set(next_active);
+        });
         self.persist();
         self.schedule_active_tab_work(next_active_id);
     }
@@ -705,8 +720,10 @@ impl SessionHandle {
         if self.tabs.get_untracked().is_empty() {
             return;
         }
-        self.tabs.set(Vec::new());
-        self.active.set(0);
+        batch(|| {
+            self.tabs.set(Vec::new());
+            self.active.set(0);
+        });
         self.persist();
         self.finish_empty_session();
     }
@@ -736,10 +753,12 @@ impl SessionHandle {
         list.insert(destination, tab);
         let next_active =
             active_id.and_then(|active_id| list.iter().position(|tab| tab.id == active_id));
-        self.tabs.set(list);
-        if let Some(index) = next_active {
-            self.active.set(index);
-        }
+        batch(|| {
+            self.tabs.set(list);
+            if let Some(index) = next_active {
+                self.active.set(index);
+            }
+        });
         let session = self.clone();
         self.task_owner.run(|| {
             spawn(async move {

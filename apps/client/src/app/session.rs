@@ -79,6 +79,9 @@ pub(crate) struct Tab {
     pub(crate) id: u64,
     /// 每次装载请求的身份。关闭后同路径重开时，旧任务不能覆盖新标签。
     pub(crate) load_id: u64,
+    /// Invalidates a background read if a write finished after the read started.
+    pub(crate) repo_write_generation: u64,
+    pub(crate) history_dirty: bool,
     pub(crate) path: String,
     /// 该仓库当前使用的 Git executable；在途操作的 Repo 会保留自己的快照。
     pub(crate) git_executable: GitExecutable,
@@ -611,8 +614,10 @@ pub(crate) struct RefreshSnapshot {
 }
 
 /// 刷新所需的轻量输入，不复制标签中缓存的完整提交历史、diff 和 blame 数据。
-#[derive(Clone)]
+#[derive(Clone, PartialEq, Eq)]
 pub(crate) struct RefreshInput {
+    repo_write_generation: u64,
+    history_dirty: bool,
     path: String,
     git_executable: GitExecutable,
     changelists: Vec<store::Changelist>,
@@ -657,6 +662,8 @@ impl RefreshInput {
             })
             .cloned();
         return RefreshInput {
+            repo_write_generation: tab.repo_write_generation,
+            history_dirty: tab.history_dirty,
             path: tab.path.clone(),
             git_executable: tab.git_executable.clone(),
             changelists: tab.changelists.clone(),
@@ -716,6 +723,14 @@ struct ConflictEditorRefresh {
 pub(crate) fn read_refresh_snapshot(
     input: &RefreshInput,
     mode: crate::Mode,
+) -> Result<RefreshSnapshot, String> {
+    read_repo_snapshot(input, mode, true)
+}
+
+fn read_repo_snapshot(
+    input: &RefreshInput,
+    mode: crate::Mode,
+    include_history: bool,
 ) -> Result<RefreshSnapshot, String> {
     let repo = Repo::open_with_executable(input.path.as_str(), &input.git_executable)
         .map_err(|error| error.detail())?;
@@ -784,10 +799,17 @@ pub(crate) fn read_refresh_snapshot(
     let head = repo.head_state();
     let head_oid = repo.head_oid();
     let remote_urls = repo.remote_urls().map_err(|error| error.detail())?;
-    let history = if head != input.head
-        || head_oid != input.head_oid
-        || refs != input.refs
-        || ref_oids != input.ref_oids
+    // Named branch tips are already roots of the all-refs history. Moving
+    // HEAD between them changes its badge, but does not change reachability.
+    let needs_head_history = !matches!(
+        (&input.head, &head),
+        (git::HeadState::Branch(_), git::HeadState::Branch(_))
+    ) && (head != input.head || head_oid != input.head_oid);
+    let history = if include_history
+        && (input.history_dirty
+            || needs_head_history
+            || refs.stashes != input.refs.stashes
+            || ref_oids != input.ref_oids)
     {
         Some(read_history_refresh(input, &repo, &refs)?)
     } else {
@@ -989,6 +1011,15 @@ pub(crate) fn apply_refresh_snapshot(tab: &mut Tab, snapshot: RefreshSnapshot) -
     changed |= replace_if_changed(&mut tab.behind, snapshot.summary.behind);
     changed |= replace_if_changed(&mut tab.status, snapshot.status);
     changed |= replace_if_changed(&mut tab.changes, snapshot.changes);
+    if tab.stash_diff.as_ref().is_some_and(|diff| {
+        !snapshot
+            .refs
+            .stashes
+            .iter()
+            .any(|stash| stash.oid == diff.oid)
+    }) {
+        changed |= replace_if_changed(&mut tab.stash_diff, None);
+    }
     changed |= replace_if_changed(&mut tab.refs, snapshot.refs);
     changed |= replace_if_changed(&mut tab.ref_oids, snapshot.ref_oids);
     changed |= replace_if_changed(&mut tab.head, snapshot.head);
@@ -1012,6 +1043,7 @@ pub(crate) fn apply_refresh_snapshot(tab: &mut Tab, snapshot: RefreshSnapshot) -
         changed |= replace_if_changed(&mut tab.conflict_binary, editor.binary);
     }
     if let Some(history) = snapshot.history {
+        changed |= replace_if_changed(&mut tab.history_dirty, false);
         changed |= apply_history_refresh(tab, history);
     }
     if let Some(blame) = snapshot.blame {
@@ -1163,35 +1195,58 @@ pub(crate) fn entered_conflict(
 
 /// 历史被改写或切走后，把列表、引用与操作状态一起刷新。
 pub(crate) fn reload_after_history_change(tab: &mut Tab) -> Result<String, String> {
+    reconcile_after_history_write(tab, false)
+}
+
+pub(crate) fn reconcile_after_history_write(
+    tab: &mut Tab,
+    defer_history: bool,
+) -> Result<String, String> {
     refresh_changes(tab);
-    let filter = tab.filter.clone();
-    let refreshed = load_tab_with_executable(tab.path.as_str(), &filter, &tab.git_executable);
-    tab.commits = refreshed.commits;
-    tab.refs = refreshed.refs;
-    tab.branch = refreshed.branch.clone();
-    tab.head = refreshed.head.clone();
-    tab.head_oid = refreshed.head_oid.clone();
-    tab.operation = refreshed.operation;
-    tab.conflicts = refreshed.conflicts;
-    tab.conflict_paths = if refreshed.operation == git::Operation::None {
+    if defer_history {
+        refresh_repo_metadata(tab)?;
+    } else {
+        refresh_history_and_refs(tab)?;
+    }
+    tab.conflict_paths = if tab.operation == git::Operation::None {
         Vec::new()
     } else {
         tab.conflicts.clone()
     };
     tab.resolved_conflicts.clear();
-    tab.ahead = refreshed.ahead;
-    tab.behind = refreshed.behind;
-    tab.selected = None;
     tab.conflict_index = 0;
     tab.conflict_open = false;
     tab.conflict_text.clear();
     tab.conflict_sides = None;
     tab.conflict_binary = false;
     tab.conflict_drafts.clear();
-    if !tab.commits.is_empty() {
-        select_commit(tab, 0);
+    Ok(tab.branch.clone())
+}
+
+pub(crate) fn refresh_repo_metadata(tab: &mut Tab) -> Result<(), String> {
+    let input = RefreshInput::from_tab(tab);
+    let snapshot = read_repo_snapshot(&input, crate::Mode::History, false)?;
+    tab.history_dirty |= snapshot.ref_oids != tab.ref_oids
+        || snapshot.refs.stashes != tab.refs.stashes
+        || (!matches!(
+            (&tab.head, &snapshot.head),
+            (git::HeadState::Branch(_), git::HeadState::Branch(_))
+        ) && (snapshot.head != tab.head || snapshot.head_oid != tab.head_oid));
+    apply_refresh_snapshot(tab, snapshot);
+    Ok(())
+}
+
+/// Reconcile the final repository state after a write whose refs may already
+/// have been updated in the tab.
+pub(crate) fn refresh_history_and_refs(tab: &mut Tab) -> Result<(), String> {
+    let input = RefreshInput::from_tab(tab);
+    let repo = tab.open_repo().map_err(|error| error.detail())?;
+    let mut snapshot = read_refresh_snapshot(&input, crate::Mode::History)?;
+    if snapshot.history.is_none() {
+        snapshot.history = Some(read_history_refresh(&input, &repo, &snapshot.refs)?);
     }
-    return Ok(refreshed.branch);
+    apply_refresh_snapshot(tab, snapshot);
+    Ok(())
 }
 
 fn last_segment(path: &str) -> String {

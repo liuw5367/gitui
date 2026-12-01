@@ -1,6 +1,6 @@
 //! 提交的操作：提交暂存区、创建首个提交、改写说明与合并提交。
 
-use crate::app::session::{CommitFeedbackKind, Tab, reload_after_history_change};
+use crate::app::session::{CommitFeedbackKind, Tab, reconcile_after_history_write};
 use crate::features::changes::ops::refresh_changes;
 
 /// 空仓库里创建第一个提交（`--allow-empty`，只为了让分支有起点）。
@@ -29,11 +29,16 @@ pub(crate) fn create_initial_commit(tab: &mut Tab, summary: &str) -> Result<(), 
 }
 
 /// 改写提交说明。
-pub(crate) fn reword_commit(tab: &mut Tab, sha: &str, message: &str) -> Result<(), String> {
+pub(crate) fn reword_commit(
+    tab: &mut Tab,
+    sha: &str,
+    message: &str,
+    defer_history: bool,
+) -> Result<(), String> {
     let repo = tab.open_repo().map_err(|error| error.detail())?;
     repo.reword_commit(sha, message)
         .map_err(|error| error.detail())?;
-    reload_after_history_change(tab)?;
+    reconcile_after_history_write(tab, defer_history)?;
     return Ok(());
 }
 
@@ -43,11 +48,12 @@ pub(crate) fn squash_commits(
     from: &str,
     to: &str,
     message: &str,
+    defer_history: bool,
 ) -> Result<(), String> {
     let repo = tab.open_repo().map_err(|error| error.detail())?;
     repo.squash_commits(from, to, message)
         .map_err(|error| error.detail())?;
-    reload_after_history_change(tab)?;
+    reconcile_after_history_write(tab, defer_history)?;
     return Ok(());
 }
 
@@ -279,14 +285,15 @@ mod tests {
 
         // 改写中间那条的说明。
         let middle = tab.commits[1].sha.clone();
-        reword_commit(&mut tab, middle.as_str(), "second (edited)").expect("reword");
+        reword_commit(&mut tab, middle.as_str(), "second (edited)", false).expect("reword");
         assert_eq!(tab.commits[1].summary, "second (edited)");
         assert_eq!(tab.commits.len(), 3, "改写不改变提交数");
 
         // 合并最近两个。
         let newest = tab.commits[0].sha.clone();
         let older = tab.commits[1].sha.clone();
-        squash_commits(&mut tab, older.as_str(), newest.as_str(), "combined").expect("squash");
+        squash_commits(&mut tab, older.as_str(), newest.as_str(), "combined", false)
+            .expect("squash");
         assert_eq!(tab.commits.len(), 2);
         assert_eq!(tab.commits[0].summary, "combined");
     }

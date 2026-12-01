@@ -220,7 +220,11 @@ impl AgentCommands {
                     let cancelled = session.was_cancelled();
                     tab.git_executable = executable;
                     if cancelled {
-                        crate::features::sync::ops::finish_sync_cancelled(&mut tab, cancelled_text);
+                        crate::features::sync::ops::finish_sync_cancelled(
+                            &mut tab,
+                            cancelled_text,
+                            false,
+                        );
                     }
                     let _ = sender.send(AgentSyncResult { tab, cancelled });
                 }

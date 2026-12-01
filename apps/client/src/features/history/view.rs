@@ -152,6 +152,27 @@ pub(crate) fn history(
             .collect::<std::collections::HashMap<_, _>>(),
     );
     let tabs = cmd.session.tabs;
+    let head = computed(move || {
+        tabs.with(|tabs| {
+            tabs.iter()
+                .find(|tab| tab.id == tab_id)
+                .map(|tab| (tab.head.clone(), tab.head_oid.clone(), tab.operation))
+        })
+    });
+    let raw_badges = computed(move || {
+        tabs.with(|tabs| {
+            tabs.iter()
+                .find(|tab| tab.id == tab_id)
+                .map(|tab| {
+                    tab.commits
+                        .iter()
+                        .filter(|commit| !commit.refs.is_empty())
+                        .map(|commit| (commit.sha.clone(), commit.refs.clone()))
+                        .collect::<std::collections::HashMap<_, _>>()
+                })
+                .unwrap_or_default()
+        })
+    });
     let local_branches = computed(move || {
         tabs.with(|tabs| {
             tabs.iter()
@@ -205,7 +226,17 @@ pub(crate) fn history(
             by_commit
         })
     });
-    let row_badge_refs = move |sha: &str, raw: &[String], tracked: bool| {
+    let row_badge_refs = move |sha: &str, tracked: bool| {
+        let raw = if tracked {
+            raw_badges.with(|map| map.get(sha).cloned())
+        } else {
+            raw_badges.with_untracked(|map| map.get(sha).cloned())
+        };
+        let live_head = if tracked {
+            head.get()
+        } else {
+            head.get_untracked()
+        };
         let branches = if tracked {
             local_branches.get()
         } else {
@@ -232,8 +263,23 @@ pub(crate) fn history(
                             .map(|name| format!("tag: {name}"))
                     })
             })
-            .chain(raw.iter().cloned())
+            .chain(raw.into_iter().flatten().filter_map(|label| {
+                if label == "HEAD" {
+                    None
+                } else {
+                    Some(label.strip_prefix("HEAD -> ").unwrap_or(&label).to_string())
+                }
+            }))
             .collect::<Vec<_>>();
+        if let Some((state, Some(oid), _)) = live_head
+            && oid == sha
+        {
+            let label = match state {
+                git::HeadState::Branch(name) => format!("HEAD -> {name}"),
+                _ => String::from("HEAD"),
+            };
+            refs.insert(0, label);
+        }
         refs.retain(|reference| {
             reference
                 .strip_prefix("tag: ")
@@ -341,8 +387,6 @@ pub(crate) fn history(
     let pick_range = tab.compare_range();
     let pick_commits = commits.clone();
     let recovery_for_bar = cmd.recovery.clone();
-    let pick_has_target =
-        tab.operation == git::Operation::None && matches!(&tab.head, git::HeadState::Branch(_));
     // 「清空选择」复用对比模式的取消：把 compare 集合清掉。
     let clear_selection: std::sync::Arc<dyn Fn()> = {
         let cmd = cmd.clone();
@@ -368,8 +412,20 @@ pub(crate) fn history(
     };
     let visible = {
         let commits = commits.clone();
+        let remote_branches_for_search = remote_branches_by_name.clone();
         computed(move || {
-            return ops::visible_commit_indices(&commits, query.get().as_str(), None)
+            let query = query.get();
+            let indices = if query.is_empty() {
+                (0..commits.len()).collect()
+            } else {
+                let mut searchable = commits.clone();
+                for commit in &mut searchable {
+                    let (refs, branches) = row_badge_refs(&commit.sha, true);
+                    commit.refs = live_commit_refs(&refs, &branches, &remote_branches_for_search);
+                }
+                ops::visible_commit_indices(&searchable, &query, None)
+            };
+            return indices
                 .into_iter()
                 .filter_map(|index| commits.get(index).map(|commit| (index, commit.clone())))
                 .collect::<Vec<_>>();
@@ -412,6 +468,9 @@ pub(crate) fn history(
     let graph_ancestors = tab.graph_commits.clone();
     let table_ref = state.table_ref;
     let scroll_request = state.scroll_request;
+    let visible_anchors = state.visible_anchors;
+    let active = cmd.session.active;
+    let history_filter = tab.filter.clone();
 
     return view()
         .on_layout(move |bounds: &Bounds<Points>| {
@@ -599,6 +658,13 @@ pub(crate) fn history(
                             let visible_selected = rows_snapshot.iter().position(
                                 |(_, commit)| selected_sha.as_ref() == Some(&commit.sha),
                             );
+                            let row_shas = std::rc::Rc::new(rows_snapshot.iter()
+                                .map(|(_, commit)| commit.sha.clone()).collect::<Vec<_>>());
+                            let query_at_mount = query.get_untracked();
+                            let initial_row = visible_anchors.with_untracked(|anchors| {
+                                anchors.get(&tab_id)?.restore_row(&history_filter, &query_at_mount, &row_shas)
+                            }).filter(|row| *row != 0);
+                            let filter_at_mount = history_filter.clone();
                             return crate::ui::table::table_with_scroll(
                                 crate::ui::table::TableSpec {
                                     columns: vec![crate::ui::table::Column {
@@ -637,11 +703,10 @@ pub(crate) fn history(
                                         let selected_now: std::sync::Arc<dyn Fn() -> bool> =
                                             std::sync::Arc::new(move || row_selected.get());
                                         let in_compare = compare_for_render.contains(&index);
-                                        let raw_refs = commit.refs.clone();
                                         let chip_remotes = remote_branches_for_render.clone();
                                         let badge_sha = commit.sha.clone();
                                         let row_refs = computed(move || {
-                                            let (refs, branches) = row_badge_refs(&badge_sha, &raw_refs, true);
+                                            let (refs, branches) = row_badge_refs(&badge_sha, true);
                                             live_commit_refs(&refs, &branches, &chip_remotes)
                                         });
                                         let chip_remotes_for_row = remote_branches_for_render.clone();
@@ -811,7 +876,7 @@ pub(crate) fn history(
                                         if !keep_selection {
                                             select_for_context(index);
                                         }
-                                        let (badges, branches) = row_badge_refs(&commit.sha, &commit.refs, false);
+                                        let (badges, branches) = row_badge_refs(&commit.sha, false);
                                         let live_refs = live_commit_refs(&badges, &branches, &remotes_for_menu);
                                         let targets = commit_ref_chips(live_refs, &remotes_for_menu)
                                             .into_iter().flat_map(|chip| chip.targets).collect::<Vec<_>>();
@@ -853,6 +918,23 @@ pub(crate) fn history(
                                 },
                                 table_ref,
                                 scroll_request,
+                                initial_row,
+                                move |row| {
+                                    if !tabs.with_untracked(|tabs| tabs.get(active.get_untracked()).is_some_and(|tab| tab.id == tab_id)) {
+                                        return;
+                                    }
+                                    let candidates = row_shas.get(row..row.saturating_add(8).min(row_shas.len())).into_iter()
+                                        .flatten().chain(row_shas[..row.min(row_shas.len())].iter().rev().take(8))
+                                        .cloned().collect();
+                                    visible_anchors.update(|anchors| {
+                                        anchors.insert(tab_id, super::state::VisibleHistoryAnchor {
+                                            filter: filter_at_mount.clone(),
+                                            query: query_at_mount.clone(),
+                                            candidates,
+                                            row,
+                                        });
+                                    });
+                                },
                             )
                             .into_element();
                         })),
@@ -872,7 +954,7 @@ pub(crate) fn history(
             if count < 2 {
                 return view().w_full().h(px(0.0)).into_element();
             }
-            let can_pick = pick_has_target && selected_commits.iter().all(|commit| commit.parents.len() <= 1);
+            let can_pick = head.get().is_some_and(|(head, _, operation)| matches!(head, git::HeadState::Branch(_)) && operation == git::Operation::None) && selected_commits.iter().all(|commit| commit.parents.len() <= 1);
             let shas: Vec<_> = selected_commits.iter().map(|commit| commit.sha.clone()).collect();
             let recovery = recovery_for_bar.clone();
             // 这个动态块是 `Fn`，每次渲染都取一份新的克隆。

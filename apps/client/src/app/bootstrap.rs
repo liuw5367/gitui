@@ -471,6 +471,7 @@ pub(crate) fn app() -> impl IntoElement {
         table_ref: component_ref(),
         diff_history_anchor: signal(Default::default()),
         scroll_request: signal(None),
+        visible_anchors: signal(Default::default()),
         filter: current_filter.clone(),
         author_column_width: signal(features::history::state::DEFAULT_AUTHOR_COLUMN_WIDTH),
         date_column_width: signal(features::history::state::DEFAULT_DATE_COLUMN_WIDTH),

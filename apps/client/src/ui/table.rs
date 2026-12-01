@@ -76,7 +76,7 @@ pub(crate) struct TableSpec {
 
 /// 一张虚拟化表格。
 pub(crate) fn table(spec: TableSpec) -> impl IntoElement {
-    return table_inner(spec, None, None);
+    return table_inner(spec, None, None, None);
 }
 
 /// 带虚拟滚动近底部加载回调的表格。
@@ -92,6 +92,7 @@ pub(crate) fn table_with_load_more(
         spec,
         Some((table_ref, scroll_request)),
         Some((has_more, loading, Box::new(on_load_more))),
+        None,
     ));
 }
 
@@ -100,8 +101,15 @@ pub(crate) fn table_with_scroll(
     spec: TableSpec,
     table_ref: ComponentRef<nsh_base::DataTable>,
     scroll_request: Signal<Option<usize>>,
+    initial_row: Option<usize>,
+    on_visible_row: impl Fn(usize) + 'static,
 ) -> impl IntoElement {
-    return table_inner(spec, Some((table_ref, scroll_request)), None);
+    return table_inner(
+        spec,
+        Some((table_ref, scroll_request)),
+        None,
+        Some((initial_row, Box::new(on_visible_row))),
+    );
 }
 
 /// 只在活动行不同时更新虚拟表格；`DataTableApi::select` 会尝试把行滚动到可见位置。
@@ -123,6 +131,7 @@ fn table_inner(
     spec: TableSpec,
     scroll: Option<(ComponentRef<nsh_base::DataTable>, Signal<Option<usize>>)>,
     load_more: Option<(bool, bool, Box<dyn Fn()>)>,
+    viewport: Option<(Option<usize>, Box<dyn Fn(usize)>)>,
 ) -> impl IntoElement {
     let columns = columns_of(&spec.columns);
     let full_width_column = spec.columns.len() == 1 && spec.columns[0].width.is_none();
@@ -206,6 +215,16 @@ fn table_inner(
                 on_load_more();
             });
     }
+    let initial_row = viewport.as_ref().and_then(|(row, _)| *row);
+    let waiting_for_initial_scroll = std::rc::Rc::new(std::cell::Cell::new(initial_row.is_some()));
+    if let Some((_, on_visible_row)) = viewport {
+        let waiting = waiting_for_initial_scroll.clone();
+        table = table.on_visible_rows_change(move |range: &nsh_base::DataTableRange| {
+            if !waiting.get() && range.start < range.end {
+                on_visible_row(range.start as usize);
+            }
+        });
+    }
     let mut mounted_scroll = None;
     if let Some((table_ref, scroll_request)) = scroll {
         table = table.component_ref(&table_ref);
@@ -222,6 +241,19 @@ fn table_inner(
         })
         .child(dynamic(move || {
             if let Some((table_ref, request)) = mounted_scroll {
+                let waiting = waiting_for_initial_scroll.clone();
+                if waiting.get() {
+                    spawn(async move {
+                        next_frame().await;
+                        if waiting.replace(false)
+                            && request.get_untracked().is_none()
+                            && let Some(api) = table_ref.api::<nsh_base::DataTableApi>()
+                            && let Some(row) = initial_row
+                        {
+                            api.scroll_to_row(row as u32, Some(false));
+                        }
+                    });
+                }
                 if let Some(row) = request.get() {
                     // 等待表格挂载与活动行同步，再明确将目标放到视口顶部。
                     spawn(async move {

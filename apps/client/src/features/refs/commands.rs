@@ -233,7 +233,6 @@ impl RemoteOperation {
                 target.branch = updated.branch.clone();
                 target.ahead = updated.ahead;
                 target.behind = updated.behind;
-                target.commits = updated.commits.clone();
                 target.conflicts = updated.conflicts.clone();
                 target.operation = updated.operation;
                 target.head = updated.head.clone();
@@ -341,6 +340,7 @@ impl RefsCommands {
         let language = self.language;
         let notice = self.notice;
         let operation_for_ui = operation;
+        let session = self.session.clone();
         Owner::detached().run(|| {
             spawn(async move {
                 loop {
@@ -372,6 +372,14 @@ impl RefsCommands {
                                 }
                                 operation_for_ui.apply_tab_updates(current, &result.tab);
                                 tabs.set(current_tabs);
+                                if matches!(
+                                    operation_for_ui,
+                                    RemoteOperation::DeleteBranch { .. }
+                                        | RemoteOperation::DeleteTag { .. }
+                                        | RemoteOperation::PullBranch { .. }
+                                ) {
+                                    session.refresh_after_repo_write(tab_id, true);
+                                }
                             }
                             if matches!(operation_for_ui, RemoteOperation::ReadTags { .. }) {
                                 return;
@@ -1235,18 +1243,13 @@ impl RefsCommands {
     pub(crate) fn checkout_branch_at(&self, tab_id: u64, branch: String) {
         let tabs = self.session.tabs;
         let language = self.language;
-        let notice = self.notice;
         let dirty = tabs
             .get_untracked()
             .iter()
             .find(|tab| tab.id == tab_id)
             .is_some_and(ops::is_dirty);
         if !dirty {
-            let mut list = tabs.get_untracked();
-            if let Some(tab) = list.iter_mut().find(|tab| tab.id == tab_id) {
-                ops::checkout_branch(tab, branch.as_str());
-                tabs.set(list);
-            }
+            self.finish_checkout(tab_id, &branch, false);
             return;
         }
         // 有改动时先问：贮藏后切、把改动带过去、还是取消（手册第 4 节）。
@@ -1267,47 +1270,45 @@ impl RefsCommands {
             None,
             cancel_label,
         );
-        let language = language;
-        let notice = notice;
-        // 确认流程必须比触发它的浮层活得更久；关闭分支选择器时不能取消后续切换。
-        Owner::detached().run(|| {
+        let commands = self.clone();
+        // The confirmation outlives the menu or branch picker.
+        self.session.task_owner.run(|| {
             spawn(async move {
-                let Ok(result) = pending.await else {
-                    return;
-                };
-                let Some(action) = result.action else {
-                    return;
-                };
-                if action.as_str() == "cancel" {
-                    return;
-                }
-                let stash = action.as_str() == "stash";
-                let mut list = tabs.get_untracked();
-                if let Some(tab) = list.iter_mut().find(|tab| tab.id == tab_id) {
-                    let result = ops::checkout_branch_with(tab, branch.as_str(), stash);
-                    if let Err(detail) = &result {
-                        tab.error = Some(detail.clone());
-                    }
-                    let failed = tab.error.clone();
-                    tabs.set(list);
-                    if let Some(detail) = failed {
-                        crate::interactions::notify(notice, detail);
-                    } else if result.as_ref().is_ok_and(|conflicted| *conflicted) {
-                        let lang = language.get_untracked();
-                        crate::interactions::notify(
-                            notice,
-                            crate::i18n::t(lang.as_str(), "conflicts.stashApply"),
-                        );
-                    } else if stash {
-                        let lang = language.get_untracked();
-                        crate::interactions::notify(
-                            notice,
-                            crate::i18n::t(lang.as_str(), "toast.stashRestoredAfterCheckout"),
-                        );
-                    }
+                let Ok(result) = pending.await else { return };
+                match result.action.as_deref() {
+                    Some("stash") => commands.finish_checkout(tab_id, &branch, true),
+                    Some("carry") => commands.finish_checkout(tab_id, &branch, false),
+                    _ => {}
                 }
             });
         });
+    }
+
+    fn finish_checkout(&self, tab_id: u64, branch: &str, stash: bool) {
+        let Some(mut tab) = self
+            .session
+            .tabs
+            .with_untracked(|tabs| tabs.iter().find(|tab| tab.id == tab_id).cloned())
+        else {
+            return;
+        };
+        // The worktree and stash changes are read back together. Never publish the
+        // intermediate stash or the cached History from the write.
+        let result = ops::checkout_branch_git(&mut tab, branch, stash);
+        self.session.refresh_after_repo_write(tab_id, false);
+        let lang = self.language.get_untracked();
+        match result {
+            Err(detail) => crate::interactions::notify(self.notice, detail),
+            Ok(true) => crate::interactions::notify(
+                self.notice,
+                crate::i18n::t(lang.as_str(), "conflicts.stashApply"),
+            ),
+            Ok(false) if stash => crate::interactions::notify(
+                self.notice,
+                crate::i18n::t(lang.as_str(), "toast.stashRestoredAfterCheckout"),
+            ),
+            Ok(false) => {}
+        }
     }
 
     /// 从某个引用新建分支并检出（原 `checkout_new_branch`）。
@@ -1382,6 +1383,7 @@ impl RefsCommands {
                     .remove(&format!("refs/heads/{}", request.name));
                 tabs.set(list);
                 self.state.delete_branch.set(None);
+                self.session.refresh_after_repo_write(request.tab_id, true);
                 if let Some(remote) = request.remote {
                     self.run_remote_operation(
                         request.tab_id,
@@ -1735,10 +1737,14 @@ impl RefsCommands {
         let result = if kind == "apply" {
             ops::apply_stash_by_oid(tab, oid.as_str())
         } else {
-            ops::pop_stash_by_oid(tab, oid.as_str())
+            ops::pop_stash_by_oid(tab, oid.as_str(), true)
         };
         let has_conflict = tab.operation == git::Operation::None && !tab.conflicts.is_empty();
-        tabs.set(list);
+        if kind == "pop" {
+            self.session.refresh_after_repo_write(tab_id, false);
+        } else {
+            tabs.set(list);
+        }
         match result {
             Ok(true) => {
                 let lang = language.get_untracked();
@@ -1819,6 +1825,7 @@ impl RefsCommands {
             crate::i18n::t(language_now.as_str(), "common.cancel"),
             true,
         );
+        let session = self.session.clone();
         spawn(async move {
             if !pending.await {
                 return;
@@ -1827,7 +1834,7 @@ impl RefsCommands {
             let Some(tab) = list.iter_mut().find(|tab| tab.id == tab_id) else {
                 return;
             };
-            match ops::drop_stash_by_oid(tab, oid.as_str()) {
+            match ops::drop_stash_by_oid(tab, oid.as_str(), true) {
                 Ok(true) => crate::interactions::notify(
                     notice,
                     crate::i18n::t(language.get_untracked().as_str(), "toast.stashDone"),
@@ -1838,7 +1845,7 @@ impl RefsCommands {
                 ),
                 Err(detail) => crate::interactions::notify(notice, detail),
             }
-            tabs.set(list);
+            session.refresh_after_repo_write(tab_id, false);
         });
     }
 
@@ -1948,10 +1955,11 @@ impl RefsCommands {
         let tabs = self.session.tabs;
         let mut list = tabs.get_untracked();
         if let Some(tab) = list.iter_mut().find(|tab| tab.id == tab_id) {
-            if let Err(detail) = ops::merge_reference(tab, reference.as_str()) {
+            if let Err(detail) = ops::merge_reference(tab, reference.as_str(), true) {
                 crate::interactions::notify(self.notice, detail);
             }
             tabs.set(list);
+            self.session.refresh_after_repo_write(tab_id, false);
         }
     }
 
@@ -1990,6 +1998,7 @@ impl RefsCommands {
         );
         let language = self.language;
         let notice = self.notice;
+        let session = self.session.clone();
         spawn(async move {
             if !pending.await {
                 return;
@@ -2026,7 +2035,7 @@ impl RefsCommands {
                 );
                 return;
             }
-            match ops::rebase_reference(tab, target_branch.as_str()) {
+            match ops::rebase_reference(tab, target_branch.as_str(), true) {
                 Ok(rebase_conflict) => {
                     tabs.set(list);
                     if !rebase_conflict {
@@ -2041,6 +2050,7 @@ impl RefsCommands {
                     crate::interactions::notify(notice, detail);
                 }
             }
+            session.refresh_after_repo_write(tab_id, false);
         });
     }
 

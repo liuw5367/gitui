@@ -1,7 +1,7 @@
 //! 引用的操作：分支/标签/远程/贮藏的写路径与工作区是否干净的判断。
 
 use crate::app::ops::refresh_refs;
-use crate::app::session::{Tab, entered_conflict, reload_after_history_change};
+use crate::app::session::{Tab, entered_conflict, reconcile_after_history_write};
 use crate::features::changes::ops::{load_change_diff, refresh_changes};
 use git::Repo;
 
@@ -10,102 +10,46 @@ pub(crate) fn is_dirty(tab: &Tab) -> bool {
     return !tab.status.is_empty();
 }
 
-/// 切换分支并刷新标签页；`stash` 为真时先贮藏改动，切换后按原 OID 恢复。
-///
-/// 返回恢复改动时是否产生冲突；贮藏、检出或恢复失败时返回错误。
-pub(crate) fn checkout_branch_with(
+/// Checkout and optional stash restoration run as one write before History is read.
+pub(crate) fn checkout_branch_git(
     tab: &mut Tab,
     branch: &str,
     stash: bool,
 ) -> Result<bool, String> {
-    tab.error = None;
+    let repo = tab.open_repo().map_err(|error| error.detail())?;
     let stash_oid = if stash {
-        let repo = tab.open_repo().map_err(|error| error.detail())?;
-        let existing_stash_count = repo.refs().map_err(|error| error.detail())?.stashes.len();
-        if let Err(error) = repo.stash_push_with("", true) {
-            let detail = error.detail();
-            reload_branch_state(tab);
-            return Err(detail);
-        }
-        let stashes = match repo.refs() {
-            Ok(refs) => refs.stashes,
-            Err(error) => {
-                let detail = error.detail();
-                reload_branch_state(tab);
-                return Err(detail);
-            }
-        };
-        let Some(stash_oid) = stashes
+        let previous = repo.refs().map_err(|error| error.detail())?.stashes;
+        repo.stash_push_with("", true)
+            .map_err(|error| error.detail())?;
+        let stashes = repo.refs().map_err(|error| error.detail())?.stashes;
+        let created = stashes
             .first()
-            .filter(|_| stashes.len() > existing_stash_count)
-            .map(|entry| entry.oid.clone())
-        else {
-            reload_branch_state(tab);
-            return Err(String::from(
-                "Git did not create a stash; branch switch was canceled.",
-            ));
-        };
-        Some(stash_oid)
+            .filter(|_| stashes.len() > previous.len())
+            .ok_or_else(|| "Git did not create a stash; branch switch was canceled.".to_string())?;
+        Some(created.oid.clone())
     } else {
         None
     };
-
-    checkout_branch(tab, branch);
-    if let Some(detail) = tab.error.clone() {
-        if stash_oid.is_some() {
-            reload_branch_state(tab);
-            tab.error = Some(detail.clone());
+    repo.checkout_branch(branch)
+        .map_err(|error| error.detail())?;
+    if let Some(oid) = stash_oid {
+        if !pop_stash_by_oid_inner(tab, &oid)? {
+            return Err(
+                "The stash created for this branch switch is no longer available.".to_string(),
+            );
         }
-        return Err(detail);
     }
-    let Some(stash_oid) = stash_oid else {
-        return Ok(false);
-    };
-    if !pop_stash_by_oid(tab, stash_oid.as_str())? {
-        return Err(String::from(
-            "The stash created for this branch switch is no longer available.",
-        ));
-    }
-    return Ok(tab.operation == git::Operation::None && !tab.conflicts.is_empty());
+
+    Ok(stash && tab.operation == git::Operation::None && !tab.conflicts.is_empty())
 }
 
-/// 切换分支并刷新标签页（历史、引用、变更都要跟着变）。
-pub(crate) fn checkout_branch(tab: &mut Tab, branch: &str) {
-    let repo = match tab.open_repo() {
-        Ok(repo) => repo,
-        Err(error) => {
-            tab.error = Some(error.detail());
-            return;
-        }
-    };
-    if let Err(error) = repo.checkout_branch(branch) {
-        tab.error = Some(error.detail());
-        return;
-    }
-    reload_branch_state(tab);
-}
-
-fn reload_branch_state(tab: &mut Tab) {
-    let filter = tab.filter.clone();
-    let refreshed = crate::app::session::load_tab_with_executable(
-        tab.path.as_str(),
-        &filter,
-        &tab.git_executable,
-    );
-    tab.branch = refreshed.branch;
-    tab.ahead = refreshed.ahead;
-    tab.behind = refreshed.behind;
-    tab.commits = refreshed.commits;
-    tab.refs = refreshed.refs;
-    tab.status = refreshed.status;
-    tab.changes = refreshed.changes;
-    tab.conflicts = refreshed.conflicts;
-    tab.operation = refreshed.operation;
-    tab.selected = refreshed.selected;
-    tab.patch = refreshed.patch;
-    tab.files = refreshed.files;
-    tab.details = refreshed.details;
-    tab.error = None;
+#[cfg(test)]
+fn checkout_branch_with(tab: &mut Tab, branch: &str, stash: bool) -> Result<bool, String> {
+    let input = crate::app::session::RefreshInput::from_tab(tab);
+    let result = checkout_branch_git(tab, branch, stash);
+    let snapshot = crate::app::session::read_refresh_snapshot(&input, crate::Mode::History)?;
+    crate::app::session::apply_refresh_snapshot(tab, snapshot);
+    result
 }
 
 /// 删除本地分支；失败（例如未合并或当前分支）时把原因写进错误。
@@ -119,10 +63,7 @@ pub(crate) fn delete_branch(tab: &mut Tab, branch: &str) {
     };
     match repo.delete_branch(branch) {
         Ok(()) => {
-            tab.refs
-                .branches
-                .retain(|candidate| candidate.name != branch);
-            tab.error = None;
+            tab.error = crate::app::session::refresh_history_and_refs(tab).err();
         }
         Err(error) => tab.error = Some(error.detail()),
     }
@@ -177,11 +118,15 @@ pub(crate) fn checkout_default_branch(tab: &mut Tab) -> Result<(), String> {
     return Ok(());
 }
 
-pub(crate) fn merge_reference(tab: &mut Tab, reference: &str) -> Result<(), String> {
+pub(crate) fn merge_reference(
+    tab: &mut Tab,
+    reference: &str,
+    defer_history: bool,
+) -> Result<(), String> {
     let repo = tab.open_repo().map_err(|error| error.detail())?;
     let previous = repo.operation();
     let result = repo.merge(reference);
-    reload_after_history_change(tab)?;
+    reconcile_after_history_write(tab, defer_history)?;
     match result {
         Ok(_) => Ok(()),
         Err(_) if entered_conflict(tab, previous, git::Operation::Merge) => Ok(()),
@@ -190,11 +135,15 @@ pub(crate) fn merge_reference(tab: &mut Tab, reference: &str) -> Result<(), Stri
 }
 
 /// 把当前分支变基到指定分支，并刷新 Git 实际留下的状态。
-pub(crate) fn rebase_reference(tab: &mut Tab, reference: &str) -> Result<bool, String> {
+pub(crate) fn rebase_reference(
+    tab: &mut Tab,
+    reference: &str,
+    defer_history: bool,
+) -> Result<bool, String> {
     let repo = tab.open_repo().map_err(|error| error.detail())?;
     let previous = repo.operation();
     let result = repo.rebase_onto(reference);
-    reload_after_history_change(tab)?;
+    reconcile_after_history_write(tab, defer_history)?;
     match result {
         Ok(_) => Ok(false),
         Err(_) if entered_conflict(tab, previous, git::Operation::Rebase) => Ok(true),
@@ -218,7 +167,19 @@ pub(crate) fn apply_stash_by_oid(tab: &mut Tab, oid: &str) -> Result<bool, Strin
     return Ok(true);
 }
 
-pub(crate) fn pop_stash_by_oid(tab: &mut Tab, oid: &str) -> Result<bool, String> {
+pub(crate) fn pop_stash_by_oid(
+    tab: &mut Tab,
+    oid: &str,
+    defer_history: bool,
+) -> Result<bool, String> {
+    let result = pop_stash_by_oid_inner(tab, oid)?;
+    if result && !defer_history {
+        crate::app::session::refresh_history_and_refs(tab)?;
+    }
+    Ok(result)
+}
+
+fn pop_stash_by_oid_inner(tab: &mut Tab, oid: &str) -> Result<bool, String> {
     let repo = tab.open_repo().map_err(|error| error.detail())?;
     if !repo
         .refs()
@@ -250,7 +211,11 @@ pub(crate) fn pop_stash_by_oid(tab: &mut Tab, oid: &str) -> Result<bool, String>
     return Ok(true);
 }
 
-pub(crate) fn drop_stash_by_oid(tab: &mut Tab, oid: &str) -> Result<bool, String> {
+pub(crate) fn drop_stash_by_oid(
+    tab: &mut Tab,
+    oid: &str,
+    defer_history: bool,
+) -> Result<bool, String> {
     let repo = tab.open_repo().map_err(|error| error.detail())?;
     let Some(reference) = repo
         .refs()
@@ -264,7 +229,12 @@ pub(crate) fn drop_stash_by_oid(tab: &mut Tab, oid: &str) -> Result<bool, String
     };
     repo.stash_drop(reference.as_str())
         .map_err(|error| error.detail())?;
-    refresh_refs(tab, &repo);
+    if defer_history {
+        refresh_refs(tab, &repo);
+        tab.history_dirty = true;
+    } else {
+        crate::app::session::refresh_history_and_refs(tab)?;
+    }
     tab.stash_diff = None;
     return Ok(true);
 }
@@ -441,22 +411,7 @@ pub(crate) fn pull_remote_branch(
         .pull_remote_branch(remote, branch)
         .map_err(|error| error.detail());
     refresh_changes(tab);
-    let filter = tab.filter.clone();
-    let refreshed = crate::app::session::load_tab_with_executable(
-        tab.path.as_str(),
-        &filter,
-        &tab.git_executable,
-    );
-    tab.branch = refreshed.branch;
-    tab.ahead = refreshed.ahead;
-    tab.behind = refreshed.behind;
-    tab.commits = refreshed.commits;
-    tab.refs = refreshed.refs;
-    tab.remote_urls = refreshed.remote_urls;
-    tab.status = refreshed.status;
-    tab.conflicts = refreshed.conflicts;
-    tab.operation = refreshed.operation;
-    tab.head = refreshed.head;
+    crate::app::session::refresh_repo_metadata(tab)?;
     tab.error = None;
     return result;
 }
@@ -629,7 +584,9 @@ mod tests {
         refresh_changes(&mut tab);
         assert!(tab.conflicts.is_empty());
 
-        assert!(pop_stash_by_oid(&mut tab, stash_oid.as_str()).expect("pop conflicting stash"));
+        assert!(
+            pop_stash_by_oid(&mut tab, stash_oid.as_str(), false).expect("pop conflicting stash")
+        );
         assert_eq!(tab.operation, git::Operation::None);
         assert_eq!(tab.conflicts, vec!["a.txt".to_string()]);
         assert_eq!(tab.refs.stashes.len(), 1, "冲突时 pop 不删除 stash");
@@ -663,14 +620,14 @@ mod tests {
         );
         std::fs::write(repo.path.join("a.txt"), "one\n").expect("restore base");
 
-        assert!(pop_stash_by_oid(&mut tab, first_oid.as_str()).expect("pop by oid"));
+        assert!(pop_stash_by_oid(&mut tab, first_oid.as_str(), false).expect("pop by oid"));
         assert_eq!(
             std::fs::read_to_string(repo.path.join("a.txt")).expect("read popped"),
             "first stash\n"
         );
         assert!(tab.refs.stashes.iter().any(|stash| stash.oid == second_oid));
         assert!(!tab.refs.stashes.iter().any(|stash| stash.oid == first_oid));
-        assert!(drop_stash_by_oid(&mut tab, second_oid.as_str()).expect("drop by oid"));
+        assert!(drop_stash_by_oid(&mut tab, second_oid.as_str(), false).expect("drop by oid"));
         assert!(tab.refs.stashes.is_empty());
     }
 
@@ -691,7 +648,10 @@ mod tests {
         let mut tab = load_tab(&path, &LogFilter::default());
         assert_eq!(tab.branch, "main");
 
-        checkout_branch(&mut tab, "feature");
+        let commits = tab.commits.clone();
+        checkout_branch_with(&mut tab, "feature", false).expect("checkout");
+        assert_eq!(tab.commits, commits);
+        assert_eq!(tab.head, git::HeadState::Branch("feature".to_string()));
         assert_eq!(tab.branch, "feature");
         assert!(tab.error.is_none());
         assert!(
@@ -700,6 +660,81 @@ mod tests {
                 .iter()
                 .any(|branch| branch.name == "feature" && branch.current)
         );
+    }
+
+    #[test]
+    fn checkout_to_another_existing_tip_preserves_history_and_selection() {
+        let fixture = TempRepo::new("history-checkout-tip");
+        let repo = Repo::open(fixture.path.to_str().expect("path")).expect("repo");
+        repo.create_branch("feature", None).expect("branch");
+        repo.commit_with(
+            "another tip",
+            "",
+            &git::CommitOptions {
+                allow_empty: true,
+                ..Default::default()
+            },
+        )
+        .expect("commit");
+        let mut tab = load_tab(fixture.path.to_str().expect("path"), &LogFilter::default());
+        let selected = tab.selected_commit().expect("selected commit").sha.clone();
+        let old_commits = tab.commits.clone();
+        let old_graph = tab.graph_commits.clone();
+
+        checkout_branch_with(&mut tab, "feature", false).expect("checkout");
+
+        assert_eq!(tab.branch, "feature");
+        assert_ne!(tab.head_oid.as_deref(), Some(selected.as_str()));
+        assert_eq!(
+            tab.selected_commit().map(|commit| &commit.sha),
+            Some(&selected)
+        );
+        assert_eq!(tab.commits, old_commits);
+        assert_eq!(tab.graph_commits, old_graph);
+    }
+
+    #[test]
+    fn failed_checkout_keeps_the_created_stash_and_its_history_row() {
+        let fixture = TempRepo::new("history-checkout-stash-failure");
+        let mut tab = load_tab(fixture.path.to_str().expect("path"), &LogFilter::default());
+        std::fs::write(
+            fixture.path.join("a.txt"),
+            "dirty
+",
+        )
+        .expect("write");
+
+        assert!(checkout_branch_with(&mut tab, "no-such-branch", true).is_err());
+
+        assert_eq!(tab.branch, "main");
+        assert_eq!(tab.refs.stashes.len(), 1);
+        let oid = &tab.refs.stashes[0].oid;
+        assert!(tab.commits.iter().any(|commit| &commit.sha == oid));
+        assert!(tab.graph_commits.iter().any(|commit| &commit.sha == oid));
+    }
+
+    #[test]
+    fn checkout_with_stash_conflict_keeps_the_stash_visible() {
+        let fixture = TempRepo::new("history-checkout-stash-conflict");
+        let path = fixture.path.to_str().expect("path");
+        let repo = Repo::open(path).expect("repo");
+        repo.checkout_new_branch("feature", "main").expect("branch");
+        std::fs::write(fixture.path.join("a.txt"), "feature version\n").expect("write target");
+        repo.stage_all().expect("stage");
+        repo.commit_with("feature file change", "", &git::CommitOptions::default())
+            .expect("commit");
+        repo.checkout_branch("main").expect("return to main");
+        let mut tab = load_tab(path, &LogFilter::default());
+        std::fs::write(fixture.path.join("a.txt"), "local version\n").expect("write local");
+
+        assert_eq!(checkout_branch_with(&mut tab, "feature", true), Ok(true));
+
+        assert_eq!(tab.branch, "feature");
+        assert_eq!(tab.conflicts, vec!["a.txt"]);
+        assert_eq!(tab.refs.stashes.len(), 1);
+        let oid = &tab.refs.stashes[0].oid;
+        assert!(tab.commits.iter().any(|commit| &commit.sha == oid));
+        assert!(tab.graph_commits.iter().any(|commit| &commit.sha == oid));
     }
 
     #[test]
@@ -727,17 +762,35 @@ mod tests {
         };
         run(&["branch", branch]);
         let filter = LogFilter::default();
-        let mut tab = load_tab(root.path.display().to_string().as_str(), &filter);
+        let path = root.path.to_str().expect("path");
+        let git = Repo::open(path).expect("repo");
+        std::fs::write(
+            root.path.join("a.txt"),
+            "older stash
+",
+        )
+        .expect("write");
+        git.stash_push_with("existing", true)
+            .expect("existing stash");
+        let mut tab = load_tab(path, &filter);
+        let original_stashes = tab.refs.stashes.clone();
+        let original_commits = tab.commits.clone();
+        let original_graph = tab.graph_commits.clone();
         assert!(!is_dirty(&tab), "干净仓库不应被判为脏");
-        // 制造一个未暂存改动。
-        std::fs::write(root.path.join("a.txt"), "two\n").expect("write");
-        let tab_dirty = load_tab(root.path.display().to_string().as_str(), &filter);
-        assert!(is_dirty(&tab_dirty));
-        // 先贮藏、切换，再把这次改动恢复到目标分支。
+        std::fs::write(
+            root.path.join("a.txt"),
+            "two
+",
+        )
+        .expect("write");
+
         checkout_branch_with(&mut tab, branch, true).expect("stash, switch, and restore");
+
         assert_eq!(tab.branch, branch);
         assert!(is_dirty(&tab), "恢复后改动应在目标分支工作区");
-        assert!(tab.refs.stashes.is_empty(), "恢复成功后应删除 stash 条目");
+        assert_eq!(tab.refs.stashes, original_stashes);
+        assert_eq!(tab.commits, original_commits);
+        assert_eq!(tab.graph_commits, original_graph);
         assert_eq!(
             std::fs::read_to_string(root.path.join("a.txt")).expect("read"),
             "two\n",

@@ -458,7 +458,8 @@ mod tests {
                 &mut tab,
                 Sync::Pull,
                 result,
-                Some(previous)
+                Some(previous),
+                false,
             ));
             assert_eq!(tab.operation, expected);
             assert_eq!(tab.conflicts, ["a.txt"]);
@@ -1096,13 +1097,18 @@ impl SyncCommands {
                             let mut pull_conflict = false;
                             let outcome = if let Some(target) = target {
                                 if cancelled {
-                                    ops::finish_sync_cancelled(target, cancelled_text.clone());
+                                    ops::finish_sync_cancelled(
+                                        target,
+                                        cancelled_text.clone(),
+                                        true,
+                                    );
                                 } else if let Some(result) = result {
                                     pull_conflict = ops::finish_sync_result(
                                         target,
                                         kind,
                                         result,
                                         previous_operation,
+                                        true,
                                     );
                                 }
                                 if !pull_conflict && let Some(message) = localized_failure.as_ref()
@@ -1166,6 +1172,9 @@ impl SyncCommands {
                                 && !pull_conflict
                                 && outcome.is_ok();
                             tabs.set(tabs_now);
+                            commands
+                                .session
+                                .refresh_after_repo_write(target_tab_id, false);
 
                             if let Some(mut task) = task_signal.get_untracked() {
                                 if task.target_tab_id == target_tab_id && task.path == path {

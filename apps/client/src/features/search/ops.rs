@@ -32,19 +32,7 @@ pub(crate) fn create_branch(
     record_history_ref(tab, &repo, format!("refs/heads/{name}"));
     refresh_refs(tab, &repo);
     if checkout {
-        let filter = tab.filter.clone();
-        let refreshed = crate::app::session::load_tab_with_executable(
-            tab.path.as_str(),
-            &filter,
-            &tab.git_executable,
-        );
-        tab.branch = refreshed.branch;
-        tab.ahead = refreshed.ahead;
-        tab.behind = refreshed.behind;
-        tab.status = refreshed.status;
-        tab.changes = refreshed.changes;
-        tab.conflicts = refreshed.conflicts;
-        tab.operation = refreshed.operation;
+        crate::app::session::refresh_repo_metadata(tab)?;
     }
     return Ok(());
 }
@@ -58,24 +46,8 @@ pub(crate) fn checkout_tracking_branch(
     let repo = tab.open_repo().map_err(|error| error.detail())?;
     repo.checkout_tracking_branch(name, remote_branch)
         .map_err(|error| error.detail())?;
-    let filter = tab.filter.clone();
-    let refreshed = crate::app::session::load_tab_with_executable(
-        tab.path.as_str(),
-        &filter,
-        &tab.git_executable,
-    );
-    tab.branch = refreshed.branch;
-    tab.ahead = refreshed.ahead;
-    tab.behind = refreshed.behind;
-    tab.commits = refreshed.commits;
-    tab.refs = refreshed.refs;
-    tab.remote_urls = refreshed.remote_urls;
-    tab.status = refreshed.status;
-    tab.changes = refreshed.changes;
-    tab.conflicts = refreshed.conflicts;
-    tab.operation = refreshed.operation;
-    tab.head = refreshed.head;
-    tab.error = None;
+    record_history_ref(tab, &repo, format!("refs/heads/{name}"));
+    crate::app::session::refresh_repo_metadata(tab)?;
     return Ok(());
 }
 
@@ -102,6 +74,11 @@ pub(crate) fn create_tag(
 
 fn record_history_ref(tab: &mut Tab, repo: &git::Repo, reference: String) {
     if let Ok(sha) = repo.resolve_commit(&reference) {
+        if !tab.graph_commits.iter().any(|commit| commit.sha == sha)
+            || tab.filter != git::LogFilter::default()
+        {
+            tab.history_dirty = true;
+        }
         if let Ok(mut refs) = repo.ref_oid_snapshot()
             && let Some(oid) = refs.remove(&reference)
         {
@@ -166,8 +143,10 @@ pub(crate) fn rename_branch(tab: &mut Tab, old: &str, new: &str) -> Result<(), S
     let repo = tab.open_repo().map_err(|error| error.detail())?;
     repo.rename_branch(old, new)
         .map_err(|error| error.detail())?;
-    tab.refs = repo.refs().unwrap_or_default();
-    tab.branch = repo.abbrev_branch().unwrap_or_default();
+    tab.new_history_refs.remove(&format!("refs/heads/{old}"));
+    record_history_ref(tab, &repo, format!("refs/heads/{new}"));
+    tab.ref_oids.remove(&format!("refs/heads/{old}"));
+    crate::app::session::refresh_repo_metadata(tab)?;
     return Ok(());
 }
 
@@ -235,7 +214,7 @@ mod tests {
         assert_eq!(tab.refs.stashes.len(), 1);
 
         let oid = tab.refs.stashes[0].oid.clone();
-        assert!(drop_stash_by_oid(&mut tab, oid.as_str()).expect("drop"));
+        assert!(drop_stash_by_oid(&mut tab, oid.as_str(), false).expect("drop"));
         assert!(tab.refs.stashes.is_empty());
     }
 

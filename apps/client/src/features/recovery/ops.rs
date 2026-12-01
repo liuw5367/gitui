@@ -1,26 +1,38 @@
 //! 恢复的操作：检出提交、拣选、回滚、重置与按 reflog 撤销。
 
-use crate::app::session::{Tab, entered_conflict, reload_after_history_change};
+use crate::app::session::{Tab, entered_conflict, reconcile_after_history_write};
 use crate::features::changes::ops::refresh_changes;
 
 /// 把某个引用合并进当前分支。
 /// 切到某个提交（detached HEAD）。调用方先确认，因为离开当前分支容易误提交。
-pub(crate) fn checkout_commit(tab: &mut Tab, sha: &str) -> Result<String, String> {
+pub(crate) fn checkout_commit(
+    tab: &mut Tab,
+    sha: &str,
+    defer_history: bool,
+) -> Result<String, String> {
     let repo = tab.open_repo().map_err(|error| error.detail())?;
     repo.checkout_branch(sha).map_err(|error| error.detail())?;
-    return reload_after_history_change(tab);
+    return reconcile_after_history_write(tab, defer_history);
 }
 
 /// 拣选一个提交到当前分支；冲突时进入冲突态，由冲突界面接手。
-pub(crate) fn cherry_pick(tab: &mut Tab, sha: &str) -> Result<Option<String>, String> {
-    return cherry_pick_many(tab, &[sha]);
+pub(crate) fn cherry_pick(
+    tab: &mut Tab,
+    sha: &str,
+    defer_history: bool,
+) -> Result<Option<String>, String> {
+    return cherry_pick_many(tab, &[sha], defer_history);
 }
 
-pub(crate) fn cherry_pick_many(tab: &mut Tab, shas: &[&str]) -> Result<Option<String>, String> {
+pub(crate) fn cherry_pick_many(
+    tab: &mut Tab,
+    shas: &[&str],
+    defer_history: bool,
+) -> Result<Option<String>, String> {
     let repo = tab.open_repo().map_err(|error| error.detail())?;
     let previous = repo.operation();
     let outcome = repo.cherry_pick_many(shas);
-    let summary = reload_after_history_change(tab)?;
+    let summary = reconcile_after_history_write(tab, defer_history)?;
     match outcome {
         Ok(()) => return Ok(Some(summary)),
         Err(_) if entered_conflict(tab, previous, git::Operation::CherryPick) => return Ok(None),
@@ -29,11 +41,15 @@ pub(crate) fn cherry_pick_many(tab: &mut Tab, shas: &[&str]) -> Result<Option<St
 }
 
 /// 反向提交一个提交；冲突处理同上。
-pub(crate) fn revert_commit(tab: &mut Tab, sha: &str) -> Result<Option<String>, String> {
+pub(crate) fn revert_commit(
+    tab: &mut Tab,
+    sha: &str,
+    defer_history: bool,
+) -> Result<Option<String>, String> {
     let repo = tab.open_repo().map_err(|error| error.detail())?;
     let previous = repo.operation();
     let outcome = repo.revert(sha);
-    let summary = reload_after_history_change(tab)?;
+    let summary = reconcile_after_history_write(tab, defer_history)?;
     match outcome {
         Ok(()) => return Ok(Some(summary)),
         Err(_) if entered_conflict(tab, previous, git::Operation::Revert) => return Ok(None),
@@ -42,23 +58,15 @@ pub(crate) fn revert_commit(tab: &mut Tab, sha: &str) -> Result<Option<String>, 
 }
 
 /// 把当前分支重置到某个提交。
-pub(crate) fn reset_to(tab: &mut Tab, sha: &str, mode: git::ResetMode) -> Result<(), String> {
+pub(crate) fn reset_to(
+    tab: &mut Tab,
+    sha: &str,
+    mode: git::ResetMode,
+    defer_history: bool,
+) -> Result<(), String> {
     let repo = tab.open_repo().map_err(|error| error.detail())?;
     repo.reset_to(sha, mode).map_err(|error| error.detail())?;
-    refresh_changes(tab);
-    let filter = tab.filter.clone();
-    let refreshed = crate::app::session::load_tab_with_executable(
-        tab.path.as_str(),
-        &filter,
-        &tab.git_executable,
-    );
-    tab.commits = refreshed.commits;
-    tab.refs = refreshed.refs;
-    tab.branch = refreshed.branch;
-    tab.head = refreshed.head;
-    tab.head_oid = refreshed.head_oid;
-    tab.ahead = refreshed.ahead;
-    tab.behind = refreshed.behind;
+    reconcile_after_history_write(tab, defer_history)?;
     return Ok(());
 }
 
@@ -131,7 +139,10 @@ mod tests {
         run(&["commit", "-qam", "conflicting change"]);
 
         let mut tab = load_tab(path, &LogFilter::default());
-        assert_eq!(cherry_pick_many(&mut tab, &[&first, &second]), Ok(None));
+        assert_eq!(
+            cherry_pick_many(&mut tab, &[&first, &second], false),
+            Ok(None)
+        );
         assert_eq!(tab.operation, git::Operation::CherryPick);
         assert_eq!(tab.conflicts, ["a.txt"]);
         assert!(!fixture.path.join("b.txt").exists());
@@ -193,10 +204,12 @@ mod tests {
             let mut tab = load_tab(path, &LogFilter::default());
 
             match operation {
-                Operation::CherryPick => assert_eq!(cherry_pick(&mut tab, &topic), Ok(None)),
-                Operation::Revert => assert_eq!(revert_commit(&mut tab, &topic), Ok(None)),
-                Operation::Merge => merge_reference(&mut tab, "topic").unwrap(),
-                Operation::Rebase => assert_eq!(rebase_reference(&mut tab, "topic"), Ok(true)),
+                Operation::CherryPick => assert_eq!(cherry_pick(&mut tab, &topic, false), Ok(None)),
+                Operation::Revert => assert_eq!(revert_commit(&mut tab, &topic, false), Ok(None)),
+                Operation::Merge => merge_reference(&mut tab, "topic", false).unwrap(),
+                Operation::Rebase => {
+                    assert_eq!(rebase_reference(&mut tab, "topic", false), Ok(true))
+                }
                 Operation::None => unreachable!(),
             }
             assert_eq!(tab.operation, operation);
@@ -223,15 +236,15 @@ mod tests {
 
         // 回到初始提交，再拣选回来。
         let base = tab.commits[1].sha.clone();
-        reset_to(&mut tab, base.as_str(), git::ResetMode::Hard).expect("reset");
+        reset_to(&mut tab, base.as_str(), git::ResetMode::Hard, false).expect("reset");
         assert!(!repo.path.join("b.txt").exists());
 
-        cherry_pick(&mut tab, picked.as_str()).expect("cherry-pick");
+        cherry_pick(&mut tab, picked.as_str(), false).expect("cherry-pick");
         assert!(repo.path.join("b.txt").exists(), "拣选应带过来文件");
         assert_eq!(tab.commits[0].summary, "add b");
 
         let picked = tab.commits[0].sha.clone();
-        revert_commit(&mut tab, picked.as_str()).expect("revert");
+        revert_commit(&mut tab, picked.as_str(), false).expect("revert");
         assert!(!repo.path.join("b.txt").exists(), "回滚应删掉文件");
         assert!(tab.commits[0].summary.contains("Revert"));
     }

@@ -142,6 +142,7 @@ impl AppHandles {
             table_ref: component_ref(),
             diff_history_anchor: signal(Default::default()),
             scroll_request: signal(None),
+            visible_anchors: signal(Default::default()),
             filter: filter.clone(),
             author_column_width: signal(handles.history.state.author_column_width.get_untracked()),
             date_column_width: signal(handles.history.state.date_column_width.get_untracked()),

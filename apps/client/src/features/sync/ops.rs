@@ -38,7 +38,7 @@ pub(crate) fn sync_with_remote(
         Sync::Pull => repo.pull_with(&options.pull),
         Sync::Push => repo.push_with(Some(remote.as_str()), &options.push),
     };
-    finish_sync_result(tab, kind, result, previous);
+    finish_sync_result(tab, kind, result, previous, false);
 }
 
 pub(crate) fn finish_sync_result(
@@ -46,6 +46,7 @@ pub(crate) fn finish_sync_result(
     kind: Sync,
     result: Result<String, GitError>,
     previous: Option<git::Operation>,
+    defer_history: bool,
 ) -> bool {
     match result {
         Ok(message) => {
@@ -56,13 +57,13 @@ pub(crate) fn finish_sync_result(
             } else {
                 message
             });
-            refresh_synced_tab(tab);
+            refresh_synced_tab(tab, defer_history);
         }
         Err(error) => {
             tab.sync_failed = true;
             tab.sync_fault = git::classify_network_error(error.detail().as_str());
             tab.sync_message = Some(error.detail());
-            refresh_synced_tab(tab);
+            refresh_synced_tab(tab, defer_history);
             if kind == Sync::Pull
                 && matches!(
                     tab.operation,
@@ -83,31 +84,23 @@ pub(crate) fn finish_sync_result(
     return false;
 }
 
-pub(crate) fn finish_sync_cancelled(tab: &mut Tab, message: String) {
+pub(crate) fn finish_sync_cancelled(tab: &mut Tab, message: String, defer_history: bool) {
     tab.sync_failed = false;
     tab.sync_fault = None;
     tab.sync_message = Some(message);
-    refresh_synced_tab(tab);
+    refresh_synced_tab(tab, defer_history);
 }
 
-fn refresh_synced_tab(tab: &mut Tab) {
+fn refresh_synced_tab(tab: &mut Tab, defer_history: bool) {
     refresh_changes(tab);
-    let filter = tab.filter.clone();
-    let refreshed = crate::app::session::load_tab_with_executable(
-        tab.path.as_str(),
-        &filter,
-        &tab.git_executable,
-    );
-    tab.branch = refreshed.branch;
-    tab.ahead = refreshed.ahead;
-    tab.behind = refreshed.behind;
-    tab.commits = refreshed.commits;
-    tab.refs = refreshed.refs;
-    tab.remote_urls = refreshed.remote_urls;
-    tab.changelists = refreshed.changelists;
-    tab.head = refreshed.head;
-    tab.operation = refreshed.operation;
-    tab.conflicts = refreshed.conflicts;
+    let refresh = if defer_history {
+        crate::app::session::refresh_repo_metadata(tab)
+    } else {
+        crate::app::session::refresh_history_and_refs(tab)
+    };
+    if let Err(detail) = refresh {
+        log::warn!("Cannot refresh repository after sync: {detail}");
+    }
 }
 
 #[cfg(test)]

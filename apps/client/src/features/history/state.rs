@@ -89,6 +89,32 @@ impl CommitLoadQueue {
     }
 }
 
+#[derive(Clone, PartialEq, Eq)]
+pub(crate) struct VisibleHistoryAnchor {
+    pub(crate) filter: LogFilter,
+    pub(crate) query: String,
+    /// First visible commit followed by neighboring commits in fallback order.
+    pub(crate) candidates: Vec<String>,
+    pub(crate) row: usize,
+}
+
+impl VisibleHistoryAnchor {
+    pub(crate) fn restore_row(
+        &self,
+        filter: &LogFilter,
+        query: &str,
+        rows: &[String],
+    ) -> Option<usize> {
+        if &self.filter != filter || self.query != query || rows.is_empty() {
+            return None;
+        }
+        self.candidates
+            .iter()
+            .find_map(|sha| rows.iter().position(|row| row == sha))
+            .or_else(|| Some(self.row.min(rows.len() - 1)))
+    }
+}
+
 #[derive(Clone)]
 pub(crate) struct HistoryState {
     /// 工具栏搜索框里的关键字。
@@ -137,6 +163,7 @@ pub(crate) struct HistoryState {
     /// 下次历史表布局完成后要滚动到的可见行。
     pub(crate) diff_history_anchor: Signal<std::collections::HashMap<u64, String>>,
     pub(crate) scroll_request: Signal<Option<usize>>,
+    pub(crate) visible_anchors: Signal<std::collections::HashMap<u64, VisibleHistoryAnchor>>,
     /// 当前活动标签页已应用的条件；`open_path` 也通过它初始化新标签页。
     pub(crate) filter: Arc<dyn Fn() -> LogFilter>,
     /// History 提交表格中作者列与日期列的可拖拽宽度。
@@ -147,6 +174,27 @@ pub(crate) struct HistoryState {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn history_anchor_tracks_the_same_commit_after_reorder_and_uses_a_neighbor_after_removal() {
+        let filter = LogFilter::default();
+        let anchor = VisibleHistoryAnchor {
+            filter: filter.clone(),
+            query: String::new(),
+            candidates: vec!["visible".into(), "neighbor".into()],
+            row: 4,
+        };
+        let rows = vec![
+            "new".into(),
+            "other".into(),
+            "visible".into(),
+            "neighbor".into(),
+        ];
+        assert_eq!(anchor.restore_row(&filter, "", &rows), Some(2));
+        let rows = vec!["new".into(), "neighbor".into(), "old".into()];
+        assert_eq!(anchor.restore_row(&filter, "", &rows), Some(1));
+        assert_eq!(anchor.restore_row(&filter, "different search", &rows), None);
+    }
 
     fn request(tab_id: u64, sha: &str) -> CommitLoadRequest {
         CommitLoadRequest {

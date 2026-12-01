@@ -43,6 +43,76 @@ pub(crate) fn workspace(handles: &AppHandles) -> impl IntoElement + use<> {
     // 主区模式由搜索功能持有（工具栏分段与命令面板的命令都改它）。
     let mode = search.state.mode;
     let current = computed(move || tabs.with(|list| list.get(active.get()).cloned()));
+    let active_id = computed(move || tabs.with(|list| list.get(active.get()).map(|tab| tab.id)));
+    let open_tab_ids =
+        computed(move || tabs.with(|list| list.iter().map(|tab| tab.id).collect::<Vec<_>>()));
+    let pane_states = std::cell::RefCell::new(std::collections::HashMap::new());
+    let previous_tab = std::cell::Cell::new(active_id.get_untracked());
+    let view_state = history.state.clone();
+    let refs_view = refs.state.clone();
+    let commit_view = commit.state.clone();
+    let search_view = search.state.clone();
+    let defaults = (
+        mode.get_untracked(),
+        sidebar_open.get_untracked(),
+        right_panel_open.get_untracked(),
+        String::new(),
+        refs::state::RefsTab::Refs,
+        false,
+    );
+    effect(move || {
+        let id = active_id.get();
+        let open_ids = open_tab_ids.get();
+        let previous = previous_tab.replace(id);
+        let mut states = pane_states.borrow_mut();
+        if previous != id
+            && let Some(previous) = previous
+        {
+            states.insert(
+                previous,
+                (
+                    mode.get_untracked(),
+                    sidebar_open.get_untracked(),
+                    right_panel_open.get_untracked(),
+                    view_state.query.get_untracked(),
+                    refs_view.selected_tab.get_untracked(),
+                    view_state.compare_mode.get_untracked(),
+                ),
+            );
+        }
+        states.retain(|id, _| open_ids.contains(id));
+        view_state
+            .visible_anchors
+            .update(|anchors| anchors.retain(|id, _| open_ids.contains(id)));
+        if previous == id {
+            return;
+        }
+        let (next_mode, left, right, query, refs_tab, compare) = id
+            .and_then(|id| states.get(&id).cloned())
+            .unwrap_or_else(|| defaults.clone());
+        batch(|| {
+            mode.set(next_mode);
+            sidebar_open.set(left);
+            right_panel_open.set(right);
+            view_state.query.set(query);
+            refs_view.selected_tab.set(refs_tab);
+            view_state.compare_mode.set(compare);
+            view_state.filter_open.set(false);
+            view_state.filter_menu.set(None);
+            view_state.filter_position.set(None);
+            view_state.filter_tab_id.set(None);
+            view_state.quick_filter_baseline.set(None);
+            view_state.compare_refs_open.set(false);
+            view_state.scroll_request.set(None);
+            refs_view.push_tag.set(None);
+            refs_view.delete_branch.set(None);
+            refs_view.delete_tag.set(None);
+            commit_view.rewrite.set(None);
+            commit_view.rebase_todo.set(None);
+            search_view.form.set(None);
+            search_view.palette_open.set(false);
+        });
+    });
     let change_count = move || {
         return current
             .get()
@@ -731,13 +801,31 @@ fn history_list_snapshot(tab: &Tab) -> Tab {
         } else {
             String::new()
         },
-        commits: tab.commits.clone(),
-        graph_commits: tab.graph_commits.clone(),
+        commits: tab
+            .commits
+            .iter()
+            .cloned()
+            .map(|mut commit| {
+                commit.refs.clear();
+                commit.branches.clear();
+                commit
+            })
+            .collect(),
+        graph_commits: tab
+            .graph_commits
+            .iter()
+            .cloned()
+            .map(|mut commit| {
+                commit.refs.clear();
+                commit.branches.clear();
+                commit
+            })
+            .collect(),
         refs: git::Refs {
-            // 本地分支与标签由行徽标和筛选器直接订阅，避免重建表格。
-            branches: Vec::new(),
-            tags: Vec::new(),
-            ..tab.refs.clone()
+            remote_branches: tab.refs.remote_branches.clone(),
+            remotes: tab.refs.remotes.clone(),
+            remote_info: tab.refs.remote_info.clone(),
+            ..git::Refs::default()
         },
         authors: tab.authors.clone(),
         filter: tab.filter.clone(),
@@ -746,7 +834,11 @@ fn history_list_snapshot(tab: &Tab) -> Tab {
         compare_target: tab.compare_target.clone(),
         compare_three_dot: tab.compare_three_dot,
         compare_worktree: tab.compare_worktree,
-        head: tab.head.clone(),
+        head: if matches!(tab.head, git::HeadState::Unborn { .. }) {
+            tab.head.clone()
+        } else {
+            git::HeadState::Detached { sha: String::new() }
+        },
         loading: tab.loading,
         ..Tab::default()
     };
@@ -1258,4 +1350,25 @@ fn error_panel(
                     },
                 )),
         );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn head_and_ref_metadata_do_not_replace_the_history_list_snapshot() {
+        let fixture = crate::test_support::TempRepo::new("history-list-identity");
+        let path = fixture.path.to_str().expect("repo path");
+        let repo = git::Repo::open(path).expect("repo");
+        repo.create_branch("other", None).expect("branch");
+        let old = crate::app::session::load_tab(path, &git::LogFilter::default());
+        repo.checkout_branch("other").expect("checkout");
+        let mut new = crate::app::session::load_tab(path, &git::LogFilter::default());
+        new.id = old.id;
+
+        assert_ne!(old.head, new.head);
+        assert_ne!(old.refs, new.refs);
+        assert_eq!(history_list_snapshot(&old), history_list_snapshot(&new));
+    }
 }
