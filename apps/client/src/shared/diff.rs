@@ -348,12 +348,19 @@ pub(crate) fn diff_panel(
         let cmd = cmd.clone();
         std::sync::Arc::new(move |value| cmd.set_diff_split(value))
     };
+    let navigate = staging
+        .as_ref()
+        .and_then(|actions| actions.on_navigate.clone());
     let previous = {
+        let navigate = navigate.clone();
         let handle = handle.clone();
         let position = hunk_position;
         move || {
             if let Some(index) = handle.previous_hunk() {
                 position.set(Some(index + 1));
+                if let Some(navigate) = &navigate {
+                    navigate(index as usize);
+                }
             }
         }
     };
@@ -363,9 +370,21 @@ pub(crate) fn diff_panel(
         move || {
             if let Some(index) = handle.next_hunk() {
                 position.set(Some(index + 1));
+                if let Some(navigate) = &navigate {
+                    navigate(index as usize);
+                }
             }
         }
     };
+    if staging
+        .as_ref()
+        .is_some_and(|actions| actions.on_navigate.is_some())
+    {
+        let previous = previous.clone();
+        let next = next.clone();
+        on_key("shift+f7", move |_| previous());
+        on_key("f7", move |_| next());
+    }
     let copy_patch_disabled = original.trim().is_empty()
         || staging
             .as_ref()

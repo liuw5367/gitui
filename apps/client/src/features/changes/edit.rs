@@ -261,8 +261,43 @@ pub(crate) fn before_closing(
 }
 
 pub(super) type DraftHunkAction = Arc<dyn Fn(usize, HunkAction)>;
-pub(super) type RenderDiff =
-    std::rc::Rc<dyn Fn(Option<&domain::diff::Patch>, bool, Option<DraftHunkAction>) -> AnyElement>;
+pub(super) type NavigateHunk = Arc<dyn Fn(usize)>;
+pub(super) type RenderDiff = std::rc::Rc<
+    dyn Fn(
+        Option<&domain::diff::Patch>,
+        bool,
+        Option<DraftHunkAction>,
+        Option<NavigateHunk>,
+    ) -> AnyElement,
+>;
+
+/// 第一个变更行在两个缓冲区中的零起始位置。纯插入或删除使用另一侧的边界。
+pub(super) fn hunk_editor_lines(hunk: &domain::stage::Hunk) -> (u32, u32) {
+    let context = hunk
+        .lines
+        .iter()
+        .take_while(|line| domain::stage::classify(line) == Some(domain::stage::LineKind::Context))
+        .count() as u32;
+    let (old, new) = (
+        hunk.old_start.saturating_sub(1),
+        hunk.new_start.saturating_sub(1),
+    );
+    let empty_side = |prefix| {
+        hunk.header
+            .split_whitespace()
+            .find_map(|range| {
+                range
+                    .strip_prefix(prefix)?
+                    .split_once(',')
+                    .map(|(_, count)| count == "0")
+            })
+            .unwrap_or(false)
+    };
+    (
+        old + context + u32::from(hunk.old_start != 0 && empty_side('-')),
+        new + context + u32::from(hunk.new_start != 0 && empty_side('+')),
+    )
+}
 
 fn draft_patch(header: &str, before: &str, after: &str) -> domain::diff::Patch {
     use imara_diff::{
@@ -570,16 +605,44 @@ pub(super) fn file_editor(
         let preview_key = key.clone();
         let draft_commands = draft_commands.clone();
         let preview_text = get_text.clone();
+        let head_editor = component_ref::<nsh_base::Editor>();
+        let worktree_editor = component_ref::<nsh_base::Editor>();
+        let locate = {
+            let head = head_editor.clone();
+            let worktree = worktree_editor.clone();
+            move |patch: &domain::diff::Patch| -> NavigateHunk {
+                let sections = domain::stage::Sections::parse(&patch.raw);
+                let head = head.clone();
+                let worktree = worktree.clone();
+                Arc::new(move |index| {
+                    let Some(hunk) = sections
+                        .files
+                        .first()
+                        .and_then(|file| file.hunks.get(index))
+                    else {
+                        return;
+                    };
+                    let (old, new) = hunk_editor_lines(hunk);
+                    for (editor, line) in [(&head, old), (&worktree, new)] {
+                        if let Some(api) = editor.api::<nsh_base::EditorApi>() {
+                            let last = api.value().split('\n').count().saturating_sub(1) as u32;
+                            api.scroll_to_line(line.min(last));
+                        }
+                    }
+                })
+            }
+        };
+        let saved_patch = patch.clone();
         let preview = dynamic(move || {
             if !has_draft.get() {
-                return render_diff(None, false, None);
+                return render_diff(None, false, None, Some(locate(&saved_patch)));
             }
             live.with(|result| {
                 let Some((revision, patch)) = result else {
-                    return render_diff(None, true, None);
+                    return render_diff(None, true, None, Some(locate(&saved_patch)));
                 };
                 if busy.get() || *revision != preview_text() {
-                    return render_diff(Some(patch), true, None);
+                    return render_diff(Some(patch), true, None, Some(locate(patch)));
                 }
                 let key = preview_key.clone();
                 let cmd = draft_commands.clone();
@@ -596,7 +659,7 @@ pub(super) fn file_editor(
                     };
                     confirm_draft_hunk(&cmd, loaded, key.clone(), revision.clone(), target, action);
                 });
-                render_diff(Some(patch), false, Some(action))
+                render_diff(Some(patch), false, Some(action), Some(locate(patch)))
             })
         });
         let left = {
@@ -608,6 +671,7 @@ pub(super) fn file_editor(
                     "diff.headVersion",
                     crate::ui::text_input::code_view(path.clone(), base.clone(), "")
                         .decorations(move || align.with(|panes| decorate(&panes[0], false)))
+                        .component_ref(&head_editor)
                         .into_element(),
                 )
                 .border_r_1()
@@ -636,7 +700,8 @@ pub(super) fn file_editor(
                 })
             },
         )
-        .decorations(move || align.with(|panes| decorate(&panes[1], true)));
+        .decorations(move || align.with(|panes| decorate(&panes[1], true)))
+        .component_ref(&worktree_editor);
         view()
             .flex_col()
             .flex_1()
@@ -829,6 +894,32 @@ fn confirm_draft_hunk(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn hunk_navigation_skips_context_and_anchors_empty_sides() {
+        use domain::stage::Hunk;
+        let ranged = Hunk {
+            header: "@@ -10,2 +14,2 @@".into(),
+            old_start: 10,
+            new_start: 14,
+            lines: vec![" context".into(), "-old".into(), "+new".into()],
+        };
+        assert_eq!(hunk_editor_lines(&ranged), (10, 14));
+        let deletion = Hunk {
+            header: "@@ -10,2 +13,0 @@".into(),
+            old_start: 10,
+            new_start: 13,
+            lines: vec!["-old".into(), "-older".into()],
+        };
+        assert_eq!(hunk_editor_lines(&deletion), (9, 13));
+        let first_insertion = Hunk {
+            header: "@@ -0,0 +1,1 @@".into(),
+            old_start: 0,
+            new_start: 1,
+            lines: vec!["+first".into()],
+        };
+        assert_eq!(hunk_editor_lines(&first_insertion), (0, 0));
+    }
 
     #[test]
     fn saving_on_close_stops_at_failed_file_and_keeps_later_files_unchanged() {

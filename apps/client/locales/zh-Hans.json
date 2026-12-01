@@ -1358,6 +1358,7 @@
     "editWorkingFile": "编辑右侧",
     "headVersion": "HEAD",
     "workingVersion": "工作区",
+    "goToHunk": "定位改动",
     "reviewWorkingFile": "查看差异",
     "saveAndStage": "保存并暂存此段",
     "saveAndUnstage": "保存并取消暂存此段",

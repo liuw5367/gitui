@@ -101,7 +101,7 @@ pub(crate) fn change_diff(
         let state = diff_state.clone();
         let commands = diff_cmd.clone();
         let saved = patch.clone();
-        std::rc::Rc::new(move |draft, locked, action| {
+        std::rc::Rc::new(move |draft, locked, action, on_navigate| {
             let displayed = draft.unwrap_or(&saved);
             let location_patch =
                 SharedString::from(std::sync::Arc::<str>::from(displayed.raw.as_str()));
@@ -160,6 +160,7 @@ pub(crate) fn change_diff(
                     copy_disabled: draft.is_some(),
                     on_piece,
                     on_discard,
+                    on_navigate,
                 }),
             )
         })
@@ -237,7 +238,7 @@ pub(crate) fn change_diff(
         .child(header)
         .child(
             when(move || editing.get(), move || edit_panel())
-                .otherwise(move || render_diff(None, pending_draft.get(), None)),
+                .otherwise(move || render_diff(None, pending_draft.get(), None, None)),
         )
         .into_element();
 }

@@ -1358,6 +1358,7 @@
     "editWorkingFile": "Edit right side",
     "headVersion": "HEAD",
     "workingVersion": "Working tree",
+    "goToHunk": "Go to change",
     "reviewWorkingFile": "Review diff",
     "saveAndStage": "Save and stage this hunk",
     "saveAndUnstage": "Save and unstage this hunk",
