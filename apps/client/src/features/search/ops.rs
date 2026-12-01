@@ -74,7 +74,7 @@ pub(crate) fn create_tag(
 
 fn record_history_ref(tab: &mut Tab, repo: &git::Repo, reference: String) {
     if let Ok(sha) = repo.resolve_commit(&reference) {
-        if !tab.graph_commits.iter().any(|commit| commit.sha == sha)
+        if !tab.graph_source().iter().any(|commit| commit.sha == sha)
             || tab.filter != git::LogFilter::default()
         {
             tab.history_dirty = true;

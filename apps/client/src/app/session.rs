@@ -574,6 +574,15 @@ impl Tab {
         }
     }
 
+    /// 默认历史直接用可见提交作图。只有过滤隐藏祖先时才另存图节点。
+    pub(crate) fn graph_source(&self) -> &[Commit] {
+        if self.graph_commits.is_empty() {
+            &self.commits
+        } else {
+            &self.graph_commits
+        }
+    }
+
     /// 当前选中的提交。
     pub(crate) fn selected_commit(&self) -> Option<&Commit> {
         return self.selected.and_then(|index| self.commits.get(index));
@@ -597,6 +606,25 @@ impl Tab {
         indices.sort_unstable();
         return Some((indices[0], indices[indices.len() - 1]));
     }
+}
+
+pub(crate) fn compact_graph(mut ancestors: Vec<Commit>, visible: &[Commit]) -> Vec<Commit> {
+    if ancestors.len() == visible.len()
+        && ancestors
+            .iter()
+            .zip(visible)
+            .all(|(left, right)| left.sha == right.sha && left.parents == right.parents)
+    {
+        return Vec::new();
+    }
+    for commit in &mut ancestors {
+        *commit = Commit {
+            sha: std::mem::take(&mut commit.sha),
+            parents: std::mem::take(&mut commit.parents),
+            ..Commit::default()
+        };
+    }
+    ancestors
 }
 
 /// 打开 `path` 并按 `filter` 装载数据；失败时返回带 `error` 的空标签页。
@@ -679,7 +707,15 @@ pub(crate) fn load_tab_with_executable(
         && filter.path.is_none()
         && filter.message.is_empty()
     {
-        commits.clone()
+        commits
+            .iter()
+            .map(|commit| Commit {
+                sha: commit.sha.clone(),
+                parents: commit.parents.clone(),
+                refs: commit.refs.clone(),
+                ..Commit::default()
+            })
+            .collect()
     } else {
         let graph_started = std::time::Instant::now();
         repo.log_history_graph(filter)
@@ -706,9 +742,15 @@ pub(crate) fn load_tab_with_executable(
     let branch_graph_commits = if filter.reference.is_some() || !filter.references.is_empty() {
         repo.log_all().unwrap_or_else(|_| graph_commits.clone())
     } else {
-        graph_commits.clone()
+        Vec::new()
     };
-    git::decorate_commit_branch_history(&mut commits, &branch_graph_commits, &refs);
+    let branch_graph = if branch_graph_commits.is_empty() {
+        &graph_commits
+    } else {
+        &branch_graph_commits
+    };
+    git::decorate_commit_branch_history(&mut commits, branch_graph, &refs);
+    let graph_commits = compact_graph(graph_commits, &commits);
     let (status, changes) = load_changes_checked(&repo).unwrap_or_default();
     let authors = repo.authors_with_email().unwrap_or_default();
     let operation = repo.operation();
@@ -1204,7 +1246,15 @@ fn read_history_refresh(
         && input.filter.path.is_none()
         && input.filter.message.is_empty()
     {
-        commits.clone()
+        commits
+            .iter()
+            .map(|commit| Commit {
+                sha: commit.sha.clone(),
+                parents: commit.parents.clone(),
+                refs: commit.refs.clone(),
+                ..Commit::default()
+            })
+            .collect()
     } else {
         repo.log_history_graph(&input.filter)
             .map_err(|error| error.detail())?
@@ -1213,9 +1263,15 @@ fn read_history_refresh(
         if input.filter.reference.is_some() || !input.filter.references.is_empty() {
             repo.log_all().map_err(|error| error.detail())?
         } else {
-            graph_commits.clone()
+            Vec::new()
         };
-    git::decorate_commit_branch_history(&mut commits, &branch_graph_commits, refs);
+    let branch_graph = if branch_graph_commits.is_empty() {
+        &graph_commits
+    } else {
+        &branch_graph_commits
+    };
+    git::decorate_commit_branch_history(&mut commits, branch_graph, refs);
+    let graph_commits = compact_graph(graph_commits, &commits);
 
     let previous_selected_sha = input.selected_commit_sha.clone();
     let selected = previous_selected_sha
@@ -1966,6 +2022,27 @@ mod tests {
         let loaded = load_tab(&repo.path.display().to_string(), &LogFilter::default());
         assert!(!loaded.loading, "装载完成后应清掉 loading");
         assert!(loaded.loaded, "装载完成后应标记仓库数据可用");
+    }
+
+    #[test]
+    fn default_history_shares_graph_source_and_filtered_graph_keeps_links_only() {
+        let fixture = crate::test_support::TempRepo::new("compact-graph");
+        let tab = load_tab(fixture.path.to_str().unwrap(), &LogFilter::default());
+        assert!(tab.graph_commits.is_empty());
+        assert_eq!(tab.graph_source(), tab.commits.as_slice());
+
+        let mut hidden = domain::Commit {
+            sha: "hidden".into(),
+            summary: "not required for layout".into(),
+            parents: vec![tab.commits[0].sha.clone()],
+            ..Default::default()
+        };
+        hidden.refs.push("branch".into());
+        let links = compact_graph(vec![hidden.clone()], &tab.commits);
+        assert_eq!(links[0].sha, hidden.sha);
+        assert_eq!(links[0].parents, hidden.parents);
+        assert!(links[0].summary.is_empty());
+        assert!(links[0].refs.is_empty());
     }
 
     #[test]

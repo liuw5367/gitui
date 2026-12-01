@@ -286,11 +286,20 @@ pub(crate) struct RefsCommands {
 impl RefsCommands {
     fn run_remote_operation(&self, tab_id: u64, operation: RemoteOperation) {
         let tabs = self.session.tabs;
-        let Some(tab) = tabs
-            .get_untracked()
-            .into_iter()
-            .find(|tab| tab.id == tab_id)
-        else {
+        let Some(tab) = tabs.with_untracked(|tabs| {
+            tabs.iter()
+                .find(|tab| tab.id == tab_id)
+                .map(|tab| crate::app::session::Tab {
+                    id: tab.id,
+                    load_id: tab.load_id,
+                    path: tab.path.clone(),
+                    git_executable: tab.git_executable.clone(),
+                    refs: tab.refs.clone(),
+                    remote_tags: tab.remote_tags.clone(),
+                    changelists: tab.changelists.clone(),
+                    ..Default::default()
+                })
+        }) else {
             return;
         };
         let read_before = match &operation {

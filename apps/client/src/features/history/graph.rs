@@ -133,7 +133,6 @@ pub(crate) fn layout_filtered(visible: &[Commit], ancestors: &[Commit]) -> Vec<G
     let projected = visible
         .iter()
         .map(|commit| {
-            let mut projected = commit.clone();
             let mut parents = Vec::new();
             let mut visited = HashSet::new();
             for parent in &commit.parents {
@@ -145,8 +144,11 @@ pub(crate) fn layout_filtered(visible: &[Commit], ancestors: &[Commit]) -> Vec<G
                     &mut parents,
                 );
             }
-            projected.parents = parents;
-            projected
+            Commit {
+                sha: commit.sha.clone(),
+                parents,
+                ..Commit::default()
+            }
         })
         .collect::<Vec<_>>();
     return layout(&projected);

@@ -143,7 +143,7 @@ pub(crate) fn history(
     let language = cmd.language;
     let inspector_open = search.right_panel_open;
     let tab_id = tab.id;
-    let commits = tab.commits.clone();
+    let commits = std::rc::Rc::new(tab.commits.clone());
     let remote_branches_by_name = std::sync::Arc::new(
         tab.refs
             .remote_branches
@@ -311,7 +311,11 @@ pub(crate) fn history(
     });
     let compare_refs_empty =
         tab.compare_base.is_some() && tab.compare_target.is_some() && tab.commits.is_empty();
-    let graph_rows = graph::layout_filtered(&commits, &tab.graph_commits);
+    let graph_rows = std::rc::Rc::new(if tab.graph_commits.is_empty() {
+        graph::layout(&commits)
+    } else {
+        graph::layout_filtered(&commits, tab.graph_source())
+    });
     let graph_lane_width = graph_rows
         .iter()
         .map(|row| row.lane_count)
@@ -418,17 +422,19 @@ pub(crate) fn history(
             let indices = if query.is_empty() {
                 (0..commits.len()).collect()
             } else {
-                let mut searchable = commits.clone();
+                let mut searchable = commits.as_ref().clone();
                 for commit in &mut searchable {
                     let (refs, branches) = row_badge_refs(&commit.sha, true);
                     commit.refs = live_commit_refs(&refs, &branches, &remote_branches_for_search);
                 }
                 ops::visible_commit_indices(&searchable, &query, None)
             };
-            return indices
-                .into_iter()
-                .filter_map(|index| commits.get(index).map(|commit| (index, commit.clone())))
-                .collect::<Vec<_>>();
+            return std::rc::Rc::new(
+                indices
+                    .into_iter()
+                    .filter_map(|index| commits.get(index).map(|commit| (index, commit.clone())))
+                    .collect::<Vec<_>>(),
+            );
         })
     };
     let remote_filter_branches = tab.refs.remote_branches.clone();
@@ -465,7 +471,11 @@ pub(crate) fn history(
     let filter_cmd = cmd.clone();
     let compare_refs_state = state.clone();
     let compare_refs_cmd = cmd.clone();
-    let graph_ancestors = tab.graph_commits.clone();
+    let graph_ancestors = if tab.graph_commits.is_empty() {
+        commits.clone()
+    } else {
+        std::rc::Rc::new(tab.graph_commits.clone())
+    };
     let table_ref = state.table_ref;
     let scroll_request = state.scroll_request;
     let visible_anchors = state.visible_anchors;
@@ -626,12 +636,16 @@ pub(crate) fn history(
                             let compare_for_render = compare_for_rows.clone();
                             let fast_selection = fast_selection;
                             let multi_selection_for_render = multi_commit_selection;
-                            let visible_commits = rows_snapshot
-                                .iter()
-                                .map(|(_, commit)| commit.clone())
-                                .collect::<Vec<_>>();
-                            let graphs_for_render =
-                                graph::layout_filtered(&visible_commits, &graph_ancestors);
+                            let graphs_for_render = if rows_snapshot.len() == total {
+                                graph_rows.clone()
+                            } else {
+                                let visible_commits = rows_snapshot.iter().map(|(_, commit)| domain::Commit {
+                                    sha: commit.sha.clone(),
+                                    parents: commit.parents.clone(),
+                                    ..Default::default()
+                                }).collect::<Vec<_>>();
+                                std::rc::Rc::new(graph::layout_filtered(&visible_commits, &graph_ancestors))
+                            };
                             let select_for_press = select.clone();
                             let toggle_for_press = toggle_compare.clone();
                             let toggle_multi_for_press = toggle_multi_commit.clone();

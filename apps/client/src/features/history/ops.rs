@@ -36,7 +36,7 @@ pub(crate) fn select_by_sha(tab: &mut Tab, sha: &str) -> bool {
         let refs = repo.refs().unwrap_or_default();
         let graph_commits = commits.clone();
         git::decorate_commit_branch_history(&mut commits, &graph_commits, &refs);
-        tab.graph_commits = graph_commits;
+        tab.graph_commits = crate::app::session::compact_graph(graph_commits, &commits);
         tab.commits = commits;
         tab.refs = refs;
         tab.filter = LogFilter::default();
@@ -106,8 +106,8 @@ pub(crate) fn select_reference_sha(tab: &mut Tab, sha: &str, filter: &LogFilter)
     }
     let refs = repo.refs().unwrap_or_default();
     git::decorate_commit_branch_history(&mut commits, &graph_commits, &refs);
+    tab.graph_commits = crate::app::session::compact_graph(graph_commits, &commits);
     tab.commits = commits;
-    tab.graph_commits = graph_commits;
     tab.refs = refs;
     tab.compare = compare_shas
         .iter()
@@ -925,7 +925,7 @@ pub(crate) fn set_compare_refs(tab: &mut Tab, base: Option<String>, target: Opti
     };
     match repo.commits_between(base.as_str(), target.as_str()) {
         Ok(mut commits) => {
-            let graph_commits = repo.log_all().unwrap_or_else(|_| tab.graph_commits.clone());
+            let graph_commits = repo.log_all().unwrap_or_else(|_| tab.commits.clone());
             let refs = repo.refs().unwrap_or_default();
             git::decorate_commit_branch_history(&mut commits, &graph_commits, &refs);
             tab.commits = commits;

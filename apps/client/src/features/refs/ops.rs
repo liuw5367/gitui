@@ -710,7 +710,7 @@ mod tests {
         assert_eq!(tab.refs.stashes.len(), 1);
         let oid = &tab.refs.stashes[0].oid;
         assert!(tab.commits.iter().any(|commit| &commit.sha == oid));
-        assert!(tab.graph_commits.iter().any(|commit| &commit.sha == oid));
+        assert!(tab.graph_source().iter().any(|commit| &commit.sha == oid));
     }
 
     #[test]
@@ -734,7 +734,7 @@ mod tests {
         assert_eq!(tab.refs.stashes.len(), 1);
         let oid = &tab.refs.stashes[0].oid;
         assert!(tab.commits.iter().any(|commit| &commit.sha == oid));
-        assert!(tab.graph_commits.iter().any(|commit| &commit.sha == oid));
+        assert!(tab.graph_source().iter().any(|commit| &commit.sha == oid));
     }
 
     #[test]
