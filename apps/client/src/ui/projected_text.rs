@@ -167,6 +167,7 @@ struct ProjectedText {
     reported_numbers: Option<Value>,
     paragraphs: Vec<NSRange>,
     final_line: bool,
+    show_whitespace: bool,
     requested_lines: Vec<u64>,
     last_hunk_rows: Option<Value>,
     reported_scroll: Option<f64>,
@@ -210,6 +211,7 @@ impl ProjectedText {
             reported_numbers: None,
             paragraphs: Vec::new(),
             final_line: true,
+            show_whitespace: false,
             requested_lines: Vec::new(),
             last_hunk_rows: None,
             reported_scroll: None,
@@ -318,6 +320,7 @@ impl ProjectedText {
         }) else {
             return;
         };
+        layout.setShowsInvisibleCharacters(self.show_whitespace);
         self.old_numbers.clear();
         for label in self.labels.drain(..) {
             label.removeFromSuperview();
@@ -443,7 +446,13 @@ impl ProjectedText {
             };
             let (start, lines) = lines;
             for (offset, line) in lines.iter().enumerate() {
-                let label = NSTextField::labelWithString(&NSString::from_str(line), self.mtm);
+                let display = if self.show_whitespace {
+                    line.replace(' ', "·").replace('\t', "⇥")
+                } else {
+                    line.to_string()
+                };
+                let display = NSString::from_str(&display);
+                let label = NSTextField::labelWithString(&display, self.mtm);
                 label.setFont(Some(&font()));
                 label.setTextColor(Some(&NSColor::systemRedColor()));
                 label.setDrawsBackground(true);
@@ -453,7 +462,7 @@ impl ProjectedText {
                 if let Some(ranges) = old_words.get(&(start + offset)) {
                     let contents = NSMutableAttributedString::initWithString(
                         NSMutableAttributedString::alloc(),
-                        &NSString::from_str(line),
+                        &display,
                     );
                     let whole = NSRange::new(0, contents.length());
                     unsafe {
@@ -527,6 +536,7 @@ impl NativeComponent for ProjectedText {
                     projection != Projection::SplitHead
                         && !value["busy"].as_bool().unwrap_or(false),
                 );
+                self.show_whitespace = value["whitespace"].as_bool().unwrap_or(false);
                 self.display(before, after, projection);
             }
         }
@@ -622,6 +632,7 @@ pub(crate) fn editor(
     get: impl Fn() -> String + 'static,
     projection: impl Fn() -> Projection + 'static,
     busy: impl Fn() -> bool + 'static,
+    show_whitespace: impl Fn() -> bool + 'static,
     edit: impl Fn(&str) + 'static,
     hunk_rows: Signal<Option<Value>>,
     scroll_position: Signal<Option<f64>>,
@@ -636,7 +647,7 @@ pub(crate) fn editor(
                 Projection::SplitWorktree => "worktree",
                 Projection::Unified => "unified",
             };
-            json!({"head": head, "worktree": get(), "busy": busy(), "projection": projection})
+            json!({"head": head, "worktree": get(), "busy": busy(), "projection": projection, "whitespace": show_whitespace()})
         })
         .on_native_event(move |event: &nsh_core::element::NativeEvent| {
             if event.name.as_ref() == "edit" {
@@ -847,6 +858,24 @@ pub(crate) fn verify_on_main_thread() {
     assert_eq!(text.editor.string().to_string(), after);
     text.display(before, after, Projection::Unified);
     assert_eq!(text.editor.selectedRange(), NSRange::new(2, 0));
+
+    text.set_prop(
+        "document",
+        Some(&json!({
+            "head": before, "worktree": after, "projection": "unified", "whitespace": true,
+        })),
+    );
+    assert!(layout.showsInvisibleCharacters());
+    assert_eq!(text.labels[0].stringValue().to_string(), "old·line·one");
+    assert_eq!(text.editor.string().to_string(), after);
+    assert_eq!(text.editor.selectedRange(), NSRange::new(2, 0));
+    text.set_prop(
+        "document",
+        Some(&json!({
+            "head": before, "worktree": after, "projection": "unified", "whitespace": false,
+        })),
+    );
+    assert!(!layout.showsInvisibleCharacters());
 
     text.scroll.setFrameSize(NSSize::new(360.0, 120.0));
     let visible = text.visible_hunk_rows(&[1]);

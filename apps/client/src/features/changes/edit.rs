@@ -400,6 +400,8 @@ pub(super) fn file_editor(
     let dirty = computed(move || edits.with(|drafts| drafts.contains_key(&draft_key)));
     let has_document = computed(move || loaded.with(Option::is_some) || dirty.get());
     let split = cmd.diff_state.split;
+    #[cfg(target_os = "macos")]
+    let diff_options = cmd.diff_state.options;
     let language = cmd.language;
     let notice = cmd.notice;
     let tabs = cmd.session.tabs;
@@ -775,6 +777,7 @@ pub(super) fn file_editor(
                                     get,
                                     || crate::ui::projected_text::Projection::SplitHead,
                                     || true,
+                                    move || diff_options.get().whitespace,
                                     |_| {},
                                     signal(None),
                                     head_offset,
@@ -852,6 +855,7 @@ pub(super) fn file_editor(
                         }
                     },
                     move || busy.get(),
+                    move || diff_options.get().whitespace,
                     move |value| write(value),
                     native_rows,
                     worktree_offset,
