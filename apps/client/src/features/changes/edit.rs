@@ -246,11 +246,10 @@ pub(super) fn file_editor(
                 })
             })
     });
-    let active =
-        computed(move || eligible.get() && split.get() && !review.get() && has_document.get());
+    let active = computed(move || eligible.get() && !review.get() && has_document.get());
     let load_key = key.clone();
     effect(move || {
-        if !eligible.get() || !split.get() || review.get() || failed.get() || has_document.get() {
+        if !eligible.get() || review.get() || failed.get() || has_document.get() {
             return;
         }
         if loading.get_untracked() {
@@ -284,7 +283,7 @@ pub(super) fn file_editor(
         );
     });
     let button_view = when(
-        move || eligible.get() && split.get(),
+        move || eligible.get(),
         move || {
             dynamic(move || {
                 let current = active.get();
@@ -469,8 +468,21 @@ pub(super) fn file_editor(
                 render_diff(Some(patch), false, Some(action))
             })
         });
-        let left = crate::ui::text_input::code_view(path.clone(), source.base.clone(), "")
-            .decorations(move || align.with(|panes| decorate(&panes[0], false)));
+        let left = {
+            let path = path.clone();
+            let base = source.base.clone();
+            move || {
+                editor_column(
+                    language,
+                    "diff.headVersion",
+                    crate::ui::text_input::code_view(path.clone(), base.clone(), "")
+                        .decorations(move || align.with(|panes| decorate(&panes[0], false)))
+                        .into_element(),
+                )
+                .border_r_1()
+                .border_color(crate::design::line)
+            }
+        };
         let right = crate::ui::text_input::code_editor(
             path.clone(),
             get_text,
@@ -499,14 +511,7 @@ pub(super) fn file_editor(
             .flex_1()
             .min_h_0()
             .child(save_controls)
-            .child(
-                view()
-                    .flex_row()
-                    .flex_1()
-                    .min_h_0()
-                    .child(view().flex_1().min_w_0().child(left))
-                    .child(view().flex_1().min_w_0().child(right)),
-            )
+            .child(editor_columns(split, left, right.into_element(), language))
             .child(view().flex_1().min_h_0().child(preview))
             .into_element()
     });
@@ -515,6 +520,43 @@ pub(super) fn file_editor(
         button: button_view,
         panel,
     }
+}
+
+fn editor_columns(
+    split: Signal<bool>,
+    head: impl Fn() -> nsh_core::element::View + 'static,
+    worktree: AnyElement,
+    language: Signal<SharedString>,
+) -> nsh_core::element::View {
+    view()
+        .flex_row()
+        .flex_1()
+        .min_h_0()
+        .child(when(move || split.get(), head))
+        .child(editor_column(language, "diff.workingVersion", worktree))
+}
+
+fn editor_column(
+    language: Signal<SharedString>,
+    label: &'static str,
+    editor: AnyElement,
+) -> nsh_core::element::View {
+    view()
+        .flex_col()
+        .flex_1()
+        .min_w_0()
+        .min_h_0()
+        .child(
+            text(move || i18n::t(language.get().as_str(), label))
+                .w_full()
+                .flex_shrink_0()
+                .px(px(crate::ui::GAP_SM))
+                .py(px(crate::ui::GAP_XS))
+                .text_size(px(crate::ui::META))
+                .text_color(crate::design::text3)
+                .bg(crate::design::panel),
+        )
+        .child(view().flex_1().min_h_0().child(editor))
 }
 
 fn confirm_draft_hunk(
@@ -656,6 +698,80 @@ fn confirm_draft_hunk(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[component]
+    fn EditorLayouts() -> impl IntoElement {
+        let split = signal(true);
+        let language = signal(SharedString::from("en"));
+        let document = signal(String::from("original"));
+        let editor = component_ref();
+        let insert = editor.clone();
+        let inspect = editor.clone();
+        let result = signal(String::new());
+        let action = |label: &'static str, on_press: Box<dyn Fn()>| {
+            button(
+                move || label.to_string(),
+                ButtonVariant::Secondary,
+                ButtonSize::Small,
+                false,
+                on_press,
+            )
+        };
+        let right = crate::ui::text_input::code_editor(
+            "file.txt".into(),
+            move || document.get(),
+            "",
+            || false,
+            move |value| document.set(value.into()),
+        )
+        .component_ref(&editor);
+        view()
+            .size_full()
+            .flex_col()
+            .child(action(
+                "Edit fixture",
+                Box::new(move || {
+                    let editor = insert.api::<nsh_base::EditorApi>().unwrap();
+                    editor.insert("edited ".into());
+                }),
+            ))
+            .child(action(
+                "Toggle layout",
+                Box::new(move || split.set(!split.get_untracked())),
+            ))
+            .child(action(
+                "Inspect editor",
+                Box::new(move || {
+                    let editor = inspect.api::<nsh_base::EditorApi>().unwrap();
+                    result.set(format!("{} {}", editor.value(), editor.can_undo()));
+                }),
+            ))
+            .child(text(move || result.get()))
+            .child(editor_columns(
+                split,
+                move || editor_column(language, "diff.headVersion", view().into_element()),
+                right.into_element(),
+                language,
+            ))
+    }
+
+    #[test]
+    fn switching_layout_keeps_worktree_editor_and_undo_history() {
+        use nsh_core::element::Root;
+        let mut app = nsh_testing::Headless::start(nsh_engine::EngineConfig::new(Root::of::<
+            EditorLayouts,
+        >()))
+        .unwrap();
+        app.wait_for("text:HEAD").unwrap();
+        app.press("Edit fixture").unwrap();
+        app.press("Toggle layout").unwrap();
+        app.press("Inspect editor").unwrap();
+        app.wait_for("text:edited original true").unwrap();
+        app.press("Toggle layout").unwrap();
+        app.wait_for("text:HEAD").unwrap();
+        app.press("Inspect editor").unwrap();
+        app.wait_for("text:edited original true").unwrap();
+    }
 
     #[test]
     fn draft_diff_reports_current_changes_and_clears_when_restored() {

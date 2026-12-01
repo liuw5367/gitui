@@ -1356,6 +1356,8 @@
   },
   "diff": {
     "editWorkingFile": "Edit right side",
+    "headVersion": "HEAD",
+    "workingVersion": "Working tree",
     "reviewWorkingFile": "Review diff",
     "saveAndStage": "Save and stage this hunk",
     "saveAndUnstage": "Save and unstage this hunk",
