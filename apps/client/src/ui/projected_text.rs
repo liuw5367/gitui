@@ -12,9 +12,9 @@ use nsh_platform_macos::{
         runtime::{NSObjectProtocol, ProtocolObject},
     },
     objc2_app_kit::{
-        NSAutoresizingMaskOptions, NSColor, NSFont, NSMutableParagraphStyle,
-        NSParagraphStyleAttributeName, NSScrollView, NSTextDelegate, NSTextField,
-        NSTextInputClient, NSTextView, NSTextViewDelegate, NSView,
+        NSAutoresizingMaskOptions, NSBackgroundColorAttributeName, NSColor, NSFont,
+        NSMutableParagraphStyle, NSParagraphStyleAttributeName, NSScrollView, NSTextDelegate,
+        NSTextField, NSTextInputClient, NSTextView, NSTextViewDelegate, NSView,
     },
     objc2_foundation::{NSNotification, NSObject, NSPoint, NSRange, NSRect, NSSize, NSString},
 };
@@ -35,10 +35,14 @@ pub(crate) enum Projection {
     SplitWorktree,
 }
 
-fn projected_rows(before: &str, after: &str, projection: Projection) -> Vec<DisplayRows> {
-    let [head, worktree] = changed_lines(before, after);
-    head.into_iter()
-        .zip(worktree)
+fn projected_rows(
+    changes: &[Vec<std::ops::Range<usize>>; 2],
+    projection: Projection,
+) -> Vec<DisplayRows> {
+    changes[0]
+        .iter()
+        .cloned()
+        .zip(changes[1].iter().cloned())
         .filter_map(|(head, worktree)| {
             let block = ChangeBlock { head, worktree };
             match projection {
@@ -217,7 +221,8 @@ impl ProjectedText {
             label.removeFromSuperview();
         }
         let stride = f64::from(CODE_LINE);
-        let rows = projected_rows(before, after, projection);
+        let changes = changed_lines(before, after);
+        let rows = projected_rows(&changes, projection);
         self.paragraphs = utf16_paragraphs(value);
         let paragraphs = &self.paragraphs;
         let base_style = || {
@@ -242,6 +247,38 @@ impl ProjectedText {
             }
         }
         storage.endEditing();
+        let highlight = if projection == Projection::SplitHead {
+            NSColor::systemRedColor()
+        } else {
+            NSColor::systemGreenColor()
+        }
+        .colorWithAlphaComponent(0.16);
+        let all = NSRange::new(0, storage.length());
+        if all.length != 0 {
+            layout.removeTemporaryAttribute_forCharacterRange(
+                unsafe { NSBackgroundColorAttributeName },
+                all,
+            );
+        }
+        let side = usize::from(projection != Projection::SplitHead);
+        for range in &changes[side] {
+            let Some(last) = range.end.checked_sub(1).filter(|_| !range.is_empty()) else {
+                continue;
+            };
+            let (Some(first), Some(last)) = (paragraphs.get(range.start), paragraphs.get(last))
+            else {
+                continue;
+            };
+            let segment =
+                NSRange::new(first.location, last.location + last.length - first.location);
+            unsafe {
+                layout.addTemporaryAttribute_value_forCharacterRange(
+                    NSBackgroundColorAttributeName,
+                    &highlight,
+                    segment,
+                );
+            }
+        }
         layout.ensureLayoutForTextContainer(&container);
         let origin = self.editor.textContainerOrigin();
         let source: Vec<_> = before.lines().collect();
@@ -506,6 +543,18 @@ pub(crate) fn verify_on_main_thread() {
         )
     };
     layout.ensureLayoutForTextContainer(&container);
+    let changed_at = "context before\n".encode_utf16().count();
+    let background = |index| unsafe {
+        layout
+            .temporaryAttribute_atCharacterIndex_effectiveRange(
+                NSBackgroundColorAttributeName,
+                index,
+                std::ptr::null_mut(),
+            )
+            .is_some()
+    };
+    assert!(!background(0));
+    assert!(background(changed_at));
     let row_frame = |character| {
         let glyph = layout.glyphIndexForCharacterAtIndex(character);
         unsafe {
@@ -591,7 +640,10 @@ mod tests {
             utf16_paragraphs("🙂\na"),
             [NSRange::new(0, 3), NSRange::new(3, 1)]
         );
-        let rows = projected_rows("old\nkeep\ntail\n", "new\nkeep\n", Projection::Unified);
+        let rows = projected_rows(
+            &changed_lines("old\nkeep\ntail\n", "new\nkeep\n"),
+            Projection::Unified,
+        );
         assert_eq!(rows.len(), 2);
         assert_eq!(
             (rows[0].before_line, rows[0].kind.clone()),

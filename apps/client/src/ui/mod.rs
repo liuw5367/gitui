@@ -26,7 +26,7 @@ pub(crate) mod gallery;
 pub(crate) mod icon;
 pub(crate) mod key_value;
 pub(crate) mod menu;
-#[cfg(all(target_os = "macos", debug_assertions))]
+#[cfg(target_os = "macos")]
 pub(crate) mod projected_text;
 pub(crate) mod row;
 pub(crate) mod section;

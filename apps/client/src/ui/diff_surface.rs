@@ -160,7 +160,7 @@ pub(crate) struct StagingActions {
 #[derive(Clone)]
 pub(crate) enum HunkGeometry {
     Editor(ComponentRef<nsh_base::Editor>),
-    #[cfg(all(target_os = "macos", debug_assertions))]
+    #[cfg(target_os = "macos")]
     Native(ElementRef, Signal<Option<serde_json::Value>>),
 }
 
@@ -175,7 +175,7 @@ pub(crate) fn hunk_gutter(
     let height = signal(Points::ZERO);
     let rows = signal(Vec::<(usize, Points)>::new());
     if !lines.is_empty() {
-        #[cfg(all(target_os = "macos", debug_assertions))]
+        #[cfg(target_os = "macos")]
         let requested = serde_json::json!(lines);
         spawn(async move {
             loop {
@@ -205,7 +205,7 @@ pub(crate) fn hunk_gutter(
                             })
                             .collect()
                     }
-                    #[cfg(all(target_os = "macos", debug_assertions))]
+                    #[cfg(target_os = "macos")]
                     HunkGeometry::Native(editor, report) => report.with_untracked(|report| {
                         let Some(report) = report
                             .as_ref()

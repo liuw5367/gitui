@@ -613,15 +613,15 @@ pub(super) fn file_editor(
         let preview_text = get_text.clone();
         let head_editor = component_ref::<nsh_base::Editor>();
         let worktree_editor = component_ref::<nsh_base::Editor>();
-        #[cfg(all(target_os = "macos", debug_assertions))]
-        let native_projection = crate::acceptance::flag("GITUI_PROJECTED_DIFF");
-        #[cfg(all(target_os = "macos", debug_assertions))]
+        #[cfg(target_os = "macos")]
+        let native_projection = true;
+        #[cfg(target_os = "macos")]
         let (native_head, native_worktree) = (element_ref(), element_ref());
-        #[cfg(all(target_os = "macos", debug_assertions))]
+        #[cfg(target_os = "macos")]
         let native_rows = signal(None);
-        #[cfg(all(target_os = "macos", debug_assertions))]
+        #[cfg(target_os = "macos")]
         let (head_offset, worktree_offset) = (signal(None), signal(None));
-        #[cfg(all(target_os = "macos", debug_assertions))]
+        #[cfg(target_os = "macos")]
         if native_projection {
             crate::ui::projected_text::sync_scroll(
                 split,
@@ -653,7 +653,7 @@ pub(super) fn file_editor(
                         return;
                     };
                     let (old, new) = hunk_editor_lines(hunk);
-                    #[cfg(all(target_os = "macos", debug_assertions))]
+                    #[cfg(target_os = "macos")]
                     if native_projection {
                         if split.get_untracked() {
                             native_head.command("revealLine", serde_json::json!(old));
@@ -713,7 +713,7 @@ pub(super) fn file_editor(
         let gutter = {
             use crate::ui::diff_surface::HunkGeometry;
             let geometry = HunkGeometry::Editor(worktree_editor.clone());
-            #[cfg(all(target_os = "macos", debug_assertions))]
+            #[cfg(target_os = "macos")]
             let geometry = if native_projection {
                 HunkGeometry::Native(native_worktree, native_rows)
             } else {
@@ -725,10 +725,10 @@ pub(super) fn file_editor(
             let path = path.clone();
             let base = source.base.clone();
             let worktree_editor = worktree_editor.clone();
-            #[cfg(all(target_os = "macos", debug_assertions))]
+            #[cfg(target_os = "macos")]
             let native_text = get_text.clone();
             move || {
-                #[cfg(all(target_os = "macos", debug_assertions))]
+                #[cfg(target_os = "macos")]
                 if native_projection {
                     let get = native_text.clone();
                     return editor_column(
@@ -774,7 +774,7 @@ pub(super) fn file_editor(
             let get_text = get_text.clone();
             computed(move || get_text().split('\n').count())
         };
-        #[cfg(all(target_os = "macos", debug_assertions))]
+        #[cfg(target_os = "macos")]
         let source_head = source.base.clone();
         let write = std::rc::Rc::new(move |value: &str| {
             edits.update(|drafts| {
@@ -792,7 +792,7 @@ pub(super) fn file_editor(
                 }
             })
         });
-        #[cfg(all(target_os = "macos", debug_assertions))]
+        #[cfg(target_os = "macos")]
         let projected = if native_projection {
             let get_text = get_text.clone();
             let write = write.clone();
@@ -818,7 +818,7 @@ pub(super) fn file_editor(
         } else {
             None
         };
-        #[cfg(not(all(target_os = "macos", debug_assertions)))]
+        #[cfg(not(target_os = "macos"))]
         let projected: Option<AnyElement> = None;
         let right = crate::ui::text_input::code_editor(
             path.clone(),
