@@ -60,18 +60,6 @@ pub(crate) fn change_diff(
             return stash_diff_view(language, cmd, diff_state, diff_cmd, tab_id, stash);
         }
     };
-    let edit = super::edit::file_editor(
-        cmd,
-        tab_id,
-        label.clone(),
-        patch.preview_files.is_empty()
-            && patch
-                .lines
-                .iter()
-                .any(|line| line.kind == domain::diff::DiffLineKind::Hunk),
-    );
-    let editing = edit.active;
-    let edit_panel = edit.panel;
     let blame_path = label.clone();
     let external_path = label.clone();
     let external_cmd = cmd.clone();
@@ -109,6 +97,66 @@ pub(crate) fn change_diff(
             })
         })
     };
+    let render_diff: super::edit::RenderDiff = {
+        let state = diff_state.clone();
+        let commands = diff_cmd.clone();
+        let saved = patch.clone();
+        std::rc::Rc::new(move |draft, locked| {
+            let displayed = draft.unwrap_or(&saved);
+            let location_patch =
+                SharedString::from(std::sync::Arc::<str>::from(displayed.raw.as_str()));
+            let staged = if locked {
+                let staged = hunk_staged.clone();
+                let disk = domain::stage::Sections::parse(saved.raw.as_str());
+                let draft = domain::stage::Sections::parse(displayed.raw.as_str());
+                std::rc::Rc::new(move |index: usize| {
+                    draft
+                        .files
+                        .first()
+                        .and_then(|file| file.hunks.get(index))
+                        .and_then(|hunk| super::ops::unique_hunk(&disk, hunk))
+                        .is_some_and(|matched| staged(matched))
+                }) as std::rc::Rc<dyn Fn(usize) -> bool>
+            } else {
+                hunk_staged.clone()
+            };
+            crate::shared::diff::diff_panel(
+                &state,
+                &commands,
+                language,
+                displayed,
+                displayed,
+                Some(if draft.is_some() {
+                    "diff.noTextChanges"
+                } else {
+                    "changes.selectFile"
+                }),
+                Some(open_blame.clone()),
+                Some(on_ignore_whitespace.clone()),
+                Some(crate::ui::diff_surface::StagingActions {
+                    hunk_staged: staged,
+                    location_patch,
+                    disabled: locked,
+                    on_piece: apply_piece.clone(),
+                    on_discard: discard_hunk.clone(),
+                }),
+            )
+        })
+    };
+    let edit = super::edit::file_editor(
+        cmd,
+        tab_id,
+        label.clone(),
+        patch.preview_files.is_empty()
+            && patch
+                .lines
+                .iter()
+                .any(|line| line.kind == domain::diff::DiffLineKind::Hunk),
+        patch.clone(),
+        render_diff.clone(),
+    );
+    let editing = edit.active;
+    let edit_panel = edit.panel;
     let header = view()
         .w_full()
         .h(px(metrics::DIFF_RETURN_H))
@@ -155,7 +203,6 @@ pub(crate) fn change_diff(
             },
         ));
     let header = header.child(edit.button);
-    let location_patch = SharedString::from(std::sync::Arc::<str>::from(patch.raw.as_str()));
     return view()
         .w_full()
         .h_full()
@@ -163,28 +210,8 @@ pub(crate) fn change_diff(
         .flex_col()
         .child(header)
         .child(
-            when(move || editing.get(), move || edit_panel()).otherwise({
-                let state = diff_state.clone();
-                let commands = diff_cmd.clone();
-                move || {
-                    crate::shared::diff::diff_panel(
-                        &state,
-                        &commands,
-                        language,
-                        &patch,
-                        &patch,
-                        Some("changes.selectFile"),
-                        Some(open_blame.clone()),
-                        Some(on_ignore_whitespace.clone()),
-                        Some(crate::ui::diff_surface::StagingActions {
-                            hunk_staged: hunk_staged.clone(),
-                            location_patch: location_patch.clone(),
-                            on_piece: apply_piece.clone(),
-                            on_discard: discard_hunk.clone(),
-                        }),
-                    )
-                }
-            }),
+            when(move || editing.get(), move || edit_panel())
+                .otherwise(move || render_diff(None, false)),
         )
         .into_element();
 }

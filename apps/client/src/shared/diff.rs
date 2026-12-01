@@ -366,7 +366,8 @@ pub(crate) fn diff_panel(
             }
         }
     };
-    let copy_patch_disabled = original.trim().is_empty();
+    let copy_patch_disabled =
+        original.trim().is_empty() || staging.as_ref().is_some_and(|actions| actions.disabled);
     let copy_patch = {
         let notice = cmd.session.notice;
         move || crate::shared::os::copy_text(notice, language, original.to_string())

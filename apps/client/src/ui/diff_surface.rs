@@ -146,6 +146,7 @@ pub(crate) fn source_file(
 
 #[derive(Clone)]
 pub(crate) struct StagingActions {
+    pub(crate) disabled: bool,
     /// 展开 diff 中每个 hunk 是否包含暂存改动。
     pub(crate) hunk_staged: std::rc::Rc<dyn Fn(usize) -> bool>,
     /// 原始 Git patch，保留真实 hunk 边界供全文视图重建分组。
@@ -207,6 +208,7 @@ pub(crate) fn configured_surface(
         "bg-green-600/15 data-dark:bg-green-400/15",
     ));
     classes.line_deleted = Some(SharedString::from("bg-red-600/15 data-dark:bg-red-400/15"));
+    let copy_disabled = staging.as_ref().is_some_and(|actions| actions.disabled);
     let on_hunk_copy = std::rc::Rc::new(on_hunk_copy);
     let mut surface = diff_view()
         .w_full()
@@ -235,7 +237,7 @@ pub(crate) fn configured_surface(
                     move || crate::i18n::t(language.get().as_str(), "diff.copyHunk")
                 },
                 crate::ui::button::ButtonSize::Small,
-                false,
+                copy_disabled,
                 {
                     let language = language;
                     move || crate::i18n::t(language.get().as_str(), "diff.copyHunk")
@@ -245,6 +247,7 @@ pub(crate) fn configured_surface(
             .into_element();
         });
     if let Some(staging) = staging {
+        let disabled = staging.disabled;
         let on_piece = staging.on_piece.clone();
         let on_discard = staging.on_discard.clone();
         let hunk_staged = staging.hunk_staged.clone();
@@ -303,7 +306,7 @@ pub(crate) fn configured_surface(
                     move || checked(),
                     22.0,
                     12.0,
-                    false,
+                    disabled,
                     move |next| apply(gap, !next),
                 ));
                 let on_discard = on_discard.clone();
@@ -318,7 +321,7 @@ pub(crate) fn configured_surface(
                     Some(crate::ui::icon::IconSize::Compact),
                     Some(std::rc::Rc::new(crate::design::danger)),
                     None,
-                    false,
+                    disabled,
                     discard_tip,
                     move || on_discard(gap),
                 ));
@@ -421,6 +424,7 @@ pub(crate) fn staging_surface(
         language,
         std::sync::Arc::new(|_| {}),
         Some(StagingActions {
+            disabled: false,
             hunk_staged: std::rc::Rc::new(move |_| staged),
             location_patch,
             on_piece,

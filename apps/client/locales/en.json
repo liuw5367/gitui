@@ -1357,6 +1357,7 @@
   "diff": {
     "editWorkingFile": "Edit right side",
     "reviewWorkingFile": "Review diff",
+    "saveToApplyHunk": "Save the file to stage or discard hunks.",
     "showPreview": "Preview file",
     "showPatch": "Show diff",
     "previewBefore": "Show before",

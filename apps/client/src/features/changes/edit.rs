@@ -125,6 +125,26 @@ pub(crate) struct Draft {
     saving: bool,
 }
 
+pub(super) type RenderDiff = std::rc::Rc<dyn Fn(Option<&domain::diff::Patch>, bool) -> AnyElement>;
+
+fn draft_patch(header: &str, before: &str, after: &str) -> domain::diff::Patch {
+    use imara_diff::{Algorithm, BasicLineDiffPrinter, Diff, InternedInput, UnifiedDiffConfig};
+    let input = InternedInput::new(before, after);
+    let mut diff = Diff::compute(Algorithm::Histogram, &input);
+    diff.postprocess_lines(&input);
+    let body = diff
+        .unified_diff(
+            &BasicLineDiffPrinter(&input.interner),
+            UnifiedDiffConfig::default(),
+            &input,
+        )
+        .to_string();
+    if body.is_empty() {
+        return domain::diff::Patch::default();
+    }
+    domain::diff::Patch::parse(&format!("{header}{body}"))
+}
+
 pub(super) struct FileEditor {
     pub(super) active: Memo<bool>,
     pub(super) button: AnyElement,
@@ -136,6 +156,8 @@ pub(super) fn file_editor(
     tab_id: u64,
     path: String,
     textual: bool,
+    patch: Arc<domain::diff::Patch>,
+    render_diff: RenderDiff,
 ) -> FileEditor {
     let edits = cmd.state.edits;
     let key = (tab_id, path.clone());
@@ -240,6 +262,7 @@ pub(super) fn file_editor(
             return view().into_element();
         };
         let get_key = key.clone();
+        let diff_key = key.clone();
         let input_key = key.clone();
         let save_key = key.clone();
         let cancel_key = key.clone();
@@ -326,6 +349,51 @@ pub(super) fn file_editor(
             },
             |inputs| changed_lines(&inputs[0], &inputs[1]),
         );
+        let live = {
+            let header = patch
+                .raw
+                .lines()
+                .take_while(|line| !line.starts_with("@@"))
+                .filter(|line| {
+                    line.starts_with("diff --git ")
+                        || line.starts_with("--- ")
+                        || line.starts_with("+++ ")
+                })
+                .map(|line| format!("{line}\n"))
+                .collect::<String>();
+            let get_text = get_text.clone();
+            let base = source.base.clone();
+            compute_alignment(
+                move || vec![base.clone(), get_text()],
+                move |inputs| Some(draft_patch(&header, &inputs[0], &inputs[1])),
+            )
+        };
+        let render_diff = render_diff.clone();
+        let has_draft = computed(move || edits.with(|drafts| drafts.contains_key(&diff_key)));
+        let preview = dynamic(move || {
+            if has_draft.get() {
+                view()
+                    .size_full()
+                    .min_h_0()
+                    .flex_col()
+                    .child(
+                        text(move || i18n::t(language.get().as_str(), "diff.saveToApplyHunk"))
+                            .flex_shrink_0()
+                            .px(px(crate::ui::GAP_SM))
+                            .text_size(px(crate::ui::META))
+                            .text_color(crate::design::text3),
+                    )
+                    .child(
+                        view()
+                            .flex_1()
+                            .min_h_0()
+                            .child(live.with(|patch| render_diff(patch.as_ref(), true))),
+                    )
+                    .into_element()
+            } else {
+                render_diff(None, false)
+            }
+        });
         let left = crate::ui::text_input::code_view(path.clone(), source.base.clone(), "")
             .decorations(move || align.with(|panes| decorate(&panes[0], false)));
         let right = crate::ui::text_input::code_editor(
@@ -364,6 +432,7 @@ pub(super) fn file_editor(
                     .child(view().flex_1().min_w_0().child(left))
                     .child(view().flex_1().min_w_0().child(right)),
             )
+            .child(view().flex_1().min_h_0().child(preview))
             .into_element()
     });
     FileEditor {
@@ -376,6 +445,17 @@ pub(super) fn file_editor(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn draft_diff_reports_current_changes_and_clears_when_restored() {
+        let header = "diff --git a/a.txt b/a.txt\n--- a/a.txt\n+++ b/a.txt\n";
+        let before = "first\nsecond\n";
+        let patch = draft_patch(header, before, "first\nupdated\nnew\n");
+        assert_eq!(patch.files[0].path, "a.txt");
+        assert_eq!((patch.files[0].additions, patch.files[0].deletions), (2, 1));
+        assert!(patch.raw.contains("+updated\n+new\n"));
+        assert!(draft_patch(header, before, before).raw.is_empty());
+    }
 
     #[test]
     fn save_preserves_bom_and_crlf_and_refuses_external_changes() {
