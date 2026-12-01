@@ -1,7 +1,7 @@
 //! AppKit text storage keeps only working-tree text. Removed rows are views
 //! placed in the paragraph spacing reserved by the layout manager.
 
-use std::{ops::Range, rc::Rc};
+use std::rc::Rc;
 
 use nsh_core::prelude::*;
 use nsh_platform_macos::{
@@ -23,31 +23,38 @@ use serde_json::{Value, json};
 use super::{
     CODE, CODE_LINE,
     code_alignment::changed_lines,
-    diff_rows::{ChangeBlock, RowKind},
+    diff_rows::{ChangeBlock, DisplayRows, RowKind},
 };
 
 const COMPONENT: &str = "gitui/projected-text";
 
-struct RemovedRows {
-    anchor: usize,
-    text: Range<usize>,
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Projection {
+    Unified,
+    SplitHead,
+    SplitWorktree,
 }
 
-fn removed_rows(before: &str, after: &str) -> Vec<RemovedRows> {
+fn projected_rows(before: &str, after: &str, projection: Projection) -> Vec<DisplayRows> {
     let [head, worktree] = changed_lines(before, after);
     head.into_iter()
         .zip(worktree)
         .filter_map(|(head, worktree)| {
-            let projected = ChangeBlock { head, worktree }.unified_rows()?;
-            let RowKind::Head(text) = projected.kind else {
-                return None;
-            };
-            Some(RemovedRows {
-                anchor: projected.before_line,
-                text,
-            })
+            let block = ChangeBlock { head, worktree };
+            match projection {
+                Projection::Unified => block.unified_rows(),
+                Projection::SplitHead => block.split_rows()[0].take(),
+                Projection::SplitWorktree => block.split_rows()[1].take(),
+            }
         })
         .collect()
+}
+
+fn row_count(block: &DisplayRows) -> usize {
+    match &block.kind {
+        RowKind::Head(lines) => lines.len(),
+        RowKind::Padding(count) => *count,
+    }
 }
 
 fn utf16_paragraphs(text: &str) -> Vec<NSRange> {
@@ -135,10 +142,15 @@ impl ProjectedText {
         }
     }
 
-    fn display(&mut self, before: &str, value: &str) {
+    fn display(&mut self, before: &str, after: &str, projection: Projection) {
         if self.editor.hasMarkedText() {
             return;
         }
+        let value = if projection == Projection::SplitHead {
+            before
+        } else {
+            after
+        };
         if self.editor.string().to_string() != value {
             self.editor.setString(&NSString::from_str(value));
         }
@@ -155,7 +167,7 @@ impl ProjectedText {
             label.removeFromSuperview();
         }
         let stride = f64::from(CODE_LINE);
-        let rows = removed_rows(before, value);
+        let rows = projected_rows(before, after, projection);
         let paragraphs = utf16_paragraphs(value);
         let base_style = || {
             let style = NSMutableParagraphStyle::new();
@@ -171,9 +183,9 @@ impl ProjectedText {
                 storage.addAttribute_value_range(NSParagraphStyleAttributeName, &base_style(), all);
             }
             for block in &rows {
-                if let Some(range) = paragraphs.get(block.anchor) {
+                if let Some(range) = paragraphs.get(block.before_line) {
                     let style = base_style();
-                    style.setParagraphSpacingBefore(stride * block.text.len() as f64);
+                    style.setParagraphSpacingBefore(stride * row_count(&block) as f64);
                     storage.addAttribute_value_range(NSParagraphStyleAttributeName, &style, *range);
                 }
             }
@@ -184,8 +196,8 @@ impl ProjectedText {
         let source: Vec<_> = before.lines().collect();
         let mut bottom = 0.0_f64;
         for block in rows {
-            let count = block.text.len();
-            let top = if let Some(range) = paragraphs.get(block.anchor) {
+            let count = row_count(&block);
+            let top = if let Some(range) = paragraphs.get(block.before_line) {
                 let glyph = layout.glyphIndexForCharacterAtIndex(range.location);
                 let bounds = unsafe {
                     layout
@@ -196,12 +208,14 @@ impl ProjectedText {
                 let used = layout.usedRectForTextContainer(&container);
                 origin.y + used.origin.y + used.size.height
             };
-            for (offset, line) in source
-                .get(block.text)
-                .unwrap_or_default()
-                .iter()
-                .enumerate()
-            {
+            let lines = match block.kind {
+                RowKind::Head(lines) => source.get(lines).unwrap_or_default(),
+                RowKind::Padding(_) => {
+                    bottom = bottom.max(top + stride * count as f64);
+                    continue;
+                }
+            };
+            for (offset, line) in lines.iter().enumerate() {
                 let label = NSTextField::labelWithString(&NSString::from_str(line), self.mtm);
                 label.setFont(Some(&font()));
                 label.setTextColor(Some(&NSColor::systemRedColor()));
@@ -249,9 +263,16 @@ impl NativeComponent for ProjectedText {
             if let Some(value) = value {
                 let before = value["head"].as_str().unwrap_or_default();
                 let after = value["worktree"].as_str().unwrap_or_default();
-                self.editor
-                    .setEditable(!value["busy"].as_bool().unwrap_or(false));
-                self.display(before, after);
+                let projection = match value["projection"].as_str() {
+                    Some("head") => Projection::SplitHead,
+                    Some("worktree") => Projection::SplitWorktree,
+                    _ => Projection::Unified,
+                };
+                self.editor.setEditable(
+                    projection != Projection::SplitHead
+                        && !value["busy"].as_bool().unwrap_or(false),
+                );
+                self.display(before, after, projection);
             }
         }
     }
@@ -272,15 +293,20 @@ pub(crate) fn register(components: &Components) {
 pub(crate) fn editor(
     head: String,
     get: impl Fn() -> String + 'static,
+    projection: impl Fn() -> Projection + 'static,
     busy: impl Fn() -> bool + 'static,
     edit: impl Fn(&str) + 'static,
 ) -> impl IntoElement {
     native(COMPONENT)
         .size_full()
-        .prop(
-            "document",
-            move || json!({"head": head, "worktree": get(), "busy": busy()}),
-        )
+        .prop("document", move || {
+            let projection = match projection() {
+                Projection::SplitHead => "head",
+                Projection::SplitWorktree => "worktree",
+                Projection::Unified => "unified",
+            };
+            json!({"head": head, "worktree": get(), "busy": busy(), "projection": projection})
+        })
         .on_native_event(move |event: &nsh_core::element::NativeEvent| {
             if event.name.as_ref() == "edit" {
                 if let Some(text) = event.data.as_str() {
@@ -296,7 +322,7 @@ pub(crate) fn verify_on_main_thread() {
     let mut text = ProjectedText::new(None, mtm);
     let before = "context before\nold line one\nold line two\ncontext after\n";
     let after = "context before\nnew line\ncontext after\n";
-    text.display(before, after);
+    text.display(before, after, Projection::Unified);
     assert_eq!(text.editor.string().to_string(), after);
     assert_eq!(text.labels.len(), 2);
     assert_eq!(text.labels[0].stringValue().to_string(), "old line one");
@@ -323,6 +349,33 @@ pub(crate) fn verify_on_main_thread() {
         text.labels[1].frame().origin.y + text.labels[1].frame().size.height
             <= origin + current.origin.y + current.size.height - f64::from(CODE_LINE) + 0.5
     );
+    let mut head = ProjectedText::new(None, mtm);
+    text.editor.setSelectedRange(NSRange::new(2, 0));
+    text.display(before, after, Projection::SplitWorktree);
+    head.display(before, after, Projection::SplitHead);
+    assert!(text.labels.is_empty());
+    assert!(head.labels.is_empty());
+    assert_eq!(text.editor.selectedRange(), NSRange::new(2, 0));
+    let bounds_for = |editor: &NSTextView, prefix: &str| {
+        let layout = unsafe { editor.layoutManager().unwrap() };
+        let container = unsafe { editor.textContainer().unwrap() };
+        layout.ensureLayoutForTextContainer(&container);
+        let glyph = layout.glyphIndexForCharacterAtIndex(prefix.encode_utf16().count());
+        let bounds = unsafe {
+            layout.lineFragmentRectForGlyphAtIndex_effectiveRange(glyph, std::ptr::null_mut())
+        };
+        bounds.origin.y + bounds.size.height - f64::from(CODE_LINE)
+    };
+    let head_y = bounds_for(&head.editor, "context before\nold line one\nold line two\n");
+    let worktree_y = bounds_for(&text.editor, "context before\nnew line\n");
+    assert!(
+        (head_y - worktree_y).abs() < 0.5,
+        "{head_y} vs {worktree_y}"
+    );
+    assert_eq!(head.editor.string().to_string(), before);
+    assert_eq!(text.editor.string().to_string(), after);
+    text.display(before, after, Projection::Unified);
+    assert_eq!(text.editor.selectedRange(), NSRange::new(2, 0));
 }
 
 #[cfg(test)]
@@ -335,9 +388,15 @@ mod tests {
             utf16_paragraphs("🙂\na"),
             [NSRange::new(0, 3), NSRange::new(3, 1)]
         );
-        let rows = removed_rows("old\nkeep\ntail\n", "new\nkeep\n");
+        let rows = projected_rows("old\nkeep\ntail\n", "new\nkeep\n", Projection::Unified);
         assert_eq!(rows.len(), 2);
-        assert_eq!((rows[0].anchor, rows[0].text.clone()), (0, 0..1));
-        assert_eq!((rows[1].anchor, rows[1].text.clone()), (2, 2..3));
+        assert_eq!(
+            (rows[0].before_line, rows[0].kind.clone()),
+            (0, RowKind::Head(0..1))
+        );
+        assert_eq!(
+            (rows[1].before_line, rows[1].kind.clone()),
+            (2, RowKind::Head(2..3))
+        );
     }
 }

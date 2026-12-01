@@ -687,11 +687,31 @@ pub(super) fn file_editor(
             let worktree_editor = worktree_editor.clone();
             dynamic(move || render_for(DiffTarget::Gutter(worktree_editor.clone())))
         };
+        #[cfg(all(target_os = "macos", debug_assertions))]
+        let native_projection = crate::acceptance::flag("GITUI_PROJECTED_DIFF");
         let left = {
             let path = path.clone();
             let base = source.base.clone();
             let worktree_editor = worktree_editor.clone();
+            #[cfg(all(target_os = "macos", debug_assertions))]
+            let native_text = get_text.clone();
             move || {
+                #[cfg(all(target_os = "macos", debug_assertions))]
+                if native_projection {
+                    let get = native_text.clone();
+                    return editor_column(
+                        language,
+                        "diff.headVersion",
+                        crate::ui::projected_text::editor(
+                            base.clone(),
+                            get,
+                            || crate::ui::projected_text::Projection::SplitHead,
+                            || true,
+                            |_| {},
+                        )
+                        .into_element(),
+                    );
+                }
                 editor_column(
                     language,
                     "diff.headVersion",
@@ -738,23 +758,22 @@ pub(super) fn file_editor(
             })
         });
         #[cfg(all(target_os = "macos", debug_assertions))]
-        let projected = if crate::acceptance::flag("GITUI_PROJECTED_DIFF") {
-            let head = source_head.clone();
+        let projected = if native_projection {
             let get_text = get_text.clone();
             let write = write.clone();
             Some(
-                when(
-                    move || !split.get(),
+                crate::ui::projected_text::editor(
+                    source_head,
+                    get_text,
                     move || {
-                        let get_text = get_text.clone();
-                        let write = write.clone();
-                        crate::ui::projected_text::editor(
-                            head.clone(),
-                            get_text,
-                            move || busy.get(),
-                            move |value| write(value),
-                        )
+                        if split.get() {
+                            crate::ui::projected_text::Projection::SplitWorktree
+                        } else {
+                            crate::ui::projected_text::Projection::Unified
+                        }
                     },
+                    move || busy.get(),
+                    move |value| write(value),
                 )
                 .into_element(),
             )
@@ -788,17 +807,15 @@ pub(super) fn file_editor(
             .child(editor_columns(
                 split,
                 left,
-                view()
-                    .flex_row()
-                    .size_full()
-                    .min_h_0()
-                    .relative()
-                    .child(gutter)
-                    .child(view().flex_1().min_w_0().min_h_0().child(right))
-                    .when_some(projected, |content, projected| {
-                        content.child(view().absolute().inset(px(0.0)).child(projected))
-                    })
-                    .into_element(),
+                projected.unwrap_or_else(|| {
+                    view()
+                        .flex_row()
+                        .size_full()
+                        .min_h_0()
+                        .child(gutter)
+                        .child(view().flex_1().min_w_0().min_h_0().child(right))
+                        .into_element()
+                }),
                 language,
             ))
             .child(view().flex_1().min_h_0().child(preview))
