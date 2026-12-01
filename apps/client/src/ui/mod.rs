@@ -17,6 +17,7 @@ pub(crate) mod button;
 pub(crate) mod check;
 pub(crate) mod code_alignment;
 pub(crate) mod dialog;
+pub(crate) mod diff_rows;
 pub(crate) mod diff_surface;
 pub(crate) mod feedback;
 pub(crate) mod field;

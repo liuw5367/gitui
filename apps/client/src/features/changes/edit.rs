@@ -715,6 +715,10 @@ pub(super) fn file_editor(
                 )
             }
         };
+        let document_lines = {
+            let get_text = get_text.clone();
+            computed(move || get_text().split('\n').count())
+        };
         let right = crate::ui::text_input::code_editor(
             path.clone(),
             get_text,
@@ -737,7 +741,15 @@ pub(super) fn file_editor(
                 })
             },
         )
-        .decorations(move || align.with(|panes| decorate(&panes[1], true)))
+        .decorations(move || {
+            align.with(|panes| {
+                crate::ui::code_alignment::worktree_decorations(
+                    panes,
+                    split.get(),
+                    document_lines.get(),
+                )
+            })
+        })
         .component_ref(&worktree_editor);
         view()
             .flex_col()

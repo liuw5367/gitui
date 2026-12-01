@@ -2,8 +2,12 @@ use std::cell::Cell;
 use std::ops::Range;
 use std::rc::Rc;
 
+use super::diff_rows::ChangeBlock;
 use imara_diff::{Algorithm, Diff, InternedInput};
-use nsh_base::{Editor, EditorApi, EditorDecoration, EditorPosition, EditorRange};
+use nsh_base::{
+    Editor, EditorApi, EditorDecoration, EditorGutterMark, EditorGutterPlacement, EditorPosition,
+    EditorRange,
+};
 use nsh_core::prelude::*;
 
 pub(crate) fn changed_lines(before: &str, after: &str) -> [Vec<Range<usize>>; 2] {
@@ -35,6 +39,48 @@ fn corresponding_line(line: f32, changes: &[Vec<Range<usize>>; 2], source: usize
         shift = to.end as f32 - from.end as f32;
     }
     (line + shift).max(0.0)
+}
+
+pub(crate) fn worktree_decorations(
+    changes: &[Vec<Range<usize>>; 2],
+    split: bool,
+    line_count: usize,
+) -> Vec<EditorDecoration> {
+    let mut decorations = decorate(&changes[1], true);
+    let style = nsh_core::element::Style::from(
+        nsh_core::element::StyleRefinement::default().bg(crate::design::del_fg()),
+    );
+    for (head, worktree) in changes[0].iter().zip(&changes[1]) {
+        let block = ChangeBlock {
+            head: head.clone(),
+            worktree: worktree.clone(),
+        };
+        let marker = if split {
+            if !worktree.is_empty() {
+                continue;
+            }
+            let [_, worktree] = block.split_rows();
+            worktree
+        } else {
+            block.unified_rows()
+        };
+        let Some(marker) = marker else { continue };
+        let line = marker.before_line.min(line_count.saturating_sub(1));
+        let column = if marker.before_line >= line_count {
+            u32::MAX
+        } else {
+            0
+        };
+        let at = EditorPosition::new(line as u32, column);
+        let mut gutter = EditorGutterMark::default();
+        gutter.style = Some(style.clone());
+        gutter.placement = EditorGutterPlacement::Before;
+        let mut decoration = EditorDecoration::default();
+        decoration.range = EditorRange::new(at, at);
+        decoration.gutter = Some(gutter);
+        decorations.push(decoration);
+    }
+    decorations
 }
 
 pub(crate) fn sync_diff_editors(
@@ -302,23 +348,37 @@ pub(crate) fn decorate(ranges: &[Range<usize>], added: bool) -> Vec<EditorDecora
 mod tests {
     use super::*;
 
+    #[component]
+    fn ProjectedGutter() -> impl IntoElement {
+        let changes = [vec![1..3, 6..8], vec![1..2, 5..5]];
+        let gutter_marks = |split| {
+            worktree_decorations(&changes, split, 5)
+                .into_iter()
+                .filter_map(|style| style.gutter.map(|mark| (style.range.start, mark.placement)))
+                .collect::<Vec<_>>()
+        };
+        let eof = (
+            EditorPosition::new(4, u32::MAX),
+            EditorGutterPlacement::Before,
+        );
+        let unified = gutter_marks(false)
+            == [
+                (EditorPosition::new(1, 0), EditorGutterPlacement::Before),
+                eof,
+            ];
+        let split = gutter_marks(true) == [eof];
+        text(format!("Unified markers {unified}, Split markers {split}"))
+    }
+
     #[test]
-    fn split_connector_is_visible_when_either_end_intersects_the_viewport() {
-        let crossing = ChangeConnector {
-            head: [-24.0, -23.0],
-            worktree: [20.0, 38.0],
-        };
-        assert!(crossing.visible(100.0));
-        let below = ChangeConnector {
-            head: [105.0, 106.0],
-            worktree: [120.0, 140.0],
-        };
-        assert!(!below.visible(100.0));
-        let above = ChangeConnector {
-            head: [-50.0, -30.0],
-            worktree: [-20.0, -19.0],
-        };
-        assert!(!above.visible(100.0));
+    fn unified_marks_old_rows_before_the_corresponding_worktree_line() {
+        use nsh_core::element::Root;
+        let mut app = nsh_testing::Headless::start(nsh_engine::EngineConfig::new(Root::of::<
+            ProjectedGutter,
+        >()))
+        .unwrap();
+        app.wait_for("text:Unified markers true, Split markers true")
+            .unwrap();
     }
 
     #[component]
