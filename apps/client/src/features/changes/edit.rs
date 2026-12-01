@@ -620,6 +620,9 @@ pub(super) fn file_editor(
         #[cfg(target_os = "macos")]
         let native_rows = signal(None);
         #[cfg(target_os = "macos")]
+        let (head_numbers, worktree_numbers) = (signal(Vec::new()), signal(Vec::new()));
+
+        #[cfg(target_os = "macos")]
         let (head_offset, worktree_offset) = (signal(None), signal(None));
         #[cfg(target_os = "macos")]
         if native_projection {
@@ -734,17 +737,27 @@ pub(super) fn file_editor(
                     return editor_column(
                         language,
                         "diff.headVersion",
-                        crate::ui::projected_text::editor(
-                            native_head,
-                            base.clone(),
-                            get,
-                            || crate::ui::projected_text::Projection::SplitHead,
-                            || true,
-                            |_| {},
-                            signal(None),
-                            head_offset,
-                        )
-                        .into_element(),
+                        view()
+                            .size_full()
+                            .flex_row()
+                            .child(crate::ui::projected_text::line_number_gutter(
+                                native_head,
+                                head_numbers,
+                            ))
+                            .child(view().flex_1().min_w_0().min_h_0().child(
+                                crate::ui::projected_text::editor(
+                                    native_head,
+                                    base.clone(),
+                                    get,
+                                    || crate::ui::projected_text::Projection::SplitHead,
+                                    || true,
+                                    |_| {},
+                                    signal(None),
+                                    head_offset,
+                                    head_numbers,
+                                ),
+                            ))
+                            .into_element(),
                     );
                 }
                 editor_column(
@@ -812,6 +825,7 @@ pub(super) fn file_editor(
                     move |value| write(value),
                     native_rows,
                     worktree_offset,
+                    worktree_numbers,
                 )
                 .into_element(),
             )
@@ -850,6 +864,14 @@ pub(super) fn file_editor(
                     .size_full()
                     .min_h_0()
                     .child(gutter)
+                    .when(cfg!(target_os = "macos"), |content| {
+                        #[cfg(target_os = "macos")]
+                        let content = content.child(crate::ui::projected_text::line_number_gutter(
+                            native_worktree,
+                            worktree_numbers,
+                        ));
+                        content
+                    })
                     .child(
                         view()
                             .flex_1()

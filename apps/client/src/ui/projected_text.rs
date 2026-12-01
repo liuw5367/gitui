@@ -105,7 +105,10 @@ struct ProjectedText {
     scroll: Retained<NSScrollView>,
     editor: Retained<NSTextView>,
     labels: Vec<Retained<NSTextField>>,
+    old_numbers: Vec<u32>,
+    reported_numbers: Option<Value>,
     paragraphs: Vec<NSRange>,
+    final_line: bool,
     requested_lines: Vec<u64>,
     last_hunk_rows: Option<Value>,
     reported_scroll: Option<f64>,
@@ -145,7 +148,10 @@ impl ProjectedText {
             scroll,
             editor,
             labels: Vec::new(),
+            old_numbers: Vec::new(),
+            reported_numbers: None,
             paragraphs: Vec::new(),
+            final_line: true,
             requested_lines: Vec::new(),
             last_hunk_rows: None,
             reported_scroll: None,
@@ -160,6 +166,10 @@ impl ProjectedText {
     }
 
     fn visible_hunk_rows(&self, lines: &[u64]) -> Vec<(usize, f64)> {
+        self.visible_rows(lines.len(), |index| lines[index])
+    }
+
+    fn visible_rows(&self, count: usize, line_at: impl Fn(usize) -> u64) -> Vec<(usize, f64)> {
         let Some(layout) = (unsafe { self.editor.layoutManager() }) else {
             return Vec::new();
         };
@@ -188,12 +198,45 @@ impl ProjectedText {
                 }
             }
         };
-        let first = lines.partition_point(|&line| top(line) + stride <= viewport.origin.y);
-        let last =
-            lines.partition_point(|&line| top(line) < viewport.origin.y + viewport.size.height);
+        let boundary = |before: &dyn Fn(f64) -> bool| {
+            let (mut lo, mut hi) = (0, count);
+            while lo < hi {
+                let mid = lo + (hi - lo) / 2;
+                if before(top(line_at(mid))) {
+                    lo = mid + 1;
+                } else {
+                    hi = mid;
+                }
+            }
+            lo
+        };
+        let first = boundary(&|y| y + stride <= viewport.origin.y);
+        let last = boundary(&|y| y < viewport.origin.y + viewport.size.height);
         (first..last)
-            .map(|index| (index, top(lines[index]) - viewport.origin.y))
+            .map(|index| (index, top(line_at(index)) - viewport.origin.y))
             .collect()
+    }
+
+    fn line_numbers(&self) -> Vec<(bool, u32, f64)> {
+        let viewport = self.clip().bounds();
+        let length = self.paragraphs.len();
+        let mut rows: Vec<_> = self
+            .visible_rows(length + usize::from(self.final_line), |index| index as u64)
+            .into_iter()
+            .map(|(index, y)| (false, index as u32 + 1, y))
+            .collect();
+        rows.extend(
+            self.old_numbers
+                .iter()
+                .zip(&self.labels)
+                .filter_map(|(&number, label)| {
+                    let frame = label.frame();
+                    let y = frame.origin.y - viewport.origin.y;
+                    (y + frame.size.height > 0.0 && y < viewport.size.height)
+                        .then_some((true, number, y))
+                }),
+        );
+        rows
     }
 
     fn display(&mut self, before: &str, after: &str, projection: Projection) {
@@ -217,6 +260,7 @@ impl ProjectedText {
         }) else {
             return;
         };
+        self.old_numbers.clear();
         for label in self.labels.drain(..) {
             label.removeFromSuperview();
         }
@@ -224,6 +268,7 @@ impl ProjectedText {
         let changes = changed_lines(before, after);
         let rows = projected_rows(&changes, projection);
         self.paragraphs = utf16_paragraphs(value);
+        self.final_line = value.is_empty() || value.ends_with('\n');
         let paragraphs = &self.paragraphs;
         let base_style = || {
             let style = NSMutableParagraphStyle::new();
@@ -297,12 +342,16 @@ impl ProjectedText {
                 origin.y + used.origin.y + used.size.height
             };
             let lines = match block.kind {
-                RowKind::Head(lines) => source.get(lines).unwrap_or_default(),
+                RowKind::Head(lines) => {
+                    let start = lines.start;
+                    (start, source.get(lines).unwrap_or_default())
+                }
                 RowKind::Padding(_) => {
                     bottom = bottom.max(top + stride * count as f64);
                     continue;
                 }
             };
+            let (start, lines) = lines;
             for (offset, line) in lines.iter().enumerate() {
                 let label = NSTextField::labelWithString(&NSString::from_str(line), self.mtm);
                 label.setFont(Some(&font()));
@@ -325,6 +374,7 @@ impl ProjectedText {
                 ));
                 self.editor.addSubview(&label);
                 self.labels.push(label);
+                self.old_numbers.push((start + offset + 1) as u32);
                 bottom = bottom.max(y + stride);
             }
         }
@@ -366,6 +416,16 @@ impl NativeComponent for ProjectedText {
     }
 
     fn command(&mut self, name: &str, args: &Value) {
+        if name == "lineNumbers" {
+            let rows = json!(self.line_numbers());
+            if self.reported_numbers.as_ref() != Some(&rows) {
+                if let Some(events) = &self._events {
+                    events.ivars().context.emit("lineNumbers", rows.clone());
+                }
+                self.reported_numbers = Some(rows);
+            }
+            return;
+        }
         if name == "resetScrollReport" {
             self.reported_scroll = None;
             return;
@@ -448,6 +508,7 @@ pub(crate) fn editor(
     edit: impl Fn(&str) + 'static,
     hunk_rows: Signal<Option<Value>>,
     scroll_position: Signal<Option<f64>>,
+    numbers: Signal<Vec<(bool, u32, Points)>>,
 ) -> impl IntoElement {
     native(COMPONENT)
         .size_full()
@@ -469,8 +530,66 @@ pub(crate) fn editor(
                 hunk_rows.set(Some(event.data.clone()));
             } else if event.name.as_ref() == "scrollPosition" {
                 scroll_position.set(event.data.as_f64());
+            } else if event.name.as_ref() == "lineNumbers" {
+                let rows = serde_json::from_value::<Vec<(bool, u32, f32)>>(event.data.clone())
+                    .unwrap_or_default();
+                numbers.set(
+                    rows.into_iter()
+                        .map(|(old, number, y)| (old, number, px(y)))
+                        .collect(),
+                );
             }
         })
+}
+
+pub(crate) fn line_number_gutter(
+    editor: ElementRef,
+    rows: Signal<Vec<(bool, u32, Points)>>,
+) -> impl IntoElement {
+    spawn(async move {
+        loop {
+            timer(std::time::Duration::from_millis(32)).await;
+            if rows.try_get().is_none() {
+                break;
+            }
+            editor.command("lineNumbers", Value::Null);
+        }
+    });
+    view()
+        .relative()
+        .overflow_hidden()
+        .h_full()
+        .w(px(CODE_LINE * 2.0))
+        .flex_shrink_0()
+        .bg(crate::design::panel)
+        .child(each(
+            rows,
+            |row| (row.0, row.1),
+            move |row, _| {
+                let (old, number, _) = row.get_untracked();
+                view()
+                    .absolute()
+                    .top(move || row.with(|row| row.2))
+                    .w_full()
+                    .h(px(CODE_LINE))
+                    .flex_row()
+                    .justify_end()
+                    .items_center()
+                    .pr(px(super::GAP_SM))
+                    .child(
+                        text(number.to_string())
+                            .text_size(px(super::META))
+                            .font_family(super::MONO)
+                            .text_color(move || {
+                                if old {
+                                    crate::design::del_fg()
+                                } else {
+                                    crate::design::text3()
+                                }
+                            }),
+                    )
+            },
+        ))
 }
 
 pub(crate) fn sync_scroll(split: Signal<bool>, panes: [(ElementRef, Signal<Option<f64>>); 2]) {
@@ -605,6 +724,20 @@ pub(crate) fn verify_on_main_thread() {
     let old = text.labels[1].frame();
     let row_top = visible[0].1 + text.clip().bounds().origin.y;
     assert!((row_top - old.origin.y - old.size.height).abs() < 0.5);
+    text.command("lineNumbers", &Value::Null);
+    let rows = text.reported_numbers.as_ref().unwrap().as_array().unwrap();
+    let old_row = rows
+        .iter()
+        .find(|row| row[0] == true && row[1] == 3)
+        .unwrap();
+    let new_row = rows
+        .iter()
+        .find(|row| row[0] == false && row[1] == 2)
+        .unwrap();
+    assert!(
+        (new_row[2].as_f64().unwrap() - old_row[2].as_f64().unwrap() - f64::from(CODE_LINE)).abs()
+            < 0.5
+    );
 
     let long: String = (0..80).map(|line| format!("line {line}\n")).collect();
     text.scroll.setFrameSize(NSSize::new(360.0, 120.0));
@@ -612,6 +745,9 @@ pub(crate) fn verify_on_main_thread() {
     text.editor.setSelectedRange(NSRange::new(2, 0));
     text.command("revealLine", &json!(50));
     assert!(text.clip().bounds().origin.y > 0.0);
+    let rows = text.line_numbers();
+    assert!(rows.iter().all(|row| !row.0 && row.1 != 1));
+    assert!(rows.iter().any(|row| row.1 == 51));
     text.command("hunkRows", &json!([0, 50, 79]));
     let visible = &text.last_hunk_rows.as_ref().unwrap()["rows"];
     assert_eq!(visible.as_array().unwrap().len(), 1);
