@@ -6,14 +6,14 @@
 #   APP_NOTARY_PROFILE notarytool keychain profile
 #
 # Optional:
-#   APP_VERSION (default 1.0.0), APP_BUILD (default timestamp)
+#   APP_VERSION (default 1.0.0), APP_BUILD (default Unix timestamp in seconds)
 #   APP_OUT     (default dist)
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
 VERSION="${APP_VERSION:-1.0.0}"
-BUILD="${APP_BUILD:-$(date +%Y%m%d%H%M)}"
+BUILD="${APP_BUILD:-$(date +%s)}"
 OUT="${APP_OUT:-dist}"
 NAME="$(/usr/bin/plutil -extract name raw -expect string nsh.json)"
 IDENTITY="${APP_SIGN_IDENTITY:-}"
@@ -26,7 +26,7 @@ fi
 
 mkdir -p "$OUT"
 
-nsh package \
+CARGO_PROFILE_RELEASE_STRIP=symbols nsh package \
   --target macos \
   --out "$OUT" \
   --app-version "$VERSION" \

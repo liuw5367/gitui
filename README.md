@@ -64,10 +64,12 @@ APP_HOME=/tmp/app-home nsh run
 
 ```sh
 cd apps/client
-nsh package --target macos --out dist
+CARGO_PROFILE_RELEASE_STRIP=symbols nsh package --target macos --out dist
 ```
 
 产物为 `apps/client/dist/Git Client.app`。NSH 会为 macOS 应用添加 ad-hoc 签名；本地预览不需要 Developer ID 证书或公证。正式打包用 `apps/client/scripts/release-macos.sh`；脚本调用 `nsh package --target macos`，设置 `APP_SIGN_IDENTITY` 与 `APP_NOTARY_PROFILE` 后继续 Developer ID 签名、公证与 stapling。
+
+预览命令和发布脚本都通过 `CARGO_PROFILE_RELEASE_STRIP` 让 NSH 生成的 Cargo workspace 裁剪发布版符号，以减少 macOS 应用包与分发 ZIP 的体积。裁剪后，崩溃堆栈中的函数名可能减少。
 
 ## 验证
 
