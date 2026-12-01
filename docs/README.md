@@ -12,6 +12,8 @@ History 页面优化要求：标题后显示提交数，分支、作者与高级
 
 History 单选提交的检查器支持切换到完整提交快照文件树，并在中栏只读查看当时的文件内容。 Diff 和快照文件树共用 macOS 原生文件预览，媒体预览按中栏可用尺寸保持比例。拖选底部提交 Info 的文字后，可按 ⌘C 复制选中内容。操作和预览范围见[客户端 README](../apps/client/README.md)。
 
+操作日志的长条目默认折叠，可逐条展开和收起。阈值与搜索行为见[客户端 README](../apps/client/README.md#ui-层与界面规则)。
+
 应用自绘弹窗统一采用 Compare reference 的标题栏和底栏，表单与 Compare 的操作按钮统一为 New Branch 的常规尺寸；分支、标签、远程、贮藏、工作树和身份表单均提供本地化 placeholder，未显示字段不占间距，输入不重建整张表单。Edit Commit Message、Squash、Hook 日志、凭据和设置确认沿用同一面板，同步窗口对齐标题栏／底栏；命令面板与轻量浮层保留专用结构。文件 History 列表左右增加内距。交互与样式入口见[菜单和对话框](pages/menus.md)、[组件层](design/UI-KIT.md)与[文件历史](pages/blame-history.md)。
 
 `docs/` 按主题分目录：一个主题一个文件夹，文件夹里的 `README.md` 是该主题的入口。

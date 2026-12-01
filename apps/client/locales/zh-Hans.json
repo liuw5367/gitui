@@ -11,6 +11,8 @@
     "exit": "退出码 %{code}",
     "noExit": "进程未返回退出码",
     "truncated": "输出已截断",
+    "expand": "展开",
+    "collapse": "收起",
     "more": "加载更多"
   },
   "app": {

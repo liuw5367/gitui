@@ -3,6 +3,7 @@ use crate::{design, i18n, ui};
 use chrono::{DateTime, Local};
 use nsh_core::prelude::*;
 use serde::{Deserialize, Serialize};
+use std::collections::HashSet;
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
@@ -10,9 +11,16 @@ use std::sync::LazyLock;
 
 const OUTPUT_LIMIT: usize = 256 * 1024;
 const PAGE_SIZE: usize = 30;
+const COLLAPSED_LINES: usize = 6;
+const COLLAPSED_CHARS: usize = 240;
+
+// 日志在文件中追加，文件路径与记录的结束字节位置可区分内容相同的记录。
+type EntryId = (PathBuf, u64);
 
 #[derive(Clone, Deserialize, PartialEq, Serialize)]
 struct Entry {
+    #[serde(skip)]
+    id: EntryId,
     repository: Option<PathBuf>,
     started: i64,
     elapsed_ms: u64,
@@ -167,6 +175,7 @@ fn append(
     let stderr = output(stderr);
     let stdout = output(stdout);
     let entry = Entry {
+        id: EntryId::default(),
         repository: record
             .directory
             .map(|path| path.canonicalize().unwrap_or(path)),
@@ -225,7 +234,7 @@ fn log_days(directory: &Path, legacy: &Path) -> Vec<String> {
 }
 
 fn read_day(
-    file: &Path,
+    path: &Path,
     repository: Option<&Path>,
     limit: usize,
     query: &str,
@@ -238,7 +247,7 @@ fn read_day(
         })
         .transpose()
         .map_err(io::Error::other)?;
-    let file = match File::open(file) {
+    let file = match File::open(path) {
         Ok(file) => file,
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
         Err(error) => return Err(error),
@@ -266,11 +275,14 @@ fn read_day(
             }
             _ => 0,
         };
+        let mut line_end = position + size as u64 + remainder.len() as u64;
         let mut lines = block[start..].rsplit(|byte| *byte == b'\n');
         let mut last = lines.next().unwrap_or_default().to_vec();
         last.append(&mut remainder);
         for line in std::iter::once(last.as_slice()).chain(lines) {
-            if let Ok(entry) = serde_json::from_slice::<Entry>(line)
+            let end = line_end;
+            line_end = line_end.saturating_sub(line.len() as u64 + 1);
+            if let Ok(mut entry) = serde_json::from_slice::<Entry>(line)
                 && (repository.is_none() || entry.repository.as_deref() == repository)
                 && is_logged_operation(&entry.command)
                 && search.as_ref().is_none_or(|search| {
@@ -279,6 +291,7 @@ fn read_day(
                         .any(|text| search.is_match(text))
                 })
             {
+                entry.id = (path.to_owned(), end);
                 entries.push(entry);
                 if entries.len() == limit {
                     return Ok(entries);
@@ -329,6 +342,7 @@ fn panel_at(
     let list_scroll = element_ref();
     let at_top = signal(true);
     let entries = signal(Option::<Result<Vec<Entry>, ()>>::None);
+    let expanded_entries = signal(HashSet::<EntryId>::new());
     let active_day = move || selected.get().unwrap_or_else(|| days.get()[0].clone());
     spawn(async move {
         let mut previous: Option<(String, [Option<u64>; 2], usize, String)> = None;
@@ -502,7 +516,7 @@ fn panel_at(
                     let more = records.len() > count;
                     let mut list = view().w_full().flex_col();
                     for entry in records.into_iter().take(count) {
-                        list = list.child(row(language, entry));
+                        list = list.child(row(language, entry, expanded_entries));
                     }
                     list.when(more, |list| {
                         list.child(button(
@@ -518,7 +532,28 @@ fn panel_at(
         )
 }
 
-fn row(language: Signal<SharedString>, entry: Entry) -> impl IntoElement {
+fn row(
+    language: Signal<SharedString>,
+    entry: Entry,
+    expanded_entries: Signal<HashSet<EntryId>>,
+) -> impl IntoElement {
+    let fields = [&entry.command, &entry.stdout, &entry.stderr];
+    let foldable = fields
+        .iter()
+        .flat_map(|field| field.lines())
+        .take(COLLAPSED_LINES + 1)
+        .count()
+        > COLLAPSED_LINES
+        || fields
+            .iter()
+            .flat_map(|field| field.chars())
+            .take(COLLAPSED_CHARS + 1)
+            .count()
+            > COLLAPSED_CHARS;
+    // 每行只订阅自己的状态，列表重建时从页面级状态恢复。
+    let expanded =
+        signal(foldable && expanded_entries.with_untracked(|ids| ids.contains(&entry.id)));
+    let id = entry.id.clone();
     let time = DateTime::from_timestamp(entry.started, 0)
         .map(|date| {
             date.with_timezone(&Local)
@@ -541,18 +576,71 @@ fn row(language: Signal<SharedString>, entry: Entry) -> impl IntoElement {
         };
         format!("{time} · {result} · {} ms", entry.elapsed_ms)
     };
-    let mut row = view()
+    view()
         .w_full()
         .flex_col()
         .gap(px(ui::GAP))
         .p(px(ui::GAP))
         .border_b_1()
         .border_color(design::line_soft)
+        .selectable(true)
         .child(
-            text(metadata)
-                .text_size(px(ui::SECONDARY))
-                .text_color(design::text),
+            view()
+                .flex_row()
+                .items_center()
+                .gap(px(ui::GAP))
+                .child(
+                    text(metadata)
+                        .text_size(px(ui::SECONDARY))
+                        .text_color(design::text),
+                )
+                .when(foldable, |header| {
+                    header.child(view().flex_1()).child(button(
+                        move || {
+                            i18n::t(
+                                language.get().as_str(),
+                                if expanded.get() {
+                                    "gitLog.collapse"
+                                } else {
+                                    "gitLog.expand"
+                                },
+                            )
+                        },
+                        ButtonVariant::Ghost,
+                        ButtonSize::Small,
+                        false,
+                        move || {
+                            let open = !expanded.get_untracked();
+                            expanded_entries.update(|ids| {
+                                if open {
+                                    ids.insert(id.clone());
+                                } else {
+                                    ids.remove(&id);
+                                }
+                            });
+                            expanded.set(open);
+                        },
+                    ))
+                }),
         )
+        .child(dynamic(move || {
+            if !foldable || expanded.get() {
+                return details(language, &entry).into_element();
+            }
+            let first_line = entry.command.lines().next().unwrap_or_default();
+            let mut preview: String = first_line.chars().take(COLLAPSED_CHARS).collect();
+            if preview.len() < entry.command.len() {
+                preview.push('…');
+            }
+            command_line(&preview).into_element()
+        }))
+}
+
+fn details(language: Signal<SharedString>, entry: &Entry) -> impl IntoElement {
+    let mut row = view()
+        .w_full()
+        .flex_col()
+        .gap(px(ui::GAP))
         .child(command_line(&entry.command));
     if !entry.stdout.is_empty() {
         row = row.child(code(format!("\n{}", entry.stdout.replace('\0', "\\0"))));
@@ -566,7 +654,7 @@ fn row(language: Signal<SharedString>, entry: Entry) -> impl IntoElement {
             )
             .child(code(entry.stderr.replace('\0', "\\0")));
     }
-    row.selectable(true).when(entry.truncated, |row| {
+    row.when(entry.truncated, |row| {
         row.child(
             text(move || i18n::t(language.get().as_str(), "gitLog.truncated"))
                 .text_size(px(ui::SECONDARY))
@@ -777,7 +865,7 @@ mod tests {
     }
 
     #[test]
-    fn panel_renders_command_and_both_output_streams() {
+    fn panel_toggles_long_output_and_searches_hidden_text() {
         let directory =
             std::env::temp_dir().join(format!("gitui-log-panel-{}", std::process::id()));
         PANEL_DIRECTORY.set(directory.clone()).unwrap();
@@ -789,6 +877,16 @@ mod tests {
             invocation,
             b"fetch output",
             b"fetch error",
+            false,
+        )
+        .unwrap();
+        let mut invocation = record(directory.clone(), SystemTime::now(), 0);
+        invocation.directory = None;
+        append(
+            &directory,
+            invocation,
+            b"long output\nline 2\nline 3\nline 4\nline 5\nline 6\nline 7\n",
+            b"hidden search target",
             false,
         )
         .unwrap();
@@ -821,6 +919,18 @@ mod tests {
                 .as_ref()
                 .is_some_and(|text| text.text.text == "stdout")
         }));
+        let timeout = Duration::from_secs(2);
+        app.wait_for("Expand").unwrap();
+        app.wait_for_gone("hidden search target", timeout).unwrap();
+        app.press("Expand").unwrap();
+        app.wait_for("hidden search target").unwrap();
+        app.type_text("Search commands and output", "line 7")
+            .unwrap();
+        app.wait_for_gone("fetch error", timeout).unwrap();
+        app.wait_for("hidden search target").unwrap();
+        app.press("Collapse").unwrap();
+        app.wait_for_gone("hidden search target", timeout).unwrap();
+        app.wait_for("Expand").unwrap();
         app.type_text("Search commands and output", "no such output")
             .unwrap();
         app.wait_for("No matching operations on this day.").unwrap();

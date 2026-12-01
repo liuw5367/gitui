@@ -11,6 +11,8 @@
     "exit": "Exit %{code}",
     "noExit": "Process did not return an exit code",
     "truncated": "Output truncated",
+    "expand": "Expand",
+    "collapse": "Collapse",
     "more": "Show more"
   },
   "app": {
