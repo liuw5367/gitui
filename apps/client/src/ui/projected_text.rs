@@ -298,6 +298,12 @@ define_class!(
     }
 );
 
+struct WrappedLines {
+    text: String,
+    width: f64,
+    heights: Vec<f64>,
+}
+
 struct ProjectedText {
     scroll: Retained<NSScrollView>,
     editor: Retained<NSTextView>,
@@ -311,6 +317,7 @@ struct ProjectedText {
     wrapped_old_lines: Option<String>,
     old_line_width: f64,
     split_widths: [f64; 2],
+    wrapped_lines: [Option<WrappedLines>; 2],
     reported_width: Option<f64>,
     ignore_whitespace: bool,
     copy_old_line_title: String,
@@ -367,6 +374,7 @@ impl ProjectedText {
             wrapped_old_lines: None,
             old_line_width: 0.0,
             split_widths: [0.0; 2],
+            wrapped_lines: [None, None],
             reported_width: None,
             ignore_whitespace: false,
             copy_old_line_title: String::new(),
@@ -586,13 +594,27 @@ impl ProjectedText {
             && projection != Projection::Unified
             && self.split_widths.iter().all(|width| *width > 1.0)
         {
-            let heights = [before, after]
+            let heights = self
+                .wrapped_lines
+                .each_mut()
                 .into_iter()
-                .zip(self.split_widths)
-                .map(|(text, width)| wrapped_line_heights(text, width, self.mtm))
+                .zip([before, after].into_iter().zip(self.split_widths))
+                .map(|(cached, (text, width))| {
+                    if !cached
+                        .as_ref()
+                        .is_some_and(|entry| entry.width == width && entry.text == text)
+                    {
+                        *cached = Some(WrappedLines {
+                            text: text.to_string(),
+                            width,
+                            heights: wrapped_line_heights(text, width, self.mtm),
+                        });
+                    }
+                    cached.as_ref().unwrap().heights.as_slice()
+                })
                 .collect::<Vec<_>>();
-            let side = usize::from(projection == Projection::SplitWorktree);
-            blocks = split_wrap_padding([&heights[0], &heights[1]], &changes, side)
+            let side = usize::from(projection != Projection::SplitHead);
+            blocks = split_wrap_padding([heights[0], heights[1]], &changes, side)
                 .into_iter()
                 .map(|(line, height)| (line, height, Vec::new()))
                 .collect();
@@ -896,6 +918,9 @@ impl NativeComponent for ProjectedText {
                         && !value["busy"].as_bool().unwrap_or(false),
                 );
                 self.set_soft_wrap(value["wrap"].as_bool().unwrap_or(false));
+                if !self.soft_wrap || projection == Projection::Unified {
+                    self.wrapped_lines = [None, None];
+                }
                 self.show_whitespace = value["whitespace"].as_bool().unwrap_or(false);
                 self.ignore_whitespace = value["ignoreWhitespace"].as_bool().unwrap_or(false);
                 self.wrapped_old_lines = (self.soft_wrap && projection == Projection::Unified)
