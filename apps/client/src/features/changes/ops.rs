@@ -228,7 +228,7 @@ pub(crate) fn read_change_diff(
     return Ok((patch, staged_hunks, staged_patch));
 }
 
-/// 以变更类型、所在侧行号和正文匹配暂存补丁，忽略 Git 对上下文边界的重分组。
+/// 以变更类型、HEAD 侧位置和正文匹配，忽略新侧行号偏移和上下文重分组。
 fn hunk_staging_state(worktree_patch: &str, staged_patch: &str) -> Vec<bool> {
     let worktree = domain::stage::Sections::parse(worktree_patch);
     let staged = domain::stage::Sections::parse(staged_patch);
@@ -247,10 +247,9 @@ fn hunk_staging_state(worktree_patch: &str, staged_patch: &str) -> Vec<bool> {
     };
     let mut hunk_states = Vec::with_capacity(file.hunks.len());
     for hunk in &file.hunks {
-        let marks = hunk_change_line_marks(hunk);
         // hunk 复选框只有二态：index 中对应的每个变更都仍出现在工作区补丁里才勾选。
         // 若 staged 内容被后续编辑替换，刷新路径会把这段 index 内容取消暂存。
-        let changes = marks.iter().flatten().collect::<Vec<_>>();
+        let changes = hunk_change_marks(hunk);
         let staged_changes = staged_marks
             .iter()
             .filter(|(staged_kind, staged_line, _)| {
@@ -259,10 +258,12 @@ fn hunk_staging_state(worktree_patch: &str, staged_patch: &str) -> Vec<bool> {
                     .any(|(kind, line, _)| kind == staged_kind && line == staged_line)
             })
             .collect::<Vec<_>>();
-        let mut available_changes = changes.clone();
+        let mut available_changes = changes;
         let all_staged_changes_match = !staged_changes.is_empty()
             && staged_changes.iter().all(|staged| {
-                let Some(index) = available_changes.iter().position(|change| change == staged)
+                let Some(index) = available_changes
+                    .iter()
+                    .position(|change| change == *staged)
                 else {
                     return false;
                 };
@@ -321,34 +322,35 @@ pub(crate) fn unstage_hunks_missing_from_worktree(
     return Ok(true);
 }
 
-/// 变更类型、所在侧行号与正文；新增行用新侧行号，删除行用旧侧行号。
+/// 替换行按顺序对应 HEAD 的被替换行。超出的新增行以 HEAD 中下一行为锚点。
 fn hunk_change_marks(hunk: &domain::stage::Hunk) -> Vec<(char, u32, String)> {
-    return hunk_change_line_marks(hunk).into_iter().flatten().collect();
-}
-
-fn hunk_change_line_marks(hunk: &domain::stage::Hunk) -> Vec<Option<(char, u32, String)>> {
-    let mut old_line = hunk.old_start;
-    let mut new_line = hunk.new_start;
+    // 旧侧为空时，Git 记录的是插入点前一行（例如从文件首行插入时为 -0,0）。
+    let empty_old = hunk
+        .header
+        .split_ascii_whitespace()
+        .nth(1)
+        .is_some_and(|range| range.ends_with(",0"));
+    let mut old_line = hunk.old_start + u32::from(empty_old);
+    let mut next_added = old_line;
     let mut marks = Vec::new();
     for raw in &hunk.lines {
         match domain::stage::classify(raw) {
             Some(domain::stage::LineKind::Add) => {
-                marks.push(Some(('+', new_line, raw[1..].to_string())));
-                new_line += 1;
+                marks.push(('+', next_added.min(old_line), raw[1..].to_string()));
+                next_added += 1;
             }
             Some(domain::stage::LineKind::Remove) => {
-                marks.push(Some(('-', old_line, raw[1..].to_string())));
+                marks.push(('-', old_line, raw[1..].to_string()));
                 old_line += 1;
             }
             Some(domain::stage::LineKind::Context) => {
-                marks.push(None);
                 old_line += 1;
-                new_line += 1;
+                next_added = old_line;
             }
-            None => marks.push(None),
+            None => {}
         }
     }
-    return marks;
+    marks
 }
 
 /// 把一个变更文件放进某个清单（`None` 放回默认清单）。
@@ -1047,10 +1049,10 @@ mod tests {
             .expect("git");
         assert!(status.success());
 
-        // 两处远端改动，形成两个 hunk。
+        // 先暂存底部新增段。顶部未暂存的新增行会让工作区行号比 index 多一行。
         let mut changed: Vec<String> = (1..=30).map(|index| format!("line{index}")).collect();
-        changed[1] = "line2-changed".to_string();
-        changed[27] = "line28-changed".to_string();
+        changed.insert(27, "inserted-bottom".to_string());
+        changed.insert(1, "inserted-top".to_string());
         std::fs::write(repo.path.join("f.txt"), format!("{}\n", changed.join("\n")))
             .expect("write");
 
@@ -1061,26 +1063,25 @@ mod tests {
             .position(|entry| entry.path == "f.txt")
             .expect("f.txt");
         load_change_diff(&mut tab, index);
-        let sections = domain::stage::Sections::parse(tab.change_diff.raw.as_str());
-        assert_eq!(sections.files[0].hunks.len(), 2, "应有两个 hunk");
+        assert_eq!(tab.change_hunk_staged, [false, false]);
+        apply_piece(&mut tab, 1, false).expect("stage bottom hunk");
+        assert!(tab.changes[index].is_partially_staged());
+        let git = tab.open_repo().unwrap();
+        let staged = git
+            .staged_file_patch_from_head_with_whitespace("f.txt", false)
+            .unwrap();
+        assert!(staged.contains("+inserted-bottom"));
+        assert!(!staged.contains("+inserted-top"));
+        assert_eq!(tab.change_hunk_staged, [false, true]);
 
-        // 只暂存第二个 hunk。
-        apply_piece(&mut tab, 1, false).expect("stage hunk");
+        assert!(!unstage_hunks_missing_from_worktree(&git, &tab.change_diff.raw, &staged).unwrap());
+        apply_piece(&mut tab, 1, true).expect("unstage bottom hunk");
+        assert_eq!(tab.change_hunk_staged, [false, false]);
         assert!(
-            tab.changes
-                .iter()
-                .any(|entry| entry.path == "f.txt" && entry.staged),
-            "文件应有一部分进了暂存区"
+            git.staged_file_patch_from_head_with_whitespace("f.txt", false)
+                .unwrap()
+                .is_empty()
         );
-        // 工作区仍保留第一个 hunk 的改动。
-        let diff = std::process::Command::new("git")
-            .arg("-C")
-            .arg(&repo.path)
-            .args(["diff", "--", "f.txt"])
-            .output()
-            .expect("git");
-        let diff = String::from_utf8_lossy(&diff.stdout).to_string();
-        assert!(diff.contains("line2-changed"), "第一个 hunk 还在工作区");
     }
 
     #[test]

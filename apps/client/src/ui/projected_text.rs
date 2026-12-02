@@ -358,12 +358,31 @@ struct WrappedLines {
     heights: Vec<f64>,
 }
 
+// 上下边界以原生排版坐标为准，包含软换行后的最后一个片段。
+pub(crate) type ChangeBand = (usize, bool, f32, f32);
+pub(crate) type HunkSpan = (usize, f32, f32);
+
+pub(crate) fn change_color(paired: bool, head: bool) -> AdaptiveColor {
+    if paired {
+        crate::design::accent_soft()
+    } else if head {
+        crate::design::del_bg()
+    } else {
+        crate::design::add_bg()
+    }
+}
+
 struct ProjectedText {
     scroll: Retained<NSScrollView>,
     editor: Retained<NSTextView>,
     labels: Vec<Retained<NSTextField>>,
     old_numbers: Vec<u32>,
     reported_numbers: Option<Value>,
+    split_changes: Vec<(usize, std::ops::Range<usize>, bool)>,
+    reported_bands: Vec<ChangeBand>,
+    hunk_ranges: Vec<(usize, std::ops::Range<usize>)>,
+    reported_hunk_spans: Vec<HunkSpan>,
+    split_colors: Option<[[f32; 4]; 3]>,
     paragraphs: Vec<NSRange>,
     final_line: bool,
     show_whitespace: bool,
@@ -423,6 +442,11 @@ impl ProjectedText {
             labels: Vec::new(),
             old_numbers: Vec::new(),
             reported_numbers: None,
+            split_changes: Vec::new(),
+            reported_bands: Vec::new(),
+            hunk_ranges: Vec::new(),
+            reported_hunk_spans: Vec::new(),
+            split_colors: None,
             paragraphs: Vec::new(),
             final_line: true,
             show_whitespace: false,
@@ -503,6 +527,75 @@ impl ProjectedText {
         let last = boundary(&|y| y < viewport.origin.y + viewport.size.height);
         (first..last)
             .map(|index| (index, top(line_at(index)) - viewport.origin.y))
+            .collect()
+    }
+
+    fn change_bands(&self) -> Vec<ChangeBand> {
+        self.visible_spans(self.split_changes.len(), |index| {
+            &self.split_changes[index].1
+        })
+        .into_iter()
+        .map(|(index, top, bottom)| {
+            let (hunk, _, paired) = &self.split_changes[index];
+            (*hunk, *paired, top, bottom)
+        })
+        .collect()
+    }
+
+    fn hunk_spans(&self) -> Vec<HunkSpan> {
+        self.visible_spans(self.hunk_ranges.len(), |index| &self.hunk_ranges[index].1)
+            .into_iter()
+            .map(|(index, top, bottom)| (self.hunk_ranges[index].0, top, bottom))
+            .collect()
+    }
+
+    fn visible_spans<'a>(
+        &self,
+        count: usize,
+        range_at: impl Fn(usize) -> &'a std::ops::Range<usize>,
+    ) -> Vec<HunkSpan> {
+        let Some(layout) = (unsafe { self.editor.layoutManager() }) else {
+            return Vec::new();
+        };
+        let Some(container) = (unsafe { self.editor.textContainer() }) else {
+            return Vec::new();
+        };
+        layout.ensureLayoutForTextContainer(&container);
+        let viewport = self.clip().bounds();
+        let origin = self.editor.textContainerOrigin().y - viewport.origin.y;
+        let fragment = |character| {
+            let glyph = layout.glyphIndexForCharacterAtIndex(character);
+            unsafe {
+                layout.lineFragmentRectForGlyphAtIndex_effectiveRange(glyph, std::ptr::null_mut())
+            }
+        };
+        let bottom = |range: &std::ops::Range<usize>| {
+            let last = self.paragraphs.get(range.end - 1)?;
+            let frame = fragment(last.location + last.length - 1);
+            Some(origin + frame.origin.y + frame.size.height)
+        };
+        let mut first_visible = 0;
+        let mut end = count;
+        while first_visible < end {
+            let middle = first_visible + (end - first_visible) / 2;
+            if bottom(range_at(middle)).is_some_and(|bottom| bottom <= 0.0) {
+                first_visible = middle + 1;
+            } else {
+                end = middle;
+            }
+        }
+        (first_visible..count)
+            .map_while(|index| {
+                let range = range_at(index);
+                let first = self.paragraphs.get(range.start)?;
+                let start = fragment(first.location);
+                let top =
+                    origin + start.origin.y + (start.size.height - f64::from(CODE_LINE)).max(0.0);
+                if top >= viewport.size.height {
+                    return None;
+                }
+                Some((index, top as f32, bottom(range)? as f32))
+            })
             .collect()
     }
 
@@ -758,7 +851,8 @@ impl ProjectedText {
             );
         }
         let side = usize::from(projection != Projection::SplitHead);
-        for range in &changes[side] {
+        self.split_changes.clear();
+        for (index, (range, other)) in changes[side].iter().zip(&changes[1 - side]).enumerate() {
             let Some(last) = range.end.checked_sub(1).filter(|_| !range.is_empty()) else {
                 continue;
             };
@@ -768,10 +862,24 @@ impl ProjectedText {
             };
             let segment =
                 NSRange::new(first.location, last.location + last.length - first.location);
+            let mut color = highlight.clone();
+            if projection != Projection::Unified {
+                let paired = !other.is_empty();
+                self.split_changes.push((index, range.clone(), paired));
+                if let Some(colors) = self.split_colors {
+                    let [r, g, b, a] = colors[if paired { 2 } else { side }];
+                    color = NSColor::colorWithSRGBRed_green_blue_alpha(
+                        r.into(),
+                        g.into(),
+                        b.into(),
+                        a.into(),
+                    );
+                }
+            }
             unsafe {
                 layout.addTemporaryAttribute_value_forCharacterRange(
                     NSBackgroundColorAttributeName,
-                    &highlight,
+                    &color,
                     segment,
                 );
             }
@@ -1026,6 +1134,15 @@ impl NativeComponent for ProjectedText {
                     .then(|| before.to_string());
                 self.split_widths =
                     serde_json::from_value(value["splitWidths"].clone()).unwrap_or_default();
+                self.hunk_ranges = serde_json::from_value::<Vec<std::ops::Range<usize>>>(
+                    value["hunkRanges"].clone(),
+                )
+                .unwrap_or_default()
+                .into_iter()
+                .enumerate()
+                .filter(|(_, range)| !range.is_empty())
+                .collect();
+                self.split_colors = serde_json::from_value(value["splitColors"].clone()).ok();
                 self.copy_old_line_title = value["copyOldLineTitle"]
                     .as_str()
                     .unwrap_or_default()
@@ -1078,6 +1195,20 @@ impl NativeComponent for ProjectedText {
                     events.ivars().context.emit("lineNumbers", rows.clone());
                 }
                 self.reported_numbers = Some(rows);
+            }
+            let bands = self.change_bands();
+            if self.reported_bands != bands {
+                if let Some(events) = &self._events {
+                    events.ivars().context.emit("changeBands", json!(bands));
+                }
+                self.reported_bands = bands;
+            }
+            let hunk_spans = self.hunk_spans();
+            if self.reported_hunk_spans != hunk_spans {
+                if let Some(events) = &self._events {
+                    events.ivars().context.emit("hunkSpans", json!(hunk_spans));
+                }
+                self.reported_hunk_spans = hunk_spans;
             }
             return;
         }
@@ -1167,6 +1298,9 @@ pub(crate) fn editor(
     hunk_rows: Signal<Option<Value>>,
     scroll_position: Signal<Option<f64>>,
     numbers: Signal<Vec<(bool, u32, Points)>>,
+    bands: Signal<Vec<ChangeBand>>,
+    hunk_ranges: Memo<Vec<[std::ops::Range<usize>; 2]>>,
+    hunk_spans: Signal<Vec<HunkSpan>>,
     widths: [Signal<f64>; 2],
     pane: usize,
     language: Signal<SharedString>,
@@ -1182,7 +1316,20 @@ pub(crate) fn editor(
                 Projection::Unified => "unified",
             };
             let (show, ignore, wrap, fold) = options();
-            json!({"head": head, "worktree": get(), "busy": busy(), "projection": projection, "whitespace": show, "ignoreWhitespace": ignore, "wrap": wrap, "syntaxPath": syntax_path, "syntaxDark": dark(), "fold": fold, "expandedFolds": expanded_folds.get(), "foldTitle": crate::i18n::t(&language.get(), "diff.folded"), "copyOldLineTitle": crate::i18n::t(&language.get(), "diff.copyOldLine"), "splitWidths": if wrap && projection != "unified" { widths.map(|width| width.get()) } else { [0.0; 2] }})
+            let is_dark = dark();
+            let split_colors = [
+                change_color(false, true),
+                change_color(false, false),
+                change_color(true, false),
+            ]
+            .map(|color| {
+                let rgba = nsh_core::color::Rgba::from(if is_dark { color.dark } else { color.light });
+                [rgba.r, rgba.g, rgba.b, rgba.a]
+            });
+            let hunk_ranges = hunk_ranges.with(|ranges| {
+                ranges.iter().map(|sides| sides[pane].clone()).collect::<Vec<_>>()
+            });
+            json!({"head": head, "worktree": get(), "busy": busy(), "projection": projection, "whitespace": show, "ignoreWhitespace": ignore, "wrap": wrap, "syntaxPath": syntax_path, "syntaxDark": is_dark, "splitColors": split_colors, "hunkRanges": hunk_ranges, "fold": fold, "expandedFolds": expanded_folds.get(), "foldTitle": crate::i18n::t(&language.get(), "diff.folded"), "copyOldLineTitle": crate::i18n::t(&language.get(), "diff.copyOldLine"), "splitWidths": if wrap && projection != "unified" { widths.map(|width| width.get()) } else { [0.0; 2] }})
         })
         .on_native_event(move |event: &nsh_core::element::NativeEvent| {
             if event.name.as_ref() == "edit" {
@@ -1208,6 +1355,10 @@ pub(crate) fn editor(
                 if let Some(width) = event.data.as_f64() {
                     widths[pane].set(width);
                 }
+            } else if event.name.as_ref() == "hunkSpans" {
+                hunk_spans.set(serde_json::from_value(event.data.clone()).unwrap_or_default());
+            } else if event.name.as_ref() == "changeBands" {
+                bands.set(serde_json::from_value(event.data.clone()).unwrap_or_default());
             } else if event.name.as_ref() == "lineNumbers" {
                 let rows = serde_json::from_value::<Vec<(bool, u32, f32)>>(event.data.clone())
                     .unwrap_or_default();
@@ -1220,9 +1371,53 @@ pub(crate) fn editor(
         })
 }
 
+pub(crate) fn hunk_outlines(spans: [Signal<Vec<HunkSpan>>; 2]) -> Memo<Vec<HunkSpan>> {
+    computed(move || {
+        let mut outline = std::collections::BTreeMap::new();
+        for pane in spans {
+            pane.with(|visible| {
+                for &(index, top, bottom) in visible {
+                    let (start, end) = outline.entry(index).or_insert((top, bottom));
+                    *start = start.min(top);
+                    *end = end.max(bottom);
+                }
+            });
+        }
+        outline
+            .into_iter()
+            .map(|(index, (top, bottom))| (index, top, bottom))
+            .collect()
+    })
+}
+
+pub(crate) fn hunk_outline(outlines: Memo<Vec<HunkSpan>>, head: bool) -> impl IntoElement {
+    each(
+        outlines,
+        |row| row.0,
+        move |row, _| {
+            view()
+                .absolute()
+                .pointer_events(nsh_core::PointerEvents::None)
+                .left(px(0.0))
+                .w_full()
+                .top(move || row.with(|row| px(row.1)))
+                .h(move || row.with(|row| px(row.2 - row.1)))
+                .border_t_1()
+                .border_b_1()
+                .when(head, |outline| outline.border_l_1())
+                .when(!head, |outline| outline.border_r_1())
+                .border_color(crate::design::line_strong)
+        },
+    )
+}
+
 pub(crate) fn line_number_gutter(
     editor: ElementRef,
     rows: Signal<Vec<(bool, u32, Points)>>,
+    bands: Signal<Vec<ChangeBand>>,
+    actions: Option<AnyElement>,
+    split: impl Fn() -> bool + 'static,
+    head: bool,
 ) -> impl IntoElement {
     spawn(async move {
         loop {
@@ -1233,13 +1428,12 @@ pub(crate) fn line_number_gutter(
             editor.command("lineNumbers", Value::Null);
         }
     });
-    view()
+    let numbers = view()
         .relative()
         .overflow_hidden()
         .h_full()
         .w(px(CODE_LINE * 2.0))
         .flex_shrink_0()
-        .bg(crate::design::panel)
         .child(each(
             rows,
             |row| (row.0, row.1),
@@ -1267,7 +1461,32 @@ pub(crate) fn line_number_gutter(
                             }),
                     )
             },
-        ))
+        ));
+    view()
+        .relative()
+        .overflow_hidden()
+        .flex_row()
+        .when(head, |gutter| gutter.flex_row_reverse())
+        .flex_shrink_0()
+        .h_full()
+        .bg(crate::design::panel)
+        .child(when(split, move || {
+            each(
+                bands,
+                |row| row.0,
+                move |row, _| {
+                    view()
+                        .absolute()
+                        .left(px(0.0))
+                        .w_full()
+                        .top(move || row.with(|row| px(row.2)))
+                        .h(move || row.with(|row| px(row.3 - row.2)))
+                        .bg(move || row.with(|row| change_color(row.1, head)))
+                },
+            )
+        }))
+        .children(actions)
+        .child(numbers)
 }
 
 pub(crate) fn sync_scroll(split: Signal<bool>, panes: [(ElementRef, Signal<Option<f64>>); 2]) {
@@ -1445,7 +1664,7 @@ pub(crate) fn verify_on_main_thread() {
             "document",
             Some(&json!({
                 "head": before, "worktree": after, "projection": projection, "wrap": true,
-                "splitWidths": widths,
+                "splitWidths": widths, "hunkRanges": [1..2],
             })),
         );
     }
@@ -1455,6 +1674,19 @@ pub(crate) fn verify_on_main_thread() {
         .map(|pane| pane.visible_hunk_rows(&[2])[0].1);
     assert!((last[0] - last[1]).abs() < 0.5, "{last:?}");
     assert_eq!(split[1].editor.string().to_string(), after);
+    let bands = split.each_ref().map(|pane| pane.change_bands());
+    let [(0, true, left_top, left_bottom)] = bands[0].as_slice() else {
+        panic!("expected one paired change on the HEAD side");
+    };
+    let [(0, true, right_top, right_bottom)] = bands[1].as_slice() else {
+        panic!("expected one paired change on the working-tree side");
+    };
+    assert!((left_top - right_top).abs() < 0.5, "{bands:?}");
+    assert!(left_bottom - left_top > CODE_LINE, "{bands:?}");
+    assert!(
+        (right_bottom - right_top - CODE_LINE).abs() < 0.5,
+        "{bands:?}"
+    );
 
     let mut whitespace = ProjectedText::new(None, mtm);
     whitespace.set_prop(

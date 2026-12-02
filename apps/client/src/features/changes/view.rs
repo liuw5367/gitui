@@ -181,7 +181,7 @@ pub(crate) fn change_diff(
                 on_discard,
                 on_navigate,
             };
-            if let super::edit::DiffTarget::Gutter(editor) = target {
+            if let super::edit::DiffTarget::Gutter(editor, gutter) = target {
                 let sections = domain::stage::Sections::parse(&displayed.raw);
                 let lines = sections
                     .files
@@ -193,8 +193,10 @@ pub(crate) fn change_diff(
                             .collect()
                     })
                     .unwrap_or_default();
-                return crate::ui::diff_surface::hunk_gutter(editor, lines, language, actions)
-                    .into_element();
+                return crate::ui::diff_surface::hunk_gutter(
+                    editor, lines, language, actions, gutter,
+                )
+                .into_element();
             }
             crate::shared::diff::diff_panel(
                 &state,

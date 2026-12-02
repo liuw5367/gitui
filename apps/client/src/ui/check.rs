@@ -145,7 +145,7 @@ pub(crate) fn check_hunk(
             inline_checkbox(
                 move || checked.get(),
                 ui::CODE_LINE,
-                12.0,
+                15.0,
                 move || disabled || unknown.get(),
                 on_change,
             )
@@ -157,7 +157,7 @@ pub(crate) fn check_hunk(
                         .text_color(design::text2)
                         .into_element()
                 } else if checked.get() {
-                    ui::icon::icon_view("check", ui::icon::IconSize::Compact, move || {
+                    ui::icon::icon_view("check", ui::icon::IconSize::Button, move || {
                         design::token("primary-foreground")
                     })
                     .into_element()

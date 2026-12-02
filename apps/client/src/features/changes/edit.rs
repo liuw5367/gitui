@@ -312,7 +312,10 @@ pub(super) type NavigateHunk = crate::ui::diff_surface::InlineNavigation;
 #[derive(Clone)]
 pub(super) enum DiffTarget {
     Preview,
-    Gutter(crate::ui::diff_surface::HunkGeometry),
+    Gutter(
+        crate::ui::diff_surface::HunkGeometry,
+        crate::ui::diff_surface::HunkGutter,
+    ),
 }
 pub(super) type RenderDiff = std::rc::Rc<
     dyn Fn(
@@ -350,6 +353,31 @@ pub(super) fn hunk_editor_lines(hunk: &domain::stage::Hunk) -> (u32, u32) {
         old + context + u32::from(hunk.old_start != 0 && empty_side('-')),
         new + context + u32::from(hunk.new_start != 0 && empty_side('+')),
     )
+}
+
+#[cfg(target_os = "macos")]
+fn hunk_outline_ranges(hunk: &domain::stage::Hunk) -> [std::ops::Range<usize>; 2] {
+    use domain::stage::{LineKind, classify};
+
+    let (head, worktree) = hunk_editor_lines(hunk);
+    let mut kinds = hunk
+        .lines
+        .iter()
+        .filter_map(|line| classify(line))
+        .peekable();
+    while kinds.peek() == Some(&LineKind::Context) {
+        kinds.next();
+    }
+    let (mut seen, mut lengths) = ([0; 2], [0; 2]);
+    for kind in kinds {
+        seen[0] += usize::from(kind != LineKind::Add);
+        seen[1] += usize::from(kind != LineKind::Remove);
+        if kind != LineKind::Context {
+            lengths = seen;
+        }
+    }
+    let [head, worktree] = [head as usize, worktree as usize];
+    [head..head + lengths[0], worktree..worktree + lengths[1]]
 }
 
 fn draft_patch(header: &str, before: &str, after: &str) -> domain::diff::Patch {
@@ -963,6 +991,8 @@ pub(super) fn file_editor(
         #[cfg(target_os = "macos")]
         let (head_numbers, worktree_numbers) = (signal(Vec::new()), signal(Vec::new()));
         #[cfg(target_os = "macos")]
+        let (head_bands, worktree_bands) = (signal(Vec::new()), signal(Vec::new()));
+        #[cfg(target_os = "macos")]
         let native_widths = [signal(0.0), signal(0.0)];
         #[cfg(target_os = "macos")]
         let expanded_folds = signal(Vec::new());
@@ -1038,6 +1068,30 @@ pub(super) fn file_editor(
                 }
             }
         };
+        #[cfg(target_os = "macos")]
+        let hunk_ranges = computed(move || {
+            if !split.get() {
+                return Vec::new();
+            }
+            let ranges = |patch: &domain::diff::Patch| {
+                domain::stage::Sections::parse(&patch.raw)
+                    .files
+                    .first()
+                    .map(|file| file.hunks.iter().map(hunk_outline_ranges).collect())
+                    .unwrap_or_default()
+            };
+            if has_draft.get()
+                && let Some(ranges) =
+                    live.with(|live| live.as_ref().map(|(_, _, patch)| ranges(patch)))
+            {
+                return ranges;
+            }
+            patch.with(|patch| ranges(patch))
+        });
+        #[cfg(target_os = "macos")]
+        let hunk_spans = [signal(Vec::new()), signal(Vec::new())];
+        #[cfg(target_os = "macos")]
+        let hunk_outlines = crate::ui::projected_text::hunk_outlines(hunk_spans);
         let render_for = std::rc::Rc::new(move |target: DiffTarget| {
             let saved_patch = patch.get();
             if !has_draft.get() {
@@ -1082,16 +1136,25 @@ pub(super) fn file_editor(
             let render_for = render_for.clone();
             dynamic(move || render_for(DiffTarget::Preview))
         };
+        use crate::ui::diff_surface::{HunkGeometry, HunkGutter};
+        let geometry = HunkGeometry::Editor(worktree_editor.clone());
+        #[cfg(target_os = "macos")]
+        let geometry = if native_projection {
+            HunkGeometry::Native(native_worktree, native_rows, hunk_outlines)
+        } else {
+            geometry
+        };
         let gutter = {
-            use crate::ui::diff_surface::HunkGeometry;
-            let geometry = HunkGeometry::Editor(worktree_editor.clone());
-            #[cfg(target_os = "macos")]
-            let geometry = if native_projection {
-                HunkGeometry::Native(native_worktree, native_rows)
-            } else {
-                geometry
-            };
-            dynamic(move || render_for(DiffTarget::Gutter(geometry.clone())))
+            let render_for = render_for.clone();
+            let geometry = geometry.clone();
+            dynamic(move || {
+                let gutter = if cfg!(target_os = "macos") && split.get() {
+                    HunkGutter::Stage
+                } else {
+                    HunkGutter::Both
+                };
+                render_for(DiffTarget::Gutter(geometry.clone(), gutter))
+            })
         };
         let left = {
             let path = path.clone();
@@ -1114,11 +1177,9 @@ pub(super) fn file_editor(
                         "diff.headVersion",
                         view()
                             .size_full()
+                            .relative()
+                            .overflow_hidden()
                             .flex_row()
-                            .child(crate::ui::projected_text::line_number_gutter(
-                                native_head,
-                                head_numbers,
-                            ))
                             .child(view().flex_1().min_w_0().min_h_0().child(
                                 crate::ui::projected_text::editor(
                                     native_head,
@@ -1140,18 +1201,42 @@ pub(super) fn file_editor(
                                     signal(None),
                                     head_offset,
                                     head_numbers,
+                                    head_bands,
+                                    hunk_ranges,
+                                    hunk_spans[0],
                                     native_widths,
                                     0,
                                     language,
                                     notice,
                                 ),
                             ))
+                            .child(crate::ui::projected_text::line_number_gutter(
+                                native_head,
+                                head_numbers,
+                                head_bands,
+                                Some({
+                                    let render_for = render_for.clone();
+                                    let geometry = geometry.clone();
+                                    // 使用工作区改动的屏幕位置，也能对齐仅新增的段。
+                                    dynamic(move || {
+                                        render_for(DiffTarget::Gutter(
+                                            geometry.clone(),
+                                            HunkGutter::Discard,
+                                        ))
+                                    })
+                                    .into_element()
+                                }),
+                                || true,
+                                true,
+                            ))
                             .child(crate::ui::code_alignment::native_diff_connectors(
                                 head_numbers,
                                 worktree_numbers,
                                 align,
                                 native_lengths,
+                                [head_bands, worktree_bands],
                             ))
+                            .child(crate::ui::projected_text::hunk_outline(hunk_outlines, true))
                             .into_element(),
                     );
                 }
@@ -1233,6 +1318,9 @@ pub(super) fn file_editor(
                     native_rows,
                     worktree_offset,
                     worktree_numbers,
+                    worktree_bands,
+                    hunk_ranges,
+                    hunk_spans[1],
                     native_widths,
                     1,
                     language,
@@ -1274,15 +1362,20 @@ pub(super) fn file_editor(
                 view()
                     .flex_row()
                     .size_full()
+                    .relative()
+                    .overflow_hidden()
                     .min_h_0()
-                    .child(gutter)
-                    .when(cfg!(target_os = "macos"), |content| {
+                    .child({
                         #[cfg(target_os = "macos")]
-                        let content = content.child(crate::ui::projected_text::line_number_gutter(
+                        let gutter = crate::ui::projected_text::line_number_gutter(
                             native_worktree,
                             worktree_numbers,
-                        ));
-                        content
+                            worktree_bands,
+                            Some(gutter.into_element()),
+                            move || split.get(),
+                            false,
+                        );
+                        gutter
                     })
                     .child(
                         view()
@@ -1291,6 +1384,14 @@ pub(super) fn file_editor(
                             .min_h_0()
                             .child(projected.unwrap_or_else(|| right.into_element())),
                     )
+                    .when(cfg!(target_os = "macos"), |body| {
+                        #[cfg(target_os = "macos")]
+                        let body = body.child(when(
+                            move || split.get(),
+                            move || crate::ui::projected_text::hunk_outline(hunk_outlines, false),
+                        ));
+                        body
+                    })
                     .into_element(),
                 language,
             ))
@@ -1365,8 +1466,13 @@ fn editor_columns(
         .flex_row()
         .flex_1()
         .min_h_0()
-        .child(when(move || split.get(), head))
-        .child(editor_column(language, "diff.workingVersion", worktree))
+        .child(crate::ui::split::horizontal(vec![
+            crate::ui::split::Pane::flex(when(move || split.get(), head))
+                .min(120.0)
+                .visible(move || split.get()),
+            crate::ui::split::Pane::flex(editor_column(language, "diff.workingVersion", worktree))
+                .min(120.0),
+        ]))
 }
 
 fn editor_column(
@@ -1386,6 +1492,7 @@ fn editor_column(
                 .px(px(crate::ui::GAP_SM))
                 .py(px(crate::ui::GAP_XS))
                 .text_size(px(crate::ui::META))
+                .when(label == "diff.headVersion", |title| title.text_right())
                 .text_color(crate::design::text3)
                 .bg(crate::design::panel),
         )
@@ -1538,6 +1645,16 @@ fn confirm_draft_hunk(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn hunk_outline_keeps_internal_context_and_trims_outer_context() {
+        let patch = "diff --git a/f b/f\n--- a/f\n+++ b/f\n@@ -1,5 +1,5 @@\n before\n-old1\n+new1\n between\n-old2\n+new2\n after\n@@ -9,3 +9,2 @@\n before\n-deleted\n after\n";
+        let sections = domain::stage::Sections::parse(patch);
+        let hunks = &sections.files[0].hunks;
+        assert_eq!(hunk_outline_ranges(&hunks[0]), [1..4, 1..4]);
+        assert_eq!(hunk_outline_ranges(&hunks[1]), [9..10, 9..9]);
+    }
 
     #[test]
     fn hunk_navigation_skips_context_and_anchors_empty_sides() {

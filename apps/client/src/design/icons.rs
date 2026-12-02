@@ -38,6 +38,9 @@ pub fn icon(name: &str) -> Option<ImageSrc> {
         "chev-right" => {
             r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6.2 4 10 8l-3.8 4"></path></g></svg>"#
         }
+        "chev-double-right" => {
+            r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16"><path d="m3 4 4 4-4 4m5-8 4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>"#
+        }
         "chev-left" => {
             r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9.8 4 6 8l3.8 4"></path></g></svg>"#
         }

@@ -275,7 +275,18 @@ pub(crate) struct StagingActions {
 pub(crate) enum HunkGeometry {
     Editor(ComponentRef<nsh_base::Editor>),
     #[cfg(target_os = "macos")]
-    Native(ElementRef, Signal<Option<serde_json::Value>>),
+    Native(
+        ElementRef,
+        Signal<Option<serde_json::Value>>,
+        Memo<Vec<super::projected_text::HunkSpan>>,
+    ),
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum HunkGutter {
+    Both,
+    Discard,
+    Stage,
 }
 
 pub(crate) fn hunk_gutter(
@@ -283,6 +294,7 @@ pub(crate) fn hunk_gutter(
     lines: Vec<u32>,
     language: Signal<SharedString>,
     actions: StagingActions,
+    gutter: HunkGutter,
 ) -> impl IntoElement {
     use nsh_base::{EditorApi, EditorPosition, EditorRange};
 
@@ -320,7 +332,20 @@ pub(crate) fn hunk_gutter(
                             .collect()
                     }
                     #[cfg(target_os = "macos")]
-                    HunkGeometry::Native(editor, report) => report.with_untracked(|report| {
+                    HunkGeometry::Native(_, _, outlines) if gutter != HunkGutter::Both => outlines
+                        .with_untracked(|spans| {
+                            spans
+                                .iter()
+                                .filter(|(index, top, _)| {
+                                    *index < lines.len()
+                                        && *top + ui::CODE_LINE > 0.0
+                                        && *top < height.0
+                                })
+                                .map(|&(index, top, _)| (index, px(top)))
+                                .collect()
+                        }),
+                    #[cfg(target_os = "macos")]
+                    HunkGeometry::Native(editor, report, _) => report.with_untracked(|report| {
                         let Some(report) = report
                             .as_ref()
                             .filter(|report| report["lines"] == requested)
@@ -345,11 +370,14 @@ pub(crate) fn hunk_gutter(
     }
     view()
         .h_full()
-        .w(px(ui::CODE_LINE * 2.5))
+        .w(px(if gutter == HunkGutter::Discard {
+            ui::CONTROL_SMALL
+        } else {
+            ui::CODE_LINE * 2.5
+        }))
         .flex_shrink_0()
         .relative()
         .overflow_hidden()
-        .bg(crate::design::panel)
         .on_layout(move |bounds: &Bounds<Points>| height.set(bounds.size.height))
         .child(each(
             rows,
@@ -378,33 +406,40 @@ pub(crate) fn hunk_gutter(
                             AdaptiveColor::TRANSPARENT
                         }
                     })
-                    .child(ui::check::check_hunk(
-                        move || {
-                            crate::i18n::t(
-                                language.get().as_str(),
-                                match label(index) {
-                                    Some(true) => "changes.unstageHunk",
-                                    Some(false) => "changes.stageHunk",
-                                    None => "diff.stageStateUnknown",
-                                },
-                            )
-                        },
-                        move || staged(index).unwrap_or(false),
-                        move || unknown(index).is_none(),
-                        actions.disabled,
-                        move |next| apply(index, !next),
-                    ))
-                    .child(ui::button::icon_button_tuned_tip(
-                        "x",
-                        move || crate::i18n::t(language.get().as_str(), "changes.discardHunk"),
-                        ui::button::ButtonSize::Small,
-                        Some(ui::icon::IconSize::Compact),
-                        Some(std::rc::Rc::new(crate::design::danger)),
-                        None,
-                        actions.disabled,
-                        move || crate::i18n::t(language.get().as_str(), "changes.discardHunk"),
-                        move || discard(index),
-                    ))
+                    .when(gutter != HunkGutter::Stage, |row| {
+                        row.child(ui::button::icon_button_tuned_tip(
+                            "chev-double-right",
+                            move || crate::i18n::t(language.get().as_str(), "changes.discardHunk"),
+                            ui::button::ButtonSize::Small,
+                            Some(ui::icon::IconSize::Inline),
+                            Some(std::rc::Rc::new(crate::design::danger)),
+                            None,
+                            actions.disabled,
+                            move || crate::i18n::t(language.get().as_str(), "changes.discardHunk"),
+                            move || discard(index),
+                        ))
+                    })
+                    .when(gutter == HunkGutter::Stage, |row| {
+                        row.child(view().w(px(ui::CONTROL_SMALL)).flex_shrink_0())
+                    })
+                    .when(gutter != HunkGutter::Discard, |row| {
+                        row.child(ui::check::check_hunk(
+                            move || {
+                                crate::i18n::t(
+                                    language.get().as_str(),
+                                    match label(index) {
+                                        Some(true) => "changes.unstageHunk",
+                                        Some(false) => "changes.stageHunk",
+                                        None => "diff.stageStateUnknown",
+                                    },
+                                )
+                            },
+                            move || staged(index).unwrap_or(false),
+                            move || unknown(index).is_none(),
+                            actions.disabled,
+                            move |next| apply(index, !next),
+                        ))
+                    })
             },
         ))
 }
@@ -820,6 +855,7 @@ mod tests {
                     }),
                     on_navigate: None,
                 },
+                HunkGutter::Both,
             ))
             .child(
                 view().flex_1().min_w_0().child(

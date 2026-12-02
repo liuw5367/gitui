@@ -200,6 +200,7 @@ const CONNECTOR_WIDTH: f32 = 24.0;
 struct ChangeConnector {
     head: [f32; 2],
     worktree: [f32; 2],
+    color: Option<AdaptiveColor>,
 }
 
 impl ChangeConnector {
@@ -209,6 +210,11 @@ impl ChangeConnector {
 
     fn draw(self, painter: Painter) -> Painter {
         let middle = CONNECTOR_WIDTH / 2.0;
+        let painter = if let Some(color) = self.color {
+            painter.fill_color(if dark() { color.dark } else { color.light })
+        } else {
+            painter
+        };
         painter
             .begin_path()
             .move_to(0.0, self.head[0])
@@ -283,6 +289,7 @@ pub(crate) fn diff_connectors(
                         let connector = ChangeConnector {
                             head: bounds(&head, &ranges[0][index])?,
                             worktree: bounds(&worktree, &ranges[1][index])?,
+                            color: None,
                         };
                         connector.visible(height.0).then_some(connector)
                     })
@@ -373,6 +380,7 @@ pub(crate) fn native_diff_connectors(
     worktree: Signal<Vec<(bool, u32, Points)>>,
     changes: Signal<[Vec<Range<usize>>; 2]>,
     document_lengths: Memo<[usize; 2]>,
+    bands: [Signal<Vec<super::projected_text::ChangeBand>>; 2],
 ) -> impl IntoElement {
     let height = signal(Points::ZERO);
     connector_canvas(height, move |height| {
@@ -380,6 +388,7 @@ pub(crate) fn native_diff_connectors(
             return Vec::new();
         }
         let [head_len, worktree_len] = document_lengths.get();
+        let bands = bands.map(|bands| bands.get());
         head.with(|head| {
             worktree.with(|worktree| {
                 changes.with(|ranges| {
@@ -399,15 +408,33 @@ pub(crate) fn native_diff_connectors(
                         .filter_map(|index| {
                             let left = &ranges[0][index];
                             let right = &ranges[1][index];
+                            let bounds = |side: usize, fallback| {
+                                bands[side]
+                                    .iter()
+                                    .find(|(band_index, _, _, _)| *band_index == index)
+                                    .map(|(_, _, top, bottom)| [*top, *bottom])
+                                    .or(fallback)
+                            };
+                            let paired = !left.is_empty() && !right.is_empty();
                             let connector = ChangeConnector {
-                                head: projected_bounds(head, left, right.len(), head_len, height)?,
-                                worktree: projected_bounds(
-                                    worktree,
-                                    right,
-                                    left.len(),
-                                    worktree_len,
-                                    height,
+                                head: bounds(
+                                    0,
+                                    projected_bounds(head, left, right.len(), head_len, height),
                                 )?,
+                                worktree: bounds(
+                                    1,
+                                    projected_bounds(
+                                        worktree,
+                                        right,
+                                        left.len(),
+                                        worktree_len,
+                                        height,
+                                    ),
+                                )?,
+                                color: Some(super::projected_text::change_color(
+                                    paired,
+                                    !left.is_empty(),
+                                )),
                             };
                             connector.visible(height).then_some(connector)
                         })
