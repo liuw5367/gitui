@@ -562,6 +562,7 @@ pub(super) fn file_path_row(entry: &crate::ui::tree::TreeEntry, color: AdaptiveC
             .child(label_view)
             .tooltip(crate::ui::button::text_tooltip(
                 id.strip_prefix("file:")
+                    .or_else(|| id.strip_prefix("directory:"))
                     .unwrap_or(entry.label.as_ref())
                     .to_string(),
             )),
@@ -1229,6 +1230,26 @@ mod tests {
             !visible(&app, "one.rs"),
             "all directory levels should close"
         );
+    }
+
+    #[test]
+    fn nested_directory_rows_show_paths_relative_to_the_parent() {
+        // 回归：子目录行曾显示 src/git，应只显示 git，不重复父目录前缀。
+        let mut app = nsh_testing::Headless::start(nsh_engine::EngineConfig {
+            viewport: size(px(400.0), px(350.0)),
+            ..nsh_engine::EngineConfig::new(nsh_core::element::Root::of::<NestedFileTreeFixture>())
+        })
+        .unwrap();
+        app.first_render().unwrap();
+        let visible = |app: &nsh_testing::Headless, name: &str| {
+            app.screen().layout_nodes().iter().any(|node| {
+                node.text
+                    .as_ref()
+                    .is_some_and(|text| text.text.text == name)
+            })
+        };
+        assert!(visible(&app, "git"), "子目录行显示自身路径段");
+        assert!(!visible(&app, "src/git"), "子目录行不得重复父目录完整路径");
     }
 
     #[test]

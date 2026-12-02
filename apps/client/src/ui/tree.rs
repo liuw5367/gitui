@@ -83,16 +83,24 @@ fn directory_items(
         } else {
             format!("{parent}/{name}")
         };
+        // 展示名是相对最近可见父目录的路径段；只有根层目录显示从仓库根起的完整路径，
+        // 子目录不再重复父目录前缀。节点 id 仍用完整路径，选中、展开与右键动作不变。
+        let mut label = name.clone();
         let mut child = child;
         while compact_single_child && child.files.is_empty() && child.directories.len() == 1 {
             let (name, next) = child.directories.iter().next().unwrap();
             path = format!("{path}/{name}");
+            label = format!("{label}/{name}");
             child = next;
         }
-        let children = directory_items(child, &path, merge_empty_dirs, compact_single_child);
+        let mut children = directory_items(child, &path, merge_empty_dirs, compact_single_child);
         if !merge_empty_dirs || !child.files.is_empty() {
-            items.push(node(format!("directory:{path}"), path.clone(), children));
+            items.push(node(format!("directory:{path}"), label, children));
         } else {
+            // 目录自身被折叠进父层级：子项提升一级，展示名补回被折叠的路径段。
+            for item in &mut children {
+                item.label = format!("{label}/{}", item.label.as_ref()).into();
+            }
             items.extend(children);
         }
     }
@@ -262,7 +270,8 @@ mod tests {
     }
 
     #[test]
-    fn directory_labels_include_the_path_from_repository_root() {
+    fn nested_directory_labels_drop_the_parent_prefix() {
+        // 根层目录显示从仓库根起的路径，子目录只显示相对父目录的路径段。
         let paths = vec!["src/git/file.rs".to_string(), "src/lib.rs".to_string()];
         let (items, _) = file_tree(paths, false, false);
         let git = items[0]
@@ -272,6 +281,39 @@ mod tests {
             .expect("nested directory should be present");
 
         assert_eq!(items[0].label.as_ref(), "src");
-        assert_eq!(git.label.as_ref(), "src/git");
+        assert_eq!(git.label.as_ref(), "git");
+        assert_eq!(git.id.as_ref(), "directory:src/git");
+    }
+
+    #[test]
+    fn compacted_child_directory_keeps_only_its_own_path_segments() {
+        // 回归：子层级曾显示 apps/client/src/features/changes，应显示 src/features/changes。
+        let paths = vec![
+            "apps/client/nsh.json".to_string(),
+            "apps/client/src/features/changes/view.rs".to_string(),
+        ];
+        let (items, _) = file_tree(paths, true, true);
+        let client = items
+            .iter()
+            .find(|item| item.id.as_ref() == "directory:apps/client")
+            .expect("root level directory should merge to apps/client");
+        let changes = client
+            .children
+            .iter()
+            .find(|item| item.id.as_ref() == "directory:apps/client/src/features/changes")
+            .expect("compacted child directory should be present");
+
+        assert_eq!(client.label.as_ref(), "apps/client");
+        assert_eq!(changes.label.as_ref(), "src/features/changes");
+    }
+
+    #[test]
+    fn merged_away_directory_prefix_stays_in_child_labels() {
+        // 只含子目录的层级被合并掉时不单独占行，子目录的展示名仍要带上前缀。
+        let paths = vec!["src/git/deep/file.rs".to_string()];
+        let (items, _) = file_tree(paths, true, false);
+
+        assert_eq!(items[0].id.as_ref(), "directory:src/git/deep");
+        assert_eq!(items[0].label.as_ref(), "src/git/deep");
     }
 }
