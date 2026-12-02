@@ -7,6 +7,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 #[derive(Clone, PartialEq, Eq)]
 pub(crate) struct WorktreeEdit {
     root: PathBuf,
+    executable: git::GitExecutable,
     path: PathBuf,
     original: Vec<u8>,
     head: Option<String>,
@@ -52,6 +53,7 @@ impl WorktreeEdit {
         };
         Ok(Self {
             root,
+            executable: executable.clone(),
             path,
             original,
             head,
@@ -95,6 +97,16 @@ impl WorktreeEdit {
         let result = (|| {
             output.write_all(&original)?;
             output.sync_all()?;
+            let root = self.root.to_str().ok_or_else(|| {
+                io::Error::new(io::ErrorKind::InvalidInput, "Invalid repository path")
+            })?;
+            let repo = git::Repo::open_with_executable(root, &self.executable)
+                .map_err(|error| io::Error::other(error.detail()))?;
+            if repo.root().canonicalize()? != self.root || repo.head_oid() != self.head {
+                return Err(io::Error::other(
+                    "The repository HEAD changed since editing began",
+                ));
+            }
             if checked_path(&self.root, &path)? != path || fs::read(&path)? != self.original {
                 return Err(io::Error::other(
                     "The working tree file changed since editing began",
@@ -1274,26 +1286,20 @@ mod tests {
 
     #[test]
     fn saving_on_close_stops_at_failed_file_and_keeps_later_files_unchanged() {
-        let root = std::env::temp_dir()
-            .canonicalize()
-            .unwrap()
-            .join(format!("gitui-close-edits-{}", std::process::id()));
-        fs::create_dir(&root).unwrap();
+        let fixture = crate::test_support::TempRepo::new("close-edits");
+        let root = fixture.path.canonicalize().unwrap();
+        let repo = git::Repo::open(root.to_str().unwrap()).unwrap();
         let drafts: Vec<_> = ["a.txt", "b.txt", "c.txt"]
             .into_iter()
             .map(|name| {
                 let path = root.join(name);
                 fs::write(&path, "old\n").unwrap();
-                let source = WorktreeEdit {
-                    root: root.clone(),
-                    path,
-                    original: b"old\n".to_vec(),
-                    head: None,
-                    base: "old\n".into(),
-                    text: "old\n".into(),
-                    crlf: false,
-                    bom: false,
-                };
+                let source = WorktreeEdit::load(
+                    repo.root().to_str().unwrap(),
+                    &git::GitExecutable::system(),
+                    name,
+                )
+                .unwrap();
                 (
                     (1, name.into()),
                     Draft {
@@ -1314,7 +1320,6 @@ mod tests {
             "changed externally\n"
         );
         assert_eq!(fs::read_to_string(root.join("c.txt")).unwrap(), "old\n");
-        fs::remove_dir_all(root).unwrap();
     }
 
     #[component]
@@ -1432,31 +1437,47 @@ mod tests {
 
     #[test]
     fn save_preserves_bom_and_crlf_and_refuses_external_changes() {
-        let root = std::env::temp_dir()
-            .canonicalize()
-            .unwrap()
-            .join(format!("gitui-save-edit-{}", std::process::id()));
-        fs::create_dir(&root).unwrap();
+        let fixture = crate::test_support::TempRepo::new("save-edit");
+        let root = fixture.path.canonicalize().unwrap();
         let path = root.join("example.txt");
-        let original = b"\xef\xbb\xbfprevious\r\n".to_vec();
-        fs::write(&path, &original).unwrap();
-        let edit = WorktreeEdit {
-            root: root.clone(),
-            path: path.clone(),
-            original,
-            head: None,
-            base: String::new(),
-            text: "previous\n".into(),
-            crlf: true,
-            bom: true,
-        };
+        fs::write(&path, b"\xef\xbb\xbfprevious\r\n").unwrap();
+        let edit = WorktreeEdit::load(
+            root.to_str().unwrap(),
+            &git::GitExecutable::system(),
+            "example.txt",
+        )
+        .unwrap();
+        let root_entries = fs::read_dir(&root).unwrap().count();
         let next = edit.save("next\n").unwrap();
         assert_eq!(fs::read(&path).unwrap(), b"\xef\xbb\xbfnext\r\n");
         assert!(edit.save("stale\n").is_err());
         assert_eq!(fs::read(&path).unwrap(), b"\xef\xbb\xbfnext\r\n");
         next.save("again\n").unwrap();
         assert_eq!(fs::read(&path).unwrap(), b"\xef\xbb\xbfagain\r\n");
-        assert_eq!(fs::read_dir(&root).unwrap().count(), 1);
-        fs::remove_dir_all(root).unwrap();
+        assert_eq!(fs::read_dir(&root).unwrap().count(), root_entries);
+    }
+    #[test]
+    fn save_refuses_a_new_head_even_when_the_worktree_file_is_identical() {
+        let fixture = crate::test_support::TempRepo::new("draft-head");
+        let root = fixture.path.to_str().unwrap();
+        let draft = WorktreeEdit::load(root, &git::GitExecutable::system(), "a.txt").unwrap();
+        let status = std::process::Command::new("git")
+            .current_dir(&fixture.path)
+            .args(["commit", "--allow-empty", "-qm", "advance HEAD"])
+            .status()
+            .unwrap();
+        assert!(status.success());
+        assert!(
+            draft
+                .save("draft\n")
+                .err()
+                .unwrap()
+                .to_string()
+                .contains("HEAD changed")
+        );
+        assert_eq!(
+            fs::read_to_string(fixture.path.join("a.txt")).unwrap(),
+            "one\n"
+        );
     }
 }
