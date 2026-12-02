@@ -559,6 +559,7 @@ pub(super) fn file_editor(
         let busy = computed(move || {
             edits.with(|drafts| drafts.get(&busy_key).is_some_and(|draft| draft.saving))
         });
+        let save_error = signal(None::<String>);
         let save_draft = {
             let save_key = save_key.clone();
             std::rc::Rc::new(move || {
@@ -568,6 +569,7 @@ pub(super) fn file_editor(
                 }) else {
                     return;
                 };
+                save_error.set(None);
                 edits.update(|drafts| {
                     drafts.get_mut(&save_key).unwrap().saving = true;
                 });
@@ -589,7 +591,9 @@ pub(super) fn file_editor(
                                     draft.saving = false;
                                 }
                             });
-                            notice.set(Some(error.to_string()));
+                            let detail = error.to_string();
+                            let _ = save_error.try_set(Some(detail.clone()));
+                            notice.set(Some(detail));
                         }
                     },
                 );
@@ -603,13 +607,50 @@ pub(super) fn file_editor(
             let cancel_key = cancel_key.clone();
             let save_key = save_key.clone();
             let save_draft = save_draft.clone();
-            let disabled = busy.get() || !edits.with(|drafts| drafts.contains_key(&save_key));
+            let saving = busy.get();
+            let has_draft = edits.with(|drafts| drafts.contains_key(&save_key));
+            let disabled = saving || !has_draft;
+            let error = save_error.get().filter(|_| has_draft);
+            let status = move || {
+                let lang = language.get();
+                if let Some(detail) = &error {
+                    i18n::with_arguments(
+                        &lang,
+                        "diff.draftSaveFailed",
+                        &[("detail", detail.clone())],
+                    )
+                } else {
+                    i18n::t(
+                        &lang,
+                        if saving {
+                            "diff.draftSaving"
+                        } else if has_draft {
+                            "diff.draftUnsaved"
+                        } else {
+                            "diff.draftSaved"
+                        },
+                    )
+                }
+            };
             view()
                 .flex_row()
-                .gap(px(8.0))
-                .p(px(8.0))
+                .flex_shrink_0()
+                .items_center()
+                .gap(px(crate::ui::GAP_SM))
+                .px(px(crate::ui::GAP_SM))
+                .py(px(crate::ui::GAP_XS))
+                .border_b_1()
+                .border_color(crate::design::line)
+                .child(
+                    text(status)
+                        .flex_1()
+                        .min_w_0()
+                        .truncate()
+                        .text_size(px(crate::ui::META))
+                        .text_color(crate::design::text3),
+                )
                 .child(button(
-                    move || i18n::t(language.get().as_str(), "common.cancel"),
+                    move || i18n::t(language.get().as_str(), "diff.discardDraftEdits"),
                     ButtonVariant::Secondary,
                     ButtonSize::Small,
                     disabled,
@@ -617,6 +658,7 @@ pub(super) fn file_editor(
                         edits.update(|drafts| {
                             drafts.remove(&cancel_key);
                         });
+                        save_error.set(None);
                     },
                 ))
                 .child(button(
