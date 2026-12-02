@@ -57,13 +57,6 @@ fn projected_rows(
         .collect()
 }
 
-fn row_count(block: &DisplayRows) -> usize {
-    match &block.kind {
-        RowKind::Head(lines) => lines.len(),
-        RowKind::Padding(count) => *count,
-    }
-}
-
 fn changed_words(before: &str, after: &str) -> [Vec<NSRange>; 2] {
     use imara_diff::{Algorithm, Diff, InternedInput};
     fn words(line: &str) -> Vec<&str> {
@@ -169,6 +162,8 @@ struct ProjectedText {
     final_line: bool,
     show_whitespace: bool,
     soft_wrap: bool,
+    wrapped_old_lines: Option<String>,
+    old_line_width: f64,
     ignore_whitespace: bool,
     requested_lines: Vec<u64>,
     last_hunk_rows: Option<Value>,
@@ -215,6 +210,8 @@ impl ProjectedText {
             final_line: true,
             show_whitespace: false,
             soft_wrap: false,
+            wrapped_old_lines: None,
+            old_line_width: 0.0,
             ignore_whitespace: false,
             requested_lines: Vec::new(),
             last_hunk_rows: None,
@@ -360,6 +357,60 @@ impl ProjectedText {
         let stride = f64::from(CODE_LINE);
         let changes = visible_changed_lines(before, after, self.ignore_whitespace);
         let rows = projected_rows(&changes, projection);
+        let source: Vec<_> = before.lines().collect();
+        let label_width = if self.soft_wrap {
+            self.scroll.contentSize().width.max(1.0)
+        } else {
+            self.editor
+                .frame()
+                .size
+                .width
+                .max(self.scroll.contentSize().width)
+        };
+        self.old_line_width = label_width;
+        let blocks: Vec<_> = rows
+            .into_iter()
+            .map(|block| {
+                let labels = match &block.kind {
+                    RowKind::Head(lines) => lines
+                        .clone()
+                        .filter_map(|index| {
+                            let line = source.get(index)?;
+                            let display = if self.show_whitespace {
+                                line.replace(' ', "·").replace('\t', "⇥")
+                            } else {
+                                line.to_string()
+                            };
+                            let display = NSString::from_str(&display);
+                            let (label, height) = if self.soft_wrap {
+                                let label =
+                                    NSTextField::wrappingLabelWithString(&display, self.mtm);
+                                label.setFont(Some(&font()));
+                                // NSTextField owns the NSCell used to lay out its wrapped label.
+                                let cell: Option<Retained<NSObject>> =
+                                    unsafe { msg_send![&*label, cell] };
+                                let bounds =
+                                    NSRect::new(NSPoint::ZERO, NSSize::new(label_width, f64::MAX));
+                                let measured: NSSize = cell
+                                    .map_or(NSSize::new(label_width, stride), |cell| unsafe {
+                                        msg_send![&*cell, cellSizeForBounds: bounds]
+                                    });
+                                (label, measured.height.ceil().max(stride))
+                            } else {
+                                (NSTextField::labelWithString(&display, self.mtm), stride)
+                            };
+                            Some((index, label, height))
+                        })
+                        .collect::<Vec<_>>(),
+                    RowKind::Padding(_) => Vec::new(),
+                };
+                let height = match block.kind {
+                    RowKind::Head(_) => labels.iter().map(|(_, _, height)| height).sum(),
+                    RowKind::Padding(count) => stride * count as f64,
+                };
+                (block.before_line, height, labels)
+            })
+            .collect();
         self.paragraphs = utf16_paragraphs(value);
         self.final_line = value.is_empty() || value.ends_with('\n');
         let paragraphs = &self.paragraphs;
@@ -376,10 +427,10 @@ impl ProjectedText {
             if all.length != 0 {
                 storage.addAttribute_value_range(NSParagraphStyleAttributeName, &base_style(), all);
             }
-            for block in &rows {
-                if let Some(range) = paragraphs.get(block.before_line) {
+            for (line, height, _) in &blocks {
+                if let Some(range) = paragraphs.get(*line) {
                     let style = base_style();
-                    style.setParagraphSpacingBefore(stride * row_count(&block) as f64);
+                    style.setParagraphSpacingBefore(*height);
                     storage.addAttribute_value_range(NSParagraphStyleAttributeName, &style, *range);
                 }
             }
@@ -417,7 +468,6 @@ impl ProjectedText {
                 );
             }
         }
-        let source: Vec<_> = before.lines().collect();
         let worktree: Vec<_> = after.lines().collect();
         let mut old_words = std::collections::BTreeMap::new();
         let old_word_color = NSColor::systemRedColor().colorWithAlphaComponent(0.27);
@@ -451,47 +501,35 @@ impl ProjectedText {
             }
         }
         layout.ensureLayoutForTextContainer(&container);
+        let label_width = if self.soft_wrap {
+            label_width
+        } else {
+            self.editor.frame().size.width.max(label_width)
+        };
         let origin = self.editor.textContainerOrigin();
         let mut bottom = 0.0_f64;
-        for block in rows {
-            let count = row_count(&block);
-            let top = if let Some(range) = paragraphs.get(block.before_line) {
+        for (line, height, labels) in blocks {
+            let mut y = if let Some(range) = paragraphs.get(line) {
                 let glyph = layout.glyphIndexForCharacterAtIndex(range.location);
                 let bounds = unsafe {
                     layout
                         .lineFragmentRectForGlyphAtIndex_effectiveRange(glyph, std::ptr::null_mut())
                 };
-                origin.y + bounds.origin.y + bounds.size.height - stride * (count + 1) as f64
+                origin.y + bounds.origin.y + bounds.size.height - stride - height
             } else {
                 let used = layout.usedRectForTextContainer(&container);
                 origin.y + used.origin.y + used.size.height
             };
-            let lines = match block.kind {
-                RowKind::Head(lines) => {
-                    let start = lines.start;
-                    (start, source.get(lines).unwrap_or_default())
-                }
-                RowKind::Padding(_) => {
-                    bottom = bottom.max(top + stride * count as f64);
-                    continue;
-                }
-            };
-            let (start, lines) = lines;
-            for (offset, line) in lines.iter().enumerate() {
-                let display = if self.show_whitespace {
-                    line.replace(' ', "·").replace('\t', "⇥")
-                } else {
-                    line.to_string()
-                };
-                let display = NSString::from_str(&display);
-                let label = NSTextField::labelWithString(&display, self.mtm);
+            bottom = bottom.max(y + height);
+            for (index, label, line_height) in labels {
+                let display = label.stringValue();
                 label.setFont(Some(&font()));
                 label.setTextColor(Some(&NSColor::systemRedColor()));
                 label.setDrawsBackground(true);
                 label.setBackgroundColor(Some(
                     &NSColor::systemRedColor().colorWithAlphaComponent(0.1),
                 ));
-                if let Some(ranges) = old_words.get(&(start + offset)) {
+                if let Some(ranges) = old_words.get(&index) {
                     let contents = NSMutableAttributedString::initWithString(
                         NSMutableAttributedString::alloc(),
                         &display,
@@ -519,21 +557,14 @@ impl ProjectedText {
                     label.setAttributedStringValue(&contents);
                 }
                 label.setSelectable(false);
-                let y = top + stride * offset as f64;
-                let width = self
-                    .editor
-                    .frame()
-                    .size
-                    .width
-                    .max(self.scroll.contentSize().width);
                 label.setFrame(NSRect::new(
                     NSPoint::new(origin.x, y),
-                    NSSize::new(width, stride),
+                    NSSize::new(label_width, line_height),
                 ));
                 self.editor.addSubview(&label);
                 self.labels.push(label);
-                self.old_numbers.push((start + offset + 1) as u32);
-                bottom = bottom.max(y + stride);
+                self.old_numbers.push((index + 1) as u32);
+                y += line_height;
             }
         }
         self.editor.setMinSize(NSSize::new(0.0, bottom));
@@ -571,6 +602,8 @@ impl NativeComponent for ProjectedText {
                 self.set_soft_wrap(value["wrap"].as_bool().unwrap_or(false));
                 self.show_whitespace = value["whitespace"].as_bool().unwrap_or(false);
                 self.ignore_whitespace = value["ignoreWhitespace"].as_bool().unwrap_or(false);
+                self.wrapped_old_lines = (self.soft_wrap && projection == Projection::Unified)
+                    .then(|| before.to_string());
                 self.display(before, after, projection);
             }
         }
@@ -578,6 +611,14 @@ impl NativeComponent for ProjectedText {
 
     fn command(&mut self, name: &str, args: &Value) {
         if name == "lineNumbers" {
+            let width = self.scroll.contentSize().width.max(1.0);
+            if self.old_line_width != width && !self.editor.hasMarkedText() {
+                if let Some(before) = self.wrapped_old_lines.take() {
+                    let after = self.editor.string().to_string();
+                    self.display(&before, &after, Projection::Unified);
+                    self.wrapped_old_lines = Some(before);
+                }
+            }
             let rows = json!(self.line_numbers());
             if self.reported_numbers.as_ref() != Some(&rows) {
                 if let Some(events) = &self._events {
@@ -821,11 +862,11 @@ pub(crate) fn verify_on_main_thread() {
         let container = unsafe { text.editor.textContainer().unwrap() };
         layout.ensureLayoutForTextContainer(&container);
         let glyph = layout.glyphIndexForCharacterAtIndex(text.paragraphs[1].location);
-        unsafe {
+        let bounds = unsafe {
             layout.lineFragmentRectForGlyphAtIndex_effectiveRange(glyph, std::ptr::null_mut())
-        }
-        .origin
-        .y
+        };
+        text.editor.textContainerOrigin().y + bounds.origin.y + bounds.size.height
+            - f64::from(CODE_LINE)
     };
     let unwrapped_y = last_line_y(&wrapped);
     let selection = NSRange::new(10, 3);
@@ -842,6 +883,21 @@ pub(crate) fn verify_on_main_thread() {
         Some(&json!({"head": long, "worktree": long, "wrap": false})),
     );
     assert!((last_line_y(&wrapped) - unwrapped_y).abs() < 0.5);
+
+    let removed = "line removed from the old version ".repeat(12);
+    let before = format!("context\n{removed}\nunchanged\n");
+    let after = "context\nunchanged\n";
+    wrapped.set_prop(
+        "document",
+        Some(&json!({"head": before, "worktree": after, "wrap": true})),
+    );
+    let narrow = wrapped.labels[0].frame();
+    assert!(narrow.size.height > f64::from(CODE_LINE));
+    assert!(last_line_y(&wrapped) >= narrow.origin.y + narrow.size.height - 0.5);
+    assert_eq!(wrapped.editor.string().to_string(), after);
+    wrapped.scroll.setFrameSize(NSSize::new(400.0, 160.0));
+    wrapped.command("lineNumbers", &Value::Null);
+    assert!(wrapped.labels[0].frame().size.height < narrow.size.height);
 
     let mut whitespace = ProjectedText::new(None, mtm);
     whitespace.set_prop(
