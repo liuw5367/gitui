@@ -491,6 +491,7 @@ pub(super) fn file_editor(
     render_diff: RenderDiff,
 ) -> FileEditor {
     let edits = cmd.state.edits;
+    let saved_editor = cmd.state.saved_editor;
     let key = (tab_id, path.clone());
     let loaded = signal(None::<Arc<WorktreeEdit>>);
     let draft_key = key.clone();
@@ -517,6 +518,7 @@ pub(super) fn file_editor(
                         .any(|line| line.kind == domain::diff::DiffLineKind::Hunk))
         });
         dirty.get()
+            || saved_editor.with(|saved| saved.as_ref() == Some(&open_key))
             || ((textual || has_document.get())
                 && tabs.with(|tabs| {
                     tabs.iter().find(|tab| tab.id == tab_id).is_some_and(|tab| {
@@ -705,6 +707,17 @@ pub(super) fn file_editor(
                     move |result| match result {
                         Ok(source) => {
                             let _ = loaded.try_set(Some(Arc::new(source)));
+                            if session.tabs.with_untracked(|tabs| {
+                                tabs.get(session.active.get_untracked()).is_some_and(|tab| {
+                                    tab.id == tab_id
+                                        && tab
+                                            .selected_change
+                                            .and_then(|index| tab.changes.get(index))
+                                            .is_some_and(|entry| entry.path == save_key.1)
+                                })
+                            }) {
+                                saved_editor.set(Some(save_key.clone()));
+                            }
                             edits.update(|drafts| {
                                 drafts.remove(&save_key);
                             });

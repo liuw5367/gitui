@@ -9,6 +9,7 @@ use nsh_core::prelude::*;
 
 #[derive(Clone)]
 pub(crate) struct ChangesState {
+    pub(crate) saved_editor: Signal<Option<(u64, String)>>,
     pub(crate) edits: Signal<BTreeMap<(u64, String), super::edit::Draft>>,
     /// 变更清单浮层（设计板 11）是否打开。
     pub(crate) changelist_open: Signal<bool>,

@@ -76,6 +76,13 @@ impl ChangesCommands {
         if index >= tab.changes.len() {
             return;
         }
+        if self.state.saved_editor.with_untracked(|saved| {
+            saved
+                .as_ref()
+                .is_some_and(|(id, path)| *id != tab.id || *path != tab.changes[index].path)
+        }) {
+            self.state.saved_editor.set(None);
+        }
         tab.stash_diff = None;
         ops::load_change_diff_with_whitespace(
             tab,
@@ -113,6 +120,7 @@ impl ChangesCommands {
 
     /// 从工作区 Diff 返回提交列表。
     pub(crate) fn clear_selected_change(&self) {
+        self.state.saved_editor.set(None);
         let current = self.session.active.get_untracked();
         let mut list = self.session.tabs.get_untracked();
         if let Some(tab) = list.get_mut(current) {

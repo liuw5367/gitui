@@ -421,12 +421,34 @@ fn center_content(
             })
         }
     });
+    let saved_editor = changes.state.saved_editor;
+    {
+        let changes = changes.clone();
+        effect(move || {
+            if mode.get() != crate::Mode::Changes {
+                return;
+            }
+            let Some((id, path)) = saved_editor.get() else {
+                return;
+            };
+            let index = current.with(|tab| {
+                let tab = tab.as_ref().filter(|tab| {
+                    tab.id == id && tab.selected_change.is_none() && tab.stash_diff.is_none()
+                })?;
+                tab.changes.iter().position(|entry| entry.path == path)
+            });
+            if let Some(index) = index {
+                changes.select_change(index);
+            }
+        });
+    }
     let current_changes_diff = computed({
         let current = current;
         move || {
             current.with(|tab| {
-                tab.as_ref()
-                    .and_then(crate::features::changes::view::diff_snapshot)
+                tab.as_ref().and_then(|tab| {
+                    crate::features::changes::view::diff_snapshot(tab, saved_editor.get().as_ref())
+                })
             })
         }
     });

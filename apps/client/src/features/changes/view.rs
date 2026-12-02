@@ -26,18 +26,28 @@ pub(crate) enum ChangesDiffSnapshot {
     },
 }
 
-pub(crate) fn diff_snapshot(tab: &Tab) -> Option<ChangesDiffSnapshot> {
+pub(crate) fn diff_snapshot(
+    tab: &Tab,
+    saved: Option<&(u64, String)>,
+) -> Option<ChangesDiffSnapshot> {
     if let Some(stash) = tab.stash_diff.clone() {
         return Some(ChangesDiffSnapshot::Stash {
             tab_id: tab.id,
             stash,
         });
     }
-    let index = tab.selected_change?;
-    let entry = tab.changes.get(index);
+    let path = tab
+        .selected_change
+        .and_then(|index| tab.changes.get(index))
+        .map(|entry| &entry.path)
+        .or_else(|| {
+            saved
+                .filter(|(tab_id, _)| *tab_id == tab.id)
+                .map(|(_, path)| path)
+        })?;
     return Some(ChangesDiffSnapshot::Change {
         tab_id: tab.id,
-        path: entry.map(|entry| entry.path.clone()).unwrap_or_default(),
+        path: path.clone(),
         head: tab.head_oid.clone(),
     });
 }
@@ -182,7 +192,7 @@ pub(crate) fn change_diff(
                 language,
                 displayed,
                 displayed,
-                Some(if draft.is_some() {
+                Some(if draft.is_some() || saved.raw.is_empty() {
                     "diff.noTextChanges"
                 } else {
                     "changes.selectFile"
@@ -1882,11 +1892,17 @@ mod tests {
             .position(|entry| entry.path == "new.txt")
             .unwrap();
         super::super::ops::load_change_diff_with_whitespace(&mut tab, index, false);
-        let snapshot = diff_snapshot(&tab).unwrap();
+        let snapshot = diff_snapshot(&tab, None).unwrap();
         let original_patch = tab.change_diff.clone();
         std::fs::write(repo.path.join("new.txt"), "second\n").unwrap();
         super::super::ops::load_change_diff_with_whitespace(&mut tab, index, false);
         assert_ne!(tab.change_diff, original_patch);
-        assert_eq!(diff_snapshot(&tab), Some(snapshot));
+        assert_eq!(diff_snapshot(&tab, None).as_ref(), Some(&snapshot));
+        tab.selected_change = None;
+        assert_eq!(diff_snapshot(&tab, None), None);
+        assert_eq!(
+            diff_snapshot(&tab, Some(&(tab.id, "new.txt".into()))),
+            Some(snapshot)
+        );
     }
 }
