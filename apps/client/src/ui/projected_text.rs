@@ -124,6 +124,103 @@ fn utf16_paragraphs(text: &str) -> Vec<NSRange> {
         .collect()
 }
 
+fn wrapped_line_heights(text: &str, width: f64, mtm: MainThreadMarker) -> Vec<f64> {
+    let view = NSTextView::initWithFrame(
+        NSTextView::alloc(mtm),
+        NSRect::new(NSPoint::ZERO, NSSize::new(width, 100.0)),
+    );
+    view.setFont(Some(&font()));
+    view.setString(&NSString::from_str(text));
+    let (Some(storage), Some(layout), Some(container)) = (unsafe {
+        (
+            view.textStorage(),
+            view.layoutManager(),
+            view.textContainer(),
+        )
+    }) else {
+        return Vec::new();
+    };
+    container.setWidthTracksTextView(false);
+    container.setContainerSize(NSSize::new(width, f64::MAX));
+    let stride = f64::from(CODE_LINE);
+    let style = NSMutableParagraphStyle::new();
+    style.setMinimumLineHeight(stride);
+    style.setMaximumLineHeight(stride);
+    if storage.length() != 0 {
+        unsafe {
+            storage.addAttribute_value_range(
+                NSParagraphStyleAttributeName,
+                &style,
+                NSRange::new(0, storage.length()),
+            );
+        }
+    }
+    layout.ensureLayoutForTextContainer(&container);
+    let mut tops: Vec<_> = utf16_paragraphs(text)
+        .into_iter()
+        .map(|range| {
+            let glyph = layout.glyphIndexForCharacterAtIndex(range.location);
+            unsafe {
+                layout.lineFragmentRectForGlyphAtIndex_effectiveRange(glyph, std::ptr::null_mut())
+            }
+            .origin
+            .y
+        })
+        .collect();
+    let used = layout.usedRectForTextContainer(&container);
+    let extra = layout.extraLineFragmentRect();
+    tops.push(if extra.size.height > 0.0 {
+        extra.origin.y
+    } else {
+        used.origin.y + used.size.height
+    });
+    tops.windows(2)
+        .map(|span| (span[1] - span[0]).max(stride))
+        .collect()
+}
+
+fn split_wrap_padding(
+    heights: [&[f64]; 2],
+    changes: &[Vec<std::ops::Range<usize>>; 2],
+    side: usize,
+) -> Vec<(usize, f64)> {
+    let mut padding = std::collections::BTreeMap::new();
+    let mut start = [0, 0];
+    let totals = heights.map(<[f64]>::len);
+    for (old, new) in changes[0]
+        .iter()
+        .cloned()
+        .zip(changes[1].iter().cloned())
+        .chain(std::iter::once((
+            totals[0]..totals[0],
+            totals[1]..totals[1],
+        )))
+    {
+        let ranges = [old, new];
+        let unchanged = (ranges[0].start - start[0]).min(ranges[1].start - start[1]);
+        for offset in 0..unchanged {
+            let line = start[side] + offset;
+            let delta = heights[1 - side][start[1 - side] + offset] - heights[side][line];
+            if delta > 0.5 {
+                *padding.entry(line + 1).or_insert(0.0) += delta;
+            }
+        }
+        let spans = [0, 1].map(|index| {
+            heights[index]
+                .get(ranges[index].clone())
+                .unwrap_or_default()
+                .iter()
+                .sum::<f64>()
+        });
+        let delta = spans[1 - side] - spans[side];
+        if delta > 0.5 {
+            *padding.entry(ranges[side].end).or_insert(0.0) += delta;
+        }
+        start = ranges.map(|range| range.end);
+    }
+    padding.into_iter().collect()
+}
+
 struct DelegateState {
     context: ComponentContext,
 }
@@ -164,6 +261,8 @@ struct ProjectedText {
     soft_wrap: bool,
     wrapped_old_lines: Option<String>,
     old_line_width: f64,
+    split_widths: [f64; 2],
+    reported_width: Option<f64>,
     ignore_whitespace: bool,
     requested_lines: Vec<u64>,
     last_hunk_rows: Option<Value>,
@@ -212,6 +311,8 @@ impl ProjectedText {
             soft_wrap: false,
             wrapped_old_lines: None,
             old_line_width: 0.0,
+            split_widths: [0.0; 2],
+            reported_width: None,
             ignore_whitespace: false,
             requested_lines: Vec::new(),
             last_hunk_rows: None,
@@ -368,7 +469,7 @@ impl ProjectedText {
                 .max(self.scroll.contentSize().width)
         };
         self.old_line_width = label_width;
-        let blocks: Vec<_> = rows
+        let mut blocks: Vec<_> = rows
             .into_iter()
             .map(|block| {
                 let labels = match &block.kind {
@@ -411,6 +512,21 @@ impl ProjectedText {
                 (block.before_line, height, labels)
             })
             .collect();
+        if self.soft_wrap
+            && projection != Projection::Unified
+            && self.split_widths.iter().all(|width| *width > 1.0)
+        {
+            let heights = [before, after]
+                .into_iter()
+                .zip(self.split_widths)
+                .map(|(text, width)| wrapped_line_heights(text, width, self.mtm))
+                .collect::<Vec<_>>();
+            let side = usize::from(projection == Projection::SplitWorktree);
+            blocks = split_wrap_padding([&heights[0], &heights[1]], &changes, side)
+                .into_iter()
+                .map(|(line, height)| (line, height, Vec::new()))
+                .collect();
+        }
         self.paragraphs = utf16_paragraphs(value);
         self.final_line = value.is_empty() || value.ends_with('\n');
         let paragraphs = &self.paragraphs;
@@ -604,6 +720,8 @@ impl NativeComponent for ProjectedText {
                 self.ignore_whitespace = value["ignoreWhitespace"].as_bool().unwrap_or(false);
                 self.wrapped_old_lines = (self.soft_wrap && projection == Projection::Unified)
                     .then(|| before.to_string());
+                self.split_widths =
+                    serde_json::from_value(value["splitWidths"].clone()).unwrap_or_default();
                 self.display(before, after, projection);
             }
         }
@@ -612,6 +730,12 @@ impl NativeComponent for ProjectedText {
     fn command(&mut self, name: &str, args: &Value) {
         if name == "lineNumbers" {
             let width = self.scroll.contentSize().width.max(1.0);
+            if self.reported_width != Some(width) {
+                self.reported_width = Some(width);
+                if let Some(events) = &self._events {
+                    events.ivars().context.emit("viewportWidth", json!(width));
+                }
+            }
             if self.old_line_width != width && !self.editor.hasMarkedText() {
                 if let Some(before) = self.wrapped_old_lines.take() {
                     let after = self.editor.string().to_string();
@@ -712,6 +836,8 @@ pub(crate) fn editor(
     hunk_rows: Signal<Option<Value>>,
     scroll_position: Signal<Option<f64>>,
     numbers: Signal<Vec<(bool, u32, Points)>>,
+    widths: [Signal<f64>; 2],
+    pane: usize,
 ) -> impl IntoElement {
     native(COMPONENT)
         .size_full()
@@ -723,7 +849,7 @@ pub(crate) fn editor(
                 Projection::Unified => "unified",
             };
             let (show, ignore, wrap) = options();
-            json!({"head": head, "worktree": get(), "busy": busy(), "projection": projection, "whitespace": show, "ignoreWhitespace": ignore, "wrap": wrap})
+            json!({"head": head, "worktree": get(), "busy": busy(), "projection": projection, "whitespace": show, "ignoreWhitespace": ignore, "wrap": wrap, "splitWidths": if wrap && projection != "unified" { widths.map(|width| width.get()) } else { [0.0; 2] }})
         })
         .on_native_event(move |event: &nsh_core::element::NativeEvent| {
             if event.name.as_ref() == "edit" {
@@ -734,6 +860,10 @@ pub(crate) fn editor(
                 hunk_rows.set(Some(event.data.clone()));
             } else if event.name.as_ref() == "scrollPosition" {
                 scroll_position.set(event.data.as_f64());
+            } else if event.name.as_ref() == "viewportWidth" {
+                if let Some(width) = event.data.as_f64() {
+                    widths[pane].set(width);
+                }
             } else if event.name.as_ref() == "lineNumbers" {
                 let rows = serde_json::from_value::<Vec<(bool, u32, f32)>>(event.data.clone())
                     .unwrap_or_default();
@@ -898,6 +1028,30 @@ pub(crate) fn verify_on_main_thread() {
     wrapped.scroll.setFrameSize(NSSize::new(400.0, 160.0));
     wrapped.command("lineNumbers", &Value::Null);
     assert!(wrapped.labels[0].frame().size.height < narrow.size.height);
+
+    let mut split = [ProjectedText::new(None, mtm), ProjectedText::new(None, mtm)];
+    let widths = [160.0, 240.0];
+    let context = "same context ".repeat(6);
+    let before = format!("{context}\n{}\nlast\n", "old code ".repeat(20));
+    let after = format!("{context}\nnew\nlast\n");
+    for (side, projection) in ["head", "worktree"].into_iter().enumerate() {
+        split[side]
+            .scroll
+            .setFrameSize(NSSize::new(widths[side], 900.0));
+        split[side].set_prop(
+            "document",
+            Some(&json!({
+                "head": before, "worktree": after, "projection": projection, "wrap": true,
+                "splitWidths": widths,
+            })),
+        );
+    }
+    assert!((last_line_y(&split[0]) - last_line_y(&split[1])).abs() < 0.5);
+    let last = split
+        .each_ref()
+        .map(|pane| pane.visible_hunk_rows(&[2])[0].1);
+    assert!((last[0] - last[1]).abs() < 0.5, "{last:?}");
+    assert_eq!(split[1].editor.string().to_string(), after);
 
     let mut whitespace = ProjectedText::new(None, mtm);
     whitespace.set_prop(

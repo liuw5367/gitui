@@ -894,6 +894,8 @@ pub(super) fn file_editor(
         let native_rows = signal(None);
         #[cfg(target_os = "macos")]
         let (head_numbers, worktree_numbers) = (signal(Vec::new()), signal(Vec::new()));
+        #[cfg(target_os = "macos")]
+        let native_widths = [signal(0.0), signal(0.0)];
 
         #[cfg(target_os = "macos")]
         let (head_offset, worktree_offset) = (signal(None), signal(None));
@@ -1059,6 +1061,8 @@ pub(super) fn file_editor(
                                     signal(None),
                                     head_offset,
                                     head_numbers,
+                                    native_widths,
+                                    0,
                                 ),
                             ))
                             .child(crate::ui::code_alignment::native_diff_connectors(
@@ -1145,6 +1149,8 @@ pub(super) fn file_editor(
                     native_rows,
                     worktree_offset,
                     worktree_numbers,
+                    native_widths,
+                    1,
                 )
                 .into_element(),
             )
