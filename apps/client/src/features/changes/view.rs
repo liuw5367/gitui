@@ -194,7 +194,7 @@ pub(crate) fn change_diff(
         })
     };
     let edit = super::edit::file_editor(cmd, tab_id, label.clone(), saved, render_diff.clone());
-    let editing = edit.active;
+    let editing = edit.visible;
     let edit_panel = edit.panel;
     let pending_draft = {
         let drafts = cmd.state.edits;

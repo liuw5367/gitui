@@ -478,7 +478,7 @@ fn visible_draft_patch(
 }
 
 pub(super) struct FileEditor {
-    pub(super) active: Memo<bool>,
+    pub(super) visible: Memo<bool>,
     pub(super) button: AnyElement,
     pub(super) panel: Box<dyn Fn() -> AnyElement>,
 }
@@ -529,7 +529,8 @@ pub(super) fn file_editor(
                     })
                 }))
     });
-    let active = computed(move || eligible.get() && !review.get() && has_document.get());
+    let visible = computed(move || eligible.get() && !review.get());
+    let active = computed(move || visible.get() && has_document.get());
     let load_key = key.clone();
     let requested_patch = std::cell::RefCell::new(None::<Arc<domain::diff::Patch>>);
     effect(move || {
@@ -1277,13 +1278,58 @@ pub(super) fn file_editor(
             .into_element()
     };
     FileEditor {
-        active,
+        visible,
         button: button_view,
         panel: Box::new(move || {
             let panel = panel.clone();
-            dynamic(move || {
-                editor_revision.get();
-                panel()
+            when(
+                move || active.get(),
+                move || {
+                    let panel = panel.clone();
+                    dynamic(move || {
+                        editor_revision.get();
+                        panel()
+                    })
+                },
+            )
+            .otherwise(move || {
+                when(
+                    move || failed.get(),
+                    move || {
+                        view()
+                            .flex_1()
+                            .min_h_0()
+                            .flex_col()
+                            .items_center()
+                            .justify_center()
+                            .gap(px(crate::ui::GAP_SM))
+                            .child(
+                                text(move || i18n::t(&language.get(), "diff.editorLoadFailed"))
+                                    .text_size(px(crate::ui::SECONDARY))
+                                    .text_color(crate::design::text2),
+                            )
+                            .child(
+                                view()
+                                    .flex_row()
+                                    .gap(px(crate::ui::GAP_SM))
+                                    .child(button(
+                                        move || i18n::t(&language.get(), "common.retry"),
+                                        ButtonVariant::Primary,
+                                        ButtonSize::Small,
+                                        false,
+                                        move || failed.set(false),
+                                    ))
+                                    .child(button(
+                                        move || i18n::t(&language.get(), "diff.reviewWorkingFile"),
+                                        ButtonVariant::Secondary,
+                                        ButtonSize::Small,
+                                        false,
+                                        move || review.set(true),
+                                    )),
+                            )
+                    },
+                )
+                .otherwise(move || crate::ui::file_preview::status(language, "diff.editorLoading"))
             })
             .into_element()
         }),

@@ -1359,6 +1359,8 @@
     "headVersion": "HEAD",
     "workingVersion": "Working tree",
     "goToHunk": "Go to change",
+    "editorLoading": "Loading working file…",
+    "editorLoadFailed": "Could not open the working file for editing.",
     "reviewWorkingFile": "Review diff",
     "saveAndStage": "Save and stage this hunk",
     "saveAndUnstage": "Save and unstage this hunk",

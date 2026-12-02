@@ -1359,6 +1359,8 @@
     "headVersion": "HEAD",
     "workingVersion": "工作区",
     "goToHunk": "定位改动",
+    "editorLoading": "正在读取工作区文件…",
+    "editorLoadFailed": "无法打开工作区文件进行编辑。",
     "reviewWorkingFile": "查看差异",
     "saveAndStage": "保存并暂存此段",
     "saveAndUnstage": "保存并取消暂存此段",
