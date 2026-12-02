@@ -18,7 +18,7 @@ pub(crate) enum ChangesDiffSnapshot {
     Change {
         tab_id: u64,
         path: String,
-        patch: std::sync::Arc<domain::diff::Patch>,
+        head: Option<String>,
     },
     Stash {
         tab_id: u64,
@@ -38,7 +38,7 @@ pub(crate) fn diff_snapshot(tab: &Tab) -> Option<ChangesDiffSnapshot> {
     return Some(ChangesDiffSnapshot::Change {
         tab_id: tab.id,
         path: entry.map(|entry| entry.path.clone()).unwrap_or_default(),
-        patch: tab.change_diff.clone(),
+        head: tab.head_oid.clone(),
     });
 }
 
@@ -50,31 +50,43 @@ pub(crate) fn change_diff(
     snapshot: ChangesDiffSnapshot,
 ) -> AnyElement {
     let language = cmd.language;
-    let (tab_id, label, patch) = match snapshot {
-        ChangesDiffSnapshot::Change {
-            tab_id,
-            path,
-            patch,
-        } => (tab_id, path, patch),
+    let (tab_id, label) = match snapshot {
+        ChangesDiffSnapshot::Change { tab_id, path, .. } => (tab_id, path),
         ChangesDiffSnapshot::Stash { tab_id, stash } => {
             return stash_diff_view(language, cmd, diff_state, diff_cmd, tab_id, stash);
         }
+    };
+    let saved = {
+        let path = label.clone();
+        computed(move || {
+            current.with(|tab| {
+                tab.as_ref()
+                    .filter(|tab| tab.id == tab_id)
+                    .filter(|tab| {
+                        tab.selected_change
+                            .and_then(|index| tab.changes.get(index))
+                            .is_some_and(|entry| entry.path == path)
+                    })
+                    .map(|tab| tab.change_diff.clone())
+                    .unwrap_or_default()
+            })
+        })
     };
     let blame_path = label.clone();
     let external_path = label.clone();
     let external_cmd = cmd.clone();
     let external_settings = cmd.session.settings;
-    let ignore_whitespace = diff_state.ignore_whitespace.get();
+    let ignore_whitespace = diff_state.ignore_whitespace;
     // 视图回调要 `Arc<dyn Fn>`，这里把本功能的命令包一层。
     let apply_piece: std::sync::Arc<dyn Fn(usize, bool)> = {
         let cmd = cmd.clone();
         std::sync::Arc::new(move |hunk: usize, reverse: bool| {
-            cmd.apply_piece(hunk, reverse, ignore_whitespace)
+            cmd.apply_piece(hunk, reverse, ignore_whitespace.get_untracked())
         })
     };
     let discard_hunk: std::sync::Arc<dyn Fn(usize)> = {
         let cmd = cmd.clone();
-        std::sync::Arc::new(move |hunk| cmd.discard_hunk(hunk, ignore_whitespace))
+        std::sync::Arc::new(move |hunk| cmd.discard_hunk(hunk, ignore_whitespace.get_untracked()))
     };
     let clear = cmd.clone();
     let open_blame: std::sync::Arc<dyn Fn()> = {
@@ -100,8 +112,8 @@ pub(crate) fn change_diff(
     let render_diff: super::edit::RenderDiff = {
         let state = diff_state.clone();
         let commands = diff_cmd.clone();
-        let saved = patch.clone();
         std::rc::Rc::new(move |draft, locked, action, on_navigate, target| {
+            let saved = saved.get();
             let displayed = draft.unwrap_or(&saved);
             let location_patch =
                 SharedString::from(std::sync::Arc::<str>::from(displayed.raw.as_str()));
@@ -181,19 +193,7 @@ pub(crate) fn change_diff(
             )
         })
     };
-    let edit = super::edit::file_editor(
-        cmd,
-        tab_id,
-        label.clone(),
-        patch.preview_files.is_empty()
-            && ((ignore_whitespace && patch.raw.is_empty())
-                || patch
-                    .lines
-                    .iter()
-                    .any(|line| line.kind == domain::diff::DiffLineKind::Hunk)),
-        patch.clone(),
-        render_diff.clone(),
-    );
+    let edit = super::edit::file_editor(cmd, tab_id, label.clone(), saved, render_diff.clone());
     let editing = edit.active;
     let edit_panel = edit.panel;
     let pending_draft = {
@@ -1862,4 +1862,31 @@ fn changelist_pop(
                     },
                 )),
         );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn refreshing_the_patch_keeps_the_selected_editor_identity() {
+        let repo = crate::test_support::TempRepo::new("changes-diff-identity");
+        std::fs::write(repo.path.join("new.txt"), "first\n").unwrap();
+        let mut tab = crate::app::session::load_tab(
+            &repo.path.display().to_string(),
+            &git::LogFilter::default(),
+        );
+        let index = tab
+            .changes
+            .iter()
+            .position(|entry| entry.path == "new.txt")
+            .unwrap();
+        super::super::ops::load_change_diff_with_whitespace(&mut tab, index, false);
+        let snapshot = diff_snapshot(&tab).unwrap();
+        let original_patch = tab.change_diff.clone();
+        std::fs::write(repo.path.join("new.txt"), "second\n").unwrap();
+        super::super::ops::load_change_diff_with_whitespace(&mut tab, index, false);
+        assert_ne!(tab.change_diff, original_patch);
+        assert_eq!(diff_snapshot(&tab), Some(snapshot));
+    }
 }

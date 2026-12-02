@@ -4,7 +4,7 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
-#[derive(PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub(crate) struct WorktreeEdit {
     root: PathBuf,
     path: PathBuf,
@@ -62,7 +62,7 @@ impl WorktreeEdit {
         })
     }
 
-    pub(crate) fn save(&self, text: &str) -> io::Result<()> {
+    pub(crate) fn save(&self, text: &str) -> io::Result<Self> {
         static NEXT: AtomicU64 = AtomicU64::new(0);
         let path = checked_path(&self.root, &self.path)?;
         let normalized = text.replace("\r\n", "\n");
@@ -75,8 +75,13 @@ impl WorktreeEdit {
         let encoded = if self.crlf {
             normalized.replace('\n', "\r\n")
         } else {
-            normalized
+            normalized.clone()
         };
+        let mut original = Vec::with_capacity(encoded.len() + if self.bom { 3 } else { 0 });
+        if self.bom {
+            original.extend_from_slice(b"\xef\xbb\xbf");
+        }
+        original.extend_from_slice(encoded.as_bytes());
         let number = NEXT.fetch_add(1, Ordering::Relaxed);
         let temp = path.with_file_name(format!(".gitui-edit-{}-{number}", std::process::id()));
         let mut options = fs::OpenOptions::new();
@@ -88,10 +93,7 @@ impl WorktreeEdit {
         }
         let mut output = options.open(&temp)?;
         let result = (|| {
-            if self.bom {
-                output.write_all(b"\xef\xbb\xbf")?;
-            }
-            output.write_all(encoded.as_bytes())?;
+            output.write_all(&original)?;
             output.sync_all()?;
             if checked_path(&self.root, &path)? != path || fs::read(&path)? != self.original {
                 return Err(io::Error::other(
@@ -104,7 +106,11 @@ impl WorktreeEdit {
         if result.is_err() {
             let _ = fs::remove_file(temp);
         }
-        result
+        result.map(|()| Self {
+            original,
+            text: normalized,
+            ..self.clone()
+        })
     }
 }
 
@@ -441,8 +447,7 @@ pub(super) fn file_editor(
     cmd: &ChangesCommands,
     tab_id: u64,
     path: String,
-    textual: bool,
-    patch: Arc<domain::diff::Patch>,
+    patch: Memo<Arc<domain::diff::Patch>>,
     render_diff: RenderDiff,
 ) -> FileEditor {
     let edits = cmd.state.edits;
@@ -463,7 +468,15 @@ pub(super) fn file_editor(
     let failed = signal(false);
     let open_key = key.clone();
     let eligible = computed(move || {
-        textual
+        let textual = patch.with(|patch| {
+            patch.preview_files.is_empty()
+                && ((ignore_whitespace.get() && patch.raw.is_empty())
+                    || patch
+                        .lines
+                        .iter()
+                        .any(|line| line.kind == domain::diff::DiffLineKind::Hunk))
+        });
+        (textual || has_document.get())
             && tabs.with(|tabs| {
                 tabs.iter().find(|tab| tab.id == tab_id).is_some_and(|tab| {
                     !tab.conflicts.contains(&open_key.1)
@@ -475,11 +488,14 @@ pub(super) fn file_editor(
     });
     let active = computed(move || eligible.get() && !review.get() && has_document.get());
     let load_key = key.clone();
+    let requested_patch = std::cell::RefCell::new(None::<Arc<domain::diff::Patch>>);
     effect(move || {
-        if !eligible.get() || review.get() || failed.get() || has_document.get() {
+        if !eligible.get() || review.get() || failed.get() || dirty.get() || loading.get() {
             return;
         }
-        if loading.get_untracked() {
+        let revision = patch.get();
+        if loaded.get_untracked().is_some() && requested_patch.borrow().as_ref() == Some(&revision)
+        {
             return;
         }
         let Some((root, executable)) = tabs.with_untracked(|tabs| {
@@ -490,11 +506,15 @@ pub(super) fn file_editor(
         };
         let key = load_key.clone();
         let path = key.1.clone();
+        requested_patch.replace(Some(revision.clone()));
         loading.set(true);
         crate::shared::file_preview::load(
             move || WorktreeEdit::load(&root, &executable, &path),
             move |result| {
                 if !loading.try_set(false) {
+                    return;
+                }
+                if dirty.try_get() != Some(false) || patch.try_get().as_ref() != Some(&revision) {
                     return;
                 }
                 match result {
@@ -578,8 +598,8 @@ pub(super) fn file_editor(
                 crate::shared::file_preview::load(
                     move || source.save(&text),
                     move |result| match result {
-                        Ok(()) => {
-                            let _ = loaded.try_set(None);
+                        Ok(source) => {
+                            let _ = loaded.try_set(Some(Arc::new(source)));
                             edits.update(|drafts| {
                                 drafts.remove(&save_key);
                             });
@@ -670,13 +690,15 @@ pub(super) fn file_editor(
                 ))
         });
         use crate::ui::code_alignment::{compute_alignment, decorate, visible_changed_lines};
-        let saved_text = source.text.clone();
+        let saved_source = source.clone();
         let get_text = move || {
             edits.with(|drafts| {
                 drafts
                     .get(&get_key)
                     .map(|draft| draft.text.clone())
-                    .unwrap_or_else(|| saved_text.clone())
+                    .unwrap_or_else(|| {
+                        loaded.with(|loaded| loaded.as_ref().unwrap_or(&saved_source).text.clone())
+                    })
             })
         };
         let base = source.base.clone();
@@ -689,6 +711,7 @@ pub(super) fn file_editor(
         );
         let live = {
             let mut header = patch
+                .get_untracked()
                 .raw
                 .lines()
                 .take_while(|line| !line.starts_with("@@"))
@@ -802,8 +825,8 @@ pub(super) fn file_editor(
                 }
             }
         };
-        let saved_patch = patch.clone();
         let render_for = std::rc::Rc::new(move |target: DiffTarget| {
+            let saved_patch = patch.get();
             if !has_draft.get() {
                 return render_diff(None, false, None, Some(locate(&saved_patch)), target);
             }
@@ -935,6 +958,7 @@ pub(super) fn file_editor(
         #[cfg(target_os = "macos")]
         let source_head = source.base.clone();
         let write = std::rc::Rc::new(move |value: &str| {
+            let source = loaded.get_untracked().unwrap_or_else(|| source.clone());
             edits.update(|drafts| {
                 if value == source.text && loaded.with_untracked(Option::is_some) {
                     drafts.remove(&input_key);
@@ -1171,7 +1195,7 @@ fn confirm_draft_hunk(
                 if repo.head_oid() != draft.source.head || index != index_before {
                     return Err("changes.hunkChanged".to_string());
                 }
-                draft
+                let source = draft
                     .source
                     .save(&draft.text)
                     .map_err(|error| error.to_string())?;
@@ -1182,11 +1206,16 @@ fn confirm_draft_hunk(
                 } else {
                     apply_saved_draft_hunk(&mut tab, &path, &target, action, filtered)
                 };
-                Ok(action_result)
+                let source = if action == HunkAction::Discard && action_result.is_ok() {
+                    WorktreeEdit::load(&tab.path, &tab.git_executable, &path).ok()
+                } else {
+                    Some(source)
+                };
+                Ok((source, action_result))
             },
             move |result| match result {
-                Ok(action_result) => {
-                    let _ = loaded.try_set(None);
+                Ok((source, action_result)) => {
+                    let _ = loaded.try_set(source.map(Arc::new));
                     edits.update(|drafts| {
                         drafts.remove(&key);
                     });
@@ -1421,10 +1450,12 @@ mod tests {
             crlf: true,
             bom: true,
         };
-        edit.save("next\n").unwrap();
+        let next = edit.save("next\n").unwrap();
         assert_eq!(fs::read(&path).unwrap(), b"\xef\xbb\xbfnext\r\n");
         assert!(edit.save("stale\n").is_err());
         assert_eq!(fs::read(&path).unwrap(), b"\xef\xbb\xbfnext\r\n");
+        next.save("again\n").unwrap();
+        assert_eq!(fs::read(&path).unwrap(), b"\xef\xbb\xbfagain\r\n");
         assert_eq!(fs::read_dir(&root).unwrap().count(), 1);
         fs::remove_dir_all(root).unwrap();
     }
