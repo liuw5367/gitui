@@ -1353,13 +1353,13 @@ pub(crate) fn verify_on_main_thread() {
     folded.scroll.setFrameSize(NSSize::new(360.0, 200.0));
     let before = format!("{}old\n", "unchanged context\n".repeat(40));
     let after = format!("{}new\n", "unchanged context\n".repeat(40));
-    let document = |expanded: Vec<usize>| {
+    let document = |fold: bool, expanded: Vec<usize>| {
         json!({
-            "head": before, "worktree": after, "fold": true, "expandedFolds": expanded,
+            "head": before, "worktree": after, "fold": fold, "expandedFolds": expanded,
             "foldTitle": "%{count} unchanged lines",
         })
     };
-    folded.set_prop("document", Some(&document(Vec::new())));
+    folded.set_prop("document", Some(&document(true, Vec::new())));
     assert_eq!(folded.folded_ranges, vec![(0, 3..37)]);
     assert_eq!(
         folded.fold_buttons[0].title().to_string(),
@@ -1375,10 +1375,16 @@ pub(crate) fn verify_on_main_thread() {
     );
     assert_eq!(folded.editor.string().to_string(), after);
     folded.editor.setSelectedRange(NSRange::new(1, 0));
-    folded.set_prop("document", Some(&document(vec![0])));
+    folded.set_prop("document", Some(&document(true, vec![0])));
     assert!(folded.fold_buttons.is_empty());
     assert_eq!(folded.editor.selectedRange(), NSRange::new(1, 0));
     assert!(folded.visible_hunk_rows(&[40]).is_empty());
+
+    folded.set_prop("document", Some(&document(false, Vec::new())));
+    assert!(folded.fold_buttons.is_empty());
+    folded.set_prop("document", Some(&document(true, Vec::new())));
+    assert_eq!(folded.folded_ranges, vec![(0, 3..37)]);
+    assert_eq!(folded.editor.selectedRange(), NSRange::new(1, 0));
 
     let mut wrapped = ProjectedText::new(None, mtm);
     wrapped.scroll.setFrameSize(NSSize::new(150.0, 160.0));

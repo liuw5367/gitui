@@ -953,6 +953,12 @@ pub(super) fn file_editor(
         let native_widths = [signal(0.0), signal(0.0)];
         #[cfg(target_os = "macos")]
         let expanded_folds = signal(Vec::new());
+        #[cfg(target_os = "macos")]
+        effect(move || {
+            if !diff_options.get().fold && !expanded_folds.with_untracked(Vec::is_empty) {
+                expanded_folds.set(Vec::new());
+            }
+        });
 
         #[cfg(target_os = "macos")]
         let (head_offset, worktree_offset) = (signal(None), signal(None));
