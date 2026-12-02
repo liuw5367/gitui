@@ -10,6 +10,7 @@ use nsh_platform_macos::{
         AnyThread, DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send,
         rc::Retained,
         runtime::{NSObjectProtocol, ProtocolObject},
+        sel,
     },
     objc2_app_kit::{
         NSAutoresizingMaskOptions, NSBackgroundColorAttributeName, NSColor, NSFont,
@@ -231,6 +232,16 @@ define_class!(
     #[ivars = DelegateState]
     struct TextEvents;
 
+    impl TextEvents {
+        #[unsafe(method(copyOldLine:))]
+        fn copy_old_line(&self, item: &NSObject) {
+            let value: Option<Retained<NSString>> = unsafe { msg_send![item, representedObject] };
+            if let Some(value) = value {
+                self.ivars().context.emit("copyOldLine", json!(value.to_string()));
+            }
+        }
+    }
+
     unsafe impl NSObjectProtocol for TextEvents {}
     unsafe impl NSTextViewDelegate for TextEvents {}
     unsafe impl NSTextDelegate for TextEvents {
@@ -264,6 +275,7 @@ struct ProjectedText {
     split_widths: [f64; 2],
     reported_width: Option<f64>,
     ignore_whitespace: bool,
+    copy_old_line_title: String,
     requested_lines: Vec<u64>,
     last_hunk_rows: Option<Value>,
     reported_scroll: Option<f64>,
@@ -314,6 +326,7 @@ impl ProjectedText {
             split_widths: [0.0; 2],
             reported_width: None,
             ignore_whitespace: false,
+            copy_old_line_title: String::new(),
             requested_lines: Vec::new(),
             last_hunk_rows: None,
             reported_scroll: None,
@@ -672,7 +685,27 @@ impl ProjectedText {
                     }
                     label.setAttributedStringValue(&contents);
                 }
-                label.setSelectable(false);
+                label.setEditable(false);
+                label.setSelectable(!self.show_whitespace);
+                if let Some(target) = &self._events {
+                    let title = NSString::from_str(&self.copy_old_line_title);
+                    let item = unsafe {
+                        nsh_platform_macos::objc2_app_kit::NSMenuItem::initWithTitle_action_keyEquivalent(
+                            nsh_platform_macos::objc2_app_kit::NSMenuItem::alloc(self.mtm),
+                            &title,
+                            Some(sel!(copyOldLine:)),
+                            &NSString::from_str(""),
+                        )
+                    };
+                    let menu = nsh_platform_macos::objc2_app_kit::NSMenu::new(self.mtm);
+                    let raw_line = NSString::from_str(source[index]);
+                    unsafe {
+                        let _: () = msg_send![&*item, setRepresentedObject: &*raw_line];
+                        let _: () = msg_send![&*item, setTarget: &**target];
+                        menu.addItem(&item);
+                        label.setMenu(Some(&menu));
+                    }
+                }
                 label.setFrame(NSRect::new(
                     NSPoint::new(origin.x, y),
                     NSSize::new(label_width, line_height),
@@ -722,6 +755,10 @@ impl NativeComponent for ProjectedText {
                     .then(|| before.to_string());
                 self.split_widths =
                     serde_json::from_value(value["splitWidths"].clone()).unwrap_or_default();
+                self.copy_old_line_title = value["copyOldLineTitle"]
+                    .as_str()
+                    .unwrap_or_default()
+                    .to_string();
                 self.display(before, after, projection);
             }
         }
@@ -838,6 +875,8 @@ pub(crate) fn editor(
     numbers: Signal<Vec<(bool, u32, Points)>>,
     widths: [Signal<f64>; 2],
     pane: usize,
+    language: Signal<SharedString>,
+    notice: Signal<Option<String>>,
 ) -> impl IntoElement {
     native(COMPONENT)
         .size_full()
@@ -849,12 +888,16 @@ pub(crate) fn editor(
                 Projection::Unified => "unified",
             };
             let (show, ignore, wrap) = options();
-            json!({"head": head, "worktree": get(), "busy": busy(), "projection": projection, "whitespace": show, "ignoreWhitespace": ignore, "wrap": wrap, "splitWidths": if wrap && projection != "unified" { widths.map(|width| width.get()) } else { [0.0; 2] }})
+            json!({"head": head, "worktree": get(), "busy": busy(), "projection": projection, "whitespace": show, "ignoreWhitespace": ignore, "wrap": wrap, "copyOldLineTitle": crate::i18n::t(&language.get(), "diff.copyOldLine"), "splitWidths": if wrap && projection != "unified" { widths.map(|width| width.get()) } else { [0.0; 2] }})
         })
         .on_native_event(move |event: &nsh_core::element::NativeEvent| {
             if event.name.as_ref() == "edit" {
                 if let Some(text) = event.data.as_str() {
                     edit(text);
+                }
+            } else if event.name.as_ref() == "copyOldLine" {
+                if let Some(text) = event.data.as_str() {
+                    crate::shared::os::copy_text(notice, language, text.to_string());
                 }
             } else if event.name.as_ref() == "hunkRows" {
                 hunk_rows.set(Some(event.data.clone()));
@@ -1070,6 +1113,8 @@ pub(crate) fn verify_on_main_thread() {
     assert_eq!(text.editor.string().to_string(), after);
     assert_eq!(text.labels.len(), 2);
     assert_eq!(text.labels[0].stringValue().to_string(), "old line one");
+    assert!(text.labels[0].isSelectable());
+    assert!(!text.labels[0].isEditable());
     let (layout, container) = unsafe {
         (
             text.editor.layoutManager().unwrap(),

@@ -1063,6 +1063,8 @@ pub(super) fn file_editor(
                                     head_numbers,
                                     native_widths,
                                     0,
+                                    language,
+                                    notice,
                                 ),
                             ))
                             .child(crate::ui::code_alignment::native_diff_connectors(
@@ -1151,6 +1153,8 @@ pub(super) fn file_editor(
                     worktree_numbers,
                     native_widths,
                     1,
+                    language,
+                    notice,
                 )
                 .into_element(),
             )

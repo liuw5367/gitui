@@ -1402,6 +1402,7 @@
     "previousFile": "Previous file",
     "nextFile": "Next file",
     "copy": "Copy patch",
+    "copyOldLine": "Copy original line",
     "copyHunk": "Copy hunk",
     "hiddenWhitespace": "Whitespace changes hidden",
     "noTextChanges": "There are no text changes to show"
