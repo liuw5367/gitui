@@ -75,6 +75,22 @@ impl WorktreeEdit {
         })
     }
 
+    fn file_changed(&self) -> io::Result<bool> {
+        let bytes = checked_path(&self.root, &self.path).and_then(fs::read);
+        match bytes {
+            Ok(bytes) => Ok(bytes != self.original),
+            Err(error)
+                if matches!(
+                    error.kind(),
+                    io::ErrorKind::NotFound | io::ErrorKind::InvalidInput
+                ) =>
+            {
+                Ok(true)
+            }
+            Err(error) => Err(error),
+        }
+    }
+
     pub(crate) fn save(&self, text: &str) -> io::Result<Self> {
         static NEXT: AtomicU64 = AtomicU64::new(0);
         let path = checked_path(&self.root, &self.path)?;
@@ -118,7 +134,7 @@ impl WorktreeEdit {
                     "The repository HEAD changed since editing began",
                 )));
             }
-            if checked_path(&self.root, &path)? != path || fs::read(&path)? != self.original {
+            if self.file_changed()? {
                 return Err(io::Error::other(DraftSourceChanged(
                     "The working tree file changed since editing began",
                 )));
@@ -626,6 +642,44 @@ pub(super) fn file_editor(
             })
         });
         let reloading = signal(false);
+        let probe_key = key.clone();
+        let probing = signal(false);
+        spawn(async move {
+            loop {
+                timer(std::time::Duration::from_secs(1)).await;
+                if probing.try_get() != Some(false) {
+                    if probing.try_get().is_none() {
+                        break;
+                    }
+                    continue;
+                }
+                let Some(source) = edits.with_untracked(|drafts| {
+                    let draft = drafts.get(&probe_key)?;
+                    (!draft.saving && !draft.source_changed).then(|| draft.source.clone())
+                }) else {
+                    continue;
+                };
+                probing.set(true);
+                let key = probe_key.clone();
+                let checked = source.clone();
+                crate::shared::file_preview::load(
+                    move || checked.file_changed(),
+                    move |result| {
+                        if !probing.try_set(false) || !matches!(result, Ok(true)) {
+                            return;
+                        }
+                        edits.update(|drafts| {
+                            if let Some(draft) = drafts.get_mut(&key)
+                                && !draft.saving
+                                && Arc::ptr_eq(&draft.source, &source)
+                            {
+                                draft.source_changed = true;
+                            }
+                        });
+                    },
+                );
+            }
+        });
         let save_error = signal(None::<String>);
         let save_draft = {
             let save_key = save_key.clone();
@@ -1611,6 +1665,8 @@ mod tests {
         let root_entries = fs::read_dir(&root).unwrap().count();
         let next = edit.save("next\n").unwrap();
         assert_eq!(fs::read(&path).unwrap(), b"\xef\xbb\xbfnext\r\n");
+        assert!(edit.file_changed().unwrap());
+        assert!(!next.file_changed().unwrap());
         assert!(edit.save("stale\n").is_err());
         assert_eq!(fs::read(&path).unwrap(), b"\xef\xbb\xbfnext\r\n");
         next.save("again\n").unwrap();
