@@ -896,6 +896,8 @@ pub(super) fn file_editor(
         let (head_numbers, worktree_numbers) = (signal(Vec::new()), signal(Vec::new()));
         #[cfg(target_os = "macos")]
         let native_widths = [signal(0.0), signal(0.0)];
+        #[cfg(target_os = "macos")]
+        let expanded_folds = signal(Vec::new());
 
         #[cfg(target_os = "macos")]
         let (head_offset, worktree_offset) = (signal(None), signal(None));
@@ -1055,8 +1057,10 @@ pub(super) fn file_editor(
                                             diff_options.get().whitespace,
                                             ignore_whitespace.get(),
                                             diff_options.get().wrap,
+                                            diff_options.get().fold,
                                         )
                                     },
+                                    expanded_folds,
                                     |_| {},
                                     signal(None),
                                     head_offset,
@@ -1145,8 +1149,10 @@ pub(super) fn file_editor(
                             diff_options.get().whitespace,
                             ignore_whitespace.get(),
                             diff_options.get().wrap,
+                            diff_options.get().fold,
                         )
                     },
+                    expanded_folds,
                     move |value| write(value),
                     native_rows,
                     worktree_offset,

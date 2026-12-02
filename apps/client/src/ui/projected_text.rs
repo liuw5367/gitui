@@ -13,7 +13,7 @@ use nsh_platform_macos::{
         sel,
     },
     objc2_app_kit::{
-        NSAutoresizingMaskOptions, NSBackgroundColorAttributeName, NSColor, NSFont,
+        NSAutoresizingMaskOptions, NSBackgroundColorAttributeName, NSButton, NSColor, NSFont,
         NSMutableParagraphStyle, NSParagraphStyleAttributeName, NSScrollView, NSTextDelegate,
         NSTextField, NSTextInputClient, NSTextView, NSTextViewDelegate, NSView,
     },
@@ -180,6 +180,39 @@ fn wrapped_line_heights(text: &str, width: f64, mtm: MainThreadMarker) -> Vec<f6
         .collect()
 }
 
+fn unchanged_folds(
+    lengths: [usize; 2],
+    changes: &[Vec<std::ops::Range<usize>>; 2],
+    side: usize,
+    expanded: &[usize],
+) -> Vec<(usize, std::ops::Range<usize>)> {
+    if changes[0].is_empty() {
+        return Vec::new();
+    }
+    const CONTEXT: usize = 3;
+    let mut previous = [0, 0];
+    let mut folds = Vec::new();
+    for (index, (old, new)) in changes[0]
+        .iter()
+        .cloned()
+        .zip(changes[1].iter().cloned())
+        .chain(std::iter::once((
+            lengths[0]..lengths[0],
+            lengths[1]..lengths[1],
+        )))
+        .enumerate()
+    {
+        let ranges = [old, new];
+        let start = previous[side] + CONTEXT;
+        let end = ranges[side].start.saturating_sub(CONTEXT);
+        if end > start + 1 && !expanded.contains(&index) {
+            folds.push((index, start..end));
+        }
+        previous = ranges.map(|range| range.end);
+    }
+    folds
+}
+
 fn split_wrap_padding(
     heights: [&[f64]; 2],
     changes: &[Vec<std::ops::Range<usize>>; 2],
@@ -233,6 +266,11 @@ define_class!(
     struct TextEvents;
 
     impl TextEvents {
+        #[unsafe(method(expandContext:))]
+        fn expand_context(&self, button: &NSButton) {
+            self.ivars().context.emit("expandContext", json!(button.tag()));
+        }
+
         #[unsafe(method(copyOldLine:))]
         fn copy_old_line(&self, item: &NSObject) {
             let value: Option<Retained<NSString>> = unsafe { msg_send![item, representedObject] };
@@ -276,6 +314,11 @@ struct ProjectedText {
     reported_width: Option<f64>,
     ignore_whitespace: bool,
     copy_old_line_title: String,
+    fold_context: bool,
+    expanded_folds: Vec<usize>,
+    folded_ranges: Vec<(usize, std::ops::Range<usize>)>,
+    fold_buttons: Vec<Retained<NSButton>>,
+    fold_title: String,
     requested_lines: Vec<u64>,
     last_hunk_rows: Option<Value>,
     reported_scroll: Option<f64>,
@@ -327,6 +370,11 @@ impl ProjectedText {
             reported_width: None,
             ignore_whitespace: false,
             copy_old_line_title: String::new(),
+            fold_context: false,
+            expanded_folds: Vec::new(),
+            folded_ranges: Vec::new(),
+            fold_buttons: Vec::new(),
+            fold_title: String::new(),
             requested_lines: Vec::new(),
             last_hunk_rows: None,
             reported_scroll: None,
@@ -362,7 +410,7 @@ impl ProjectedText {
                     layout
                         .lineFragmentRectForGlyphAtIndex_effectiveRange(glyph, std::ptr::null_mut())
                 };
-                origin + frame.origin.y + frame.size.height - stride
+                origin + frame.origin.y + (frame.size.height - stride).max(0.0)
             } else {
                 let frame = layout.extraLineFragmentRect();
                 if frame.size.height > 0.0 {
@@ -398,6 +446,12 @@ impl ProjectedText {
         let mut rows: Vec<_> = self
             .visible_rows(length + usize::from(self.final_line), |index| index as u64)
             .into_iter()
+            .filter(|(index, _)| {
+                !self
+                    .folded_ranges
+                    .iter()
+                    .any(|(_, range)| range.contains(index))
+            })
             .map(|(index, y)| (false, index as u32 + 1, y))
             .collect();
         rows.extend(
@@ -464,6 +518,9 @@ impl ProjectedText {
             return;
         };
         layout.setShowsInvisibleCharacters(self.show_whitespace);
+        for button in self.fold_buttons.drain(..) {
+            button.removeFromSuperview();
+        }
         self.old_numbers.clear();
         for label in self.labels.drain(..) {
             label.removeFromSuperview();
@@ -542,6 +599,22 @@ impl ProjectedText {
         }
         self.paragraphs = utf16_paragraphs(value);
         self.final_line = value.is_empty() || value.ends_with('\n');
+        self.folded_ranges = if self.fold_context {
+            unchanged_folds(
+                [source.len(), after.lines().count()],
+                &changes,
+                usize::from(projection != Projection::SplitHead),
+                &self.expanded_folds,
+            )
+        } else {
+            Vec::new()
+        };
+        blocks.retain(|(line, _, _)| {
+            !self
+                .folded_ranges
+                .iter()
+                .any(|(_, range)| *line > range.start && *line <= range.end)
+        });
         let paragraphs = &self.paragraphs;
         let base_style = || {
             let style = NSMutableParagraphStyle::new();
@@ -562,6 +635,32 @@ impl ProjectedText {
                     style.setParagraphSpacingBefore(*height);
                     storage.addAttribute_value_range(NSParagraphStyleAttributeName, &style, *range);
                 }
+            }
+        }
+        unsafe {
+            for (_, fold) in &self.folded_ranges {
+                let style = NSMutableParagraphStyle::new();
+                style.setMinimumLineHeight(0.01);
+                style.setMaximumLineHeight(0.01);
+                let first = paragraphs[fold.start];
+                let last = paragraphs[fold.end - 1];
+                let range =
+                    NSRange::new(first.location, last.location + last.length - first.location);
+                storage.addAttribute_value_range(NSParagraphStyleAttributeName, &style, range);
+                let padding = blocks
+                    .iter()
+                    .filter(|(line, _, _)| *line == fold.start)
+                    .map(|(_, height, _)| *height)
+                    .sum::<f64>();
+                let divider_style = NSMutableParagraphStyle::new();
+                divider_style.setMinimumLineHeight(0.01);
+                divider_style.setMaximumLineHeight(0.01);
+                divider_style.setParagraphSpacingBefore(stride + padding);
+                storage.addAttribute_value_range(
+                    NSParagraphStyleAttributeName,
+                    &divider_style,
+                    first,
+                );
             }
         }
         storage.endEditing();
@@ -629,6 +728,22 @@ impl ProjectedText {
                 }
             }
         }
+        let foreground =
+            unsafe { nsh_platform_macos::objc2_app_kit::NSForegroundColorAttributeName };
+        if all.length > 0 {
+            layout.removeTemporaryAttribute_forCharacterRange(foreground, all);
+        }
+        for (_, fold) in &self.folded_ranges {
+            let first = paragraphs[fold.start];
+            let last = paragraphs[fold.end - 1];
+            unsafe {
+                layout.addTemporaryAttribute_value_forCharacterRange(
+                    foreground,
+                    &NSColor::clearColor(),
+                    NSRange::new(first.location, last.location + last.length - first.location),
+                );
+            }
+        }
         layout.ensureLayoutForTextContainer(&container);
         let label_width = if self.soft_wrap {
             label_width
@@ -636,6 +751,38 @@ impl ProjectedText {
             self.editor.frame().size.width.max(label_width)
         };
         let origin = self.editor.textContainerOrigin();
+        for (index, fold) in &self.folded_ranges {
+            let glyph = layout.glyphIndexForCharacterAtIndex(paragraphs[fold.start].location);
+            let bounds = unsafe {
+                layout.lineFragmentRectForGlyphAtIndex_effectiveRange(glyph, std::ptr::null_mut())
+            };
+            let title = format!(
+                "⋯  {}",
+                self.fold_title.replace("%{count}", &fold.len().to_string())
+            );
+            let target = self._events.as_deref().map(|target| &***target);
+            let button = unsafe {
+                NSButton::buttonWithTitle_target_action(
+                    &NSString::from_str(&title),
+                    target,
+                    Some(sel!(expandContext:)),
+                    self.mtm,
+                )
+            };
+            button.setTag(*index as isize);
+            button.setBordered(false);
+            button.sizeToFit();
+            let width = button.frame().size.width;
+            button.setFrame(NSRect::new(
+                NSPoint::new(
+                    origin.x,
+                    origin.y + bounds.origin.y + bounds.size.height - stride,
+                ),
+                NSSize::new(width, stride),
+            ));
+            self.editor.addSubview(&button);
+            self.fold_buttons.push(button);
+        }
         let mut bottom = 0.0_f64;
         for (line, height, labels) in blocks {
             let mut y = if let Some(range) = paragraphs.get(line) {
@@ -759,6 +906,10 @@ impl NativeComponent for ProjectedText {
                     .as_str()
                     .unwrap_or_default()
                     .to_string();
+                self.fold_context = value["fold"].as_bool().unwrap_or(false);
+                self.expanded_folds =
+                    serde_json::from_value(value["expandedFolds"].clone()).unwrap_or_default();
+                self.fold_title = value["foldTitle"].as_str().unwrap_or_default().to_string();
                 self.display(before, after, projection);
             }
         }
@@ -778,6 +929,21 @@ impl NativeComponent for ProjectedText {
                     let after = self.editor.string().to_string();
                     self.display(&before, &after, Projection::Unified);
                     self.wrapped_old_lines = Some(before);
+                }
+            }
+            if self.editor.isEditable() && !self.editor.hasMarkedText() {
+                let caret = self.editor.selectedRange();
+                if caret.length == 0
+                    && let Some(events) = &self._events
+                {
+                    for (index, fold) in &self.folded_ranges {
+                        let first = self.paragraphs[fold.start];
+                        let last = self.paragraphs[fold.end - 1];
+                        if (first.location..last.location + last.length).contains(&caret.location) {
+                            events.ivars().context.emit("expandContext", json!(index));
+                            break;
+                        }
+                    }
                 }
             }
             let rows = json!(self.line_numbers());
@@ -868,7 +1034,8 @@ pub(crate) fn editor(
     get: impl Fn() -> String + 'static,
     projection: impl Fn() -> Projection + 'static,
     busy: impl Fn() -> bool + 'static,
-    options: impl Fn() -> (bool, bool, bool) + 'static,
+    options: impl Fn() -> (bool, bool, bool, bool) + 'static,
+    expanded_folds: Signal<Vec<usize>>,
     edit: impl Fn(&str) + 'static,
     hunk_rows: Signal<Option<Value>>,
     scroll_position: Signal<Option<f64>>,
@@ -887,13 +1054,20 @@ pub(crate) fn editor(
                 Projection::SplitWorktree => "worktree",
                 Projection::Unified => "unified",
             };
-            let (show, ignore, wrap) = options();
-            json!({"head": head, "worktree": get(), "busy": busy(), "projection": projection, "whitespace": show, "ignoreWhitespace": ignore, "wrap": wrap, "copyOldLineTitle": crate::i18n::t(&language.get(), "diff.copyOldLine"), "splitWidths": if wrap && projection != "unified" { widths.map(|width| width.get()) } else { [0.0; 2] }})
+            let (show, ignore, wrap, fold) = options();
+            json!({"head": head, "worktree": get(), "busy": busy(), "projection": projection, "whitespace": show, "ignoreWhitespace": ignore, "wrap": wrap, "fold": fold, "expandedFolds": expanded_folds.get(), "foldTitle": crate::i18n::t(&language.get(), "diff.folded"), "copyOldLineTitle": crate::i18n::t(&language.get(), "diff.copyOldLine"), "splitWidths": if wrap && projection != "unified" { widths.map(|width| width.get()) } else { [0.0; 2] }})
         })
         .on_native_event(move |event: &nsh_core::element::NativeEvent| {
             if event.name.as_ref() == "edit" {
                 if let Some(text) = event.data.as_str() {
                     edit(text);
+                }
+            } else if event.name.as_ref() == "expandContext" {
+                if let Some(index) = event.data.as_u64() {
+                    let index = index as usize;
+                    if !expanded_folds.with_untracked(|folds| folds.contains(&index)) {
+                        expanded_folds.update(|folds| folds.push(index));
+                    }
                 }
             } else if event.name.as_ref() == "copyOldLine" {
                 if let Some(text) = event.data.as_str() {
@@ -1026,6 +1200,37 @@ pub(crate) fn sync_scroll(split: Signal<bool>, panes: [(ElementRef, Signal<Optio
 pub(crate) fn verify_on_main_thread() {
     let mtm = MainThreadMarker::new().expect("AppKit test must be on the main thread");
     let mut text = ProjectedText::new(None, mtm);
+    let mut folded = ProjectedText::new(None, mtm);
+    folded.scroll.setFrameSize(NSSize::new(360.0, 200.0));
+    let before = format!("{}old\n", "unchanged context\n".repeat(40));
+    let after = format!("{}new\n", "unchanged context\n".repeat(40));
+    let document = |expanded: Vec<usize>| {
+        json!({
+            "head": before, "worktree": after, "fold": true, "expandedFolds": expanded,
+            "foldTitle": "%{count} unchanged lines",
+        })
+    };
+    folded.set_prop("document", Some(&document(Vec::new())));
+    assert_eq!(folded.folded_ranges, vec![(0, 3..37)]);
+    assert_eq!(
+        folded.fold_buttons[0].title().to_string(),
+        "⋯  34 unchanged lines"
+    );
+    let row = folded.visible_hunk_rows(&[40]);
+    assert_eq!(row.len(), 1);
+    assert!(
+        folded
+            .line_numbers()
+            .iter()
+            .all(|(_, line, _)| !(4..=37).contains(line))
+    );
+    assert_eq!(folded.editor.string().to_string(), after);
+    folded.editor.setSelectedRange(NSRange::new(1, 0));
+    folded.set_prop("document", Some(&document(vec![0])));
+    assert!(folded.fold_buttons.is_empty());
+    assert_eq!(folded.editor.selectedRange(), NSRange::new(1, 0));
+    assert!(folded.visible_hunk_rows(&[40]).is_empty());
+
     let mut wrapped = ProjectedText::new(None, mtm);
     wrapped.scroll.setFrameSize(NSSize::new(150.0, 160.0));
     let long = "long code line ".repeat(10) + "\nlast\n";
