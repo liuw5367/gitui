@@ -113,6 +113,60 @@ fn changed_words(before: &str, after: &str) -> [Vec<NSRange>; 2] {
     result
 }
 
+fn syntax_foreground(
+    text: &str,
+    path: &str,
+    dark: bool,
+) -> Vec<(NSRange, syntect::highlighting::Color)> {
+    use std::sync::LazyLock;
+    use syntect::{easy::HighlightLines, highlighting::ThemeSet};
+    static SYNTAXES: LazyLock<syntect::parsing::SyntaxSet> =
+        LazyLock::new(two_face::syntax::extra_newlines);
+    static THEMES: LazyLock<ThemeSet> = LazyLock::new(ThemeSet::load_defaults);
+    if text.is_empty() || path.is_empty() || text.len() > 64 * 1024 {
+        return Vec::new();
+    }
+    let file = std::path::Path::new(path);
+    let extension = file.extension().and_then(|value| value.to_str());
+    let Some(syntax) = extension
+        .and_then(|ext| SYNTAXES.find_syntax_by_extension(ext))
+        .or_else(|| SYNTAXES.find_syntax_by_token(file.file_name()?.to_str()?))
+    else {
+        return Vec::new();
+    };
+    let theme = &THEMES.themes[if dark {
+        "base16-ocean.dark"
+    } else {
+        "InspiredGitHub"
+    }];
+    let mut highlighter = HighlightLines::new(syntax, theme);
+    let mut offset = 0;
+    let mut spans = Vec::new();
+    for line in text.split_inclusive('\n') {
+        let Ok(parts) = highlighter.highlight_line(line, &SYNTAXES) else {
+            break;
+        };
+        for (style, part) in parts {
+            let length = part.encode_utf16().count();
+            if length > 0 && Some(style.foreground) != theme.settings.foreground {
+                spans.push((NSRange::new(offset, length), style.foreground));
+            }
+            offset += length;
+        }
+    }
+    spans
+}
+
+fn syntax_color(color: syntect::highlighting::Color) -> Retained<NSColor> {
+    let channel = |value| f64::from(value) / 255.0;
+    NSColor::colorWithSRGBRed_green_blue_alpha(
+        channel(color.r),
+        channel(color.g),
+        channel(color.b),
+        1.0,
+    )
+}
+
 fn utf16_paragraphs(text: &str) -> Vec<NSRange> {
     let mut start = 0;
     text.split_inclusive('\n')
@@ -321,6 +375,8 @@ struct ProjectedText {
     reported_width: Option<f64>,
     ignore_whitespace: bool,
     copy_old_line_title: String,
+    syntax_path: String,
+    syntax_dark: bool,
     fold_context: bool,
     expanded_folds: Vec<usize>,
     folded_ranges: Vec<(usize, std::ops::Range<usize>)>,
@@ -378,6 +434,8 @@ impl ProjectedText {
             reported_width: None,
             ignore_whitespace: false,
             copy_old_line_title: String::new(),
+            syntax_path: String::new(),
+            syntax_dark: false,
             fold_context: false,
             expanded_folds: Vec::new(),
             folded_ranges: Vec::new(),
@@ -755,6 +813,15 @@ impl ProjectedText {
         if all.length > 0 {
             layout.removeTemporaryAttribute_forCharacterRange(foreground, all);
         }
+        for (range, color) in syntax_foreground(value, &self.syntax_path, self.syntax_dark) {
+            unsafe {
+                layout.addTemporaryAttribute_value_forCharacterRange(
+                    foreground,
+                    &syntax_color(color),
+                    range,
+                );
+            }
+        }
         for (_, fold) in &self.folded_ranges {
             let first = paragraphs[fold.start];
             let last = paragraphs[fold.end - 1];
@@ -806,6 +873,16 @@ impl ProjectedText {
             self.fold_buttons.push(button);
         }
         let mut bottom = 0.0_f64;
+        let (old_paragraphs, old_syntax) = if projection == Projection::Unified
+            && blocks.iter().any(|(_, _, labels)| !labels.is_empty())
+        {
+            (
+                utf16_paragraphs(before),
+                syntax_foreground(before, &self.syntax_path, self.syntax_dark),
+            )
+        } else {
+            (Vec::new(), Vec::new())
+        };
         for (line, height, labels) in blocks {
             let mut y = if let Some(range) = paragraphs.get(line) {
                 let glyph = layout.glyphIndexForCharacterAtIndex(range.location);
@@ -827,7 +904,13 @@ impl ProjectedText {
                 label.setBackgroundColor(Some(
                     &NSColor::systemRedColor().colorWithAlphaComponent(0.1),
                 ));
-                if let Some(ranges) = old_words.get(&index) {
+                let old_tokens = old_paragraphs.get(index).map(|line| {
+                    let first = old_syntax.partition_point(|(range, _)| {
+                        range.location + range.length <= line.location
+                    });
+                    (&old_syntax[first..], line.location)
+                });
+                if old_words.contains_key(&index) || old_tokens.is_some() {
                     let contents = NSMutableAttributedString::initWithString(
                         NSMutableAttributedString::alloc(),
                         &display,
@@ -844,12 +927,28 @@ impl ProjectedText {
                             &NSColor::systemRedColor(),
                             whole,
                         );
-                        for range in ranges {
+                        for range in old_words.get(&index).into_iter().flatten() {
                             contents.addAttribute_value_range(
                                 NSBackgroundColorAttributeName,
                                 &old_word_color,
                                 *range,
                             );
+                        }
+                    }
+                    if let Some((tokens, start)) = old_tokens {
+                        for &(range, color) in tokens
+                            .iter()
+                            .take_while(|(range, _)| range.location < start + whole.length)
+                        {
+                            let from = range.location.max(start) - start;
+                            let to = (range.location + range.length - start).min(whole.length);
+                            unsafe {
+                                contents.addAttribute_value_range(
+                                    foreground,
+                                    &syntax_color(color),
+                                    NSRange::new(from, to - from),
+                                );
+                            }
                         }
                     }
                     label.setAttributedStringValue(&contents);
@@ -935,6 +1034,8 @@ impl NativeComponent for ProjectedText {
                 self.expanded_folds =
                     serde_json::from_value(value["expandedFolds"].clone()).unwrap_or_default();
                 self.fold_title = value["foldTitle"].as_str().unwrap_or_default().to_string();
+                self.syntax_path = value["syntaxPath"].as_str().unwrap_or_default().to_string();
+                self.syntax_dark = value["syntaxDark"].as_bool().unwrap_or(false);
                 self.display(before, after, projection);
             }
         }
@@ -1056,6 +1157,7 @@ pub(crate) fn register(components: &Components) {
 pub(crate) fn editor(
     element: ElementRef,
     head: String,
+    syntax_path: String,
     get: impl Fn() -> String + 'static,
     projection: impl Fn() -> Projection + 'static,
     busy: impl Fn() -> bool + 'static,
@@ -1080,7 +1182,7 @@ pub(crate) fn editor(
                 Projection::Unified => "unified",
             };
             let (show, ignore, wrap, fold) = options();
-            json!({"head": head, "worktree": get(), "busy": busy(), "projection": projection, "whitespace": show, "ignoreWhitespace": ignore, "wrap": wrap, "fold": fold, "expandedFolds": expanded_folds.get(), "foldTitle": crate::i18n::t(&language.get(), "diff.folded"), "copyOldLineTitle": crate::i18n::t(&language.get(), "diff.copyOldLine"), "splitWidths": if wrap && projection != "unified" { widths.map(|width| width.get()) } else { [0.0; 2] }})
+            json!({"head": head, "worktree": get(), "busy": busy(), "projection": projection, "whitespace": show, "ignoreWhitespace": ignore, "wrap": wrap, "syntaxPath": syntax_path, "syntaxDark": dark(), "fold": fold, "expandedFolds": expanded_folds.get(), "foldTitle": crate::i18n::t(&language.get(), "diff.folded"), "copyOldLineTitle": crate::i18n::t(&language.get(), "diff.copyOldLine"), "splitWidths": if wrap && projection != "unified" { widths.map(|width| width.get()) } else { [0.0; 2] }})
         })
         .on_native_event(move |event: &nsh_core::element::NativeEvent| {
             if event.name.as_ref() == "edit" {
@@ -1225,6 +1327,28 @@ pub(crate) fn sync_scroll(split: Signal<bool>, panes: [(ElementRef, Signal<Optio
 pub(crate) fn verify_on_main_thread() {
     let mtm = MainThreadMarker::new().expect("AppKit test must be on the main thread");
     let mut text = ProjectedText::new(None, mtm);
+    let mut syntax = ProjectedText::new(None, mtm);
+    let rust = "let text = \"🌱\";\n";
+    syntax.set_prop(
+        "document",
+        Some(&json!({
+            "head": rust, "worktree": rust, "syntaxPath": "example.rs"
+        })),
+    );
+    let layout = unsafe { syntax.editor.layoutManager().unwrap() };
+    let foreground = unsafe { nsh_platform_macos::objc2_app_kit::NSForegroundColorAttributeName };
+    assert!(
+        unsafe {
+            layout.temporaryAttribute_atCharacterIndex_effectiveRange(
+                foreground,
+                0,
+                std::ptr::null_mut(),
+            )
+        }
+        .is_some()
+    );
+    assert_eq!(syntax.editor.string().to_string(), rust);
+
     let mut folded = ProjectedText::new(None, mtm);
     folded.scroll.setFrameSize(NSSize::new(360.0, 200.0));
     let before = format!("{}old\n", "unchanged context\n".repeat(40));

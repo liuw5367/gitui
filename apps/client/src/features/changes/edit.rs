@@ -1103,6 +1103,7 @@ pub(super) fn file_editor(
                                 crate::ui::projected_text::editor(
                                     native_head,
                                     base.clone(),
+                                    path.clone(),
                                     get,
                                     || crate::ui::projected_text::Projection::SplitHead,
                                     || true,
@@ -1189,6 +1190,7 @@ pub(super) fn file_editor(
                 crate::ui::projected_text::editor(
                     native_worktree,
                     source_head,
+                    path.clone(),
                     get_text,
                     move || {
                         if split.get() {

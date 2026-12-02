@@ -1770,6 +1770,8 @@ dependencies = [
  "serde",
  "serde_json",
  "store",
+ "syntect",
+ "two-face",
 ]
 
 [[package]]
