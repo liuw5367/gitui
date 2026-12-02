@@ -250,6 +250,7 @@ pub(crate) fn hunk_gutter(
             |row| row.0,
             move |row, _| {
                 let index = row.get_untracked().0;
+                let position = actions.on_navigate.as_ref().map(|nav| nav.position);
                 let staged = actions.hunk_staged.clone();
                 let label = staged.clone();
                 let apply = actions.on_piece.clone();
@@ -262,6 +263,14 @@ pub(crate) fn hunk_gutter(
                     .flex_row()
                     .items_center()
                     .justify_center()
+                    .bg(move || {
+                        if position.is_some_and(|position| position.get() == Some(index as u32 + 1))
+                        {
+                            crate::design::accent_soft()
+                        } else {
+                            AdaptiveColor::TRANSPARENT
+                        }
+                    })
                     .child(ui::check::check_hunk(
                         move || {
                             crate::i18n::t(
