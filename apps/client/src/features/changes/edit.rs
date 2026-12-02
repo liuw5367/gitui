@@ -1049,7 +1049,11 @@ pub(super) fn file_editor(
                                     || crate::ui::projected_text::Projection::SplitHead,
                                     || true,
                                     move || {
-                                        (diff_options.get().whitespace, ignore_whitespace.get())
+                                        (
+                                            diff_options.get().whitespace,
+                                            ignore_whitespace.get(),
+                                            diff_options.get().wrap,
+                                        )
                                     },
                                     |_| {},
                                     signal(None),
@@ -1130,7 +1134,13 @@ pub(super) fn file_editor(
                         }
                     },
                     move || busy.get() || conflict.get(),
-                    move || (diff_options.get().whitespace, ignore_whitespace.get()),
+                    move || {
+                        (
+                            diff_options.get().whitespace,
+                            ignore_whitespace.get(),
+                            diff_options.get().wrap,
+                        )
+                    },
                     move |value| write(value),
                     native_rows,
                     worktree_offset,

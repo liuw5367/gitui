@@ -168,6 +168,7 @@ struct ProjectedText {
     paragraphs: Vec<NSRange>,
     final_line: bool,
     show_whitespace: bool,
+    soft_wrap: bool,
     ignore_whitespace: bool,
     requested_lines: Vec<u64>,
     last_hunk_rows: Option<Value>,
@@ -213,6 +214,7 @@ impl ProjectedText {
             paragraphs: Vec::new(),
             final_line: true,
             show_whitespace: false,
+            soft_wrap: false,
             ignore_whitespace: false,
             requested_lines: Vec::new(),
             last_hunk_rows: None,
@@ -299,6 +301,34 @@ impl ProjectedText {
                 }),
         );
         rows
+    }
+
+    fn set_soft_wrap(&mut self, wrap: bool) {
+        if self.soft_wrap == wrap {
+            return;
+        }
+        let Some(container) = (unsafe { self.editor.textContainer() }) else {
+            return;
+        };
+        self.soft_wrap = wrap;
+        self.scroll.setHasHorizontalScroller(!wrap);
+        self.editor.setHorizontallyResizable(!wrap);
+        container.setWidthTracksTextView(wrap);
+        if wrap {
+            let width = self.scroll.contentSize().width.max(1.0);
+            self.editor
+                .setFrameSize(NSSize::new(width, self.editor.frame().size.height));
+            container.setContainerSize(NSSize::new(width, f64::MAX));
+            let clip = self.clip();
+            let origin = NSPoint::new(0.0, clip.bounds().origin.y);
+            // The scroll view's content view is an NSClipView.
+            unsafe {
+                let _: () = msg_send![&*clip, scrollToPoint: origin];
+                let _: () = msg_send![&*self.scroll, reflectScrolledClipView: &*clip];
+            }
+        } else {
+            container.setContainerSize(NSSize::new(f64::MAX, f64::MAX));
+        }
     }
 
     fn display(&mut self, before: &str, after: &str, projection: Projection) {
@@ -538,6 +568,7 @@ impl NativeComponent for ProjectedText {
                     projection != Projection::SplitHead
                         && !value["busy"].as_bool().unwrap_or(false),
                 );
+                self.set_soft_wrap(value["wrap"].as_bool().unwrap_or(false));
                 self.show_whitespace = value["whitespace"].as_bool().unwrap_or(false);
                 self.ignore_whitespace = value["ignoreWhitespace"].as_bool().unwrap_or(false);
                 self.display(before, after, projection);
@@ -635,7 +666,7 @@ pub(crate) fn editor(
     get: impl Fn() -> String + 'static,
     projection: impl Fn() -> Projection + 'static,
     busy: impl Fn() -> bool + 'static,
-    whitespace: impl Fn() -> (bool, bool) + 'static,
+    options: impl Fn() -> (bool, bool, bool) + 'static,
     edit: impl Fn(&str) + 'static,
     hunk_rows: Signal<Option<Value>>,
     scroll_position: Signal<Option<f64>>,
@@ -650,8 +681,8 @@ pub(crate) fn editor(
                 Projection::SplitWorktree => "worktree",
                 Projection::Unified => "unified",
             };
-            let (show, ignore) = whitespace();
-            json!({"head": head, "worktree": get(), "busy": busy(), "projection": projection, "whitespace": show, "ignoreWhitespace": ignore})
+            let (show, ignore, wrap) = options();
+            json!({"head": head, "worktree": get(), "busy": busy(), "projection": projection, "whitespace": show, "ignoreWhitespace": ignore, "wrap": wrap})
         })
         .on_native_event(move |event: &nsh_core::element::NativeEvent| {
             if event.name.as_ref() == "edit" {
@@ -781,6 +812,37 @@ pub(crate) fn sync_scroll(split: Signal<bool>, panes: [(ElementRef, Signal<Optio
 pub(crate) fn verify_on_main_thread() {
     let mtm = MainThreadMarker::new().expect("AppKit test must be on the main thread");
     let mut text = ProjectedText::new(None, mtm);
+    let mut wrapped = ProjectedText::new(None, mtm);
+    wrapped.scroll.setFrameSize(NSSize::new(150.0, 160.0));
+    let long = "long code line ".repeat(10) + "\nlast\n";
+    wrapped.display(&long, &long, Projection::Unified);
+    let last_line_y = |text: &ProjectedText| {
+        let layout = unsafe { text.editor.layoutManager().unwrap() };
+        let container = unsafe { text.editor.textContainer().unwrap() };
+        layout.ensureLayoutForTextContainer(&container);
+        let glyph = layout.glyphIndexForCharacterAtIndex(text.paragraphs[1].location);
+        unsafe {
+            layout.lineFragmentRectForGlyphAtIndex_effectiveRange(glyph, std::ptr::null_mut())
+        }
+        .origin
+        .y
+    };
+    let unwrapped_y = last_line_y(&wrapped);
+    let selection = NSRange::new(10, 3);
+    wrapped.editor.setSelectedRange(selection);
+    wrapped.set_prop(
+        "document",
+        Some(&json!({"head": long, "worktree": long, "wrap": true})),
+    );
+    assert!(last_line_y(&wrapped) > unwrapped_y + f64::from(CODE_LINE));
+    assert_eq!(wrapped.editor.selectedRange(), selection);
+    assert_eq!(wrapped.editor.string().to_string(), long);
+    wrapped.set_prop(
+        "document",
+        Some(&json!({"head": long, "worktree": long, "wrap": false})),
+    );
+    assert!((last_line_y(&wrapped) - unwrapped_y).abs() < 0.5);
+
     let mut whitespace = ProjectedText::new(None, mtm);
     whitespace.set_prop(
         "document",
