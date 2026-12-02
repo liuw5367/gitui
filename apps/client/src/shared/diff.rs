@@ -389,6 +389,8 @@ pub(crate) fn diff_panel(
         let original = original.clone();
         move || crate::shared::os::copy_text(notice, language, original.to_string())
     };
+    let compact = signal(false);
+    let display_actions = toggle.clone();
     let mut toolbar = view()
         .w_full()
         .h(px(metrics::DIFFBAR_H))
@@ -399,6 +401,12 @@ pub(crate) fn diff_panel(
         .px(px(11.0))
         .border_b_1()
         .border_color(move || design::line())
+        .on_layout(move |bounds: &Bounds<Points>| {
+            let next = inline_enabled && bounds.size.width < px(560.0);
+            if next != compact.get_untracked() {
+                compact.set(next);
+            }
+        })
         .child(crate::ui::icon::icon_view(
             "diff",
             crate::ui::icon::IconSize::Button,
@@ -419,13 +427,23 @@ pub(crate) fn diff_panel(
         .child(view().flex_1().min_w_0())
         .child(mode_toggle(language, split, set_split))
         .child(toolbar_separator())
-        .child(fold_toggle(language, options, toggle.clone()))
-        .child(wrap_toggle(language, options, toggle.clone()))
-        .child(space_toggle(language, options, toggle.clone()))
-        .child(ignore_whitespace_toggle(
-            language,
-            ignore_whitespace,
-            toggle,
+        .child(when(
+            move || !compact.get(),
+            move || {
+                view()
+                    .flex_row()
+                    .flex_shrink_0()
+                    .items_center()
+                    .gap(px(crate::ui::GAP_XS))
+                    .child(fold_toggle(language, options, toggle.clone()))
+                    .child(wrap_toggle(language, options, toggle.clone()))
+                    .child(space_toggle(language, options, toggle.clone()))
+                    .child(ignore_whitespace_toggle(
+                        language,
+                        ignore_whitespace,
+                        toggle.clone(),
+                    ))
+            },
         ))
         .child(toolbar_separator())
         .child(
@@ -456,6 +474,8 @@ pub(crate) fn diff_panel(
                     ],
                 )
             })
+            .min_w_0()
+            .truncate()
             .text_size(px(crate::ui::CODE))
             .text_color(move || design::text3()),
         )
@@ -487,29 +507,84 @@ pub(crate) fn diff_panel(
                 move || next(),
             )
         }));
-    if let Some(open_blame) = open_blame {
-        toolbar = toolbar.child(crate::ui::button::button(
-            move || i18n::t(language.get().as_str(), "files.blame"),
-            crate::ui::button::ButtonVariant::Ghost,
-            crate::ui::button::ButtonSize::Small,
-            false,
-            move || open_blame(),
+    if let Some(open_blame) = open_blame.clone() {
+        toolbar = toolbar.child(when(
+            move || !compact.get(),
+            move || {
+                let open_blame = open_blame.clone();
+                crate::ui::button::button(
+                    move || i18n::t(language.get().as_str(), "files.blame"),
+                    crate::ui::button::ButtonVariant::Ghost,
+                    crate::ui::button::ButtonSize::Small,
+                    false,
+                    move || open_blame(),
+                )
+            },
         ));
     }
-    toolbar = toolbar.child(crate::ui::button::icon_button_tip(
-        "copy",
-        {
-            let language = language;
-            move || i18n::t(language.get().as_str(), "diff.copy")
-        },
-        crate::ui::button::ButtonSize::Small,
-        copy_patch_disabled,
-        {
-            let language = language;
-            move || i18n::t(language.get().as_str(), "diff.copy")
-        },
-        move || copy_patch(),
-    ));
+    {
+        let copy_patch = copy_patch.clone();
+        toolbar = toolbar.child(when(
+            move || !compact.get(),
+            move || {
+                let copy_patch = copy_patch.clone();
+                crate::ui::button::icon_button_tip(
+                    "copy",
+                    move || i18n::t(language.get().as_str(), "diff.copy"),
+                    crate::ui::button::ButtonSize::Small,
+                    copy_patch_disabled,
+                    move || i18n::t(language.get().as_str(), "diff.copy"),
+                    copy_patch,
+                )
+            },
+        ));
+    }
+    if inline_enabled {
+        toolbar = toolbar.child(when(
+            move || compact.get(),
+            move || {
+                let toggle = display_actions.clone();
+                let open_blame = open_blame.clone();
+                let copy_patch = copy_patch.clone();
+                crate::ui::menu::menu_icon_button(
+                    "more",
+                    move || i18n::t(&language.get(), "diff.moreActions"),
+                    move || {
+                        use crate::ui::menu::{action, checkable, divider};
+                        let lang = language.get_untracked();
+                        let mut items = [
+                            ("diff.fold", "fold", options.fold),
+                            ("diff.wrap", "wrap", options.wrap),
+                            ("diff.showWhitespace", "whitespace", options.whitespace),
+                            (
+                                "diff.ignoreWhitespace",
+                                "ignore_whitespace",
+                                ignore_whitespace,
+                            ),
+                        ]
+                        .into_iter()
+                        .map(|(label, key, checked)| {
+                            let toggle = toggle.clone();
+                            checkable(i18n::t(&lang, label), checked, true, move || toggle(key))
+                        })
+                        .collect::<Vec<_>>();
+                        items.push(divider());
+                        if let Some(open_blame) = open_blame.clone() {
+                            items.push(action(i18n::t(&lang, "files.blame"), true, move || {
+                                open_blame()
+                            }));
+                        }
+                        items.push(action(
+                            i18n::t(&lang, "diff.copy"),
+                            !copy_patch_disabled,
+                            copy_patch.clone(),
+                        ));
+                        items
+                    },
+                )
+            },
+        ));
+    }
     if inline_enabled {
         return toolbar.into_element();
     }
