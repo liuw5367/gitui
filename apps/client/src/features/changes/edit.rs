@@ -17,6 +17,17 @@ pub(crate) struct WorktreeEdit {
     bom: bool,
 }
 
+#[derive(Debug)]
+struct DraftSourceChanged(&'static str);
+
+impl std::fmt::Display for DraftSourceChanged {
+    fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        out.write_str(self.0)
+    }
+}
+
+impl std::error::Error for DraftSourceChanged {}
+
 impl WorktreeEdit {
     pub(crate) fn load(
         root: &str,
@@ -103,14 +114,14 @@ impl WorktreeEdit {
             let repo = git::Repo::open_with_executable(root, &self.executable)
                 .map_err(|error| io::Error::other(error.detail()))?;
             if repo.root().canonicalize()? != self.root || repo.head_oid() != self.head {
-                return Err(io::Error::other(
+                return Err(io::Error::other(DraftSourceChanged(
                     "The repository HEAD changed since editing began",
-                ));
+                )));
             }
             if checked_path(&self.root, &path)? != path || fs::read(&path)? != self.original {
-                return Err(io::Error::other(
+                return Err(io::Error::other(DraftSourceChanged(
                     "The working tree file changed since editing began",
-                ));
+                )));
             }
             output.set_permissions(fs::metadata(&path)?.permissions())?;
             fs::rename(&temp, &path)
@@ -146,6 +157,7 @@ pub(crate) struct Draft {
     source: Arc<WorktreeEdit>,
     text: String,
     saving: bool,
+    source_changed: bool,
 }
 
 type DraftKey = (u64, String);
@@ -488,15 +500,18 @@ pub(super) fn file_editor(
                         .iter()
                         .any(|line| line.kind == domain::diff::DiffLineKind::Hunk))
         });
-        (textual || has_document.get())
-            && tabs.with(|tabs| {
-                tabs.iter().find(|tab| tab.id == tab_id).is_some_and(|tab| {
-                    !tab.conflicts.contains(&open_key.1)
-                        && tab.changes.iter().any(|entry| {
-                            entry.path == open_key.1 && entry.worktree != 'D' && entry.index != 'D'
-                        })
-                })
-            })
+        dirty.get()
+            || ((textual || has_document.get())
+                && tabs.with(|tabs| {
+                    tabs.iter().find(|tab| tab.id == tab_id).is_some_and(|tab| {
+                        !tab.conflicts.contains(&open_key.1)
+                            && tab.changes.iter().any(|entry| {
+                                entry.path == open_key.1
+                                    && entry.worktree != 'D'
+                                    && entry.index != 'D'
+                            })
+                    })
+                }))
     });
     let active = computed(move || eligible.get() && !review.get() && has_document.get());
     let load_key = key.clone();
@@ -574,7 +589,8 @@ pub(super) fn file_editor(
     .into_element();
     let session = cmd.session.clone();
     let draft_commands = cmd.clone();
-    let panel = Box::new(move || {
+    let editor_revision = signal(0_u64);
+    let panel = move || {
         let Some(source) = edits
             .with_untracked(|drafts| drafts.get(&key).map(|draft| Arc::clone(&draft.source)))
             .or_else(|| loaded.get_untracked())
@@ -591,10 +607,32 @@ pub(super) fn file_editor(
         let busy = computed(move || {
             edits.with(|drafts| drafts.get(&busy_key).is_some_and(|draft| draft.saving))
         });
+        let conflict_key = key.clone();
+        let conflict = computed(move || {
+            edits.with(|drafts| {
+                drafts.get(&conflict_key).is_some_and(|draft| {
+                    draft.source_changed
+                        || tabs.with(|tabs| {
+                            tabs.iter().find(|tab| tab.id == tab_id).is_some_and(|tab| {
+                                tab.head_oid != draft.source.head
+                                    || tab.conflicts.contains(&conflict_key.1)
+                                    || tab.changes.iter().any(|entry| {
+                                        entry.path == conflict_key.1
+                                            && (entry.worktree == 'D' || entry.index == 'D')
+                                    })
+                            })
+                        })
+                })
+            })
+        });
+        let reloading = signal(false);
         let save_error = signal(None::<String>);
         let save_draft = {
             let save_key = save_key.clone();
             std::rc::Rc::new(move || {
+                if conflict.get_untracked() || reloading.get_untracked() {
+                    return;
+                }
                 let Some((source, text)) = edits.with_untracked(|drafts| {
                     let draft = drafts.get(&save_key)?;
                     (!draft.saving).then(|| (Arc::clone(&draft.source), draft.text.clone()))
@@ -618,9 +656,14 @@ pub(super) fn file_editor(
                             session.refresh_after_repo_write(tab_id, false);
                         }
                         Err(error) => {
+                            let source_changed = error.kind() == io::ErrorKind::NotFound
+                                || error
+                                    .get_ref()
+                                    .is_some_and(|cause| cause.is::<DraftSourceChanged>());
                             edits.update(|drafts| {
                                 if let Some(draft) = drafts.get_mut(&save_key) {
                                     draft.saving = false;
+                                    draft.source_changed |= source_changed;
                                 }
                             });
                             let detail = error.to_string();
@@ -635,17 +678,73 @@ pub(super) fn file_editor(
             let save_draft = save_draft.clone();
             on_key("mod+s", move |_| save_draft());
         }
+        let recover_key = key.clone();
+        let reload_draft = move || {
+            let key = recover_key.clone();
+            let Some(draft) = edits.with_untracked(|drafts| drafts.get(&key).cloned()) else {
+                return;
+            };
+            let lang = language.get_untracked();
+            let label = i18n::t(&lang, "diff.reloadDraftSource");
+            let confirm = crate::ui::dialog::alert_with_actions(
+                label.clone(),
+                i18n::t(&lang, "diff.reloadDraftSourceDetails"),
+                vec![("reload", label)],
+                Some("reload"),
+                i18n::t(&lang, "common.cancel"),
+            );
+            spawn(async move {
+                if !matches!(confirm.await, Ok(result) if result.action.as_deref() == Some("reload"))
+                    || reloading.try_get() != Some(false)
+                    || !edits.with_untracked(|drafts| drafts.get(&key) == Some(&draft))
+                {
+                    return;
+                }
+                let root = draft.source.root.clone();
+                let executable = draft.source.executable.clone();
+                let path = key.1.clone();
+                reloading.set(true);
+                crate::shared::file_preview::load(
+                    move || {
+                        WorktreeEdit::load(root.to_str().unwrap_or_default(), &executable, &path)
+                    },
+                    move |result| {
+                        if !reloading.try_set(false)
+                            || !edits.with_untracked(|drafts| drafts.get(&key) == Some(&draft))
+                        {
+                            return;
+                        }
+                        match result {
+                            Ok(source) => {
+                                let _ = loaded.try_set(Some(Arc::new(source)));
+                                edits.update(|drafts| {
+                                    drafts.remove(&key);
+                                });
+                                editor_revision
+                                    .update(|revision| *revision = revision.wrapping_add(1));
+                            }
+                            Err(error) => notice.set(Some(error)),
+                        }
+                    },
+                );
+            });
+        };
         let save_controls = dynamic(move || {
             let cancel_key = cancel_key.clone();
             let save_key = save_key.clone();
             let save_draft = save_draft.clone();
             let saving = busy.get();
             let has_draft = edits.with(|drafts| drafts.contains_key(&save_key));
-            let disabled = saving || !has_draft;
+            let conflicted = conflict.get();
+            let disabled = saving || reloading.get() || !has_draft;
+            let copy_key = save_key.clone();
+            let reload_draft = reload_draft.clone();
             let error = save_error.get().filter(|_| has_draft);
             let status = move || {
                 let lang = language.get();
-                if let Some(detail) = &error {
+                if conflicted {
+                    i18n::t(&lang, "diff.draftSourceChanged")
+                } else if let Some(detail) = &error {
                     i18n::with_arguments(
                         &lang,
                         "diff.draftSaveFailed",
@@ -681,25 +780,49 @@ pub(super) fn file_editor(
                         .text_size(px(crate::ui::META))
                         .text_color(crate::design::text3),
                 )
-                .child(button(
-                    move || i18n::t(language.get().as_str(), "diff.discardDraftEdits"),
-                    ButtonVariant::Secondary,
-                    ButtonSize::Small,
-                    disabled,
-                    move || {
-                        edits.update(|drafts| {
-                            drafts.remove(&cancel_key);
-                        });
-                        save_error.set(None);
-                    },
-                ))
-                .child(button(
-                    move || i18n::t(language.get().as_str(), "form.save"),
-                    ButtonVariant::Primary,
-                    ButtonSize::Small,
-                    disabled,
-                    move || save_draft(),
-                ))
+                .when(conflicted, |row| {
+                    row.child(button(
+                        move || i18n::t(&language.get(), "diff.copyDraft"),
+                        ButtonVariant::Secondary,
+                        ButtonSize::Small,
+                        false,
+                        move || {
+                            if let Some(text) = edits.with_untracked(|drafts| {
+                                drafts.get(&copy_key).map(|draft| draft.text.clone())
+                            }) {
+                                crate::shared::os::copy_text(notice, language, text);
+                            }
+                        },
+                    ))
+                    .child(button(
+                        move || i18n::t(&language.get(), "diff.reloadDraftSource"),
+                        ButtonVariant::Primary,
+                        ButtonSize::Small,
+                        disabled,
+                        reload_draft,
+                    ))
+                })
+                .when(!conflicted, |row| {
+                    row.child(button(
+                        move || i18n::t(language.get().as_str(), "diff.discardDraftEdits"),
+                        ButtonVariant::Secondary,
+                        ButtonSize::Small,
+                        disabled,
+                        move || {
+                            edits.update(|drafts| {
+                                drafts.remove(&cancel_key);
+                            });
+                            save_error.set(None);
+                        },
+                    ))
+                    .child(button(
+                        move || i18n::t(language.get().as_str(), "form.save"),
+                        ButtonVariant::Primary,
+                        ButtonSize::Small,
+                        disabled,
+                        move || save_draft(),
+                    ))
+                })
         });
         use crate::ui::code_alignment::{compute_alignment, decorate, visible_changed_lines};
         let saved_source = source.clone();
@@ -846,7 +969,10 @@ pub(super) fn file_editor(
                 let Some((revision, filtered, patch)) = result else {
                     return render_diff(None, true, None, Some(locate(&saved_patch)), target);
                 };
-                if busy.get() || *revision != preview_text() || *filtered != ignore_whitespace.get()
+                if busy.get()
+                    || conflict.get()
+                    || *revision != preview_text()
+                    || *filtered != ignore_whitespace.get()
                 {
                     return render_diff(Some(patch), true, None, Some(locate(patch)), target);
                 }
@@ -981,6 +1107,7 @@ pub(super) fn file_editor(
                             source: Arc::clone(&source),
                             text: String::new(),
                             saving: false,
+                            source_changed: false,
                         })
                         .text = value.to_string();
                 }
@@ -1002,7 +1129,7 @@ pub(super) fn file_editor(
                             crate::ui::projected_text::Projection::Unified
                         }
                     },
-                    move || busy.get(),
+                    move || busy.get() || conflict.get(),
                     move || (diff_options.get().whitespace, ignore_whitespace.get()),
                     move |value| write(value),
                     native_rows,
@@ -1020,7 +1147,7 @@ pub(super) fn file_editor(
             path.clone(),
             get_text,
             "",
-            move || busy.get(),
+            move || busy.get() || conflict.get(),
             move |value| write(value),
         )
         .decorations(move || {
@@ -1066,11 +1193,18 @@ pub(super) fn file_editor(
                 language,
             ))
             .into_element()
-    });
+    };
     FileEditor {
         active,
         button: button_view,
-        panel,
+        panel: Box::new(move || {
+            let panel = panel.clone();
+            dynamic(move || {
+                editor_revision.get();
+                panel()
+            })
+            .into_element()
+        }),
     }
 }
 
@@ -1306,6 +1440,7 @@ mod tests {
                         source: Arc::new(source),
                         text: "new\n".into(),
                         saving: false,
+                        source_changed: false,
                     },
                 )
             })
