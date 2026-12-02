@@ -646,6 +646,34 @@ pub(crate) fn visible_commit_indices(
         .collect();
 }
 
+/// 键盘导航：从 `focus` 行向 `delta` 方向移动；夹紧在可见行首尾，不包裹。
+pub(crate) fn keyboard_row(focus: Option<usize>, len: usize, delta: isize) -> Option<usize> {
+    if len == 0 {
+        return None;
+    }
+    let start = focus.unwrap_or(0).min(len - 1) as isize;
+    return Some((start + delta).clamp(0, len as isize - 1) as usize);
+}
+
+/// ⇧ 扩选的行区间（升序）：从锚点行到焦点行，反向移动即收缩。
+pub(crate) fn keyboard_range(anchor: usize, focus: usize) -> Vec<usize> {
+    let (from, to) = if anchor <= focus {
+        (anchor, focus)
+    } else {
+        (focus, anchor)
+    };
+    return (from..=to).collect();
+}
+
+/// 把 `sha` 加入或移出多选集合。
+pub(crate) fn keyboard_toggle(shas: &mut Vec<String>, sha: &str) {
+    if let Some(position) = shas.iter().position(|selected| selected == sha) {
+        shas.remove(position);
+    } else {
+        shas.push(sha.to_string());
+    }
+}
+
 pub(super) fn commit_matches_query(commit: &domain::Commit, needle: &str) -> bool {
     needle.is_empty()
         || commit.message.to_lowercase().contains(needle)
@@ -1316,5 +1344,31 @@ mod tests {
         let other = if path == "a.txt" { "b.txt" } else { "a.txt" };
         assert!(!patch.raw.contains(&format!("+++ b/{}", other)));
         assert_eq!(tab.selected_file, Some(0));
+    }
+
+    #[test]
+    fn keyboard_rows_clamp_to_the_visible_range() {
+        assert_eq!(keyboard_row(None, 0, 1), None);
+        assert_eq!(keyboard_row(None, 3, 1), Some(1));
+        assert_eq!(keyboard_row(None, 3, -1), Some(0));
+        assert_eq!(keyboard_row(Some(0), 3, -1), Some(0));
+        assert_eq!(keyboard_row(Some(2), 3, 1), Some(2));
+        assert_eq!(keyboard_row(Some(9), 3, 1), Some(2));
+    }
+
+    #[test]
+    fn keyboard_shift_range_extends_and_shrinks_from_the_anchor() {
+        assert_eq!(keyboard_range(1, 4), vec![1, 2, 3, 4]);
+        assert_eq!(keyboard_range(4, 1), vec![1, 2, 3, 4]);
+        assert_eq!(keyboard_range(2, 2), vec![2]);
+    }
+
+    #[test]
+    fn keyboard_toggle_adds_once_and_removes_the_same_commit() {
+        let mut shas = Vec::new();
+        keyboard_toggle(&mut shas, "a");
+        keyboard_toggle(&mut shas, "b");
+        keyboard_toggle(&mut shas, "a");
+        assert_eq!(shas, ["b"]);
     }
 }

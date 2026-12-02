@@ -397,6 +397,7 @@ pub(crate) fn history(
         std::sync::Arc::new(move || {
             cmd.state.multi_commit_selection.set(None);
             cmd.state.multi_commit_data.set(None);
+            cmd.state.multi_anchor.set(None);
             cmd.set_compare_mode(false);
         })
     };
@@ -485,6 +486,8 @@ pub(crate) fn history(
     let visible_anchors = state.visible_anchors;
     let active = cmd.session.active;
     let history_filter = tab.filter.clone();
+    // 表格的行选中回调也要进 `'static` 闭包，这里先克隆一份用例句柄。
+    let cmd_for_select = HistoryCommands::clone(cmd);
 
     return view()
         .on_layout(move |bounds: &Bounds<Points>| {
@@ -662,11 +665,14 @@ pub(crate) fn history(
                             let compare_squash_for_menu = squash_range.clone();
                             let compare_selection_for_menu = tab.compare.clone();
                             let multi_selection_for_menu = multi_commit_selection;
+                            let head_for_menu = head;
                             let all_commits_for_menu = commits.clone();
                             let menu_refs = refs_for_menu.clone();
                             let menu_recovery = recovery_for_menu.clone();
                             let rows_for_press = rows_snapshot.clone();
                             let commits_for_press = commits.clone();
+                            let rows_for_select = rows_snapshot.clone();
+                            let commits_for_select = commits.clone();
                             let range_commands = range_commands.clone();
                             let rows_for_menu = rows_snapshot.clone();
                             let ref_badge_menu_for_menu = ref_badge_menu_context.clone();
@@ -697,7 +703,20 @@ pub(crate) fn history(
                                     rows,
                                     selected: visible_selected,
                                     row_height: Some(metrics::COMMIT_ROW_H),
-                                    on_select: Box::new(move |_index| {}),
+                                    on_select: Box::new({
+                                        let rows = rows_for_select.clone();
+                                        let commits = commits_for_select.clone();
+                                        let cmd = cmd_for_select.clone();
+                                        move |row: usize| {
+                                            let Some(&index) = rows.get(row) else {
+                                                return;
+                                            };
+                                            let Some(commit) = commits.get(index) else {
+                                                return;
+                                            };
+                                            cmd.request_commit_selection(tab_id, commit.sha.clone());
+                                        }
+                                    }),
                                     render: Some(Box::new(move |row, _key, _text| {
                                         let Some(&index) = rows_for_render.get(row as usize) else {
                                             return view().w_full().h_full().into_element();
@@ -878,13 +897,44 @@ pub(crate) fn history(
                                             &compare_selection_for_menu,
                                             multi_selection.as_ref(),
                                         );
-                                        let context_squash_range = if selected_by_multi {
-                                            multi_selection.as_ref().and_then(|selection| {
-                                                squash_range_for_shas(
-                                                    &all_commits_for_menu,
-                                                    &selection.shas,
-                                                )
-                                            })
+                                        // 多选时菜单只保留能作用于整组选区的动作。
+                                        let context_multi = multi_selection
+                                            .as_ref()
+                                            .filter(|selection| selection.shas.len() >= 2)
+                                            .filter(|_| selected_by_multi)
+                                            .map(|selection| {
+                                                let selected_commits = all_commits_for_menu
+                                                    .iter()
+                                                    .filter(|commit| {
+                                                        selection.shas.contains(&commit.sha)
+                                                    })
+                                                    .collect::<Vec<_>>();
+                                                let can_pick = head_for_menu
+                                                    .get_untracked()
+                                                    .is_some_and(|(head, _, operation)| {
+                                                        can_pick_commits(
+                                                            &head,
+                                                            operation,
+                                                            &selected_commits,
+                                                        )
+                                                    });
+                                                // 拣选按由旧到新的顺序应用。
+                                                let shas = selected_commits
+                                                    .iter()
+                                                    .rev()
+                                                    .map(|commit| commit.sha.clone())
+                                                    .collect();
+                                                SelectionMenuContext {
+                                                    shas,
+                                                    can_pick,
+                                                    squash_range: squash_range_for_shas(
+                                                        &all_commits_for_menu,
+                                                        &selection.shas,
+                                                    ),
+                                                }
+                                            });
+                                        let context_squash_range = if context_multi.is_some() {
+                                            None
                                         } else if selected_by_compare {
                                             compare_squash_for_menu.clone()
                                         } else {
@@ -921,6 +971,7 @@ pub(crate) fn history(
                                             &menu_search,
                                             &menu_recovery,
                                             context_squash_range,
+                                            context_multi,
                                             &menu_refs,
                                             &menu_commit,
                                         ));
@@ -971,7 +1022,11 @@ pub(crate) fn history(
             if count < 2 {
                 return view().w_full().h(px(0.0)).into_element();
             }
-            let can_pick = head.get().is_some_and(|(head, _, operation)| matches!(head, git::HeadState::Branch(_)) && operation == git::Operation::None) && selected_commits.iter().all(|commit| commit.parents.len() <= 1);
+            let can_pick = head
+                .get()
+                .is_some_and(|(head, _, operation)| {
+                    can_pick_commits(&head, operation, &selected_commits)
+                });
             let shas: Vec<_> = selected_commits.iter().map(|commit| commit.sha.clone()).collect();
             let recovery = recovery_for_bar.clone();
             // 这个动态块是 `Fn`，每次渲染都取一份新的克隆。
@@ -993,8 +1048,6 @@ pub(crate) fn history(
                 .items_center()
                 .gap(px(6.0))
                 .px(px(10.0))
-                .border_b_1()
-                .border_color(move || design::line())
                 .bg(move || design::accent_soft())
                 .child(
                     text(move || {
@@ -1600,6 +1653,27 @@ fn skeleton_row(index: usize) -> AnyElement {
         .into_element();
 }
 
+/// 多提交拣选的前提：当前在分支上、没有进行中的 Git 操作、选区内没有合并提交。
+fn can_pick_commits(
+    head: &git::HeadState,
+    operation: git::Operation,
+    commits: &[&domain::Commit],
+) -> bool {
+    return matches!(head, git::HeadState::Branch(_))
+        && operation == git::Operation::None
+        && commits.iter().all(|commit| commit.parents.len() <= 1);
+}
+
+/// 多选状态下右键菜单携带的选区信息。
+struct SelectionMenuContext {
+    /// 选区提交 SHA，由旧到新（拣选按这个顺序应用）。
+    shas: Vec<String>,
+    /// 选区是否满足拣选前提。
+    can_pick: bool,
+    /// 连续选区的合并范围；不连续时为 `None`。
+    squash_range: Option<(String, String, Vec<(String, String)>)>,
+}
+
 /// 按连续提交 SHA 生成可 Squash 的端点范围；不连续选择会被拒绝。
 fn squash_range_for_shas(
     commits: &[domain::Commit],
@@ -1654,11 +1728,16 @@ fn commit_menu(
     search: &SearchCommands,
     recovery: &crate::features::recovery::commands::RecoveryCommands,
     squash_range: Option<(String, String, Vec<(String, String)>)>,
+    multi: Option<SelectionMenuContext>,
     refs: &RefsCommands,
     commit_cmd: &CommitCommands,
 ) -> Vec<ContextItem> {
     let lang = language.get_untracked();
     let lang = lang.as_str();
+    // 多选时只给能作用于整组选区的动作，单提交动作不进入菜单。
+    if let Some(multi) = multi {
+        return multi_commit_menu(tab_id, lang, open, recovery, multi, commit_cmd);
+    }
     let short = commit.short.as_str();
     let summary = commit.summary.as_str();
     // 范围只有在至少两个提交时才给出来，因此「有范围」等价于「可以合并」。
@@ -1793,6 +1872,54 @@ fn commit_menu(
     ];
     items.shrink_to_fit();
     return items;
+}
+
+/// 多选状态下的提交菜单：打开差异、拣选 N 个提交、合并提交。
+fn multi_commit_menu(
+    tab_id: u64,
+    lang: &str,
+    open: std::sync::Arc<dyn Fn()>,
+    recovery: &crate::features::recovery::commands::RecoveryCommands,
+    multi: SelectionMenuContext,
+    commit_cmd: &CommitCommands,
+) -> Vec<ContextItem> {
+    let count = multi.shas.len().to_string();
+    let open_squash = {
+        let commit_cmd = commit_cmd.clone();
+        std::sync::Arc::new(
+            move |from: String, to: String, commits: Vec<(String, String)>| {
+                commit_cmd.open_squash(from, to, commits)
+            },
+        )
+    };
+    return vec![
+        ContextItem::new(i18n::t(lang, "menu.openDiff")).on_select({
+            let open = open.clone();
+            move || open()
+        }),
+        ContextItem::separator(),
+        ContextItem::new(i18n::with_arguments(
+            lang,
+            "menu.cherryPickMany",
+            &[("count", count)],
+        ))
+        .disabled(!multi.can_pick)
+        .on_select({
+            let recovery = recovery.clone();
+            let shas = multi.shas.clone();
+            move || recovery.cherry_pick_selection(tab_id, shas.clone())
+        }),
+        ContextItem::new(i18n::t(lang, "rewrite.squashTitle"))
+            .disabled(multi.squash_range.is_none())
+            .on_select({
+                let range = multi.squash_range.clone();
+                move || {
+                    if let Some((from, to, commits)) = range.clone() {
+                        open_squash(from, to, commits);
+                    }
+                }
+            }),
+    ];
 }
 
 fn quick_filter_pop(
@@ -2720,6 +2847,38 @@ mod tests {
             7,
             &[],
             None
+        ));
+    }
+
+    #[test]
+    fn can_pick_commits_requires_a_branch_without_operations_or_merge_commits() {
+        let linear = domain::Commit {
+            parents: vec![String::from("parent")],
+            ..Default::default()
+        };
+        let merge = domain::Commit {
+            parents: vec![String::from("first"), String::from("second")],
+            ..Default::default()
+        };
+        let branch = git::HeadState::Branch(String::from("main"));
+        let detached = git::HeadState::Detached {
+            sha: String::from("deadbeef"),
+        };
+        assert!(can_pick_commits(&branch, git::Operation::None, &[&linear]));
+        assert!(!can_pick_commits(
+            &detached,
+            git::Operation::None,
+            &[&linear]
+        ));
+        assert!(!can_pick_commits(
+            &branch,
+            git::Operation::CherryPick,
+            &[&linear]
+        ));
+        assert!(!can_pick_commits(
+            &branch,
+            git::Operation::None,
+            &[&linear, &merge]
         ));
     }
 

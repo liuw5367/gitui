@@ -30,6 +30,22 @@ pub(crate) struct CompareRefsDraft {
     pub(crate) worktree: bool,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum NavKind {
+    /// 移动焦点并切换当前提交。
+    Plain,
+    /// 从锚点扩选为连续多选。
+    Shift,
+    /// 把目标行加入或移出多选。
+    Toggle,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct KeyboardNav {
+    pub(crate) kind: NavKind,
+    pub(crate) delta: isize,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct MultiCommitSelection {
     pub(crate) tab_id: u64,
@@ -154,6 +170,10 @@ pub(crate) struct HistoryState {
     pub(crate) fast_selection: Signal<Option<(u64, String)>>,
     /// ⌘ 点击选中的提交，按仓库标签页隔离。
     pub(crate) multi_commit_selection: Signal<Option<MultiCommitSelection>>,
+    /// 最近一次普通选中的提交，⇧ 方向键从它扩选。
+    pub(crate) multi_anchor: Signal<Option<(u64, String)>>,
+    /// 键盘方向键写入的一次性请求，由主窗口的 effect 消费后清空。
+    pub(crate) keyboard_nav: Signal<Option<KeyboardNav>>,
     /// 多选提交的合并文件统计与逐项详情，异步结果需与 `multi_commit_selection` 匹配。
     pub(crate) multi_commit_data: Signal<Option<MultiCommitData>>,
     /// 当前正在后台读取信息的提交（标签页 ID 与完整 SHA）。

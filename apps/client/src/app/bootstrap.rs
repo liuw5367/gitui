@@ -487,6 +487,8 @@ pub(crate) fn app() -> impl IntoElement {
         selected_reference: signal(None),
         fast_selection: signal(None),
         multi_commit_selection: signal(None),
+        multi_anchor: signal(None),
+        keyboard_nav: signal(None),
         multi_commit_data: signal(None),
         commit_info_loading: signal(Vec::new()),
         commit_load_queue: std::sync::Arc::default(),

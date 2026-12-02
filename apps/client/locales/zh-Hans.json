@@ -1250,6 +1250,7 @@
     "openDiff": "打开 Diff",
     "checkout": "检出该提交",
     "cherryPick": "拣选该提交…",
+    "cherryPickMany": "拣选 %{count} 个提交…",
     "revert": "回滚该提交…",
     "mergeIntoCurrent": "合并到当前分支",
     "copySha": "复制 SHA",

@@ -208,12 +208,16 @@ pub(crate) fn rewrite_dialog(
     );
 }
 
-/// 交互式变基 todo 面板。
+/// 交互式变基 todo 面板：每行一条提交，动作走下拉选择，排序用箭头图标按钮。
+///
+/// 面板随设计板 22 的对话框骨架：标题栏右上角有关闭按钮，行与行之间用细分隔线
+/// 隔开；提交哈希、摘要与动作各用一种颜色，Drop 的摘要取 danger 色。
 pub(crate) fn rebase_todo_dialog(
     cmd: &CommitCommands,
     language: Signal<SharedString>,
 ) -> impl IntoElement {
-    use crate::ui::button::{ButtonSize, ButtonVariant, button};
+    use crate::ui::button::{ButtonSize, ButtonVariant, button, icon_button};
+    use crate::ui::select::{SelectOption, select};
     let state = cmd.state.rebase_todo;
     let submit = cmd.clone();
     crate::ui::dialog::modal(
@@ -239,97 +243,132 @@ pub(crate) fn rebase_todo_dialog(
                     .enumerate()
                     .map(|(index, (sha, subject, action))| {
                         let short = sha.chars().take(7).collect::<String>();
-                        view()
+                        let action_id = match action {
+                            git::RebaseAction::Pick => "pick",
+                            git::RebaseAction::Fixup => "fixup",
+                            git::RebaseAction::Drop => "drop",
+                        };
+                        let options = vec![
+                            SelectOption::new("pick", move || {
+                                i18n::t(language.get().as_str(), "rewrite.rebasePick")
+                            }),
+                            SelectOption::new("fixup", move || {
+                                i18n::t(language.get().as_str(), "rewrite.rebaseFixup")
+                            }),
+                            SelectOption::new("drop", move || {
+                                i18n::t(language.get().as_str(), "rewrite.rebaseDrop")
+                            }),
+                        ];
+                        let subject_color = match action {
+                            git::RebaseAction::Pick => design::text(),
+                            git::RebaseAction::Fixup => design::text2(),
+                            git::RebaseAction::Drop => design::danger(),
+                        };
+                        let choose_state = state;
+                        let mut row = view()
                             .w_full()
                             .flex_row()
                             .items_center()
                             .gap(px(crate::ui::GAP_SM))
+                            .px(px(crate::ui::GAP_XS))
+                            .py(px(crate::ui::GAP_SM))
                             .child(
-                                text(format!("{short}  {subject}"))
+                                text(short)
+                                    .w(px(64.0))
+                                    .flex_shrink_0()
+                                    .number_of_lines(1)
+                                    .text_overflow(nsh_core::EllipsizeMode::Tail)
+                                    .text_size(px(crate::ui::CODE))
+                                    .line_height(px(crate::ui::CODE_LINE))
+                                    .text_color(move || design::text3()),
+                            )
+                            .child(
+                                text(subject)
                                     .flex_1()
                                     .min_w_0()
                                     .number_of_lines(1)
-                                    .text_overflow(nsh_core::EllipsizeMode::Tail),
+                                    .text_overflow(nsh_core::EllipsizeMode::Tail)
+                                    .text_size(px(crate::ui::SECONDARY))
+                                    .line_height(px(crate::ui::SECONDARY_LINE))
+                                    .text_color(move || subject_color),
                             )
-                            .child(button(
-                                move || {
-                                    i18n::t(
-                                        language.get().as_str(),
-                                        match action {
-                                            git::RebaseAction::Pick => "rewrite.rebasePick",
-                                            git::RebaseAction::Fixup => "rewrite.rebaseFixup",
-                                            git::RebaseAction::Drop => "rewrite.rebaseDrop",
-                                        },
-                                    )
-                                },
-                                ButtonVariant::Secondary,
-                                ButtonSize::Small,
-                                false,
-                                move || {
-                                    state.update(|todo| {
-                                        if let Some((_, _, action)) =
-                                            todo.as_mut().and_then(|todo| todo.rows.get_mut(index))
-                                        {
-                                            *action = match *action {
-                                                git::RebaseAction::Pick => git::RebaseAction::Fixup,
-                                                git::RebaseAction::Fixup => git::RebaseAction::Drop,
-                                                git::RebaseAction::Drop => git::RebaseAction::Pick,
-                                            };
-                                        }
-                                    })
-                                },
-                            ))
-                            .child(button(
+                            .child(select(options, action_id, Some(72.0), false, move |id| {
+                                let action = match id {
+                                    "fixup" => git::RebaseAction::Fixup,
+                                    "drop" => git::RebaseAction::Drop,
+                                    _ => git::RebaseAction::Pick,
+                                };
+                                choose_state.update(|todo| {
+                                    if let Some(row) =
+                                        todo.as_mut().and_then(|todo| todo.rows.get_mut(index))
+                                    {
+                                        row.2 = action;
+                                    }
+                                });
+                            }))
+                            .child(icon_button(
+                                "up",
                                 move || i18n::t(language.get().as_str(), "rewrite.rebaseMoveUp"),
-                                ButtonVariant::Secondary,
                                 ButtonSize::Small,
                                 index == 0,
-                                move || {
-                                    state.update(|todo| {
-                                        if let Some(todo) = todo
-                                            && index > 0
-                                            && index < todo.rows.len()
-                                        {
-                                            todo.rows.swap(index - 1, index);
-                                        }
-                                    })
+                                {
+                                    let state = state;
+                                    move || {
+                                        state.update(|todo| {
+                                            if let Some(todo) = todo
+                                                && index > 0
+                                                && index < todo.rows.len()
+                                            {
+                                                todo.rows.swap(index - 1, index);
+                                            }
+                                        });
+                                    }
                                 },
                             ))
-                            .child(button(
+                            .child(icon_button(
+                                "down",
                                 move || i18n::t(language.get().as_str(), "rewrite.rebaseMoveDown"),
-                                ButtonVariant::Secondary,
                                 ButtonSize::Small,
                                 index + 1 == count,
-                                move || {
-                                    state.update(|todo| {
-                                        if let Some(todo) = todo
-                                            && index + 1 < todo.rows.len()
-                                        {
-                                            todo.rows.swap(index, index + 1);
-                                        }
-                                    })
+                                {
+                                    let state = state;
+                                    move || {
+                                        state.update(|todo| {
+                                            if let Some(todo) = todo
+                                                && index + 1 < todo.rows.len()
+                                            {
+                                                todo.rows.swap(index, index + 1);
+                                            }
+                                        });
+                                    }
                                 },
-                            ))
-                            .into_element()
+                            ));
+                        // 行与行之间才画分割线，最后一行贴底。
+                        if index + 1 < count {
+                            row = row.border_b_1().border_color(move || design::line_soft());
+                        }
+                        row.into_element()
                     })
                     .collect::<Vec<_>>();
                 let body = view()
                     .w_full()
                     .flex_col()
                     .gap(px(crate::ui::GAP))
-                    .child(text(i18n::with_arguments(
-                        language.get().as_str(),
-                        "rewrite.rebaseHint",
-                        &[("branch", todo.branch)],
-                    )))
                     .child(
-                        scroll().w_full().h(px(240.0)).child(
-                            view()
-                                .w_full()
-                                .flex_col()
-                                .gap(px(crate::ui::GAP_XS))
-                                .children(rows),
-                        ),
+                        text(i18n::with_arguments(
+                            language.get().as_str(),
+                            "rewrite.rebaseHint",
+                            &[("branch", todo.branch)],
+                        ))
+                        .text_size(px(crate::ui::SECONDARY))
+                        .line_height(px(crate::ui::SECONDARY_LINE))
+                        .text_color(move || design::text3()),
+                    )
+                    .child(
+                        scroll()
+                            .w_full()
+                            .h(px(240.0))
+                            .child(view().w_full().flex_col().children(rows)),
                     )
                     .child(if let Some(error) = todo.error {
                         text(error).text_color(design::danger).into_element()
@@ -357,7 +396,9 @@ pub(crate) fn rebase_todo_dialog(
                 crate::ui::dialog::dialog_panel(
                     620.0,
                     move || i18n::t(language.get().as_str(), "rewrite.rebaseTitle"),
-                    None,
+                    Some(std::rc::Rc::new(move || {
+                        i18n::t(language.get().as_str(), "common.close")
+                    })),
                     body,
                     footer,
                     move || state.set(None),

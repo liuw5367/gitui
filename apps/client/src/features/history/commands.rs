@@ -5,7 +5,9 @@
 
 use super::ops;
 use super::snapshot::{Preview, Revision, TreeLoad};
-use super::state::{CommitLoadRequest, HistoryState, MultiCommitData, MultiCommitSelection};
+use super::state::{
+    CommitLoadRequest, HistoryState, KeyboardNav, MultiCommitData, MultiCommitSelection, NavKind,
+};
 use crate::features::SessionHandle;
 use crate::features::commit::commands::CommitCommands;
 use crate::features::recovery::commands::RecoveryCommands;
@@ -141,6 +143,15 @@ impl HistoryCommands {
         });
     }
 
+    /// 方向键只写一次性请求：可见行序由主窗口的 effect 按当前搜索/筛选算出，
+    /// 再由 [`Self::apply_keyboard_nav`] 执行。
+    pub(crate) fn request_keyboard_nav(&self, nav: KeyboardNav) {
+        if self.mode.get_untracked() != crate::Mode::History {
+            return;
+        }
+        self.state.keyboard_nav.set(Some(nav));
+    }
+
     /// 先显示行选中态并切到 History，再异步更新提交数据。
     pub(crate) fn request_commit_selection(&self, tab_id: u64, sha: String) {
         let active = self.session.active.get_untracked();
@@ -153,6 +164,8 @@ impl HistoryCommands {
             return;
         }
         self.state.selected_reference.set(None);
+        // 普通选中同时刷新 ⇧ 扩选的锚点。
+        self.state.multi_anchor.set(Some((tab_id, sha.clone())));
         // 每次选择提交都从完整展开的文件树开始，避免把上个提交的折叠路径带过来。
         self.state.file_tree_expanded.set(None);
         self.state.fast_selection.set(Some((tab_id, sha.clone())));
@@ -228,6 +241,98 @@ impl HistoryCommands {
         self.set_multi_commit_selection(tab, shas);
     }
 
+    /// 执行一次键盘方向键请求：主窗口的 effect 拿到可见行与表格焦点行后调用，
+    /// 返回焦点应移动到的行，由调用方让表格滚动并高亮到该行。
+    pub(crate) fn apply_keyboard_nav(
+        &self,
+        nav: KeyboardNav,
+        rows: &[usize],
+        focus_row: Option<usize>,
+    ) -> Option<usize> {
+        let active = self.session.active.get_untracked();
+        let tabs = self.session.tabs.get_untracked();
+        let Some(tab) = tabs.get(active) else {
+            return None;
+        };
+        let tab_id = tab.id;
+        let selected_position = tab.selected_commit().and_then(|commit| {
+            rows.iter().position(|&index| {
+                tab.commits
+                    .get(index)
+                    .is_some_and(|row| row.sha == commit.sha)
+            })
+        });
+        // 焦点行以表格内部选中为准，落空时退到当前提交的可见位置。
+        let focus = focus_row
+            .filter(|&row| row < rows.len())
+            .or(selected_position);
+        let next = ops::keyboard_row(focus, rows.len(), nav.delta)?;
+        let Some(sha) = rows
+            .get(next)
+            .and_then(|&index| tab.commits.get(index))
+            .map(|commit| commit.sha.clone())
+        else {
+            return Some(next);
+        };
+        match nav.kind {
+            NavKind::Plain => {
+                // 已经停在目标提交上时只移动焦点，不重放选中。
+                if tab
+                    .selected_commit()
+                    .is_some_and(|commit| commit.sha == sha)
+                {
+                    return Some(next);
+                }
+                self.state.multi_anchor.set(Some((tab_id, sha.clone())));
+                self.request_commit_selection(tab_id, sha);
+            }
+            NavKind::Shift => {
+                let anchor_sha = self
+                    .state
+                    .multi_anchor
+                    .get_untracked()
+                    .filter(|(anchor_tab, _)| *anchor_tab == tab_id)
+                    .map(|(_, sha)| sha)
+                    .or_else(|| tab.selected_commit().map(|commit| commit.sha.clone()));
+                let Some(anchor_sha) = anchor_sha else {
+                    return Some(next);
+                };
+                let Some(anchor_position) = rows.iter().position(|&index| {
+                    tab.commits
+                        .get(index)
+                        .is_some_and(|row| row.sha == anchor_sha)
+                }) else {
+                    return Some(next);
+                };
+                let shas = ops::keyboard_range(anchor_position, next)
+                    .into_iter()
+                    .filter_map(|row| {
+                        rows.get(row)
+                            .and_then(|&index| tab.commits.get(index))
+                            .map(|commit| commit.sha.clone())
+                    })
+                    .collect::<Vec<_>>();
+                self.set_multi_commit_selection(tab, shas);
+            }
+            NavKind::Toggle => {
+                let mut shas = self
+                    .state
+                    .multi_commit_selection
+                    .get_untracked()
+                    .filter(|selection| selection.tab_id == tab_id)
+                    .map(|selection| selection.shas)
+                    .unwrap_or_else(|| {
+                        tab.selected_commit()
+                            .map(|commit| vec![commit.sha.clone()])
+                            .unwrap_or_default()
+                    });
+                ops::keyboard_toggle(&mut shas, sha.as_str());
+                self.set_multi_commit_selection(tab, shas);
+            }
+        }
+        return Some(next);
+    }
+
     fn set_multi_commit_selection(&self, tab: &crate::app::session::Tab, mut shas: Vec<String>) {
         let tab_id = tab.id;
         self.state.file_tree_expanded.set(None);
@@ -235,6 +340,7 @@ impl HistoryCommands {
         if shas.is_empty() {
             self.state.multi_commit_selection.set(None);
             self.state.multi_commit_data.set(None);
+            self.state.multi_anchor.set(None);
             return;
         }
         shas.sort_by_key(|selected| {

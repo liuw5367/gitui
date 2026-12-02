@@ -1250,6 +1250,7 @@
     "openDiff": "Open Diff",
     "checkout": "Checkout Commit",
     "cherryPick": "Cherry-pick Commit…",
+    "cherryPickMany": "Cherry-pick %{count} Commits…",
     "revert": "Revert Commit…",
     "mergeIntoCurrent": "Merge into Current Branch",
     "copySha": "Copy SHA",

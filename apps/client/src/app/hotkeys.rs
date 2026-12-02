@@ -5,6 +5,7 @@
 //! 上下移动/回车与 Esc 的层层退出也在这里，因为退出顺序要读各功能的浮层状态。
 
 use crate::app::handles::AppHandles;
+use crate::features::history::state::{KeyboardNav, NavKind};
 use crate::shortcuts;
 use nsh_core::prelude::*;
 use std::sync::Arc;
@@ -71,15 +72,8 @@ pub(crate) fn install(handles: &AppHandles, gallery_open: Signal<bool>) {
     });
 
     // 命令面板的键盘导航：↑↓ 移动高亮，↵ 执行，打开面板时高亮回到第一行。
-    // 结果表由 `SearchCommands` 自己算，和高亮用的是同一份。
-    on_key("down", {
-        let search = handles.search.clone();
-        move |_| search.move_selection(true)
-    });
-    on_key("up", {
-        let search = handles.search.clone();
-        move |_| search.move_selection(false)
-    });
+    // 结果表由 `SearchCommands` 自己算，和高亮用的是同一份。面板关闭时 ↑↓
+    // 落到 History 提交列表，所以在下面与提交列表共用绑定。
     on_key("enter", {
         let search = handles.search.clone();
         move |_| search.activate_selected()
@@ -101,6 +95,10 @@ pub(crate) fn install(handles: &AppHandles, gallery_open: Signal<bool>) {
         let push_tag = handles.refs.state.push_tag;
         let active = handles.session.active;
         let recording = handles.settings.state.recording_shortcut;
+        let multi_selection_for_esc = handles.history.state.multi_commit_selection;
+        let multi_data_for_esc = handles.history.state.multi_commit_data;
+        let multi_anchor_for_esc = handles.history.state.multi_anchor;
+        let history_mode_for_esc = handles.history.mode;
         move |_| {
             if gallery_open.get_untracked() {
                 gallery_open.set(false);
@@ -154,9 +152,132 @@ pub(crate) fn install(handles: &AppHandles, gallery_open: Signal<bool>) {
                 changelist_open.set(false);
                 return;
             }
+            if history_mode_for_esc.get_untracked() == crate::Mode::History
+                && multi_selection_for_esc.get_untracked().is_some()
+            {
+                multi_selection_for_esc.set(None);
+                multi_data_for_esc.set(None);
+                multi_anchor_for_esc.set(None);
+                return;
+            }
             filter_open.set(false);
         }
     });
+
+    // History 提交列表的方向键：裸 ↑↓ 移动并切换提交，⇧ 从锚点扩选，⌘ 把
+    // 当前行加入/移出多选。表格聚焦时裸 ↑↓ 由 DataTable 自己处理，这里的
+    // 绑定在表格外（冷启动、检查器）兜底；命令面板打开时 ↑↓ 归面板。
+    {
+        let history = handles.history.clone();
+        let search = handles.search.clone();
+        let plain_options = KeyOptions {
+            repeat: true,
+            ..Default::default()
+        };
+        on_key_with("down", plain_options, {
+            let history = history.clone();
+            let search = search.clone();
+            move |_| {
+                if search.state.palette_open.get_untracked() {
+                    search.move_selection(true);
+                    return;
+                }
+                history.request_keyboard_nav(KeyboardNav {
+                    kind: NavKind::Plain,
+                    delta: 1,
+                });
+            }
+        });
+        on_key_with("up", plain_options, {
+            let history = history.clone();
+            let search = search.clone();
+            move |_| {
+                if search.state.palette_open.get_untracked() {
+                    search.move_selection(false);
+                    return;
+                }
+                history.request_keyboard_nav(KeyboardNav {
+                    kind: NavKind::Plain,
+                    delta: -1,
+                });
+            }
+        });
+        for (combo, kind, delta) in [
+            ("shift+down", NavKind::Shift, 1),
+            ("shift+up", NavKind::Shift, -1),
+            ("mod+down", NavKind::Toggle, 1),
+            ("mod+up", NavKind::Toggle, -1),
+        ] {
+            let history = history.clone();
+            let options = KeyOptions {
+                repeat: true,
+                ..Default::default()
+            };
+            on_key_with(combo, options, move |_| {
+                history.request_keyboard_nav(KeyboardNav { kind, delta });
+            });
+        }
+    }
+
+    // 键盘导航请求的消费：按当前可见行执行并移动表格焦点，保证搜索/筛选后
+    // 行序与表格一致。
+    {
+        let history = handles.history.clone();
+        let mode = handles.history.mode;
+        let active = handles.session.active;
+        let tabs = handles.session.tabs;
+        let palette_open = handles.search.state.palette_open;
+        let form_open = handles.search.state.form;
+        let welcome_open = handles.session.welcome_open;
+        let sync_dialog = handles.sync.state.dialog;
+        let changelist_open = handles.changes.state.changelist_open;
+        let rewrite = handles.commit.state.rewrite;
+        let recording = handles.settings.state.recording_shortcut;
+        effect(move || {
+            let Some(nav) = history.state.keyboard_nav.get() else {
+                return;
+            };
+            let blocked = recording.get_untracked().is_some()
+                || palette_open.get_untracked()
+                || welcome_open.get_untracked()
+                || form_open.get_untracked().is_some()
+                || sync_dialog.get_untracked().is_some()
+                || changelist_open.get_untracked()
+                || rewrite.get_untracked().is_some()
+                || history.state.filter_open.get_untracked()
+                || history.state.filter_menu.get_untracked().is_some()
+                || mode.get_untracked() != crate::Mode::History;
+            if blocked {
+                history.state.keyboard_nav.set(None);
+                return;
+            }
+            let Some(tab) = tabs.get_untracked().get(active.get_untracked()).cloned() else {
+                history.state.keyboard_nav.set(None);
+                return;
+            };
+            let rows = crate::features::history::ops::visible_commit_indices(
+                &tab.commits,
+                history.state.query.get_untracked().as_str(),
+                tab.selected,
+            );
+            let focus_row = history
+                .state
+                .table_ref
+                .api::<nsh_base::DataTableApi>()
+                .and_then(|api| api.selection())
+                .and_then(|selection| selection.row)
+                .map(|row| row as usize);
+            let target = history.apply_keyboard_nav(nav, &rows, focus_row);
+            history.state.keyboard_nav.set(None);
+            if let Some(row) = target
+                && let Some(api) = history.state.table_ref.api::<nsh_base::DataTableApi>()
+            {
+                let mut selection = nsh_base::DataTableSelection::default();
+                selection.row = Some(row as u32);
+                api.select(Some(selection));
+            }
+        });
+    }
 }
 
 /// 设置窗口自己的按键：录制改键，以及录制中的 Esc 取消与 ⌫ 清空。
