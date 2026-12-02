@@ -5,13 +5,119 @@
 
 use crate::ui;
 use nsh_base::{
-    DiffExpand, DiffHunk, DiffIndicators, DiffLayout, DiffLine, DiffLineRange, DiffSeparator,
-    DiffSide, DiffViewApi, DiffViewEvent, diff_view,
+    DiffExpand, DiffHunk, DiffHunkBounds, DiffIndicators, DiffLayout, DiffLine, DiffLineRange,
+    DiffSeparator, DiffSide, DiffViewApi, DiffViewEvent, diff_view,
 };
 use nsh_core::prelude::*;
 
 /// NSH 0.6.0 uses DiffView's line height for file headers as well as code rows.
 const MULTI_FILE_ROW_HEIGHT: f32 = 22.0;
+
+/// 计算 sticky 文件标题需要的行几何。
+#[derive(Clone, Copy)]
+struct FileStickyGeometry {
+    first_hunk: u32,
+    hunks: u32,
+    collapsed: bool,
+}
+
+/// 停在视口顶部的文件名：按文件标题行在内容里的位置挑最后一个已滚过顶部的。
+///
+/// 标题行紧挨在它的第一个 hunk 上面两行（文件标题行 + hunk 分隔行），所以有 hunk
+/// 且未折叠的文件可以由 hunk 的纵坐标反推出标题行位置；折叠或没有 hunk 的文件只
+/// 占一行标题，从尾部向前回填。返回的是 files 里的下标。
+fn pinned_file(
+    files: &[FileStickyGeometry],
+    bounds: &[(u32, f32)],
+    offset: f32,
+    content_height: f32,
+    row_height: f32,
+) -> Option<usize> {
+    if offset <= 0.0 || files.is_empty() {
+        return None;
+    }
+    let mut headers = files
+        .iter()
+        .map(|file| {
+            if file.collapsed || file.hunks == 0 {
+                return None;
+            }
+            bounds
+                .iter()
+                .find(|(index, _)| *index == file.first_hunk)
+                .map(|(_, top)| top - 2.0 * row_height)
+        })
+        .collect::<Vec<_>>();
+    let mut next = content_height;
+    for index in (0..headers.len()).rev() {
+        match headers[index] {
+            Some(header) => next = header,
+            None => {
+                let header = next - row_height;
+                headers[index] = Some(header);
+                next = header;
+            }
+        }
+    }
+    return headers
+        .iter()
+        .enumerate()
+        .rev()
+        .find(|(_, header)| header.is_some_and(|header| header <= offset))
+        .map(|(index, _)| index);
+}
+
+/// sticky 文件标题行的外观：与 NSH 默认文件标题一致（箭头、路径、增删统计）。
+fn sticky_file_header(
+    name: String,
+    added: u32,
+    deleted: u32,
+    collapsed: bool,
+    on_toggle: impl Fn() + 'static,
+) -> AnyElement {
+    return view()
+        .absolute()
+        .left_0()
+        .right_0()
+        .top_0()
+        .h(px(MULTI_FILE_ROW_HEIGHT))
+        .flex_row()
+        .items_center()
+        .gap(px(ui::GAP_XS))
+        .px(px(ui::GAP_SM))
+        .bg(move || crate::design::panel2())
+        .border_b_1()
+        .border_color(move || crate::design::line_soft())
+        .on_press(move |_: &PressEvent| on_toggle())
+        .child(
+            text(if collapsed { "▸" } else { "▾" })
+                .text_size(px(ui::CODE))
+                .line_height(px(MULTI_FILE_ROW_HEIGHT))
+                .text_color(move || crate::design::text3()),
+        )
+        .child(
+            text(name)
+                .flex_1()
+                .min_w_0()
+                .number_of_lines(1)
+                .text_overflow(nsh_core::EllipsizeMode::Tail)
+                .font_family(ui::MONO)
+                .text_size(px(ui::CODE))
+                .line_height(px(MULTI_FILE_ROW_HEIGHT))
+                .text_color(move || crate::design::text()),
+        )
+        .child(
+            text(format!("+{added}"))
+                .text_size(px(ui::SECONDARY))
+                .text_color(move || crate::design::add_fg()),
+        )
+        .child(
+            text(format!("−{deleted}"))
+                .text_size(px(ui::SECONDARY))
+                .text_color(move || crate::design::del_fg()),
+        )
+        .into_element();
+}
 
 /// 当前 DiffView 的导航入口。历史差异只读，不显示变更暂存按钮。
 #[derive(Clone)]
@@ -337,6 +443,10 @@ pub(crate) fn configured_surface(
     } else {
         ui::CODE_LINE
     };
+    // 多文件 diff 的 sticky 标题：滚动事件给出偏移与内容高度，hunk 位置事件给出
+    // 每个 hunk 的纵向坐标（布局完成后才会到达）。
+    let sticky_scroll = signal(None::<(f32, f32)>);
+    let sticky_hunk_bounds = signal(None::<Vec<DiffHunkBounds>>);
     log::debug!(
         target: "gitui::diff",
         "event=diff_surface.mount bytes={} files={} hunks={} layout={} wrap={} full_file={}",
@@ -479,7 +589,98 @@ pub(crate) fn configured_surface(
             row.into_element()
         });
     }
-    return surface;
+    let surface = surface
+        .on_scroll({
+            let sticky_scroll = sticky_scroll;
+            move |event: &DiffViewEvent| {
+                if let DiffViewEvent::Scroll(offset, content, _) = event {
+                    sticky_scroll.set(Some((offset.y.0, content.height.0)));
+                }
+            }
+        })
+        .on_hunk_bounds_change({
+            let sticky_hunk_bounds = sticky_hunk_bounds;
+            move |bounds: &Vec<DiffHunkBounds>| {
+                sticky_hunk_bounds.set(Some(bounds.clone()));
+            }
+        });
+    // 布局变化（分栏、软换行、语言）后补一次 hunk 位置与偏移：新的布局常常不再
+    // 触发滚动事件，否则 sticky 标题要等用户再滚一下才回来。
+    let relayout_handle = handle.clone();
+    let relayout_scroll = sticky_scroll;
+    let relayout_bounds = sticky_hunk_bounds;
+    let surface = surface.on_layout(move |_: &Bounds<Points>| {
+        let Some(api) = relayout_handle.reference.api::<DiffViewApi>() else {
+            return;
+        };
+        let offset = api.scroll_offset().y.0;
+        let bounds = api.hunk_bounds();
+        if bounds.is_empty() {
+            return;
+        }
+        relayout_scroll.update(move |values| {
+            *values = values.map(|(_, content)| (offset, content));
+        });
+        relayout_bounds.set(Some(bounds));
+    });
+    let overlay_handle = handle.clone();
+    let pinned = dynamic(move || -> AnyElement {
+        if file_count <= 1 {
+            return view().into_element();
+        }
+        let Some((offset, content_height)) = sticky_scroll.get() else {
+            return view().into_element();
+        };
+        let Some(bounds) = sticky_hunk_bounds.get() else {
+            return view().into_element();
+        };
+        let Some(api) = overlay_handle.reference.api::<DiffViewApi>() else {
+            return view().into_element();
+        };
+        let files = api.files();
+        if files.len() <= 1 {
+            return view().into_element();
+        }
+        let geometries = files
+            .iter()
+            .map(|file| FileStickyGeometry {
+                first_hunk: file.first_hunk,
+                hunks: file.hunks,
+                collapsed: file.collapsed,
+            })
+            .collect::<Vec<_>>();
+        let hunk_tops = bounds
+            .iter()
+            .map(|bound| (bound.index, bound.bounds.origin.y.0))
+            .collect::<Vec<_>>();
+        let Some(index) = pinned_file(
+            &geometries,
+            &hunk_tops,
+            offset,
+            content_height,
+            MULTI_FILE_ROW_HEIGHT,
+        ) else {
+            return view().into_element();
+        };
+        let file = files[index].clone();
+        let path = file.path.to_string();
+        let name = match &file.old_path {
+            Some(old) => format!("{old} → {path}"),
+            None => path.clone(),
+        };
+        let toggle_handle = overlay_handle.clone();
+        sticky_file_header(name, file.added, file.deleted, file.collapsed, move || {
+            if let Some(api) = toggle_handle.reference.api::<DiffViewApi>() {
+                api.toggle_file(path.clone());
+            }
+        })
+    });
+    return view()
+        .w_full()
+        .h_full()
+        .relative()
+        .child(surface)
+        .child(pinned);
 }
 
 /// 在全文补丁里保留默认 diff 的 hunk 边界，让每个变更组继续对应原始暂存操作。
@@ -897,5 +1098,44 @@ mod tests {
     fn layout_values_are_distinct() {
         // 两个视图用于「Unified / Split」切换，不能等价。
         assert_ne!(Layout::Split, Layout::Unified);
+    }
+
+    fn sticky_file(first_hunk: u32, hunks: u32, collapsed: bool) -> FileStickyGeometry {
+        FileStickyGeometry {
+            first_hunk,
+            hunks,
+            collapsed,
+        }
+    }
+
+    fn hunk_bound(index: u32, top: f32) -> (u32, f32) {
+        (index, top)
+    }
+
+    #[test]
+    fn sticky_header_tracks_the_file_covering_the_viewport_top() {
+        // 展开的文件用 hunk 坐标反推标题行；折叠文件只有一行，从尾部回填。
+        let files = [
+            sticky_file(0, 2, false),
+            sticky_file(2, 0, true),
+            sticky_file(2, 1, false),
+        ];
+        let bounds = [hunk_bound(0, 200.0), hunk_bound(2, 500.0)];
+        // 标题行 = 第一个 hunk 之上两行（2 × 22）。
+        assert_eq!(pinned_file(&files, &bounds, 0.0, 600.0, 22.0), None);
+        assert_eq!(pinned_file(&files, &bounds, 100.0, 600.0, 22.0), None);
+        assert_eq!(pinned_file(&files, &bounds, 160.0, 600.0, 22.0), Some(0));
+        assert_eq!(pinned_file(&files, &bounds, 440.0, 600.0, 22.0), Some(1));
+        assert_eq!(pinned_file(&files, &bounds, 460.0, 600.0, 22.0), Some(2));
+    }
+
+    #[test]
+    fn sticky_header_falls_back_to_the_last_row_for_files_without_hunks() {
+        let files = [sticky_file(0, 1, false), sticky_file(1, 0, false)];
+        let bounds = [hunk_bound(0, 200.0)];
+        assert_eq!(pinned_file(&files, &bounds, 500.0, 600.0, 22.0), Some(0));
+        assert_eq!(pinned_file(&files, &bounds, 580.0, 600.0, 22.0), Some(1));
+        assert_eq!(pinned_file(&[], &bounds, 100.0, 600.0, 22.0), None);
+        assert_eq!(pinned_file(&files, &bounds, 0.0, 600.0, 22.0), None);
     }
 }
