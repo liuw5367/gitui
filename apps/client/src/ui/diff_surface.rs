@@ -595,6 +595,7 @@ mod tests {
     #[component]
     fn GutterFixture() -> impl IntoElement {
         let editor = component_ref();
+        let staging_unknown = signal(false);
         let language = signal(SharedString::from("en"));
         view()
             .size_full()
@@ -606,7 +607,9 @@ mod tests {
                 StagingActions {
                     disabled: false,
                     copy_disabled: false,
-                    hunk_staged: std::rc::Rc::new(|_| Some(false)),
+                    hunk_staged: std::rc::Rc::new(move |_| {
+                        (!staging_unknown.get()).then_some(false)
+                    }),
                     location_patch: SharedString::default(),
                     on_piece: std::sync::Arc::new(|index, reverse| {
                         GUTTER_ACTIONS.lock().unwrap().push((index, Some(reverse)));
@@ -627,10 +630,17 @@ mod tests {
                     .component_ref(&editor),
                 ),
             )
+            .child(ui::button::button(
+                || "Make staging unknown".to_string(),
+                ui::button::ButtonVariant::Secondary,
+                ui::button::ButtonSize::Small,
+                false,
+                move || staging_unknown.set(true),
+            ))
     }
 
     #[test]
-    fn editor_gutter_exposes_stage_and_discard_for_visible_hunk() {
+    fn editor_gutter_exposes_stage_and_discard_and_blocks_unknown_stage() {
         use nsh_core::element::Root;
         let mut app = nsh_testing::Headless::start(nsh_engine::EngineConfig::new(Root::of::<
             GutterFixture,
@@ -638,6 +648,9 @@ mod tests {
         .unwrap();
         app.wait_for("Stage Hunk").unwrap();
         app.press("Stage Hunk").unwrap();
+        app.press("Make staging unknown").unwrap();
+        app.wait_for("Save to check staging status").unwrap();
+        let _ = app.press("Save to check staging status");
         app.press("Discard Hunk").unwrap();
         assert_eq!(
             *GUTTER_ACTIONS.lock().unwrap(),
