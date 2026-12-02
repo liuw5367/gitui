@@ -81,7 +81,6 @@ pub const MERGE_HEAD_H: f32 = 46.0;
 pub const MERGE_TOOLBAR_H: f32 = 38.0;
 pub const MERGE_FOOT_H: f32 = 46.0;
 /// `.merge-base` 高 62。
-pub const MERGE_BASE_H: f32 = 62.0;
 /// `.merge-code` 字号 10、行高 18。
 pub const MERGE_CODE_FONT: f32 = 10.0;
 pub const MERGE_CODE_LINE_H: f32 = 18.0;

@@ -147,7 +147,6 @@ pub(crate) fn app() -> impl IntoElement {
     let reflog_detail = signal(None);
     let reflog_file_diff = signal(None);
     // 冲突视图的 Base 区域显隐。
-    let conflict_base_open = signal(false);
     let conflict_files_open = signal(false);
     let conflict_files_mode = signal(features::merge::state::ConflictFilesMode::Tree);
     // 验收开关：`GITUI_SYNC=1` 启动即打开同步面板，用于截图核对弹层外观
@@ -515,7 +514,6 @@ pub(crate) fn app() -> impl IntoElement {
     // MergeCommands；变更列表的冲突行要用它，所以先于 ChangesCommands 建。
     let merge_commands = features::merge::commands::MergeCommands {
         state: features::merge::state::MergeState {
-            base_open: conflict_base_open,
             files_open: conflict_files_open,
             files_mode: conflict_files_mode,
         },

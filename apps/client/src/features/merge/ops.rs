@@ -590,6 +590,27 @@ mod tests {
             "文件里应有冲突标记"
         );
 
+        let index_before = std::process::Command::new("git")
+            .arg("-C")
+            .arg(&repo.path)
+            .args(["ls-files", "--unmerged"])
+            .output()
+            .unwrap()
+            .stdout;
+        let disk_before = std::fs::read(repo.path.join("a.txt")).unwrap();
+        update_conflict_result(&mut tab, "side\n".to_string());
+        assert_eq!(conflict_result(&tab), "side\n");
+        assert_eq!(std::fs::read(repo.path.join("a.txt")).unwrap(), disk_before);
+        let index_after = std::process::Command::new("git")
+            .arg("-C")
+            .arg(&repo.path)
+            .args(["ls-files", "--unmerged"])
+            .output()
+            .unwrap()
+            .stdout;
+        assert!(!index_before.is_empty());
+        assert_eq!(index_before, index_after);
+
         // 采用对方一侧 → 写回并标记解决。
         let merged = conflict_take_side(&mut tab, domain::conflict::Side::Theirs);
         assert!(!domain::conflict::has_markers(merged.as_str()));

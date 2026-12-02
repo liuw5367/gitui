@@ -95,9 +95,9 @@ Refs 主区保留 Refs 总表与 Reflog 页签，并可来回切换；工具栏�
 
 Fetch、Pull、Push 完成后，面板状态会说明目标是否已是最新，或列出确认到的引用更新数与新增提交节点数；Push 部分拒绝会同时说明已成功和被拒绝的引用数。提交数无法确认时显示未确认，不伪装成 0；Git 原始输出仍在日志区保留。
 
-单文件 Diff 工具栏的 Blame 入口进入独立的 Blame / File History 页面：中栏显示逐行提交归属，也可切换到该 revision 的 Diff；右侧 Changes 返回来源视图，History 按文件版本列出提交。历史文件按所选 commit 读取，工作区文件按 HEAD 读取；文件历史跟踪重命名，删除提交显示其第一父版本内容。Blame 行聚焦右侧对应提交，文件历史行则切换 blame revision。
+单文件 Diff 工具栏的 Blame 入口进入独立的 Blame / File History 页面：中栏用与 Changes Diff 共用的 AppKit 源码视图显示语法高亮和逐行提交归属，归属列和正文共享一个纵向滚动视图，也可切换到该 revision 的 Diff；右侧 Changes 返回来源视图，History 按文件版本列出提交。历史文件按所选 commit 读取，工作区文件按 HEAD 读取；文件历史跟踪重命名，删除提交显示其第一父版本内容。Blame 行聚焦右侧对应提交，文件历史行则切换 blame revision。
 
-Merge 冲突页从 Git index 的 stage 1/2/3 读取 Base、Ours、Theirs，并按文件路径语法高亮；可编辑 Result 草稿按冲突路径留在当前仓库会话中。缺失的 stage 表示该侧删除文件，二进制冲突通过选择一侧解决。标记解决只写入并暂存当前路径；有未解决文件或未处理草稿时不能继续。Continue 会重读 Git 操作与冲突状态；若 Rebase 继续后产生下一轮冲突，会更新文件清单并打开冲突视图。Abort 也会核对确认时的操作类型，避免仓库状态改变后误放弃另一项操作。stash apply / pop 冲突作为普通 Changes 文件冲突显示，不出现操作级 Continue / Abort。详细交互见[合并冲突页说明](../../docs/pages/merge-conflict.md)。
+Merge 冲突页从 Git index 读取三方版本。macOS 文本冲突使用与 Changes Diff 共用的 AppKit 编辑器，Ours / Result / Theirs 之间用两条可拖动的分隔线划分。Result 可编辑，靠近 Result 的双箭头采纳对应一侧，外侧叉号放弃该侧修改，块级操作按路径更新草稿并支持原生撤销。缺失的 stage 表示该侧删除文件，二进制冲突通过选择一侧解决。标记解决只写入并暂存当前路径；有未解决文件或未处理草稿时不能继续。Continue 会重读 Git 操作与冲突状态；若 Rebase 继续后产生下一轮冲突，会更新文件清单并打开冲突视图。Abort 也会核对确认时的操作类型，避免仓库状态改变后误放弃另一项操作。stash apply / pop 冲突作为普通 Changes 文件冲突显示，不出现操作级 Continue / Abort。详细交互见[合并冲突页说明](../../docs/pages/merge-conflict.md)。
 
 设计稿位于 [designs/graft-git](../../designs/graft-git/)，由 design 单独维护；页面实现只引用画板与共享样式，不把 HTML/CSS 或 WebView 带进应用。
 

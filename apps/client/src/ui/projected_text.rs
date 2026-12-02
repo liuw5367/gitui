@@ -19,10 +19,13 @@ use nsh_platform_macos::{
     },
     objc2_foundation::{
         NSMutableAttributedString, NSNotification, NSObject, NSPoint, NSRange, NSRect, NSSize,
-        NSString,
+        NSString, NSUndoManager,
     },
 };
 use serde_json::{Value, json};
+
+mod blame_ruler;
+use blame_ruler::BlameRuler;
 
 use super::{
     CODE, CODE_LINE,
@@ -31,6 +34,7 @@ use super::{
 };
 
 const COMPONENT: &str = "gitui/projected-text";
+const MERGE_COMPONENT: &str = "gitui/merge-text";
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Projection {
@@ -352,6 +356,31 @@ define_class!(
     }
 );
 
+define_class!(
+    #[unsafe(super(NSTextView))]
+    #[thread_kind = MainThreadOnly]
+    #[ivars = Retained<NSUndoManager>]
+    struct MergeTextView;
+
+    impl MergeTextView {
+        #[unsafe(method_id(undoManager))]
+        fn undo_manager(&self) -> Retained<NSUndoManager> {
+            self.ivars().clone()
+        }
+    }
+
+    unsafe impl NSObjectProtocol for MergeTextView {}
+);
+
+impl MergeTextView {
+    fn new(mtm: MainThreadMarker) -> Retained<NSTextView> {
+        let allocated = Self::alloc(mtm).set_ivars(NSUndoManager::new(mtm));
+        let view: Retained<Self> =
+            unsafe { msg_send![super(allocated), initWithFrame: NSRect::default()] };
+        Retained::into_super(view)
+    }
+}
+
 struct WrappedLines {
     text: String,
     width: f64,
@@ -375,6 +404,8 @@ pub(crate) fn change_color(paired: bool, head: bool) -> AdaptiveColor {
 struct ProjectedText {
     scroll: Retained<NSScrollView>,
     editor: Retained<NSTextView>,
+    blame_ruler: Option<Retained<BlameRuler>>,
+    blame_selected: Option<usize>,
     labels: Vec<Retained<NSTextField>>,
     old_numbers: Vec<u32>,
     reported_numbers: Option<Value>,
@@ -383,6 +414,8 @@ struct ProjectedText {
     hunk_ranges: Vec<(usize, std::ops::Range<usize>)>,
     reported_hunk_spans: Vec<HunkSpan>,
     split_colors: Option<[[f32; 4]; 3]>,
+    merge_padding: Vec<(usize, usize)>,
+    merge_bands: Vec<(std::ops::Range<usize>, usize)>,
     paragraphs: Vec<NSRange>,
     final_line: bool,
     show_whitespace: bool,
@@ -410,11 +443,19 @@ struct ProjectedText {
 
 impl ProjectedText {
     fn new(context: Option<ComponentContext>, mtm: MainThreadMarker) -> Self {
+        Self::new_document(context, mtm, false)
+    }
+
+    fn new_document(context: Option<ComponentContext>, mtm: MainThreadMarker, merge: bool) -> Self {
         let scroll = NSScrollView::initWithFrame(NSScrollView::alloc(mtm), NSRect::default());
         scroll.setHasVerticalScroller(true);
         scroll.setHasHorizontalScroller(true);
         scroll.setAutohidesScrollers(true);
-        let editor = NSTextView::initWithFrame(NSTextView::alloc(mtm), NSRect::default());
+        let editor = if merge {
+            MergeTextView::new(mtm)
+        } else {
+            NSTextView::initWithFrame(NSTextView::alloc(mtm), NSRect::default())
+        };
         editor.setRichText(false);
         editor.setAllowsUndo(true);
         editor.setAutomaticQuoteSubstitutionEnabled(false);
@@ -439,6 +480,8 @@ impl ProjectedText {
         Self {
             scroll,
             editor,
+            blame_ruler: None,
+            blame_selected: None,
             labels: Vec::new(),
             old_numbers: Vec::new(),
             reported_numbers: None,
@@ -447,6 +490,8 @@ impl ProjectedText {
             hunk_ranges: Vec::new(),
             reported_hunk_spans: Vec::new(),
             split_colors: None,
+            merge_padding: Vec::new(),
+            merge_bands: Vec::new(),
             paragraphs: Vec::new(),
             final_line: true,
             show_whitespace: false,
@@ -470,6 +515,31 @@ impl ProjectedText {
             reported_scroll: None,
             _events: events,
             mtm,
+        }
+    }
+
+    fn highlight_blame_line(&self, line: Option<usize>, selected: bool) {
+        let Some(range) = line
+            .and_then(|line| line.checked_sub(1))
+            .and_then(|line| self.paragraphs.get(line))
+        else {
+            return;
+        };
+        if let Some(layout) = unsafe { self.editor.layoutManager() } {
+            unsafe {
+                if selected {
+                    layout.addTemporaryAttribute_value_forCharacterRange(
+                        NSBackgroundColorAttributeName,
+                        &NSColor::selectedTextBackgroundColor(),
+                        *range,
+                    );
+                } else {
+                    layout.removeTemporaryAttribute_forCharacterRange(
+                        NSBackgroundColorAttributeName,
+                        *range,
+                    );
+                }
+            }
         }
     }
 
@@ -770,6 +840,11 @@ impl ProjectedText {
                 .map(|(line, height)| (line, height, Vec::new()))
                 .collect();
         }
+        blocks.extend(
+            self.merge_padding
+                .iter()
+                .map(|&(line, rows)| (line, stride * rows as f64, Vec::new())),
+        );
         self.paragraphs = utf16_paragraphs(value);
         self.final_line = value.is_empty() || value.ends_with('\n');
         self.folded_ranges = if self.fold_context {
@@ -881,6 +956,28 @@ impl ProjectedText {
                     NSBackgroundColorAttributeName,
                     &color,
                     segment,
+                );
+            }
+        }
+        for (range, color_index) in &self.merge_bands {
+            if range.is_empty() {
+                continue;
+            }
+            let (Some(first), Some(last), Some(colors)) = (
+                paragraphs.get(range.start),
+                paragraphs.get(range.end - 1),
+                self.split_colors,
+            ) else {
+                continue;
+            };
+            let [r, g, b, a] = colors[*color_index];
+            let color =
+                NSColor::colorWithSRGBRed_green_blue_alpha(r.into(), g.into(), b.into(), a.into());
+            unsafe {
+                layout.addTemporaryAttribute_value_forCharacterRange(
+                    NSBackgroundColorAttributeName,
+                    &color,
+                    NSRange::new(first.location, last.location + last.length - first.location),
                 );
             }
         }
@@ -1111,6 +1208,35 @@ impl NativeComponent for ProjectedText {
     }
 
     fn set_prop(&mut self, name: &str, value: Option<&Value>) {
+        if name == "blameRows" {
+            let rows = value
+                .cloned()
+                .and_then(|value| serde_json::from_value(value).ok())
+                .unwrap_or_default();
+            let ruler = self.blame_ruler.get_or_insert_with(|| {
+                BlameRuler::new(
+                    &self.scroll,
+                    &self.editor,
+                    self._events
+                        .as_ref()
+                        .map(|events| events.ivars().context.clone()),
+                    self.mtm,
+                )
+            });
+            ruler.set_rows(rows);
+            ruler.set_selected(self.blame_selected);
+            return;
+        }
+        if name == "blameSelection" {
+            let line = value.and_then(Value::as_u64).map(|line| line as usize);
+            self.highlight_blame_line(self.blame_selected, false);
+            self.blame_selected = line;
+            self.highlight_blame_line(line, true);
+            if let Some(ruler) = &self.blame_ruler {
+                ruler.set_selected(line);
+            }
+            return;
+        }
         if name == "document" {
             if let Some(value) = value {
                 let before = value["head"].as_str().unwrap_or_default();
@@ -1143,6 +1269,10 @@ impl NativeComponent for ProjectedText {
                 .filter(|(_, range)| !range.is_empty())
                 .collect();
                 self.split_colors = serde_json::from_value(value["splitColors"].clone()).ok();
+                self.merge_padding =
+                    serde_json::from_value(value["mergePadding"].clone()).unwrap_or_default();
+                self.merge_bands =
+                    serde_json::from_value(value["mergeBands"].clone()).unwrap_or_default();
                 self.copy_old_line_title = value["copyOldLineTitle"]
                     .as_str()
                     .unwrap_or_default()
@@ -1154,6 +1284,10 @@ impl NativeComponent for ProjectedText {
                 self.syntax_path = value["syntaxPath"].as_str().unwrap_or_default().to_string();
                 self.syntax_dark = value["syntaxDark"].as_bool().unwrap_or(false);
                 self.display(before, after, projection);
+                self.highlight_blame_line(self.blame_selected, true);
+                if let Some(ruler) = &self.blame_ruler {
+                    ruler.setNeedsDisplay(true);
+                }
             }
         }
     }
@@ -1240,6 +1374,27 @@ impl NativeComponent for ProjectedText {
             }
             return;
         }
+        if name == "mergeReplace" {
+            if self.editor.isEditable()
+                && !self.editor.hasMarkedText()
+                && let Ok((expected, start, length, replacement)) =
+                    serde_json::from_value::<(String, usize, usize, String)>(args.clone())
+                && self.editor.string().to_string() == expected
+            {
+                if let Some(window) = self.editor.window() {
+                    window.makeFirstResponder(Some(&self.editor));
+                }
+                self.editor.breakUndoCoalescing();
+                unsafe {
+                    self.editor.insertText_replacementRange(
+                        &NSString::from_str(&replacement),
+                        NSRange::new(start, length),
+                    );
+                }
+                self.editor.breakUndoCoalescing();
+            }
+            return;
+        }
         if name == "hunkRows" {
             if let Some(lines) = args.as_array() {
                 self.requested_lines = lines.iter().filter_map(Value::as_u64).collect();
@@ -1283,6 +1438,87 @@ pub(crate) fn register(components: &Components) {
             ))
         }),
     );
+    components.register(
+        MERGE_COMPONENT,
+        Rc::new(|context| {
+            Box::new(ProjectedText::new_document(
+                Some(context),
+                MainThreadMarker::new().expect("AppKit main thread"),
+                true,
+            ))
+        }),
+    );
+}
+
+pub(crate) fn blame_source(
+    source: String,
+    path: String,
+    rows: Vec<(String, String)>,
+    selected_line: Memo<Option<u32>>,
+    on_line_press: impl Fn(usize) + 'static,
+) -> impl IntoElement {
+    let rows = json!(rows);
+    native(COMPONENT)
+        .size_full()
+        .prop("document", move || {
+            json!({"head": source, "worktree": source, "projection": "head", "syntaxPath": path, "syntaxDark": dark()})
+        })
+        .prop("blameRows", move || rows.clone())
+        .prop("blameSelection", move || json!(selected_line.get()))
+        .on_native_event(move |event: &nsh_core::element::NativeEvent| {
+            if event.name.as_ref() == "blameLine"
+                && let Some(index) = event.data.as_u64()
+            {
+                on_line_press(index as usize);
+            }
+        })
+}
+
+pub(crate) fn merge_source(
+    element: ElementRef,
+    path: String,
+    pane: usize,
+    get: impl Fn() -> String + 'static,
+    padding: impl Fn() -> Vec<(usize, usize)> + 'static,
+    ranges: impl Fn() -> Vec<std::ops::Range<usize>> + 'static,
+    painted_ranges: impl Fn() -> Vec<(std::ops::Range<usize>, usize)> + 'static,
+    numbers: Signal<Vec<(bool, u32, Points)>>,
+    hunk_spans: Signal<Vec<HunkSpan>>,
+    vertical: Signal<Option<f64>>,
+    on_edit: impl Fn(&str) + 'static,
+) -> impl IntoElement {
+    native(MERGE_COMPONENT)
+        .size_full()
+        .element_ref(&element)
+        .prop("document", move || {
+            let source = get();
+            let is_dark = dark();
+            let colors = [change_color(false, true), change_color(false, false), change_color(true, false)]
+                .map(|color| {
+                    let rgba = nsh_core::color::Rgba::from(if is_dark { color.dark } else { color.light });
+                    [rgba.r, rgba.g, rgba.b, rgba.a]
+                });
+            json!({
+                "head": source, "worktree": source,
+                "projection": if pane == 0 { "head" } else { "worktree" },
+                "busy": pane != 1, "syntaxPath": path, "syntaxDark": is_dark,
+                "splitColors": colors, "hunkRanges": ranges(), "mergePadding": padding(), "mergeBands": painted_ranges(),
+            })
+        })
+        .on_native_event(move |event: &nsh_core::element::NativeEvent| {
+            match event.name.as_ref() {
+                "edit" => {
+                    if let Some(text) = event.data.as_str() { on_edit(text); }
+                }
+                "lineNumbers" => {
+                    let rows = serde_json::from_value::<Vec<(bool, u32, f32)>>(event.data.clone()).unwrap_or_default();
+                    numbers.set(rows.into_iter().map(|(old, number, y)| (old, number, px(y))).collect());
+                }
+                "hunkSpans" => hunk_spans.set(serde_json::from_value(event.data.clone()).unwrap_or_default()),
+                "scrollPosition" => vertical.set(event.data.as_f64()),
+                _ => {}
+            }
+        })
 }
 
 pub(crate) fn editor(
@@ -1371,7 +1607,9 @@ pub(crate) fn editor(
         })
 }
 
-pub(crate) fn hunk_outlines(spans: [Signal<Vec<HunkSpan>>; 2]) -> Memo<Vec<HunkSpan>> {
+pub(crate) fn hunk_outlines<const N: usize>(
+    spans: [Signal<Vec<HunkSpan>>; N],
+) -> Memo<Vec<HunkSpan>> {
     computed(move || {
         let mut outline = std::collections::BTreeMap::new();
         for pane in spans {
@@ -1391,6 +1629,13 @@ pub(crate) fn hunk_outlines(spans: [Signal<Vec<HunkSpan>>; 2]) -> Memo<Vec<HunkS
 }
 
 pub(crate) fn hunk_outline(outlines: Memo<Vec<HunkSpan>>, head: bool) -> impl IntoElement {
+    hunk_outline_edges(outlines, [head, !head])
+}
+
+pub(crate) fn hunk_outline_edges(
+    outlines: Memo<Vec<HunkSpan>>,
+    edges: [bool; 2],
+) -> impl IntoElement {
     each(
         outlines,
         |row| row.0,
@@ -1404,8 +1649,8 @@ pub(crate) fn hunk_outline(outlines: Memo<Vec<HunkSpan>>, head: bool) -> impl In
                 .h(move || row.with(|row| px(row.2 - row.1)))
                 .border_t_1()
                 .border_b_1()
-                .when(head, |outline| outline.border_l_1())
-                .when(!head, |outline| outline.border_r_1())
+                .when(edges[0], |outline| outline.border_l_1())
+                .when(edges[1], |outline| outline.border_r_1())
                 .border_color(crate::design::line_strong)
         },
     )
@@ -1489,53 +1734,59 @@ pub(crate) fn line_number_gutter(
         .child(numbers)
 }
 
-pub(crate) fn sync_scroll(split: Signal<bool>, panes: [(ElementRef, Signal<Option<f64>>); 2]) {
+pub(crate) fn sync_scroll<const N: usize>(
+    enabled: Signal<bool>,
+    panes: [(ElementRef, Signal<Option<f64>>); N],
+) {
     effect(move || {
-        if !split.get() {
+        if !enabled.get() {
             return;
         }
-        panes[0].1.set(None);
-        panes[1].1.set(None);
-        panes[0].0.command("resetScrollReport", Value::Null);
-        panes[1].0.command("resetScrollReport", Value::Null);
+        for (pane, offset) in panes {
+            offset.set(None);
+            pane.command("resetScrollReport", Value::Null);
+        }
         spawn(async move {
-            let mut previous: Option<[f64; 2]> = None;
-            let mut follower_echo: Option<(usize, u8)> = None;
+            let mut previous = None;
+            let mut echoes = [0_u8; N];
             loop {
                 timer(std::time::Duration::from_millis(32)).await;
-                if split.try_get() != Some(true) {
+                if enabled.try_get() != Some(true) {
                     break;
                 }
                 for (pane, _) in panes {
                     pane.command("scrollPosition", Value::Null);
                 }
-                let [Some(left), Some(right)] = panes.map(|(_, offset)| offset.get_untracked())
-                else {
+                let offsets = panes.map(|(_, offset)| offset.get_untracked());
+                if offsets.iter().any(Option::is_none) {
                     continue;
-                };
-                let current = [left, right];
-                let Some(last) = previous.replace(current) else {
-                    continue;
-                };
-                let mut changed =
-                    std::array::from_fn::<_, 2, _>(|i| (current[i] - last[i]).abs() > 0.5);
-                if let Some((expected, remaining)) = follower_echo.take() {
-                    if changed[expected] {
-                        changed[expected] = false;
-                    } else if remaining > 1 {
-                        follower_echo = Some((expected, remaining - 1));
-                    }
                 }
-                let (leader, follower) = match changed {
-                    [true, false] => (0, 1),
-                    [false, true] => (1, 0),
-                    _ => continue,
+                let now = offsets.map(Option::unwrap_or_default);
+                let Some(last) = previous.replace(now) else {
+                    continue;
                 };
-                if (current[leader] - current[follower]).abs() > 0.5 {
-                    follower_echo = Some((follower, 3));
-                    panes[follower]
-                        .0
-                        .command("setVerticalScroll", json!(current[leader]));
+                let mut leaders = (0..N).filter(|&pane| {
+                    let moved = (now[pane] - last[pane]).abs() > 0.5;
+                    if echoes[pane] == 0 {
+                        moved
+                    } else {
+                        echoes[pane] = if moved { 0 } else { echoes[pane] - 1 };
+                        false
+                    }
+                });
+                let Some(leader) = leaders.next() else {
+                    continue;
+                };
+                if leaders.count() != 0 {
+                    continue;
+                }
+                for follower in 0..N {
+                    if (now[leader] - now[follower]).abs() > 0.5 {
+                        echoes[follower] = 3;
+                        panes[follower]
+                            .0
+                            .command("setVerticalScroll", json!(now[leader]));
+                    }
                 }
             }
         });
@@ -1546,6 +1797,78 @@ pub(crate) fn sync_scroll(split: Signal<bool>, panes: [(ElementRef, Signal<Optio
 pub(crate) fn verify_on_main_thread() {
     let mtm = MainThreadMarker::new().expect("AppKit test must be on the main thread");
     let mut text = ProjectedText::new(None, mtm);
+    let mut blame = ProjectedText::new(None, mtm);
+    blame.scroll.setFrameSize(NSSize::new(700.0, 240.0));
+    let blame_source = (1..=80)
+        .map(|line| format!("line {line}"))
+        .collect::<Vec<_>>()
+        .join("\n");
+    blame.set_prop(
+        "document",
+        Some(&json!({
+            "head": blame_source, "worktree": blame_source, "projection": "head"
+        })),
+    );
+    blame.set_prop("blameRows", Some(&json!(vec![("abc1234", "Author"); 80])));
+    assert!(!blame.editor.isEditable());
+    assert!(blame.scroll.hasVerticalRuler() && blame.scroll.rulersVisible());
+    let ruler = blame.blame_ruler.as_ref().unwrap().clone();
+    ruler.verify_drawing_bounds();
+    let top = ruler.source_top().unwrap();
+    let stride = f64::from(CODE_LINE);
+    let offset = stride * 25.0;
+    blame.command("setVerticalScroll", &json!(offset));
+    assert!((ruler.source_top().unwrap() - top + offset).abs() < 0.5);
+    let visible = blame.line_numbers();
+    let (_, number, y) = visible.iter().find(|(_, number, _)| *number == 27).unwrap();
+    assert!((ruler.source_top().unwrap() + f64::from(number - 1) * stride - y).abs() < 0.5);
+    blame.set_prop("blameSelection", Some(&json!(27)));
+    assert_eq!(blame.clip().bounds().origin.y, offset);
+    assert_eq!(blame.blame_selected, Some(27));
+
+    let mut merge_result = ProjectedText::new_document(None, mtm, true);
+    merge_result.scroll.setFrameSize(NSSize::new(400.0, 240.0));
+    let original_result = "a🌱\r\nours\r\nthird\r\n";
+    merge_result.set_prop(
+        "document",
+        Some(&json!({
+            "head": original_result, "worktree": original_result,
+            "projection": "worktree", "hunkRanges": [1..2], "mergePadding": [(2, 3)],
+        })),
+    );
+    let lines = merge_result.line_numbers();
+    assert!(
+        (lines[2].2 - lines[1].2 - f64::from(CODE_LINE) * 4.0).abs() < 0.5,
+        "{lines:?}"
+    );
+    let edit_start = "a🌱\r\n".encode_utf16().count();
+    let edit_length = "ours\r\n".encode_utf16().count();
+    let request = json!((original_result, edit_start, edit_length, "theirs\r\n"));
+    let undo = merge_result
+        .editor
+        .undoManager()
+        .expect("AppKit merge replacement has an undo manager");
+    undo.setGroupsByEvent(false);
+    undo.beginUndoGrouping();
+    merge_result.command("mergeReplace", &request);
+    undo.endUndoGrouping();
+    assert_eq!(
+        merge_result.editor.string().to_string(),
+        "a🌱\r\ntheirs\r\nthird\r\n"
+    );
+    merge_result.command("mergeReplace", &request);
+    assert_eq!(
+        merge_result.editor.string().to_string(),
+        "a🌱\r\ntheirs\r\nthird\r\n"
+    );
+    undo.undo();
+    assert_eq!(merge_result.editor.string().to_string(), original_result);
+    undo.redo();
+    assert_eq!(
+        merge_result.editor.string().to_string(),
+        "a🌱\r\ntheirs\r\nthird\r\n"
+    );
+
     let mut syntax = ProjectedText::new(None, mtm);
     let rust = "let text = \"🌱\";\n";
     syntax.set_prop(

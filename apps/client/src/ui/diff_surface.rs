@@ -5,8 +5,8 @@
 
 use crate::ui;
 use nsh_base::{
-    DiffExpand, DiffHunk, DiffHunkBounds, DiffIndicators, DiffLayout, DiffLine, DiffLineRange,
-    DiffSeparator, DiffSide, DiffViewApi, DiffViewEvent, diff_view,
+    DiffExpand, DiffHunk, DiffHunkBounds, DiffIndicators, DiffLayout, DiffSeparator, DiffViewApi,
+    DiffViewEvent, diff_view,
 };
 use nsh_core::prelude::*;
 
@@ -146,14 +146,6 @@ impl DiffHandle {
             .and_then(|api| api.previous_hunk());
     }
 
-    pub(crate) fn set_scroll_offset(&self, offset: Points) {
-        if let Some(api) = self.reference.api::<DiffViewApi>() {
-            let mut point = Point::default();
-            point.y = offset;
-            api.set_scroll_offset(point);
-        }
-    }
-
     pub(crate) fn expand(&self, gap: u32) {
         if let Some(api) = self.reference.api::<DiffViewApi>() {
             api.expand(gap, Some(DiffExpand::All), Some(0));
@@ -192,62 +184,6 @@ pub(crate) fn diff_surface(
         on_hunk_copy,
         None,
     );
-}
-
-/// 用 DiffView 显示单个完整源码文件，并将选中行与纵向滚动交给调用方同步。
-/// 点击回调使用 DiffView 的零起始索引，选中行使用 Git blame 的一起始行号。
-pub(crate) fn source_file(
-    source: SharedString,
-    path: SharedString,
-    selected_line: Memo<Option<u32>>,
-    handle: &DiffHandle,
-    on_line_press: impl Fn(u32) + 'static,
-    on_scroll: impl Fn(Points) + 'static,
-) -> impl IntoElement {
-    let reference = handle.reference.clone();
-    let laid_out = signal(false);
-    effect(move || {
-        let selected = selected_line.get();
-        if laid_out.get()
-            && let Some(api) = reference.api::<DiffViewApi>()
-        {
-            api.set_selected_lines(selected.map(|line| {
-                let index = line.saturating_sub(1);
-                let mut range = DiffLineRange::default();
-                range.side = DiffSide::New;
-                range.start = index;
-                range.end = index;
-                range
-            }));
-        }
-    });
-    return diff_view()
-        .w_full()
-        .h_full()
-        .component_ref(&handle.reference)
-        .new_value(Some(source))
-        .language(Some(path))
-        .layout(DiffLayout::Unified)
-        .expand_all(true)
-        .line_numbers(true)
-        .indicators(DiffIndicators::None)
-        .background(false)
-        .font_family(ui::MONO)
-        .font_size(Points(ui::CODE))
-        .line_height(Points(ui::CODE_LINE))
-        .soft_wrap(false)
-        .on_line_number_press(move |line: &DiffLine| on_line_press(line.line))
-        .on_scroll(move |event: &DiffViewEvent| {
-            if let DiffViewEvent::Scroll(offset, content, viewport) = event {
-                let limit = (content.height - viewport.height).max(Points::ZERO);
-                on_scroll(offset.y.clamp(Points::ZERO, limit));
-            }
-        })
-        .on_layout(move |_: &Bounds<Points>| {
-            if !laid_out.get_untracked() {
-                laid_out.set(true);
-            }
-        });
 }
 
 #[derive(Clone)]

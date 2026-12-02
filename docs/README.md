@@ -12,6 +12,10 @@ History、Changes、Stash、Blame 与 Reflog 的差异面板共享 NSH DiffView 
 
 Changes 的 macOS 文本分栏把两侧行号集中在中间，拖动分隔线可调整栏宽。同一 Git hunk 用细框包住各处改动及其间的未改动行，颜色区分新增、删除与替换。先暂存底部 hunk 时，前方未暂存的增删行不影响该段复选框的状态。HEAD 标题靠右，丢弃双箭头位于左栏行号右侧，暂存复选框留在右栏。详见[客户端 Diff 编辑说明](../apps/client/README.md#ui-层与界面规则)。
 
+Blame 源码模式使用 Changes Diff 的 AppKit 源码视图，归属列与源码在同一个纵向滚动区域内对齐，归属列仅在自身边界内绘制。页面入口见[文件历史](pages/blame-history.md)。
+
+文本冲突编辑器复用 Changes Diff 的 AppKit 排版。Ours / Result / Theirs 通过两条可拖分隔线划分，内侧双箭头采纳对应来源，外侧叉号放弃该侧修改；操作按冲突块更新中央草稿，Mark Resolved 写回并暂存当前文件。详见[合并冲突](pages/merge-conflict.md)。
+
 Changes Diff 新需求待审批。Split 与 Unified 应直接编辑工作区文本，输入时实时更新差异并保留每段的暂存复选框与丢弃操作。参考 IDEA 的代码对齐、词级高亮、折叠与改动导航，使用 GitUI 原生样式。仅使用发布版 NSH 的公开接口，差异交互在客户端实现。现有交互见[暂存和提交](pages/changes.md)。
 
 History 页面优化要求：标题后显示提交数，分支、作者与高级筛选入口成组；分支和作者浮层输入即搜索、Apply 才应用选择，高级筛选移除重复条件。检查器统一文件视图切换，目录遵循设置，文件名与状态按变更类型着色，完整路径支持悬停查看。远端内部的分支目录组默认折叠。提交选择立即反馈，选择和详情读取不重建提交列表；目录展开保留文件树滚动状态。文件与目录的路径动作使用行右键菜单，统一 Reveal in Finder，文件还提供 History；移除顶部复制和编辑器按钮，增加展开／折叠全部按钮。提交 message 下方展示 description，统计与状态字母之间增加间距。快速搜索移到 Branch 左侧，宽度收窄到 128pt 并保留完整 placeholder，与 Author 等筛选按钮同高；Branch／Author 使用可滚动且有行间距的选项列表和右下角 Reset／Apply，关闭不应用，Reset 清空对应筛选后立即关闭生效，Apply 后台加载变化的条件，高级筛选日期标题按 `filter.whenLabel` 本地化且 Apply 位于最右。Inspector 移除底部 Cherry-pick／Revert 按钮栏；Compare 窗口的 Base／Target 选中项使用主题色，Swap／Clear 使用描边按钮。交互契约见[历史筛选](pages/history-filters.md)。

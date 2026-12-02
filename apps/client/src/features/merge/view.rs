@@ -1,4 +1,4 @@
-//! 冲突解决视图（设计板 14）：操作说明、快捷工具栏、Base 与三方结果编辑区。
+//! 冲突解决视图（设计板 14）：操作说明、快捷工具栏与三方结果编辑区。
 
 mod blocks;
 mod files;
@@ -52,9 +52,6 @@ fn code_pane(
         .min_w_0()
         .h_full()
         .flex_col()
-        .rounded(px(metrics::RADIUS_CONTROL))
-        .border_1()
-        .border_color(move || design::line_soft())
         .bg(move || design::content())
         .child(
             view()
@@ -92,7 +89,11 @@ pub(crate) fn conflict_view(
     language: Signal<SharedString>,
     tab: Memo<Option<Tab>>,
 ) -> impl IntoElement {
-    let base_open = state.base_open;
+    #[cfg(target_os = "macos")]
+    let histories = std::cell::RefCell::new(std::collections::HashMap::<
+        (u64, String),
+        (String, blocks::DraftHistory),
+    >::new());
     let settings = cmd.session.settings;
     let external_cmd = cmd.clone();
     let files_open = state.files_open;
@@ -187,6 +188,10 @@ pub(crate) fn conflict_view(
 
             let paths = current.conflict_paths.clone();
             let unresolved_paths = current.conflicts.clone();
+            #[cfg(target_os = "macos")]
+            histories.borrow_mut().retain(|(tab_id, path), _| {
+                *tab_id != current.id || unresolved_paths.contains(path)
+            });
             let unresolved_count = unresolved_paths.len();
             let total = paths.len();
             let index = current.conflict_index.min(total.saturating_sub(1));
@@ -249,6 +254,38 @@ pub(crate) fn conflict_view(
                     },
                 )
             });
+            #[cfg(target_os = "macos")]
+            let inline = (can_highlight && selected_is_unresolved)
+                .then(|| conflict_sides.as_ref())
+                .flatten()
+                .filter(|_| domain::conflict::has_markers(&current.conflict_text))
+                .and_then(|sides| {
+                    let ours = conflict_text(sides.ours.as_deref()?)?;
+                    let theirs = conflict_text(sides.theirs.as_deref()?)?;
+                    let mapped_history = {
+                        let key = (current.id, selected_path.clone()?);
+                        let mut histories = histories.borrow_mut();
+                        let (original, history) = histories.entry(key).or_default();
+                        if *original != current.conflict_text {
+                            *original = current.conflict_text.clone();
+                            history.borrow_mut().clear();
+                        }
+                        history.clone()
+                    };
+                    Some(blocks::InlineBlocks::new(
+                        current.conflict_text.clone(),
+                        &ours,
+                        &theirs,
+                        &sides
+                            .base
+                            .as_deref()
+                            .and_then(conflict_text)
+                            .unwrap_or_default(),
+                        result_value,
+                        mapped_history,
+                        language,
+                    ))
+                });
             let configure = |pane: usize, editor: crate::ui::text_input::CodeEditor| {
                 let editor = if let Some(changes) = changes {
                     editor.decorations(move || {
@@ -257,6 +294,27 @@ pub(crate) fn conflict_view(
                 } else {
                     editor
                 };
+                #[cfg(target_os = "macos")]
+                if let (Some(inline), Some(path)) = (&inline, &selected_path) {
+                    let path = path.clone();
+                    let selected_path = path.clone();
+                    let tab_id = current.id;
+                    let update_result = update_result.clone();
+                    return inline
+                        .pane(pane, path, move |value| {
+                            if tab.with_untracked(|data| {
+                                data.as_ref().is_some_and(|active| {
+                                    active.id == tab_id
+                                        && active.conflict_paths.get(active.conflict_index)
+                                            == Some(&selected_path)
+                                        && active.conflicts.contains(&selected_path)
+                                })
+                            }) {
+                                update_result(value.to_string());
+                            }
+                        })
+                        .into_element();
+                }
                 if pane == 1 {
                     editor.component_ref(&result_editor).into_element()
                 } else {
@@ -265,7 +323,13 @@ pub(crate) fn conflict_view(
             };
             let block_toolbar = if selected_is_unresolved && !result_is_binary && !result_is_delete
             {
-                blocks::toolbar(language, result_value, result_editor.clone())
+                blocks::toolbar(
+                    language,
+                    result_value,
+                    result_editor.clone(),
+                    #[cfg(target_os = "macos")]
+                    inline.as_ref().map(blocks::InlineBlocks::editor_ref),
+                )
             } else {
                 view().into_element()
             };
@@ -348,9 +412,6 @@ pub(crate) fn conflict_view(
                     .min_w_0()
                     .h_full()
                     .flex_col()
-                    .rounded(px(metrics::RADIUS_CONTROL))
-                    .border_1()
-                    .border_color(move || design::accent())
                     .bg(move || design::field())
                     .child(
                         view()
@@ -386,11 +447,10 @@ pub(crate) fn conflict_view(
                     .flex_1()
                     .min_w_0()
                     .h_full()
-                    .p(px(12.0))
                     .child(crate::ui::split::horizontal(vec![
-                        crate::ui::split::Pane::flex(ours),
-                        crate::ui::split::Pane::flex(result_column.into_element()),
-                        crate::ui::split::Pane::flex(theirs),
+                        crate::ui::split::Pane::flex(ours).min(120.0),
+                        crate::ui::split::Pane::flex(result_column.into_element()).min(180.0),
+                        crate::ui::split::Pane::flex(theirs).min(120.0),
                     ]))
                     .into_element()
             } else {
@@ -406,64 +466,6 @@ pub(crate) fn conflict_view(
                             .text_color(move || design::text2()),
                     )
                     .into_element()
-            };
-
-            let base_strip = if base_open.get() && selected_path.is_some() {
-                let base = conflict_sides
-                    .as_ref()
-                    .and_then(|sides| sides.base.as_deref())
-                    .and_then(conflict_text)
-                    .unwrap_or_default();
-                view()
-                    .w_full()
-                    .h(px(metrics::MERGE_BASE_H))
-                    .flex_shrink_0()
-                    .px(px(10.0))
-                    .flex_row()
-                    .items_center()
-                    .gap(px(10.0))
-                    .bg(move || design::panel())
-                    .border_b_1()
-                    .border_color(move || design::line())
-                    .child(
-                        view()
-                            .w(px(78.0))
-                            .h_full()
-                            .flex_shrink_0()
-                            .flex_col()
-                            .justify_center()
-                            .gap(px(3.0))
-                            .border_r_1()
-                            .border_color(move || design::line_soft())
-                            .child(
-                                text(move || i18n::t(language.get().as_str(), "conflicts.base"))
-                                    .text_size(px(crate::ui::META))
-                                    .font_weight(FontWeight::BOLD)
-                                    .text_color(move || design::text2()),
-                            )
-                            .child(
-                                text("BASE")
-                                    .text_size(px(crate::ui::CODE))
-                                    .text_color(move || design::text3()),
-                            ),
-                    )
-                    .child(view().flex_1().min_w_0().h_full().overflow_hidden().child(
-                        crate::ui::text_input::code_view(
-                            selected_path.clone().unwrap_or_default(),
-                            base,
-                            String::new(),
-                        ),
-                    ))
-                    .child(crate::ui::button::button(
-                        move || i18n::t(language.get().as_str(), "conflicts.hideBase"),
-                        crate::ui::button::ButtonVariant::Ghost,
-                        crate::ui::button::ButtonSize::Small,
-                        false,
-                        move || base_open.set(false),
-                    ))
-                    .into_element()
-            } else {
-                view().h(px(0.0)).into_element()
             };
 
             let operation_name = super::ops::operation_label(language.get().as_str(), operation);
@@ -565,18 +567,6 @@ pub(crate) fn conflict_view(
                         .bg(move || design::content())
                         .border_b_1()
                         .border_color(move || design::line())
-                        .child(crate::ui::button::button(
-                            move || i18n::t(language.get().as_str(), "conflicts.base"),
-                            if base_open.get() {
-                                crate::ui::button::ButtonVariant::Secondary
-                            } else {
-                                crate::ui::button::ButtonVariant::Ghost
-                            },
-                            crate::ui::button::ButtonSize::Small,
-                            selected_path.is_none(),
-                            move || base_open.set(!base_open.get_untracked()),
-                        ))
-                        .child(small_separator())
                         .child(crate::ui::button::button(
                             move || i18n::t(language.get().as_str(), "conflicts.acceptOurs"),
                             crate::ui::button::ButtonVariant::Secondary,
@@ -699,7 +689,6 @@ pub(crate) fn conflict_view(
                         )),
                 )
                 .child(block_toolbar)
-                .child(base_strip)
                 .child(view().w_full().flex_1().min_h_0().child(detail))
                 .child(
                     view()

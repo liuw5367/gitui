@@ -10,9 +10,6 @@ use crate::i18n;
 use crate::ui;
 use nsh_core::prelude::*;
 
-const BLAME_META_W: f32 = 220.0;
-const BLAME_SHA_W: f32 = 56.0;
-
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct BlameSnapshot {
     tab_id: u64,
@@ -55,7 +52,7 @@ pub(crate) fn blame_view(
         .unwrap_or("");
     log::debug!(
         target: "gitui::history",
-        "event=blame_view.render revision={} extension={} mode={} lines={} patch_bytes={} blame_source=diffview",
+        "event=blame_view.render revision={} extension={} mode={} lines={} patch_bytes={} blame_source=appkit",
         tab.revision.chars().take(7).collect::<String>(),
         extension,
         selected_mode,
@@ -192,14 +189,6 @@ fn revision_label(revision: &str) -> String {
     return revision.chars().take(7).collect();
 }
 
-fn sync_blame_offset(last: &std::cell::Cell<Points>, next: Points) -> bool {
-    if (next - last.get()).abs() <= px(0.5) {
-        return false;
-    }
-    last.set(next);
-    true
-}
-
 fn blame_lines(
     cmd: &HistoryCommands,
     tab: &BlameSnapshot,
@@ -211,106 +200,37 @@ fn blame_lines(
         .map(|line| line.text.as_str())
         .collect::<Vec<_>>()
         .join("\n");
-    let blame_rows = std::sync::Arc::new(
-        tab.lines
+    #[cfg(target_os = "macos")]
+    {
+        let rows = tab
+            .lines
             .iter()
             .map(|line| (line.short.clone(), line.author.clone()))
-            .collect::<Vec<_>>(),
-    );
-    let attributions = std::sync::Arc::new(
-        tab.lines
+            .collect();
+        let attributions: Vec<_> = tab
+            .lines
             .iter()
             .map(|line| (line.sha.clone(), line.line))
-            .collect::<Vec<_>>(),
-    );
-    let handle = crate::ui::diff_surface::DiffHandle::new();
-    let metadata_ref = element_ref();
-    let synced_offset = std::rc::Rc::new(std::cell::Cell::new(Points::ZERO));
-    let sidebar_rows = blame_rows.clone();
-    let sidebar_scroll = synced_offset.clone();
-    let sidebar_handle = handle.clone();
-    let sidebar = virtual_list(blame_rows.len(), move |at| {
-        let (sha, author) = &sidebar_rows[at.index()];
-        let line = at.index() as u32 + 1;
-        return view()
-            .w_full()
-            .h(px(ui::CODE_LINE))
-            .flex_shrink_0()
-            .px(px(ui::GAP_SM))
-            .flex_row()
-            .items_center()
-            .gap(px(ui::GAP_SM))
-            .bg(move || {
-                if selected_line.get() == Some(line) {
-                    design::line_soft()
-                } else {
-                    design::panel()
-                }
-            })
-            .child(
-                text(sha.clone())
-                    .w(px(BLAME_SHA_W))
-                    .font_family(ui::MONO)
-                    .text_size(px(ui::META))
-                    .text_color(move || design::text3()),
-            )
-            .child(
-                text(author.clone())
-                    .flex_1()
-                    .min_w_0()
-                    .text_size(px(ui::META))
-                    .text_color(move || design::text2())
-                    .number_of_lines(1)
-                    .text_overflow(nsh_core::EllipsizeMode::Tail),
-            );
-    })
-    .estimated_item_size(Points(ui::CODE_LINE))
-    .scrollbar(false)
-    .element_ref(&metadata_ref)
-    .on_scroll(move |event: &ScrollEvent| {
-        let limit = (event.content_size.height - event.size.height).max(Points::ZERO);
-        let offset = event.offset.y.clamp(Points::ZERO, limit);
-        if sync_blame_offset(&sidebar_scroll, offset) {
-            sidebar_handle.set_scroll_offset(offset);
-        }
-    })
-    .w(px(BLAME_META_W))
-    .h_full()
-    .flex_shrink_0()
-    .border_r_1()
-    .border_color(move || design::line())
-    .bg(move || design::panel());
-    let code_metadata_ref = metadata_ref;
-    let code = crate::ui::diff_surface::source_file(
-        SharedString::from(source),
-        SharedString::from(tab.path.clone()),
-        selected_line,
-        &handle,
-        {
-            let cmd = cmd.clone();
+            .collect();
+        let cmd = cmd.clone();
+        return ui::projected_text::blame_source(
+            source,
+            tab.path.clone(),
+            rows,
+            selected_line,
             move |index| {
-                if let Some((sha, line)) = attributions.get(index as usize) {
+                if let Some((sha, line)) = attributions.get(index) {
                     cmd.focus_blame_commit(sha.clone(), *line);
                 }
-            }
-        },
-        move |offset| {
-            if sync_blame_offset(&synced_offset, offset) {
-                let mut point = Point::default();
-                point.y = offset;
-                code_metadata_ref.scroll_to(point, false);
-            }
-        },
-    );
-    return view()
-        .w_full()
-        .h_full()
-        .min_w_0()
-        .min_h_0()
-        .flex_row()
-        .child(sidebar)
-        .child(view().flex_1().min_w_0().h_full().child(code))
+            },
+        )
         .into_element();
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = (cmd, selected_line);
+        ui::text_input::code_view(tab.path.clone(), source, "").into_element()
+    }
 }
 
 fn blame_diff(
@@ -355,16 +275,6 @@ pub(crate) use panel::blame_history_panel;
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn blame_scroll_ignores_repeated_offsets_from_the_other_pane() {
-        let last = std::cell::Cell::new(Points::ZERO);
-        assert!(sync_blame_offset(&last, px(100.0)));
-        assert!(!sync_blame_offset(&last, px(100.0)));
-        assert!(!sync_blame_offset(&last, px(99.75)));
-        assert!(sync_blame_offset(&last, px(95.0)));
-        assert_eq!(last.get(), px(95.0));
-    }
 
     #[test]
     fn only_blame_content_changes_invalidate_the_center_view() {
