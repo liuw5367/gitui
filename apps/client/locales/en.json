@@ -1406,6 +1406,7 @@
     "copy": "Copy patch",
     "moreActions": "More diff actions",
     "copyOldLine": "Copy original line",
+    "stageStateUnknown": "Save to check staging status",
     "copyHunk": "Copy hunk",
     "hiddenWhitespace": "Whitespace changes hidden",
     "noTextChanges": "There are no text changes to show"

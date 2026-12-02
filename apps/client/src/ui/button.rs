@@ -441,7 +441,7 @@ fn icon_shell(
 }
 
 /// 提示气泡：按钮上方的小卡片（`nsh_base` 的 tooltip 只提供定位与时机，外观在这里）。
-fn tooltip_bubble(label: impl Fn() -> String + 'static) -> nsh_base::TooltipElement {
+pub(crate) fn tooltip_bubble(label: impl Fn() -> String + 'static) -> nsh_base::TooltipElement {
     return nsh_base::tooltip().child(
         view()
             .px(px(ui::GAP))

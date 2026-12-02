@@ -157,7 +157,7 @@ pub(crate) struct StagingActions {
     pub(crate) disabled: bool,
     pub(crate) copy_disabled: bool,
     /// 展开 diff 中每个 hunk 是否包含暂存改动。
-    pub(crate) hunk_staged: std::rc::Rc<dyn Fn(usize) -> bool>,
+    pub(crate) hunk_staged: std::rc::Rc<dyn Fn(usize) -> Option<bool>>,
     /// 原始 Git patch，保留真实 hunk 边界供全文视图重建分组。
     pub(crate) location_patch: SharedString,
     pub(crate) on_piece: std::sync::Arc<dyn Fn(usize, bool)>,
@@ -253,6 +253,7 @@ pub(crate) fn hunk_gutter(
                 let position = actions.on_navigate.as_ref().map(|nav| nav.position);
                 let staged = actions.hunk_staged.clone();
                 let label = staged.clone();
+                let unknown = staged.clone();
                 let apply = actions.on_piece.clone();
                 let discard = actions.on_discard.clone();
                 view()
@@ -275,14 +276,15 @@ pub(crate) fn hunk_gutter(
                         move || {
                             crate::i18n::t(
                                 language.get().as_str(),
-                                if label(index) {
-                                    "changes.unstageHunk"
-                                } else {
-                                    "changes.stageHunk"
+                                match label(index) {
+                                    Some(true) => "changes.unstageHunk",
+                                    Some(false) => "changes.stageHunk",
+                                    None => "diff.stageStateUnknown",
                                 },
                             )
                         },
-                        move || staged(index),
+                        move || staged(index).unwrap_or(false),
+                        move || unknown(index).is_none(),
                         actions.disabled,
                         move |next| apply(index, !next),
                     ))
@@ -435,7 +437,7 @@ pub(crate) fn configured_surface(
                 let gap = separator.gap as usize;
                 let checked = {
                     let hunk_staged = hunk_staged.clone();
-                    std::rc::Rc::new(move || hunk_staged(gap))
+                    std::rc::Rc::new(move || hunk_staged(gap).unwrap_or(false))
                 };
                 let label_checked = checked.clone();
                 let label_language = language;
@@ -574,7 +576,7 @@ pub(crate) fn staging_surface(
         Some(StagingActions {
             disabled: false,
             copy_disabled: false,
-            hunk_staged: std::rc::Rc::new(move |_| staged),
+            hunk_staged: std::rc::Rc::new(move |_| Some(staged)),
             location_patch,
             on_piece,
             on_discard,
@@ -604,7 +606,7 @@ mod tests {
                 StagingActions {
                     disabled: false,
                     copy_disabled: false,
-                    hunk_staged: std::rc::Rc::new(|_| false),
+                    hunk_staged: std::rc::Rc::new(|_| Some(false)),
                     location_patch: SharedString::default(),
                     on_piece: std::sync::Arc::new(|index, reverse| {
                         GUTTER_ACTIONS.lock().unwrap().push((index, Some(reverse)));

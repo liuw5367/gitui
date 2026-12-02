@@ -131,16 +131,26 @@ pub(crate) fn change_diff(
                 let staged = hunk_staged.clone();
                 let disk = domain::stage::Sections::parse(saved.raw.as_str());
                 let draft = domain::stage::Sections::parse(displayed.raw.as_str());
+                let has_staged = current.with(|tab| {
+                    tab.as_ref()
+                        .filter(|tab| tab.id == tab_id)
+                        .and_then(|tab| {
+                            tab.selected_change.and_then(|index| tab.changes.get(index))
+                        })
+                        .is_some_and(|entry| entry.staged)
+                });
                 std::rc::Rc::new(move |index: usize| {
                     draft
                         .files
                         .first()
                         .and_then(|file| file.hunks.get(index))
                         .and_then(|hunk| super::ops::unique_hunk(&disk, hunk))
-                        .is_some_and(|matched| staged(matched))
-                }) as std::rc::Rc<dyn Fn(usize) -> bool>
+                        .map(|matched| staged(matched))
+                        .or_else(|| (!has_staged).then_some(false))
+                }) as std::rc::Rc<dyn Fn(usize) -> Option<bool>>
             } else {
-                hunk_staged.clone()
+                let staged = hunk_staged.clone();
+                std::rc::Rc::new(move |index: usize| Some(staged(index)))
             };
             let (on_piece, on_discard) = if let Some(action) = action {
                 let stage = action.clone();

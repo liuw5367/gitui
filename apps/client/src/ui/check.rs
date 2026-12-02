@@ -129,13 +129,46 @@ pub(crate) fn check_inline<MC, MD>(
 pub(crate) fn check_hunk(
     label: impl Fn() -> String + 'static,
     checked: impl Fn() -> bool + 'static,
+    unknown: impl Fn() -> bool + 'static,
     disabled: bool,
     on_change: impl Fn(bool) + 'static,
 ) -> impl IntoElement {
-    inline_checkbox(checked, ui::CODE_LINE, 12.0, disabled, on_change)
-        .accessibility_label(move || Some(SharedString::from(label())))
+    let unknown = computed(unknown);
+    let checked = computed(checked);
+    let label = std::rc::Rc::new(label);
+    let tooltip = label.clone();
+    view()
         .w(px(ui::CODE_LINE))
         .justify_center()
+        .tooltip(crate::ui::button::tooltip_bubble(move || tooltip()))
+        .child(
+            inline_checkbox(
+                move || checked.get(),
+                ui::CODE_LINE,
+                12.0,
+                move || disabled || unknown.get(),
+                on_change,
+            )
+            .indeterminate(move || unknown.get())
+            .indicator(dynamic(move || -> AnyElement {
+                if unknown.get() {
+                    text("−")
+                        .text_size(px(ui::META))
+                        .text_color(design::text2)
+                        .into_element()
+                } else if checked.get() {
+                    ui::icon::icon_view("check", ui::icon::IconSize::Compact, move || {
+                        design::token("primary-foreground")
+                    })
+                    .into_element()
+                } else {
+                    view().into_element()
+                }
+            }))
+            .accessibility_label(move || Some(SharedString::from(label())))
+            .w(px(ui::CODE_LINE))
+            .justify_center(),
+        )
 }
 
 fn inline_checkbox<MC, MD>(

@@ -1406,6 +1406,7 @@
     "copy": "复制 patch",
     "moreActions": "更多差异操作",
     "copyOldLine": "复制原始行",
+    "stageStateUnknown": "保存后核对暂存状态",
     "copyHunk": "复制此块",
     "hiddenWhitespace": "已隐藏空白改动",
     "noTextChanges": "没有可显示的文本差异"
