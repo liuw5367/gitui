@@ -534,9 +534,6 @@ pub(crate) fn apply_piece_with_whitespace(
     ignore_whitespace: bool,
 ) -> Result<(), String> {
     let sections = domain::stage::Sections::parse(tab.change_diff.raw.as_str());
-    let patch = sections
-        .hunk_patch(0, hunk_index)
-        .ok_or_else(|| "这一段没有可暂存的内容".to_string())?;
     let target_hunk = sections
         .files
         .first()
@@ -548,6 +545,13 @@ pub(crate) fn apply_piece_with_whitespace(
         .map(|entry| entry.path.clone())
         .ok_or_else(|| "没有选中的变更文件".to_string())?;
     let repo = tab.open_repo().map_err(|error| error.detail())?;
+    if ignore_whitespace {
+        apply_filtered_piece(&repo, &path, target_hunk, reverse)?;
+        return refresh_staging_state(tab, true).map_err(|error| error.detail());
+    }
+    let patch = sections
+        .hunk_patch(0, hunk_index)
+        .ok_or_else(|| "这一段没有可暂存的内容".to_string())?;
     if let Err(error) = repo.apply_cached(patch.as_str(), reverse) {
         let changed = unstage_overlapping_hunks(&repo, path.as_str(), target_hunk)
             .map_err(|fallback| fallback.detail())?;
@@ -557,6 +561,93 @@ pub(crate) fn apply_piece_with_whitespace(
     }
     refresh_staging_state(tab, ignore_whitespace).map_err(|error| error.detail())?;
     return Ok(());
+}
+
+fn apply_filtered_piece(
+    repo: &Repo,
+    path: &str,
+    target: &domain::stage::Hunk,
+    reverse: bool,
+) -> Result<(), String> {
+    use domain::stage::{LineKind, Sections, classify};
+
+    let status = repo.status().map_err(|error| error.detail())?;
+    let entry = status
+        .iter()
+        .find(|entry| entry.path == path)
+        .ok_or_else(|| "changes.hunkChanged".to_string())?;
+    let head = repo.head_oid();
+    let current = if entry.index == '?' {
+        repo.untracked_file_diff_with_whitespace(path, true)
+    } else {
+        repo.file_diff_from_head_with_whitespace(path, true)
+    }
+    .map_err(|error| error.detail())?;
+    let mut sections = Sections::parse(&current.raw);
+    let index = unique_hunk(&sections, target).ok_or_else(|| "changes.hunkChanged".to_string())?;
+    if !reverse {
+        let patch = sections
+            .hunk_patch(0, index)
+            .ok_or_else(|| "changes.hunkChanged".to_string())?;
+        if repo.head_oid() != head {
+            return Err("changes.hunkChanged".to_string());
+        }
+        if repo.apply_cached(&patch, false).is_ok() {
+            return Ok(());
+        }
+    }
+    let hunk = &mut sections.files[0].hunks[index];
+    let patch = if reverse {
+        let staged = repo
+            .staged_file_patch_from_head_with_whitespace(path, false)
+            .map_err(|error| error.detail())?;
+        staged_patch_for_hunk(hunk, &staged)?
+    } else {
+        if hunk
+            .lines
+            .iter()
+            .any(|line| classify(line) == Some(LineKind::Context))
+        {
+            let head = head
+                .as_deref()
+                .ok_or_else(|| "changes.hunkChanged".to_string())?;
+            let entries = repo
+                .snapshot_entries(head)
+                .map_err(|error| error.detail())?;
+            let entry = entries
+                .iter()
+                .find(|entry| entry.path == path)
+                .ok_or_else(|| "changes.hunkChanged".to_string())?;
+            let git::SnapshotContent::Text(text) = repo
+                .snapshot_content(&entry.oid)
+                .map_err(|error| error.detail())?
+            else {
+                return Err("changes.hunkChanged".to_string());
+            };
+            let mut old = text.lines().skip(hunk.old_start.saturating_sub(1) as usize);
+            for line in &mut hunk.lines {
+                match classify(line) {
+                    Some(LineKind::Context) => {
+                        let context = old
+                            .next()
+                            .ok_or_else(|| "changes.hunkChanged".to_string())?;
+                        *line = format!(" {context}");
+                    }
+                    Some(LineKind::Remove) => {
+                        old.next();
+                    }
+                    _ => {}
+                }
+            }
+        }
+        sections.hunk_patch(0, index)
+    };
+    if repo.head_oid() != head {
+        return Err("changes.hunkChanged".to_string());
+    }
+    let patch = patch.ok_or_else(|| "changes.hunkChanged".to_string())?;
+    repo.apply_cached(&patch, reverse)
+        .map_err(|error| error.detail())
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -1260,6 +1351,39 @@ mod tests {
             " a  b\nold\nkeep\n"
         );
         assert_eq!(index_contents(), original);
+    }
+
+    #[test]
+    fn filtered_saved_hunk_stages_and_unstages_without_touching_adjacent_whitespace() {
+        let repo = TempRepo::new("filtered-saved-hunk");
+        let path = repo.path.join("a.txt");
+        std::fs::write(&path, "a b\nold\nkeep\n").unwrap();
+        run_test_git(&repo.path, &["add", "a.txt"]);
+        run_test_git(&repo.path, &["commit", "-qm", "base"]);
+        let worktree = "ab\nnew\nkeep\n";
+        std::fs::write(&path, worktree).unwrap();
+        let mut tab = load_tab(&repo.path.display().to_string(), &LogFilter::default());
+        let index = tab
+            .changes
+            .iter()
+            .position(|entry| entry.path == "a.txt")
+            .unwrap();
+        load_change_diff_with_whitespace(&mut tab, index, true);
+        apply_piece_with_whitespace(&mut tab, 0, false, true).unwrap();
+        let git = tab.open_repo().unwrap();
+        let staged = git
+            .staged_file_patch_from_head_with_whitespace("a.txt", false)
+            .unwrap();
+        assert!(staged.contains(" a b\n-old\n+new\n"), "{staged}");
+        assert_eq!(tab.change_hunk_staged, vec![true]);
+        apply_piece_with_whitespace(&mut tab, 0, true, true).unwrap();
+        assert!(
+            git.staged_file_patch_from_head_with_whitespace("a.txt", false)
+                .unwrap()
+                .is_empty()
+        );
+        assert_eq!(tab.change_hunk_staged, vec![false]);
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), worktree);
     }
 
     #[test]
