@@ -81,6 +81,7 @@ impl AppHandles {
             auxiliary: true,
             persist_session: false,
             window: signal(None),
+            main_window: self.session.main_window,
             settings_window: signal(None),
             refresh_requests: std::sync::Arc::new(std::sync::Mutex::new(
                 std::collections::HashMap::new(),

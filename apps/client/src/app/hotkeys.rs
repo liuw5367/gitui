@@ -39,10 +39,7 @@ pub(crate) fn install(handles: &AppHandles, gallery_open: Signal<bool>) {
                 return;
             }
             if pressed == "mod+w" && !auxiliary && tabs.with_untracked(|tabs| tabs.is_empty()) {
-                if nsh_core::element::desktop::main_window()
-                    .state()
-                    .is_some_and(|window| window.focused)
-                {
+                if session.window_focused() {
                     session.close_workspace();
                 }
                 return;

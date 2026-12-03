@@ -209,10 +209,7 @@ pub(crate) fn selected_reference_actions(
     use crate::features::refs::view::{
         local_branch_menu_items, remote_branch_menu_items, tag_menu_items,
     };
-    let refs = if nsh_core::element::desktop::main_window()
-        .state()
-        .is_some_and(|state| state.focused)
-    {
+    let refs = if handles.session.window_focused() {
         handles.refs.clone()
     } else {
         let Some(window) = handles

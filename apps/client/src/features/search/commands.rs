@@ -311,11 +311,7 @@ impl SearchCommands {
                 .settings
                 .go_settings_section(crate::features::settings::state::Section::Shortcuts),
             "closeTab" => {
-                if self.session.auxiliary
-                    || nsh_core::element::desktop::main_window()
-                        .state()
-                        .is_some_and(|state| state.focused)
-                {
+                if self.session.auxiliary || self.session.window_focused() {
                     if !self.session.auxiliary
                         && self.session.tabs.with_untracked(|tabs| tabs.is_empty())
                     {

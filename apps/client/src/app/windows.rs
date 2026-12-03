@@ -176,10 +176,7 @@ pub(crate) fn close_focused_window(
         session.before_closing(Some(session.tab_ids()), move || window.window.close());
         return;
     }
-    if nsh_core::element::desktop::main_window()
-        .state()
-        .is_some_and(|state| state.focused)
-    {
+    if handles.session.window_focused() {
         handles.session.close_workspace();
     }
 }
@@ -230,11 +227,7 @@ pub(crate) fn bring_all_to_front() {
 pub(crate) fn focused_workspace_search(
     handles: &AppHandles,
 ) -> Option<crate::features::search::commands::SearchCommands> {
-    if nsh_core::element::desktop::main_window()
-        .state()
-        .is_some_and(|state| state.focused)
-        && !handles.session.tabs.get_untracked().is_empty()
-    {
+    if handles.session.window_focused() && !handles.session.tabs.get_untracked().is_empty() {
         return Some(handles.search.clone());
     }
     return handles
@@ -249,10 +242,7 @@ pub(crate) fn focused_workspace_search(
 
 /// State used to enable the front workspace's repository and panel menu actions.
 pub(crate) fn focused_workspace_menu_state(handles: &AppHandles) -> Option<(usize, bool, bool)> {
-    if nsh_core::element::desktop::main_window()
-        .state()
-        .is_some_and(|state| state.focused)
-    {
+    if handles.session.window_focused() {
         let tab_count = handles.session.tabs.get().len();
         if tab_count > 0 {
             return Some((
@@ -294,12 +284,14 @@ pub(crate) fn menu_window_entries(
             window,
         );
     }
-    append_menu_window(
-        &mut entries,
-        crate::brand::PRODUCT_NAME.to_string(),
-        None,
-        nsh_core::element::desktop::main_window(),
-    );
+    if let Some(window) = handles.session.window.get() {
+        append_menu_window(
+            &mut entries,
+            crate::brand::PRODUCT_NAME.to_string(),
+            None,
+            window,
+        );
+    }
     for window in handles.refs.worktree_windows.get() {
         let title = std::path::Path::new(&window.path)
             .file_name()

@@ -11,7 +11,7 @@ use crate::{Mode, acceptance, brand, design, features, i18n, shortcuts, ui};
 use git::LogFilter;
 use nsh_base::theme_overrides;
 use nsh_core::desktop::{CloseReason, TitleBarOptions, TitleBarStyle, WindowAttributes};
-use nsh_core::element::desktop::main_window;
+use nsh_core::element::desktop::{current_window, on_reopen, window};
 use nsh_core::element::set_tokens;
 use nsh_core::prelude::*;
 use std::sync::Arc;
@@ -21,22 +21,29 @@ const THEME_JSON: &str = include_str!("../../theme.json");
 
 /// 应用根组件的实体：构造状态与句柄，再把首屏交给 `app::workspace` 组装。
 pub(crate) fn app() -> impl IntoElement {
+    let mut title_bar = TitleBarOptions::default();
+    title_bar.style = TitleBarStyle::Hidden;
+    title_bar.height = Some(Points(crate::design::metrics::TITLEBAR_H));
+    let mut attributes = WindowAttributes::default();
+    attributes.title = Some(brand::PRODUCT_NAME.to_string());
+    attributes.title_bar = Some(title_bar);
+    attributes.min_size = Some(Some(size(px(1100.0), px(700.0))));
+    attributes.close_on_press = Some(false);
+    window()
+        .id("main")
+        // 设计板内容区：1440×900 视口减四边 24px 桌面留白。
+        .default_size(size(px(1392.0), px(852.0)))
+        .attributes(attributes)
+        .content(workspace_content)
+}
+
+fn workspace_content() -> impl IntoElement {
     super::git_log::install();
     let tokens = theme_overrides(THEME_JSON).expect("theme.json 可以解析");
     set_tokens(tokens);
 
-    let mut title_bar = TitleBarOptions::default();
-    title_bar.style = TitleBarStyle::Hidden;
-    title_bar.height = Some(Points(crate::design::metrics::TITLEBAR_H));
-    let mut window = WindowAttributes::default();
-    window.title = Some(brand::PRODUCT_NAME.to_string());
-    window.title_bar = Some(title_bar);
-    window.min_size = Some(Some(size(Points(1100.0), Points(700.0))));
-    window.close_on_press = Some(false);
-    main_window().set(window);
-    // 属性会把隐藏标题栏（44pt）加进 frame：窗口打开时的居中因此偏上 43pt。属性与
-    // 居中按顺序入队，同一批应用，拿到的是最终尺寸。
-    main_window().center(None);
+    let main_window = current_window();
+    let window_ref = signal(Some(main_window.clone()));
 
     let store_dir = store::default_dir(brand::STORAGE_DIR);
     let language = signal(SharedString::from(
@@ -401,7 +408,8 @@ pub(crate) fn app() -> impl IntoElement {
         language,
         auxiliary: false,
         persist_session: true,
-        window: signal(None),
+        window: window_ref,
+        main_window: window_ref,
         settings_window: signal(None),
         refresh_requests: std::sync::Arc::new(std::sync::Mutex::new(
             std::collections::HashMap::new(),
@@ -409,7 +417,7 @@ pub(crate) fn app() -> impl IntoElement {
     };
     session.ensure_active_tab_loaded();
     let close_session = session.clone();
-    main_window().on_close_press(move |reason| {
+    main_window.on_close_press(move |reason| {
         if reason == CloseReason::System {
             close_session.request_quit();
         } else {
@@ -425,7 +433,7 @@ pub(crate) fn app() -> impl IntoElement {
     });
     let reopen_session = session.clone();
     let reopen_settings = settings_state;
-    main_window().on_focus_change(move |focused| {
+    main_window.on_focus_change(move |focused| {
         if !focused || suppress_welcome {
             return;
         }
@@ -449,7 +457,14 @@ pub(crate) fn app() -> impl IntoElement {
             reopen_session.go_welcome();
         }
     });
-    main_window().show();
+    let session_is_hidden = session.dock_reopen_pending;
+    on_reopen(move || {
+        if session_is_hidden.get_untracked()
+            || main_window.state().is_some_and(|state| state.minimized)
+        {
+            main_window.focus();
+        }
+    });
     // 首屏直接落在欢迎页时，列表里的分支 tag 要先按仓库当前 HEAD 刷新一次。
     if session.welcome_open.get_untracked() {
         session.refresh_recent_branches();

@@ -62,6 +62,8 @@ pub(crate) struct SessionHandle {
     pub(crate) auxiliary: bool,
     pub(crate) persist_session: bool,
     pub(crate) window: Signal<Option<nsh_core::element::desktop::WindowRef>>,
+    /// 辅助工作树也从主窗口打开共享的 Welcome。
+    pub(crate) main_window: Signal<Option<nsh_core::element::desktop::WindowRef>>,
     /// Settings 窗口的原生引用；关闭时清空，重复入口用它置前。
     pub(crate) settings_window: Signal<Option<nsh_core::element::desktop::WindowRef>>,
     /// 每个标签最多运行一个刷新任务；运行期间的重复事件合并为一次后续读取。
@@ -485,8 +487,7 @@ impl SessionHandle {
             if !auxiliary {
                 self.dock_reopen_pending.set(false);
                 welcome_open.set(false);
-                nsh_core::element::desktop::main_window().show();
-                nsh_core::element::desktop::main_window().focus();
+                self.focus_main_window();
             }
             if persist_session {
                 store::remember_recent(&store_dir, &recent.get_untracked(), path.as_str());
@@ -508,8 +509,7 @@ impl SessionHandle {
         if !auxiliary {
             self.dock_reopen_pending.set(false);
             welcome_open.set(false);
-            nsh_core::element::desktop::main_window().show();
-            nsh_core::element::desktop::main_window().focus();
+            self.focus_main_window();
         }
         if persist_session {
             self.persist();
@@ -549,13 +549,25 @@ impl SessionHandle {
         });
     }
 
+    pub(crate) fn window_focused(&self) -> bool {
+        self.window
+            .get()
+            .and_then(|window| window.state())
+            .is_some_and(|state| state.focused)
+    }
+
+    fn focus_main_window(&self) {
+        if let Some(window) = self.main_window.get_untracked() {
+            window.focus();
+        }
+    }
+
     /// 在主窗口显示 Welcome 模态层；无仓库时该模态层不会响应关闭请求。
     pub(crate) fn go_welcome(&self) {
         // 列表要显示当前分支，而不是上次打开时的快照。
         self.refresh_recent_branches();
         self.welcome_open.set(true);
-        nsh_core::element::desktop::main_window().show();
-        nsh_core::element::desktop::main_window().focus();
+        self.focus_main_window();
     }
 
     /// 打开仓库管理页（原 `Actions::go_repo_manager`）：入口就是 Welcome 模态层。
@@ -784,7 +796,9 @@ impl SessionHandle {
         self.dock_reopen_pending.set(true);
         self.tabs
             .update(|tabs| tabs.iter_mut().for_each(Tab::suspend));
-        nsh_core::element::desktop::main_window().hide();
+        if let Some(window) = self.window.get_untracked() {
+            window.hide();
+        }
     }
 
     /// 将指定标签放到新位置，并保持原活动仓库不变。
@@ -1048,6 +1062,7 @@ mod session_tab_tests {
             auxiliary: true,
             persist_session: false,
             window: signal(None),
+            main_window: signal(None),
             settings_window: signal(None),
             refresh_requests: Arc::new(Mutex::new(HashMap::new())),
         };
