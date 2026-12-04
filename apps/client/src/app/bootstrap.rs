@@ -54,6 +54,7 @@ pub(crate) fn app_content() -> impl IntoElement {
         None,
         None,
         None,
+        None,
         Children::default(),
     );
 }
@@ -75,6 +76,7 @@ pub(crate) fn app_content_for_tsx(
     workspace_status: Option<Slot>,
     refs_sidebar: Option<Slot>,
     refs_manager: Option<Slot>,
+    refs_dialogs: Option<Slot>,
     children: Children,
 ) -> impl IntoElement {
     return app_content_inner(
@@ -93,6 +95,7 @@ pub(crate) fn app_content_for_tsx(
         workspace_status,
         refs_sidebar,
         refs_manager,
+        refs_dialogs,
         children,
     );
 }
@@ -113,6 +116,7 @@ fn app_content_inner(
     tsx_workspace_status: Option<Slot>,
     tsx_refs_sidebar: Option<Slot>,
     tsx_refs_manager: Option<Slot>,
+    tsx_refs_dialogs: Option<Slot>,
     tsx_children: Children,
 ) -> impl IntoElement {
     let tsx_host = cx.is_some();
@@ -1140,9 +1144,21 @@ fn app_content_inner(
                     .into_element();
             }
         }))
-        .child(features::refs::view::delete_branch_dialog(&handles.refs))
-        .child(features::refs::view::delete_tag_dialog(&handles.refs))
-        .child(features::refs::view::push_tag_dialog(&handles.refs))
+        .child(dynamic({
+            let slot = tsx_refs_dialogs.clone();
+            let refs = handles.refs.clone();
+            move || -> AnyElement {
+                if tsx_host {
+                    view().slot(slot.clone(), |slot| slot).into_element()
+                } else {
+                    view()
+                        .child(features::refs::view::delete_branch_dialog(&refs))
+                        .child(features::refs::view::delete_tag_dialog(&refs))
+                        .child(features::refs::view::push_tag_dialog(&refs))
+                        .into_element()
+                }
+            }
+        }))
         .child(crate::app::windows::windows(
             &handles,
             tsx_host,

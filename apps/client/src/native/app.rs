@@ -139,6 +139,21 @@ impl AppApi {
         crate::native::refs_manager::action(self, action, tab_id, value);
     }
 
+    /// Return the pending Refs confirmation dialogs for their TSX owner.
+    pub fn refs_dialogs_snapshot(&self) -> String {
+        crate::native::refs_dialogs::snapshot(self)
+    }
+
+    /// Resolve a tag's current local ref before showing the delete confirmation.
+    pub fn refs_dialog_tag_info(&self, tab_id: f64, name: String) -> String {
+        crate::native::refs_dialogs::tag_info(self, tab_id, name)
+    }
+
+    /// Dispatch Refs dialog confirmation and cancellation actions.
+    pub fn refs_dialogs_action(&self, action: String, value: String) {
+        crate::native::refs_dialogs::action(self, action, value);
+    }
+
     /// Return the active center-panel state and localized recovery labels.
     pub fn workspace_status_snapshot(&self) -> String {
         let language = self.settings.language.get_untracked().to_string();
