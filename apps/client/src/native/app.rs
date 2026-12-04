@@ -30,6 +30,8 @@ pub(crate) struct AppApi {
     pub(crate) commit: CommitCommands,
     pub(crate) merge: MergeCommands,
     pub(crate) agent: AgentCommands,
+    pub(crate) gallery_open: Signal<bool>,
+    pub(crate) gallery_window: Signal<Option<nsh_core::element::desktop::WindowRef>>,
 }
 
 fn workspace_state_banner(language: &str, tab: &crate::app::session::Tab) -> Option<Value> {
@@ -115,6 +117,23 @@ fn agent_action_from_id(id: &str) -> Option<agent::Action> {
 
 #[methods]
 impl AppApi {
+    /// Return whether the independent component gallery window should be visible.
+    pub fn gallery_snapshot(&self) -> String {
+        return json!({ "open": self.gallery_open.get_untracked() }).to_string();
+    }
+
+    /// Keep the native menu's focused-window routing pointed at the TSX gallery window.
+    pub fn gallery_window_opened(&self) {
+        self.gallery_window
+            .set(Some(nsh_core::element::desktop::current_window()));
+    }
+
+    /// Close the gallery from a native window close request.
+    pub fn gallery_window_closed(&self) {
+        self.gallery_open.set(false);
+        self.gallery_window.set(None);
+    }
+
     /// Return the active Agent panel's plan, permissions and recent audit entries.
     pub fn agent_snapshot(&self) -> String {
         let language = self.commands.language.get_untracked().to_string();

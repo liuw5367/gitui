@@ -849,6 +849,8 @@ fn app_content_inner(
             commit: handles.commit.clone(),
             merge: handles.merge.clone(),
             agent: handles.agent.clone(),
+            gallery_open,
+            gallery_window: gallery_window_ref,
         });
     }
 
@@ -1151,8 +1153,7 @@ fn app_content_inner(
                 )
                 .into_element();
             }
-        }))
-        .child(ui::gallery::gallery(gallery_open, gallery_window_ref));
+        }));
 }
 
 fn workspace_host(

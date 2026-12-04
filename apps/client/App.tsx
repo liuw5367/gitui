@@ -10,6 +10,7 @@ import { Toolbar } from "./tsx/workspace/Toolbar";
 import { WorkspaceBanners } from "./tsx/workspace/WorkspaceBanners";
 import { StatusBar } from "./tsx/workspace/StatusBar";
 import { AgentPanel } from "./tsx/pages/agent/AgentPanel";
+import { GalleryWindow } from "./tsx/pages/dev/GalleryWindow";
 
 mount(() => {
   const appContent = signal<AppContentRef | undefined>(undefined);
@@ -38,6 +39,7 @@ mount(() => {
         </AppContent>
       </Window>
       <AskPass api={appContent} />
+      <GalleryWindow api={appContent} />
     </>
   );
 });
