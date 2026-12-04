@@ -127,20 +127,107 @@ pub(crate) fn dialogs_snapshot(api: &AppApi) -> String {
     let language = api.session.language.get_untracked();
     let labels = json!({
         "common.close": i18n::t(language.as_str(), "common.close"),
+        "common.cancel": i18n::t(language.as_str(), "common.cancel"),
         "common.copy": i18n::t(language.as_str(), "common.copy"),
         "commit.logTitle": i18n::t(language.as_str(), "commit.logTitle"),
+        "rewrite.rebaseTitle": i18n::t(language.as_str(), "rewrite.rebaseTitle"),
+        "rewrite.rebasePick": i18n::t(language.as_str(), "rewrite.rebasePick"),
+        "rewrite.rebaseFixup": i18n::t(language.as_str(), "rewrite.rebaseFixup"),
+        "rewrite.rebaseDrop": i18n::t(language.as_str(), "rewrite.rebaseDrop"),
+        "rewrite.rebaseMoveUp": i18n::t(language.as_str(), "rewrite.rebaseMoveUp"),
+        "rewrite.rebaseMoveDown": i18n::t(language.as_str(), "rewrite.rebaseMoveDown"),
+        "rewrite.rebaseAction": i18n::t(language.as_str(), "rewrite.rebaseAction"),
+        "rewrite.placeholder": i18n::t(language.as_str(), "rewrite.placeholder"),
     });
-    let data = active_tab(api).map(|tab| {
-        json!({
-            "open": tab.hook_open,
-            "log": tab.hook_log.unwrap_or_default(),
+    let tab = active_tab(api);
+    let hook_log = tab.as_ref().and_then(|tab| {
+        tab.hook_open.then(|| {
+            json!({
+                "log": tab.hook_log.clone().unwrap_or_default(),
+            })
         })
+    });
+    let rewrite = api.commit.state.rewrite.get_untracked().map(|state| {
+        let (kind, title, action, range, commits) = match state.kind {
+            crate::features::commit::state::RewriteKind::Reword { short, summary, .. } => (
+                "reword",
+                i18n::t(language.as_str(), "rewrite.rewordTitle"),
+                i18n::t(language.as_str(), "rewrite.rewordAction"),
+                String::new(),
+                vec![json!({"sha": short, "summary": summary})],
+            ),
+            crate::features::commit::state::RewriteKind::Squash { from, to, commits } => {
+                let range = format!(
+                    "{}..{}",
+                    from.chars().take(7).collect::<String>(),
+                    to.chars().take(7).collect::<String>()
+                );
+                let range_label = i18n::with_arguments(
+                    language.as_str(),
+                    "rewrite.squashRange",
+                    &[("range", range), ("count", commits.len().to_string())],
+                );
+                (
+                    "squash",
+                    i18n::t(language.as_str(), "rewrite.squashTitle"),
+                    i18n::t(language.as_str(), "rewrite.squashAction"),
+                    range_label,
+                    commits
+                        .into_iter()
+                        .map(|(sha, summary)| json!({"sha": sha, "summary": summary}))
+                        .collect(),
+                )
+            }
+        };
+        json!({
+            "kind": kind,
+            "title": title,
+            "action": action,
+            "message": state.message,
+            "blocker": state.blocker,
+            "error": state.error,
+            "range": range,
+            "commits": commits,
+        })
+    });
+    let rebase_todo = api.commit.state.rebase_todo.get_untracked().map(|todo| {
+        let branch = todo.branch;
+        let hint = i18n::with_arguments(
+            language.as_str(),
+            "rewrite.rebaseHint",
+            &[("branch", branch.clone())],
+        );
+        let can_submit = todo
+            .rows
+            .iter()
+            .find(|(_, _, action)| *action != git::RebaseAction::Drop)
+            .is_some_and(|(_, _, action)| *action == git::RebaseAction::Pick);
+        json!({
+            "branch": branch,
+            "hint": hint,
+            "error": todo.error,
+            "canSubmit": can_submit,
+            "rows": todo.rows.into_iter().map(|(sha, subject, action)| json!({
+                "sha": sha.chars().take(7).collect::<String>(),
+                "subject": subject,
+                "action": match action {
+                    git::RebaseAction::Pick => "pick",
+                    git::RebaseAction::Fixup => "fixup",
+                    git::RebaseAction::Drop => "drop",
+                },
+            })).collect::<Vec<_>>(),
+        })
+    });
+    let data = json!({
+        "hookLog": hook_log,
+        "rewrite": rewrite,
+        "rebaseTodo": rebase_todo,
     });
     serde_json::to_string(&json!({"labels": labels, "data": data}))
         .unwrap_or_else(|_| "{}".to_owned())
 }
 
-pub(crate) fn dialogs_action(api: &AppApi, action: &str) {
+pub(crate) fn dialogs_action(api: &AppApi, action: &str, value: &str, index: f64) {
     match action {
         "close-hook-log" => api.commit.toggle_hook_log(false),
         "copy-hook-log" => {
@@ -152,6 +239,37 @@ pub(crate) fn dialogs_action(api: &AppApi, action: &str) {
                 );
             }
         }
+        "rewrite-message" => api.commit.set_rewrite_message(value.to_owned()),
+        "rewrite-submit" => api.commit.submit_rewrite(),
+        "rewrite-close" => api.commit.close_rewrite(),
+        "rebase-action" => {
+            let index = index.max(0.0) as usize;
+            let action = match value {
+                "fixup" => git::RebaseAction::Fixup,
+                "drop" => git::RebaseAction::Drop,
+                _ => git::RebaseAction::Pick,
+            };
+            api.commit.state.rebase_todo.update(|todo| {
+                if let Some(row) = todo.as_mut().and_then(|todo| todo.rows.get_mut(index)) {
+                    row.2 = action;
+                }
+            });
+        }
+        "rebase-move-up" | "rebase-move-down" => {
+            let index = index.max(0.0) as usize;
+            api.commit.state.rebase_todo.update(|todo| {
+                let Some(todo) = todo else {
+                    return;
+                };
+                if action == "rebase-move-up" && index > 0 && index < todo.rows.len() {
+                    todo.rows.swap(index - 1, index);
+                } else if action == "rebase-move-down" && index + 1 < todo.rows.len() {
+                    todo.rows.swap(index, index + 1);
+                }
+            });
+        }
+        "rebase-submit" => api.commit.submit_rebase_todo(),
+        "rebase-close" => api.commit.state.rebase_todo.set(None),
         _ => {}
     }
 }

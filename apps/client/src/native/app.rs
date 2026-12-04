@@ -135,8 +135,8 @@ impl AppApi {
     }
 
     /// Close the Commit log dialog or copy its current log.
-    pub fn commit_dialogs_action(&self, action: String) {
-        crate::native::commit::dialogs_action(self, &action);
+    pub fn commit_dialogs_action(&self, action: String, value: String, index: f64) {
+        crate::native::commit::dialogs_action(self, &action, &value, index);
     }
 
     /// Return the command palette's current localized rows and selection.
