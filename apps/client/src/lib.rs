@@ -52,11 +52,13 @@ pub fn App() -> impl IntoElement {
 /// TSX 界面使用的应用内容；窗口由 `App.tsx` 声明。
 #[component(methods = native::app::AppApi)]
 pub fn AppContent(_props: AppContentProps, cx: Scope<NoEvent>) -> impl IntoElement {
-    app::bootstrap::app_content_for_tsx(cx, _props.children)
+    app::bootstrap::app_content_for_tsx(cx, _props.toolbar, _props.children)
 }
 
 #[derive(Clone, PartialEq, Props)]
 pub struct AppContentProps {
+    /// TSX toolbar content mounted between the native titlebar and workspace banners.
+    pub toolbar: Option<Slot>,
     /// TSX pages mounted in the workspace's center column; Welcome may cover the window.
     pub children: Children,
 }

@@ -24,6 +24,7 @@ pub fn Icon(props: IconProps) -> impl IntoElement {
         Some("success") => design::add_fg(),
         Some("warning") => design::warn(),
         Some("branch") => design::branch_fg(),
+        Some("accent") => design::accent(),
         _ => design::text(),
     };
     let mut holder = view().w(px(points)).h(px(points)).flex_shrink_0();

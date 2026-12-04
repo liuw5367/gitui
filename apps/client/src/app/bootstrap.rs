@@ -38,15 +38,23 @@ pub(crate) fn app() -> impl IntoElement {
 }
 
 pub(crate) fn app_content() -> impl IntoElement {
-    return app_content_inner(None, Children::default());
+    return app_content_inner(None, None, Children::default());
 }
 
 /// TSX 宿主入口：与原生根组件共用同一引导流程，并注册页面用例 API。
-pub(crate) fn app_content_for_tsx(cx: Scope<NoEvent>, children: Children) -> impl IntoElement {
-    return app_content_inner(Some(cx), children);
+pub(crate) fn app_content_for_tsx(
+    cx: Scope<NoEvent>,
+    toolbar: Option<Slot>,
+    children: Children,
+) -> impl IntoElement {
+    return app_content_inner(Some(cx), toolbar, children);
 }
 
-fn app_content_inner(cx: Option<Scope<NoEvent>>, tsx_children: Children) -> impl IntoElement {
+fn app_content_inner(
+    cx: Option<Scope<NoEvent>>,
+    tsx_toolbar: Option<Slot>,
+    tsx_children: Children,
+) -> impl IntoElement {
     let tsx_host = cx.is_some();
     super::git_log::install();
     let tokens = theme_overrides(THEME_JSON).expect("theme.json 可以解析");
@@ -742,15 +750,6 @@ fn app_content_inner(cx: Option<Scope<NoEvent>>, tsx_children: Children) -> impl
         cancel: clone_cancel,
         askpass: askpass_client.clone(),
     };
-    if let Some(cx) = cx {
-        cx.methods(crate::native::app::AppApi {
-            commands: welcome_commands.clone(),
-            session: session.clone(),
-            mode,
-            askpass: askpass_ui.clone(),
-        });
-    }
-
     // 搜索（P3 最后一片）：命令面板、视图模式与表单浮层收进 SearchState，命令分发
     // 收进 SearchCommands。原生菜单、快捷键与面板本身都经它分发。
     let search_commands = features::search::commands::SearchCommands {
@@ -819,6 +818,17 @@ fn app_content_inner(cx: Option<Scope<NoEvent>>, tsx_children: Children) -> impl
         language,
     };
     crate::app::windows::install_worktree_opener(&mut handles);
+
+    if let Some(cx) = cx {
+        cx.methods(crate::native::app::AppApi {
+            commands: welcome_commands.clone(),
+            session: session.clone(),
+            mode,
+            askpass: askpass_ui.clone(),
+            search: handles.search.clone(),
+            refs: handles.refs.clone(),
+        });
+    }
 
     let worktree_windows = handles.refs.worktree_windows;
     let git_preferences =
@@ -1025,8 +1035,12 @@ fn app_content_inner(cx: Option<Scope<NoEvent>>, tsx_children: Children) -> impl
         .text_color(move || design::text())
         .child(workspace_host(tabs, tsx_host, move || {
             if tsx_host {
-                crate::app::workspace::workspace_for_tsx(&handles_for_screen, tsx_children)
-                    .into_element()
+                crate::app::workspace::workspace_for_tsx(
+                    &handles_for_screen,
+                    tsx_toolbar,
+                    tsx_children,
+                )
+                .into_element()
             } else {
                 crate::app::workspace::workspace(&handles_for_screen).into_element()
             }

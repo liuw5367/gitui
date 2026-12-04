@@ -5,6 +5,7 @@ import type { AppContentRef } from "app/native";
 import { Welcome } from "./tsx/pages/welcome/Welcome";
 import { GitLog } from "./tsx/pages/git-log/GitLog";
 import { AskPass } from "./tsx/pages/auth/AskPass";
+import { Toolbar } from "./tsx/workspace/Toolbar";
 
 mount(() => {
   const appContent = signal<AppContentRef | undefined>(undefined);
@@ -18,7 +19,10 @@ mount(() => {
         closeOnPress={false}
         defaultSize={{ width: 1392, height: 852 }}
       >
-        <AppContent ref={(ref) => appContent.set(ref)}>
+        <AppContent
+          ref={(ref) => appContent.set(ref)}
+          toolbar={<Toolbar api={appContent} />}
+        >
           <>
             <Welcome api={appContent} />
             <GitLog api={appContent} />

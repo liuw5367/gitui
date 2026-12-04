@@ -1,9 +1,11 @@
-//! TSX 页面 API：Welcome 动作与操作日志展示快照。
+//! TSX 页面 API：Welcome、工具栏动作与操作日志展示快照。
 //!
 //! TSX 只接收可展示值和受限动作；Git、存储、目录选择与错误映射仍由现有用例处理。
 
 use crate::askpass::AskPassUi;
 use crate::features::SessionHandle;
+use crate::features::refs::commands::RefsCommands;
+use crate::features::search::commands::SearchCommands;
 use crate::features::welcome::commands::WelcomeCommands;
 use crate::features::welcome::state::{CloneProtocol, RepoForm};
 use crate::i18n;
@@ -16,6 +18,8 @@ pub(crate) struct AppApi {
     pub(crate) session: SessionHandle,
     pub(crate) mode: Signal<crate::Mode>,
     pub(crate) askpass: AskPassUi,
+    pub(crate) search: SearchCommands,
+    pub(crate) refs: RefsCommands,
 }
 
 #[methods]
@@ -44,6 +48,64 @@ impl AppApi {
     /// Close the active prompt when the user closes its window.
     pub fn askpass_window_closed(&self, id: f64) {
         self.askpass.tsx_window_closed(id.max(0.0) as u64);
+    }
+
+    /// Return toolbar labels and the active workspace mode for the TSX shell.
+    pub fn toolbar_snapshot(&self) -> String {
+        let mode = match self.mode.get_untracked() {
+            crate::Mode::History | crate::Mode::Blame => "history",
+            crate::Mode::Changes => "changes",
+            crate::Mode::Refs => "refs",
+            crate::Mode::GitLog => "git-log",
+            crate::Mode::Agent => "agent",
+        };
+        let change_count = self.session.tabs.with_untracked(|tabs| {
+            tabs.get(self.session.active.get_untracked())
+                .map(|tab| tab.status.len())
+                .unwrap_or(0)
+        });
+        let language = self.commands.language.get_untracked().to_string();
+        let labels = json!({
+            "fetch": i18n::t(&language, "shell.fetch"),
+            "pull": i18n::t(&language, "shell.pull"),
+            "push": i18n::t(&language, "shell.push"),
+            "stash": i18n::t(&language, "shell.stash"),
+            "reflog": i18n::t(&language, "shell.reflog"),
+            "gitLog": i18n::t(&language, "gitLog.title"),
+            "history": i18n::t(&language, "shell.history"),
+            "changes": i18n::t(&language, "shell.changes"),
+            "showSidebar": i18n::t(&language, "shell.showSidebar"),
+            "hideSidebar": i18n::t(&language, "shell.hideSidebar"),
+            "showRightPanel": i18n::t(&language, "shell.showRightPanel"),
+            "hideRightPanel": i18n::t(&language, "shell.hideRightPanel"),
+        });
+        return json!({
+            "mode": mode,
+            "changeCount": change_count,
+            "sidebarOpen": self.search.sidebar_open.get_untracked(),
+            "rightPanelOpen": self.search.right_panel_open.get_untracked(),
+            "labels": labels,
+        })
+        .to_string();
+    }
+
+    /// Run one of the existing workspace toolbar actions.
+    pub fn toolbar_action(&self, action: String) {
+        match action.as_str() {
+            "toggle-sidebar" => self.search.sidebar_open.update(|open| *open = !*open),
+            "toggle-right-panel" => self.search.right_panel_open.update(|open| *open = !*open),
+            "fetch" => self.search.sync.open_sync(crate::app::session::Sync::Fetch),
+            "pull" => self.search.sync.open_sync(crate::app::session::Sync::Pull),
+            "push" => self.search.sync.open_sync(crate::app::session::Sync::Push),
+            "stash" => self
+                .search
+                .open_form(crate::features::search::form_dialog::FormKind::NewStash),
+            "reflog" => self.refs.open_reflog(),
+            "git-log" => self.search.set_mode(crate::Mode::GitLog),
+            "history" => self.search.set_mode(crate::Mode::History),
+            "changes" => self.search.set_mode(crate::Mode::Changes),
+            _ => {}
+        }
     }
 
     /// Return the current operation log page state for its TSX presentation.

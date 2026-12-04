@@ -23,20 +23,22 @@ use nsh_core::prelude::*;
 
 /// 主窗口版式：工具条 + 侧栏 + 主体 + 状态栏。
 pub(crate) fn workspace(handles: &AppHandles) -> impl IntoElement + use<> {
-    return workspace_inner(handles, false, Children::default());
+    return workspace_inner(handles, false, None, Children::default());
 }
 
 /// TSX 宿主版式：保留原生工具条与栏位，逐个由 TSX 覆盖中栏页面。
 pub(crate) fn workspace_for_tsx(
     handles: &AppHandles,
+    tsx_toolbar: Option<Slot>,
     tsx_children: Children,
 ) -> impl IntoElement + use<> {
-    return workspace_inner(handles, true, tsx_children);
+    return workspace_inner(handles, true, tsx_toolbar, tsx_children);
 }
 
 fn workspace_inner(
     handles: &AppHandles,
     tsx_host: bool,
+    tsx_toolbar: Option<Slot>,
     tsx_children: Children,
 ) -> impl IntoElement + use<> {
     let language = handles.language;
@@ -136,6 +138,24 @@ fn workspace_inner(
             .unwrap_or(0);
     };
     let search_for_body = search.clone();
+    let toolbar = if tsx_host {
+        view().slot(tsx_toolbar, |slot| slot).into_element()
+    } else {
+        shell::toolbar(
+            language,
+            change_count,
+            mode,
+            &search,
+            &refs,
+            {
+                let sync = sync.clone();
+                std::sync::Arc::new(move |kind: Sync| sync.open_sync(kind))
+            },
+            sidebar_open,
+            right_panel_open,
+        )
+        .into_element()
+    };
     return view()
         .w_full()
         .h_full()
@@ -149,19 +169,7 @@ fn workspace_inner(
             settings.clone(),
             refs.clone(),
         ))
-        .child(shell::toolbar(
-            language,
-            change_count,
-            mode,
-            &search,
-            &refs,
-            {
-                let sync = sync.clone();
-                std::sync::Arc::new(move |kind: Sync| sync.open_sync(kind))
-            },
-            sidebar_open,
-            right_panel_open,
-        ))
+        .child(toolbar)
         .child(shell::state_banner(
             language,
             current,
