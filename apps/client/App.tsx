@@ -11,6 +11,7 @@ import { WorkspaceBanners } from "./tsx/workspace/WorkspaceBanners";
 import { StatusBar } from "./tsx/workspace/StatusBar";
 import { AgentPanel } from "./tsx/pages/agent/AgentPanel";
 import { GalleryWindow } from "./tsx/pages/dev/GalleryWindow";
+import { SettingsGeneral } from "./tsx/pages/settings/General";
 
 mount(() => {
   const appContent = signal<AppContentRef | undefined>(undefined);
@@ -31,6 +32,7 @@ mount(() => {
           banners={<WorkspaceBanners api={appContent} />}
           statusbar={<StatusBar api={appContent} />}
           rightPanel={<AgentPanel api={appContent} />}
+          settingsGeneral={<SettingsGeneral api={appContent} />}
         >
           <>
             <Welcome api={appContent} />

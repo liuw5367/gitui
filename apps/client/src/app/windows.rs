@@ -41,7 +41,11 @@ pub(crate) type MenuWindowEntry = (
 );
 
 /// App 自有的 Settings 与 AskPass 窗口。挂在根视图里，`is_open` 由信号驱动。
-pub(crate) fn windows(handles: &AppHandles, tsx_host: bool) -> impl IntoElement + use<> {
+pub(crate) fn windows(
+    handles: &AppHandles,
+    tsx_host: bool,
+    tsx_settings_general: Option<nsh_core::element::Slot>,
+) -> impl IntoElement + use<> {
     let settings = handles.settings.clone();
     let settings_open = settings.session.settings_open;
     let settings_window_ref = settings.session.settings_window;
@@ -89,6 +93,7 @@ pub(crate) fn windows(handles: &AppHandles, tsx_host: bool) -> impl IntoElement 
                     &settings.state,
                     &settings,
                     tab,
+                    tsx_settings_general,
                 ));
         });
 

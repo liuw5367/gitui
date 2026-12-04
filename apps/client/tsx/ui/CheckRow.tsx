@@ -8,6 +8,8 @@ export interface CheckRowProps {
   label: string;
   /** TSX 页面持有并回写的选中状态。 */
   checked: boolean;
+  /** 保留原生禁用状态和键盘行为。 */
+  disabled?: boolean;
   /** 触发原生复选控件时回传新状态。 */
   onChange: (checked: boolean) => void;
 }
@@ -17,6 +19,7 @@ export function CheckRow(props: CheckRowProps) {
   return (
     <Checkbox
       checked={props.checked}
+      disabled={props.disabled}
       onChange={(event) => props.onChange(event.checked)}
       class="flex-row items-center gap-2 py-1"
       style={{ color: color("text") }}

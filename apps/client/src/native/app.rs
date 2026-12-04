@@ -134,6 +134,139 @@ impl AppApi {
         self.gallery_window.set(None);
     }
 
+    /// Return the General settings values and translated labels for its TSX form.
+    pub fn settings_general_snapshot(&self) -> String {
+        let language = self.settings.language.get_untracked().to_string();
+        let settings = self.settings.state.settings_state.get_untracked();
+        let labels = [
+            "updates",
+            "updatesHint",
+            "checkForUpdates",
+            "updatesAuto",
+            "updatesManual",
+            "updatesNever",
+            "status",
+            "notChecked",
+            "checkNow",
+            "appearance",
+            "appearanceHint",
+            "theme",
+            "themeHint",
+            "themeAuto",
+            "themeLight",
+            "themeDark",
+            "language",
+            "languageHint",
+            "languageEnglish",
+            "languageChinese",
+            "onLaunch",
+            "onLaunchHint",
+            "launchBehavior",
+            "restoreSession",
+            "showWelcome",
+            "dates",
+            "datesHint",
+            "dateFormat",
+            "dateFormatHint",
+            "dateRelative",
+            "dateAbsolute",
+            "dateSystem",
+            "dateCustom",
+            "datePattern",
+            "datePatternHint",
+            "datePreview",
+            "identity",
+            "identityHint",
+            "name",
+            "namePlaceholder",
+            "email",
+            "emailPlaceholder",
+            "useGlobalConfig",
+            "useGlobalConfigHint",
+            "fileTree",
+            "fileTreeHint",
+            "groupByFolder",
+            "groupByFolderHint",
+            "mergeEmptyDirs",
+            "mergeEmptyDirsHint",
+            "compactSingleChild",
+            "compactSingleChildHint",
+        ]
+        .into_iter()
+        .map(|suffix| {
+            let key = format!("settings.{suffix}");
+            let value = i18n::t(&language, key.as_str());
+            (suffix.to_string(), json!(value))
+        })
+        .collect::<Map<String, Value>>();
+        let now = store::now_unix();
+        let has_repository = self
+            .session
+            .tabs
+            .with_untracked(|tabs| tabs.get(self.session.active.get_untracked()).is_some());
+        let date_preview = i18n::with_arguments(
+            &language,
+            "settings.datePreview",
+            &[("value", crate::dates::format(&language, now, now))],
+        );
+        return json!({
+            "labels": labels,
+            "language": language,
+            "theme": self.settings.theme_mode.get_untracked().id(),
+            "updateMode": settings.update_mode,
+            "restoreSession": settings.restore_session,
+            "dateFormat": settings.date_format,
+            "datePattern": self.settings.state.date_pattern.get_untracked(),
+            "datePreview": date_preview,
+            "identityName": self.settings.state.identity_name.get_untracked(),
+            "identityEmail": self.settings.state.identity_email.get_untracked(),
+            "identityUseGlobal": self.settings.state.identity_use_global.get_untracked(),
+            "hasRepository": has_repository,
+            "fileTree": settings.file_tree,
+            "mergeEmptyDirs": settings.merge_empty_dirs,
+            "compactSingleChild": settings.compact_single_child,
+            "versionStatus": format!("{} · {}", crate::brand::version_line(), i18n::t(&language, "settings.notChecked")),
+        }).to_string();
+    }
+
+    /// Dispatch one allowlisted General settings change to the existing Rust command surface.
+    pub fn settings_general_action(&self, action: String, value: String, second: String) {
+        match action.as_str() {
+            "theme" => self
+                .settings
+                .set_theme(crate::brand::ThemeMode::from_id(&value)),
+            "language" => match value.as_str() {
+                "en" | "zh-Hans" => {
+                    self.settings
+                        .set_language(if value == "en" { "en" } else { "zh-Hans" })
+                }
+                _ => {}
+            },
+            "update-mode" => match value.as_str() {
+                "auto" | "manual" | "never" => self.settings.set_update_mode(value),
+                _ => {}
+            },
+            "launch" => self.settings.set_launch_restore(value == "restore"),
+            "date-style" => self
+                .settings
+                .set_date_style(crate::i18n::DateStyle::from_id(&value)),
+            "date-pattern" => self.settings.set_date_pattern(value),
+            "identity" => self.settings.save_identity(value, second),
+            "identity-global" => self.settings.set_use_global_identity(value == "true"),
+            "check-updates" => self.settings.check_updates(),
+            "file-tree" => self.settings.diff.set_file_tree(value == "true"),
+            "merge-empty-dirs" => self
+                .settings
+                .diff
+                .set_tree_flag("merge_empty_dirs", value == "true"),
+            "compact-single-child" => self
+                .settings
+                .diff
+                .set_tree_flag("compact_single_child", value == "true"),
+            _ => {}
+        }
+    }
+
     /// Return the active Agent panel's plan, permissions and recent audit entries.
     pub fn agent_snapshot(&self) -> String {
         let language = self.commands.language.get_untracked().to_string();

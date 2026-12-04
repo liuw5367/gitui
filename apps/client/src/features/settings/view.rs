@@ -20,6 +20,7 @@ pub(crate) fn settings(
     state: &SettingsState,
     cmd: &SettingsCommands,
     tab: Option<Tab>,
+    tsx_general: Option<Slot>,
 ) -> impl IntoElement + use<> {
     let language = cmd.language;
     let section = state.settings_section;
@@ -38,7 +39,7 @@ pub(crate) fn settings(
                     let _ = section.get();
                     side(language, section).into_element()
                 }))
-                .child(main(state, cmd, tab)),
+                .child(main(state, cmd, tab, tsx_general)),
         )
         .child(restore_confirm(state, cmd));
 }
@@ -241,6 +242,7 @@ fn main(
     state: &SettingsState,
     cmd: &SettingsCommands,
     tab: Option<Tab>,
+    tsx_general: Option<Slot>,
 ) -> impl IntoElement + use<> {
     let language = cmd.language;
     let theme_mode = cmd.theme_mode;
@@ -298,29 +300,35 @@ fn main(
                     let _ = git_cmd.state.scan_selected.get();
                     let _ = git_cmd.state.scan_last_at.get();
                     match section.get() {
-                        Section::General => super::general::general(
-                            language,
-                            theme_mode,
-                            settings_state,
-                            identity_name,
-                            identity_email,
-                            identity_use_global,
-                            date_pattern,
-                            has_repo,
-                            api.set_theme.clone(),
-                            api.set_language.clone(),
-                            api.set_update_mode.clone(),
-                            api.set_launch_restore.clone(),
-                            set_file_tree.clone(),
-                            set_tree_flag.clone(),
-                            api.set_date_style.clone(),
-                            api.set_date_pattern.clone(),
-                            api.save_identity.clone(),
-                            api.clear_identity.clone(),
-                            api.set_use_global.clone(),
-                            api.check_updates.clone(),
-                        )
-                        .into_element(),
+                        Section::General => {
+                            if let Some(slot) = tsx_general {
+                                view().slot(Some(slot), |slot| slot).into_element()
+                            } else {
+                                super::general::general(
+                                    language,
+                                    theme_mode,
+                                    settings_state,
+                                    identity_name,
+                                    identity_email,
+                                    identity_use_global,
+                                    date_pattern,
+                                    has_repo,
+                                    api.set_theme.clone(),
+                                    api.set_language.clone(),
+                                    api.set_update_mode.clone(),
+                                    api.set_launch_restore.clone(),
+                                    set_file_tree.clone(),
+                                    set_tree_flag.clone(),
+                                    api.set_date_style.clone(),
+                                    api.set_date_pattern.clone(),
+                                    api.save_identity.clone(),
+                                    api.clear_identity.clone(),
+                                    api.set_use_global.clone(),
+                                    api.check_updates.clone(),
+                                )
+                                .into_element()
+                            }
+                        }
                         Section::About => {
                             super::about::about(language, api.open_browser.clone()).into_element()
                         }
