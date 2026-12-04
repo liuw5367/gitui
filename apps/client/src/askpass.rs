@@ -133,6 +133,66 @@ impl AskPassUi {
         }
     }
 
+    /// Snapshot the active blocking prompt for its TSX window.
+    pub(crate) fn tsx_snapshot(&self, language: &str) -> String {
+        let active = self.active.get_untracked();
+        let snapshot = match active {
+            Some(prompt) => serde_json::json!({
+                "open": self.open.get_untracked(),
+                "id": prompt.id,
+                "prompt": prompt.prompt,
+                "secret": prompt.secret,
+                "labels": {
+                    "title": crate::i18n::t(language, "askpass.title"),
+                    "hint": crate::i18n::t(language, "askpass.hint"),
+                    "usernamePlaceholder": crate::i18n::t(language, "askpass.usernamePlaceholder"),
+                    "secretPlaceholder": crate::i18n::t(language, "askpass.secretPlaceholder"),
+                    "submit": crate::i18n::t(language, "askpass.submit"),
+                    "cancel": crate::i18n::t(language, "common.cancel"),
+                    "close": crate::i18n::t(language, "common.close"),
+                },
+            }),
+            None => serde_json::json!({
+                "open": false,
+                "id": null,
+                "prompt": "",
+                "secret": false,
+                "labels": {
+                    "title": crate::i18n::t(language, "askpass.title"),
+                    "hint": crate::i18n::t(language, "askpass.hint"),
+                    "usernamePlaceholder": crate::i18n::t(language, "askpass.usernamePlaceholder"),
+                    "secretPlaceholder": crate::i18n::t(language, "askpass.secretPlaceholder"),
+                    "submit": crate::i18n::t(language, "askpass.submit"),
+                    "cancel": crate::i18n::t(language, "common.cancel"),
+                    "close": crate::i18n::t(language, "common.close"),
+                },
+            }),
+        };
+        return snapshot.to_string();
+    }
+
+    /// Return a TSX user's answer to the matching active Git/OpenSSH prompt.
+    pub(crate) fn tsx_answer(&self, id: u64, answer: Option<String>) {
+        self.answer(id, answer);
+    }
+
+    /// Register the TSX-owned window in Rust's window registry for menu and close actions.
+    pub(crate) fn tsx_window_opened(&self, title: String) {
+        if let Some(window) = nsh_core::element::desktop::open_window(
+            nsh_core::element::desktop::window()
+                .id("askpass")
+                .title(title),
+        ) {
+            self.window_ref.set(Some(window));
+        }
+    }
+
+    /// Follow a close request from the TSX window as a cancelled prompt.
+    pub(crate) fn tsx_window_closed(&self, id: u64) {
+        self.window_ref.set(None);
+        self.tsx_answer(id, None);
+    }
+
     fn prompt_panel(&self, prompt: PromptState, language: Signal<SharedString>) -> AnyElement {
         let input = prompt.input;
         let submit_ui = self.clone();
@@ -242,6 +302,9 @@ impl AskPassUi {
         self.queued.set(queued);
         self.active.set(next);
         self.open.set(self.active.get_untracked().is_some());
+        if self.active.get_untracked().is_none() {
+            self.window_ref.set(None);
+        }
     }
 }
 

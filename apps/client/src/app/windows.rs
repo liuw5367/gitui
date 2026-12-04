@@ -41,7 +41,7 @@ pub(crate) type MenuWindowEntry = (
 );
 
 /// App 自有的 Settings 与 AskPass 窗口。挂在根视图里，`is_open` 由信号驱动。
-pub(crate) fn windows(handles: &AppHandles) -> impl IntoElement + use<> {
+pub(crate) fn windows(handles: &AppHandles, tsx_host: bool) -> impl IntoElement + use<> {
     let settings = handles.settings.clone();
     let settings_open = settings.session.settings_open;
     let settings_window_ref = settings.session.settings_window;
@@ -92,30 +92,35 @@ pub(crate) fn windows(handles: &AppHandles) -> impl IntoElement + use<> {
                 ));
         });
 
-    let askpass_window = nsh_core::element::desktop::window()
-        .id("askpass")
-        .kind(WindowKind::Normal)
-        .default_position(WindowPosition::Center)
-        .title(askpass_title)
-        .default_size(size(Points(480.0), Points(280.0)))
-        .open(askpass_open)
-        .on_open_change({
-            let askpass = askpass.clone();
-            move |event| {
-                if !event.open {
-                    askpass_open.set(false);
-                    askpass_window_ref.set(None);
-                    askpass.dismiss_active();
+    let askpass_window = if tsx_host {
+        view().into_element()
+    } else {
+        nsh_core::element::desktop::window()
+            .id("askpass")
+            .kind(WindowKind::Normal)
+            .default_position(WindowPosition::Center)
+            .title(askpass_title)
+            .default_size(size(Points(480.0), Points(280.0)))
+            .open(askpass_open)
+            .on_open_change({
+                let askpass = askpass.clone();
+                move |event| {
+                    if !event.open {
+                        askpass_open.set(false);
+                        askpass_window_ref.set(None);
+                        askpass.dismiss_active();
+                    }
                 }
-            }
-        })
-        .content(move || {
-            center_this_window();
-            let window = nsh_core::element::desktop::current_window();
-            askpass_window_ref.set(Some(window.clone()));
-            on_key("mod+w", move |_| window.close());
-            return askpass.view(language);
-        });
+            })
+            .content(move || {
+                center_this_window();
+                let window = nsh_core::element::desktop::current_window();
+                askpass_window_ref.set(Some(window.clone()));
+                on_key("mod+w", move |_| window.close());
+                return askpass.view(language);
+            })
+            .into_element()
+    };
 
     return view().child(settings_window).child(askpass_window);
 }

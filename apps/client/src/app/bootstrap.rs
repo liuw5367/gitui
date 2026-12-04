@@ -747,6 +747,7 @@ fn app_content_inner(cx: Option<Scope<NoEvent>>, tsx_children: Children) -> impl
             commands: welcome_commands.clone(),
             session: session.clone(),
             mode,
+            askpass: askpass_ui.clone(),
         });
     }
 
@@ -1052,7 +1053,7 @@ fn app_content_inner(cx: Option<Scope<NoEvent>>, tsx_children: Children) -> impl
         .child(features::refs::view::delete_branch_dialog(&handles.refs))
         .child(features::refs::view::delete_tag_dialog(&handles.refs))
         .child(features::refs::view::push_tag_dialog(&handles.refs))
-        .child(crate::app::windows::windows(&handles))
+        .child(crate::app::windows::windows(&handles, tsx_host))
         .child(features::commit::rewrite_dialog::rewrite_dialog(
             &handles.commit.state,
             &handles.commit,

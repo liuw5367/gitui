@@ -37,7 +37,7 @@ RUST_LOG=gitui::history=debug,gitui::diff=debug,nsh_base=debug scripts/run-macos
 | 路径 | 内容 |
 |---|---|
 | `src/lib.rs` | 根组件：模块声明、`App` 转发与根导出（引导见 `src/app/bootstrap.rs`） |
-| `src/askpass.rs` | 每操作的 AskPass socket、helper 路径解析与原生凭据输入窗口 |
+| `src/askpass.rs` | 每操作的 AskPass socket、helper 路径解析、提示队列和 TSX 窗口动作桥接 |
 | `src/bin/gitui-askpass.rs` | 独立 Git/OpenSSH AskPass helper 入口 |
 | `src/main.rs` | 原生后端入口；指定窗口标题、初始尺寸与平台分支 |
 | `src/brand.rs` | 产品名、版本、构建号与存储目录名 |
@@ -121,7 +121,7 @@ Merge 冲突页从 Git index 读取三方版本。macOS 文本冲突使用与 Ch
 
 ## Git 凭据提示
 
-HTTP(S) 克隆、同步、远端推送/分支操作、子模块更新与 Agent 发起的同步动作，为当前操作创建单独的短路径 Unix socket。Git 仍先调用本机 credential helper；只有 helper 未提供可用凭据且 Git 实际启动 AskPass 时，App 才打开原生输入窗口。用户名明文显示，密码、令牌与 SSH passphrase 使用遮罩输入。取消会中止当前 Git 操作；回答只通过 AskPass helper 的 stdout 返回给 Git，不写入设置、日志、URL 或命令参数。凭据是否保存、缓存与再次使用由 Git credential helper 决定。并发操作的请求与回答按 socket 隔离。
+HTTP(S) 克隆、同步、远端推送/分支操作、子模块更新与 Agent 发起的同步动作，为当前操作创建单独的短路径 Unix socket。Git 仍先调用本机 credential helper；只有 helper 未提供可用凭据且 Git 实际启动 AskPass 时，App 才打开 NSH 原生窗口中的 TSX 输入页（`tsx/pages/auth/AskPass.tsx`）。提示排队、活动请求和取消仍由 Rust 管理；用户名明文显示，密码、令牌与 SSH passphrase 使用遮罩输入。输入只在 TSX 窗口的本地信号中暂存，回答只通过 AskPass helper 的 stdout 返回给 Git，不写入 Rust 快照、设置、日志、URL 或命令参数。凭据是否保存、缓存与再次使用由 Git credential helper 决定。并发操作的请求与回答按 socket 隔离。
 
 ## 本地 SSH 密钥
 

@@ -2,6 +2,7 @@
 //!
 //! TSX 只接收可展示值和受限动作；Git、存储、目录选择与错误映射仍由现有用例处理。
 
+use crate::askpass::AskPassUi;
 use crate::features::SessionHandle;
 use crate::features::welcome::commands::WelcomeCommands;
 use crate::features::welcome::state::{CloneProtocol, RepoForm};
@@ -14,10 +15,37 @@ pub(crate) struct AppApi {
     pub(crate) commands: WelcomeCommands,
     pub(crate) session: SessionHandle,
     pub(crate) mode: Signal<crate::Mode>,
+    pub(crate) askpass: AskPassUi,
 }
 
 #[methods]
 impl AppApi {
+    /// Return the active Git/OpenSSH credential prompt for its TSX window.
+    pub fn askpass_snapshot(&self) -> String {
+        self.askpass
+            .tsx_snapshot(self.commands.language.get_untracked().as_str())
+    }
+
+    /// Submit an answer to the matching active prompt.
+    pub fn askpass_answer(&self, id: f64, answer: String) {
+        self.askpass.tsx_answer(id.max(0.0) as u64, Some(answer));
+    }
+
+    /// Cancel the matching active prompt.
+    pub fn askpass_cancel(&self, id: f64) {
+        self.askpass.tsx_answer(id.max(0.0) as u64, None);
+    }
+
+    /// Register the TSX-owned AskPass window with native window actions.
+    pub fn askpass_window_opened(&self, title: String) {
+        self.askpass.tsx_window_opened(title);
+    }
+
+    /// Close the active prompt when the user closes its window.
+    pub fn askpass_window_closed(&self, id: f64) {
+        self.askpass.tsx_window_closed(id.max(0.0) as u64);
+    }
+
     /// Return the current operation log page state for its TSX presentation.
     pub fn git_log_snapshot(&self, day: String, limit: f64, query: String) -> String {
         let repository = self.session.tabs.with_untracked(|tabs| {
