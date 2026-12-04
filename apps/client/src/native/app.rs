@@ -1,4 +1,4 @@
-//! Welcome 页面快照与操作入口。
+//! TSX 页面 API：Welcome 动作与操作日志展示快照。
 //!
 //! TSX 只接收可展示值和受限动作；Git、存储、目录选择与错误映射仍由现有用例处理。
 
@@ -10,13 +10,32 @@ use nsh_core::prelude::*;
 use serde_json::{Map, Value, json};
 
 #[derive(Clone)]
-pub(crate) struct WelcomeApi {
+pub(crate) struct AppApi {
     pub(crate) commands: WelcomeCommands,
     pub(crate) session: SessionHandle,
+    pub(crate) mode: Signal<crate::Mode>,
 }
 
 #[methods]
-impl WelcomeApi {
+impl AppApi {
+    /// Return the current operation log page state for its TSX presentation.
+    pub fn git_log_snapshot(&self, day: String, limit: f64, query: String) -> String {
+        let repository = self.session.tabs.with_untracked(|tabs| {
+            tabs.get(self.session.active.get_untracked())
+                .map(|tab| tab.path.clone())
+        });
+        let language = self.commands.language.get_untracked().to_string();
+        let visible = self.mode.get_untracked() == crate::Mode::GitLog;
+        crate::app::git_log::tsx_snapshot(
+            language.as_str(),
+            visible,
+            repository.as_deref(),
+            day.as_str(),
+            limit.max(1.0) as usize,
+            query.as_str(),
+        )
+    }
+
     /// Return the current Welcome presentation state as JSON.
     pub fn snapshot(&self) -> String {
         let commands = &self.commands;

@@ -3,6 +3,8 @@ export const metrics = {
   bodyFont: 13,
   secondaryFont: 11.5,
   metaFont: 9.5,
+  codeFont: 12,
+  codeLine: 18,
   welcomeTitleFont: 31,
   welcomeSidebarWidth: 312,
   welcomeSidebarHeaderHeight: 68,

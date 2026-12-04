@@ -20,10 +20,12 @@ declare module "nsh" {
     btn: string;
     "btn-border": string;
     blue: string;
+    "accent-2": string;
     "accent-soft": string;
     danger: string;
     warn: string;
     ok: string;
+    purple: string;
     "branch-bg": string;
     "branch-fg": string;
     hover: string;

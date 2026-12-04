@@ -23,6 +23,15 @@ use nsh_core::prelude::*;
 
 /// 主窗口版式：工具条 + 侧栏 + 主体 + 状态栏。
 pub(crate) fn workspace(handles: &AppHandles) -> impl IntoElement + use<> {
+    return workspace_inner(handles, false);
+}
+
+/// TSX 宿主版式：保留原生工具条与栏位，逐个由 TSX 覆盖中栏页面。
+pub(crate) fn workspace_for_tsx(handles: &AppHandles) -> impl IntoElement + use<> {
+    return workspace_inner(handles, true);
+}
+
+fn workspace_inner(handles: &AppHandles, tsx_host: bool) -> impl IntoElement + use<> {
     let language = handles.language;
     let tabs = handles.session.tabs;
     let active = handles.session.active;
@@ -177,6 +186,7 @@ pub(crate) fn workspace(handles: &AppHandles) -> impl IntoElement + use<> {
                     commit,
                     session,
                     search_for_body,
+                    tsx_host,
                 )),
         )
         .child(shell::statusbar(language, current, notice));
@@ -196,6 +206,7 @@ fn match_body(
     commit: CommitCommands,
     session: crate::features::SessionHandle,
     search: SearchCommands,
+    tsx_host: bool,
 ) -> impl IntoElement {
     let left_current = current;
     let right_current = current;
@@ -297,6 +308,7 @@ fn match_body(
             session.clone(),
             search.clone(),
             settings_state,
+            tsx_host,
         ))
         .min(320.0),
         crate::ui::split::Pane::fixed(
@@ -381,6 +393,7 @@ fn center_content(
     session: crate::features::SessionHandle,
     search: SearchCommands,
     settings_state: Signal<store::Settings>,
+    tsx_host: bool,
 ) -> impl IntoElement {
     let mode = search.state.mode;
     let refresh = history.clone();
@@ -514,6 +527,9 @@ fn center_content(
                 refs.clear_reflog_cache();
             }
             if current_mode == crate::Mode::GitLog {
+                if tsx_host {
+                    return view().into_element();
+                }
                 return super::git_log::panel(language, log_repository.get()).into_element();
             }
             if let Some(detail) = current_error.get() {

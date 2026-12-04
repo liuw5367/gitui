@@ -47,6 +47,7 @@ pub(crate) fn app_content_for_tsx(cx: Scope<NoEvent>, children: Children) -> imp
 }
 
 fn app_content_inner(cx: Option<Scope<NoEvent>>, tsx_children: Children) -> impl IntoElement {
+    let tsx_host = cx.is_some();
     super::git_log::install();
     let tokens = theme_overrides(THEME_JSON).expect("theme.json 可以解析");
     set_tokens(tokens);
@@ -742,9 +743,10 @@ fn app_content_inner(cx: Option<Scope<NoEvent>>, tsx_children: Children) -> impl
         askpass: askpass_client.clone(),
     };
     if let Some(cx) = cx {
-        cx.methods(crate::native::welcome::WelcomeApi {
+        cx.methods(crate::native::app::AppApi {
             commands: welcome_commands.clone(),
             session: session.clone(),
+            mode,
         });
     }
 
@@ -1020,8 +1022,22 @@ fn app_content_inner(cx: Option<Scope<NoEvent>>, tsx_children: Children) -> impl
         .overflow_hidden()
         .bg(move || design::content())
         .text_color(move || design::text())
-        .child(workspace_host(tabs, move || {
-            crate::app::workspace::workspace(&handles_for_screen).into_element()
+        .child(workspace_host(tabs, tsx_host, move || {
+            let content = if tsx_host {
+                crate::app::workspace::workspace_for_tsx(&handles_for_screen).into_element()
+            } else {
+                crate::app::workspace::workspace(&handles_for_screen).into_element()
+            };
+            if tsx_host {
+                return view()
+                    .w_full()
+                    .h_full()
+                    .relative()
+                    .child(content)
+                    .child(tsx_children)
+                    .into_element();
+            }
+            return content;
         }))
         .child(dynamic({
             let welcome = welcome_commands.clone();
@@ -1104,16 +1120,19 @@ fn app_content_inner(cx: Option<Scope<NoEvent>>, tsx_children: Children) -> impl
                 .into_element();
             }
         }))
-        .child(ui::gallery::gallery(gallery_open, gallery_window_ref))
-        .child(tsx_children);
+        .child(ui::gallery::gallery(gallery_open, gallery_window_ref));
 }
 
 fn workspace_host(
     tabs: Signal<Vec<crate::app::session::Tab>>,
+    force_open: bool,
     content: impl Fn() -> AnyElement + 'static,
 ) -> impl IntoElement {
     // 只有首个仓库打开或最后一个仓库关闭才替换主区，Tab 内部更新保留组件身份。
-    when(move || tabs.with(|tabs| !tabs.is_empty()), content)
+    when(
+        move || force_open || tabs.with(|tabs| !tabs.is_empty()),
+        content,
+    )
 }
 
 #[cfg(test)]
@@ -1135,7 +1154,7 @@ mod tests {
                 false,
                 move || tabs.update(|tabs| tabs[0].selected = Some(1)),
             ))
-            .child(workspace_host(tabs, move || {
+            .child(workspace_host(tabs, false, move || {
                 builds.set(builds.get() + 1);
                 let mounted = builds.get();
                 dynamic(move || {

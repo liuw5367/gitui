@@ -3,6 +3,7 @@ import { Window } from "nsh/desktop";
 import { AppContent, Brand } from "app/native";
 import type { AppContentRef } from "app/native";
 import { Welcome } from "./tsx/pages/welcome/Welcome";
+import { GitLog } from "./tsx/pages/git-log/GitLog";
 
 mount(() => {
   const appContent = signal<AppContentRef | undefined>(undefined);
@@ -16,7 +17,10 @@ mount(() => {
       defaultSize={{ width: 1392, height: 852 }}
     >
       <AppContent ref={(ref) => appContent.set(ref)}>
-        <Welcome api={appContent} />
+        <>
+          <Welcome api={appContent} />
+          <GitLog api={appContent} />
+        </>
       </AppContent>
     </Window>
   );

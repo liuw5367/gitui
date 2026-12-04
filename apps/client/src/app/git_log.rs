@@ -319,6 +319,127 @@ fn read_repository_day(
     Ok(entries)
 }
 
+/// Operation log presentation data for the NSH TSX page.
+pub(crate) fn tsx_snapshot(
+    language: &str,
+    visible: bool,
+    repository: Option<&str>,
+    selected_day: &str,
+    limit: usize,
+    query: &str,
+) -> String {
+    let labels = [
+        ("title", "gitLog.title"),
+        ("search", "gitLog.search"),
+        ("older", "gitLog.older"),
+        ("newer", "gitLog.newer"),
+        ("empty", "gitLog.empty"),
+        ("noMatches", "gitLog.noMatches"),
+        ("readFailed", "gitLog.readFailed"),
+        ("more", "gitLog.more"),
+        ("expand", "gitLog.expand"),
+        ("collapse", "gitLog.collapse"),
+        ("truncated", "gitLog.truncated"),
+        ("cancelled", "gitLog.cancelled"),
+        ("noExit", "gitLog.noExit"),
+    ]
+    .into_iter()
+    .map(|(name, key)| (name, crate::i18n::t(language, key)))
+    .collect::<std::collections::HashMap<_, _>>();
+
+    let repository = repository
+        .map(PathBuf::from)
+        .map(|path| path.canonicalize().unwrap_or(path));
+    let repository_path = repository
+        .as_ref()
+        .map(|path| path.to_string_lossy().into_owned());
+    if !visible {
+        return serde_json::json!({
+            "visible": false,
+            "repository": repository_path,
+            "days": [],
+            "day": "",
+            "rows": [],
+            "error": false,
+            "labels": labels,
+        })
+        .to_string();
+    }
+
+    let directory = directory();
+    let project_directory = repository_directory(&directory, repository.as_deref());
+    let days = log_days(&project_directory, &directory);
+    let day = if days.iter().any(|candidate| candidate == selected_day) {
+        selected_day.to_owned()
+    } else {
+        days.first().cloned().unwrap_or_default()
+    };
+    let (rows, error) = if day.is_empty() {
+        (Vec::new(), false)
+    } else {
+        let filename = format!("{day}.jsonl");
+        match read_repository_day(
+            &project_directory.join(&filename),
+            &directory.join(&filename),
+            repository.as_deref(),
+            limit.clamp(1, PAGE_SIZE * 100).saturating_add(1),
+            query.trim(),
+        ) {
+            Ok(entries) => {
+                let rows = entries
+                    .into_iter()
+                    .map(|entry| {
+                        let time = DateTime::from_timestamp(entry.started, 0)
+                            .map(|date| {
+                                date.with_timezone(&Local)
+                                    .format("%Y-%m-%d %H:%M:%S")
+                                    .to_string()
+                            })
+                            .unwrap_or_default();
+                        let result = if entry.cancelled {
+                            labels["cancelled"].clone()
+                        } else if let Some(code) = entry.code {
+                            crate::i18n::with_arguments(
+                                language,
+                                "gitLog.exit",
+                                &[("code", code.to_string())],
+                            )
+                        } else {
+                            labels["noExit"].clone()
+                        };
+                        serde_json::json!({
+                            "id": format!("{}:{}", entry.id.0.display(), entry.id.1),
+                            "started": entry.started,
+                            "time": time,
+                            "metadata": format!("{time} · {result} · {} ms", entry.elapsed_ms),
+                            "elapsedMs": entry.elapsed_ms,
+                            "command": entry.command,
+                            "code": entry.code,
+                            "cancelled": entry.cancelled,
+                            "stdout": entry.stdout.replace('\0', "\\0"),
+                            "stderr": entry.stderr.replace('\0', "\\0"),
+                            "truncated": entry.truncated,
+                        })
+                    })
+                    .collect::<Vec<_>>();
+                (rows, false)
+            }
+            Err(_) => (Vec::new(), true),
+        }
+    };
+
+    return serde_json::json!({
+        "visible": true,
+        "repository": repository_path,
+        "days": days,
+        "day": day,
+        "rows": rows,
+        "error": error,
+        "labels": labels,
+    })
+    .to_string();
+}
+
 pub(super) fn panel(
     language: Signal<SharedString>,
     repository: Option<String>,

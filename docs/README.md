@@ -58,7 +58,7 @@ Rust 格式由根目录 `rustfmt.toml` 固定；Agent 修改 Rust 代码后运�
 | [pages/](pages/README.md) | 逐页说明：版式、状态与切换、按钮作用 | [pages/README.md](pages/README.md) |
 | [development/](development/README.md) | 开发规范：页面分层、响应式、交互与状态、数据生命周期、自动及人工验收 | [development/README.md](development/README.md) |
 
-NSH TSX 迁移目录与 Rust 绑定约定见[开发规范](development/tsx-migration.md)；全量逐文件计划保存在本地 `plans.local/`。
+NSH TSX 迁移目录、Rust 绑定边界与当前页面进度见[开发规范](development/tsx-migration.md)；全量逐文件计划保存在本地 `plans.local/`。
 
 新增一类文档时：在 `docs/` 下开一个同级目录（例如 `docs/architecture/`），把该主题的
 入口写成 `<目录>/README.md`，再在本表加一行。不同主题的文件不要平铺在 `docs/` 根下。

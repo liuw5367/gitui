@@ -50,14 +50,14 @@ pub fn App() -> impl IntoElement {
 }
 
 /// TSX 界面使用的应用内容；窗口由 `App.tsx` 声明。
-#[component(methods = native::welcome::WelcomeApi)]
+#[component(methods = native::app::AppApi)]
 pub fn AppContent(_props: AppContentProps, cx: Scope<NoEvent>) -> impl IntoElement {
     app::bootstrap::app_content_for_tsx(cx, _props.children)
 }
 
 #[derive(Clone, PartialEq, Props)]
 pub struct AppContentProps {
-    /// TSX page overlays mounted inside the native application surface.
+    /// TSX pages mounted over the native workspace and shell.
     pub children: Children,
 }
 

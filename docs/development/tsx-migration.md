@@ -21,6 +21,10 @@ NSH TSX 使用 `signal`、`effect`、`Each`、`If` 等 NSH 接口，不引入 Re
 
 迁移按本地总计划的四阶段执行：混合入口与窗口契约、AskPass／打包、Welcome 与共享组件、其余可达页面与最终回归。最后阶段按工作区及跨页面组件、Settings、Refs、Search、History、Changes、Commit、Merge、Sync、Agent、Git Log 和认证提示分批接入。原生窗口、系统菜单、文件面板、DiffView、文件预览及编辑表面按页面文档保留为平台组件。
 
+当前进度：Welcome 由 `tsx/pages/welcome/Welcome.tsx` 持有页面呈现，窄绑定位于 `src/native/app.rs`；操作日志由 `tsx/pages/git-log/GitLog.tsx` 呈现，`src/app/git_log.rs` 继续负责脱敏、日期文件与搜索结果。`AppContent` 的 TSX 子树叠加在原生主窗口工作区上，工作区其余模式目前仍由 Rust 渲染；Settings、Refs、History、Changes、Commit、Merge、Sync、Agent、Command Palette 与组件画廊的独立入口仍待迁移。
+
+操作日志以 `GITUI_MODE=git-log` 在 headless host 中核对 TSX 路由；默认启动测试核对 Welcome。操作日志的交互细节与数据目录仍以[客户端 README](../../apps/client/README.md)为准。
+
 每个阶段的逐文件去向与验收点记录在 `plans.local/2026-12-04-gitui-tsx-migration.md` 及相邻子计划中；这些本地计划用于实施账本，不进入发布包。
 
 ## 检查
