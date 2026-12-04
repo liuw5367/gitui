@@ -59,6 +59,7 @@ pub fn AppContent(_props: AppContentProps, cx: Scope<NoEvent>) -> impl IntoEleme
         _props.banners,
         _props.statusbar,
         _props.right_panel,
+        _props.blame_panel,
         _props.commit_panel,
         _props.commit_dialogs,
         _props.settings_general,
@@ -91,6 +92,8 @@ pub struct AppContentProps {
     pub statusbar: Option<Slot>,
     /// TSX page content mounted in the right workspace panel for migrated features.
     pub right_panel: Option<Slot>,
+    /// TSX file history mounted in the right panel while Blame is active.
+    pub blame_panel: Option<Slot>,
     /// TSX commit form mounted below the native Changes list.
     pub commit_panel: Option<Slot>,
     /// Commit confirmation and log dialogs mounted above the workspace.
@@ -162,6 +165,7 @@ fn native(registry: &mut Registry) {
         .register::<AppContent>()
         .module::<Brand>()
         .register::<native::icon::Icon>()
+        .register::<native::blame_text::BlameSource>()
         .register::<BrandMark>();
     app::hotkeys::register(registry);
 }

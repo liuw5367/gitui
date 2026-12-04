@@ -1,6 +1,8 @@
 //! TSX 与 Rust 应用用例之间的窄接口。
 
 pub(crate) mod app;
+pub(crate) mod blame;
+pub(crate) mod blame_text;
 pub(crate) mod changes;
 pub(crate) mod commit;
 pub(crate) mod icon;

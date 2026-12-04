@@ -98,4 +98,5 @@ export const metrics = {
   syncSheetHeight: 520,
   syncHeaderHeight: 44,
   syncFooterHeight: 48,
+  diffReturnHeight: 34,
 } as const;

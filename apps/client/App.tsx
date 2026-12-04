@@ -28,6 +28,8 @@ import { CommandForm } from "./tsx/pages/search/CommandForm";
 import { CommitPanel } from "./tsx/pages/commit/CommitPanel";
 import { CommitDialogs } from "./tsx/pages/commit/CommitDialogs";
 import { SyncDialog } from "./tsx/pages/sync/SyncDialog";
+import { BlamePage } from "./tsx/pages/history/Blame";
+import { BlameHistoryPanel } from "./tsx/pages/history/BlameHistoryPanel";
 
 mount(() => {
   const appContent = signal<AppContentRef | undefined>(undefined);
@@ -48,6 +50,7 @@ mount(() => {
           banners={<WorkspaceBanners api={appContent} />}
           statusbar={<StatusBar api={appContent} />}
           rightPanel={<AgentPanel api={appContent} />}
+          blamePanel={<BlameHistoryPanel api={appContent} />}
           commitPanel={<CommitPanel api={appContent} />}
           commitDialogs={<CommitDialogs api={appContent} />}
           settingsGeneral={<SettingsGeneral api={appContent} />}
@@ -69,6 +72,7 @@ mount(() => {
             <Welcome api={appContent} />
             <GitLog api={appContent} />
             <SyncDialog api={appContent} />
+            <BlamePage api={appContent} />
           </>
         </AppContent>
       </Window>

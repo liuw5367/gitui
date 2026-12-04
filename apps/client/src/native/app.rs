@@ -121,6 +121,21 @@ fn agent_action_from_id(id: &str) -> Option<agent::Action> {
 
 #[methods]
 impl AppApi {
+    /// Return the active file's blame source, history and diff display settings.
+    pub fn blame_snapshot(&self) -> String {
+        crate::native::blame::snapshot(self)
+    }
+
+    /// Return the active file's compact history panel snapshot while Blame is open.
+    pub fn blame_history_snapshot(&self) -> String {
+        crate::native::blame::history_snapshot(self)
+    }
+
+    /// Dispatch the limited navigation and display actions on the blame page.
+    pub fn blame_action(&self, action: String, value: String) {
+        crate::native::blame::action(self, &action, &value);
+    }
+
     /// Return the current synchronization dialog and its target repository data.
     pub fn sync_panel_snapshot(&self) -> String {
         crate::native::sync::snapshot(self)

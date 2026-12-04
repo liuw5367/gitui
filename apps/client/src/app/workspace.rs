@@ -37,6 +37,7 @@ pub(crate) fn workspace(handles: &AppHandles) -> impl IntoElement + use<> {
         None,
         None,
         None,
+        None,
         Children::default(),
     );
 }
@@ -49,6 +50,7 @@ pub(crate) fn workspace_for_tsx(
     tsx_banners: Option<Slot>,
     tsx_statusbar: Option<Slot>,
     tsx_right_panel: Option<Slot>,
+    tsx_blame_panel: Option<Slot>,
     tsx_commit_panel: Option<Slot>,
     tsx_workspace_status: Option<Slot>,
     tsx_refs_sidebar: Option<Slot>,
@@ -65,6 +67,7 @@ pub(crate) fn workspace_for_tsx(
         tsx_banners,
         tsx_statusbar,
         tsx_right_panel,
+        tsx_blame_panel,
         tsx_commit_panel,
         tsx_workspace_status,
         tsx_refs_sidebar,
@@ -83,6 +86,7 @@ fn workspace_inner(
     tsx_banners: Option<Slot>,
     tsx_statusbar: Option<Slot>,
     tsx_right_panel: Option<Slot>,
+    tsx_blame_panel: Option<Slot>,
     tsx_commit_panel: Option<Slot>,
     tsx_workspace_status: Option<Slot>,
     tsx_refs_sidebar: Option<Slot>,
@@ -277,6 +281,7 @@ fn workspace_inner(
                     tsx_refs_reflog,
                     tsx_reflog_inspector,
                     tsx_right_panel,
+                    tsx_blame_panel,
                     tsx_commit_panel,
                 )),
         )
@@ -305,6 +310,7 @@ fn match_body(
     tsx_refs_reflog: Option<Slot>,
     tsx_reflog_inspector: Option<Slot>,
     tsx_right_panel: Option<Slot>,
+    tsx_blame_panel: Option<Slot>,
     tsx_commit_panel: Option<Slot>,
 ) -> impl IntoElement {
     let left_current = current;
@@ -432,6 +438,7 @@ fn match_body(
                         settings_state,
                         tsx_host,
                         tsx_right_panel,
+                        tsx_blame_panel,
                         tsx_reflog_inspector,
                         tsx_commit_panel,
                     )
@@ -881,6 +888,9 @@ fn center_content(
                     view().w_full().flex_1().min_h_0().into_element()
                 }
                 crate::Mode::Blame => {
+                    if tsx_host {
+                        return view().into_element();
+                    }
                     let Some(tab) = current_blame.get() else {
                         if tsx_host {
                             return view()
@@ -1440,6 +1450,7 @@ fn right_content(
     settings_state: Signal<store::Settings>,
     tsx_host: bool,
     tsx_right_panel: Option<Slot>,
+    tsx_blame_panel: Option<Slot>,
     tsx_reflog_inspector: Option<Slot>,
     tsx_commit_panel: Option<Slot>,
 ) -> impl IntoElement {
@@ -1520,13 +1531,19 @@ fn right_content(
                     },
                 )
                 .into_element(),
-                crate::Mode::Blame => crate::features::history::blame::blame_history_panel(
-                    language,
-                    tab,
-                    history.clone(),
-                    settings_state,
-                )
-                .into_element(),
+                crate::Mode::Blame => {
+                    if tsx_host {
+                        view().slot(tsx_blame_panel, |slot| slot).into_element()
+                    } else {
+                        crate::features::history::blame::blame_history_panel(
+                            language,
+                            tab,
+                            history.clone(),
+                            settings_state,
+                        )
+                        .into_element()
+                    }
+                }
                 crate::Mode::Refs => {
                     if refs.state.selected_tab.get() == refs::state::RefsTab::Reflog {
                         if tsx_host {

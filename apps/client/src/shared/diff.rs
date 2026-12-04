@@ -793,7 +793,7 @@ fn ignore_whitespace_toggle(
 }
 
 /// 在 diff 的展示副本中标记空格和 tab，不修改 `Patch::raw`。
-fn show_whitespace(patch: &str) -> String {
+pub(crate) fn show_whitespace(patch: &str) -> String {
     let mut shown = String::with_capacity(patch.len());
     for line in patch.split_inclusive('\n') {
         let content = line.strip_suffix('\n').unwrap_or(line);
