@@ -45,6 +45,7 @@ pub(crate) fn windows(
     handles: &AppHandles,
     tsx_host: bool,
     tsx_settings_general: Option<nsh_core::element::Slot>,
+    tsx_settings_git: Option<nsh_core::element::Slot>,
 ) -> impl IntoElement + use<> {
     let settings = handles.settings.clone();
     let settings_open = settings.session.settings_open;
@@ -94,6 +95,7 @@ pub(crate) fn windows(
                     &settings,
                     tab,
                     tsx_settings_general,
+                    tsx_settings_git,
                 ));
         });
 

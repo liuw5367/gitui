@@ -60,6 +60,7 @@ pub fn AppContent(_props: AppContentProps, cx: Scope<NoEvent>) -> impl IntoEleme
         _props.statusbar,
         _props.right_panel,
         _props.settings_general,
+        _props.settings_git,
         _props.children,
     )
 }
@@ -78,6 +79,8 @@ pub struct AppContentProps {
     pub right_panel: Option<Slot>,
     /// General settings controls mounted inside the native Settings window.
     pub settings_general: Option<Slot>,
+    /// Git settings controls mounted inside the native Settings window.
+    pub settings_git: Option<Slot>,
     /// TSX pages mounted in the workspace's center column; Welcome may cover the window.
     pub children: Children,
 }

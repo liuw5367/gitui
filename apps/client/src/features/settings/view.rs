@@ -21,6 +21,7 @@ pub(crate) fn settings(
     cmd: &SettingsCommands,
     tab: Option<Tab>,
     tsx_general: Option<Slot>,
+    tsx_git: Option<Slot>,
 ) -> impl IntoElement + use<> {
     let language = cmd.language;
     let section = state.settings_section;
@@ -39,7 +40,7 @@ pub(crate) fn settings(
                     let _ = section.get();
                     side(language, section).into_element()
                 }))
-                .child(main(state, cmd, tab, tsx_general)),
+                .child(main(state, cmd, tab, tsx_general, tsx_git)),
         )
         .child(restore_confirm(state, cmd));
 }
@@ -243,6 +244,7 @@ fn main(
     cmd: &SettingsCommands,
     tab: Option<Tab>,
     tsx_general: Option<Slot>,
+    tsx_git: Option<Slot>,
 ) -> impl IntoElement + use<> {
     let language = cmd.language;
     let theme_mode = cmd.theme_mode;
@@ -271,6 +273,7 @@ fn main(
     let git_cmd = cmd.clone();
     let agent_cmd = cmd.clone();
     let credentials_cmd = cmd.clone();
+    let git_page = tsx_git;
     let api = SettingsActions::new(cmd);
     return view().flex_1().min_w_0().h_full().child(
         scroll().w_full().h_full().child(
@@ -332,7 +335,13 @@ fn main(
                         Section::About => {
                             super::about::about(language, api.open_browser.clone()).into_element()
                         }
-                        Section::Git => super::git::git_page(git_cmd.clone()).into_element(),
+                        Section::Git => {
+                            if let Some(slot) = git_page {
+                                view().slot(Some(slot), |slot| slot).into_element()
+                            } else {
+                                super::git::git_page(git_cmd.clone()).into_element()
+                            }
+                        }
                         Section::Shortcuts => super::shortcuts::shortcuts_page(
                             language,
                             shortcut_registry,

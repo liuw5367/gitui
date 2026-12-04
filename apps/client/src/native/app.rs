@@ -267,6 +267,154 @@ impl AppApi {
         }
     }
 
+    /// Return Git executable and repository discovery values for the TSX settings page.
+    pub fn settings_git_snapshot(&self) -> String {
+        let language = self.settings.language.get_untracked().to_string();
+        let settings = self.settings.state.settings_state.get_untracked();
+        let labels = [
+            "executable",
+            "executableHint",
+            "gitExecutable",
+            "gitExecutableHint",
+            "choose",
+            "detect",
+            "notDetected",
+            "useSystemGit",
+            "useSystemGitHint",
+            "discovery",
+            "discoveryHint",
+            "gitPathPlaceholder",
+            "scanFolders",
+            "scanFoldersEmpty",
+            "folderRepos",
+            "removeFolder",
+            "addFolder",
+            "scanNow",
+            "lastScan",
+            "neverScanned",
+            "searchableCount",
+            "selectAll",
+            "deselectAll",
+            "scanFound",
+            "scanEmpty",
+        ]
+        .into_iter()
+        .map(|suffix| {
+            let key = format!("settings.{suffix}");
+            let value = i18n::t(&language, key.as_str());
+            (suffix.to_string(), json!(value))
+        })
+        .collect::<Map<String, Value>>();
+        let version = self.settings.state.git_version.get_untracked();
+        let version_status = if version.is_empty() {
+            i18n::t(&language, "settings.notDetected")
+        } else {
+            let version = version
+                .strip_prefix("git version ")
+                .map(|rest| format!("Git {rest}"))
+                .unwrap_or(version);
+            i18n::with_arguments(&language, "settings.detected", &[("version", version)])
+        };
+        let folders = self.settings.state.scan_folders.get_untracked();
+        let counts = self.settings.state.scan_counts.get_untracked();
+        let found = self.settings.state.scan_found.get_untracked();
+        let selected = self.settings.state.scan_selected.get_untracked();
+        let home = std::env::var_os("HOME").map(|value| value.to_string_lossy().to_string());
+        let display_path = |path: &str| {
+            home.as_deref()
+                .and_then(|home| path.strip_prefix(home))
+                .map(|rest| format!("~{rest}"))
+                .unwrap_or_else(|| path.to_string())
+        };
+        let scan_folders = folders
+            .iter()
+            .enumerate()
+            .map(|(index, folder)| {
+                let path = folder.display().to_string();
+                json!({
+                    "path": path,
+                    "displayPath": display_path(&path),
+                    "count": counts.get(index).copied().unwrap_or(0),
+                    "countLabel": i18n::with_arguments(
+                        &language,
+                        "settings.folderRepos",
+                        &[("count", counts.get(index).copied().unwrap_or(0).to_string())],
+                    ),
+                })
+            })
+            .collect::<Vec<_>>();
+        let scan_found = found
+            .iter()
+            .map(|path| {
+                let name = std::path::Path::new(path)
+                    .file_name()
+                    .and_then(|name| name.to_str())
+                    .unwrap_or(path)
+                    .to_string();
+                json!({
+                    "path": path,
+                    "displayPath": display_path(path),
+                    "name": name,
+                    "selected": selected.iter().any(|item| item == path),
+                })
+            })
+            .collect::<Vec<_>>();
+        let now = store::now_unix();
+        let last_scan = self
+            .settings
+            .state
+            .scan_last_at
+            .get_untracked()
+            .map(|at| {
+                i18n::with_arguments(
+                    &language,
+                    "settings.lastScan",
+                    &[("value", crate::dates::format(&language, at, now))],
+                )
+            })
+            .unwrap_or_else(|| i18n::t(&language, "settings.neverScanned"));
+        let found_count = found.len();
+        let selected_count = selected.len();
+        return json!({
+            "labels": labels,
+            "language": language,
+            "useSystemGit": settings.use_system_git,
+            "gitPath": self.settings.state.git_path.get_untracked(),
+            "execPath": self.settings.state.git_exec_path.get_untracked(),
+            "versionStatus": version_status,
+            "scanFolders": scan_folders,
+            "scanFound": scan_found,
+            "scanFoundLabel": i18n::with_arguments(
+                &language,
+                "settings.scanFound",
+                &[("count", found_count.to_string())],
+            ),
+            "searchableLabel": i18n::with_arguments(
+                &language,
+                "settings.searchableCount",
+                &[("count", selected_count.to_string())],
+            ),
+            "lastScan": last_scan,
+        })
+        .to_string();
+    }
+
+    /// Dispatch the Git settings controls through existing, constrained SettingsCommands.
+    pub fn settings_git_action(&self, action: String, value: String) {
+        match action.as_str() {
+            "git-path" => self.settings.set_git_path(value),
+            "use-system-git" => self.settings.set_use_system_git(value == "true"),
+            "choose-git" => self.settings.choose_git(),
+            "detect-git" => self.settings.detect_git(),
+            "add-scan-folder" => self.settings.add_scan_folder(),
+            "scan-now" => self.settings.scan_now(),
+            "remove-scan-folder" => self.settings.remove_scan_folder(value),
+            "toggle-found" => self.settings.toggle_found(value),
+            "select-all-found" => self.settings.select_all_found(value == "true"),
+            _ => {}
+        }
+    }
+
     /// Return the active Agent panel's plan, permissions and recent audit entries.
     pub fn agent_snapshot(&self) -> String {
         let language = self.commands.language.get_untracked().to_string();

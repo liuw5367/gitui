@@ -12,6 +12,7 @@ import { StatusBar } from "./tsx/workspace/StatusBar";
 import { AgentPanel } from "./tsx/pages/agent/AgentPanel";
 import { GalleryWindow } from "./tsx/pages/dev/GalleryWindow";
 import { SettingsGeneral } from "./tsx/pages/settings/General";
+import { SettingsGit } from "./tsx/pages/settings/Git";
 
 mount(() => {
   const appContent = signal<AppContentRef | undefined>(undefined);
@@ -33,6 +34,7 @@ mount(() => {
           statusbar={<StatusBar api={appContent} />}
           rightPanel={<AgentPanel api={appContent} />}
           settingsGeneral={<SettingsGeneral api={appContent} />}
+          settingsGit={<SettingsGit api={appContent} />}
         >
           <>
             <Welcome api={appContent} />
