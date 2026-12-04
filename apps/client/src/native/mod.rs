@@ -2,6 +2,7 @@
 
 pub(crate) mod app;
 pub(crate) mod icon;
+pub(crate) mod reflog;
 pub(crate) mod refs_dialogs;
 pub(crate) mod refs_manager;
 pub(crate) mod refs_sidebar;

@@ -154,6 +154,21 @@ impl AppApi {
         crate::native::refs_dialogs::action(self, action, value);
     }
 
+    /// Return paginated Reflog rows and page state for the TSX center view.
+    pub fn reflog_snapshot(&self) -> String {
+        crate::native::reflog::snapshot(self)
+    }
+
+    /// Return the selected original Reflog row without rebuilding its row snapshot.
+    pub fn reflog_selection_snapshot(&self) -> String {
+        crate::native::reflog::selection_snapshot(self)
+    }
+
+    /// Dispatch Reflog filter, paging, selection and context menu actions.
+    pub fn reflog_action(&self, action: String, value: String) {
+        crate::native::reflog::action(self, action, value);
+    }
+
     /// Return the active center-panel state and localized recovery labels.
     pub fn workspace_status_snapshot(&self) -> String {
         let language = self.settings.language.get_untracked().to_string();

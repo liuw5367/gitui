@@ -69,6 +69,7 @@ pub fn AppContent(_props: AppContentProps, cx: Scope<NoEvent>) -> impl IntoEleme
         _props.refs_sidebar,
         _props.refs_manager,
         _props.refs_dialogs,
+        _props.refs_reflog,
         _props.children,
     )
 }
@@ -105,6 +106,8 @@ pub struct AppContentProps {
     pub refs_manager: Option<Slot>,
     /// TSX owner of the Refs delete and push confirmation dialogs.
     pub refs_dialogs: Option<Slot>,
+    /// TSX Reflog list mounted in the Refs center column.
+    pub refs_reflog: Option<Slot>,
     /// TSX pages mounted in the workspace's center column; Welcome may cover the window.
     pub children: Children,
 }

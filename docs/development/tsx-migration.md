@@ -28,7 +28,7 @@ Settings 窗口继续由 Rust 管理独立窗口属性、分区导航、快捷�
 
 工作区中心列的空状态、仓库加载状态和可恢复错误页由 `tsx/workspace/WorkspaceStatus.tsx` 呈现；Rust `AppApi` 提供当前状态快照，重试与返回 Welcome 调用原有 History 和 Session 命令。三栏尺寸、侧栏和检查器可见性、各模式主体仍留在 `src/app/workspace.rs`，将在相应页面接入时继续迁移。
 
-Refs 左侧六组引用树由 `tsx/pages/refs/RefsSidebar.tsx` 呈现；`src/native/refs_sidebar.rs` 为 `AppApi` 提供分支、远端、标签、贮藏、子模块和工作树快照，并将折叠和行菜单动作转交既有 Refs／Search 用例。中心 Refs 主区由 `tsx/pages/refs/RefsManager.tsx` 呈现五类引用列表、创建入口和 Refs/Reflog 页签；`src/native/refs_manager.rs` 复用引用快照并分发列表动作。分支删除、标签删除和推送标签确认由 `tsx/pages/refs/RefDialogs.tsx` 呈现；标签确认时仍通过 Rust 读取当前本地 tag OID，并将目标与已选远端交回既有删除命令。Reflog 列表、提交检查器与 Repo Manager 仍由 Rust 页面渲染。
+Refs 左侧六组引用树由 `tsx/pages/refs/RefsSidebar.tsx` 呈现；`src/native/refs_sidebar.rs` 为 `AppApi` 提供分支、远端、标签、贮藏、子模块和工作树快照，并将折叠和行菜单动作转交既有 Refs／Search 用例。中心 Refs 主区由 `tsx/pages/refs/RefsManager.tsx` 呈现五类引用列表、创建入口和 Refs/Reflog 页签；`src/native/refs_manager.rs` 复用引用快照并分发列表动作。分支删除、标签删除和推送标签确认由 `tsx/pages/refs/RefDialogs.tsx` 呈现；标签确认时仍通过 Rust 读取当前本地 tag OID，并将目标与已选远端交回既有删除命令。Reflog 中栏列表由 `tsx/pages/history/Reflog.tsx` 呈现；`src/native/reflog.rs` 提供分页数据、筛选与恢复动作，行选择、撤销和菜单操作校验仓库及 Reflog 行身份。右侧提交检查器、Repo Manager 与其他模式仍待迁移，Reflog 文件差异继续使用原生 DiffView。
 
 操作日志以 `GITUI_MODE=git-log` 在 headless host 中核对 TSX 路由；默认启动测试核对 Welcome；`GITUI_MODE=agent` 加真实 fixture 仓库核对 Agent 右侧面板。操作日志的交互细节与数据目录仍以[客户端 README](../../apps/client/README.md)为准。
 

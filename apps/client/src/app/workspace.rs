@@ -34,6 +34,7 @@ pub(crate) fn workspace(handles: &AppHandles) -> impl IntoElement + use<> {
         None,
         None,
         None,
+        None,
         Children::default(),
     );
 }
@@ -49,6 +50,7 @@ pub(crate) fn workspace_for_tsx(
     tsx_workspace_status: Option<Slot>,
     tsx_refs_sidebar: Option<Slot>,
     tsx_refs_manager: Option<Slot>,
+    tsx_refs_reflog: Option<Slot>,
     tsx_children: Children,
 ) -> impl IntoElement + use<> {
     return workspace_inner(
@@ -62,6 +64,7 @@ pub(crate) fn workspace_for_tsx(
         tsx_workspace_status,
         tsx_refs_sidebar,
         tsx_refs_manager,
+        tsx_refs_reflog,
         tsx_children,
     );
 }
@@ -77,6 +80,7 @@ fn workspace_inner(
     tsx_workspace_status: Option<Slot>,
     tsx_refs_sidebar: Option<Slot>,
     tsx_refs_manager: Option<Slot>,
+    tsx_refs_reflog: Option<Slot>,
     tsx_children: Children,
 ) -> impl IntoElement + use<> {
     let language = handles.language;
@@ -262,6 +266,7 @@ fn workspace_inner(
                     tsx_workspace_status,
                     tsx_refs_sidebar,
                     tsx_refs_manager,
+                    tsx_refs_reflog,
                     tsx_right_panel,
                 )),
         )
@@ -287,6 +292,7 @@ fn match_body(
     tsx_workspace_status: Option<Slot>,
     tsx_refs_sidebar: Option<Slot>,
     tsx_refs_manager: Option<Slot>,
+    tsx_refs_reflog: Option<Slot>,
     tsx_right_panel: Option<Slot>,
 ) -> impl IntoElement {
     let left_current = current;
@@ -394,6 +400,7 @@ fn match_body(
             tsx_children,
             tsx_workspace_status,
             tsx_refs_manager,
+            tsx_refs_reflog,
         ))
         .min(320.0),
         crate::ui::split::Pane::fixed(
@@ -492,6 +499,7 @@ fn center_content(
     tsx_children: Children,
     tsx_workspace_status: Option<Slot>,
     tsx_refs_manager: Option<Slot>,
+    tsx_refs_reflog: Option<Slot>,
 ) -> impl IntoElement {
     let mode = search.state.mode;
     let refresh = history.clone();
@@ -940,6 +948,16 @@ fn center_content(
                     if tsx_host
                         && refs.state.selected_tab.get() == refs::state::RefsTab::Refs
                         && let Some(slot) = tsx_refs_manager.clone()
+                    {
+                        return view()
+                            .w_full()
+                            .h_full()
+                            .slot(Some(slot), |slot| slot)
+                            .into_element();
+                    }
+                    if tsx_host
+                        && refs.state.selected_tab.get() == refs::state::RefsTab::Reflog
+                        && let Some(slot) = tsx_refs_reflog.clone()
                     {
                         return view()
                             .w_full()
