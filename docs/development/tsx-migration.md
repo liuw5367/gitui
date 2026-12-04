@@ -22,13 +22,13 @@ NSH TSX 使用 `signal`、`effect`、`Each`、`If` 等 NSH 接口，不引入 Re
 
 迁移按本地总计划的四阶段执行：混合入口与窗口契约、AskPass／打包、Welcome 与共享组件、其余可达页面与最终回归。最后阶段按工作区及跨页面组件、Settings、Refs、Search、History、Changes、Commit、Merge、Sync、Agent、Git Log 和认证提示分批接入。原生窗口、系统菜单、文件面板、DiffView、文件预览及编辑表面按页面文档保留为平台组件。
 
-当前进度：Welcome 由 `tsx/pages/welcome/Welcome.tsx` 持有页面呈现，窄绑定在 `src/native/app.rs`；操作日志由 `tsx/pages/git-log/GitLog.tsx` 呈现，Rust 继续负责脱敏、日期文件与搜索结果。工作区标题栏、工具栏、横幅、状态栏和中心列空／加载／错误状态分别由 `tsx/workspace/Titlebar.tsx`、`Toolbar.tsx`、`WorkspaceBanners.tsx`、`StatusBar.tsx` 与 `WorkspaceStatus.tsx` 呈现，动作继续进入现有 Rust 用例。AskPass 的独立 NSH 窗口由 `tsx/pages/auth/AskPass.tsx` 呈现；Agent 计划与权限面板由 `tsx/pages/agent/AgentPanel.tsx` 呈现；组件画廊由 `tsx/pages/dev/ComponentGallery.tsx` 呈现并在 `App.tsx` 声明独立窗口。Settings 的六个区块由各自 TSX 文件呈现，Rust 继续管理设置窗口、快捷键捕获、系统文件面板和所有写入校验。工作区三栏容器、Refs 主区、提交检查器、各模式、History、Changes、Commit、Merge、Sync 与 Command Palette 仍待迁移。
+当前进度：Welcome 由 `tsx/pages/welcome/Welcome.tsx` 持有页面呈现，窄绑定在 `src/native/app.rs`；操作日志由 `tsx/pages/git-log/GitLog.tsx` 呈现，Rust 继续负责脱敏、日期文件与搜索结果。工作区标题栏、工具栏、横幅、状态栏和中心列空／加载／错误状态分别由 `tsx/workspace/Titlebar.tsx`、`Toolbar.tsx`、`WorkspaceBanners.tsx`、`StatusBar.tsx` 与 `WorkspaceStatus.tsx` 呈现，动作继续进入现有 Rust 用例。AskPass 的独立 NSH 窗口由 `tsx/pages/auth/AskPass.tsx` 呈现；Agent 计划与权限面板由 `tsx/pages/agent/AgentPanel.tsx` 呈现；组件画廊由 `tsx/pages/dev/ComponentGallery.tsx` 呈现并在 `App.tsx` 声明独立窗口。Settings 的六个区块由各自 TSX 文件呈现，Rust 继续管理设置窗口、快捷键捕获、系统文件面板和所有写入校验。Refs 侧栏和 Refs 主区引用列表已迁入 TSX；工作区三栏容器、Reflog 列表与检查器、Refs 对话框、各模式、History、Changes、Commit、Merge、Sync 与 Command Palette 仍待迁移。
 
 Settings 窗口继续由 Rust 管理独立窗口属性、分区导航、快捷键捕获和录制生命周期；General、Git、Credentials、Shortcuts、About 与 Agent 分区分别由 `tsx/pages/settings/General.tsx`、`Git.tsx`、`Credentials.tsx`、`Shortcuts.tsx`、`About.tsx` 和 `Agent.tsx` 呈现。快照只暴露页面显示值与本地化文案，白名单动作通过 `AppApi` 调用既有 `SettingsCommands` 和 diff 设置用例。Git 路径选择与扫描目录选择仍由 Rust 打开原生文件面板；扫描目录、工具偏好、代理和网络设置沿用原有持久化，SSH 公钥复制仍由 Rust 重新校验路径和文件后写入剪贴板。Agent provider/model 白名单和数值范围由 Rust 入口校验，App key 只放在进程内状态。Shortcuts 按键识别、取消、冲突检测和持久化仍由 Rust 窗口 handler 与快捷键注册表处理；恢复默认复用 Rust 确认弹层。About 的版本、架构、本地化文案与链接由 Rust 快照提供，打开浏览器的动作限定为既有项目目标。
 
 工作区中心列的空状态、仓库加载状态和可恢复错误页由 `tsx/workspace/WorkspaceStatus.tsx` 呈现；Rust `AppApi` 提供当前状态快照，重试与返回 Welcome 调用原有 History 和 Session 命令。三栏尺寸、侧栏和检查器可见性、各模式主体仍留在 `src/app/workspace.rs`，将在相应页面接入时继续迁移。
 
-Refs 左侧六组引用树由 `tsx/pages/refs/RefsSidebar.tsx` 呈现；`src/native/refs_sidebar.rs` 为 `AppApi` 提供分支、远端、标签、贮藏、子模块和工作树快照，并将折叠和行菜单动作转交既有 Refs／Search 用例。TSX 保留每仓库的折叠键、引用树层级、状态徽标、当前项目和菜单可用性；Refs 表格、Reflog、Repo Manager 及其对话框仍由 Rust 页面渲染。
+Refs 左侧六组引用树由 `tsx/pages/refs/RefsSidebar.tsx` 呈现；`src/native/refs_sidebar.rs` 为 `AppApi` 提供分支、远端、标签、贮藏、子模块和工作树快照，并将折叠和行菜单动作转交既有 Refs／Search 用例。中心 Refs 主区由 `tsx/pages/refs/RefsManager.tsx` 呈现五类引用列表、创建入口和 Refs/Reflog 页签；`src/native/refs_manager.rs` 复用引用快照并分发列表动作。Reflog 列表、提交检查器、Repo Manager 和确认对话框仍由 Rust 页面渲染。
 
 操作日志以 `GITUI_MODE=git-log` 在 headless host 中核对 TSX 路由；默认启动测试核对 Welcome；`GITUI_MODE=agent` 加真实 fixture 仓库核对 Agent 右侧面板。操作日志的交互细节与数据目录仍以[客户端 README](../../apps/client/README.md)为准。
 

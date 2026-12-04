@@ -18,6 +18,7 @@ interface SidebarNode {
   kind: string;
   value: string;
   remote?: string;
+  reference?: string;
   secondary?: string;
   target?: string;
   count?: number;
@@ -184,6 +185,7 @@ function buildGroups(snapshot: RefsSidebarSnapshot): SidebarGroup[] {
     label: stash.summary,
     kind: "stash",
     value: stash.oid,
+    reference: stash.reference,
     actions: [],
   })), [
     { id: "stash-changes", label: labels["stash.stashChanges"], enabled: (data.changedPaths?.length ?? 0) > 0 },
@@ -387,7 +389,7 @@ function renderSidebarItem(entry: TreeEntry, details: Map<string, SidebarNode>, 
           const collapsed = new Set(data.collapsed ?? []);
           const expanded = known.filter((key) => action === "folder-expand-descendants" || !collapsed.has(key));
           sendAction("set-expanded", JSON.stringify({ known, expanded }));
-        } else sendAction("item-action", JSON.stringify({ action, kind: node.kind, value: node.value, remote: node.remote ?? "", target: node.target ?? "" }));
+        } else sendAction("item-action", JSON.stringify({ action, kind: node.kind, value: node.value, reference: node.reference ?? "", remote: node.remote ?? "", target: node.target ?? "" }));
       }} /></View> : null}
     </View>
   );
@@ -402,13 +404,17 @@ export function RefsSidebar(props: { api: () => AppContentRef | undefined }) {
   effect(() => {
     let active = true;
     let loading = false;
+    let lastSnapshot = "";
     const refresh = async () => {
       const api = props.api();
       if (!api || loading) return;
       try {
         loading = true;
-        const next = JSON.parse(await api.refsSidebarSnapshot()) as RefsSidebarSnapshot;
-        if (active) snapshot.set(next);
+        const serialized = await api.refsSidebarSnapshot();
+        if (active && serialized !== lastSnapshot) {
+          lastSnapshot = serialized;
+          snapshot.set(JSON.parse(serialized) as RefsSidebarSnapshot);
+        }
       } catch {
         // A closing workspace may invalidate this snapshot.
       } finally {

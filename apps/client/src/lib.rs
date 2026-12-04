@@ -67,6 +67,7 @@ pub fn AppContent(_props: AppContentProps, cx: Scope<NoEvent>) -> impl IntoEleme
         _props.settings_agent,
         _props.workspace_status,
         _props.refs_sidebar,
+        _props.refs_manager,
         _props.children,
     )
 }
@@ -99,6 +100,8 @@ pub struct AppContentProps {
     pub workspace_status: Option<Slot>,
     /// TSX ref tree mounted in the workspace's left sidebar.
     pub refs_sidebar: Option<Slot>,
+    /// TSX management table mounted in the Refs center column.
+    pub refs_manager: Option<Slot>,
     /// TSX pages mounted in the workspace's center column; Welcome may cover the window.
     pub children: Children,
 }

@@ -129,6 +129,16 @@ impl AppApi {
         crate::native::refs_sidebar::action(self, action, tab_id, value);
     }
 
+    /// Return the central Refs page's data and localized labels.
+    pub fn refs_manager_snapshot(&self) -> String {
+        crate::native::refs_manager::snapshot(self)
+    }
+
+    /// Dispatch Refs page actions to the existing feature commands.
+    pub fn refs_manager_action(&self, action: String, tab_id: f64, value: String) {
+        crate::native::refs_manager::action(self, action, tab_id, value);
+    }
+
     /// Return the active center-panel state and localized recovery labels.
     pub fn workspace_status_snapshot(&self) -> String {
         let language = self.settings.language.get_untracked().to_string();

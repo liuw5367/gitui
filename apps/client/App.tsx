@@ -19,6 +19,7 @@ import { SettingsAbout } from "./tsx/pages/settings/About";
 import { SettingsAgent } from "./tsx/pages/settings/Agent";
 import { WorkspaceStatus } from "./tsx/workspace/WorkspaceStatus";
 import { RefsSidebar } from "./tsx/pages/refs/RefsSidebar";
+import { RefsManager } from "./tsx/pages/refs/RefsManager";
 
 mount(() => {
   const appContent = signal<AppContentRef | undefined>(undefined);
@@ -47,6 +48,7 @@ mount(() => {
           settingsAgent={<SettingsAgent api={appContent} />}
           workspaceStatus={<WorkspaceStatus api={appContent} />}
           refsSidebar={<RefsSidebar api={appContent} />}
+          refsManager={<RefsManager api={appContent} />}
         >
           <>
             <Welcome api={appContent} />

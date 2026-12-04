@@ -468,6 +468,11 @@ pub(crate) fn action(app: &AppApi, action: String, tab_id: f64, value: String) {
                 .and_then(Value::as_str)
                 .unwrap_or_default()
                 .to_string();
+            let reference = payload
+                .get("reference")
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_string();
             let target = payload
                 .get("target")
                 .and_then(Value::as_str)
@@ -486,6 +491,9 @@ pub(crate) fn action(app: &AppApi, action: String, tab_id: f64, value: String) {
             });
             match (kind, selected_action) {
                 ("branch", "branch-checkout") => app.refs.checkout_branch_at(tab_id, item),
+                ("branch", "branch-checkout-as-new") => {
+                    app.refs.checkout_new_branch(item.clone(), item)
+                }
                 ("branch", "branch-new-from") => app.search.open_form_from_tab(
                     tab_id,
                     crate::features::search::FormKind::NewBranch,
@@ -586,7 +594,7 @@ pub(crate) fn action(app: &AppApi, action: String, tab_id: f64, value: String) {
                     }
                 }
                 ("stash", "stash-copy") => {
-                    crate::shared::os::copy_text(app.refs.notice, app.refs.language, item)
+                    crate::shared::os::copy_text(app.refs.notice, app.refs.language, reference)
                 }
                 ("submodule", "submodule-open") => app.refs.open_submodule_at(tab_id, item),
                 ("submodule", "submodule-update") => {
