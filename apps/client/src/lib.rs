@@ -57,7 +57,7 @@ pub fn AppContent(_props: AppContentProps, cx: Scope<NoEvent>) -> impl IntoEleme
 
 #[derive(Clone, PartialEq, Props)]
 pub struct AppContentProps {
-    /// TSX pages mounted over the native workspace and shell.
+    /// TSX pages mounted in the workspace's center column; Welcome may cover the window.
     pub children: Children,
 }
 

@@ -1023,21 +1023,12 @@ fn app_content_inner(cx: Option<Scope<NoEvent>>, tsx_children: Children) -> impl
         .bg(move || design::content())
         .text_color(move || design::text())
         .child(workspace_host(tabs, tsx_host, move || {
-            let content = if tsx_host {
-                crate::app::workspace::workspace_for_tsx(&handles_for_screen).into_element()
+            if tsx_host {
+                crate::app::workspace::workspace_for_tsx(&handles_for_screen, tsx_children)
+                    .into_element()
             } else {
                 crate::app::workspace::workspace(&handles_for_screen).into_element()
-            };
-            if tsx_host {
-                return view()
-                    .w_full()
-                    .h_full()
-                    .relative()
-                    .child(content)
-                    .child(tsx_children)
-                    .into_element();
             }
-            return content;
         }))
         .child(dynamic({
             let welcome = welcome_commands.clone();
