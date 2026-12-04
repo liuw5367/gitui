@@ -2,3 +2,4 @@
 
 pub(crate) mod app;
 pub(crate) mod icon;
+pub(crate) mod refs_sidebar;

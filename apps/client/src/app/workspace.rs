@@ -32,6 +32,7 @@ pub(crate) fn workspace(handles: &AppHandles) -> impl IntoElement + use<> {
         None,
         None,
         None,
+        None,
         Children::default(),
     );
 }
@@ -45,6 +46,7 @@ pub(crate) fn workspace_for_tsx(
     tsx_statusbar: Option<Slot>,
     tsx_right_panel: Option<Slot>,
     tsx_workspace_status: Option<Slot>,
+    tsx_refs_sidebar: Option<Slot>,
     tsx_children: Children,
 ) -> impl IntoElement + use<> {
     return workspace_inner(
@@ -56,6 +58,7 @@ pub(crate) fn workspace_for_tsx(
         tsx_statusbar,
         tsx_right_panel,
         tsx_workspace_status,
+        tsx_refs_sidebar,
         tsx_children,
     );
 }
@@ -69,6 +72,7 @@ fn workspace_inner(
     tsx_statusbar: Option<Slot>,
     tsx_right_panel: Option<Slot>,
     tsx_workspace_status: Option<Slot>,
+    tsx_refs_sidebar: Option<Slot>,
     tsx_children: Children,
 ) -> impl IntoElement + use<> {
     let language = handles.language;
@@ -252,6 +256,7 @@ fn workspace_inner(
                     tsx_host,
                     tsx_children,
                     tsx_workspace_status,
+                    tsx_refs_sidebar,
                     tsx_right_panel,
                 )),
         )
@@ -275,6 +280,7 @@ fn match_body(
     tsx_host: bool,
     tsx_children: Children,
     tsx_workspace_status: Option<Slot>,
+    tsx_refs_sidebar: Option<Slot>,
     tsx_right_panel: Option<Slot>,
 ) -> impl IntoElement {
     let left_current = current;
@@ -356,7 +362,8 @@ fn match_body(
                 let refs = refs.clone();
                 move || -> AnyElement {
                     if sidebar_open.get() {
-                        refs_sidebar_content(language, current, refs.clone()).into_element()
+                        refs_sidebar_content(language, current, refs.clone(), tsx_refs_sidebar)
+                            .into_element()
                     } else {
                         view().into_element()
                     }
@@ -419,6 +426,7 @@ fn refs_sidebar_content(
     language: Signal<SharedString>,
     current: Memo<Option<Tab>>,
     refs: RefsCommands,
+    tsx_sidebar: Option<Slot>,
 ) -> impl IntoElement {
     // 引用侧栏不依赖提交选择或详情，避免浏览提交时重建无关侧栏。
     let sidebar = computed(move || {
@@ -446,6 +454,13 @@ fn refs_sidebar_content(
         .h_full()
         .min_w_0()
         .child(dynamic(move || -> AnyElement {
+            if let Some(slot) = tsx_sidebar.clone() {
+                return view()
+                    .w_full()
+                    .h_full()
+                    .slot(Some(slot), |slot| slot)
+                    .into_element();
+            }
             let Some(tab) = sidebar.get().filter(|tab| tab.error.is_none()) else {
                 return view().w_full().h_full().into_element();
             };

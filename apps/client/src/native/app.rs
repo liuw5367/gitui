@@ -119,6 +119,16 @@ fn agent_action_from_id(id: &str) -> Option<agent::Action> {
 
 #[methods]
 impl AppApi {
+    /// Return the visible ref collections and per-tab fold state for the TSX sidebar.
+    pub fn refs_sidebar_snapshot(&self) -> String {
+        crate::native::refs_sidebar::snapshot(self)
+    }
+
+    /// Dispatch sidebar row and fold actions into the existing Refs and Search commands.
+    pub fn refs_sidebar_action(&self, action: String, tab_id: f64, value: String) {
+        crate::native::refs_sidebar::action(self, action, tab_id, value);
+    }
+
     /// Return the active center-panel state and localized recovery labels.
     pub fn workspace_status_snapshot(&self) -> String {
         let language = self.settings.language.get_untracked().to_string();
