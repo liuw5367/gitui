@@ -7,6 +7,7 @@
 ```sh
 cargo test
 (cd apps/client && nsh check)
+(cd apps/client && nsh test)
 tools/check-ui.sh
 python3 tools/design/tokens.py
 ```

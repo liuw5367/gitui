@@ -1,6 +1,6 @@
 # 页面开发规范
 
-适用范围：`apps/client/src/features/`、`app/`、`shell/` 下的页面与视图文件。目标是
+适用范围：`apps/client/tsx/`、`apps/client/src/features/`、`app/`、`shell/` 下的页面与视图文件。目标是
 一个页面的状态、动作与渲染各自有归属，评审时能按同一套标准判断是否完成。
 
 ## 1. 目录与职责
@@ -10,11 +10,14 @@
 | `features/<name>/state.rs` | 本功能的 Signal、表单选项结构、页面内枚举 | `git` / `store` 调用、元素构建 |
 | `features/<name>/commands.rs` | 用例、异步任务、错误映射、持久化调用 | 元素构建 |
 | `features/<name>/view.rs` | 组合 `crate::ui` 与布局原语 | 文件 IO、Git 调用、跨功能写状态 |
+| `tsx/pages/<name>/` | 页面结构、展示状态与轻量页面交互，调用 Rust 注册的类型化原生模块 | 直接访问 Git、store、文件系统或重复实现 Rust 用例 |
+| `tsx/ui/` | 可复用的 TSX 原生组件与设计 token | DOM、CSS 页面、WebView 或第二套业务状态 |
 | `features/<name>/ops.rs` | 对 `Tab` 的写操作，返回 `Result` | 页面状态、渲染 |
 | `app/` | 引导、窗口、菜单、快捷键、跨功能写操作 | 单个页面的版式 |
 
 - 跨功能动作走 `SessionHandle` 或 `app::ops`；页面不直接改其它功能的 Signal。
 - 依赖方向只有 `git → domain` 和四个库 crate → `apps/client`；页面代码不引入反向依赖。
+- Rust 通过 `#[native_module]` 暴露的动作使用稳定领域 ID 与小型数据结构；TSX 不传列表下标作为 Git 写入目标，不复制 Rust 所有的会话、仓库与持久化状态。
 - 单文件超过约 500 行时按区域拆成 `view/` 子模块。拆出来的模块只服务本功能，不为
   形式分层制造只转发参数的包装。
 
@@ -64,6 +67,7 @@ NSH 的 `dynamic` 只重建闭包内读取过信号的区域；`get_untracked()`
 
 - 只组合 `crate::ui` 的组件与 `view()` / `text()` / `scroll()` 等布局原语；已迁移
   页面不直接引用 `nsh_base`。
+- TSX 页面只组合 NSH 原生组件；保持原生焦点、快捷键和辅助技术行为，不引入 DOM、CSS 或 WebView 页面。
 - 字号取 `ui` 刻度，颜色取 `design`，不写字号字面量、十六进制颜色与字体族；完整
   清单见 [UI-KIT](../design/UI-KIT.md)。
 - 字号、控件高、行高以 macOS 原生刻度为准；画板与刻度的差异登记到

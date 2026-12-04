@@ -1,6 +1,6 @@
 # 客户端
 
-`apps/client` 是应用层：一个 Rust crate（包名 `nsh-app`），同一个 crate 由 NSH 按目标平台构建，当前接入 macOS 的 AppKit 宿主。界面、应用状态、语言资源与打包脚本都在这里；Git 行为在 `crates/git`，持久化在 `crates/store`。
+`apps/client` 是应用层：一个 Rust crate（包名 `nsh-app`）由 NSH 作为原生扩展供 `App.tsx` 使用，当前接入 macOS 的 AppKit 宿主。TSX 页面、应用状态、语言资源与打包脚本都在这里；Git 行为在 `crates/git`，持久化在 `crates/store`。
 
 ## 运行
 
@@ -59,11 +59,11 @@ RUST_LOG=gitui::history=debug,gitui::diff=debug,nsh_base=debug nsh run
 
 ## ui 层与界面规则
 
-页面与 `workspace` 以 NSH 原生组件为基础；键盘、焦点与无障碍行为由组件提供，`src/ui` 统一尺寸、颜色与必要外观，优先保留平台原生样式。规则如下：
+页面与 `workspace` 以 NSH 原生组件为基础；键盘、焦点与无障碍行为由组件提供，TSX 组件和仍在迁移的 `src/ui` 统一尺寸、颜色与必要外观，优先保留平台原生样式。TSX 入口为 `App.tsx`，Rust 原生组件通过 `app/native` 注册并生成编辑器类型。规则如下：
 
 - 字号取 `src/ui/mod.rs` 的刻度常量，颜色取 `src/design`；`src/ui` 内不写字号字面量与十六进制颜色。
 - 输入框获得焦点时显示 2pt `focus` 主题 outline，颜色由 `ui::focus_color()` 提供；页面不单独覆盖。
-- 已迁移的页面文件登记在 `tools/ui-migrated.txt`，不得直接引用 `nsh_base`、不得给裸 `view()` 挂 `.on_press`、不得自带色板或字体族。
+- Rust 已迁移页面文件登记在 `tools/ui-migrated.txt`，不得直接引用 `nsh_base`、不得给裸 `view()` 挂 `.on_press`、不得自带色板或字体族。TSX 页面使用 `nsh` 和 `nsh/base` 的 NSH 原生组件，不操作 DOM、不引入 HTML/WebView 界面；颜色与尺寸遵循同一设计 token。
 - `tools/check-ui.sh` 与 `src/ui` 的守卫测试检查同一组约束，两者都通过才算满足。
 
 应用自绘表单、改写提交说明、合并提交、Hook 日志、凭据和设置确认共用 `ui::dialog` 面板；同步窗口保留分段和输出结构，对齐同一标题栏与底栏。表单输入均提供本地化 placeholder，可选字段不保留空白占位，文本编辑保持输入框身份。样式契约见[组件层](../../docs/design/UI-KIT.md)，各表单行为见[菜单和对话框](../../docs/pages/menus.md)。

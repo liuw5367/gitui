@@ -1,6 +1,6 @@
 # 原生 Git 客户端
 
-跨平台的原生 Git 客户端，用 Rust 与 NSH 0.8.0 编写。界面由 NSH 的 Rust API 在当前平台的原生后端渲染，仓库中没有 TSX、JS 运行时或 HTML 界面。当前实现 macOS 端（AppKit 后端），其他平台的细节暂不展开。
+原生 Git 客户端，用 Rust 与 NSH 0.8.0 编写，当前实现 macOS 端（AppKit 后端）。生产页面以 NSH 原生组件通过 TSX 开发，Git、持久化和平台集成由 Rust 提供；不使用 HTML 或 WebView 承载应用页面。
 
 应用显示名称由 `apps/client/nsh.json` 统一定义。配置方式见[客户端 README 的「改名」](apps/client/README.md#改名)。
 
@@ -38,7 +38,8 @@
 ## 环境
 
 - 当前构建目标为 macOS；`apps/client/src/main.rs` 在非 macOS 目标上只打印提示，不启动界面。
-- Rust，各包从 workspace 根目录继承 edition 2024；rustfmt 风格版固定在根目录 `rustfmt.toml`。
+- Rust，各包从 workspace 根目录继承 edition 2024；rustfmt 风格版固定在根目录 `rustfmt.toml`。NSH 生成 Rust 扩展组件的 TypeScript 声明并存入 `apps/client/.nsh/types`。
+- TSX 通过 NSH 自带工具链构建；`nsh check` 首次执行时下载 TypeScript 原生检查器。应用无需 Node.js；只有安装第三方 npm 包时才需配置包管理器与 `node_modules`。
 - NSH（[nsh.dev 文档](https://nsh.dev/llms.txt)）0.8.0。`apps/client/Cargo.toml` 把 `nsh-core`、`nsh-base` 与 `nsh-platform-macos` 固定为 `=0.8.0`。 Cargo 从注册表解析发布版依赖。
 - PATH 中有 `git`；执行层固定调用它。
 

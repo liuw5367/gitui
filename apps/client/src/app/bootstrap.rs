@@ -34,10 +34,10 @@ pub(crate) fn app() -> impl IntoElement {
         // 设计板内容区：1440×900 视口减四边 24px 桌面留白。
         .default_size(size(px(1392.0), px(852.0)))
         .attributes(attributes)
-        .content(workspace_content)
+        .content(app_content)
 }
 
-fn workspace_content() -> impl IntoElement {
+pub(crate) fn app_content() -> impl IntoElement {
     super::git_log::install();
     let tokens = theme_overrides(THEME_JSON).expect("theme.json 可以解析");
     set_tokens(tokens);

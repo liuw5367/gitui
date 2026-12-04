@@ -47,6 +47,24 @@ pub fn App() -> impl IntoElement {
     app::bootstrap::app()
 }
 
+/// TSX 界面使用的应用内容；窗口由 `App.tsx` 声明。
+#[component]
+pub fn AppContent() -> impl IntoElement {
+    app::bootstrap::app_content()
+}
+
+/// 由 `nsh.json` 的应用显示名称创建窗口标题。
+#[module]
+pub struct Brand;
+
+#[module]
+impl Brand {
+    /// 当前应用显示名称。
+    pub fn product_name() -> String {
+        brand::PRODUCT_NAME.to_owned()
+    }
+}
+
 /// NSH 原生模块入口：注册本 crate 的组件。
 ///
 /// `#[native_module]` 必须在 crate 根（NSH 的生成代码按 `crate::__nsh_native_module`
@@ -54,6 +72,7 @@ pub fn App() -> impl IntoElement {
 #[native_module("app/native")]
 fn native(registry: &mut Registry) {
     registry.assets(assets!());
+    registry.register::<AppContent>().module::<Brand>();
     app::hotkeys::register(registry);
 }
 

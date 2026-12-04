@@ -11,10 +11,10 @@
 
 ## 项目事实
 
-- 跨平台原生 Git 客户端，Rust + NSH 0.6.0；当前只实现 macOS 端（AppKit），其他平台不展开。
+- 原生 Git 客户端，Rust + NSH 0.8.0；当前只实现 macOS 端（AppKit），其他平台不展开。
 - 根目录是 Cargo workspace（`Cargo.toml` 的 `members` = 四个 crate + `apps/client`），共用一份 `Cargo.lock` 与一个 `target/`。**crate 边界仍然独立**：`domain` / `git` / `store` / `agent` 是库，`apps/client` 是唯一二进制；不要把逻辑搬进 `apps/client` 之外的地方，也不要把四个 crate 合成一个。依赖方向只有 `git → domain` 和四个 crate → `apps/client`；不要引入反向边。
 - 应用显示名称由 `apps/client/nsh.json` 的 `name` 统一定义；代码和打包脚本读取该字段。
-- 设计稿在 `designs/graft-git`，由 design 单独维护。页面以 NSH 原生组件为基础，尽量采用平台原生样式；生产实现只引用设计源，不引入 TSX、JS 运行时、HTML 或 WebView。
+- 设计稿在 `designs/graft-git`，由 design 单独维护。页面以 NSH 原生组件为基础，尽量采用平台原生样式；生产页面使用 NSH TSX 与 QuickJS，并通过 Rust 原生模块调用客户端能力；不以 HTML 或 WebView 承载应用页面。
 - `fixtures/gen-repo.sh` 默认把测试仓库与 bare 远程写入 `.tmp/`；该目录已被 `.gitignore` 排除，不要提交生成物。
 - 应用数据默认在 `~/.config/gitui`；开发工具缓存写 `tmp/`（已忽略），截图写 `files.local/`（已忽略）。
 
@@ -23,6 +23,7 @@
 - 先读对应 README；稳定的行为、契约或配置变化要同步更新最近的文档。
 - 修改 Rust 代码后必须运行 `cargo fmt --all`，格式化整个 workspace。
 - 页面改动遵守 [页面开发规范](docs/development/page-development.md) 与[验收门槛](docs/development/verification.md)。
+- TSX 类型检查使用 `nsh check`，TSX 界面测试使用 `nsh test`；NSH 管理生成的 `.nsh/types`。
 - UI 改动遵守 `src/ui` 层规则：已迁移的页面文件不直接引用 `nsh_base`，不写字号字面量或十六进制颜色；字号取 `ui` 刻度，颜色取 `design`。
 - 截图写入 `files.local/shots/`；`files.local/` 已被 `.gitignore` 排除，截图不提交。
 - 不修改 `designs/` 与 `archive/`，除非用户明确要求。

@@ -1,0 +1,16 @@
+import { mount } from "nsh";
+import { Window } from "nsh/desktop";
+import { AppContent, Brand } from "app/native";
+
+mount(() => (
+  <Window
+    id="main"
+    title={Brand.productName()}
+    titleBar={{ style: "hidden", height: 40 }}
+    minSize={{ width: 1100, height: 700 }}
+    closeOnPress={false}
+    defaultSize={{ width: 1392, height: 852 }}
+  >
+    <AppContent />
+  </Window>
+));

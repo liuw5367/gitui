@@ -1,5 +1,7 @@
 # docs
 
+GitUI 页面迁移范围覆盖全部可达页面、面板和共享界面组件；目标架构以 NSH TSX 承载页面、Rust 保留 Git 与平台集成，按四阶段实施并在最后统一验收。当前入口与实际能力见[项目 README](../README.md)和[客户端 README](../apps/client/README.md)。
+
 应用显示名称的配置见[客户端改名说明](../apps/client/README.md#改名)。
 
 macOS 应用包、欢迎页和设置页共用客户端图标，素材和 NSH 配置见[客户端运行说明](../apps/client/README.md#运行)。
