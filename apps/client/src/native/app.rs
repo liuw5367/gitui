@@ -797,6 +797,215 @@ impl AppApi {
         );
     }
 
+    /// Return Agent provider preferences and session-only credential state for the TSX form.
+    pub fn settings_agent_settings_snapshot(&self) -> String {
+        let language = self.settings.language.get_untracked().to_string();
+        let settings = self.settings.state.settings_state.get_untracked();
+        let labels = [
+            "agentProvider",
+            "agentProviderHint",
+            "agentEndpoint",
+            "agentEndpointHint",
+            "agentModelSection",
+            "agentModelSectionHint",
+            "agentPrivacy",
+            "agentPrivacyHint",
+            "agentOpenAI",
+            "agentAnthropic",
+            "agentProtocol",
+            "agentProtocolHint",
+            "agentWire",
+            "agentWireHint",
+            "agentBaseUrl",
+            "agentBaseUrlHint",
+            "agentBaseUrlPlaceholder",
+            "agentResolved",
+            "agentResolvedHint",
+            "agentResolvedEmpty",
+            "agentAppKey",
+            "agentAppKeyHint",
+            "agentAppKeyPlaceholder",
+            "agentConnection",
+            "agentConnectionHint",
+            "agentTest",
+            "agentNotTested",
+            "agentModel",
+            "agentModelHint",
+            "agentTemperature",
+            "agentTemperatureHint",
+            "agentMaxTokens",
+            "agentMaxTokensHint",
+            "agentSendDiffs",
+            "agentSendDiffsHint",
+            "agentSendRepositoryPath",
+            "agentSendRepositoryPathHint",
+            "agentLocalLog",
+            "agentLocalLogHint",
+            "agentOpenLog",
+            "modelGpt41",
+            "modelGpt4oMini",
+            "modelO4Mini",
+            "modelClaudeSonnet",
+            "modelClaudeOpus",
+            "modelClaudeHaiku",
+        ]
+        .into_iter()
+        .map(|suffix| {
+            let key = format!("settings.{suffix}");
+            let value = i18n::t(&language, key.as_str());
+            (suffix.to_string(), json!(value))
+        })
+        .collect::<Map<String, Value>>();
+        let protocol = settings.agent_protocol;
+        let (wire_format, endpoint_path, models) = if protocol == "anthropic" {
+            (
+                "POST /v1/messages",
+                "/v1/messages",
+                vec![
+                    (
+                        "claude-sonnet-4-5",
+                        i18n::t(&language, "settings.modelClaudeSonnet"),
+                    ),
+                    (
+                        "claude-opus-4-1",
+                        i18n::t(&language, "settings.modelClaudeOpus"),
+                    ),
+                    (
+                        "claude-haiku-4-5",
+                        i18n::t(&language, "settings.modelClaudeHaiku"),
+                    ),
+                ],
+            )
+        } else {
+            (
+                "POST /v1/chat/completions",
+                "/v1/chat/completions",
+                vec![
+                    ("gpt-4.1", i18n::t(&language, "settings.modelGpt41")),
+                    ("gpt-4o-mini", i18n::t(&language, "settings.modelGpt4oMini")),
+                    ("o4-mini", i18n::t(&language, "settings.modelO4Mini")),
+                ],
+            )
+        };
+        let base = settings.agent_base_url.trim().trim_end_matches('/');
+        let resolved_endpoint = if base.is_empty() {
+            String::new()
+        } else {
+            format!("{base}{endpoint_path}")
+        };
+        let models = models
+            .into_iter()
+            .map(|(id, title)| json!({ "value": id, "title": title }))
+            .collect::<Vec<_>>();
+        return json!({
+            "labels": labels,
+            "protocol": protocol,
+            "wireFormat": wire_format,
+            "baseUrl": self.settings.state.agent_base_url.get_untracked(),
+            "resolvedEndpoint": resolved_endpoint,
+            "appKey": self.settings.state.agent_app_key.get_untracked(),
+            "models": models,
+            "model": settings.agent_model,
+            "temperature": self.settings.state.agent_temperature.get_untracked(),
+            "maxTokens": self.settings.state.agent_max_tokens.get_untracked(),
+            "sendDiffs": settings.agent_send_diffs,
+            "sendRepositoryPath": settings.agent_send_repository_path,
+        })
+        .to_string();
+    }
+
+    /// Apply Agent preference changes while keeping the App key in session memory only.
+    pub fn settings_agent_settings_action(&self, action: String, value: String) {
+        match action.as_str() {
+            "protocol" => match value.as_str() {
+                "openai" | "anthropic" => {
+                    let models: &[&str] = if value == "anthropic" {
+                        &["claude-sonnet-4-5", "claude-opus-4-1", "claude-haiku-4-5"]
+                    } else {
+                        &["gpt-4.1", "gpt-4o-mini", "o4-mini"]
+                    };
+                    self.settings.update_settings(|settings| {
+                        settings.agent_protocol = value;
+                        if !models.contains(&settings.agent_model.as_str()) {
+                            settings.agent_model = models[0].to_string();
+                        }
+                    });
+                }
+                _ => {}
+            },
+            "base-url-draft" => self.settings.state.agent_base_url.set(value),
+            "base-url" => {
+                let value = value.trim().trim_end_matches('/').to_string();
+                self.settings.state.agent_base_url.set(value.clone());
+                self.settings
+                    .update_settings(|settings| settings.agent_base_url = value);
+            }
+            "app-key" => self.settings.state.agent_app_key.set(value),
+            "model" => {
+                let protocol = self
+                    .settings
+                    .state
+                    .settings_state
+                    .with_untracked(|settings| settings.agent_protocol.clone());
+                let allowed: &[&str] = if protocol == "anthropic" {
+                    &["claude-sonnet-4-5", "claude-opus-4-1", "claude-haiku-4-5"]
+                } else {
+                    &["gpt-4.1", "gpt-4o-mini", "o4-mini"]
+                };
+                if allowed.contains(&value.as_str()) {
+                    self.settings
+                        .update_settings(|settings| settings.agent_model = value);
+                }
+            }
+            "temperature-draft" => self.settings.state.agent_temperature.set(value),
+            "temperature" => {
+                let parsed = value.trim().parse::<f32>();
+                if let Ok(number) = parsed {
+                    let number = number.clamp(0.0, 2.0);
+                    self.settings
+                        .update_settings(|settings| settings.agent_temperature = number);
+                    self.settings
+                        .state
+                        .agent_temperature
+                        .set(number.to_string());
+                } else {
+                    let fallback = self
+                        .settings
+                        .state
+                        .settings_state
+                        .with_untracked(|settings| settings.agent_temperature.to_string());
+                    self.settings.state.agent_temperature.set(fallback);
+                }
+            }
+            "max-tokens-draft" => self.settings.state.agent_max_tokens.set(value),
+            "max-tokens" => {
+                let parsed = value.trim().parse::<u32>();
+                if let Ok(number) = parsed {
+                    let number = number.clamp(1, 32_768);
+                    self.settings
+                        .update_settings(|settings| settings.agent_max_tokens = number);
+                    self.settings.state.agent_max_tokens.set(number.to_string());
+                } else {
+                    let fallback = self
+                        .settings
+                        .state
+                        .settings_state
+                        .with_untracked(|settings| settings.agent_max_tokens.to_string());
+                    self.settings.state.agent_max_tokens.set(fallback);
+                }
+            }
+            "send-diffs" => self
+                .settings
+                .update_settings(|settings| settings.agent_send_diffs = value == "true"),
+            "send-repository-path" => self
+                .settings
+                .update_settings(|settings| settings.agent_send_repository_path = value == "true"),
+            "test-connection" => self.settings.test_agent_connection(),
+            "open-log" => self.settings.open_agent_log(),
+            _ => {}
+        }
+    }
+
     /// Return the active Agent panel's plan, permissions and recent audit entries.
     pub fn agent_snapshot(&self) -> String {
         let language = self.commands.language.get_untracked().to_string();

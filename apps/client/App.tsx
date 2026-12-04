@@ -16,6 +16,7 @@ import { SettingsGit } from "./tsx/pages/settings/Git";
 import { SettingsCredentials } from "./tsx/pages/settings/Credentials";
 import { SettingsShortcuts } from "./tsx/pages/settings/Shortcuts";
 import { SettingsAbout } from "./tsx/pages/settings/About";
+import { SettingsAgent } from "./tsx/pages/settings/Agent";
 
 mount(() => {
   const appContent = signal<AppContentRef | undefined>(undefined);
@@ -41,6 +42,7 @@ mount(() => {
           settingsCredentials={<SettingsCredentials api={appContent} />}
           settingsShortcuts={<SettingsShortcuts api={appContent} />}
           settingsAbout={<SettingsAbout api={appContent} />}
+          settingsAgent={<SettingsAgent api={appContent} />}
         >
           <>
             <Welcome api={appContent} />

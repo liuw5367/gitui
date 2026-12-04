@@ -25,6 +25,7 @@ pub(crate) fn settings(
     tsx_credentials: Option<Slot>,
     tsx_shortcuts: Option<Slot>,
     tsx_about: Option<Slot>,
+    tsx_agent: Option<Slot>,
 ) -> impl IntoElement + use<> {
     let language = cmd.language;
     let section = state.settings_section;
@@ -52,6 +53,7 @@ pub(crate) fn settings(
                     tsx_credentials,
                     tsx_shortcuts,
                     tsx_about,
+                    tsx_agent,
                 )),
         )
         .child(restore_confirm(state, cmd));
@@ -260,6 +262,7 @@ fn main(
     tsx_credentials: Option<Slot>,
     tsx_shortcuts: Option<Slot>,
     tsx_about: Option<Slot>,
+    tsx_agent: Option<Slot>,
 ) -> impl IntoElement + use<> {
     let language = cmd.language;
     let theme_mode = cmd.theme_mode;
@@ -292,6 +295,7 @@ fn main(
     let credentials_page = tsx_credentials;
     let shortcuts_page = tsx_shortcuts;
     let about_page = tsx_about;
+    let agent_page = tsx_agent;
     let api = SettingsActions::new(cmd);
     return view().flex_1().min_w_0().h_full().child(
         scroll().w_full().h_full().child(
@@ -394,7 +398,11 @@ fn main(
                             }
                         }
                         Section::Agent => {
-                            super::agent::agent_page(agent_cmd.clone()).into_element()
+                            if let Some(slot) = agent_page {
+                                view().slot(Some(slot), |slot| slot).into_element()
+                            } else {
+                                super::agent::agent_page(agent_cmd.clone()).into_element()
+                            }
                         }
                     }
                 })),
