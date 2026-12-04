@@ -162,6 +162,22 @@ impl AppApi {
         crate::native::changes::action(self, &action, &value, &second, enabled);
     }
 
+    /// Return the active Changes Diff page and shared display preferences.
+    pub fn changes_diff_snapshot(&self) -> String {
+        crate::native::changes::diff_snapshot(self)
+    }
+
+    /// Dispatch a constrained Changes Diff action through its existing commands.
+    pub fn changes_diff_action(&self, action: String, value: String, index: f64, enabled: bool) {
+        crate::native::changes::diff_action(
+            self,
+            &action,
+            &value,
+            index.max(0.0) as usize,
+            enabled,
+        );
+    }
+
     /// Return the active repository's localized commit form state.
     pub fn commit_panel_snapshot(&self) -> String {
         crate::native::commit::snapshot(self)

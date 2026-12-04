@@ -729,6 +729,7 @@ fn app_content_inner(
     // ChangesCommands；变更列表、选中项与选中补丁仍挂在 `Tab` 上。
     let changes_state = features::changes::state::ChangesState {
         saved_editor: signal(None),
+        tsx_editor_target: signal(None),
         edits: session.change_drafts,
         changelist_open,
         rename_changelist,

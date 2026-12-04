@@ -32,6 +32,7 @@ import { BlamePage } from "./tsx/pages/history/Blame";
 import { BlameHistoryPanel } from "./tsx/pages/history/BlameHistoryPanel";
 import { History } from "./tsx/pages/history/History";
 import { CommitInspector } from "./tsx/pages/history/CommitInspector";
+import { FileDiff } from "./tsx/pages/changes/FileDiff";
 
 mount(() => {
   const appContent = signal<AppContentRef | undefined>(undefined);
@@ -77,6 +78,7 @@ mount(() => {
             <GitLog api={appContent} />
             <SyncDialog api={appContent} />
             <BlamePage api={appContent} />
+            <FileDiff api={appContent} />
           </>
         </AppContent>
       </Window>

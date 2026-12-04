@@ -76,6 +76,7 @@ impl ChangesCommands {
         if index >= tab.changes.len() {
             return;
         }
+        self.state.tsx_editor_target.set(None);
         if self.state.saved_editor.with_untracked(|saved| {
             saved
                 .as_ref()
