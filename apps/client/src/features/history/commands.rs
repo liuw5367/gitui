@@ -131,6 +131,7 @@ impl HistoryCommands {
     pub(crate) fn focus_search(&self) {
         self.state.filter_open.set(false);
         self.state.filter_menu.set(None);
+        self.state.focus_query_request.set(true);
         let query_ref = self.state.query_ref;
         let mode = self.mode;
         Owner::detached().run(|| {

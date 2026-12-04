@@ -62,6 +62,8 @@ pub(crate) fn app_content() -> impl IntoElement {
         None,
         None,
         None,
+        None,
+        None,
         Children::default(),
     );
 }
@@ -89,6 +91,8 @@ pub(crate) fn app_content_for_tsx(
     refs_dialogs: Option<Slot>,
     refs_reflog: Option<Slot>,
     reflog_inspector: Option<Slot>,
+    history_page: Option<Slot>,
+    history_inspector: Option<Slot>,
     search_palette: Option<Slot>,
     search_form: Option<Slot>,
     children: Children,
@@ -115,6 +119,8 @@ pub(crate) fn app_content_for_tsx(
         refs_dialogs,
         refs_reflog,
         reflog_inspector,
+        history_page,
+        history_inspector,
         search_palette,
         search_form,
         children,
@@ -143,6 +149,8 @@ fn app_content_inner(
     tsx_refs_dialogs: Option<Slot>,
     tsx_refs_reflog: Option<Slot>,
     tsx_reflog_inspector: Option<Slot>,
+    tsx_history_page: Option<Slot>,
+    tsx_history_inspector: Option<Slot>,
     tsx_search_palette: Option<Slot>,
     tsx_search_form: Option<Slot>,
     tsx_children: Children,
@@ -593,6 +601,7 @@ fn app_content_inner(
     let history_state = features::history::state::HistoryState {
         query: history_query,
         query_ref: element_ref(),
+        focus_query_request: signal(false),
         draft: filter_draft,
         filter_open,
         filter_position: signal(None),
@@ -614,6 +623,7 @@ fn app_content_inner(
         multi_commit_selection: signal(None),
         multi_anchor: signal(None),
         keyboard_nav: signal(None),
+        keyboard_focus: signal(None),
         multi_commit_data: signal(None),
         commit_info_loading: signal(Vec::new()),
         commit_load_queue: std::sync::Arc::default(),
@@ -1151,6 +1161,8 @@ fn app_content_inner(
                     tsx_refs_manager,
                     tsx_refs_reflog,
                     tsx_reflog_inspector,
+                    tsx_history_page,
+                    tsx_history_inspector,
                     tsx_children,
                 )
                 .into_element()

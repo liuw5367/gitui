@@ -138,6 +138,8 @@ pub(crate) struct HistoryState {
     pub(crate) query: Signal<String>,
     /// History 工具栏搜索框的句柄，供快捷键聚焦。
     pub(crate) query_ref: ElementRef,
+    /// TSX History 搜索框收到快捷键聚焦请求。
+    pub(crate) focus_query_request: Signal<bool>,
     /// 筛选浮层中尚未应用的条件。
     pub(crate) draft: Signal<FilterDraft>,
     /// 是否展开筛选浮层（设计板 05）。
@@ -174,6 +176,8 @@ pub(crate) struct HistoryState {
     pub(crate) multi_anchor: Signal<Option<(u64, String)>>,
     /// 键盘方向键写入的一次性请求，由主窗口的 effect 消费后清空。
     pub(crate) keyboard_nav: Signal<Option<KeyboardNav>>,
+    /// 最近一次键盘焦点提交，用于 TSX DataTable 的快捷导航锚点。
+    pub(crate) keyboard_focus: Signal<Option<(u64, String)>>,
     /// 多选提交的合并文件统计与逐项详情，异步结果需与 `multi_commit_selection` 匹配。
     pub(crate) multi_commit_data: Signal<Option<MultiCommitData>>,
     /// 当前正在后台读取信息的提交（标签页 ID 与完整 SHA）。

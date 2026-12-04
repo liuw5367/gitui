@@ -121,6 +121,7 @@ impl AppHandles {
         handles.history.state = crate::features::history::state::HistoryState {
             query,
             query_ref: element_ref(),
+            focus_query_request: signal(false),
             draft,
             filter_open: signal(false),
             filter_position: signal(None),
@@ -142,6 +143,7 @@ impl AppHandles {
             multi_commit_selection: signal(None),
             multi_anchor: signal(None),
             keyboard_nav: signal(None),
+            keyboard_focus: signal(None),
             multi_commit_data: signal(None),
             commit_info_loading: signal(handles.history.state.commit_info_loading.get_untracked()),
             commit_load_queue: std::sync::Arc::default(),

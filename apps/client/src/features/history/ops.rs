@@ -674,7 +674,7 @@ pub(crate) fn keyboard_toggle(shas: &mut Vec<String>, sha: &str) {
     }
 }
 
-pub(super) fn commit_matches_query(commit: &domain::Commit, needle: &str) -> bool {
+pub(crate) fn commit_matches_query(commit: &domain::Commit, needle: &str) -> bool {
     needle.is_empty()
         || commit.message.to_lowercase().contains(needle)
         || commit.summary.to_lowercase().contains(needle)

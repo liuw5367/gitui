@@ -262,6 +262,36 @@ impl AppApi {
         crate::native::reflog::inspector_action(self, action, value);
     }
 
+    /// Return History metadata and selection state for the TSX center page.
+    pub fn history_snapshot(&self) -> String {
+        crate::native::history::snapshot(self)
+    }
+
+    /// Return only the requested virtualized History row window.
+    pub fn history_rows(&self, start: f64, end: f64) -> String {
+        crate::native::history::rows(self, start.max(0.0) as usize, end.max(0.0) as usize)
+    }
+
+    /// Return the selected commit and its changed files for the TSX inspector.
+    pub fn history_inspector_snapshot(&self) -> String {
+        crate::native::history::inspector_snapshot(self)
+    }
+
+    /// Dispatch History list, filter, comparison and file inspector actions.
+    pub fn history_action(&self, action: String, value: String, index: f64, enabled: bool) {
+        crate::native::history::action(self, &action, &value, index.max(0.0) as usize, enabled);
+    }
+
+    /// Open the existing native commit action menu at the pointer location.
+    pub fn history_context_menu(&self, sha: String, x: f64, y: f64) {
+        crate::native::history::context_menu(self, &sha, x as f32, y as f32);
+    }
+
+    /// Open the existing file actions menu for a changed path in the selected commit.
+    pub fn history_file_context_menu(&self, path: String, x: f64, y: f64) {
+        crate::native::history::file_context_menu(self, &path, x as f32, y as f32);
+    }
+
     /// Return the active center-panel state and localized recovery labels.
     pub fn workspace_status_snapshot(&self) -> String {
         let language = self.settings.language.get_untracked().to_string();

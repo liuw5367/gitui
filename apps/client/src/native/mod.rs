@@ -5,6 +5,7 @@ pub(crate) mod blame;
 pub(crate) mod blame_text;
 pub(crate) mod changes;
 pub(crate) mod commit;
+pub(crate) mod history;
 pub(crate) mod icon;
 pub(crate) mod reflog;
 pub(crate) mod refs_dialogs;

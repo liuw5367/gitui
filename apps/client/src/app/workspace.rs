@@ -38,6 +38,8 @@ pub(crate) fn workspace(handles: &AppHandles) -> impl IntoElement + use<> {
         None,
         None,
         None,
+        None,
+        None,
         Children::default(),
     );
 }
@@ -57,6 +59,8 @@ pub(crate) fn workspace_for_tsx(
     tsx_refs_manager: Option<Slot>,
     tsx_refs_reflog: Option<Slot>,
     tsx_reflog_inspector: Option<Slot>,
+    tsx_history_page: Option<Slot>,
+    tsx_history_inspector: Option<Slot>,
     tsx_children: Children,
 ) -> impl IntoElement + use<> {
     return workspace_inner(
@@ -74,6 +78,8 @@ pub(crate) fn workspace_for_tsx(
         tsx_refs_manager,
         tsx_refs_reflog,
         tsx_reflog_inspector,
+        tsx_history_page,
+        tsx_history_inspector,
         tsx_children,
     );
 }
@@ -93,6 +99,8 @@ fn workspace_inner(
     tsx_refs_manager: Option<Slot>,
     tsx_refs_reflog: Option<Slot>,
     tsx_reflog_inspector: Option<Slot>,
+    tsx_history_page: Option<Slot>,
+    tsx_history_inspector: Option<Slot>,
     tsx_children: Children,
 ) -> impl IntoElement + use<> {
     let language = handles.language;
@@ -280,6 +288,8 @@ fn workspace_inner(
                     tsx_refs_manager,
                     tsx_refs_reflog,
                     tsx_reflog_inspector,
+                    tsx_history_page,
+                    tsx_history_inspector,
                     tsx_right_panel,
                     tsx_blame_panel,
                     tsx_commit_panel,
@@ -309,6 +319,8 @@ fn match_body(
     tsx_refs_manager: Option<Slot>,
     tsx_refs_reflog: Option<Slot>,
     tsx_reflog_inspector: Option<Slot>,
+    tsx_history_page: Option<Slot>,
+    tsx_history_inspector: Option<Slot>,
     tsx_right_panel: Option<Slot>,
     tsx_blame_panel: Option<Slot>,
     tsx_commit_panel: Option<Slot>,
@@ -419,6 +431,7 @@ fn match_body(
             tsx_workspace_status,
             tsx_refs_manager,
             tsx_refs_reflog,
+            tsx_history_page,
         ))
         .min(320.0),
         crate::ui::split::Pane::fixed(
@@ -440,6 +453,7 @@ fn match_body(
                         tsx_right_panel,
                         tsx_blame_panel,
                         tsx_reflog_inspector,
+                        tsx_history_inspector,
                         tsx_commit_panel,
                     )
                     .into_element()
@@ -521,6 +535,7 @@ fn center_content(
     tsx_workspace_status: Option<Slot>,
     tsx_refs_manager: Option<Slot>,
     tsx_refs_reflog: Option<Slot>,
+    tsx_history_page: Option<Slot>,
 ) -> impl IntoElement {
     let mode = search.state.mode;
     let refresh = history.clone();
@@ -687,6 +702,9 @@ fn center_content(
                 crate::Mode::GitLog => unreachable!(),
                 crate::Mode::History => {
                     if !current_has_history_diff.get() {
+                        if tsx_host && let Some(slot) = tsx_history_page.clone() {
+                            return view().w_full().h_full().slot(Some(slot), |slot| slot).into_element();
+                        }
                         let Some(tab) = history_tab.get() else {
                             if tsx_host {
                                 return view()
@@ -1452,6 +1470,7 @@ fn right_content(
     tsx_right_panel: Option<Slot>,
     tsx_blame_panel: Option<Slot>,
     tsx_reflog_inspector: Option<Slot>,
+    tsx_history_inspector: Option<Slot>,
     tsx_commit_panel: Option<Slot>,
 ) -> impl IntoElement {
     let mode = search.state.mode;
@@ -1494,15 +1513,22 @@ fn right_content(
             }
             match current_mode {
                 crate::Mode::GitLog => view().into_element(),
-                crate::Mode::History => inspector::inspector(
-                    &history.state,
-                    &history,
-                    tab,
-                    language,
-                    inspector_file_list_mode,
-                    crate::app::session::TreeOptions::from_settings(&settings_state.get()),
-                )
-                .into_element(),
+                crate::Mode::History => {
+                    if tsx_host {
+                        return view()
+                            .slot(tsx_history_inspector.clone(), |slot| slot)
+                            .into_element();
+                    }
+                    inspector::inspector(
+                        &history.state,
+                        &history,
+                        tab,
+                        language,
+                        inspector_file_list_mode,
+                        crate::app::session::TreeOptions::from_settings(&settings_state.get()),
+                    )
+                    .into_element()
+                }
                 crate::Mode::Agent => {
                     if tsx_host {
                         return view().slot(tsx_right_panel, |slot| slot).into_element();

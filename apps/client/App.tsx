@@ -30,6 +30,8 @@ import { CommitDialogs } from "./tsx/pages/commit/CommitDialogs";
 import { SyncDialog } from "./tsx/pages/sync/SyncDialog";
 import { BlamePage } from "./tsx/pages/history/Blame";
 import { BlameHistoryPanel } from "./tsx/pages/history/BlameHistoryPanel";
+import { History } from "./tsx/pages/history/History";
+import { CommitInspector } from "./tsx/pages/history/CommitInspector";
 
 mount(() => {
   const appContent = signal<AppContentRef | undefined>(undefined);
@@ -65,6 +67,8 @@ mount(() => {
           refsDialogs={<RefDialogs api={appContent} />}
           refsReflog={<Reflog api={appContent} />}
           reflogInspector={<ReflogInspector api={appContent} />}
+          historyPage={<History api={appContent} />}
+          historyInspector={<CommitInspector api={appContent} />}
           searchPalette={<CommandPalette api={appContent} />}
           searchForm={<CommandForm api={appContent} />}
         >

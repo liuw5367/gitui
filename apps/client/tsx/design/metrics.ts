@@ -99,4 +99,10 @@ export const metrics = {
   syncHeaderHeight: 44,
   syncFooterHeight: 48,
   diffReturnHeight: 34,
+  historyBarHeight: 32,
+  historyColumnsHeight: 28,
+  historyRowHeight: 28,
+  historyGraphLaneWidth: 10,
+  historyGraphNodeSize: 7,
+  historyInspectorInfoHeight: 232,
 } as const;

@@ -259,19 +259,27 @@ pub(crate) fn install(handles: &AppHandles, gallery_open: Signal<bool>) {
             );
             let focus_row = history
                 .state
-                .table_ref
-                .api::<nsh_base::DataTableApi>()
-                .and_then(|api| api.selection())
-                .and_then(|selection| selection.row)
-                .map(|row| row as usize);
+                .keyboard_focus
+                .get_untracked()
+                .filter(|(tab_id, _)| *tab_id == tab.id)
+                .and_then(|(_, sha)| rows.iter().position(|index| tab.commits[*index].sha == sha))
+                .or_else(|| {
+                    tab.selected_commit().and_then(|commit| {
+                        rows.iter()
+                            .position(|index| tab.commits[*index].sha == commit.sha)
+                    })
+                });
             let target = history.apply_keyboard_nav(nav, &rows, focus_row);
             history.state.keyboard_nav.set(None);
-            if let Some(row) = target
-                && let Some(api) = history.state.table_ref.api::<nsh_base::DataTableApi>()
-            {
-                let mut selection = nsh_base::DataTableSelection::default();
-                selection.row = Some(row as u32);
-                api.select(Some(selection));
+            if let Some(row) = target {
+                let visible_row = rows.get(row).and_then(|index| tab.commits.get(*index));
+                if let Some(commit) = visible_row {
+                    history
+                        .state
+                        .keyboard_focus
+                        .set(Some((tab.id, commit.sha.clone())));
+                }
+                history.state.scroll_request.set(Some(row));
             }
         });
     }
