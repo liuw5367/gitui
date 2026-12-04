@@ -52,3 +52,35 @@ export interface TitlebarSnapshot {
   rightInset: number;
   labels: TitlebarLabels;
 }
+
+export interface WorkspaceBannerAction {
+  id: string;
+  label: string;
+  value: string;
+}
+
+export interface WorkspaceBanner {
+  tone: "neutral" | "highlight" | "accent";
+  icon: string;
+  message: string;
+  actions: WorkspaceBannerAction[];
+  tabId: number;
+}
+
+export interface OperationBanner {
+  message: string;
+  conflicts: number;
+  hasPendingDrafts: boolean;
+  resolveLabel: string;
+  continueLabel: string;
+  abortLabel: string;
+  tabId: number;
+}
+
+export interface WorkspaceChromeSnapshot {
+  notice: string | null;
+  changeCount: number;
+  statusText: string;
+  stateBanner: WorkspaceBanner | null;
+  operationBanner: OperationBanner | null;
+}

@@ -7,6 +7,8 @@ import { GitLog } from "./tsx/pages/git-log/GitLog";
 import { AskPass } from "./tsx/pages/auth/AskPass";
 import { Titlebar } from "./tsx/workspace/Titlebar";
 import { Toolbar } from "./tsx/workspace/Toolbar";
+import { WorkspaceBanners } from "./tsx/workspace/WorkspaceBanners";
+import { StatusBar } from "./tsx/workspace/StatusBar";
 
 mount(() => {
   const appContent = signal<AppContentRef | undefined>(undefined);
@@ -24,6 +26,8 @@ mount(() => {
           ref={(ref) => appContent.set(ref)}
           titlebar={<Titlebar api={appContent} />}
           toolbar={<Toolbar api={appContent} />}
+          banners={<WorkspaceBanners api={appContent} />}
+          statusbar={<StatusBar api={appContent} />}
         >
           <>
             <Welcome api={appContent} />

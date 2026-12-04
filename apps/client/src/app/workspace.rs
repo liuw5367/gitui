@@ -1,4 +1,4 @@
-//! 工作区：标题栏 + 工具栏 + 引用侧栏 + 中栏主视图 + 右侧检查器 + 状态栏。
+//! 工作区：应用壳层 + 引用侧栏 + 中栏主视图 + 右侧检查器。
 //!
 //! Changes 启动时在中栏显示 History 提交列表，选中工作区文件后整栏切换到 Diff。
 //! 打开失败时在正文区显示错误面板。
@@ -23,17 +23,27 @@ use nsh_core::prelude::*;
 
 /// 主窗口版式：工具条 + 侧栏 + 主体 + 状态栏。
 pub(crate) fn workspace(handles: &AppHandles) -> impl IntoElement + use<> {
-    return workspace_inner(handles, false, None, None, Children::default());
+    return workspace_inner(handles, false, None, None, None, None, Children::default());
 }
 
-/// TSX 宿主版式：保留原生工具条与栏位，逐个由 TSX 覆盖中栏页面。
+/// TSX 宿主版式：由 TSX 提供壳层槽位和中栏页面，Rust 保留栏位与业务状态。
 pub(crate) fn workspace_for_tsx(
     handles: &AppHandles,
     tsx_titlebar: Option<Slot>,
     tsx_toolbar: Option<Slot>,
+    tsx_banners: Option<Slot>,
+    tsx_statusbar: Option<Slot>,
     tsx_children: Children,
 ) -> impl IntoElement + use<> {
-    return workspace_inner(handles, true, tsx_titlebar, tsx_toolbar, tsx_children);
+    return workspace_inner(
+        handles,
+        true,
+        tsx_titlebar,
+        tsx_toolbar,
+        tsx_banners,
+        tsx_statusbar,
+        tsx_children,
+    );
 }
 
 fn workspace_inner(
@@ -41,6 +51,8 @@ fn workspace_inner(
     tsx_host: bool,
     tsx_titlebar: Option<Slot>,
     tsx_toolbar: Option<Slot>,
+    tsx_banners: Option<Slot>,
+    tsx_statusbar: Option<Slot>,
     tsx_children: Children,
 ) -> impl IntoElement + use<> {
     let language = handles.language;
@@ -171,6 +183,29 @@ fn workspace_inner(
         )
         .into_element()
     };
+    let banners = if tsx_host {
+        view().slot(tsx_banners, |slot| slot).into_element()
+    } else {
+        view()
+            .child(shell::state_banner(
+                language,
+                current,
+                active,
+                session.clone(),
+                settings.clone(),
+                &refs,
+                &sync,
+                &commit,
+                &search,
+            ))
+            .child(shell::op_banner(language, current, &merge))
+            .into_element()
+    };
+    let statusbar = if tsx_host {
+        view().slot(tsx_statusbar, |slot| slot).into_element()
+    } else {
+        shell::statusbar(language, current, notice).into_element()
+    };
     return view()
         .w_full()
         .h_full()
@@ -178,18 +213,7 @@ fn workspace_inner(
         .bg(move || design::content())
         .child(titlebar)
         .child(toolbar)
-        .child(shell::state_banner(
-            language,
-            current,
-            active,
-            session.clone(),
-            settings.clone(),
-            &refs,
-            &sync,
-            &commit,
-            &search,
-        ))
-        .child(shell::op_banner(language, current, &merge))
+        .child(banners)
         .child(
             view()
                 .w_full()
@@ -213,7 +237,7 @@ fn workspace_inner(
                     tsx_children,
                 )),
         )
-        .child(shell::statusbar(language, current, notice));
+        .child(statusbar);
 }
 
 #[allow(clippy::too_many_arguments)]

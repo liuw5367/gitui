@@ -38,7 +38,7 @@ pub(crate) fn app() -> impl IntoElement {
 }
 
 pub(crate) fn app_content() -> impl IntoElement {
-    return app_content_inner(None, None, None, Children::default());
+    return app_content_inner(None, None, None, None, None, Children::default());
 }
 
 /// TSX 宿主入口：与原生根组件共用同一引导流程，并注册页面用例 API。
@@ -46,15 +46,19 @@ pub(crate) fn app_content_for_tsx(
     cx: Scope<NoEvent>,
     titlebar: Option<Slot>,
     toolbar: Option<Slot>,
+    banners: Option<Slot>,
+    statusbar: Option<Slot>,
     children: Children,
 ) -> impl IntoElement {
-    return app_content_inner(Some(cx), titlebar, toolbar, children);
+    return app_content_inner(Some(cx), titlebar, toolbar, banners, statusbar, children);
 }
 
 fn app_content_inner(
     cx: Option<Scope<NoEvent>>,
     tsx_titlebar: Option<Slot>,
     tsx_toolbar: Option<Slot>,
+    tsx_banners: Option<Slot>,
+    tsx_statusbar: Option<Slot>,
     tsx_children: Children,
 ) -> impl IntoElement {
     let tsx_host = cx.is_some();
@@ -830,6 +834,9 @@ fn app_content_inner(
             search: handles.search.clone(),
             refs: handles.refs.clone(),
             settings: handles.settings.clone(),
+            sync: handles.sync.clone(),
+            commit: handles.commit.clone(),
+            merge: handles.merge.clone(),
         });
     }
 
@@ -1042,6 +1049,8 @@ fn app_content_inner(
                     &handles_for_screen,
                     tsx_titlebar,
                     tsx_toolbar,
+                    tsx_banners,
+                    tsx_statusbar,
                     tsx_children,
                 )
                 .into_element()

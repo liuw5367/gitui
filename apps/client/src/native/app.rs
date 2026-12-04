@@ -4,9 +4,12 @@
 
 use crate::askpass::AskPassUi;
 use crate::features::SessionHandle;
+use crate::features::commit::commands::CommitCommands;
+use crate::features::merge::commands::MergeCommands;
 use crate::features::refs::commands::RefsCommands;
 use crate::features::search::commands::SearchCommands;
 use crate::features::settings::commands::SettingsCommands;
+use crate::features::sync::commands::SyncCommands;
 use crate::features::welcome::commands::WelcomeCommands;
 use crate::features::welcome::state::{CloneProtocol, RepoForm};
 use crate::i18n;
@@ -22,6 +25,84 @@ pub(crate) struct AppApi {
     pub(crate) search: SearchCommands,
     pub(crate) refs: RefsCommands,
     pub(crate) settings: SettingsCommands,
+    pub(crate) sync: SyncCommands,
+    pub(crate) commit: CommitCommands,
+    pub(crate) merge: MergeCommands,
+}
+
+fn workspace_state_banner(language: &str, tab: &crate::app::session::Tab) -> Option<Value> {
+    let action = |id: &str, key: &str, value: &str| json!({ "id": id, "label": i18n::t(language, key), "value": value });
+    let (tone, icon, message, actions) = match tab.problem {
+        crate::app::session::RepoProblem::NotFound => (
+            "neutral",
+            "info",
+            i18n::with_arguments(
+                language,
+                "state.repoNotFound",
+                &[("path", tab.path.clone())],
+            ),
+            vec![
+                action("locate-repo", "state.locate", ""),
+                action("close-tab", "common.close", ""),
+            ],
+        ),
+        crate::app::session::RepoProblem::NotARepository => (
+            "neutral",
+            "info",
+            i18n::with_arguments(
+                language,
+                "state.notARepository",
+                &[("path", tab.path.clone())],
+            ),
+            vec![
+                action("init-here", "state.initHere", ""),
+                action("open-parent", "state.openParent", ""),
+                action("close-tab", "common.close", ""),
+            ],
+        ),
+        crate::app::session::RepoProblem::None => match tab.sync_fault {
+            Some(fault) => {
+                let message_key = match fault {
+                    domain::NetworkFault::AuthRequired => "state.authRequired",
+                    domain::NetworkFault::Offline => "state.offline",
+                    domain::NetworkFault::Rejected => "state.rejected",
+                };
+                (
+                    "neutral",
+                    "globe",
+                    i18n::t(language, message_key),
+                    vec![
+                        action("open-credentials", "state.openCredentials", ""),
+                        action("dismiss-sync-fault", "state.dismiss", ""),
+                    ],
+                )
+            }
+            None => match &tab.head {
+                git::HeadState::Detached { sha } => {
+                    let short: String = sha.chars().take(7).collect();
+                    (
+                        "highlight",
+                        "branch",
+                        i18n::with_arguments(language, "state.detached", &[("short", short)]),
+                        vec![
+                            action("create-branch", "state.createBranch", sha),
+                            action("checkout-default", "state.checkoutMain", ""),
+                        ],
+                    )
+                }
+                git::HeadState::Unborn { branch } => (
+                    "neutral",
+                    "plus",
+                    i18n::with_arguments(language, "state.unborn", &[("branch", branch.clone())]),
+                    vec![action("initial-commit", "state.createInitialCommit", "")],
+                ),
+                git::HeadState::Branch(_) => return None,
+            },
+        },
+    };
+    return Some(
+        json!({ "tone": tone, "icon": icon, "message": message, "actions": actions, "tabId": tab.id }),
+    );
 }
 
 #[methods]
@@ -234,6 +315,92 @@ impl AppApi {
             },
         })
         .to_string();
+    }
+
+    /// Return repository banners and status-bar values for the TSX workspace shell.
+    pub fn workspace_chrome_snapshot(&self) -> String {
+        let language = self.commands.language.get_untracked().to_string();
+        let tab = self
+            .session
+            .tabs
+            .with_untracked(|tabs| tabs.get(self.session.active.get_untracked()).cloned());
+        let change_count = tab.as_ref().map_or(0, |tab| tab.status.len());
+        let status_text = i18n::with_arguments(
+            &language,
+            "changes.changesCount",
+            &[("count", change_count.to_string())],
+        );
+        let state_banner = tab
+            .as_ref()
+            .filter(|tab| tab.loaded)
+            .and_then(|tab| workspace_state_banner(&language, tab));
+        let operation_banner = tab
+            .as_ref()
+            .filter(|tab| tab.loaded && tab.operation != git::Operation::None)
+            .map(|tab| {
+                let conflicts = tab.conflicts.len();
+                json!({
+                    "message": i18n::with_arguments(
+                        &language,
+                        "operation.banner",
+                        &[
+                            ("operation", crate::features::merge::ops::operation_label(&language, tab.operation)),
+                            ("files", conflicts.to_string()),
+                        ],
+                    ),
+                    "conflicts": conflicts,
+                    "hasPendingDrafts": !tab.conflict_drafts.is_empty(),
+                    "resolveLabel": i18n::t(&language, "conflicts.resolve"),
+                    "continueLabel": i18n::t(&language, "operation.continue"),
+                    "abortLabel": i18n::t(&language, "operation.abort"),
+                    "tabId": tab.id,
+                })
+            });
+        return json!({
+            "notice": self.session.notice.get_untracked(),
+            "changeCount": change_count,
+            "statusText": status_text,
+            "stateBanner": state_banner,
+            "operationBanner": operation_banner,
+        })
+        .to_string();
+    }
+
+    /// Dispatch one repository-banner action to the existing application command.
+    pub fn workspace_action(&self, action: String, tab_id: f64, value: String) {
+        let tab_id = tab_id.max(0.0) as u64;
+        if !self.is_active_tab(tab_id) {
+            return;
+        }
+        if action == "close-tab" {
+            self.session.close_tab_id(tab_id);
+            return;
+        }
+        match action.as_str() {
+            "locate-repo" => self.session.locate_repo(),
+            "init-here" => self.session.init_here(),
+            "open-parent" => self.session.open_parent(),
+            "open-credentials" => self
+                .settings
+                .go_settings_section(crate::features::settings::state::Section::Credentials),
+            "dismiss-sync-fault" => self.sync.clear_sync_fault(),
+            "create-branch" => self
+                .search
+                .open_form_from(crate::features::search::FormKind::NewBranch, value),
+            "checkout-default" => self.refs.checkout_default_branch(),
+            "initial-commit" => self.commit.create_initial_commit(),
+            "resolve-conflicts" => self.merge.open_conflict(),
+            "continue-operation" => self.merge.continue_op(),
+            "abort-operation" => self.merge.abort_operation(),
+            _ => {}
+        }
+    }
+
+    fn is_active_tab(&self, tab_id: u64) -> bool {
+        self.session.tabs.with_untracked(|tabs| {
+            tabs.get(self.session.active.get_untracked())
+                .is_some_and(|tab| tab.id == tab_id)
+        })
     }
 
     /// Dispatch one supported titlebar or repository-tab action.
