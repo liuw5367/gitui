@@ -63,6 +63,7 @@ pub fn AppContent(_props: AppContentProps, cx: Scope<NoEvent>) -> impl IntoEleme
         _props.settings_git,
         _props.settings_credentials,
         _props.settings_shortcuts,
+        _props.settings_about,
         _props.children,
     )
 }
@@ -87,8 +88,22 @@ pub struct AppContentProps {
     pub settings_credentials: Option<Slot>,
     /// Shortcut settings controls mounted inside the native Settings window.
     pub settings_shortcuts: Option<Slot>,
+    /// About settings controls mounted inside the native Settings window.
+    pub settings_about: Option<Slot>,
     /// TSX pages mounted in the workspace's center column; Welcome may cover the window.
     pub children: Children,
+}
+
+#[derive(Clone, PartialEq, Props)]
+pub struct BrandMarkProps {
+    /// Brand image edge length in points.
+    pub size: Option<f32>,
+}
+
+/// App icon artwork rendered by the existing native asset view.
+#[component]
+pub fn BrandMark(props: BrandMarkProps) -> impl IntoElement {
+    ui::icon::brand_mark(props.size.unwrap_or(36.0))
 }
 
 /// 由 `nsh.json` 的应用显示名称创建窗口标题。
@@ -113,7 +128,8 @@ fn native(registry: &mut Registry) {
     registry
         .register::<AppContent>()
         .module::<Brand>()
-        .register::<native::icon::Icon>();
+        .register::<native::icon::Icon>()
+        .register::<BrandMark>();
     app::hotkeys::register(registry);
 }
 

@@ -49,6 +49,7 @@ pub(crate) fn app_content() -> impl IntoElement {
         None,
         None,
         None,
+        None,
         Children::default(),
     );
 }
@@ -65,6 +66,7 @@ pub(crate) fn app_content_for_tsx(
     settings_git: Option<Slot>,
     settings_credentials: Option<Slot>,
     settings_shortcuts: Option<Slot>,
+    settings_about: Option<Slot>,
     children: Children,
 ) -> impl IntoElement {
     return app_content_inner(
@@ -78,6 +80,7 @@ pub(crate) fn app_content_for_tsx(
         settings_git,
         settings_credentials,
         settings_shortcuts,
+        settings_about,
         children,
     );
 }
@@ -93,6 +96,7 @@ fn app_content_inner(
     tsx_settings_git: Option<Slot>,
     tsx_settings_credentials: Option<Slot>,
     tsx_settings_shortcuts: Option<Slot>,
+    tsx_settings_about: Option<Slot>,
     tsx_children: Children,
 ) -> impl IntoElement {
     let tsx_host = cx.is_some();
@@ -1126,6 +1130,7 @@ fn app_content_inner(
             tsx_settings_git,
             tsx_settings_credentials,
             tsx_settings_shortcuts,
+            tsx_settings_about,
         ))
         .child(features::commit::rewrite_dialog::rewrite_dialog(
             &handles.commit.state,

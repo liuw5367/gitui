@@ -702,6 +702,101 @@ impl AppApi {
         }
     }
 
+    /// Return static About content with the current application version and localized labels.
+    pub fn settings_about_snapshot(&self) -> String {
+        let language = self.settings.language.get_untracked().to_string();
+        let architecture_key = if cfg!(target_arch = "aarch64") {
+            "settings.appleSilicon"
+        } else {
+            "settings.intel"
+        };
+        let labels = [
+            "links",
+            "website",
+            "visit",
+            "source",
+            "githubLink",
+            "reportIssue",
+            "reportIssueHint",
+            "issues",
+            "licenses",
+            "licensesUnknown",
+            "view",
+            "credits",
+            "builtWith",
+            "builtWithHint",
+            "copyright",
+            "notChecked",
+        ]
+        .into_iter()
+        .map(|suffix| {
+            let key = format!("settings.{suffix}");
+            let value = i18n::t(&language, key.as_str());
+            (suffix.to_string(), json!(value))
+        })
+        .collect::<Map<String, Value>>();
+        let version_line = i18n::with_arguments(
+            &language,
+            "settings.versionLine",
+            &[
+                ("version", crate::brand::VERSION.to_string()),
+                ("build", crate::brand::BUILD.to_string()),
+                ("arch", i18n::t(&language, architecture_key)),
+                ("status", i18n::t(&language, "settings.notChecked")),
+            ],
+        );
+        return json!({
+            "labels": labels,
+            "productName": crate::brand::PRODUCT_NAME,
+            "versionLine": version_line,
+            "links": [
+                {
+                    "id": "website",
+                    "title": i18n::t(&language, "settings.website"),
+                    "description": crate::brand::REPOSITORY_URL,
+                    "actionLabel": i18n::t(&language, "settings.visit"),
+                    "mono": true,
+                },
+                {
+                    "id": "source",
+                    "title": i18n::t(&language, "settings.source"),
+                    "description": crate::brand::REPOSITORY_URL,
+                    "actionLabel": i18n::t(&language, "settings.githubLink"),
+                    "mono": true,
+                },
+                {
+                    "id": "issues",
+                    "title": i18n::t(&language, "settings.reportIssue"),
+                    "description": i18n::t(&language, "settings.reportIssueHint"),
+                    "actionLabel": i18n::t(&language, "settings.issues"),
+                    "mono": false,
+                },
+                {
+                    "id": "licenses",
+                    "title": i18n::t(&language, "settings.licenses"),
+                    "description": i18n::t(&language, "settings.licensesUnknown"),
+                    "actionLabel": i18n::t(&language, "settings.view"),
+                    "mono": false,
+                },
+            ],
+        })
+        .to_string();
+    }
+
+    /// Open only the known About destinations; the TSX page cannot pass arbitrary URLs.
+    pub fn settings_about_action(&self, action: String) {
+        let url = match action.as_str() {
+            "website" | "source" | "licenses" => crate::brand::REPOSITORY_URL,
+            "issues" => crate::brand::ISSUES_URL,
+            _ => return,
+        };
+        crate::shared::os::open_browser(
+            self.settings.notice,
+            self.settings.language,
+            url.to_string(),
+        );
+    }
+
     /// Return the active Agent panel's plan, permissions and recent audit entries.
     pub fn agent_snapshot(&self) -> String {
         let language = self.commands.language.get_untracked().to_string();

@@ -1,6 +1,6 @@
 import { mount, signal } from "nsh";
 import { Window } from "nsh/desktop";
-import { AppContent, Brand } from "app/native";
+import { AppContent, Brand, BrandMark } from "app/native";
 import type { AppContentRef } from "app/native";
 import { Welcome } from "./tsx/pages/welcome/Welcome";
 import { GitLog } from "./tsx/pages/git-log/GitLog";
@@ -15,6 +15,7 @@ import { SettingsGeneral } from "./tsx/pages/settings/General";
 import { SettingsGit } from "./tsx/pages/settings/Git";
 import { SettingsCredentials } from "./tsx/pages/settings/Credentials";
 import { SettingsShortcuts } from "./tsx/pages/settings/Shortcuts";
+import { SettingsAbout } from "./tsx/pages/settings/About";
 
 mount(() => {
   const appContent = signal<AppContentRef | undefined>(undefined);
@@ -39,6 +40,7 @@ mount(() => {
           settingsGit={<SettingsGit api={appContent} />}
           settingsCredentials={<SettingsCredentials api={appContent} />}
           settingsShortcuts={<SettingsShortcuts api={appContent} />}
+          settingsAbout={<SettingsAbout api={appContent} />}
         >
           <>
             <Welcome api={appContent} />

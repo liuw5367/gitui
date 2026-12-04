@@ -24,6 +24,7 @@ pub(crate) fn settings(
     tsx_git: Option<Slot>,
     tsx_credentials: Option<Slot>,
     tsx_shortcuts: Option<Slot>,
+    tsx_about: Option<Slot>,
 ) -> impl IntoElement + use<> {
     let language = cmd.language;
     let section = state.settings_section;
@@ -50,6 +51,7 @@ pub(crate) fn settings(
                     tsx_git,
                     tsx_credentials,
                     tsx_shortcuts,
+                    tsx_about,
                 )),
         )
         .child(restore_confirm(state, cmd));
@@ -257,6 +259,7 @@ fn main(
     tsx_git: Option<Slot>,
     tsx_credentials: Option<Slot>,
     tsx_shortcuts: Option<Slot>,
+    tsx_about: Option<Slot>,
 ) -> impl IntoElement + use<> {
     let language = cmd.language;
     let theme_mode = cmd.theme_mode;
@@ -288,6 +291,7 @@ fn main(
     let git_page = tsx_git;
     let credentials_page = tsx_credentials;
     let shortcuts_page = tsx_shortcuts;
+    let about_page = tsx_about;
     let api = SettingsActions::new(cmd);
     return view().flex_1().min_w_0().h_full().child(
         scroll().w_full().h_full().child(
@@ -347,7 +351,12 @@ fn main(
                             }
                         }
                         Section::About => {
-                            super::about::about(language, api.open_browser.clone()).into_element()
+                            if let Some(slot) = about_page {
+                                view().slot(Some(slot), |slot| slot).into_element()
+                            } else {
+                                super::about::about(language, api.open_browser.clone())
+                                    .into_element()
+                            }
                         }
                         Section::Git => {
                             if let Some(slot) = git_page {
