@@ -415,6 +415,166 @@ impl AppApi {
         }
     }
 
+    /// Return Credentials & tools values for the TSX Settings page.
+    pub fn settings_credentials_snapshot(&self) -> String {
+        let language = self.settings.language.get_untracked().to_string();
+        let settings = self.settings.state.settings_state.get_untracked();
+        let labels = [
+            "gitCredentials",
+            "gitCredentialsHint",
+            "credentialHelper",
+            "credentialHelperHint",
+            "gitHelperNone",
+            "sshForRemotes",
+            "sshForRemotesHint",
+            "sshKeys",
+            "sshKeysHint",
+            "sshNoKeys",
+            "copyPublicKey",
+            "tools",
+            "toolsHint",
+            "externalEditor",
+            "externalEditorHint",
+            "editorVscode",
+            "editorCursor",
+            "editorZed",
+            "editorTerminal",
+            "diffTool",
+            "diffToolHint",
+            "diffBuiltin",
+            "diffFileMerge",
+            "diffKaleidoscope",
+            "mergeTool",
+            "mergeToolHint",
+            "mergeBuiltin",
+            "mergeFileMerge",
+            "terminal",
+            "terminalHint",
+            "terminalTerminal",
+            "terminalIterm",
+            "terminalWarp",
+            "editorForMessages",
+            "editorForMessagesHint",
+            "network",
+            "proxy",
+            "proxyHint",
+            "proxySystem",
+            "proxyNone",
+            "proxyManual",
+            "proxyUrl",
+            "verifySsl",
+            "verifySslHint",
+            "systemGitConfig",
+            "systemGitConfigHint",
+        ]
+        .into_iter()
+        .map(|suffix| {
+            let key = format!("settings.{suffix}");
+            let value = i18n::t(&language, key.as_str());
+            (suffix.to_string(), json!(value))
+        })
+        .collect::<Map<String, Value>>();
+        let helper = self.settings.state.credential_helper.get_untracked();
+        let helper = if helper.trim().is_empty() {
+            i18n::t(&language, "settings.gitHelperNone")
+        } else {
+            helper
+        };
+        let ssh_keys = self
+            .settings
+            .state
+            .ssh_keys
+            .get_untracked()
+            .into_iter()
+            .map(|entry| {
+                json!({
+                    "name": entry.name,
+                    "fingerprint": entry.fingerprint,
+                    "pathDisplay": entry.path_display,
+                    "publicName": entry.public_name,
+                })
+            })
+            .collect::<Vec<_>>();
+        return json!({
+            "labels": labels,
+            "credentialHelper": helper,
+            "sshForRemotes": settings.ssh_for_new_remotes,
+            "sshKeys": ssh_keys,
+            "externalEditor": settings.external_editor,
+            "diffTool": settings.diff_tool,
+            "mergeTool": settings.merge_tool,
+            "terminal": settings.terminal,
+            "editorForMessages": settings.external_editor_for_messages,
+            "proxyMode": settings.proxy_mode,
+            "proxyUrl": settings.proxy_url,
+            "verifySsl": settings.verify_ssl,
+            "systemGitConfig": settings.use_system_git_config,
+        })
+        .to_string();
+    }
+
+    /// Dispatch Credentials & tools edits through the existing settings persistence and key-copy code.
+    pub fn settings_credentials_action(&self, action: String, value: String) {
+        match action.as_str() {
+            "ssh-for-remotes" => self
+                .settings
+                .update_settings(|settings| settings.ssh_for_new_remotes = value == "true"),
+            "copy-public-key" => self.settings.copy_ssh_public_key(value),
+            "external-editor" => match value.as_str() {
+                "vscode" | "cursor" | "zed" | "terminal" => self
+                    .settings
+                    .update_settings(|settings| settings.external_editor = value),
+                _ => {}
+            },
+            "diff-tool" => match value.as_str() {
+                "builtin" | "filemerge" | "kaleidoscope" => self
+                    .settings
+                    .update_settings(|settings| settings.diff_tool = value),
+                _ => {}
+            },
+            "merge-tool" => match value.as_str() {
+                "builtin" | "filemerge" => self
+                    .settings
+                    .update_settings(|settings| settings.merge_tool = value),
+                _ => {}
+            },
+            "terminal" => match value.as_str() {
+                "terminal" | "iterm" | "warp" => self
+                    .settings
+                    .update_settings(|settings| settings.terminal = value),
+                _ => {}
+            },
+            "editor-for-messages" => self.settings.update_settings(|settings| {
+                settings.external_editor_for_messages = value == "true"
+            }),
+            "proxy-mode" => match value.as_str() {
+                "system" | "none" | "manual" => self
+                    .settings
+                    .update_settings(|settings| settings.proxy_mode = value),
+                _ => {}
+            },
+            "proxy-url" => {
+                let value = value.trim().to_string();
+                if self
+                    .settings
+                    .state
+                    .settings_state
+                    .with_untracked(|settings| settings.proxy_url != value)
+                {
+                    self.settings
+                        .update_settings(|settings| settings.proxy_url = value);
+                }
+            }
+            "verify-ssl" => self
+                .settings
+                .update_settings(|settings| settings.verify_ssl = value == "true"),
+            "system-git-config" => self
+                .settings
+                .update_settings(|settings| settings.use_system_git_config = value == "true"),
+            _ => {}
+        }
+    }
+
     /// Return the active Agent panel's plan, permissions and recent audit entries.
     pub fn agent_snapshot(&self) -> String {
         let language = self.commands.language.get_untracked().to_string();

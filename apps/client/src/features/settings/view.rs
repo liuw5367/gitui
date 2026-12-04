@@ -22,6 +22,7 @@ pub(crate) fn settings(
     tab: Option<Tab>,
     tsx_general: Option<Slot>,
     tsx_git: Option<Slot>,
+    tsx_credentials: Option<Slot>,
 ) -> impl IntoElement + use<> {
     let language = cmd.language;
     let section = state.settings_section;
@@ -40,7 +41,7 @@ pub(crate) fn settings(
                     let _ = section.get();
                     side(language, section).into_element()
                 }))
-                .child(main(state, cmd, tab, tsx_general, tsx_git)),
+                .child(main(state, cmd, tab, tsx_general, tsx_git, tsx_credentials)),
         )
         .child(restore_confirm(state, cmd));
 }
@@ -245,6 +246,7 @@ fn main(
     tab: Option<Tab>,
     tsx_general: Option<Slot>,
     tsx_git: Option<Slot>,
+    tsx_credentials: Option<Slot>,
 ) -> impl IntoElement + use<> {
     let language = cmd.language;
     let theme_mode = cmd.theme_mode;
@@ -274,6 +276,7 @@ fn main(
     let agent_cmd = cmd.clone();
     let credentials_cmd = cmd.clone();
     let git_page = tsx_git;
+    let credentials_page = tsx_credentials;
     let api = SettingsActions::new(cmd);
     return view().flex_1().min_w_0().h_full().child(
         scroll().w_full().h_full().child(
@@ -357,8 +360,12 @@ fn main(
                         )
                         .into_element(),
                         Section::Credentials => {
-                            super::credentials::credentials_page(credentials_cmd.clone())
-                                .into_element()
+                            if let Some(slot) = credentials_page {
+                                view().slot(Some(slot), |slot| slot).into_element()
+                            } else {
+                                super::credentials::credentials_page(credentials_cmd.clone())
+                                    .into_element()
+                            }
                         }
                         Section::Agent => {
                             super::agent::agent_page(agent_cmd.clone()).into_element()

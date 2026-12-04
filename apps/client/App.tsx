@@ -13,6 +13,7 @@ import { AgentPanel } from "./tsx/pages/agent/AgentPanel";
 import { GalleryWindow } from "./tsx/pages/dev/GalleryWindow";
 import { SettingsGeneral } from "./tsx/pages/settings/General";
 import { SettingsGit } from "./tsx/pages/settings/Git";
+import { SettingsCredentials } from "./tsx/pages/settings/Credentials";
 
 mount(() => {
   const appContent = signal<AppContentRef | undefined>(undefined);
@@ -35,6 +36,7 @@ mount(() => {
           rightPanel={<AgentPanel api={appContent} />}
           settingsGeneral={<SettingsGeneral api={appContent} />}
           settingsGit={<SettingsGit api={appContent} />}
+          settingsCredentials={<SettingsCredentials api={appContent} />}
         >
           <>
             <Welcome api={appContent} />
