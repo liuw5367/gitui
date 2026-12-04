@@ -7,7 +7,7 @@ use crate::app::handles::AppHandles;
 use crate::app::session::Tab;
 use crate::brand::ThemeMode;
 use crate::filters::FilterDraft;
-use crate::{Mode, acceptance, brand, design, features, i18n, shortcuts};
+use crate::{Mode, acceptance, brand, design, features, i18n, shortcuts, ui};
 use git::LogFilter;
 use nsh_base::theme_overrides;
 use nsh_core::desktop::{CloseReason, TitleBarOptions, TitleBarStyle, WindowAttributes};
@@ -56,6 +56,7 @@ pub(crate) fn app_content() -> impl IntoElement {
         None,
         None,
         None,
+        None,
         Children::default(),
     );
 }
@@ -79,6 +80,7 @@ pub(crate) fn app_content_for_tsx(
     refs_manager: Option<Slot>,
     refs_dialogs: Option<Slot>,
     refs_reflog: Option<Slot>,
+    reflog_inspector: Option<Slot>,
     children: Children,
 ) -> impl IntoElement {
     return app_content_inner(
@@ -99,6 +101,7 @@ pub(crate) fn app_content_for_tsx(
         refs_manager,
         refs_dialogs,
         refs_reflog,
+        reflog_inspector,
         children,
     );
 }
@@ -121,6 +124,7 @@ fn app_content_inner(
     tsx_refs_manager: Option<Slot>,
     tsx_refs_dialogs: Option<Slot>,
     tsx_refs_reflog: Option<Slot>,
+    tsx_reflog_inspector: Option<Slot>,
     tsx_children: Children,
 ) -> impl IntoElement {
     let tsx_host = cx.is_some();
@@ -1123,6 +1127,7 @@ fn app_content_inner(
                     tsx_refs_sidebar,
                     tsx_refs_manager,
                     tsx_refs_reflog,
+                    tsx_reflog_inspector,
                     tsx_children,
                 )
                 .into_element()

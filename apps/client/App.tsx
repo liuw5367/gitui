@@ -22,6 +22,7 @@ import { RefsSidebar } from "./tsx/pages/refs/RefsSidebar";
 import { RefsManager } from "./tsx/pages/refs/RefsManager";
 import { RefDialogs } from "./tsx/pages/refs/RefDialogs";
 import { Reflog } from "./tsx/pages/history/Reflog";
+import { ReflogInspector } from "./tsx/pages/history/ReflogInspector";
 
 mount(() => {
   const appContent = signal<AppContentRef | undefined>(undefined);
@@ -53,6 +54,7 @@ mount(() => {
           refsManager={<RefsManager api={appContent} />}
           refsDialogs={<RefDialogs api={appContent} />}
           refsReflog={<Reflog api={appContent} />}
+          reflogInspector={<ReflogInspector api={appContent} />}
         >
           <>
             <Welcome api={appContent} />

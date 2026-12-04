@@ -27,6 +27,24 @@ struct ReflogContextAction {
     y: f32,
 }
 
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ReflogFileAction {
+    #[serde(flatten)]
+    entry: ReflogActionEntry,
+    path: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ReflogFileContextAction {
+    #[serde(flatten)]
+    entry: ReflogActionEntry,
+    id: String,
+    x: f32,
+    y: f32,
+}
+
 fn labels(language: &str) -> Map<String, Value> {
     [
         "reflog.hint",
@@ -40,10 +58,225 @@ fn labels(language: &str) -> Map<String, Value> {
         "error.retry",
         "common.loading",
         "common.menuHint",
+        "reflog.detailsLoading",
+        "reflog.detailsFailed",
+        "reflog.selectEntry",
+        "files.empty",
+        "files.changedCount",
+        "files.expandAll",
+        "files.collapseAll",
+        "files.multiFilesFailed",
+        "files.retry",
+        "files.copySha",
+        "files.info.refsInline",
+        "changelists.flat",
+        "changelists.tree",
     ]
     .into_iter()
     .map(|key| (key.to_string(), json!(i18n::t(language, key))))
     .collect()
+}
+
+fn identity(name: &str, email: &str) -> String {
+    if email.is_empty() {
+        return name.to_string();
+    }
+    return format!("{name} <{email}>");
+}
+
+fn serialize_tree(items: &[crate::ui::tree::TreeItem]) -> Vec<Value> {
+    return items
+        .iter()
+        .map(|item| {
+            json!({
+                "id": item.id.as_ref(),
+                "label": item.label.as_ref(),
+                "children": serialize_tree(&item.children),
+            })
+        })
+        .collect();
+}
+
+fn key_json(key: &ReflogEntryKey) -> Value {
+    return json!({
+        "tabId": key.tab_id,
+        "path": key.path.as_str(),
+        "index": key.index,
+        "sha": key.sha.as_str(),
+        "action": key.action.as_str(),
+        "summary": key.summary.as_str(),
+        "timestamp": key.timestamp,
+    });
+}
+
+/// Return the selected Reflog commit and file inspector data for the TSX right panel.
+pub(crate) fn inspector_snapshot(app: &AppApi) -> String {
+    let language = app.settings.language.get_untracked().to_string();
+    let labels = labels(&language);
+    let current = app
+        .session
+        .tabs
+        .with_untracked(|tabs| tabs.get(app.session.active.get_untracked()).cloned());
+    let Some(tab) = current else {
+        return json!({ "labels": labels, "data": { "status": "empty", "selection": null } })
+            .to_string();
+    };
+    let entries = app.refs.state.reflog_entries.get_untracked();
+    let selected = app
+        .refs
+        .state
+        .reflog_selection
+        .get_untracked()
+        .filter(|key| key.tab_id == tab.id && key.path == tab.path)
+        .filter(|key| {
+            entries.get(key.index).is_some_and(|entry| {
+                key.matches_entry(key.tab_id, key.path.as_str(), key.index, entry)
+            })
+        });
+    let Some(selection) = selected else {
+        let page = app.refs.state.reflog_page.get_untracked();
+        let entries_empty = entries.is_empty();
+        let status = if page.loading {
+            "loading"
+        } else if entries_empty {
+            "empty"
+        } else {
+            "select"
+        };
+        return json!({
+            "labels": labels,
+            "data": { "status": status, "selection": null },
+        })
+        .to_string();
+    };
+
+    let detail = app.refs.state.reflog_detail.get_untracked();
+    let matching_detail = detail.filter(|detail| match detail {
+        crate::features::refs::state::ReflogDetailState::Loading(key)
+        | crate::features::refs::state::ReflogDetailState::Failed(key) => key == &selection,
+        crate::features::refs::state::ReflogDetailState::Loaded { selection: key, .. } => {
+            key == &selection
+        }
+    });
+    let (loaded_selection, details, files) = match matching_detail {
+        Some(crate::features::refs::state::ReflogDetailState::Loaded {
+            selection,
+            details,
+            files,
+        }) => (selection, details, files),
+        Some(crate::features::refs::state::ReflogDetailState::Failed(_)) => {
+            return json!({
+                "labels": labels,
+                "data": { "status": "failed", "selection": key_json(&selection) },
+            })
+            .to_string();
+        }
+        _ => {
+            return json!({
+                "labels": labels,
+                "data": { "status": "loading", "selection": key_json(&selection) },
+            })
+            .to_string();
+        }
+    };
+
+    let settings = app.settings.state.settings_state.get_untracked();
+    let tree_options = crate::app::session::TreeOptions::from_settings(&settings);
+    let paths = files
+        .iter()
+        .map(|file| file.path.clone())
+        .collect::<Vec<_>>();
+    let (tree, expanded) = crate::ui::tree::file_tree(
+        paths,
+        tree_options.merge_empty_dirs,
+        tree_options.compact_single_child,
+    );
+    let expanded = expanded.iter().map(|id| id.to_string()).collect::<Vec<_>>();
+    let additions = files.iter().map(|file| file.additions).sum::<u32>();
+    let deletions = files.iter().map(|file| file.deletions).sum::<u32>();
+    let file_count = files.len();
+    let now = store::now_unix();
+    let same_identity =
+        details.author == details.committer && details.author_email == details.committer_email;
+    let committer = if details.author != details.committer
+        || details.author_email != details.committer_email
+        || details.authored_at != details.committed_at
+    {
+        let key = if same_identity {
+            "files.info.committedOn"
+        } else {
+            "files.info.committedBy"
+        };
+        Some(i18n::with_arguments(
+            &language,
+            key,
+            &[
+                (
+                    "identity",
+                    identity(&details.committer, &details.committer_email),
+                ),
+                (
+                    "value",
+                    crate::dates::format(&language, details.committed_at, now),
+                ),
+            ],
+        ))
+    } else {
+        None
+    };
+    let mut refs = details
+        .refs
+        .iter()
+        .filter(|reference| reference.trim() != "HEAD")
+        .cloned()
+        .collect::<Vec<_>>();
+    refs.dedup();
+    let refs = if refs.is_empty() {
+        "—".to_string()
+    } else {
+        refs.join(", ")
+    };
+    let initials = details
+        .author
+        .split_whitespace()
+        .filter_map(|part| part.chars().next())
+        .take(2)
+        .collect::<String>()
+        .to_uppercase();
+    let count_label = i18n::with_arguments(
+        &language,
+        "files.changedCount",
+        &[("count", file_count.to_string())],
+    );
+    return json!({
+        "labels": labels,
+        "data": {
+            "status": "loaded",
+            "selection": key_json(&loaded_selection),
+            "details": {
+                "short": details.short,
+                "subject": if details.subject.is_empty() { "—" } else { details.subject.as_str() },
+                "body": details.body,
+                "author": identity(&details.author, &details.author_email),
+                "initials": initials,
+                "authoredAt": crate::dates::format(&language, details.authored_at, now),
+                "committer": committer,
+                "refs": refs,
+            },
+            "files": files.iter().map(|file| json!({
+                "path": file.path,
+                "status": file.status.to_string(),
+                "additions": file.additions,
+                "deletions": file.deletions,
+            })).collect::<Vec<_>>(),
+            "tree": serialize_tree(&tree),
+            "expanded": expanded,
+            "fileCountLabel": count_label,
+            "additions": additions,
+            "deletions": deletions,
+        },
+    })
+    .to_string();
 }
 
 pub(crate) fn snapshot(app: &AppApi) -> String {
@@ -142,7 +375,12 @@ fn entry_for_action(app: &AppApi, key: &ReflogActionEntry) -> Option<git::Reflog
         .get(key.index)
         .cloned()?;
     let current = ReflogEntryKey::new(key.tab_id, key.path.clone(), key.index, &entry);
-    let expected = ReflogEntryKey {
+    let expected = action_key(key);
+    return (current == expected).then_some(entry);
+}
+
+fn action_key(key: &ReflogActionEntry) -> ReflogEntryKey {
+    return ReflogEntryKey {
         tab_id: key.tab_id,
         path: key.path.clone(),
         index: key.index,
@@ -151,7 +389,6 @@ fn entry_for_action(app: &AppApi, key: &ReflogActionEntry) -> Option<git::Reflog
         summary: key.summary.clone(),
         timestamp: key.timestamp,
     };
-    return (current == expected).then_some(entry);
 }
 
 fn select_entry(app: &AppApi, key: ReflogActionEntry) {
@@ -212,6 +449,114 @@ fn context_menu(app: &AppApi, key: ReflogActionEntry, x: f32, y: f32) {
         }),
     ];
     crate::ui::menu::popup_at(items, Point::new(Points(x), Points(y)));
+}
+
+fn select_file(app: &AppApi, payload: ReflogFileAction) {
+    if entry_for_action(app, &payload.entry).is_none() {
+        return;
+    }
+    app.refs
+        .select_reflog_file(action_key(&payload.entry), payload.path);
+}
+
+fn file_context_menu(app: &AppApi, payload: ReflogFileContextAction) {
+    if entry_for_action(app, &payload.entry).is_none() {
+        return;
+    }
+    let key = action_key(&payload.entry);
+    if app.refs.state.reflog_selection.get_untracked().as_ref() != Some(&key) {
+        return;
+    }
+    let Some(relative) = payload
+        .id
+        .strip_prefix("file:")
+        .or_else(|| payload.id.strip_prefix("directory:"))
+    else {
+        return;
+    };
+    let is_file = payload.id.starts_with("file:");
+    let valid_path = app
+        .refs
+        .state
+        .reflog_detail
+        .get_untracked()
+        .is_some_and(|detail| {
+            matches!(detail, crate::features::refs::state::ReflogDetailState::Loaded { selection, files, .. }
+                if selection == key && files.iter().any(|file| {
+                    if is_file {
+                        file.path == relative
+                    } else {
+                        file.path.starts_with(format!("{relative}/").as_str())
+                    }
+                }))
+        });
+    if !valid_path {
+        return;
+    }
+    let absolute = std::path::Path::new(payload.entry.path.as_str())
+        .join(relative)
+        .to_string_lossy()
+        .into_owned();
+    let reveal = absolute.clone();
+    let copy = absolute.clone();
+    let open = absolute;
+    let notice = app.refs.notice;
+    let language = app.settings.language;
+    let settings = app.settings.state.settings_state;
+    let history = app.history.clone();
+    let history_path = relative.to_string();
+    let tab_id = key.tab_id;
+    let sha = key.sha.clone();
+    let menu_language = language.get_untracked().to_string();
+    crate::ui::menu::popup_at(
+        vec![
+            crate::ui::menu::action(
+                i18n::t(&menu_language, "files.revealInFinder"),
+                true,
+                move || crate::shared::os::reveal_path(notice, language, reveal.clone()),
+            ),
+            crate::ui::menu::action(i18n::t(&menu_language, "files.copyPath"), true, move || {
+                crate::shared::os::copy_text(notice, language, copy.clone())
+            }),
+            crate::ui::menu::action(
+                i18n::t(&menu_language, "files.openInEditor"),
+                true,
+                move || crate::shared::os::open_editor(notice, language, settings, open.clone()),
+            ),
+            crate::ui::menu::action(
+                i18n::t(&menu_language, "shell.history"),
+                is_file,
+                move || history.show_file_history_at(tab_id, history_path.clone(), sha.clone()),
+            ),
+        ],
+        Point::new(Points(payload.x), Points(payload.y)),
+    );
+}
+
+pub(crate) fn inspector_action(app: &AppApi, action: String, value: String) {
+    match action.as_str() {
+        "copy-sha" => {
+            let Ok(key) = serde_json::from_str::<ReflogActionEntry>(&value) else {
+                return;
+            };
+            if entry_for_action(app, &key).is_some() {
+                crate::shared::os::copy_text(app.refs.notice, app.settings.language, key.sha);
+            }
+        }
+        "select-file" => {
+            let Ok(payload) = serde_json::from_str::<ReflogFileAction>(&value) else {
+                return;
+            };
+            select_file(app, payload);
+        }
+        "context-menu" => {
+            let Ok(payload) = serde_json::from_str::<ReflogFileContextAction>(&value) else {
+                return;
+            };
+            file_context_menu(app, payload);
+        }
+        _ => {}
+    }
 }
 
 pub(crate) fn action(app: &AppApi, action: String, value: String) {

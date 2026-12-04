@@ -169,6 +169,16 @@ impl AppApi {
         crate::native::reflog::action(self, action, value);
     }
 
+    /// Return the selected Reflog commit and file data for its TSX inspector.
+    pub fn reflog_inspector_snapshot(&self) -> String {
+        crate::native::reflog::inspector_snapshot(self)
+    }
+
+    /// Dispatch selected Reflog file actions through the existing Refs and History commands.
+    pub fn reflog_inspector_action(&self, action: String, value: String) {
+        crate::native::reflog::inspector_action(self, action, value);
+    }
+
     /// Return the active center-panel state and localized recovery labels.
     pub fn workspace_status_snapshot(&self) -> String {
         let language = self.settings.language.get_untracked().to_string();

@@ -35,6 +35,7 @@ pub(crate) fn workspace(handles: &AppHandles) -> impl IntoElement + use<> {
         None,
         None,
         None,
+        None,
         Children::default(),
     );
 }
@@ -51,6 +52,7 @@ pub(crate) fn workspace_for_tsx(
     tsx_refs_sidebar: Option<Slot>,
     tsx_refs_manager: Option<Slot>,
     tsx_refs_reflog: Option<Slot>,
+    tsx_reflog_inspector: Option<Slot>,
     tsx_children: Children,
 ) -> impl IntoElement + use<> {
     return workspace_inner(
@@ -65,6 +67,7 @@ pub(crate) fn workspace_for_tsx(
         tsx_refs_sidebar,
         tsx_refs_manager,
         tsx_refs_reflog,
+        tsx_reflog_inspector,
         tsx_children,
     );
 }
@@ -81,6 +84,7 @@ fn workspace_inner(
     tsx_refs_sidebar: Option<Slot>,
     tsx_refs_manager: Option<Slot>,
     tsx_refs_reflog: Option<Slot>,
+    tsx_reflog_inspector: Option<Slot>,
     tsx_children: Children,
 ) -> impl IntoElement + use<> {
     let language = handles.language;
@@ -267,6 +271,7 @@ fn workspace_inner(
                     tsx_refs_sidebar,
                     tsx_refs_manager,
                     tsx_refs_reflog,
+                    tsx_reflog_inspector,
                     tsx_right_panel,
                 )),
         )
@@ -293,6 +298,7 @@ fn match_body(
     tsx_refs_sidebar: Option<Slot>,
     tsx_refs_manager: Option<Slot>,
     tsx_refs_reflog: Option<Slot>,
+    tsx_reflog_inspector: Option<Slot>,
     tsx_right_panel: Option<Slot>,
 ) -> impl IntoElement {
     let left_current = current;
@@ -420,6 +426,7 @@ fn match_body(
                         settings_state,
                         tsx_host,
                         tsx_right_panel,
+                        tsx_reflog_inspector,
                     )
                     .into_element()
                 } else {
@@ -1426,6 +1433,7 @@ fn right_content(
     settings_state: Signal<store::Settings>,
     tsx_host: bool,
     tsx_right_panel: Option<Slot>,
+    tsx_reflog_inspector: Option<Slot>,
 ) -> impl IntoElement {
     let mode = search.state.mode;
     let current_structure = computed({
@@ -1508,6 +1516,11 @@ fn right_content(
                 .into_element(),
                 crate::Mode::Refs => {
                     if refs.state.selected_tab.get() == refs::state::RefsTab::Reflog {
+                        if tsx_host {
+                            return view()
+                                .slot(tsx_reflog_inspector, |slot| slot)
+                                .into_element();
+                        }
                         let selected = refs.state.reflog_selection.get().filter(|selection| {
                             selection.tab_id == tab.id && selection.path == tab.path
                         });
