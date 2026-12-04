@@ -36,6 +36,7 @@ pub(crate) fn workspace(handles: &AppHandles) -> impl IntoElement + use<> {
         None,
         None,
         None,
+        None,
         Children::default(),
     );
 }
@@ -48,6 +49,7 @@ pub(crate) fn workspace_for_tsx(
     tsx_banners: Option<Slot>,
     tsx_statusbar: Option<Slot>,
     tsx_right_panel: Option<Slot>,
+    tsx_commit_panel: Option<Slot>,
     tsx_workspace_status: Option<Slot>,
     tsx_refs_sidebar: Option<Slot>,
     tsx_refs_manager: Option<Slot>,
@@ -63,6 +65,7 @@ pub(crate) fn workspace_for_tsx(
         tsx_banners,
         tsx_statusbar,
         tsx_right_panel,
+        tsx_commit_panel,
         tsx_workspace_status,
         tsx_refs_sidebar,
         tsx_refs_manager,
@@ -80,6 +83,7 @@ fn workspace_inner(
     tsx_banners: Option<Slot>,
     tsx_statusbar: Option<Slot>,
     tsx_right_panel: Option<Slot>,
+    tsx_commit_panel: Option<Slot>,
     tsx_workspace_status: Option<Slot>,
     tsx_refs_sidebar: Option<Slot>,
     tsx_refs_manager: Option<Slot>,
@@ -273,6 +277,7 @@ fn workspace_inner(
                     tsx_refs_reflog,
                     tsx_reflog_inspector,
                     tsx_right_panel,
+                    tsx_commit_panel,
                 )),
         )
         .child(statusbar);
@@ -300,6 +305,7 @@ fn match_body(
     tsx_refs_reflog: Option<Slot>,
     tsx_reflog_inspector: Option<Slot>,
     tsx_right_panel: Option<Slot>,
+    tsx_commit_panel: Option<Slot>,
 ) -> impl IntoElement {
     let left_current = current;
     let right_current = current;
@@ -427,6 +433,7 @@ fn match_body(
                         tsx_host,
                         tsx_right_panel,
                         tsx_reflog_inspector,
+                        tsx_commit_panel,
                     )
                     .into_element()
                 } else {
@@ -1434,6 +1441,7 @@ fn right_content(
     tsx_host: bool,
     tsx_right_panel: Option<Slot>,
     tsx_reflog_inspector: Option<Slot>,
+    tsx_commit_panel: Option<Slot>,
 ) -> impl IntoElement {
     let mode = search.state.mode;
     let current_structure = computed({
@@ -1505,6 +1513,11 @@ fn right_content(
                     current,
                     show_tree,
                     tree,
+                    if tsx_host {
+                        tsx_commit_panel.clone()
+                    } else {
+                        None
+                    },
                 )
                 .into_element(),
                 crate::Mode::Blame => crate::features::history::blame::blame_history_panel(
@@ -1622,6 +1635,11 @@ fn right_content(
                         current,
                         show_tree,
                         tree,
+                        if tsx_host {
+                            tsx_commit_panel.clone()
+                        } else {
+                            None
+                        },
                     )
                     .into_element()
                 }

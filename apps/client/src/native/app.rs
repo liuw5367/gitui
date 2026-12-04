@@ -119,6 +119,16 @@ fn agent_action_from_id(id: &str) -> Option<agent::Action> {
 
 #[methods]
 impl AppApi {
+    /// Return the active repository's localized commit form state.
+    pub fn commit_panel_snapshot(&self) -> String {
+        crate::native::commit::snapshot(self)
+    }
+
+    /// Dispatch commit form edits and the limited set of commit panel actions.
+    pub fn commit_panel_action(&self, action: String, value: String, enabled: bool) {
+        crate::native::commit::action(self, &action, &value, enabled);
+    }
+
     /// Return the command palette's current localized rows and selection.
     pub fn search_palette_snapshot(&self) -> String {
         crate::native::search::palette_snapshot(self)

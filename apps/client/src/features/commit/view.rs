@@ -25,7 +25,26 @@ pub(crate) fn commit_panel(
     current: Memo<Option<Tab>>,
     show_tree: bool,
     tree: crate::app::session::TreeOptions,
+    tsx_panel: Option<Slot>,
 ) -> AnyElement {
+    if let Some(panel) = tsx_panel {
+        return view()
+            .w_full()
+            .min_w_0()
+            .h_full()
+            .flex_col()
+            .bg(move || design::panel())
+            .child(crate::features::changes::view::changelists_panel(
+                &changes, tab, current, show_tree, tree,
+            ))
+            .child(
+                view()
+                    .w_full()
+                    .flex_shrink_0()
+                    .slot(Some(panel), |slot| slot),
+            )
+            .into_element();
+    }
     return changes_commit_panel(state, cmd, changes, language, tab, current, show_tree, tree)
         .into_element();
 }

@@ -10,6 +10,8 @@ export interface CheckRowProps {
   checked: boolean;
   /** 保留原生禁用状态和键盘行为。 */
   disabled?: boolean;
+  /** 可选的 NSH 原生提示内容。 */
+  tooltip?: JSX.Element;
   /** 触发原生复选控件时回传新状态。 */
   onChange: (checked: boolean) => void;
 }
@@ -20,6 +22,7 @@ export function CheckRow(props: CheckRowProps) {
     <Checkbox
       checked={props.checked}
       disabled={props.disabled}
+      tooltip={props.tooltip}
       onChange={(event) => props.onChange(event.checked)}
       class="flex-row items-center gap-2 py-1"
       style={{ color: color("text") }}
