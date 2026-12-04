@@ -27,6 +27,7 @@ import { CommandPalette } from "./tsx/pages/search/CommandPalette";
 import { CommandForm } from "./tsx/pages/search/CommandForm";
 import { CommitPanel } from "./tsx/pages/commit/CommitPanel";
 import { CommitDialogs } from "./tsx/pages/commit/CommitDialogs";
+import { SyncDialog } from "./tsx/pages/sync/SyncDialog";
 
 mount(() => {
   const appContent = signal<AppContentRef | undefined>(undefined);
@@ -67,6 +68,7 @@ mount(() => {
           <>
             <Welcome api={appContent} />
             <GitLog api={appContent} />
+            <SyncDialog api={appContent} />
           </>
         </AppContent>
       </Window>

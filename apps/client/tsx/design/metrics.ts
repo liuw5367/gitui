@@ -94,4 +94,8 @@ export const metrics = {
   gapXl: 16,
   radiusControl: 6,
   radiusPanel: 10,
+  syncSheetWidth: 800,
+  syncSheetHeight: 520,
+  syncHeaderHeight: 44,
+  syncFooterHeight: 48,
 } as const;

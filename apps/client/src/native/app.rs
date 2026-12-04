@@ -121,6 +121,16 @@ fn agent_action_from_id(id: &str) -> Option<agent::Action> {
 
 #[methods]
 impl AppApi {
+    /// Return the current synchronization dialog and its target repository data.
+    pub fn sync_panel_snapshot(&self) -> String {
+        crate::native::sync::snapshot(self)
+    }
+
+    /// Dispatch synchronization dialog choices through the existing SyncCommands.
+    pub fn sync_panel_action(&self, action: String, value: String, enabled: bool) {
+        crate::native::sync::action(self, &action, &value, enabled);
+    }
+
     /// Return the current changelists and file rows for the Changes panel.
     pub fn changes_panel_snapshot(&self) -> String {
         crate::native::changes::snapshot(self)

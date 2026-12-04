@@ -1197,15 +1197,27 @@ fn app_content_inner(
             tsx_settings_about,
             tsx_settings_agent,
         ))
-        .child(features::commit::rewrite_dialog::rewrite_dialog(
-            &handles.commit.state,
-            &handles.commit,
-            language_value,
-        ))
-        .child(features::commit::rewrite_dialog::rebase_todo_dialog(
-            &handles.commit,
-            language_value,
-        ))
+        .child(dynamic({
+            let commit = handles.commit.clone();
+            let language = language_value;
+            let tsx_host = cx.is_some();
+            move || -> AnyElement {
+                if tsx_host {
+                    view().into_element()
+                } else {
+                    view()
+                        .child(features::commit::rewrite_dialog::rewrite_dialog(
+                            &commit.state,
+                            &commit,
+                            language,
+                        ))
+                        .child(features::commit::rewrite_dialog::rebase_todo_dialog(
+                            &commit, language,
+                        ))
+                        .into_element()
+                }
+            }
+        }))
         .child(features::merge::view::conflict_view(
             &handles.merge.state,
             &handles.merge,
@@ -1227,13 +1239,24 @@ fn app_content_inner(
                 }
             }
         }))
-        .child(features::sync::view::sync_dialog(
-            &handles.sync.state,
-            &handles.sync,
-            language_value,
-            tabs,
-            current_tab,
-        ))
+        .child(dynamic({
+            let sync = handles.sync.clone();
+            let tsx_host = cx.is_some();
+            move || -> AnyElement {
+                if tsx_host {
+                    view().into_element()
+                } else {
+                    features::sync::view::sync_dialog(
+                        &sync.state,
+                        &sync,
+                        language_value,
+                        tabs,
+                        current_tab,
+                    )
+                    .into_element()
+                }
+            }
+        }))
         // 表单浮层只在一扇窗口里画：设置窗口开着时归它（身份编辑从设置页进入）。
         .child(dynamic({
             let slot = tsx_search_form.clone();
