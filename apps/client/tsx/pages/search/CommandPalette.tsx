@@ -10,6 +10,8 @@ import { color } from "../../design/colors";
 // Command palette board 20 dimensions, with row and group sizes matching the native view.
 const PALETTE_WIDTH = 620;
 const PALETTE_HEIGHT = 512;
+const PALETTE_HEADER_HEIGHT = 50;
+const PALETTE_FOOTER_HEIGHT = 30;
 const ROW_HEIGHT = 44;
 const GROUP_HEIGHT = 23;
 
@@ -96,7 +98,7 @@ export function CommandPalette(props: { api: () => AppContentRef | undefined }) 
       previousGroup = row.group;
       return (
         <View key={row.kind === "repo" ? `repo:${row.hint}` : `command:${row.id}`} class="w-full flex-col">
-          {showGroup ? <View style={{ height: GROUP_HEIGHT }} class="justify-center px-2"><AppText size="meta" tone="muted" class="font-semibold">{current.labels[row.group] ?? row.group}</AppText></View> : null}
+          {showGroup ? <View style={{ height: GROUP_HEIGHT }} class="justify-center px-2"><AppText size="meta" tone="muted" class="uppercase font-semibold">{current.labels[row.group] ?? row.group}</AppText></View> : null}
           <AppButton
             tone="ghost"
             class="w-full flex-row items-center justify-start gap-2 px-2"
@@ -110,7 +112,7 @@ export function CommandPalette(props: { api: () => AppContentRef | undefined }) 
             </View>
             <View class="min-w-0 flex-1 flex-col items-start">
               <AppText class="w-full" numberOfLines={1} textOverflow="ellipsis">{row.label}</AppText>
-              {row.kind === "repo" ? <AppText size="meta" tone="muted" class="w-full" numberOfLines={1} textOverflow="ellipsis">{row.hint}</AppText> : null}
+              <AppText size="meta" tone="muted" class="w-full" numberOfLines={1} textOverflow="ellipsis">{row.hint}</AppText>
             </View>
             {row.kind === "command" && row.shortcut ? <AppText size="meta" tone="muted">{row.shortcut}</AppText> : null}
             {row.index === current.selected ? <AppText size="meta" tone="accent">↵</AppText> : null}
@@ -122,7 +124,7 @@ export function CommandPalette(props: { api: () => AppContentRef | undefined }) 
     return (
       <Overlay class="z-50 flex-1 items-center justify-center" style={{ backgroundColor: color("overlay") }} onCancel={() => act("close")}>
         <View testID="command-palette-tsx" class="flex-col overflow-hidden rounded-xl border shadow-lg" style={{ width: PALETTE_WIDTH, height: PALETTE_HEIGHT, backgroundColor: color("popover"), borderColor: color("line-strong") }}>
-          <View class="w-full h-12 shrink-0 flex-row items-center gap-2 border-b px-3" style={{ borderColor: color("line") }}>
+          <View class="w-full shrink-0 flex-row items-center gap-2 border-b px-3" style={{ height: PALETTE_HEADER_HEIGHT, borderColor: color("line") }}>
             <AppIcon name="search" size={16} tone="muted" />
             <Input
               ref={(ref) => inputRef.set(ref)}
@@ -147,7 +149,7 @@ export function CommandPalette(props: { api: () => AppContentRef | undefined }) 
               <AppText size="meta" tone="muted">{current.labels["palette.emptyHint"]}</AppText>
             </View>
             : <Scroll ref={(ref) => scrollRef.set(ref)} class="min-h-0 flex-1" contentClass="w-full flex-col px-2 py-1">{rows}</Scroll>}
-          <View class="w-full h-8 shrink-0 flex-row items-center gap-2 border-t px-3" style={{ borderColor: color("line") }}>
+          <View class="w-full shrink-0 flex-row items-center gap-2 border-t px-3" style={{ height: PALETTE_FOOTER_HEIGHT, borderColor: color("line") }}>
             <AppText size="meta" tone="muted">↑↓ {current.labels["palette.navigate"]}</AppText>
             <AppText size="meta" tone="muted">↵ {current.labels["palette.openSelected"]}</AppText>
             <AppText size="meta" tone="muted">esc {current.labels["palette.close"]}</AppText>
