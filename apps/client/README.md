@@ -44,6 +44,7 @@ RUST_LOG=gitui::history=debug,gitui::diff=debug,nsh_base=debug scripts/run-macos
 | `src/design/` | 颜色 token（`mod.rs`）、几何与原生刻度（`metrics.rs`）、图标 sprite（`icons.rs`） |
 | `src/shell/` | 迁移期间供原生 Rust 宿主使用的标题栏、工具栏、状态横幅与状态栏实现；TSX 宿主已改用对应的 `tsx/workspace/` 组件 |
 | `tsx/workspace/` | TSX 工作区壳组件：`Titlebar.tsx` 呈现仓库标签、分支选择和语言切换，`Toolbar.tsx` 呈现主工具栏，`WorkspaceBanners.tsx` 与 `StatusBar.tsx` 呈现仓库状态和底部提示；按钮通过窄 API 调用 Rust 会话与功能命令 |
+| `tsx/pages/` | TSX 页面；Welcome、Git Log、AskPass 与 Agent 右侧面板已接入，其他功能页按 `docs/development/tsx-migration.md` 的迁移批次接入 |
 | `src/features/` | 功能切片：`state`（信号集合）、`commands`（用例）、`view`（渲染）与 `ops`（对 `Tab` 的写操作）；欢迎、历史、变更、提交、引用、同步、冲突、恢复、Agent、设置与搜索各一目录 |
 | `src/features/settings/ssh.rs` | 本地 `~/.ssh` 公钥扫描与读取 |
 | `src/features/settings/ssh_commands.rs` | 复制公钥与本地化错误提示 |
@@ -61,7 +62,7 @@ RUST_LOG=gitui::history=debug,gitui::diff=debug,nsh_base=debug scripts/run-macos
 
 ## ui 层与界面规则
 
-页面与 `workspace` 以 NSH 原生组件为基础；键盘、焦点与无障碍行为由组件提供，TSX 组件和仍在迁移的 `src/ui` 统一尺寸、颜色与必要外观，优先保留平台原生样式。TSX 入口为 `App.tsx`，Rust 原生组件通过 `app/native` 注册并生成编辑器类型。规则如下：
+页面与 `workspace` 以 NSH 原生组件为基础；键盘、焦点与无障碍行为由组件提供，TSX 组件和仍在迁移的 `src/ui` 统一尺寸、颜色与必要外观，优先保留平台原生样式。TSX 入口为 `App.tsx`，Rust 原生组件通过 `app/native` 注册并生成编辑器类型；Rust 组件属性在 TSX 描述中使用 lower camel case，例如 `right_panel` 对应 `rightPanel`。规则如下：
 
 - 字号取 `src/ui/mod.rs` 的刻度常量，颜色取 `src/design`；`src/ui` 内不写字号字面量与十六进制颜色。
 - 输入框获得焦点时显示 2pt `focus` 主题 outline，颜色由 `ui::focus_color()` 提供；页面不单独覆盖。

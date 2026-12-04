@@ -23,7 +23,16 @@ use nsh_core::prelude::*;
 
 /// 主窗口版式：工具条 + 侧栏 + 主体 + 状态栏。
 pub(crate) fn workspace(handles: &AppHandles) -> impl IntoElement + use<> {
-    return workspace_inner(handles, false, None, None, None, None, Children::default());
+    return workspace_inner(
+        handles,
+        false,
+        None,
+        None,
+        None,
+        None,
+        None,
+        Children::default(),
+    );
 }
 
 /// TSX 宿主版式：由 TSX 提供壳层槽位和中栏页面，Rust 保留栏位与业务状态。
@@ -33,6 +42,7 @@ pub(crate) fn workspace_for_tsx(
     tsx_toolbar: Option<Slot>,
     tsx_banners: Option<Slot>,
     tsx_statusbar: Option<Slot>,
+    tsx_right_panel: Option<Slot>,
     tsx_children: Children,
 ) -> impl IntoElement + use<> {
     return workspace_inner(
@@ -42,6 +52,7 @@ pub(crate) fn workspace_for_tsx(
         tsx_toolbar,
         tsx_banners,
         tsx_statusbar,
+        tsx_right_panel,
         tsx_children,
     );
 }
@@ -53,6 +64,7 @@ fn workspace_inner(
     tsx_toolbar: Option<Slot>,
     tsx_banners: Option<Slot>,
     tsx_statusbar: Option<Slot>,
+    tsx_right_panel: Option<Slot>,
     tsx_children: Children,
 ) -> impl IntoElement + use<> {
     let language = handles.language;
@@ -235,6 +247,7 @@ fn workspace_inner(
                     search_for_body,
                     tsx_host,
                     tsx_children,
+                    tsx_right_panel,
                 )),
         )
         .child(statusbar);
@@ -256,6 +269,7 @@ fn match_body(
     search: SearchCommands,
     tsx_host: bool,
     tsx_children: Children,
+    tsx_right_panel: Option<Slot>,
 ) -> impl IntoElement {
     let left_current = current;
     let right_current = current;
@@ -376,6 +390,8 @@ fn match_body(
                         search.clone(),
                         refs.clone(),
                         settings_state,
+                        tsx_host,
+                        tsx_right_panel,
                     )
                     .into_element()
                 } else {
@@ -1293,6 +1309,8 @@ fn right_content(
     search: SearchCommands,
     refs: RefsCommands,
     settings_state: Signal<store::Settings>,
+    tsx_host: bool,
+    tsx_right_panel: Option<Slot>,
 ) -> impl IntoElement {
     let mode = search.state.mode;
     let current_structure = computed({
@@ -1343,13 +1361,18 @@ fn right_content(
                     crate::app::session::TreeOptions::from_settings(&settings_state.get()),
                 )
                 .into_element(),
-                crate::Mode::Agent => crate::features::agent::view::agent_panel(
-                    &agent.state,
-                    &agent,
-                    language,
-                    settings_state,
-                )
-                .into_element(),
+                crate::Mode::Agent => {
+                    if tsx_host {
+                        return view().slot(tsx_right_panel, |slot| slot).into_element();
+                    }
+                    crate::features::agent::view::agent_panel(
+                        &agent.state,
+                        &agent,
+                        language,
+                        settings_state,
+                    )
+                    .into_element()
+                }
                 crate::Mode::Changes => crate::features::commit::view::commit_panel(
                     &commit.state,
                     &commit,

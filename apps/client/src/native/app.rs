@@ -4,6 +4,7 @@
 
 use crate::askpass::AskPassUi;
 use crate::features::SessionHandle;
+use crate::features::agent::commands::AgentCommands;
 use crate::features::commit::commands::CommitCommands;
 use crate::features::merge::commands::MergeCommands;
 use crate::features::refs::commands::RefsCommands;
@@ -28,6 +29,7 @@ pub(crate) struct AppApi {
     pub(crate) sync: SyncCommands,
     pub(crate) commit: CommitCommands,
     pub(crate) merge: MergeCommands,
+    pub(crate) agent: AgentCommands,
 }
 
 fn workspace_state_banner(language: &str, tab: &crate::app::session::Tab) -> Option<Value> {
@@ -105,8 +107,118 @@ fn workspace_state_banner(language: &str, tab: &crate::app::session::Tab) -> Opt
     );
 }
 
+fn agent_action_from_id(id: &str) -> Option<agent::Action> {
+    agent::Action::ALL
+        .into_iter()
+        .find(|action| action.id() == id)
+}
+
 #[methods]
 impl AppApi {
+    /// Return the active Agent panel's plan, permissions and recent audit entries.
+    pub fn agent_snapshot(&self) -> String {
+        let language = self.commands.language.get_untracked().to_string();
+        let now = store::now_unix();
+        let policies = self.agent.state.policies.get_untracked();
+        let plan = self.agent.state.plan.get_untracked().map(|plan| {
+            json!({
+                "summary": plan.summary,
+                "steps": plan.steps.iter().map(|step| json!({
+                    "id": step.action.id(),
+                    "label": step.label,
+                    "permission": policies.permission(step.action).id(),
+                })).collect::<Vec<_>>(),
+            })
+        });
+        let actions = agent::Action::ALL
+            .into_iter()
+            .map(|action| {
+                json!({
+                    "id": action.id(),
+                    "label": i18n::t(&language, crate::features::agent::commands::action_key(action)),
+                })
+            })
+            .collect::<Vec<_>>();
+        let permissions = agent::Action::ALL
+            .into_iter()
+            .map(|action| {
+                json!({
+                    "id": action.id(),
+                    "label": i18n::t(&language, crate::features::agent::commands::action_key(action)),
+                    "permission": policies.permission(action).id(),
+                })
+            })
+            .collect::<Vec<_>>();
+        let audit = self
+            .agent
+            .state
+            .audit
+            .get_untracked()
+            .into_iter()
+            .take(8)
+            .map(|entry| {
+                json!({
+                    "action": entry.action,
+                    "ok": entry.ok,
+                    "detail": entry.detail,
+                    "time": crate::dates::format(&language, entry.timestamp, now),
+                })
+            })
+            .collect::<Vec<_>>();
+        return json!({
+            "plan": plan,
+            "actions": actions,
+            "permissions": permissions,
+            "audit": audit,
+            "labels": {
+                "name": i18n::t(&language, "agent.name"),
+                "localOnly": i18n::t(&language, "agent.localOnly"),
+                "intro": i18n::t(&language, "agent.intro"),
+                "plan": i18n::t(&language, "agent.plan"),
+                "replan": i18n::t(&language, "agent.replan"),
+                "denied": i18n::t(&language, "agent.denied"),
+                "run": i18n::t(&language, "agent.run"),
+                "addStep": i18n::t(&language, "agent.addStep"),
+                "approveRun": i18n::t(&language, "agent.approveRun"),
+                "permissions": i18n::t(&language, "agent.permissions"),
+                "audit": i18n::t(&language, "agent.audit"),
+                "auditEmpty": i18n::t(&language, "agent.auditEmpty"),
+                "ask": i18n::t(&language, "agent.ask"),
+                "allow": i18n::t(&language, "agent.allow"),
+                "deny": i18n::t(&language, "agent.deny"),
+            },
+        })
+        .to_string();
+    }
+
+    /// Dispatch a visible Agent panel action to the existing Agent use case.
+    pub fn agent_action(&self, action: String, index: f64, value: String) {
+        let index = index.max(0.0) as usize;
+        match action.as_str() {
+            "propose-plan" => self.agent.propose_plan(),
+            "run-step" => self.agent.run_agent_step(index),
+            "remove-step" => self.agent.remove_agent_step(index),
+            "add-step" => {
+                if let Some(action) = agent_action_from_id(value.as_str()) {
+                    self.agent.add_agent_step(action.id());
+                }
+            }
+            "run-plan" => self.agent.run_plan(),
+            "cycle-permission" => {
+                let Some(action) = agent_action_from_id(value.as_str()) else {
+                    return;
+                };
+                let next = match self.agent.state.policies.get_untracked().permission(action) {
+                    agent::Permission::Ask => agent::Permission::Allow,
+                    agent::Permission::Allow => agent::Permission::Deny,
+                    agent::Permission::Deny => agent::Permission::Ask,
+                };
+                self.agent.set_agent_permission(action, next);
+            }
+            _ => {}
+        }
+    }
+
     /// Return the active Git/OpenSSH credential prompt for its TSX window.
     pub fn askpass_snapshot(&self) -> String {
         self.askpass

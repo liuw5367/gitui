@@ -38,7 +38,7 @@ pub(crate) fn app() -> impl IntoElement {
 }
 
 pub(crate) fn app_content() -> impl IntoElement {
-    return app_content_inner(None, None, None, None, None, Children::default());
+    return app_content_inner(None, None, None, None, None, None, Children::default());
 }
 
 /// TSX 宿主入口：与原生根组件共用同一引导流程，并注册页面用例 API。
@@ -48,9 +48,18 @@ pub(crate) fn app_content_for_tsx(
     toolbar: Option<Slot>,
     banners: Option<Slot>,
     statusbar: Option<Slot>,
+    right_panel: Option<Slot>,
     children: Children,
 ) -> impl IntoElement {
-    return app_content_inner(Some(cx), titlebar, toolbar, banners, statusbar, children);
+    return app_content_inner(
+        Some(cx),
+        titlebar,
+        toolbar,
+        banners,
+        statusbar,
+        right_panel,
+        children,
+    );
 }
 
 fn app_content_inner(
@@ -59,6 +68,7 @@ fn app_content_inner(
     tsx_toolbar: Option<Slot>,
     tsx_banners: Option<Slot>,
     tsx_statusbar: Option<Slot>,
+    tsx_right_panel: Option<Slot>,
     tsx_children: Children,
 ) -> impl IntoElement {
     let tsx_host = cx.is_some();
@@ -97,6 +107,7 @@ fn app_content_inner(
     let sidebar_open = signal(true);
     let right_panel_open = signal(
         matches!(mode.get_untracked(), Mode::Changes | Mode::Blame)
+            || mode.get_untracked() == Mode::Agent
             || initial_reflog
             || acceptance::flag("GITUI_INSPECTOR"),
     );
@@ -837,6 +848,7 @@ fn app_content_inner(
             sync: handles.sync.clone(),
             commit: handles.commit.clone(),
             merge: handles.merge.clone(),
+            agent: handles.agent.clone(),
         });
     }
 
@@ -1051,6 +1063,7 @@ fn app_content_inner(
                     tsx_toolbar,
                     tsx_banners,
                     tsx_statusbar,
+                    tsx_right_panel,
                     tsx_children,
                 )
                 .into_element()

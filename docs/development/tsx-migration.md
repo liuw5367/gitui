@@ -10,6 +10,7 @@
 - `apps/client/tsx/design/` 只保留从 `theme.json` 映射来的颜色名和 `design/metrics.rs` 刻度。组件不得添加独立的十六进制颜色或字号字面量。
 - `apps/client/src/native/<feature>.rs` 提供页面所需的有限快照与动作。Git 参数校验、确认流程、失败映射和数据写入继续调用原有 feature commands。
 - `apps/client/src/features/` 在迁移期间保留状态与用例。页面退出生产挂载并确认没有调用方后，才删除旧 view 和专用于旧 view 的包装。
+- Rust 组件属性生成的 TSX 名称使用 lower camel case；以 `.nsh/types/app/native.d.ts` 的生成声明为准，例如 `right_panel` 在 TSX 中写作 `rightPanel`。
 
 ## TSX 与 Rust 的交互
 
@@ -21,9 +22,9 @@ NSH TSX 使用 `signal`、`effect`、`Each`、`If` 等 NSH 接口，不引入 Re
 
 迁移按本地总计划的四阶段执行：混合入口与窗口契约、AskPass／打包、Welcome 与共享组件、其余可达页面与最终回归。最后阶段按工作区及跨页面组件、Settings、Refs、Search、History、Changes、Commit、Merge、Sync、Agent、Git Log 和认证提示分批接入。原生窗口、系统菜单、文件面板、DiffView、文件预览及编辑表面按页面文档保留为平台组件。
 
-当前进度：Welcome 由 `tsx/pages/welcome/Welcome.tsx` 持有页面呈现，窄绑定位于 `src/native/app.rs`；操作日志由 `tsx/pages/git-log/GitLog.tsx` 呈现，`src/app/git_log.rs` 继续负责脱敏、日期文件与搜索结果。工作区标题栏由 `tsx/workspace/Titlebar.tsx` 呈现，`src/native/app.rs` 提供标签、分支分组、语言与窗口按钮留白快照，并按稳定 tab ID 接收切换、关闭、排序、分支检出、远端跟踪分支表单和历史定位动作；标签右键菜单仍调用原来的剪贴板与 Finder 操作。主工具栏由 `tsx/workspace/Toolbar.tsx` 呈现，按钮通过窄 API 调用现有 Rust Search、Sync、Refs 命令。仓库状态横幅、进行中操作横幅与底部状态栏分别由 `tsx/workspace/WorkspaceBanners.tsx` 和 `StatusBar.tsx` 呈现；Rust 快照按活动 tab ID 提供状态及本地化动作，命令仍进入原有会话、Settings、Sync、Commit、Merge 与 Search 用例。页面子树挂在中心内容槽，GitLog 不遮挡标题栏、工具栏与状态栏；Welcome 通过固定层覆盖启动窗口。AskPass 的独立 NSH 窗口由 `tsx/pages/auth/AskPass.tsx` 呈现，Rust 继续负责提示队列、IPC 与 helper 回答。工作区三栏、侧栏、检查器与各模式目前仍由 Rust 渲染；Settings、Refs、History、Changes、Commit、Merge、Sync、Agent、Command Palette 与组件画廊的页面入口仍待迁移。
+当前进度：Welcome 由 `tsx/pages/welcome/Welcome.tsx` 持有页面呈现，窄绑定位于 `src/native/app.rs`；操作日志由 `tsx/pages/git-log/GitLog.tsx` 呈现，`src/app/git_log.rs` 继续负责脱敏、日期文件与搜索结果。工作区标题栏由 `tsx/workspace/Titlebar.tsx` 呈现，`src/native/app.rs` 提供标签、分支分组、语言与窗口按钮留白快照，并按稳定 tab ID 接收切换、关闭、排序、分支检出、远端跟踪分支表单和历史定位动作；标签右键菜单仍调用原来的剪贴板与 Finder 操作。主工具栏由 `tsx/workspace/Toolbar.tsx` 呈现，按钮通过窄 API 调用现有 Rust Search、Sync、Refs 命令。仓库状态横幅、进行中操作横幅与底部状态栏分别由 `tsx/workspace/WorkspaceBanners.tsx` 和 `StatusBar.tsx` 呈现；Rust 快照按活动 tab ID 提供状态及本地化动作，命令仍进入原有会话、Settings、Sync、Commit、Merge 与 Search 用例。页面子树挂在中心内容槽，GitLog 不遮挡标题栏、工具栏与状态栏；Welcome 通过固定层覆盖启动窗口。AskPass 的独立 NSH 窗口由 `tsx/pages/auth/AskPass.tsx` 呈现，Rust 继续负责提示队列、IPC 与 helper 回答。Agent 计划与权限面板由 `tsx/pages/agent/AgentPanel.tsx` 呈现；快照提供本地化步骤、权限和审计数据，TSX 动作仍调用现有 `AgentCommands`，设置页中的 Agent 配置另列在 Settings 迁移批次。工作区三栏、引用侧栏、提交检查器、各模式、Settings、Refs、History、Changes、Commit、Merge、Sync、Command Palette 与组件画廊的页面入口仍待迁移。
 
-操作日志以 `GITUI_MODE=git-log` 在 headless host 中核对 TSX 路由；默认启动测试核对 Welcome。操作日志的交互细节与数据目录仍以[客户端 README](../../apps/client/README.md)为准。
+操作日志以 `GITUI_MODE=git-log` 在 headless host 中核对 TSX 路由；默认启动测试核对 Welcome；`GITUI_MODE=agent` 加真实 fixture 仓库核对 Agent 右侧面板。操作日志的交互细节与数据目录仍以[客户端 README](../../apps/client/README.md)为准。
 
 每个阶段的逐文件去向与验收点记录在 `plans.local/2026-12-04-gitui-tsx-migration.md` 及相邻子计划中；这些本地计划用于实施账本，不进入发布包。
 

@@ -58,6 +58,7 @@ pub fn AppContent(_props: AppContentProps, cx: Scope<NoEvent>) -> impl IntoEleme
         _props.toolbar,
         _props.banners,
         _props.statusbar,
+        _props.right_panel,
         _props.children,
     )
 }
@@ -72,6 +73,8 @@ pub struct AppContentProps {
     pub banners: Option<Slot>,
     /// TSX status bar content mounted at the bottom of the main workspace.
     pub statusbar: Option<Slot>,
+    /// TSX page content mounted in the right workspace panel for migrated features.
+    pub right_panel: Option<Slot>,
     /// TSX pages mounted in the workspace's center column; Welcome may cover the window.
     pub children: Children,
 }

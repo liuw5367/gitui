@@ -9,6 +9,7 @@ import { Titlebar } from "./tsx/workspace/Titlebar";
 import { Toolbar } from "./tsx/workspace/Toolbar";
 import { WorkspaceBanners } from "./tsx/workspace/WorkspaceBanners";
 import { StatusBar } from "./tsx/workspace/StatusBar";
+import { AgentPanel } from "./tsx/pages/agent/AgentPanel";
 
 mount(() => {
   const appContent = signal<AppContentRef | undefined>(undefined);
@@ -28,6 +29,7 @@ mount(() => {
           toolbar={<Toolbar api={appContent} />}
           banners={<WorkspaceBanners api={appContent} />}
           statusbar={<StatusBar api={appContent} />}
+          rightPanel={<AgentPanel api={appContent} />}
         >
           <>
             <Welcome api={appContent} />
