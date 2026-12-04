@@ -919,6 +919,7 @@ fn app_content_inner(
             settings: handles.settings.clone(),
             sync: handles.sync.clone(),
             commit: handles.commit.clone(),
+            changes: handles.changes.clone(),
             merge: handles.merge.clone(),
             history: handles.history.clone(),
             agent: handles.agent.clone(),

@@ -7,6 +7,7 @@ import { AppField } from "../../ui/Field";
 import { AppText } from "../../ui/Text";
 import { color } from "../../design/colors";
 import { metrics } from "../../design/metrics";
+import { Changelists } from "../changes/Changelists";
 
 interface FeedbackSnapshot {
   log: string;
@@ -35,7 +36,7 @@ interface CommitPanelSnapshot {
   data: CommitSnapshot | null;
 }
 
-/** TSX commit controls mounted below the native changelist. */
+/** TSX commit controls and the Changes changelist panel. */
 export function CommitPanel(props: { api: () => AppContentRef | undefined }) {
   const snapshot = signal<CommitPanelSnapshot | undefined>(undefined);
   const summary = signal("");
@@ -100,7 +101,9 @@ export function CommitPanel(props: { api: () => AppContentRef | undefined }) {
     const option = (name: string, checked: boolean) => send("option", name, checked);
 
     return (
-      <View testID="commit-panel-tsx" class="w-full flex-col gap-1.5 border-t px-3 pt-2 pb-3" style={{ borderColor: color("line") }}>
+      <View class="w-full h-full min-h-0 flex-col" style={{ backgroundColor: color("content") }}>
+        <Changelists api={props.api} />
+        <View testID="commit-panel-tsx" class="w-full shrink-0 flex-col gap-1.5 border-t px-3 pt-2 pb-3" style={{ borderColor: color("line") }}>
         {feedback ? (
           <View class="w-full flex-col gap-1.5 rounded-md border p-2" style={{ backgroundColor: color("content"), borderColor: feedback.ok ? color("line") : color("danger") }}>
             <View class="w-full flex-row items-center gap-1.5">
@@ -168,6 +171,7 @@ export function CommitPanel(props: { api: () => AppContentRef | undefined }) {
           <AppButton tone="primary" disabled={!data.canCommit} onPress={() => send("commit")}>
             <AppText size="secondary">{labels["commit.actionShort"]}</AppText>
           </AppButton>
+        </View>
         </View>
       </View>
     );

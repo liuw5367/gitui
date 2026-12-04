@@ -5,6 +5,7 @@
 use crate::askpass::AskPassUi;
 use crate::features::SessionHandle;
 use crate::features::agent::commands::AgentCommands;
+use crate::features::changes::commands::ChangesCommands;
 use crate::features::commit::commands::CommitCommands;
 use crate::features::history::commands::HistoryCommands;
 use crate::features::merge::commands::MergeCommands;
@@ -29,6 +30,7 @@ pub(crate) struct AppApi {
     pub(crate) settings: SettingsCommands,
     pub(crate) sync: SyncCommands,
     pub(crate) commit: CommitCommands,
+    pub(crate) changes: ChangesCommands,
     pub(crate) merge: MergeCommands,
     pub(crate) history: HistoryCommands,
     pub(crate) agent: AgentCommands,
@@ -119,6 +121,22 @@ fn agent_action_from_id(id: &str) -> Option<agent::Action> {
 
 #[methods]
 impl AppApi {
+    /// Return the current changelists and file rows for the Changes panel.
+    pub fn changes_panel_snapshot(&self) -> String {
+        crate::native::changes::snapshot(self)
+    }
+
+    /// Dispatch a constrained Changes and changelist action.
+    pub fn changes_panel_action(
+        &self,
+        action: String,
+        value: String,
+        second: String,
+        enabled: bool,
+    ) {
+        crate::native::changes::action(self, &action, &value, &second, enabled);
+    }
+
     /// Return the active repository's localized commit form state.
     pub fn commit_panel_snapshot(&self) -> String {
         crate::native::commit::snapshot(self)
