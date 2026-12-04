@@ -122,3 +122,36 @@ pub(crate) fn action(api: &AppApi, action: &str, value: &str, enabled: bool) {
         _ => {}
     }
 }
+
+pub(crate) fn dialogs_snapshot(api: &AppApi) -> String {
+    let language = api.session.language.get_untracked();
+    let labels = json!({
+        "common.close": i18n::t(language.as_str(), "common.close"),
+        "common.copy": i18n::t(language.as_str(), "common.copy"),
+        "commit.logTitle": i18n::t(language.as_str(), "commit.logTitle"),
+    });
+    let data = active_tab(api).map(|tab| {
+        json!({
+            "open": tab.hook_open,
+            "log": tab.hook_log.unwrap_or_default(),
+        })
+    });
+    serde_json::to_string(&json!({"labels": labels, "data": data}))
+        .unwrap_or_else(|_| "{}".to_owned())
+}
+
+pub(crate) fn dialogs_action(api: &AppApi, action: &str) {
+    match action {
+        "close-hook-log" => api.commit.toggle_hook_log(false),
+        "copy-hook-log" => {
+            if let Some(tab) = active_tab(api) {
+                crate::shared::os::copy_text(
+                    api.session.notice,
+                    api.session.language,
+                    tab.hook_log.unwrap_or_default(),
+                );
+            }
+        }
+        _ => {}
+    }
+}

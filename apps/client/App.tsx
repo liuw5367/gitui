@@ -26,6 +26,7 @@ import { ReflogInspector } from "./tsx/pages/history/ReflogInspector";
 import { CommandPalette } from "./tsx/pages/search/CommandPalette";
 import { CommandForm } from "./tsx/pages/search/CommandForm";
 import { CommitPanel } from "./tsx/pages/commit/CommitPanel";
+import { CommitDialogs } from "./tsx/pages/commit/CommitDialogs";
 
 mount(() => {
   const appContent = signal<AppContentRef | undefined>(undefined);
@@ -47,6 +48,7 @@ mount(() => {
           statusbar={<StatusBar api={appContent} />}
           rightPanel={<AgentPanel api={appContent} />}
           commitPanel={<CommitPanel api={appContent} />}
+          commitDialogs={<CommitDialogs api={appContent} />}
           settingsGeneral={<SettingsGeneral api={appContent} />}
           settingsGit={<SettingsGit api={appContent} />}
           settingsCredentials={<SettingsCredentials api={appContent} />}

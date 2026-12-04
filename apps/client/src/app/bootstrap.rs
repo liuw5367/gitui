@@ -60,6 +60,7 @@ pub(crate) fn app_content() -> impl IntoElement {
         None,
         None,
         None,
+        None,
         Children::default(),
     );
 }
@@ -73,6 +74,7 @@ pub(crate) fn app_content_for_tsx(
     statusbar: Option<Slot>,
     right_panel: Option<Slot>,
     commit_panel: Option<Slot>,
+    commit_dialogs: Option<Slot>,
     settings_general: Option<Slot>,
     settings_git: Option<Slot>,
     settings_credentials: Option<Slot>,
@@ -97,6 +99,7 @@ pub(crate) fn app_content_for_tsx(
         statusbar,
         right_panel,
         commit_panel,
+        commit_dialogs,
         settings_general,
         settings_git,
         settings_credentials,
@@ -123,6 +126,7 @@ fn app_content_inner(
     tsx_statusbar: Option<Slot>,
     tsx_right_panel: Option<Slot>,
     tsx_commit_panel: Option<Slot>,
+    tsx_commit_dialogs: Option<Slot>,
     tsx_settings_general: Option<Slot>,
     tsx_settings_git: Option<Slot>,
     tsx_settings_credentials: Option<Slot>,
@@ -1207,12 +1211,21 @@ fn app_content_inner(
             language_value,
             current_tab,
         ))
-        .child(features::commit::hook_sheet::hook_sheet(
-            &handles.commit.state,
-            &handles.commit,
-            language_value,
-            current_tab,
-        ))
+        .child(dynamic({
+            let slot = tsx_commit_dialogs.clone();
+            let commit = handles.commit.clone();
+            let language = language_value;
+            let tab = current_tab;
+            let tsx_host = cx.is_some();
+            move || -> AnyElement {
+                if tsx_host {
+                    view().slot(slot.clone(), |slot| slot).into_element()
+                } else {
+                    features::commit::hook_sheet::hook_sheet(&commit.state, &commit, language, tab)
+                        .into_element()
+                }
+            }
+        }))
         .child(features::sync::view::sync_dialog(
             &handles.sync.state,
             &handles.sync,

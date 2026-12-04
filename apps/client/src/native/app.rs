@@ -129,6 +129,16 @@ impl AppApi {
         crate::native::commit::action(self, &action, &value, enabled);
     }
 
+    /// Return the open Commit log dialog and its display labels.
+    pub fn commit_dialogs_snapshot(&self) -> String {
+        crate::native::commit::dialogs_snapshot(self)
+    }
+
+    /// Close the Commit log dialog or copy its current log.
+    pub fn commit_dialogs_action(&self, action: String) {
+        crate::native::commit::dialogs_action(self, &action);
+    }
+
     /// Return the command palette's current localized rows and selection.
     pub fn search_palette_snapshot(&self) -> String {
         crate::native::search::palette_snapshot(self)

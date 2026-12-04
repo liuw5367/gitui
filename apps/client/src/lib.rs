@@ -60,6 +60,7 @@ pub fn AppContent(_props: AppContentProps, cx: Scope<NoEvent>) -> impl IntoEleme
         _props.statusbar,
         _props.right_panel,
         _props.commit_panel,
+        _props.commit_dialogs,
         _props.settings_general,
         _props.settings_git,
         _props.settings_credentials,
@@ -92,6 +93,8 @@ pub struct AppContentProps {
     pub right_panel: Option<Slot>,
     /// TSX commit form mounted below the native Changes list.
     pub commit_panel: Option<Slot>,
+    /// Commit confirmation and log dialogs mounted above the workspace.
+    pub commit_dialogs: Option<Slot>,
     /// General settings controls mounted inside the native Settings window.
     pub settings_general: Option<Slot>,
     /// Git settings controls mounted inside the native Settings window.
