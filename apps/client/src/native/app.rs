@@ -129,6 +129,16 @@ impl AppApi {
         crate::native::search::palette_action(self, action, index, value);
     }
 
+    /// Return the active Search form's localized fields and associated choices.
+    pub fn search_form_snapshot(&self) -> String {
+        crate::native::search::form_snapshot(self)
+    }
+
+    /// Dispatch Search form edits and submit/cancel actions.
+    pub fn search_form_action(&self, action: String, value: String, enabled: bool) {
+        crate::native::search::form_action(self, action, value, enabled);
+    }
+
     /// Return the visible ref collections and per-tab fold state for the TSX sidebar.
     pub fn refs_sidebar_snapshot(&self) -> String {
         crate::native::refs_sidebar::snapshot(self)

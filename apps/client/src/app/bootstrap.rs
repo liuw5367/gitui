@@ -58,6 +58,7 @@ pub(crate) fn app_content() -> impl IntoElement {
         None,
         None,
         None,
+        None,
         Children::default(),
     );
 }
@@ -83,6 +84,7 @@ pub(crate) fn app_content_for_tsx(
     refs_reflog: Option<Slot>,
     reflog_inspector: Option<Slot>,
     search_palette: Option<Slot>,
+    search_form: Option<Slot>,
     children: Children,
 ) -> impl IntoElement {
     return app_content_inner(
@@ -105,6 +107,7 @@ pub(crate) fn app_content_for_tsx(
         refs_reflog,
         reflog_inspector,
         search_palette,
+        search_form,
         children,
     );
 }
@@ -129,6 +132,7 @@ fn app_content_inner(
     tsx_refs_reflog: Option<Slot>,
     tsx_reflog_inspector: Option<Slot>,
     tsx_search_palette: Option<Slot>,
+    tsx_search_form: Option<Slot>,
     tsx_children: Children,
 ) -> impl IntoElement {
     let tsx_host = cx.is_some();
@@ -1212,12 +1216,23 @@ fn app_content_inner(
             current_tab,
         ))
         // 表单浮层只在一扇窗口里画：设置窗口开着时归它（身份编辑从设置页进入）。
-        .child(dynamic(move || -> AnyElement {
-            if settings_open.get() {
-                return view().w(px(0.0)).h(px(0.0)).into_element();
-            }
-            features::search::form_overlay(&search_for_overlay, &refs_for_overlay, language_value)
+        .child(dynamic({
+            let slot = tsx_search_form.clone();
+            let tsx_host = cx.is_some();
+            move || -> AnyElement {
+                if settings_open.get() {
+                    return view().w(px(0.0)).h(px(0.0)).into_element();
+                }
+                if tsx_host {
+                    return view().slot(slot.clone(), |slot| slot).into_element();
+                }
+                features::search::form_overlay(
+                    &search_for_overlay,
+                    &refs_for_overlay,
+                    language_value,
+                )
                 .into_element()
+            }
         }))
         .child(dynamic({
             let search = handles.search.clone();

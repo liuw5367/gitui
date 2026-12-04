@@ -24,6 +24,7 @@ import { RefDialogs } from "./tsx/pages/refs/RefDialogs";
 import { Reflog } from "./tsx/pages/history/Reflog";
 import { ReflogInspector } from "./tsx/pages/history/ReflogInspector";
 import { CommandPalette } from "./tsx/pages/search/CommandPalette";
+import { CommandForm } from "./tsx/pages/search/CommandForm";
 
 mount(() => {
   const appContent = signal<AppContentRef | undefined>(undefined);
@@ -57,6 +58,7 @@ mount(() => {
           refsReflog={<Reflog api={appContent} />}
           reflogInspector={<ReflogInspector api={appContent} />}
           searchPalette={<CommandPalette api={appContent} />}
+          searchForm={<CommandForm api={appContent} />}
         >
           <>
             <Welcome api={appContent} />

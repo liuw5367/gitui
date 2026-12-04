@@ -23,7 +23,7 @@ pub(crate) enum FormKind {
 }
 
 impl FormKind {
-    fn title(self) -> &'static str {
+    pub(crate) fn title(self) -> &'static str {
         return match self {
             FormKind::NewBranch => "form.newBranch",
             FormKind::NewTag => "form.newTag",
@@ -38,7 +38,7 @@ impl FormKind {
     }
 
     /// 第一个字段的标签。
-    fn first_label(self) -> &'static str {
+    pub(crate) fn first_label(self) -> &'static str {
         return match self {
             FormKind::NewBranch | FormKind::NewTag => "form.name",
             FormKind::AddRemote => "form.remoteName",
@@ -50,7 +50,7 @@ impl FormKind {
         };
     }
 
-    fn placeholder(self, label: &str) -> &'static str {
+    pub(crate) fn placeholder(self, label: &str) -> &'static str {
         match label {
             "form.from" | "worktree.startPoint" => "form.placeholders.revision",
             "form.url" | "form.urlNew" => "form.placeholders.remoteUrl",
@@ -68,7 +68,7 @@ impl FormKind {
     }
 
     /// 第三个字段的标签（只有附注标签需要说明）。
-    fn third_label(self) -> Option<&'static str> {
+    pub(crate) fn third_label(self) -> Option<&'static str> {
         return match self {
             FormKind::NewTag => Some("form.message"),
             FormKind::NewWorktree => Some("worktree.startPoint"),
@@ -77,7 +77,7 @@ impl FormKind {
     }
 
     /// 复选项的标签；`None` 表示没有复选。
-    fn flag_label(self) -> Option<&'static str> {
+    pub(crate) fn flag_label(self) -> Option<&'static str> {
         return match self {
             FormKind::NewBranch => Some("form.checkoutAfter"),
             FormKind::NewTag => Some("form.annotated"),
@@ -93,7 +93,7 @@ impl FormKind {
     }
 
     /// 第二个字段的标签；`None` 表示只有一个字段。
-    fn second_label(self) -> Option<&'static str> {
+    pub(crate) fn second_label(self) -> Option<&'static str> {
         return match self {
             FormKind::NewBranch | FormKind::NewTag => Some("form.from"),
             FormKind::NewWorktree => Some("worktree.branch"),
@@ -104,7 +104,7 @@ impl FormKind {
         };
     }
 
-    fn confirm(self) -> &'static str {
+    pub(crate) fn confirm(self) -> &'static str {
         return match self {
             FormKind::NewBranch => "form.create",
             FormKind::NewTag => "form.create",
