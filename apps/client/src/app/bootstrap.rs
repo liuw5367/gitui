@@ -51,6 +51,7 @@ pub(crate) fn app_content() -> impl IntoElement {
         None,
         None,
         None,
+        None,
         Children::default(),
     );
 }
@@ -69,6 +70,7 @@ pub(crate) fn app_content_for_tsx(
     settings_shortcuts: Option<Slot>,
     settings_about: Option<Slot>,
     settings_agent: Option<Slot>,
+    workspace_status: Option<Slot>,
     children: Children,
 ) -> impl IntoElement {
     return app_content_inner(
@@ -84,6 +86,7 @@ pub(crate) fn app_content_for_tsx(
         settings_shortcuts,
         settings_about,
         settings_agent,
+        workspace_status,
         children,
     );
 }
@@ -101,6 +104,7 @@ fn app_content_inner(
     tsx_settings_shortcuts: Option<Slot>,
     tsx_settings_about: Option<Slot>,
     tsx_settings_agent: Option<Slot>,
+    tsx_workspace_status: Option<Slot>,
     tsx_children: Children,
 ) -> impl IntoElement {
     let tsx_host = cx.is_some();
@@ -880,6 +884,7 @@ fn app_content_inner(
             sync: handles.sync.clone(),
             commit: handles.commit.clone(),
             merge: handles.merge.clone(),
+            history: handles.history.clone(),
             agent: handles.agent.clone(),
             gallery_open,
             gallery_window: gallery_window_ref,
@@ -1098,6 +1103,7 @@ fn app_content_inner(
                     tsx_banners,
                     tsx_statusbar,
                     tsx_right_panel,
+                    tsx_workspace_status,
                     tsx_children,
                 )
                 .into_element()

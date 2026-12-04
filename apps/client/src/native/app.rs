@@ -6,6 +6,7 @@ use crate::askpass::AskPassUi;
 use crate::features::SessionHandle;
 use crate::features::agent::commands::AgentCommands;
 use crate::features::commit::commands::CommitCommands;
+use crate::features::history::commands::HistoryCommands;
 use crate::features::merge::commands::MergeCommands;
 use crate::features::refs::commands::RefsCommands;
 use crate::features::search::commands::SearchCommands;
@@ -29,6 +30,7 @@ pub(crate) struct AppApi {
     pub(crate) sync: SyncCommands,
     pub(crate) commit: CommitCommands,
     pub(crate) merge: MergeCommands,
+    pub(crate) history: HistoryCommands,
     pub(crate) agent: AgentCommands,
     pub(crate) gallery_open: Signal<bool>,
     pub(crate) gallery_window: Signal<Option<nsh_core::element::desktop::WindowRef>>,
@@ -117,6 +119,44 @@ fn agent_action_from_id(id: &str) -> Option<agent::Action> {
 
 #[methods]
 impl AppApi {
+    /// Return the active center-panel state and localized recovery labels.
+    pub fn workspace_status_snapshot(&self) -> String {
+        let language = self.settings.language.get_untracked().to_string();
+        let labels = json!({
+            "errorTitle": i18n::t(&language, "error.title"),
+            "retry": i18n::t(&language, "error.retry"),
+            "close": i18n::t(&language, "error.close"),
+            "empty": i18n::t(&language, "history.empty"),
+            "loading": i18n::t(&language, "common.loading"),
+        });
+        let active = self.session.active.get_untracked();
+        let state = self.session.tabs.with_untracked(|tabs| {
+            let Some(tab) = tabs.get(active) else {
+                return json!({ "kind": "empty", "detail": "" });
+            };
+            if let Some(detail) = tab.error.as_ref() {
+                return json!({ "kind": "error", "detail": detail });
+            }
+            if !tab.loaded {
+                return json!({ "kind": "loading", "detail": "" });
+            }
+            if tab.commits.is_empty() {
+                return json!({ "kind": "empty", "detail": "" });
+            }
+            return json!({ "kind": "ready", "detail": "" });
+        });
+        return json!({ "state": state, "labels": labels }).to_string();
+    }
+
+    /// Retry loading the active repository or return to the Welcome page from its error state.
+    pub fn workspace_status_action(&self, action: String) {
+        match action.as_str() {
+            "retry" => self.history.refresh(),
+            "close" => self.session.go_welcome(),
+            _ => {}
+        }
+    }
+
     /// Return whether the independent component gallery window should be visible.
     pub fn gallery_snapshot(&self) -> String {
         return json!({ "open": self.gallery_open.get_untracked() }).to_string();

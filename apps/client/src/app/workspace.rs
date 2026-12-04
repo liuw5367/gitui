@@ -31,6 +31,7 @@ pub(crate) fn workspace(handles: &AppHandles) -> impl IntoElement + use<> {
         None,
         None,
         None,
+        None,
         Children::default(),
     );
 }
@@ -43,6 +44,7 @@ pub(crate) fn workspace_for_tsx(
     tsx_banners: Option<Slot>,
     tsx_statusbar: Option<Slot>,
     tsx_right_panel: Option<Slot>,
+    tsx_workspace_status: Option<Slot>,
     tsx_children: Children,
 ) -> impl IntoElement + use<> {
     return workspace_inner(
@@ -53,6 +55,7 @@ pub(crate) fn workspace_for_tsx(
         tsx_banners,
         tsx_statusbar,
         tsx_right_panel,
+        tsx_workspace_status,
         tsx_children,
     );
 }
@@ -65,6 +68,7 @@ fn workspace_inner(
     tsx_banners: Option<Slot>,
     tsx_statusbar: Option<Slot>,
     tsx_right_panel: Option<Slot>,
+    tsx_workspace_status: Option<Slot>,
     tsx_children: Children,
 ) -> impl IntoElement + use<> {
     let language = handles.language;
@@ -247,6 +251,7 @@ fn workspace_inner(
                     search_for_body,
                     tsx_host,
                     tsx_children,
+                    tsx_workspace_status,
                     tsx_right_panel,
                 )),
         )
@@ -269,6 +274,7 @@ fn match_body(
     search: SearchCommands,
     tsx_host: bool,
     tsx_children: Children,
+    tsx_workspace_status: Option<Slot>,
     tsx_right_panel: Option<Slot>,
 ) -> impl IntoElement {
     let left_current = current;
@@ -373,6 +379,7 @@ fn match_body(
             settings_state,
             tsx_host,
             tsx_children,
+            tsx_workspace_status,
         ))
         .min(320.0),
         crate::ui::split::Pane::fixed(
@@ -461,6 +468,7 @@ fn center_content(
     settings_state: Signal<store::Settings>,
     tsx_host: bool,
     tsx_children: Children,
+    tsx_workspace_status: Option<Slot>,
 ) -> impl IntoElement {
     let mode = search.state.mode;
     let refresh = history.clone();
@@ -600,6 +608,13 @@ fn center_content(
                 return super::git_log::panel(language, log_repository.get()).into_element();
             }
             if let Some(detail) = current_error.get() {
+                if tsx_host {
+                    return view()
+                        .w_full()
+                        .h_full()
+                        .slot(tsx_workspace_status.clone(), |slot| slot)
+                        .into_element();
+                }
                 let session = session.clone();
                 let refresh = refresh.clone();
                 let retry: std::sync::Arc<dyn Fn()> =
@@ -607,6 +622,13 @@ fn center_content(
                 return error_panel(language, detail, retry, session).into_element();
             }
             if current_unloaded.get() {
+                if tsx_host {
+                    return view()
+                        .w_full()
+                        .h_full()
+                        .slot(tsx_workspace_status.clone(), |slot| slot)
+                        .into_element();
+                }
                 return repository_loading().into_element();
             }
             return match current_mode {
@@ -614,6 +636,13 @@ fn center_content(
                 crate::Mode::History => {
                     if !current_has_history_diff.get() {
                         let Some(tab) = history_tab.get() else {
+                            if tsx_host {
+                                return view()
+                                    .w_full()
+                                    .h_full()
+                                    .slot(tsx_workspace_status.clone(), |slot| slot)
+                                    .into_element();
+                            }
                             return empty_workspace(language).into_element();
                         };
                         return history_view::history(
@@ -628,6 +657,13 @@ fn center_content(
                         .into_element();
                     }
                     let Some(tab) = current.get() else {
+                        if tsx_host {
+                            return view()
+                                .w_full()
+                                .h_full()
+                                .slot(tsx_workspace_status.clone(), |slot| slot)
+                                .into_element();
+                        }
                         return empty_workspace(language).into_element();
                     };
                     let reference_compare =
@@ -788,12 +824,26 @@ fn center_content(
                 }
                 crate::Mode::Agent => {
                     if !current_exists.get() {
+                        if tsx_host {
+                            return view()
+                                .w_full()
+                                .h_full()
+                                .slot(tsx_workspace_status.clone(), |slot| slot)
+                                .into_element();
+                        }
                         return empty_workspace(language).into_element();
                     }
                     view().w_full().flex_1().min_h_0().into_element()
                 }
                 crate::Mode::Blame => {
                     let Some(tab) = current_blame.get() else {
+                        if tsx_host {
+                            return view()
+                                .w_full()
+                                .h_full()
+                                .slot(tsx_workspace_status.clone(), |slot| slot)
+                                .into_element();
+                        }
                         return empty_workspace(language).into_element();
                     };
                     crate::features::history::blame_view(
@@ -806,6 +856,13 @@ fn center_content(
                 }
                 crate::Mode::Refs => {
                     let Some(tab) = current.get() else {
+                        if tsx_host {
+                            return view()
+                                .w_full()
+                                .h_full()
+                                .slot(tsx_workspace_status.clone(), |slot| slot)
+                                .into_element();
+                        }
                         return empty_workspace(language).into_element();
                     };
                     // 差异状态自身带 Reflog 行身份；这里不订阅行选中信号，避免重建整个中栏。
@@ -878,6 +935,13 @@ fn center_content(
                         )
                     } else {
                         let Some(tab) = history_tab.get() else {
+                            if tsx_host {
+                                return view()
+                                    .w_full()
+                                    .h_full()
+                                    .slot(tsx_workspace_status.clone(), |slot| slot)
+                                    .into_element();
+                            }
                             return empty_workspace(language).into_element();
                         };
                         history_view::history(
