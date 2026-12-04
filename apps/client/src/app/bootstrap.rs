@@ -57,6 +57,7 @@ pub(crate) fn app_content() -> impl IntoElement {
         None,
         None,
         None,
+        None,
         Children::default(),
     );
 }
@@ -81,6 +82,7 @@ pub(crate) fn app_content_for_tsx(
     refs_dialogs: Option<Slot>,
     refs_reflog: Option<Slot>,
     reflog_inspector: Option<Slot>,
+    search_palette: Option<Slot>,
     children: Children,
 ) -> impl IntoElement {
     return app_content_inner(
@@ -102,6 +104,7 @@ pub(crate) fn app_content_for_tsx(
         refs_dialogs,
         refs_reflog,
         reflog_inspector,
+        search_palette,
         children,
     );
 }
@@ -125,6 +128,7 @@ fn app_content_inner(
     tsx_refs_dialogs: Option<Slot>,
     tsx_refs_reflog: Option<Slot>,
     tsx_reflog_inspector: Option<Slot>,
+    tsx_search_palette: Option<Slot>,
     tsx_children: Children,
 ) -> impl IntoElement {
     let tsx_host = cx.is_some();
@@ -1217,9 +1221,14 @@ fn app_content_inner(
         }))
         .child(dynamic({
             let search = handles.search.clone();
+            let slot = tsx_search_palette.clone();
+            let tsx_host = cx.is_some();
             move || -> AnyElement {
                 if !search.state.palette_open.get() {
                     return view().w(px(0.0)).h(px(0.0)).into_element();
+                }
+                if tsx_host {
+                    return view().slot(slot.clone(), |slot| slot).into_element();
                 }
                 let open_paths =
                     tabs.with(|tabs| tabs.iter().map(|tab| tab.path.clone()).collect::<Vec<_>>());

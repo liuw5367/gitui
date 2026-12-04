@@ -6,3 +6,4 @@ pub(crate) mod reflog;
 pub(crate) mod refs_dialogs;
 pub(crate) mod refs_manager;
 pub(crate) mod refs_sidebar;
+pub(crate) mod search;

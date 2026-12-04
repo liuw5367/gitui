@@ -452,7 +452,15 @@ impl SearchCommands {
             .palette_selected
             .get_untracked()
             .min(rows.len().saturating_sub(1));
-        let Some(row) = rows.get(index).cloned() else {
+        self.activate_row(index);
+    }
+
+    /// Execute one visible row after resolving it again from the current query.
+    pub(crate) fn activate_row(&self, index: usize) {
+        if !self.state.palette_open.get_untracked() {
+            return;
+        }
+        let Some(row) = self.rows().get(index).cloned() else {
             return;
         };
         match row {

@@ -119,6 +119,16 @@ fn agent_action_from_id(id: &str) -> Option<agent::Action> {
 
 #[methods]
 impl AppApi {
+    /// Return the command palette's current localized rows and selection.
+    pub fn search_palette_snapshot(&self) -> String {
+        crate::native::search::palette_snapshot(self)
+    }
+
+    /// Dispatch command palette query and row activation.
+    pub fn search_palette_action(&self, action: String, index: f64, value: String) {
+        crate::native::search::palette_action(self, action, index, value);
+    }
+
     /// Return the visible ref collections and per-tab fold state for the TSX sidebar.
     pub fn refs_sidebar_snapshot(&self) -> String {
         crate::native::refs_sidebar::snapshot(self)

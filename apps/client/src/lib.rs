@@ -71,6 +71,7 @@ pub fn AppContent(_props: AppContentProps, cx: Scope<NoEvent>) -> impl IntoEleme
         _props.refs_dialogs,
         _props.refs_reflog,
         _props.reflog_inspector,
+        _props.search_palette,
         _props.children,
     )
 }
@@ -111,6 +112,8 @@ pub struct AppContentProps {
     pub refs_reflog: Option<Slot>,
     /// TSX Reflog commit and file inspector mounted in the workspace right panel.
     pub reflog_inspector: Option<Slot>,
+    /// TSX command palette mounted in the main window.
+    pub search_palette: Option<Slot>,
     /// TSX pages mounted in the workspace's center column; Welcome may cover the window.
     pub children: Children,
 }
