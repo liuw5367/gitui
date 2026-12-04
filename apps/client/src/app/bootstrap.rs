@@ -38,6 +38,15 @@ pub(crate) fn app() -> impl IntoElement {
 }
 
 pub(crate) fn app_content() -> impl IntoElement {
+    return app_content_inner(None, Children::default());
+}
+
+/// TSX 宿主入口：与原生根组件共用同一引导流程，并注册页面用例 API。
+pub(crate) fn app_content_for_tsx(cx: Scope<NoEvent>, children: Children) -> impl IntoElement {
+    return app_content_inner(Some(cx), children);
+}
+
+fn app_content_inner(cx: Option<Scope<NoEvent>>, tsx_children: Children) -> impl IntoElement {
     super::git_log::install();
     let tokens = theme_overrides(THEME_JSON).expect("theme.json 可以解析");
     set_tokens(tokens);
@@ -732,6 +741,12 @@ pub(crate) fn app_content() -> impl IntoElement {
         cancel: clone_cancel,
         askpass: askpass_client.clone(),
     };
+    if let Some(cx) = cx {
+        cx.methods(crate::native::welcome::WelcomeApi {
+            commands: welcome_commands.clone(),
+            session: session.clone(),
+        });
+    }
 
     // 搜索（P3 最后一片）：命令面板、视图模式与表单浮层收进 SearchState，命令分发
     // 收进 SearchCommands。原生菜单、快捷键与面板本身都经它分发。
@@ -1008,14 +1023,25 @@ pub(crate) fn app_content() -> impl IntoElement {
         .child(workspace_host(tabs, move || {
             crate::app::workspace::workspace(&handles_for_screen).into_element()
         }))
-        .child(features::welcome::view::empty_welcome(
-            &welcome_commands.state,
-            &welcome_commands,
-        ))
-        .child(features::welcome::view::welcome_modal(
-            &welcome_commands.state,
-            &welcome_commands,
-        ))
+        .child(dynamic({
+            let welcome = welcome_commands.clone();
+            let tsx_host = cx.is_some();
+            move || -> AnyElement {
+                if tsx_host {
+                    return view().w(px(0.0)).h(px(0.0)).into_element();
+                }
+                return view()
+                    .child(features::welcome::view::empty_welcome(
+                        &welcome.state,
+                        &welcome,
+                    ))
+                    .child(features::welcome::view::welcome_modal(
+                        &welcome.state,
+                        &welcome,
+                    ))
+                    .into_element();
+            }
+        }))
         .child(features::refs::view::delete_branch_dialog(&handles.refs))
         .child(features::refs::view::delete_tag_dialog(&handles.refs))
         .child(features::refs::view::push_tag_dialog(&handles.refs))
@@ -1078,7 +1104,8 @@ pub(crate) fn app_content() -> impl IntoElement {
                 .into_element();
             }
         }))
-        .child(ui::gallery::gallery(gallery_open, gallery_window_ref));
+        .child(ui::gallery::gallery(gallery_open, gallery_window_ref))
+        .child(tsx_children);
 }
 
 fn workspace_host(

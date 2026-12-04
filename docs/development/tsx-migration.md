@@ -1,0 +1,35 @@
+# NSH TSX 迁移约定
+
+本客户端把页面布局与交互逐步迁入 NSH TSX，同时保留 Rust 的 Git、持久化、平台窗口、系统菜单和原生编辑／预览能力。TSX 页面仍运行在 NSH 原生组件树中，不使用 HTML、DOM 或 WebView。
+
+## 目录与所有权
+
+- `apps/client/App.tsx` 声明 NSH 窗口并挂载 `AppContent`；入口不直接创建 Git 命令或访问持久化。
+- `apps/client/tsx/pages/<page>/` 放页面；同一功能内可按内容、表单和详情拆分子组件。
+- `apps/client/tsx/ui/` 放跨页面复用的 TSX 视觉组件；基础焦点、键盘和无障碍行为优先交给 NSH 原生控件。
+- `apps/client/tsx/design/` 只保留从 `theme.json` 映射来的颜色名和 `design/metrics.rs` 刻度。组件不得添加独立的十六进制颜色或字号字面量。
+- `apps/client/src/native/<feature>.rs` 提供页面所需的有限快照与动作。Git 参数校验、确认流程、失败映射和数据写入继续调用原有 feature commands。
+- `apps/client/src/features/` 在迁移期间保留状态与用例。页面退出生产挂载并确认没有调用方后，才删除旧 view 和专用于旧 view 的包装。
+
+## TSX 与 Rust 的交互
+
+每个绑定按功能定义展示字段和稳定动作名，不向 TSX 暴露可绕过业务确认的通用 Git 命令。快照以 JSON 传递，并在对应页面中声明 TypeScript 结构；动作保留原有命令入口。输入即时反馈留在 TSX 本地信号中，提交给 Rust 后再由快照同步；异步列表应保持行身份、选中项与滚动位置。
+
+NSH TSX 使用 `signal`、`effect`、`Each`、`If` 等 NSH 接口，不引入 React 或 React DOM 运行时。列表与表单按当前 NSH 声明描述符编写，不假设浏览器事件、CSS 布局或 DOM 生命周期。
+
+## 页面迁移顺序
+
+迁移按本地总计划的四阶段执行：混合入口与窗口契约、AskPass／打包、Welcome 与共享组件、其余可达页面与最终回归。最后阶段按工作区及跨页面组件、Settings、Refs、Search、History、Changes、Commit、Merge、Sync、Agent、Git Log 和认证提示分批接入。原生窗口、系统菜单、文件面板、DiffView、文件预览及编辑表面按页面文档保留为平台组件。
+
+每个阶段的逐文件去向与验收点记录在 `plans.local/2026-12-04-gitui-tsx-migration.md` 及相邻子计划中；这些本地计划用于实施账本，不进入发布包。
+
+## 检查
+
+```sh
+(cd apps/client && nsh check)
+(cd apps/client && nsh test)
+tools/check-ui.sh
+python3 tools/design/tokens.py
+```
+
+Rust 代码改动还要运行 `cargo fmt --all`；纯文档改动不启动应用。`nsh check` 中 TS 类型检查依赖 NSH 工具链提供的 TypeScript 检查器，工具无法下载时，应记录网络错误并继续可运行的本地构建与规则检查，不能将其记为类型检查通过。

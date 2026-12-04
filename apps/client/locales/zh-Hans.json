@@ -35,6 +35,7 @@
     "cloneHint": "获取所有分支与标签。",
     "noRecent": "还没有仓库",
     "openFolder": "打开",
+    "init": "初始化",
     "cloneWorking": "正在克隆…",
     "noRecentHint": "在右侧打开本地仓库，或从分段里克隆、新建一个。",
     "scan": "扫描仓库",

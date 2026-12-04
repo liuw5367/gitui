@@ -12,6 +12,7 @@ set -euo pipefail
 root="${1:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
 client="$root/apps/client"
 ui_dir="$client/src/ui"
+tsx_dir="$client/tsx"
 migrated_list="$root/tools/ui-migrated.txt"
 base_only_list="$root/tools/ui-base-only.txt"
 
@@ -79,6 +80,28 @@ if [ -f "$base_only_list" ]; then
       report C "$file" "直接引用或调用 nsh_base，应改用 crate::ui"
     fi
   done < "$base_only_list"
+fi
+
+echo "== D. TSX 页面与共享组件"
+
+if [ -d "$tsx_dir" ]; then
+  while IFS= read -r file; do
+    source="$(sed 's|//.*||' "$file")"
+    if printf '%s\n' "$source" | grep -nE '#[0-9A-Fa-f]{3,8}\b' >/dev/null 2>&1; then
+      report D "$file" "TSX 不得写十六进制颜色，应从 design token 读取"
+    fi
+    if printf '%s\n' "$source" | grep -nE "fontSize[[:space:]]*:[[:space:]]*[0-9]+([.][0-9]+)?|fontSize[[:space:]]*=[[:space:]]*['\"]?[0-9]+" >/dev/null 2>&1; then
+      report D "$file" "字号应从 TSX design metrics 读取"
+    fi
+    if printf '%s\n' "$source" | grep -qE "from[[:space:]]+['\"]react(-dom)?([/\"'])"; then
+      report D "$file" "NSH TSX 不引入 React 或 React DOM runtime"
+    fi
+    if printf '%s\n' "$source" | grep -qE "<WebView|from[[:space:]]+['\"][^'\"]*[Ww]eb[Vv]iew"; then
+      report D "$file" "生产页面不能以 WebView 承载界面"
+    fi
+  done < <(find "$tsx_dir" -type f \( -name '*.tsx' -o -name '*.ts' \))
+else
+  echo "  （没有 TSX 页面目录，跳过）"
 fi
 
 if [ "$status" -eq 0 ]; then

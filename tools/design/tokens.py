@@ -26,6 +26,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 THEME = ROOT / "apps" / "client" / "theme.json"
 DESIGN_MOD = ROOT / "apps" / "client" / "src" / "design" / "mod.rs"
+TSX_COLORS = ROOT / "apps" / "client" / "tsx" / "design" / "colors.ts"
+TSX_ROOT = ROOT / "apps" / "client" / "tsx"
 DOC = ROOT / "docs" / "design" / "TOKENS.md"
 
 COLORS_BEGIN = "<!-- tokens:colors:begin（由 tools/design/tokens.py 生成，勿手改） -->"
@@ -124,6 +126,8 @@ ACCESSOR_RE = re.compile(
     r'fn\s+([a-z0-9_]+)\(\)\s*->\s*AdaptiveColor\s*\{\s*return\s+token\("([^"]+)"\);',
     re.S,
 )
+TSX_TOKEN_RE = re.compile(r'\|\s*"([^"]+)"')
+TSX_USAGE_RE = re.compile(r'\bcolor\("([^"]+)"\)')
 
 
 def read_theme() -> dict[str, dict[str, str]]:
@@ -145,6 +149,34 @@ def read_accessors() -> dict[str, str]:
     for name, key in ACCESSOR_RE.findall(source):
         out[key] = name
     return out
+
+
+def check_tsx_tokens(theme_keys: list[str]) -> None:
+    """Keep the TSX token union and every TSX color access tied to theme.json."""
+    if not TSX_COLORS.exists():
+        return
+    source = TSX_COLORS.read_text(encoding="utf-8")
+    declared = set(TSX_TOKEN_RE.findall(source.split("export function color", 1)[0]))
+    unknown_declared = sorted(declared - set(theme_keys))
+    if unknown_declared:
+        raise SystemExit(
+            "tsx/design/colors.ts 引用了 theme.json 中不存在的 token：\n  "
+            + "\n  ".join(unknown_declared)
+        )
+
+    unknown_used: set[str] = set()
+    for path in TSX_ROOT.rglob("*.ts*"):
+        if path == TSX_COLORS:
+            continue
+        code = path.read_text(encoding="utf-8")
+        for name in TSX_USAGE_RE.findall(code):
+            if name not in declared or name not in theme_keys:
+                unknown_used.add(name)
+    if unknown_used:
+        raise SystemExit(
+            "TSX 代码使用了未在颜色入口和 theme.json 中声明的 token：\n  "
+            + "\n  ".join(sorted(unknown_used))
+        )
 
 
 def check_groups(keys: list[str]) -> None:
@@ -225,6 +257,7 @@ def main(argv: list[str]) -> int:
     accessors = read_accessors()
     keys = list(theme["light"].keys())
     check_groups(keys)
+    check_tsx_tokens(keys)
 
     orphan = [key for key in theme["dark"] if key not in theme["light"]]
     if orphan:

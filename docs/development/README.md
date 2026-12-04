@@ -8,6 +8,7 @@
 |---|---|---|
 | [page-development.md](page-development.md) | 分层、响应式、交互与状态、数据生命周期、UI、文案与能力边界 | 写页面前、评审页面改动 |
 | [verification.md](verification.md) | 自动测试、截图、键盘与 VoiceOver 验收及完成定义 | 提交前、验收页面 |
+| [tsx-migration.md](tsx-migration.md) | NSH TSX 页面目录、Rust 绑定边界与迁移检查 | 迁移客户端页面与共享组件 |
 
 ## 与其它文档的分工
 

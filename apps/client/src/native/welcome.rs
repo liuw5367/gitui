@@ -1,0 +1,265 @@
+//! Welcome 页面快照与操作入口。
+//!
+//! TSX 只接收可展示值和受限动作；Git、存储、目录选择与错误映射仍由现有用例处理。
+
+use crate::features::SessionHandle;
+use crate::features::welcome::commands::WelcomeCommands;
+use crate::features::welcome::state::{CloneProtocol, RepoForm};
+use crate::i18n;
+use nsh_core::prelude::*;
+use serde_json::{Map, Value, json};
+
+#[derive(Clone)]
+pub(crate) struct WelcomeApi {
+    pub(crate) commands: WelcomeCommands,
+    pub(crate) session: SessionHandle,
+}
+
+#[methods]
+impl WelcomeApi {
+    /// Return the current Welcome presentation state as JSON.
+    pub fn snapshot(&self) -> String {
+        let commands = &self.commands;
+        let state = &commands.state;
+        let language = commands.language.get_untracked().to_string();
+        let recent = self.session.recent.get_untracked();
+        let scanned = commands.settings.state.scan_found.get_untracked();
+        let open_paths = self
+            .session
+            .tabs
+            .with_untracked(|tabs| tabs.iter().map(|tab| tab.path.clone()).collect::<Vec<_>>());
+        let options = state.clone_options.get_untracked();
+        let init_files = state.init_files.get_untracked();
+        let now = state.now.get_untracked();
+        let mut labels = Map::new();
+        for (name, key) in [
+            ("windowTitle", "welcome.windowTitle"),
+            ("repositories", "welcome.repositories"),
+            ("search", "welcome.search"),
+            ("groupToday", "welcome.groupToday"),
+            ("groupWeek", "welcome.groupWeek"),
+            ("groupScanned", "welcome.groupScanned"),
+            ("groupEarlier", "welcome.groupEarlier"),
+            ("checkUpdates", "welcome.checkUpdates"),
+            ("cloneTitle", "welcome.cloneTitle"),
+            ("cloneSub", "welcome.cloneSub"),
+            ("url", "welcome.url"),
+            ("destination", "welcome.destination"),
+            ("choose", "welcome.choose"),
+            ("clone", "welcome.clone"),
+            ("cloneHint", "welcome.cloneHint"),
+            ("noRecent", "welcome.noRecent"),
+            ("openFolder", "welcome.openFolder"),
+            ("init", "welcome.init"),
+            ("cloneWorking", "welcome.cloneWorking"),
+            ("noRecentHint", "welcome.noRecentHint"),
+            ("scan", "welcome.scan"),
+            ("settingsEntry", "welcome.settingsEntry"),
+            ("moreActions", "welcome.moreActions"),
+            ("removeFromList", "welcome.removeFromList"),
+            ("scanFound", "welcome.scanFound"),
+            ("branch", "welcome.branch"),
+            ("branchHint", "welcome.branchHint"),
+            ("depth", "welcome.depth"),
+            ("depthFull", "welcome.depthFull"),
+            ("depthOne", "welcome.depthOne"),
+            ("depthFifty", "welcome.depthFifty"),
+            ("recurse", "welcome.recurse"),
+            ("openAfterClone", "welcome.openAfterClone"),
+            ("gitignore", "welcome.gitignore"),
+            ("readme", "welcome.readme"),
+            ("license", "welcome.license"),
+            ("missingUrl", "welcome.missingUrl"),
+            ("missingDestination", "welcome.missingDestination"),
+            ("missingDirectory", "welcome.missingDirectory"),
+            ("cloneCancelled", "welcome.cloneCancelled"),
+            ("recentSummary", "welcome.recentSummary"),
+            ("noMatch", "welcome.noMatch"),
+            ("noMatchHint", "welcome.noMatchHint"),
+            ("removeRepo", "welcome.removeRepo"),
+            ("updateUnavailable", "welcome.updateUnavailable"),
+            ("repositoryPath", "welcome.repositoryPath"),
+            ("openAction", "welcome.openAction"),
+            ("repoName", "welcome.repoName"),
+            ("initialBranch", "welcome.initialBranch"),
+            ("initHint", "welcome.initHint"),
+            ("missingPath", "welcome.missingPath"),
+            ("cloneHttpHint", "welcome.cloneHttpHint"),
+            ("cancel", "common.cancel"),
+            ("close", "common.close"),
+            ("open", "common.open"),
+            ("settings", "common.settings"),
+        ] {
+            let label = if name == "cloneSub" {
+                i18n::with_arguments(
+                    language.as_str(),
+                    key,
+                    &[("appName", crate::brand::PRODUCT_NAME.to_string())],
+                )
+            } else {
+                i18n::t(language.as_str(), key)
+            };
+            labels.insert(name.to_string(), Value::String(label));
+        }
+
+        let recent = recent
+            .into_iter()
+            .map(|repo| {
+                json!({
+                    "path": repo.path,
+                    "openedAt": repo.opened_at,
+                    "branch": repo.branch,
+                    "relativeTime": i18n::relative_time(language.as_str(), repo.opened_at, now),
+                })
+            })
+            .collect::<Vec<_>>();
+        let form = match state.form.get_untracked() {
+            RepoForm::Open => "open",
+            RepoForm::Clone => "clone",
+            RepoForm::Init => "init",
+        };
+        let protocol = match options.protocol {
+            CloneProtocol::Https => "https",
+            CloneProtocol::Ssh => "ssh",
+        };
+        let snapshot = json!({
+            "visible": self.session.tabs.with_untracked(|tabs| tabs.is_empty())
+                || self.session.welcome_open.get_untracked(),
+            "modal": self.session.welcome_open.get_untracked()
+                && self.session.tabs.with_untracked(|tabs| !tabs.is_empty()),
+            "canDismiss": self.session.tabs.with_untracked(|tabs| !tabs.is_empty()),
+            "language": language,
+            "appName": crate::brand::PRODUCT_NAME,
+            "query": state.query.get_untracked(),
+            "selectedRepo": state.selected_repo.get_untracked(),
+            "recent": recent,
+            "scanned": scanned,
+            "openPaths": open_paths,
+            "now": now,
+            "lastScanAt": commands.settings.state.scan_last_at.get_untracked(),
+            "form": form,
+            "openPath": state.open_path.get_untracked(),
+            "openError": state.open_error.get_untracked(),
+            "cloneUrl": state.clone_url.get_untracked(),
+            "cloneDestination": state.clone_destination.get_untracked(),
+            "cloneError": state.clone_error.get_untracked(),
+            "cloneProgress": state.clone_progress.get_untracked(),
+            "cloning": state.cloning.get_untracked(),
+            "cloneOptions": {
+                "protocol": protocol,
+                "branch": options.branch,
+                "depth": options.depth,
+                "recurseSubmodules": options.recurse_submodules,
+                "openAfterClone": options.open_after_clone,
+            },
+            "initPath": state.init_path.get_untracked(),
+            "initName": state.init_name.get_untracked(),
+            "initBranch": state.init_branch.get_untracked(),
+            "initError": state.init_error.get_untracked(),
+            "initFiles": {
+                "gitignore": init_files.gitignore,
+                "readme": init_files.readme,
+                "license": init_files.license,
+            },
+            "labels": labels,
+        });
+        return snapshot.to_string();
+    }
+
+    /// Update a text field by its stable Welcome field name.
+    pub fn set_text(&self, field: String, value: String) {
+        let state = &self.commands.state;
+        match field.as_str() {
+            "query" => {
+                state.query.set(value);
+                state.selected_repo.set(None);
+            }
+            "openPath" => state.open_path.set(value),
+            "cloneUrl" => state.clone_url.set(value),
+            "cloneDestination" => state.clone_destination.set(value),
+            "cloneBranch" => state.clone_options.update(|options| options.branch = value),
+            "initPath" => state.init_path.set(value),
+            "initName" => state.init_name.set(value),
+            "initBranch" => state.init_branch.set(value),
+            _ => {}
+        }
+    }
+
+    /// Update a boolean Welcome option by its stable field name.
+    pub fn set_flag(&self, field: String, value: bool) {
+        let state = &self.commands.state;
+        match field.as_str() {
+            "recurseSubmodules" => state
+                .clone_options
+                .update(|options| options.recurse_submodules = value),
+            "openAfterClone" => state
+                .clone_options
+                .update(|options| options.open_after_clone = value),
+            "gitignore" => state.init_files.update(|files| files.gitignore = value),
+            "readme" => state.init_files.update(|files| files.readme = value),
+            "license" => state.init_files.update(|files| files.license = value),
+            _ => {}
+        }
+    }
+
+    /// Update the Clone depth option; only the page's supported presets are accepted.
+    pub fn set_number(&self, field: String, value: f64) {
+        if field == "cloneDepth" {
+            let depth = match value as u32 {
+                1 => 1,
+                50 => 50,
+                _ => 0,
+            };
+            self.commands
+                .state
+                .clone_options
+                .update(|options| options.depth = depth);
+        }
+    }
+
+    /// Select the Welcome form: `open`, `clone` or `init`.
+    pub fn set_form(&self, form: String) {
+        let form = match form.as_str() {
+            "clone" => RepoForm::Clone,
+            "init" => RepoForm::Init,
+            _ => RepoForm::Open,
+        };
+        self.commands.set_repo_form(form);
+    }
+
+    /// Run a Welcome action by its stable action name.
+    pub fn action(&self, action: String) {
+        match action.as_str() {
+            "chooseFolder" => self.commands.choose_folder(),
+            "open" => self.commands.open_or_choose(),
+            "scan" => self.commands.scan_repositories(),
+            "chooseCloneDestination" => self.commands.choose_clone_destination(),
+            "clone" => self.commands.clone_repository(),
+            "cancelClone" => self.commands.cancel_clone(),
+            "chooseInitFolder" => self.commands.choose_init_folder(),
+            "init" => self.commands.init_repository(),
+            "settings" => self
+                .commands
+                .open_settings(crate::features::settings::state::Section::General),
+            "checkUpdates" => self.commands.check_updates(),
+            _ => {}
+        }
+    }
+
+    /// Open the recent repository at `path`.
+    pub fn open_recent(&self, path: String) {
+        self.commands.open_recent(path);
+    }
+
+    /// Remove the recent repository at `path` without closing an open tab.
+    pub fn forget_recent(&self, path: String) {
+        self.commands.forget_recent(path);
+    }
+
+    /// Dismiss the Welcome modal when a repository tab is open.
+    pub fn close_welcome(&self) {
+        if self.session.tabs.with_untracked(|tabs| !tabs.is_empty()) {
+            self.session.welcome_open.set(false);
+        }
+    }
+}

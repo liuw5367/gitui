@@ -18,6 +18,7 @@ mod features;
 mod filters;
 mod i18n;
 mod interactions;
+mod native;
 mod shared;
 mod shell;
 mod shortcuts;
@@ -49,9 +50,15 @@ pub fn App() -> impl IntoElement {
 }
 
 /// TSX 界面使用的应用内容；窗口由 `App.tsx` 声明。
-#[component]
-pub fn AppContent() -> impl IntoElement {
-    app::bootstrap::app_content()
+#[component(methods = native::welcome::WelcomeApi)]
+pub fn AppContent(_props: AppContentProps, cx: Scope<NoEvent>) -> impl IntoElement {
+    app::bootstrap::app_content_for_tsx(cx, _props.children)
+}
+
+#[derive(Clone, PartialEq, Props)]
+pub struct AppContentProps {
+    /// TSX page overlays mounted inside the native application surface.
+    pub children: Children,
 }
 
 /// 由 `nsh.json` 的应用显示名称创建窗口标题。
@@ -73,7 +80,10 @@ impl Brand {
 #[native_module("app/native")]
 fn native(registry: &mut Registry) {
     registry.assets(assets!());
-    registry.register::<AppContent>().module::<Brand>();
+    registry
+        .register::<AppContent>()
+        .module::<Brand>()
+        .register::<native::icon::Icon>();
     app::hotkeys::register(registry);
 }
 

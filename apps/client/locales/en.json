@@ -35,6 +35,7 @@
     "cloneHint": "Fetches all branches and tags.",
     "noRecent": "No repositories yet",
     "openFolder": "Open",
+    "init": "Initialize",
     "cloneWorking": "Cloning…",
     "noRecentHint": "Open a local repository on the right, or clone and create one from the tabs.",
     "scan": "Scan Repositories",
