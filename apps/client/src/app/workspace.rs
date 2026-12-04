@@ -23,21 +23,23 @@ use nsh_core::prelude::*;
 
 /// 主窗口版式：工具条 + 侧栏 + 主体 + 状态栏。
 pub(crate) fn workspace(handles: &AppHandles) -> impl IntoElement + use<> {
-    return workspace_inner(handles, false, None, Children::default());
+    return workspace_inner(handles, false, None, None, Children::default());
 }
 
 /// TSX 宿主版式：保留原生工具条与栏位，逐个由 TSX 覆盖中栏页面。
 pub(crate) fn workspace_for_tsx(
     handles: &AppHandles,
+    tsx_titlebar: Option<Slot>,
     tsx_toolbar: Option<Slot>,
     tsx_children: Children,
 ) -> impl IntoElement + use<> {
-    return workspace_inner(handles, true, tsx_toolbar, tsx_children);
+    return workspace_inner(handles, true, tsx_titlebar, tsx_toolbar, tsx_children);
 }
 
 fn workspace_inner(
     handles: &AppHandles,
     tsx_host: bool,
+    tsx_titlebar: Option<Slot>,
     tsx_toolbar: Option<Slot>,
     tsx_children: Children,
 ) -> impl IntoElement + use<> {
@@ -138,6 +140,19 @@ fn workspace_inner(
             .unwrap_or(0);
     };
     let search_for_body = search.clone();
+    let titlebar = if tsx_host {
+        view().slot(tsx_titlebar, |slot| slot).into_element()
+    } else {
+        shell::titlebar(
+            language,
+            tabs,
+            active,
+            session.clone(),
+            settings.clone(),
+            refs.clone(),
+        )
+        .into_element()
+    };
     let toolbar = if tsx_host {
         view().slot(tsx_toolbar, |slot| slot).into_element()
     } else {
@@ -161,14 +176,7 @@ fn workspace_inner(
         .h_full()
         .flex_col()
         .bg(move || design::content())
-        .child(shell::titlebar(
-            language,
-            tabs,
-            active,
-            session.clone(),
-            settings.clone(),
-            refs.clone(),
-        ))
+        .child(titlebar)
         .child(toolbar)
         .child(shell::state_banner(
             language,

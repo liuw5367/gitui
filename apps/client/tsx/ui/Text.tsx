@@ -2,7 +2,7 @@ import { split, Text as NativeText, type TextProps } from "nsh";
 import { metrics } from "../design/metrics";
 import { color } from "../design/colors";
 
-export type AppTextTone = "primary" | "secondary" | "muted" | "danger" | "branch" | "success" | "warning";
+export type AppTextTone = "primary" | "secondary" | "muted" | "accent" | "danger" | "branch" | "success" | "warning";
 
 export interface AppTextProps extends TextProps {
   /** 字号档位来自 NSH 原生刻度。 */
@@ -20,6 +20,7 @@ export function AppText(props: AppTextProps) {
     size === "title" ? metrics.welcomeTitleFont : size === "secondary" ? metrics.secondaryFont : size === "meta" ? metrics.metaFont : metrics.bodyFont;
   const textColor = tone === "secondary" ? color("text2")
     : tone === "muted" ? color("text3")
+      : tone === "accent" ? color("accent-2")
       : tone === "danger" ? color("danger")
         : tone === "branch" ? color("branch-fg")
           : tone === "success" ? color("add-fg")

@@ -5,6 +5,7 @@ import type { AppContentRef } from "app/native";
 import { Welcome } from "./tsx/pages/welcome/Welcome";
 import { GitLog } from "./tsx/pages/git-log/GitLog";
 import { AskPass } from "./tsx/pages/auth/AskPass";
+import { Titlebar } from "./tsx/workspace/Titlebar";
 import { Toolbar } from "./tsx/workspace/Toolbar";
 
 mount(() => {
@@ -21,6 +22,7 @@ mount(() => {
       >
         <AppContent
           ref={(ref) => appContent.set(ref)}
+          titlebar={<Titlebar api={appContent} />}
           toolbar={<Toolbar api={appContent} />}
         >
           <>

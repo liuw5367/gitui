@@ -6,6 +6,7 @@ use crate::askpass::AskPassUi;
 use crate::features::SessionHandle;
 use crate::features::refs::commands::RefsCommands;
 use crate::features::search::commands::SearchCommands;
+use crate::features::settings::commands::SettingsCommands;
 use crate::features::welcome::commands::WelcomeCommands;
 use crate::features::welcome::state::{CloneProtocol, RepoForm};
 use crate::i18n;
@@ -20,6 +21,7 @@ pub(crate) struct AppApi {
     pub(crate) askpass: AskPassUi,
     pub(crate) search: SearchCommands,
     pub(crate) refs: RefsCommands,
+    pub(crate) settings: SettingsCommands,
 }
 
 #[methods]
@@ -106,6 +108,194 @@ impl AppApi {
             "changes" => self.search.set_mode(crate::Mode::Changes),
             _ => {}
         }
+    }
+
+    /// Return titlebar labels, repository tabs and the active tab's branch choices.
+    pub fn titlebar_snapshot(&self) -> String {
+        let language = self.commands.language.get_untracked().to_string();
+        let (tabs, active_id, current) = self.session.tabs.with_untracked(|tabs| {
+            let active_index = self.session.active.get_untracked();
+            (
+                tabs.iter()
+                    .map(|tab| {
+                        json!({
+                            "id": tab.id,
+                            "name": tab.label(),
+                            "path": tab.path,
+                            "branch": tab.branch,
+                            "ahead": tab.ahead,
+                            "behind": tab.behind,
+                        })
+                    })
+                    .collect::<Vec<_>>(),
+                tabs.get(active_index).map(|tab| tab.id),
+                tabs.get(active_index).cloned(),
+            )
+        });
+        let branch_groups = current
+            .as_ref()
+            .map(|tab| {
+                let mut local = tab
+                    .refs
+                    .branches
+                    .iter()
+                    .map(|branch| {
+                        json!({
+                            "label": branch.name,
+                            "name": branch.name,
+                            "reference": format!("refs/heads/{}", branch.name),
+                            "remote": null,
+                            "current": branch.current || branch.name == tab.branch,
+                        })
+                    })
+                    .collect::<Vec<_>>();
+                local.sort_by(|left, right| {
+                    right["current"]
+                        .as_bool()
+                        .cmp(&left["current"].as_bool())
+                        .then_with(|| left["name"].as_str().cmp(&right["name"].as_str()))
+                });
+                let mut groups = Vec::new();
+                if !local.is_empty() {
+                    groups.push(json!({
+                        "kind": "local",
+                        "name": "",
+                        "choices": local,
+                    }));
+                }
+                let mut remotes = std::collections::BTreeMap::<String, Vec<Value>>::new();
+                for branch in &tab.refs.remote_branches {
+                    let full_name = branch.full_name();
+                    remotes
+                        .entry(branch.remote.clone())
+                        .or_default()
+                        .push(json!({
+                            "label": full_name,
+                            "name": branch.name,
+                            "reference": format!("refs/remotes/{full_name}"),
+                            "remote": branch.remote,
+                            "current": false,
+                        }));
+                }
+                for (remote, mut choices) in remotes {
+                    choices
+                        .sort_by(|left, right| left["name"].as_str().cmp(&right["name"].as_str()));
+                    groups.push(json!({
+                        "kind": "remote",
+                        "name": remote,
+                        "choices": choices,
+                    }));
+                }
+                groups
+            })
+            .unwrap_or_default();
+        let current_branch = current
+            .as_ref()
+            .map(|tab| tab.branch.clone())
+            .filter(|branch| !branch.is_empty());
+        let branch_button_label = current_branch.as_ref().map_or_else(
+            || i18n::t(&language, "branch.select"),
+            |branch| {
+                i18n::with_arguments(
+                    &language,
+                    "branch.selectCurrent",
+                    &[("name", branch.clone())],
+                )
+            },
+        );
+        let (left_inset, right_inset) = crate::window_insets();
+        return json!({
+            "auxiliary": self.session.auxiliary,
+            "title": current.as_ref().map(|tab| tab.name.clone()).unwrap_or_default(),
+            "language": language,
+            "languageToggle": if language == i18n::ZH_HANS_LANG { "EN" } else { "中" },
+            "activeTabId": active_id,
+            "tabs": tabs,
+            "branchGroups": branch_groups,
+            "branchName": current_branch.as_deref().unwrap_or_default(),
+            "branchButtonLabel": branch_button_label,
+            "leftInset": left_inset,
+            "rightInset": right_inset,
+            "labels": {
+                "addTab": i18n::t(&language, "shell.addTab"),
+                "closeRepository": i18n::t(&language, "shell.closeRepository"),
+                "closeTab": i18n::t(&language, "menu.closeTab"),
+                "copyPath": i18n::t(&language, "menu.copyPath"),
+                "reveal": i18n::t(&language, "menu.reveal"),
+                "closeTabsRight": i18n::t(&language, "menu.closeTabsRight"),
+                "closeTabsLeft": i18n::t(&language, "menu.closeTabsLeft"),
+                "closeAllTabs": i18n::t(&language, "menu.closeAllTabs"),
+                "branchSearch": i18n::t(&language, "branch.search"),
+                "branchNoMatches": i18n::t(&language, "branch.noMatches"),
+                "localBranches": i18n::t(&language, "branch.localBranches"),
+                "remoteBranches": i18n::t(&language, "branch.remoteBranches"),
+                "currentBranch": i18n::t(&language, "branch.current"),
+                "showInHistory": i18n::t(&language, "branch.showInHistory"),
+            },
+        })
+        .to_string();
+    }
+
+    /// Dispatch one supported titlebar or repository-tab action.
+    pub fn titlebar_action(&self, action: String, tab_id: f64, value: String) {
+        let tab_id = tab_id.max(0.0) as u64;
+        match action.as_str() {
+            "activate-tab" => self.session.activate_tab_id(tab_id),
+            "close-tab" => self.session.close_tab_id(tab_id),
+            "close-tabs-left" => self.session.close_tabs_left_of(tab_id),
+            "close-tabs-right" => self.session.close_tabs_right_of(tab_id),
+            "close-all-tabs" => {
+                if self
+                    .session
+                    .tabs
+                    .with_untracked(|tabs| tabs.iter().any(|tab| tab.id == tab_id))
+                {
+                    self.session.close_all_tabs();
+                }
+            }
+            "copy-path" | "reveal" => {
+                let path = self.session.tabs.with_untracked(|tabs| {
+                    tabs.iter()
+                        .find(|tab| tab.id == tab_id)
+                        .map(|tab| tab.path.clone())
+                });
+                if let Some(path) = path {
+                    if action == "copy-path" {
+                        crate::shared::os::copy_text(
+                            self.session.notice,
+                            self.commands.language,
+                            path,
+                        );
+                    } else {
+                        crate::shared::os::reveal_path(
+                            self.session.notice,
+                            self.commands.language,
+                            path,
+                        );
+                    }
+                }
+            }
+            "add-tab" => self.session.go_repo_manager(),
+            "toggle-language" => self.settings.toggle_language(),
+            "checkout-branch" => self.refs.checkout_branch_at(tab_id, value),
+            "show-reference-history" => self.refs.history.show_reference_at(tab_id, value),
+            _ => {}
+        }
+    }
+
+    /// Open the prefilled local tracking-branch form for a remote branch.
+    pub fn titlebar_track_remote(&self, tab_id: f64, local_name: String, remote_reference: String) {
+        self.refs.search.open_tracking_branch_form(
+            tab_id.max(0.0) as u64,
+            local_name,
+            remote_reference,
+        );
+    }
+
+    /// Reorder a repository tab while keeping the active repository identity.
+    pub fn move_repository_tab(&self, tab_id: f64, destination: f64) {
+        self.session
+            .move_tab(tab_id.max(0.0) as u64, destination.max(0.0) as usize);
     }
 
     /// Return the current operation log page state for its TSX presentation.

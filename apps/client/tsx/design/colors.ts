@@ -4,7 +4,7 @@ import { token, type Tokens } from "nsh";
 export type AppColorToken =
   | "content" | "panel" | "panel2" | "sidebar" | "bar" | "titlebar" | "status"
   | "text" | "text2" | "text3" | "line" | "line-soft" | "line-strong"
-  | "field" | "field-border" | "btn" | "btn-border" | "blue" | "accent-2" | "accent-soft"
+  | "field" | "field-border" | "btn" | "btn-border" | "blue" | "popover" | "accent-2" | "accent-soft"
   | "danger" | "warn" | "ok" | "purple" | "branch-bg" | "branch-fg" | "hover" | "overlay"
   | "sel" | "sidebar-border" | "add-bg" | "add-fg" | "del-bg" | "del-fg" | "hunk-bg"
   | "tag-bg" | "tag-fg" | "primary-foreground";

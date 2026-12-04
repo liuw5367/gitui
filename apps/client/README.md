@@ -42,8 +42,8 @@ RUST_LOG=gitui::history=debug,gitui::diff=debug,nsh_base=debug scripts/run-macos
 | `src/main.rs` | 原生后端入口；指定窗口标题、初始尺寸与平台分支 |
 | `src/brand.rs` | 产品名、版本、构建号与存储目录名 |
 | `src/design/` | 颜色 token（`mod.rs`）、几何与原生刻度（`metrics.rs`）、图标 sprite（`icons.rs`） |
-| `src/shell/` | 仍由 Rust 呈现的标题栏（仓库标签页）、状态栏与状态横幅 |
-| `tsx/workspace/` | TSX 工作区壳组件；当前由 `Toolbar.tsx` 呈现主工具栏，其余壳层继续迁移 |
+| `src/shell/` | 迁移期间的 Rust 壳层；TSX 宿主仍使用其中的状态栏、状态横幅与非 TSX fallback |
+| `tsx/workspace/` | TSX 工作区壳组件：`Titlebar.tsx` 呈现仓库标签、分支选择和语言切换，`Toolbar.tsx` 呈现主工具栏；操作通过窄 API 调用 Rust 会话与功能命令 |
 | `src/features/` | 功能切片：`state`（信号集合）、`commands`（用例）、`view`（渲染）与 `ops`（对 `Tab` 的写操作）；欢迎、历史、变更、提交、引用、同步、冲突、恢复、Agent、设置与搜索各一目录 |
 | `src/features/settings/ssh.rs` | 本地 `~/.ssh` 公钥扫描与读取 |
 | `src/features/settings/ssh_commands.rs` | 复制公钥与本地化错误提示 |
