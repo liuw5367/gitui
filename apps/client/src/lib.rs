@@ -62,6 +62,7 @@ pub fn AppContent(_props: AppContentProps, cx: Scope<NoEvent>) -> impl IntoEleme
         _props.settings_general,
         _props.settings_git,
         _props.settings_credentials,
+        _props.settings_shortcuts,
         _props.children,
     )
 }
@@ -84,6 +85,8 @@ pub struct AppContentProps {
     pub settings_git: Option<Slot>,
     /// Credentials and tools settings controls mounted inside the native Settings window.
     pub settings_credentials: Option<Slot>,
+    /// Shortcut settings controls mounted inside the native Settings window.
+    pub settings_shortcuts: Option<Slot>,
     /// TSX pages mounted in the workspace's center column; Welcome may cover the window.
     pub children: Children,
 }

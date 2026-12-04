@@ -575,6 +575,133 @@ impl AppApi {
         }
     }
 
+    /// Return the searchable shortcut catalog and recording state for the TSX Settings page.
+    pub fn settings_shortcuts_snapshot(&self) -> String {
+        let language = self.settings.language.get_untracked().to_string();
+        let registry = self.settings.state.shortcut_registry.get_untracked();
+        let actions = crate::shortcuts::ACTIONS
+            .iter()
+            .map(|action| {
+                let scope = match action.scope {
+                    crate::shortcuts::Scope::Global => "global",
+                    crate::shortcuts::Scope::Repository => "repository",
+                };
+                let combo = registry.combo(action.id).to_string();
+                json!({
+                    "id": action.id,
+                    "scope": scope,
+                    "label": crate::shortcuts::label(action, &language),
+                    "description": i18n::t(&language, action.desc),
+                    "combo": combo,
+                    "keycaps": crate::shortcuts::keycaps(&combo),
+                })
+            })
+            .collect::<Vec<_>>();
+        let recording_id = self
+            .settings
+            .state
+            .recording_shortcut
+            .get_untracked()
+            .map(str::to_string);
+        let recording_action = recording_id.as_deref().and_then(|id| {
+            crate::shortcuts::ACTIONS
+                .iter()
+                .find(|action| action.id == id)
+                .map(|action| crate::shortcuts::label(action, &language))
+        });
+        let pending = self.settings.state.pending_keystroke.get_untracked();
+        let displayed_combo = pending.clone().or_else(|| {
+            recording_id
+                .as_deref()
+                .map(|id| registry.combo(id).to_string())
+        });
+        let labels = [
+            "record",
+            "reset",
+            "restoreDefaults",
+            "search",
+            "searchEmpty",
+            "recordingHint",
+            "recordingTitle",
+            "pressNew",
+            "cancel",
+            "clear",
+            "unassigned",
+            "groupGlobal",
+            "groupRepository",
+            "count",
+            "catalogHint",
+        ]
+        .into_iter()
+        .map(|suffix| {
+            let key = format!("shortcut.{suffix}");
+            let value = i18n::t(&language, key.as_str());
+            (suffix.to_string(), json!(value))
+        })
+        .collect::<Map<String, Value>>();
+        let global_count = crate::shortcuts::ACTIONS
+            .iter()
+            .filter(|action| action.scope == crate::shortcuts::Scope::Global)
+            .count();
+        let repository_count = crate::shortcuts::ACTIONS
+            .iter()
+            .filter(|action| action.scope == crate::shortcuts::Scope::Repository)
+            .count();
+        return json!({
+            "labels": labels,
+            "actions": actions,
+            "query": self.settings.state.shortcut_query.get_untracked(),
+            "recordingId": recording_id,
+            "recordingAction": recording_action,
+            "keycaps": displayed_combo.map(|combo| crate::shortcuts::keycaps(&combo)).unwrap_or_default(),
+            "error": self.settings.state.shortcut_error.get_untracked(),
+            "blink": self.settings.state.blink_on.get_untracked(),
+            "globalCount": i18n::with_arguments(
+                &language,
+                "shortcut.count",
+                &[("count", global_count.to_string())],
+            ),
+            "repositoryCount": i18n::with_arguments(
+                &language,
+                "shortcut.count",
+                &[("count", repository_count.to_string())],
+            ),
+        }).to_string();
+    }
+
+    /// Dispatch shortcut UI actions while validating action ids against the shared catalog.
+    pub fn settings_shortcuts_action(&self, action: String, value: String) {
+        match action.as_str() {
+            "query" => self.settings.state.shortcut_query.set(value),
+            "record" => {
+                if let Some(action) = crate::shortcuts::ACTIONS
+                    .iter()
+                    .find(|candidate| candidate.id == value)
+                {
+                    self.settings.record_shortcut(action.id);
+                }
+            }
+            "clear" => {
+                if let Some(action) = crate::shortcuts::ACTIONS
+                    .iter()
+                    .find(|candidate| candidate.id == value)
+                {
+                    self.settings.clear_shortcut(action.id);
+                }
+            }
+            "reset" => {
+                if let Some(action) = crate::shortcuts::ACTIONS
+                    .iter()
+                    .find(|candidate| candidate.id == value)
+                {
+                    self.settings.reset_shortcut(action.id);
+                }
+            }
+            "restore" => self.settings.state.restore_confirm.set(true),
+            _ => {}
+        }
+    }
+
     /// Return the active Agent panel's plan, permissions and recent audit entries.
     pub fn agent_snapshot(&self) -> String {
         let language = self.commands.language.get_untracked().to_string();

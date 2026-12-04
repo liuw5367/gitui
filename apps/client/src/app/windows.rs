@@ -47,6 +47,7 @@ pub(crate) fn windows(
     tsx_settings_general: Option<nsh_core::element::Slot>,
     tsx_settings_git: Option<nsh_core::element::Slot>,
     tsx_settings_credentials: Option<nsh_core::element::Slot>,
+    tsx_settings_shortcuts: Option<nsh_core::element::Slot>,
 ) -> impl IntoElement + use<> {
     let settings = handles.settings.clone();
     let settings_open = settings.session.settings_open;
@@ -98,6 +99,7 @@ pub(crate) fn windows(
                     tsx_settings_general,
                     tsx_settings_git,
                     tsx_settings_credentials,
+                    tsx_settings_shortcuts,
                 ));
         });
 

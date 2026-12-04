@@ -23,6 +23,7 @@ pub(crate) fn settings(
     tsx_general: Option<Slot>,
     tsx_git: Option<Slot>,
     tsx_credentials: Option<Slot>,
+    tsx_shortcuts: Option<Slot>,
 ) -> impl IntoElement + use<> {
     let language = cmd.language;
     let section = state.settings_section;
@@ -41,7 +42,15 @@ pub(crate) fn settings(
                     let _ = section.get();
                     side(language, section).into_element()
                 }))
-                .child(main(state, cmd, tab, tsx_general, tsx_git, tsx_credentials)),
+                .child(main(
+                    state,
+                    cmd,
+                    tab,
+                    tsx_general,
+                    tsx_git,
+                    tsx_credentials,
+                    tsx_shortcuts,
+                )),
         )
         .child(restore_confirm(state, cmd));
 }
@@ -247,6 +256,7 @@ fn main(
     tsx_general: Option<Slot>,
     tsx_git: Option<Slot>,
     tsx_credentials: Option<Slot>,
+    tsx_shortcuts: Option<Slot>,
 ) -> impl IntoElement + use<> {
     let language = cmd.language;
     let theme_mode = cmd.theme_mode;
@@ -277,6 +287,7 @@ fn main(
     let credentials_cmd = cmd.clone();
     let git_page = tsx_git;
     let credentials_page = tsx_credentials;
+    let shortcuts_page = tsx_shortcuts;
     let api = SettingsActions::new(cmd);
     return view().flex_1().min_w_0().h_full().child(
         scroll().w_full().h_full().child(
@@ -345,20 +356,26 @@ fn main(
                                 super::git::git_page(git_cmd.clone()).into_element()
                             }
                         }
-                        Section::Shortcuts => super::shortcuts::shortcuts_page(
-                            language,
-                            shortcut_registry,
-                            shortcut_query,
-                            recording_shortcut,
-                            shortcut_error,
-                            pending_keystroke,
-                            blink_on,
-                            api.record_shortcut.clone(),
-                            api.ask_restore.clone(),
-                            api.clear_shortcut.clone(),
-                            api.reset_shortcut.clone(),
-                        )
-                        .into_element(),
+                        Section::Shortcuts => {
+                            if let Some(slot) = shortcuts_page {
+                                view().slot(Some(slot), |slot| slot).into_element()
+                            } else {
+                                super::shortcuts::shortcuts_page(
+                                    language,
+                                    shortcut_registry,
+                                    shortcut_query,
+                                    recording_shortcut,
+                                    shortcut_error,
+                                    pending_keystroke,
+                                    blink_on,
+                                    api.record_shortcut.clone(),
+                                    api.ask_restore.clone(),
+                                    api.clear_shortcut.clone(),
+                                    api.reset_shortcut.clone(),
+                                )
+                                .into_element()
+                            }
+                        }
                         Section::Credentials => {
                             if let Some(slot) = credentials_page {
                                 view().slot(Some(slot), |slot| slot).into_element()

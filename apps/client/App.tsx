@@ -14,6 +14,7 @@ import { GalleryWindow } from "./tsx/pages/dev/GalleryWindow";
 import { SettingsGeneral } from "./tsx/pages/settings/General";
 import { SettingsGit } from "./tsx/pages/settings/Git";
 import { SettingsCredentials } from "./tsx/pages/settings/Credentials";
+import { SettingsShortcuts } from "./tsx/pages/settings/Shortcuts";
 
 mount(() => {
   const appContent = signal<AppContentRef | undefined>(undefined);
@@ -37,6 +38,7 @@ mount(() => {
           settingsGeneral={<SettingsGeneral api={appContent} />}
           settingsGit={<SettingsGit api={appContent} />}
           settingsCredentials={<SettingsCredentials api={appContent} />}
+          settingsShortcuts={<SettingsShortcuts api={appContent} />}
         >
           <>
             <Welcome api={appContent} />
