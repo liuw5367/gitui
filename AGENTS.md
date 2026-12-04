@@ -12,7 +12,7 @@
 ## 项目事实
 
 - 原生 Git 客户端，Rust + NSH 0.8.0；当前只实现 macOS 端（AppKit），其他平台不展开。
-- 根目录是 Cargo workspace（`Cargo.toml` 的 `members` = 四个 crate + `apps/client`），共用一份 `Cargo.lock` 与一个 `target/`。**crate 边界仍然独立**：`domain` / `git` / `store` / `agent` 是库，`apps/client` 是唯一二进制；不要把逻辑搬进 `apps/client` 之外的地方，也不要把四个 crate 合成一个。依赖方向只有 `git → domain` 和四个 crate → `apps/client`；不要引入反向边。
+- 根目录是 Cargo workspace（`Cargo.toml` 的 `members` = 四个 crate + `apps/client`），共用一份 `Cargo.lock` 与一个 `target/`。**crate 边界仍然独立**：`domain` / `git` / `store` / `agent` 是库，`apps/client` 是应用 crate（NSH 原生宿主与独立 AskPass helper）；不要把逻辑搬进 `apps/client` 之外的地方，也不要把四个 crate 合成一个。依赖方向只有 `git → domain` 和四个 crate → `apps/client`；不要引入反向边。
 - 应用显示名称由 `apps/client/nsh.json` 的 `name` 统一定义；代码和打包脚本读取该字段。
 - 设计稿在 `designs/graft-git`，由 design 单独维护。页面以 NSH 原生组件为基础，尽量采用平台原生样式；生产页面使用 NSH TSX 与 QuickJS，并通过 Rust 原生模块调用客户端能力；不以 HTML 或 WebView 承载应用页面。
 - `fixtures/gen-repo.sh` 默认把测试仓库与 bare 远程写入 `.tmp/`；该目录已被 `.gitignore` 排除，不要提交生成物。
@@ -42,7 +42,7 @@ python3 tools/design/tokens.py
 
 - 测试需要 PATH 中有 `git`；`crates/git` 还用本机 bare 远程验证 fetch/pull/push，不依赖网络。
 - 改 UI 必须运行 `tools/check-ui.sh`；改 `fixtures/gen-repo.sh` 后至少运行 `bash -n`，并在 `.tmp/` 下实际生成一次。
-- 需要人工查看界面时才运行 `cd apps/client && nsh run`；不要为了验证文档或测试自动启动应用。可用 `APP_HOME=/tmp/app-home` 隔离应用数据。
+- 需要人工查看界面时才运行 `cd apps/client && scripts/run-macos.sh`；脚本会构建 AskPass helper 并启动 NSH 宿主。不要为了验证文档或测试自动启动应用。可用 `APP_HOME=/tmp/app-home` 隔离应用数据。
 - 需要截图验收时运行 `tools/shots.sh <名字>`；产物在 `files.local/shots/`（已忽略），不要提交。
 
 ## 提交

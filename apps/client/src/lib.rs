@@ -10,6 +10,7 @@
 mod acceptance;
 mod app;
 mod askpass;
+mod askpass_helper;
 pub mod brand;
 mod dates;
 mod design;
@@ -38,7 +39,7 @@ pub(crate) use app::windows::{persist, window_insets};
 
 /// Run this executable as the lightweight Git/OpenSSH AskPass helper when requested.
 pub fn run_askpass_helper() -> Option<i32> {
-    return askpass::run_askpass_helper();
+    return askpass_helper::run_askpass_helper();
 }
 
 /// 应用根组件。

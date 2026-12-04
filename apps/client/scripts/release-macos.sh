@@ -8,9 +8,13 @@
 # Optional:
 #   APP_VERSION (default 1.0.0), APP_BUILD (default Unix timestamp in seconds)
 #   APP_OUT     (default dist)
+#   APP_ARCH    (arm64, x86_64, or universal; default host architecture)
 set -euo pipefail
 
-cd "$(dirname "$0")/.."
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+CLIENT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
+ROOT_DIR="$(cd "$CLIENT_DIR/../.." && pwd)"
+cd "$CLIENT_DIR"
 
 VERSION="${APP_VERSION:-1.0.0}"
 BUILD="${APP_BUILD:-$(date +%s)}"
@@ -18,6 +22,11 @@ OUT="${APP_OUT:-dist}"
 NAME="$(/usr/bin/plutil -extract name raw -expect string nsh.json)"
 IDENTITY="${APP_SIGN_IDENTITY:-}"
 PROFILE="${APP_NOTARY_PROFILE:-}"
+ARCH="${APP_ARCH:-}"
+ARCH_ARGS=()
+if [[ -n "$ARCH" ]]; then
+  ARCH_ARGS=(--arch "$ARCH")
+fi
 
 if [[ -n "$PROFILE" && -z "$IDENTITY" ]]; then
   echo "error: APP_NOTARY_PROFILE requires APP_SIGN_IDENTITY" >&2
@@ -26,16 +35,73 @@ fi
 
 mkdir -p "$OUT"
 
+build_askpass() {
+  local rust_target="$1"
+  local output="$2"
+  local target_args=()
+  if [[ -n "$rust_target" ]]; then
+    target_args=(--target "$rust_target")
+  fi
+  CARGO_PROFILE_RELEASE_STRIP=symbols cargo build \
+    --manifest-path "$ROOT_DIR/Cargo.toml" \
+    --package nsh-app \
+    --bin gitui-askpass \
+    --release \
+    "${target_args[@]}"
+  local built="$ROOT_DIR/target"
+  if [[ -n "$rust_target" ]]; then
+    built="$built/$rust_target"
+  fi
+  cp "$built/release/gitui-askpass" "$output"
+}
+
+ASKPASS_BUILD="$ROOT_DIR/target/release/gitui-askpass"
+mkdir -p "$(dirname "$ASKPASS_BUILD")"
+case "$ARCH" in
+  "")
+    build_askpass "" "$ASKPASS_BUILD"
+    ;;
+  arm64)
+    build_askpass aarch64-apple-darwin "$ASKPASS_BUILD"
+    ;;
+  x86_64)
+    build_askpass x86_64-apple-darwin "$ASKPASS_BUILD"
+    ;;
+  universal)
+    ASKPASS_ARM64="$OUT/.gitui-askpass-arm64"
+    ASKPASS_X86_64="$OUT/.gitui-askpass-x86_64"
+    build_askpass aarch64-apple-darwin "$ASKPASS_ARM64"
+    build_askpass x86_64-apple-darwin "$ASKPASS_X86_64"
+    lipo -create "$ASKPASS_ARM64" "$ASKPASS_X86_64" -output "$ASKPASS_BUILD"
+    rm -f "$ASKPASS_ARM64" "$ASKPASS_X86_64"
+    ;;
+  *)
+    echo "error: APP_ARCH must be arm64, x86_64, or universal" >&2
+    exit 1
+    ;;
+esac
+
 CARGO_PROFILE_RELEASE_STRIP=symbols nsh package \
   --target macos \
+  "${ARCH_ARGS[@]}" \
   --out "$OUT" \
   --app-version "$VERSION" \
   --build "$BUILD"
 
 APP="$OUT/$NAME.app"
+ASKPASS="$APP/Contents/Helpers/gitui-askpass"
 ZIP="$OUT/${NAME// /-}-$VERSION.zip"
+mkdir -p "$(dirname "$ASKPASS")"
+cp "$ASKPASS_BUILD" "$ASKPASS"
+chmod 755 "$ASKPASS"
 
 if [[ -n "$IDENTITY" ]]; then
+  codesign \
+    --force \
+    --options runtime \
+    --timestamp \
+    --sign "$IDENTITY" \
+    "$ASKPASS"
   codesign \
     --force \
     --deep \
@@ -45,7 +111,10 @@ if [[ -n "$IDENTITY" ]]; then
     "$APP"
   codesign --verify --deep --strict --verbose=2 "$APP"
 else
-  echo "warning: APP_SIGN_IDENTITY unset; keeping nsh's ad-hoc signature" >&2
+  echo "warning: APP_SIGN_IDENTITY unset; signing the app and AskPass helper ad hoc" >&2
+  codesign --force --sign - "$ASKPASS"
+  codesign --force --deep --sign - "$APP"
+  codesign --verify --deep --strict --verbose=2 "$APP"
 fi
 
 # Notarization takes a zip of the app; submit before stapling, then re-zip.

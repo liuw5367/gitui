@@ -49,25 +49,24 @@
 
 ```sh
 cd apps/client
-nsh run
+scripts/run-macos.sh
 ```
 
-`nsh run` 启动 AppKit 开发宿主。需要隔离应用数据时用 `APP_HOME`：
+脚本构建独立的 `gitui-askpass` helper，设置 `GITUI_ASKPASS_PATH`，然后由 `nsh run` 启动 AppKit 开发宿主。需要隔离应用数据时用 `APP_HOME`：
 
 ```sh
-APP_HOME=/tmp/app-home nsh run
+APP_HOME=/tmp/app-home scripts/run-macos.sh
 ```
 
 应用数据默认在 `~/.config/gitui`，目录名取 `apps/client/src/brand.rs` 的 `STORAGE_DIR`；`APP_HOME` 可以覆盖。其中保存会话、成功打开过的最近仓库、扫描发现结果及其命令面板搜索资格、设置、变更清单、快捷键、语言、外观与 Agent 状态。扫描结果与打开历史分别保存。
 
-本地预览 macOS 应用时，在仓库根目录运行：
+打包 macOS 应用时，在 `apps/client` 目录运行：
 
 ```sh
-cd apps/client
-CARGO_PROFILE_RELEASE_STRIP=symbols nsh package --target macos --out dist
+scripts/release-macos.sh
 ```
 
-产物为 `apps/client/dist/Git Client.app`。NSH 会为 macOS 应用添加 ad-hoc 签名；本地预览不需要 Developer ID 证书或公证。正式打包用 `apps/client/scripts/release-macos.sh`；脚本调用 `nsh package --target macos`，设置 `APP_SIGN_IDENTITY` 与 `APP_NOTARY_PROFILE` 后继续 Developer ID 签名、公证与 stapling。
+产物为 `apps/client/dist/Git Client.app` 和分发 ZIP。脚本将 `gitui-askpass` 放入应用包并重新签名；默认按本机架构构建，也可设置 `APP_ARCH=arm64`、`APP_ARCH=x86_64` 或 `APP_ARCH=universal`。未配置 `APP_SIGN_IDENTITY` 时使用 ad-hoc 签名作本地预览；正式分发时设置 `APP_SIGN_IDENTITY` 与 `APP_NOTARY_PROFILE`，继续 Developer ID 签名、公证与 stapling。
 
 预览命令和发布脚本都通过 `CARGO_PROFILE_RELEASE_STRIP` 让 NSH 生成的 Cargo workspace 裁剪发布版符号，以减少 macOS 应用包与分发 ZIP 的体积。裁剪后，崩溃堆栈中的函数名可能减少。
 

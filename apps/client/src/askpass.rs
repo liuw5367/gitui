@@ -1,7 +1,6 @@
 //! Per-operation AskPass bridge between Git/OpenSSH and the native UI.
 
 use nsh_core::prelude::*;
-use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -11,7 +10,6 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 #[cfg(unix)]
 use std::os::unix::net::{UnixListener, UnixStream};
 
-const MAX_PROMPT_BYTES: usize = 64 * 1024;
 static NEXT_SESSION_ID: AtomicU64 = AtomicU64::new(1);
 
 #[derive(Clone)]
@@ -263,6 +261,17 @@ impl AskPassSession {
         executable: git::GitExecutable,
         client: AskPassClient,
     ) -> std::io::Result<Self> {
+        let current_exe = std::env::current_exe()?;
+        let helper = resolve_askpass_helper(&current_exe, std::env::var_os("GITUI_ASKPASS_PATH"))?;
+        return Self::new_with_helper_path(executable, client, helper);
+    }
+
+    #[cfg(unix)]
+    fn new_with_helper_path(
+        executable: git::GitExecutable,
+        client: AskPassClient,
+        helper: PathBuf,
+    ) -> std::io::Result<Self> {
         let id = NEXT_SESSION_ID.fetch_add(1, Ordering::Relaxed);
         let directory = create_private_directory()?;
         let socket_path = directory.join("s");
@@ -304,19 +313,10 @@ impl AskPassSession {
                 return Err(error);
             }
         };
-        let current_exe = match std::env::current_exe() {
-            Ok(path) => path,
-            Err(error) => {
-                stopped.store(true, Ordering::Release);
-                let _ = listener_thread.join();
-                let _ = std::fs::remove_dir_all(&directory);
-                return Err(error);
-            }
-        };
         let executable = executable
             .with_env("GITUI_ASKPASS_SOCKET", socket_path.as_os_str())
-            .with_env("GIT_ASKPASS", current_exe.as_os_str())
-            .with_env("SSH_ASKPASS", current_exe.as_os_str())
+            .with_env("GIT_ASKPASS", helper.as_os_str())
+            .with_env("SSH_ASKPASS", helper.as_os_str())
             .with_env("SSH_ASKPASS_REQUIRE", "force");
         return Ok(Self {
             executable,
@@ -347,6 +347,60 @@ impl AskPassSession {
     pub(crate) fn was_cancelled(&self) -> bool {
         return self.cancelled.load(Ordering::Acquire);
     }
+}
+
+#[cfg(unix)]
+fn resolve_askpass_helper(
+    current_exe: &Path,
+    explicit_path: Option<std::ffi::OsString>,
+) -> std::io::Result<PathBuf> {
+    use std::os::unix::fs::PermissionsExt;
+
+    let helper = match explicit_path {
+        Some(path) if !path.is_empty() => PathBuf::from(path),
+        Some(_) => {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidInput,
+                "GITUI_ASKPASS_PATH must not be empty",
+            ));
+        }
+        None => current_exe
+            .parent()
+            .and_then(Path::parent)
+            .map(|contents| contents.join("Helpers/gitui-askpass"))
+            .ok_or_else(|| {
+                std::io::Error::new(
+                    std::io::ErrorKind::NotFound,
+                    "cannot locate the app bundle for gitui-askpass",
+                )
+            })?,
+    };
+    let helper = std::fs::canonicalize(&helper).map_err(|error| {
+        if error.kind() == std::io::ErrorKind::NotFound {
+            return std::io::Error::new(
+                std::io::ErrorKind::NotFound,
+                format!(
+                    "gitui-askpass was not found at {}; set GITUI_ASKPASS_PATH for development or package it under Contents/Helpers",
+                    helper.display()
+                ),
+            );
+        }
+        return error;
+    })?;
+    let metadata = std::fs::metadata(&helper)?;
+    if !metadata.is_file() {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            format!("AskPass helper is not a file: {}", helper.display()),
+        ));
+    }
+    if metadata.permissions().mode() & 0o111 == 0 {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::PermissionDenied,
+            format!("AskPass helper is not executable: {}", helper.display()),
+        ));
+    }
+    return Ok(helper);
 }
 
 impl Drop for AskPassSession {
@@ -403,7 +457,7 @@ fn serve_helper(
     cancelled: &AtomicBool,
 ) {
     let _ = stream.set_read_timeout(Some(Duration::from_secs(10)));
-    let Ok(prompt) = read_frame(&mut stream) else {
+    let Ok(prompt) = crate::askpass_helper::read_frame(&mut stream) else {
         return;
     };
     let Ok(prompt) = String::from_utf8(prompt) else {
@@ -420,7 +474,7 @@ fn serve_helper(
         })
         .is_err()
     {
-        let _ = write_response(&mut stream, None);
+        let _ = crate::askpass_helper::write_response(&mut stream, None);
         return;
     }
     let response = loop {
@@ -439,106 +493,7 @@ fn serve_helper(
     if response.is_none() {
         stopped.store(true, Ordering::Release);
     }
-    let _ = write_response(&mut stream, response);
-}
-
-#[cfg(unix)]
-fn read_frame(stream: &mut UnixStream) -> std::io::Result<Vec<u8>> {
-    let mut length = [0_u8; 4];
-    stream.read_exact(&mut length)?;
-    let length = u32::from_be_bytes(length) as usize;
-    if length > MAX_PROMPT_BYTES {
-        return Err(std::io::Error::new(
-            std::io::ErrorKind::InvalidData,
-            "AskPass prompt is too long",
-        ));
-    }
-    let mut bytes = vec![0; length];
-    stream.read_exact(&mut bytes)?;
-    return Ok(bytes);
-}
-
-#[cfg(unix)]
-fn write_frame(stream: &mut UnixStream, bytes: &[u8]) -> std::io::Result<()> {
-    if bytes.len() > MAX_PROMPT_BYTES {
-        return Err(std::io::Error::new(
-            std::io::ErrorKind::InvalidInput,
-            "AskPass value is too long",
-        ));
-    }
-    stream.write_all(&(bytes.len() as u32).to_be_bytes())?;
-    stream.write_all(bytes)?;
-    return Ok(());
-}
-
-#[cfg(unix)]
-fn write_response(stream: &mut UnixStream, response: Option<String>) -> std::io::Result<()> {
-    match response {
-        Some(answer) if answer.len() <= MAX_PROMPT_BYTES => {
-            stream.write_all(&[1])?;
-            return write_frame(stream, answer.as_bytes());
-        }
-        _ => {
-            stream.write_all(&[0])?;
-            stream.write_all(&0_u32.to_be_bytes())?;
-            return Ok(());
-        }
-    }
-}
-
-#[cfg(unix)]
-fn helper_answer(socket: &Path, prompt: &str) -> std::io::Result<Option<String>> {
-    if prompt.len() > MAX_PROMPT_BYTES {
-        return Err(std::io::Error::new(
-            std::io::ErrorKind::InvalidInput,
-            "AskPass prompt is too long",
-        ));
-    }
-    let mut stream = UnixStream::connect(socket)?;
-    write_frame(&mut stream, prompt.as_bytes())?;
-    let mut status = [0_u8; 1];
-    stream.read_exact(&mut status)?;
-    let response = read_frame(&mut stream)?;
-    if status[0] != 1 {
-        return Ok(None);
-    }
-    return String::from_utf8(response)
-        .map(Some)
-        .map_err(|error| std::io::Error::new(std::io::ErrorKind::InvalidData, error));
-}
-
-/// Return `Some(exit_code)` when this process was launched by Git/OpenSSH as AskPass.
-pub fn run_askpass_helper() -> Option<i32> {
-    let socket = std::env::var_os("GITUI_ASKPASS_SOCKET")?;
-    let mut args = std::env::args_os();
-    let _program = args.next();
-    let prompt = args.next()?;
-    if args.next().is_some() {
-        return Some(1);
-    }
-    #[cfg(unix)]
-    {
-        let answer = helper_answer(Path::new(&socket), prompt.to_string_lossy().as_ref());
-        return match answer {
-            Ok(Some(answer)) => {
-                let mut stdout = std::io::stdout().lock();
-                if stdout.write_all(answer.as_bytes()).is_ok()
-                    && stdout.write_all(b"\n").is_ok()
-                    && stdout.flush().is_ok()
-                {
-                    Some(0)
-                } else {
-                    Some(1)
-                }
-            }
-            Ok(None) | Err(_) => Some(1),
-        };
-    }
-    #[cfg(not(unix))]
-    {
-        let _ = (socket, prompt);
-        return Some(1);
-    }
+    let _ = crate::askpass_helper::write_response(&mut stream, response);
 }
 
 fn is_secret_prompt(prompt: &str) -> bool {
@@ -568,7 +523,9 @@ mod tests {
         let (sender, _receiver) = mpsc::channel();
         let client = AskPassClient { sender };
         let base = git::GitExecutable::from_path("/custom/git");
-        let session = AskPassSession::new(base, client).expect("start AskPass session");
+        let helper = std::env::current_exe().unwrap();
+        let session = AskPassSession::new_with_helper_path(base, client, helper.clone())
+            .expect("start AskPass session");
         let executable = session.executable();
         assert_eq!(executable.path(), Path::new("/custom/git"));
         let command = executable.command();
@@ -578,7 +535,7 @@ mod tests {
                 .find(|(key, _)| *key == "GIT_ASKPASS")
                 .unwrap()
                 .1,
-            Some(std::env::current_exe().unwrap().as_os_str())
+            Some(helper.as_os_str())
         );
         assert_eq!(
             command
@@ -586,7 +543,7 @@ mod tests {
                 .find(|(key, _)| *key == "SSH_ASKPASS")
                 .unwrap()
                 .1,
-            Some(std::env::current_exe().unwrap().as_os_str())
+            Some(helper.as_os_str())
         );
         assert_eq!(
             command
@@ -609,8 +566,10 @@ mod tests {
     fn helper_returns_the_ui_answer_and_reports_user_cancellation() {
         let (sender, receiver) = mpsc::channel();
         let client = AskPassClient { sender };
+        let helper = std::env::current_exe().unwrap();
         let session =
-            AskPassSession::new(git::GitExecutable::system(), client).expect("start AskPass");
+            AskPassSession::new_with_helper_path(git::GitExecutable::system(), client, helper)
+                .expect("start AskPass");
         let command = session.executable().command();
         let socket = command
             .get_envs()
@@ -621,7 +580,10 @@ mod tests {
 
         let helper_socket = socket.clone();
         let helper = std::thread::spawn(move || {
-            helper_answer(&helper_socket, "Password for 'https://example.invalid':")
+            crate::askpass_helper::helper_answer(
+                &helper_socket,
+                "Password for 'https://example.invalid':",
+            )
         });
         let UiEvent::Prompt { prompt, reply, .. } = receiver
             .recv_timeout(Duration::from_secs(2))
@@ -638,7 +600,7 @@ mod tests {
         assert!(!session.was_cancelled());
 
         let helper = std::thread::spawn(move || {
-            helper_answer(&socket, "Username for 'https://example.invalid':")
+            crate::askpass_helper::helper_answer(&socket, "Username for 'https://example.invalid':")
         });
         let UiEvent::Prompt {
             reply, cancelled, ..
@@ -652,5 +614,27 @@ mod tests {
         reply.send(None).unwrap();
         assert_eq!(helper.join().unwrap().unwrap(), None);
         assert!(session.was_cancelled());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn askpass_helper_resolver_uses_override_and_app_bundle_location() {
+        let current_exe = std::env::current_exe().unwrap();
+        let override_path = current_exe.clone();
+        assert_eq!(
+            resolve_askpass_helper(&current_exe, Some(override_path.clone().into_os_string()))
+                .unwrap(),
+            override_path
+        );
+
+        let root = create_private_directory().unwrap();
+        let app_exe = root.join("Git Client.app/Contents/MacOS/Git Client");
+        let helper_path = root.join("Git Client.app/Contents/Helpers/gitui-askpass");
+        std::fs::create_dir_all(app_exe.parent().unwrap()).unwrap();
+        std::fs::create_dir_all(helper_path.parent().unwrap()).unwrap();
+        std::fs::copy(&current_exe, &helper_path).unwrap();
+        let helper = std::fs::canonicalize(&helper_path).unwrap();
+        assert_eq!(resolve_askpass_helper(&app_exe, None).unwrap(), helper);
+        std::fs::remove_dir_all(root).unwrap();
     }
 }
