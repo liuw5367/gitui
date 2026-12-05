@@ -28,6 +28,7 @@ interface DiffSnapshot {
     ignoreWhitespace: boolean;
     preview: boolean;
     nativeEditor: boolean;
+    editSupported: boolean;
   } | null;
 }
 
@@ -114,7 +115,7 @@ export function FileDiff(props: { api: () => AppContentRef | undefined }) {
           <AppIcon name={isStash ? "archive" : "file"} size={13} tone="muted" />
           <AppText class="min-w-0 flex-1 font-mono" numberOfLines={1} textOverflow="ellipsis">{data.path}</AppText>
           {data.externalDiff && !isStash ? <AppButton small onPress={() => send("open-external", data.path)}><AppText size="secondary">{label("diff.openExternal")}</AppText></AppButton> : null}
-          {!isStash ? <AppButton small onPress={() => send(data.nativeEditor ? "review-diff" : "edit-working-file", data.path)}><AppText size="secondary">{label(data.nativeEditor ? "diff.reviewWorkingFile" : "diff.editWorkingFile")}</AppText></AppButton> : null}
+          {!isStash ? <AppButton small disabled={!data.editSupported} onPress={() => send("edit-working-file", data.path)}><AppText size="secondary">{label("diff.editWorkingFile")}</AppText></AppButton> : null}
         </View>
 
         <View class="w-full shrink-0 flex-row items-center gap-1 border-b px-3 py-1" style={{ borderColor: color("line") }}>

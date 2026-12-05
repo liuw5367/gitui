@@ -122,6 +122,7 @@ impl ChangesCommands {
     /// 从工作区 Diff 返回提交列表。
     pub(crate) fn clear_selected_change(&self) {
         self.state.saved_editor.set(None);
+        self.state.tsx_editor_target.set(None);
         let current = self.session.active.get_untracked();
         let mut list = self.session.tabs.get_untracked();
         if let Some(tab) = list.get_mut(current) {

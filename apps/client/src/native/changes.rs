@@ -283,11 +283,39 @@ pub(crate) fn diff_snapshot(api: &AppApi) -> String {
                 .selected_change
                 .and_then(|index| tab.changes.get(index))
                 .map(|entry| entry.path.clone())
-                .or_else(|| saved.filter(|(id, _)| *id == tab.id).map(|(_, path)| path));
+                .or_else(|| {
+                    saved
+                        .as_ref()
+                        .filter(|(id, _)| *id == tab.id)
+                        .map(|(_, path)| path.clone())
+                });
             selected.map(|path| {
                 let mut data = shared(&tab.change_diff, "change", path.clone());
                 data["hunkStaged"] = json!(tab.change_hunk_staged);
                 data["loaded"] = json!(tab.loaded);
+                let saved = saved
+                    .as_ref()
+                    .is_some_and(|(id, saved_path)| *id == tab.id && saved_path == &path);
+                let has_draft = api
+                    .changes
+                    .state
+                    .edits
+                    .with_untracked(|drafts| drafts.contains_key(&(tab.id, path.clone())));
+                let textual = tab.change_diff.preview_files.is_empty()
+                    && (tab
+                        .change_diff
+                        .lines
+                        .iter()
+                        .any(|line| line.kind == domain::diff::DiffLineKind::Hunk)
+                        || (ignore_whitespace && tab.change_diff.raw.is_empty()));
+                let change_is_editable = tab.changes.iter().any(|entry| {
+                    entry.path == path
+                        && !tab.conflicts.contains(&path)
+                        && entry.worktree != 'D'
+                        && entry.index != 'D'
+                });
+                data["editSupported"] =
+                    json!((saved || has_draft || textual) && change_is_editable);
                 data["externalDiff"] = json!(
                     api.session
                         .settings
