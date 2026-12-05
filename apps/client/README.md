@@ -43,14 +43,14 @@ RUST_LOG=gitui::history=debug,gitui::diff=debug,nsh_base=debug scripts/run-macos
 | `src/brand.rs` | 产品名、版本、构建号与存储目录名 |
 | `src/design/` | 颜色 token（`mod.rs`）、几何与原生刻度（`metrics.rs`）、图标 sprite（`icons.rs`） |
 | `src/shell/` | 迁移期间供原生 Rust 宿主使用的标题栏、工具栏、状态横幅与状态栏实现；TSX 宿主已改用对应的 `tsx/workspace/` 组件 |
-| `tsx/workspace/` | TSX 工作区壳组件：`Titlebar.tsx` 呈现仓库标签、分支选择和语言切换，`Toolbar.tsx` 呈现主工具栏，`WorkspaceBanners.tsx` 与 `StatusBar.tsx` 呈现仓库状态和底部提示；按钮通过窄 API 调用 Rust 会话与功能命令 |
-| `tsx/pages/` | TSX 页面；Welcome、Git Log、AskPass、Agent、Settings、Refs、Search、Reflog、Blame、Changes 清单与 Diff、Merge 冲突面板、提交面板、同步面板及 History 列表/检查器已接入，工作区路由剩余项见 `docs/development/tsx-migration.md` 与本地计划 |
+| `tsx/workspace/` | TSX 工作区组合根与壳组件：`Workspace.tsx` 接管三栏尺寸和 mode 路由；`Titlebar.tsx` 呈现仓库标签、分支选择和语言切换，`Toolbar.tsx` 呈现主工具栏，`WorkspaceBanners.tsx` 与 `StatusBar.tsx` 呈现状态提示；按钮通过窄 API 调用 Rust 会话与功能命令 |
+| `tsx/pages/` | TSX 页面覆盖 Welcome、Git Log、AskPass、Agent、Settings、Refs、Search、Reflog、Blame、Changes、Merge、提交、同步及 History；Repo Manager 入口复用 Welcome。Changes 投影编辑器和各 Diff 的媒体预览仍由 `src/app/workspace.rs` 挂载 AppKit 原生组件 |
 | `src/features/` | 功能切片：`state`（信号集合）、`commands`（用例）、`view`（渲染）与 `ops`（对 `Tab` 的写操作）；欢迎、历史、变更、提交、引用、同步、冲突、恢复、Agent、设置与搜索各一目录 |
 | `src/features/settings/ssh.rs` | 本地 `~/.ssh` 公钥扫描与读取 |
 | `src/features/settings/ssh_commands.rs` | 复制公钥与本地化错误提示 |
 | `src/shared/` | 跨功能件：diff 视图与显示开关（`diff.rs`）、平台查询（`os.rs`） |
 | `src/ui/` | 应用自有的组件层：按钮、输入、选择、表格、树、分段、菜单、弹层与反馈 |
-| `src/app/` | 应用组装层：引导与首屏（`bootstrap.rs`）、主窗口版式（`workspace.rs`）、菜单（`menu.rs`）、快捷键（`hotkeys.rs`）、窗口与会话持久化（`windows.rs`）、标签页壳（`session.rs`）、句柄集合（`handles.rs`）与跨功能写操作（`ops.rs`） |
+| `src/app/` | 应用组装层：引导（`bootstrap.rs`）、Rust 工作区状态生命周期与原生预览挂载（`workspace.rs`）、菜单（`menu.rs`）、快捷键（`hotkeys.rs`）、窗口与会话持久化（`windows.rs`）、标签页壳（`session.rs`）、句柄集合（`handles.rs`）与跨功能写操作（`ops.rs`） |
 | `src/i18n.rs` | 读取 `locales/*.json`，按当前语言取文案 |
 | `src/shortcuts.rs` | 快捷键注册表：默认值、改键与显示 |
 | `src/filters.rs` | 历史筛选条件到 `git log` 参数的转换 |

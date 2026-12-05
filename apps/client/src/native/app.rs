@@ -18,6 +18,21 @@ use crate::features::welcome::state::{CloneProtocol, RepoForm};
 use crate::i18n;
 use nsh_core::prelude::*;
 use serde_json::{Map, Value, json};
+use std::cell::RefCell;
+
+thread_local! {
+    static CURRENT_APP_API: RefCell<Option<AppApi>> = const { RefCell::new(None) };
+}
+
+/// Install the active main-window bridge for native surface components mounted by TSX.
+pub(crate) fn install_current(api: AppApi) {
+    CURRENT_APP_API.with(|current| *current.borrow_mut() = Some(api));
+}
+
+/// Read the main-window bridge from a native surface hosted inside the TSX workspace.
+pub(crate) fn current() -> Option<AppApi> {
+    CURRENT_APP_API.with(|current| current.borrow().clone())
+}
 
 #[derive(Clone)]
 pub(crate) struct AppApi {
@@ -306,6 +321,130 @@ impl AppApi {
     /// Dispatch History list, filter, comparison and file inspector actions.
     pub fn history_action(&self, action: String, value: String, index: f64, enabled: bool) {
         crate::native::history::action(self, &action, &value, index.max(0.0) as usize, enabled);
+    }
+
+    /// Return the selected commit or comparison Diff page snapshot.
+    pub fn history_diff_snapshot(&self) -> String {
+        crate::native::history::diff_snapshot(self)
+    }
+
+    /// Dispatch a supported History Diff action.
+    pub fn history_diff_action(&self, action: String, value: String, enabled: bool) {
+        crate::native::history::diff_action(self, &action, &value, enabled);
+    }
+
+    /// Return the state needed to compose the TSX workspace columns and center route.
+    pub fn workspace_snapshot(&self) -> String {
+        let mode = match self.mode.get_untracked() {
+            crate::Mode::History => "history",
+            crate::Mode::Changes => "changes",
+            crate::Mode::Refs => "refs",
+            crate::Mode::GitLog => "git-log",
+            crate::Mode::Agent => "agent",
+            crate::Mode::Blame => "blame",
+        };
+        let (has_tab, status, history_diff, history_diff_key, changes_diff, changes_diff_key) =
+            self.session.tabs.with_untracked(|tabs| {
+                let Some(tab) = tabs.get(self.session.active.get_untracked()) else {
+                    return (false, "empty", false, String::new(), false, String::new());
+                };
+                let status = if tab.error.is_some() {
+                    "error"
+                } else if !tab.loaded {
+                    "loading"
+                } else {
+                    "ready"
+                };
+                let history_diff = tab.show_commit_diff
+                    || (tab.compare_base.is_some() && tab.compare_target.is_some())
+                    || (tab.compare_worktree && tab.compare_target.is_some())
+                    || tab.compare_range().is_some()
+                    || tab.file_patch.is_some();
+                let history_key = if history_diff {
+                    json!({
+                        "tabId": tab.id,
+                        "commit": tab.selected_commit().map(|commit| commit.sha.as_str()),
+                        "file": tab.file_patch.as_ref().map(|(path, _)| path),
+                        "selectedFile": tab.selected_file,
+                        "compareBase": tab.compare_base,
+                        "compareTarget": tab.compare_target,
+                        "compareWorktree": tab.compare_worktree,
+                        "compareRange": tab.compare_range(),
+                    })
+                    .to_string()
+                } else {
+                    String::new()
+                };
+                let saved = self.changes.state.saved_editor.get_untracked();
+                let changes_diff =
+                    crate::features::changes::view::diff_snapshot(tab, saved.as_ref()).is_some();
+                let changes_key = if changes_diff {
+                    let path = tab
+                        .selected_change
+                        .and_then(|index| tab.changes.get(index))
+                        .map(|entry| entry.path.as_str())
+                        .or_else(|| {
+                            saved
+                                .as_ref()
+                                .filter(|(id, _)| *id == tab.id)
+                                .map(|(_, path)| path.as_str())
+                        });
+                    format!("{}:{}", tab.id, path.unwrap_or_default())
+                } else {
+                    String::new()
+                };
+                (
+                    true,
+                    status,
+                    history_diff,
+                    history_key,
+                    changes_diff,
+                    changes_key,
+                )
+            });
+        let refs_tab = match self.refs.state.selected_tab.get_untracked() {
+            crate::features::refs::state::RefsTab::Refs => "refs",
+            crate::features::refs::state::RefsTab::Reflog => "reflog",
+        };
+        let reflog_diff = self.refs.state.reflog_file_diff.with_untracked(|diff| {
+            diff.as_ref().is_some_and(|diff| {
+                self.session.tabs.with_untracked(|tabs| {
+                    tabs.get(self.session.active.get_untracked())
+                        .is_some_and(|tab| {
+                            diff.selection.tab_id == tab.id && diff.selection.path == tab.path
+                        })
+                })
+            })
+        });
+        let reflog_diff_key = self.refs.state.reflog_file_diff.with_untracked(|diff| {
+            diff.as_ref()
+                .map(|diff| {
+                    json!({
+                        "tabId": diff.selection.tab_id,
+                        "path": diff.selection.path,
+                        "index": diff.selection.index,
+                        "sha": diff.selection.sha,
+                        "file": diff.path,
+                    })
+                    .to_string()
+                })
+                .unwrap_or_default()
+        });
+        return json!({
+            "mode": mode,
+            "hasTab": has_tab,
+            "status": status,
+            "sidebarOpen": self.search.sidebar_open.get_untracked(),
+            "rightPanelOpen": self.search.right_panel_open.get_untracked(),
+            "refsTab": refs_tab,
+            "historyDiff": history_diff,
+            "historyDiffKey": history_diff_key,
+            "changesDiff": changes_diff,
+            "changesDiffKey": changes_diff_key,
+            "reflogDiff": reflog_diff,
+            "reflogDiffKey": reflog_diff_key,
+        })
+        .to_string();
     }
 
     /// Open the existing native commit action menu at the pointer location.
@@ -1412,6 +1551,16 @@ impl AppApi {
             "labels": labels,
         })
         .to_string();
+    }
+
+    /// Return the active Reflog file Diff page snapshot.
+    pub fn reflog_diff_snapshot(&self) -> String {
+        crate::native::reflog::diff_snapshot(self)
+    }
+
+    /// Dispatch a supported Reflog Diff action.
+    pub fn reflog_diff_action(&self, action: String, value: String, enabled: bool) {
+        crate::native::reflog::diff_action(self, &action, &value, enabled);
     }
 
     /// Run one of the existing workspace toolbar actions.

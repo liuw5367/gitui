@@ -350,13 +350,15 @@ function renderSidebarItem(entry: TreeEntry, details: Map<string, SidebarNode>, 
   if (!node) return <View class="min-w-0 flex-1" />;
   if (node.kind === "empty") return <View class="min-w-0 flex-1" style={{ paddingLeft: 6 + entry.depth * 12 }}><AppText size="meta" tone="muted">{node.label}</AppText></View>;
   const title = (key: string, value = "") => (labels[key] ?? key).replace("%{name}", value).replace("%{group}", value);
-  const icon = node.kind === "remote" ? "globe" : node.kind === "branch" || node.kind === "remote-branch" ? "branch" : node.kind === "tag" ? "tag" : node.kind === "stash" ? "stash" : node.kind === "submodule" || node.kind === "worktree" ? "folder" : "dot";
+  const icon = node.kind === "remote" ? "globe" : node.kind === "branch" || node.kind === "remote-branch" ? "branch" : node.kind === "tag" ? "tag" : node.kind === "stash" ? "stash" : node.kind === "submodule" || node.kind === "worktree" || node.kind === "folder" ? "folder" : "file";
   const isCollapsed = node.kind === "folder" ? (data.collapsed ?? []).includes(node.id) : node.collapsed;
   const badge = node.current ? title("branch.current") : node.ahead || node.behind ? `↑${node.ahead ?? 0} ↓${node.behind ?? 0}` : node.dirty ? "•" : "";
   if (node.kind === "group") {
     return (
       <View class="min-w-0 flex-1 flex-row items-center gap-2" style={{ paddingLeft: 6 + entry.depth * 12 }}>
-        <AppIcon name={entry.folder ? (isCollapsed ? "chev-right" : "chev-down") : "dot"} size={12} tone="muted" />
+        {entry.folder
+          ? <AppIcon name={isCollapsed ? "chev-right" : "chev-down"} size={12} tone="muted" />
+          : <AppText size="meta" tone="muted">•</AppText>}
         <AppText size="secondary" class="min-w-0 flex-1 font-semibold">{entry.label}</AppText>
         <AppText size="meta" tone="muted">{String(node.count ?? 0)}</AppText>
         {node.actions.length ? <View class="opacity-0 group-hover:opacity-100 focus-within:opacity-100"><AppMenu accessibilityLabel={entry.label} items={node.actions.map((action) => ({ id: action.id, label: action.label, disabled: !action.enabled }))} onSelect={(id) => {

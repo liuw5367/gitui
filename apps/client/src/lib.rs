@@ -151,6 +151,24 @@ pub fn BrandMark(props: BrandMarkProps) -> impl IntoElement {
     ui::icon::brand_mark(props.size.unwrap_or(36.0))
 }
 
+/// AppKit-backed diff surfaces retained for projected editors and media previews.
+#[component]
+pub fn NativeChangesSurface() -> impl IntoElement {
+    app::workspace::native_changes_surface()
+}
+
+/// AppKit-backed file preview retained for History diffs.
+#[component]
+pub fn NativeHistoryPreviewSurface() -> impl IntoElement {
+    app::workspace::native_history_preview_surface()
+}
+
+/// AppKit-backed file preview retained for Reflog diffs.
+#[component]
+pub fn NativeReflogPreviewSurface() -> impl IntoElement {
+    app::workspace::native_reflog_preview_surface()
+}
+
 /// 由 `nsh.json` 的应用显示名称创建窗口标题。
 #[module]
 pub struct Brand;
@@ -175,7 +193,10 @@ fn native(registry: &mut Registry) {
         .module::<Brand>()
         .register::<native::icon::Icon>()
         .register::<native::blame_text::BlameSource>()
-        .register::<BrandMark>();
+        .register::<BrandMark>()
+        .register::<NativeChangesSurface>()
+        .register::<NativeHistoryPreviewSurface>()
+        .register::<NativeReflogPreviewSurface>();
     app::hotkeys::register(registry);
 }
 

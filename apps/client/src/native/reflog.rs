@@ -583,3 +583,152 @@ pub(crate) fn action(app: &AppApi, action: String, value: String) {
         _ => {}
     }
 }
+
+/// Snapshot for the selected Reflog file Diff page.
+pub(crate) fn diff_snapshot(app: &AppApi) -> String {
+    let language = app.settings.language.get_untracked().to_string();
+    let labels: Map<String, Value> = [
+        "reflog.backToList",
+        "reflog.diffLoading",
+        "reflog.diffFailed",
+        "reflog.diffEmpty",
+        "diff.openExternal",
+        "diff.previousFile",
+        "diff.nextFile",
+        "diff.previousChange",
+        "diff.nextChange",
+        "diff.copy",
+        "files.blame",
+        "diff.switchToSplit",
+        "diff.switchToUnified",
+        "history.split",
+        "history.unified",
+        "diff.fold",
+        "diff.unfold",
+        "diff.wrap",
+        "diff.showWhitespace",
+        "diff.ignoreWhitespace",
+        "diff.changePosition",
+        "diff.noTextChanges",
+        "diff.hiddenWhitespace",
+    ]
+    .into_iter()
+    .map(|key| (key.to_string(), json!(i18n::t(&language, key))))
+    .collect();
+    let active = app.session.tabs.with_untracked(|tabs| {
+        tabs.get(app.session.active.get_untracked())
+            .map(|tab| (tab.id, tab.path.clone()))
+    });
+    let data = app
+        .refs
+        .state
+        .reflog_file_diff
+        .get_untracked()
+        .and_then(|file_diff| {
+            let (tab_id, path) = active.as_ref()?;
+            if file_diff.selection.tab_id != *tab_id || file_diff.selection.path != *path {
+                return None;
+            }
+            let options = app.history.diff.state.options.get_untracked();
+            let (status, title, raw, displayed) = match file_diff.status.clone() {
+                crate::features::refs::state::ReflogFileDiffStatus::Loading => (
+                    "loading",
+                    file_diff.selection.summary.clone(),
+                    domain::diff::Patch::default(),
+                    String::new(),
+                ),
+                crate::features::refs::state::ReflogFileDiffStatus::Failed => (
+                    "failed",
+                    file_diff.selection.summary.clone(),
+                    domain::diff::Patch::default(),
+                    String::new(),
+                ),
+                crate::features::refs::state::ReflogFileDiffStatus::Loaded { patch, raw_patch } => {
+                    let title = match app.refs.state.reflog_detail.get_untracked() {
+                        Some(crate::features::refs::state::ReflogDetailState::Loaded {
+                            selection,
+                            details,
+                            ..
+                        }) if selection == file_diff.selection => details.subject,
+                        _ => file_diff.selection.summary.clone(),
+                    };
+                    let displayed_patch = if options.fold {
+                        patch.raw.clone()
+                    } else {
+                        patch
+                            .full_context
+                            .clone()
+                            .filter(|full| !full.trim().is_empty())
+                            .unwrap_or_else(|| patch.raw.clone())
+                    };
+                    ("loaded", title, raw_patch, displayed_patch)
+                }
+            };
+            let file_index = file_diff
+                .files
+                .iter()
+                .position(|file| file.path == file_diff.path)
+                .unwrap_or(0);
+            let additions = raw.files.iter().map(|file| file.additions).sum::<u32>();
+            let deletions = raw.files.iter().map(|file| file.deletions).sum::<u32>();
+            let hunks = domain::stage::Sections::parse(raw.raw.as_str())
+                .files
+                .iter()
+                .map(|file| file.hunks.len())
+                .sum::<usize>();
+            Some(json!({
+                "status": status,
+                "title": title,
+                "fileName": file_diff.path,
+                "patch": displayed,
+                "preview": !raw.preview_files.is_empty(),
+                "split": app.history.diff.state.split.get_untracked(),
+                "fold": options.fold,
+                "wrap": options.wrap,
+                "whitespace": options.whitespace,
+                "ignoreWhitespace": app.history.diff.state.ignore_whitespace.get_untracked(),
+                "additions": additions,
+                "deletions": deletions,
+                "hunks": hunks,
+                "fileIndex": file_index,
+                "fileCount": file_diff.files.len(),
+            }))
+        });
+    return json!({"labels": labels, "data": data}).to_string();
+}
+
+/// Dispatch Reflog Diff navigation and display preferences.
+pub(crate) fn diff_action(app: &AppApi, action: &str, value: &str, enabled: bool) {
+    match action {
+        "back" => app.refs.return_to_reflog(),
+        "previous-file" => app.refs.select_reflog_file_relative(-1),
+        "next-file" => app.refs.select_reflog_file_relative(1),
+        "copy-patch" => {
+            if let Some(crate::features::refs::state::ReflogFileDiffState {
+                status: crate::features::refs::state::ReflogFileDiffStatus::Loaded { raw_patch, .. },
+                ..
+            }) = app.refs.state.reflog_file_diff.get_untracked()
+            {
+                crate::shared::os::copy_text(
+                    app.session.notice,
+                    app.settings.language,
+                    raw_patch.raw,
+                );
+            }
+        }
+        "layout" => app.history.diff.set_diff_split(enabled),
+        "option" => match value {
+            "fold" => app.history.diff.toggle_diff_option("fold"),
+            "wrap" => app.history.diff.toggle_diff_option("wrap"),
+            "whitespace" => app.history.diff.toggle_diff_option("whitespace"),
+            "ignore-whitespace" => {
+                app.history.diff.toggle_diff_option("ignore_whitespace");
+                app.refs.reload_reflog_file_diff(
+                    app.history.diff.state.ignore_whitespace.get_untracked(),
+                );
+            }
+            _ => {}
+        },
+        _ => {}
+    }
+}

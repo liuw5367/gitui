@@ -928,7 +928,7 @@ fn app_content_inner(
     crate::app::windows::install_worktree_opener(&mut handles);
 
     if let Some(cx) = cx {
-        cx.methods(crate::native::app::AppApi {
+        let api = crate::native::app::AppApi {
             commands: welcome_commands.clone(),
             session: session.clone(),
             mode,
@@ -944,7 +944,9 @@ fn app_content_inner(
             agent: handles.agent.clone(),
             gallery_open,
             gallery_window: gallery_window_ref,
-        });
+        };
+        crate::native::app::install_current(api.clone());
+        cx.methods(api);
     }
 
     let worktree_windows = handles.refs.worktree_windows;

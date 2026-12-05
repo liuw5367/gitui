@@ -227,18 +227,18 @@ mod guard_tests {
     /// 组件画廊应使用独立窗口，不得作为主窗口上的全屏遮罩。
     #[test]
     fn gallery_uses_an_independent_window() {
-        let source = read(&src_root().join("ui/gallery.rs"));
-        let start = source
-            .find("pub(crate) fn gallery")
-            .expect("ui/gallery.rs 里应有 gallery()");
-        let end = source[start..]
-            .find("fn body(")
-            .map(|offset| start + offset)
-            .expect("画廊 body()");
-        let gallery = &source[start..end];
+        let source_root = src_root();
+        let client_root = source_root.parent().expect("客户端目录");
+        let app = read(&client_root.join("App.tsx"));
+        let main_window_end = app.find("</Window>").expect("主窗口结束");
+        let gallery_mount = app
+            .find("<GalleryWindow api={appContent} />")
+            .expect("App.tsx 应挂载独立 TSX 画廊窗口");
+        assert!(gallery_mount > main_window_end, "画廊挂载在主窗口之外");
+        let gallery = read(&client_root.join("tsx/pages/dev/GalleryWindow.tsx"));
         assert!(
-            gallery.contains("desktop::window()") && gallery.contains(".open(open)"),
-            "画廊应通过独立的 desktop window 显隐"
+            gallery.contains("<Window") && gallery.contains("open={open}"),
+            "画廊应通过 NSH 独立 Window 显隐"
         );
         assert!(
             !gallery.contains(".absolute()"),

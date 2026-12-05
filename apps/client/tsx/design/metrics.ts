@@ -63,6 +63,8 @@ export const metrics = {
   toolbarSegmentPadding: 2,
   toolbarSegmentRadius: 7,
   toolbarSegmentButtonPadding: 8,
+  workspaceSidebarWidth: 232,
+  workspaceInspectorWidth: 360,
   branchPickerWidth: 320,
   branchPickerListHeight: 288,
   branchPickerOffset: 4,

@@ -18,7 +18,7 @@
 
 ## 设计与实现
 
-设计稿与样式由 design 单独维护，位于 `designs/graft-git`，包含 32 个画板条目与共享样式；逐页说明共 30 份，Welcome 的 01b / 01c 两种状态合并在 `docs/pages/welcome.md`。页面说明记录设计目标，不表示实现已逐项验收；当前没有逐页完成度账本，验收方式见[页面验收规范](docs/development/verification.md)。页面开发以 NSH 原生组件为基础，尽量采用平台原生样式；生产实现只引用设计源，不把 HTML/CSS 或 WebView 带进应用。
+设计稿与样式由 design 单独维护，位于 `designs/graft-git`，包含 32 个画板条目与共享样式；逐页说明共 30 份，Welcome 的 01b / 01c 两种状态合并在 `docs/pages/welcome.md`。页面说明记录设计目标，不表示实现已逐项验收；本次 TSX 迁移的文件去向和阶段状态见[迁移约定](docs/development/tsx-migration.md)及本地计划，逐页验收方式见[页面验收规范](docs/development/verification.md)。页面开发以 NSH 原生组件为基础，尽量采用平台原生样式；生产实现只引用设计源，不把 HTML/CSS 或 WebView 带进应用。
 
 ## 目录结构
 
@@ -76,7 +76,7 @@ scripts/release-macos.sh
 
 ```sh
 cargo fmt --all                 # 格式化整个 workspace 的 Rust 代码
-cargo test                       # 全部：domain 17 / git 92 / store 22 / agent 11 / nsh-app 148
+cargo test                       # 运行 workspace 全部 crate 的现有测试
 (cd apps/client && cargo test)   # 只跑客户端，等价于 cargo test -p nsh-app
 (cd apps/client && nsh check)
 tools/check-ui.sh

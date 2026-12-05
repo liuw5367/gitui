@@ -809,3 +809,244 @@ pub(crate) fn file_context_menu(app: &AppApi, path: &str, x: f32, y: f32) {
         },
     );
 }
+
+/// Snapshot for the selected commit or comparison Diff page.
+pub(crate) fn diff_snapshot(app: &AppApi) -> String {
+    let language = app.settings.language.get_untracked().to_string();
+    let labels: Map<String, Value> = [
+        "history.backToList",
+        "diff.openExternal",
+        "diff.previousFile",
+        "diff.nextFile",
+        "diff.previousChange",
+        "diff.nextChange",
+        "diff.copy",
+        "files.blame",
+        "diff.switchToSplit",
+        "diff.switchToUnified",
+        "history.split",
+        "history.unified",
+        "diff.fold",
+        "diff.unfold",
+        "diff.wrap",
+        "diff.showWhitespace",
+        "diff.ignoreWhitespace",
+        "diff.changePosition",
+        "diff.noTextChanges",
+        "diff.hiddenWhitespace",
+        "compare.noChanges",
+        "compare.sameEndpoint",
+        "compare.unrelated",
+        "compare.failed",
+    ]
+    .into_iter()
+    .map(|key| (key.to_string(), json!(i18n::t(&language, key))))
+    .collect();
+    let data = active_tab(app).and_then(|tab| {
+        let reference_compare = tab.compare_base.is_some() && tab.compare_target.is_some();
+        let worktree_compare = tab.compare_worktree && tab.compare_target.is_some();
+        let compare_range = tab.compare_range();
+        let compare_active = reference_compare || worktree_compare || compare_range.is_some();
+        let mut feedback: Option<String> = None;
+        let (title, raw_patch) = if compare_active {
+            let (from, to) = if let Some((newer, older)) = compare_range {
+                (
+                    tab.commits
+                        .get(older)
+                        .map(|commit| commit.short.clone())
+                        .unwrap_or_default(),
+                    tab.commits
+                        .get(newer)
+                        .map(|commit| commit.short.clone())
+                        .unwrap_or_default(),
+                )
+            } else {
+                (
+                    tab.compare_base
+                        .as_deref()
+                        .map(|reference| {
+                            crate::app::workspace::comparison_endpoint_label(
+                                &tab, &language, reference,
+                            )
+                        })
+                        .unwrap_or_default(),
+                    tab.compare_target
+                        .as_deref()
+                        .map(|reference| {
+                            crate::app::workspace::comparison_endpoint_label(
+                                &tab, &language, reference,
+                            )
+                        })
+                        .unwrap_or_default(),
+                )
+            };
+            let title = if worktree_compare {
+                i18n::with_arguments(&language, "compare.worktreeRange", &[("target", to)])
+            } else {
+                i18n::with_arguments(&language, "compare.range", &[("from", from), ("to", to)])
+            };
+            let (patch, reason) = match crate::features::history::ops::comparison_patch(&tab, false)
+            {
+                Ok(patch) if patch.raw.trim().is_empty() => (patch, Some("compare.noChanges")),
+                Ok(patch) => (patch, None),
+                Err(crate::features::history::ops::CompareFailure::IdenticalEndpoints) => {
+                    (domain::diff::Patch::default(), Some("compare.sameEndpoint"))
+                }
+                Err(crate::features::history::ops::CompareFailure::UnrelatedHistories) => {
+                    (domain::diff::Patch::default(), Some("compare.unrelated"))
+                }
+                Err(crate::features::history::ops::CompareFailure::Git) => {
+                    (domain::diff::Patch::default(), Some("compare.failed"))
+                }
+            };
+            feedback = reason.map(|reason| i18n::t(&language, reason));
+            (title, patch)
+        } else {
+            match tab.file_patch.clone() {
+                Some((path, patch)) => (path, patch),
+                None => (
+                    tab.selected_commit()
+                        .map(|commit| commit.summary.clone())
+                        .unwrap_or_default(),
+                    tab.patch.clone(),
+                ),
+            }
+        };
+        let options = app.history.diff.state.options.get_untracked();
+        let ignore_whitespace = app.history.diff.state.ignore_whitespace.get_untracked();
+        let patch = if ignore_whitespace {
+            crate::features::history::ops::diff_patch_for_tab(&tab, true)
+        } else {
+            raw_patch.clone()
+        };
+        let displayed = if options.fold {
+            patch.raw.clone()
+        } else {
+            patch
+                .full_context
+                .clone()
+                .filter(|full| !full.trim().is_empty())
+                .unwrap_or_else(|| patch.raw.clone())
+        };
+        let selected_commit = tab.selected_commit().is_some();
+        let tool = app
+            .settings
+            .state
+            .settings_state
+            .with_untracked(|settings| settings.diff_tool.clone());
+        let can_external = matches!(tool.as_str(), "filemerge" | "kaleidoscope")
+            && feedback.is_none()
+            && (compare_active || selected_commit);
+        let (file_index, file_count, file_name) = if !compare_active {
+            tab.file_patch
+                .as_ref()
+                .map(|(path, _)| {
+                    (
+                        Some(tab.selected_file.unwrap_or(0)),
+                        tab.files.len(),
+                        Some(path.clone()),
+                    )
+                })
+                .unwrap_or((None, 0, None))
+        } else {
+            (None, 0, None)
+        };
+        let additions = raw_patch
+            .files
+            .iter()
+            .map(|file| file.additions)
+            .sum::<u32>();
+        let deletions = raw_patch
+            .files
+            .iter()
+            .map(|file| file.deletions)
+            .sum::<u32>();
+        let hunks = domain::stage::Sections::parse(raw_patch.raw.as_str())
+            .files
+            .iter()
+            .map(|file| file.hunks.len())
+            .sum::<usize>();
+        Some(json!({
+            "title": title,
+            "fileName": file_name,
+            "feedback": feedback,
+            "patch": displayed,
+            "preview": !raw_patch.preview_files.is_empty(),
+            "split": app.history.diff.state.split.get_untracked(),
+            "fold": options.fold,
+            "wrap": options.wrap,
+            "whitespace": options.whitespace,
+            "ignoreWhitespace": ignore_whitespace,
+            "additions": additions,
+            "deletions": deletions,
+            "hunks": hunks,
+            "fileIndex": file_index,
+            "fileCount": file_count,
+            "externalDiff": can_external,
+            "canBlame": tab.file_patch.is_some(),
+        }))
+    });
+    return json!({"labels": labels, "data": data}).to_string();
+}
+
+/// Dispatch Diff page actions through the existing History and shared Diff commands.
+pub(crate) fn diff_action(app: &AppApi, action: &str, value: &str, enabled: bool) {
+    match action {
+        "back" => app.history.return_to_history(),
+        "previous-file" => {
+            if let Some(tab) = active_tab(app) {
+                app.history.select_file_relative(tab.id, -1);
+            }
+        }
+        "next-file" => {
+            if let Some(tab) = active_tab(app) {
+                app.history.select_file_relative(tab.id, 1);
+            }
+        }
+        "blame" => app.history.open_blame(),
+        "layout" => app.history.diff.set_diff_split(enabled),
+        "option" => match value {
+            "fold" => app.history.diff.toggle_diff_option("fold"),
+            "wrap" => app.history.diff.toggle_diff_option("wrap"),
+            "whitespace" => app.history.diff.toggle_diff_option("whitespace"),
+            "ignore-whitespace" => app.history.diff.toggle_diff_option("ignore_whitespace"),
+            _ => {}
+        },
+        "copy-patch" => {
+            if let Some(tab) = active_tab(app) {
+                let patch = crate::features::history::ops::diff_patch_for_tab(&tab, false);
+                crate::shared::os::copy_text(app.session.notice, app.settings.language, patch.raw);
+            }
+        }
+        "external" => {
+            let Some(tab) = active_tab(app) else {
+                return;
+            };
+            let tool = app
+                .settings
+                .state
+                .settings_state
+                .with_untracked(|settings| settings.diff_tool.clone());
+            if !matches!(tool.as_str(), "filemerge" | "kaleidoscope") {
+                return;
+            }
+            let compare = tab.compare_range().is_some()
+                || (tab.compare_base.is_some() && tab.compare_target.is_some())
+                || (tab.compare_worktree && tab.compare_target.is_some());
+            let ignore_whitespace = app.history.diff.state.ignore_whitespace.get_untracked();
+            crate::shared::diff::launch_external_diff(
+                app.session.notice,
+                app.settings.language,
+                move || {
+                    crate::features::history::ops::open_history_difftool(
+                        &tab,
+                        &tool,
+                        compare,
+                        ignore_whitespace,
+                    )
+                },
+            );
+        }
+        _ => {}
+    }
+}

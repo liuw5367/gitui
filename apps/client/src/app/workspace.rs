@@ -84,6 +84,370 @@ pub(crate) fn workspace_for_tsx(
     );
 }
 
+/// Mount only the native Changes diff branches that still need AppKit projection or preview.
+pub(crate) fn native_changes_surface() -> impl IntoElement {
+    let api = crate::native::app::current();
+    let current = api.as_ref().map(|api| {
+        let tabs = api.session.tabs;
+        let active = api.session.active;
+        computed(move || tabs.with(|tabs| tabs.get(active.get()).cloned()))
+    });
+    let selected_native_diff = api.as_ref().zip(current).map(|(api, current)| {
+        let mode = api.mode;
+        let saved_editor = api.changes.state.saved_editor;
+        let editor_target = api.changes.state.tsx_editor_target;
+        computed(move || {
+            if mode.get() != crate::Mode::Changes {
+                return None;
+            }
+            current.with(|tab| {
+                let tab = tab.as_ref()?;
+                let snapshot = crate::features::changes::view::diff_snapshot(
+                    tab,
+                    saved_editor.get().as_ref(),
+                )?;
+                let tab_id = match &snapshot {
+                    crate::features::changes::view::ChangesDiffSnapshot::Change {
+                        tab_id, ..
+                    }
+                    | crate::features::changes::view::ChangesDiffSnapshot::Stash {
+                        tab_id, ..
+                    } => *tab_id,
+                };
+                let preview = match &snapshot {
+                    crate::features::changes::view::ChangesDiffSnapshot::Change { .. } => {
+                        !tab.change_diff.preview_files.is_empty()
+                    }
+                    crate::features::changes::view::ChangesDiffSnapshot::Stash {
+                        stash, ..
+                    } => !stash.patch.preview_files.is_empty(),
+                };
+                let native_editor = match &snapshot {
+                    crate::features::changes::view::ChangesDiffSnapshot::Change {
+                        tab_id,
+                        path,
+                        ..
+                    } => editor_target
+                        .get()
+                        .is_some_and(|(target_tab, target_path)| {
+                            target_tab == *tab_id && target_path == *path
+                        }),
+                    crate::features::changes::view::ChangesDiffSnapshot::Stash { .. } => false,
+                };
+                (preview || native_editor).then_some((tab_id, snapshot))
+            })
+        })
+    });
+    return dynamic(move || -> AnyElement {
+        let (Some(api), Some(current), Some(selected_native_diff)) =
+            (api.clone(), current, selected_native_diff)
+        else {
+            return view().into_element();
+        };
+        let Some((_, snapshot)) = selected_native_diff.get() else {
+            return view().into_element();
+        };
+        return view()
+            .absolute()
+            .top(px(0.0))
+            .left(px(0.0))
+            .w_full()
+            .h_full()
+            .z_index(20)
+            .child(crate::features::changes::view::change_diff(
+                &api.changes,
+                &api.history.diff.state,
+                &api.history.diff,
+                current,
+                snapshot,
+            ))
+            .into_element();
+    });
+}
+
+/// Keep the AppKit file preview for History patches while rendering ordinary diffs in TSX.
+pub(crate) fn native_history_preview_surface() -> impl IntoElement {
+    let api = crate::native::app::current();
+    let selected = api.as_ref().map(|api| {
+        let mode = api.mode;
+        let tabs = api.session.tabs;
+        let active = api.session.active;
+        let diff = api.history.diff.clone();
+        computed(move || {
+            if mode.get() != crate::Mode::History {
+                return None;
+            }
+            let tab = tabs.with(|tabs| tabs.get(active.get()).cloned())?;
+            history_preview_diff(&diff, &tab).map(|_| tab)
+        })
+    });
+    return dynamic(move || -> AnyElement {
+        let (Some(api), Some(selected)) = (api.clone(), selected) else {
+            return view().into_element();
+        };
+        let Some(tab) = selected.get() else {
+            return view().into_element();
+        };
+        let Some(element) = history_preview_diff_view(&api, tab) else {
+            return view().into_element();
+        };
+        return view()
+            .absolute()
+            .top(px(0.0))
+            .left(px(0.0))
+            .w_full()
+            .h_full()
+            .z_index(20)
+            .child(element)
+            .into_element();
+    });
+}
+
+fn history_preview_diff(
+    diff: &crate::shared::diff::DiffCommands,
+    tab: &Tab,
+) -> Option<domain::diff::Patch> {
+    let compare_active = (tab.compare_base.is_some() && tab.compare_target.is_some())
+        || (tab.compare_worktree && tab.compare_target.is_some())
+        || tab.compare_range().is_some();
+    let raw_patch = if compare_active {
+        crate::features::history::ops::comparison_patch(tab, false)
+            .ok()
+            .filter(|patch| !patch.raw.trim().is_empty())?
+    } else {
+        tab.file_patch
+            .as_ref()
+            .map(|(_, patch)| patch.clone())
+            .unwrap_or_else(|| tab.patch.clone())
+    };
+    let patch = if diff.state.ignore_whitespace.get_untracked() {
+        crate::features::history::ops::diff_patch_for_tab(tab, true)
+    } else {
+        raw_patch.clone()
+    };
+    (!patch.preview_files.is_empty()).then_some(raw_patch)
+}
+
+fn history_preview_diff_view(api: &crate::native::app::AppApi, tab: Tab) -> Option<AnyElement> {
+    let history = &api.history;
+    let language = api.settings.language;
+    let compare_range = tab.compare_range();
+    let compare_active = (tab.compare_base.is_some() && tab.compare_target.is_some())
+        || (tab.compare_worktree && tab.compare_target.is_some())
+        || compare_range.is_some();
+    let (label, raw_patch, compare_feedback) = if compare_active {
+        let (from, to) = if let Some((newer, older)) = compare_range {
+            (
+                tab.commits
+                    .get(older)
+                    .map(|commit| commit.short.clone())
+                    .unwrap_or_default(),
+                tab.commits
+                    .get(newer)
+                    .map(|commit| commit.short.clone())
+                    .unwrap_or_default(),
+            )
+        } else {
+            (
+                tab.compare_base
+                    .as_deref()
+                    .map(|reference| comparison_endpoint_label(&tab, &language.get(), reference))
+                    .unwrap_or_default(),
+                tab.compare_target
+                    .as_deref()
+                    .map(|reference| comparison_endpoint_label(&tab, &language.get(), reference))
+                    .unwrap_or_default(),
+            )
+        };
+        let worktree = tab.compare_worktree && tab.compare_target.is_some();
+        let label = if worktree {
+            i18n::with_arguments(
+                language.get().as_str(),
+                "compare.worktreeRange",
+                &[("target", to)],
+            )
+        } else {
+            i18n::with_arguments(
+                language.get().as_str(),
+                "compare.range",
+                &[("from", from), ("to", to)],
+            )
+        };
+        let (patch, reason) = match crate::features::history::ops::comparison_patch(&tab, false) {
+            Ok(patch) if patch.raw.trim().is_empty() => (patch, Some("compare.noChanges")),
+            Ok(patch) => (patch, None),
+            Err(crate::features::history::ops::CompareFailure::IdenticalEndpoints) => {
+                (domain::diff::Patch::default(), Some("compare.sameEndpoint"))
+            }
+            Err(crate::features::history::ops::CompareFailure::UnrelatedHistories) => {
+                (domain::diff::Patch::default(), Some("compare.unrelated"))
+            }
+            Err(crate::features::history::ops::CompareFailure::Git) => {
+                (domain::diff::Patch::default(), Some("compare.failed"))
+            }
+        };
+        (label, patch, reason)
+    } else {
+        let (label, patch) = tab.file_patch.clone().unwrap_or_else(|| {
+            (
+                tab.selected_commit()
+                    .map(|commit| commit.summary.clone())
+                    .unwrap_or_default(),
+                tab.patch.clone(),
+            )
+        });
+        (label, patch, None)
+    };
+    let ignore_whitespace = history.diff.state.ignore_whitespace.get_untracked();
+    let patch = if ignore_whitespace {
+        crate::features::history::ops::diff_patch_for_tab(&tab, true)
+    } else {
+        raw_patch.clone()
+    };
+    if patch.preview_files.is_empty() {
+        return None;
+    }
+    let return_title = if compare_active {
+        label
+    } else {
+        tab.selected_commit()
+            .map(|commit| commit.summary.clone())
+            .unwrap_or_else(|| label.clone())
+    };
+    let back_history = history.clone();
+    let back: std::sync::Arc<dyn Fn()> =
+        std::sync::Arc::new(move || back_history.return_to_history());
+    let open_blame = tab.file_patch.as_ref().map(|_| {
+        let history = history.clone();
+        std::sync::Arc::new(move || history.open_blame()) as std::sync::Arc<dyn Fn()>
+    });
+    let file_name = if compare_active {
+        None
+    } else {
+        tab.file_patch.as_ref().map(|(path, _)| path.clone())
+    };
+    let file_navigation = if !compare_active && tab.file_patch.is_some() {
+        let tab_id = tab.id;
+        let previous = history.clone();
+        let next = history.clone();
+        Some(diff::FileNavigation {
+            current: tab.selected_file.unwrap_or(0),
+            total: tab.files.len(),
+            previous: std::sync::Arc::new(move || previous.select_file_relative(tab_id, -1)),
+            next: std::sync::Arc::new(move || next.select_file_relative(tab_id, 1)),
+        })
+    } else {
+        None
+    };
+    let tool = api
+        .settings
+        .state
+        .settings_state
+        .with_untracked(|settings| settings.diff_tool.clone());
+    let external_diff: Option<std::sync::Arc<dyn Fn()>> =
+        if matches!(tool.as_str(), "filemerge" | "kaleidoscope")
+            && compare_feedback.is_none()
+            && (compare_active || tab.selected_commit().is_some())
+        {
+            let notice = api.session.notice;
+            Some(std::sync::Arc::new(move || {
+                let tab = tab.clone();
+                let tool = tool.clone();
+                diff::launch_external_diff(notice, language, move || {
+                    crate::features::history::ops::open_history_difftool(
+                        &tab,
+                        &tool,
+                        compare_active,
+                        ignore_whitespace,
+                    )
+                });
+            }))
+        } else {
+            None
+        };
+    Some(
+        diff::diff(
+            &history.diff.state,
+            &history.diff,
+            language,
+            patch,
+            raw_patch,
+            compare_feedback,
+            return_title,
+            back,
+            open_blame,
+            file_name,
+            file_navigation,
+            external_diff,
+        )
+        .into_element(),
+    )
+}
+
+/// Keep AppKit-backed image, audio, and video previews for Reflog file patches.
+pub(crate) fn native_reflog_preview_surface() -> impl IntoElement {
+    let api = crate::native::app::current();
+    let selected = api.as_ref().map(|api| {
+        let mode = api.mode;
+        let refs = api.refs.clone();
+        computed(move || {
+            if mode.get() != crate::Mode::Refs
+                || refs.state.selected_tab.get() != refs::state::RefsTab::Reflog
+            {
+                return None;
+            }
+            refs.state.reflog_file_diff.get().filter(|file_diff| {
+                matches!(
+                    &file_diff.status,
+                    refs::state::ReflogFileDiffStatus::Loaded { patch, .. }
+                        if !patch.preview_files.is_empty()
+                )
+            })
+        })
+    });
+    return dynamic(move || -> AnyElement {
+        let (Some(api), Some(selected)) = (api.clone(), selected) else {
+            return view().into_element();
+        };
+        let Some(file_diff) = selected.get() else {
+            return view().into_element();
+        };
+        let selection = file_diff.selection.clone();
+        let title = match api.refs.state.reflog_detail.get() {
+            Some(refs::state::ReflogDetailState::Loaded {
+                selection: loaded,
+                details,
+                ..
+            }) if loaded == selection => details.subject,
+            _ => selection.summary.clone(),
+        };
+        let refs = api.refs.clone();
+        let refs::state::ReflogFileDiffStatus::Loaded { patch, raw_patch } =
+            file_diff.status.clone()
+        else {
+            return view().into_element();
+        };
+        return view()
+            .absolute()
+            .top(px(0.0))
+            .left(px(0.0))
+            .w_full()
+            .h_full()
+            .z_index(20)
+            .child(reflog_file_diff_view(
+                api.settings.language,
+                &api.history.diff.state,
+                &api.history.diff,
+                refs,
+                file_diff,
+                title,
+                patch,
+                raw_patch,
+            ))
+            .into_element();
+    });
+}
+
 fn workspace_inner(
     handles: &AppHandles,
     tsx_host: bool,
@@ -193,6 +557,18 @@ fn workspace_inner(
             search_view.palette_open.set(false);
         });
     });
+    if tsx_host {
+        install_tsx_workspace_effects(
+            current,
+            mode,
+            right_panel_open,
+            changes.clone(),
+            refs.clone(),
+            history.clone(),
+            session.clone(),
+        );
+        return view().w_full().h_full().child(tsx_children);
+    }
     let change_count = move || {
         return current
             .get()
@@ -296,6 +672,158 @@ fn workspace_inner(
                 )),
         )
         .child(statusbar);
+}
+
+/// Keep workspace data lifetimes in Rust while TSX owns the layout and page selection.
+fn install_tsx_workspace_effects(
+    current: Memo<Option<Tab>>,
+    mode: Signal<crate::Mode>,
+    right_panel_open: Signal<bool>,
+    changes: ChangesCommands,
+    refs: RefsCommands,
+    history: HistoryCommands,
+    session: crate::features::SessionHandle,
+) {
+    let state = history.state.clone();
+    let inspector_history = history.clone();
+    let demand = computed(move || {
+        current.with(|tab| {
+            let tab = tab
+                .as_ref()
+                .filter(|tab| tab.loaded && tab.error.is_none())?;
+            (right_panel_open.get() && mode.get() == crate::Mode::History)
+                .then_some((tab.id, tab.load_id))
+        })
+    });
+    effect(move || {
+        let requested = demand.get();
+        if requested == state.inspector_demand.get_untracked() {
+            return;
+        }
+        state.inspector_demand.set(requested);
+        state.snapshot_tree.set(None);
+        state.multi_commit_data.set(None);
+        if let Some((tab_id, _)) = requested {
+            if state
+                .multi_commit_selection
+                .get_untracked()
+                .is_some_and(|selection| selection.tab_id == tab_id)
+            {
+                inspector_history.retry_multi_commit_files();
+            } else {
+                inspector_history.load_visible_inspector();
+            }
+        }
+    });
+
+    let session_tabs = session.tabs;
+    let release = computed(move || {
+        let mode = mode.get();
+        current.with(|tab| {
+            let tab = tab.as_ref().filter(|tab| tab.loaded)?;
+            let right = right_panel_open.get();
+            tab.has_invisible_payload(mode, right)
+                .then_some((tab.id, mode, right))
+        })
+    });
+    effect(move || {
+        if let Some((id, mode, right)) = release.get() {
+            session_tabs.update(|tabs| {
+                if let Some(tab) = tabs.iter_mut().find(|tab| tab.id == id) {
+                    tab.release_invisible_payload(mode, right);
+                }
+            });
+        }
+    });
+
+    let reflog = refs.clone();
+    effect(move || {
+        if mode.get() != crate::Mode::Refs
+            || reflog.state.selected_tab.get() != refs::state::RefsTab::Reflog
+        {
+            return;
+        }
+        if !right_panel_open.get() {
+            if reflog.state.reflog_file_diff.get().is_none() {
+                reflog.state.reflog_detail.set(None);
+            }
+        } else if let Some(selection) = reflog.state.reflog_selection.get_untracked()
+            && reflog.state.reflog_detail.get_untracked().is_none()
+        {
+            reflog.select_reflog_entry(selection);
+        }
+    });
+    let cache_refs = refs.clone();
+    let cache_visible = computed(move || {
+        mode.get() == crate::Mode::Refs
+            && cache_refs.state.selected_tab.get() == refs::state::RefsTab::Reflog
+            && current.with(|tab| {
+                tab.as_ref()
+                    .is_some_and(|tab| tab.loaded && tab.error.is_none())
+            })
+    });
+    effect(move || {
+        if !cache_visible.get() {
+            refs.clear_reflog_cache();
+        }
+    });
+
+    let saved_editor = changes.state.saved_editor;
+    let saved_changes = changes.clone();
+    effect(move || {
+        if mode.get() != crate::Mode::Changes {
+            return;
+        }
+        let Some((id, path)) = saved_editor.get() else {
+            return;
+        };
+        let index = current.with(|tab| {
+            let tab = tab.as_ref().filter(|tab| {
+                tab.id == id && tab.selected_change.is_none() && tab.stash_diff.is_none()
+            })?;
+            tab.changes.iter().position(|entry| entry.path == path)
+        });
+        if let Some(index) = index {
+            saved_changes.select_change(index);
+        }
+    });
+
+    let snapshot_state = history.state.clone();
+    let snapshot_revision = computed({
+        let state = snapshot_state.clone();
+        move || {
+            if mode.get() != crate::Mode::History {
+                return None;
+            }
+            current.with(|tab| {
+                let tab = tab.as_ref()?;
+                if !snapshot::enabled(&state, tab.id)
+                    || state
+                        .multi_commit_selection
+                        .get()
+                        .is_some_and(|selection| selection.tab_id == tab.id)
+                {
+                    return None;
+                }
+                snapshot::revision(
+                    &state,
+                    tab.id,
+                    tab.selected_commit().map(|commit| commit.sha.as_str()),
+                )
+            })
+        }
+    });
+    let preview = snapshot_state.snapshot_preview;
+    effect(move || {
+        let revision = snapshot_revision.get();
+        if preview.with_untracked(|preview| {
+            preview
+                .as_ref()
+                .is_some_and(|preview| Some(&preview.revision) != revision.as_ref())
+        }) {
+            preview.set(None);
+        }
+    });
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1387,7 +1915,7 @@ fn repository_inspector_loading() -> AnyElement {
         .into_element();
 }
 
-fn comparison_endpoint_label(tab: &Tab, language: &str, endpoint: &str) -> String {
+pub(crate) fn comparison_endpoint_label(tab: &Tab, language: &str, endpoint: &str) -> String {
     if let Some(name) = endpoint.strip_prefix("refs/heads/") {
         return i18n::with_arguments(
             language,
