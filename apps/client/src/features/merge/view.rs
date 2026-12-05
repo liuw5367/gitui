@@ -1,6 +1,6 @@
 //! 冲突解决视图（设计板 14）：操作说明、快捷工具栏与三方结果编辑区。
 
-mod blocks;
+pub(crate) mod blocks;
 mod files;
 
 use super::commands::MergeCommands;

@@ -105,4 +105,11 @@ export const metrics = {
   historyGraphLaneWidth: 10,
   historyGraphNodeSize: 7,
   historyInspectorInfoHeight: 232,
+  mergeSheetMaxWidth: 1320,
+  mergeSheetHeight: 772,
+  mergeLayerPadTop: 22,
+  mergeLayerPadHorizontal: 34,
+  mergeHeaderHeight: 46,
+  mergeToolbarHeight: 38,
+  mergeFooterHeight: 46,
 } as const;

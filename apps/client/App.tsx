@@ -33,6 +33,7 @@ import { BlameHistoryPanel } from "./tsx/pages/history/BlameHistoryPanel";
 import { History } from "./tsx/pages/history/History";
 import { CommitInspector } from "./tsx/pages/history/CommitInspector";
 import { FileDiff } from "./tsx/pages/changes/FileDiff";
+import { MergePage } from "./tsx/pages/merge/Merge";
 
 mount(() => {
   const appContent = signal<AppContentRef | undefined>(undefined);
@@ -72,6 +73,7 @@ mount(() => {
           historyInspector={<CommitInspector api={appContent} />}
           searchPalette={<CommandPalette api={appContent} />}
           searchForm={<CommandForm api={appContent} />}
+          mergePage={<MergePage api={appContent} />}
         >
           <>
             <Welcome api={appContent} />

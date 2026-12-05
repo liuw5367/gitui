@@ -79,6 +79,24 @@ impl MergeCommands {
         }
     }
 
+    /// Replace one conflict-marker block in the selected text result.
+    pub(crate) fn apply_conflict_block(&self, index: usize, side: Side) {
+        let active = self.session.active.get_untracked();
+        let mut tabs = self.session.tabs.get_untracked();
+        if let Some(tab) = tabs.get_mut(active)
+            && tab
+                .conflict_paths
+                .get(tab.conflict_index)
+                .is_some_and(|path| tab.conflicts.contains(path))
+        {
+            let result = ops::conflict_result(tab);
+            if let Some(next) = super::view::blocks::accept_conflict_block(&result, index, side) {
+                ops::update_conflict_result(tab, next);
+                self.session.tabs.set(tabs);
+            }
+        }
+    }
+
     /// 把结果区写回文件并 `git add`（原 `mark_resolved`）。
     pub(crate) fn open_external_merge(&self) {
         let tabs = self.session.tabs;

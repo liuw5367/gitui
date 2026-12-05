@@ -64,6 +64,7 @@ pub(crate) fn app_content() -> impl IntoElement {
         None,
         None,
         None,
+        None,
         Children::default(),
     );
 }
@@ -95,6 +96,7 @@ pub(crate) fn app_content_for_tsx(
     history_inspector: Option<Slot>,
     search_palette: Option<Slot>,
     search_form: Option<Slot>,
+    merge_page: Option<Slot>,
     children: Children,
 ) -> impl IntoElement {
     return app_content_inner(
@@ -123,6 +125,7 @@ pub(crate) fn app_content_for_tsx(
         history_inspector,
         search_palette,
         search_form,
+        merge_page,
         children,
     );
 }
@@ -153,6 +156,7 @@ fn app_content_inner(
     tsx_history_inspector: Option<Slot>,
     tsx_search_palette: Option<Slot>,
     tsx_search_form: Option<Slot>,
+    tsx_merge_page: Option<Slot>,
     tsx_children: Children,
 ) -> impl IntoElement {
     let tsx_host = cx.is_some();
@@ -1236,12 +1240,20 @@ fn app_content_inner(
                 }
             }
         }))
-        .child(features::merge::view::conflict_view(
-            &handles.merge.state,
-            &handles.merge,
-            language_value,
-            current_tab,
-        ))
+        .child(dynamic({
+            let slot = tsx_merge_page.clone();
+            let merge = handles.merge.clone();
+            let language = language_value;
+            let tab = current_tab;
+            let tsx_host = cx.is_some();
+            move || -> AnyElement {
+                if tsx_host {
+                    return view().slot(slot.clone(), |slot| slot).into_element();
+                }
+                features::merge::view::conflict_view(&merge.state, &merge, language, tab)
+                    .into_element()
+            }
+        }))
         .child(dynamic({
             let slot = tsx_commit_dialogs.clone();
             let commit = handles.commit.clone();

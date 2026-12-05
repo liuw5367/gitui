@@ -7,6 +7,7 @@ pub(crate) mod changes;
 pub(crate) mod commit;
 pub(crate) mod history;
 pub(crate) mod icon;
+pub(crate) mod merge;
 pub(crate) mod reflog;
 pub(crate) mod refs_dialogs;
 pub(crate) mod refs_manager;

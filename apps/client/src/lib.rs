@@ -78,6 +78,7 @@ pub fn AppContent(_props: AppContentProps, cx: Scope<NoEvent>) -> impl IntoEleme
         _props.history_inspector,
         _props.search_palette,
         _props.search_form,
+        _props.merge_page,
         _props.children,
     )
 }
@@ -132,6 +133,8 @@ pub struct AppContentProps {
     pub search_palette: Option<Slot>,
     /// TSX Search form mounted in the main window.
     pub search_form: Option<Slot>,
+    /// TSX conflict resolver mounted above the complete workspace.
+    pub merge_page: Option<Slot>,
     /// TSX pages mounted in the workspace's center column; Welcome may cover the window.
     pub children: Children,
 }

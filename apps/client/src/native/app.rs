@@ -178,6 +178,16 @@ impl AppApi {
         );
     }
 
+    /// Return the active conflict, its three sides and the current Result draft.
+    pub fn merge_page_snapshot(&self) -> String {
+        crate::native::merge::snapshot(self)
+    }
+
+    /// Dispatch conflict navigation and editing actions through MergeCommands.
+    pub fn merge_page_action(&self, action: String, value: String, index: f64) {
+        crate::native::merge::action(self, &action, &value, index.max(0.0) as usize);
+    }
+
     /// Return the active repository's localized commit form state.
     pub fn commit_panel_snapshot(&self) -> String {
         crate::native::commit::snapshot(self)

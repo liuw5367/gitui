@@ -85,6 +85,11 @@ fn accept(mut text: String, block: &Block, side: Side) -> String {
     text
 }
 
+pub(crate) fn accept_conflict_block(text: &str, index: usize, side: Side) -> Option<String> {
+    let block = blocks(text).get(index)?.clone();
+    Some(accept(text.to_owned(), &block, side))
+}
+
 pub(super) fn toolbar(
     language: Signal<SharedString>,
     result: Memo<String>,
