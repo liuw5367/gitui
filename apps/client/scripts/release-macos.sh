@@ -23,10 +23,6 @@ NAME="$(/usr/bin/plutil -extract name raw -expect string nsh.json)"
 IDENTITY="${APP_SIGN_IDENTITY:-}"
 PROFILE="${APP_NOTARY_PROFILE:-}"
 ARCH="${APP_ARCH:-}"
-ARCH_ARGS=()
-if [[ -n "$ARCH" ]]; then
-  ARCH_ARGS=(--arch "$ARCH")
-fi
 
 if [[ -n "$PROFILE" && -z "$IDENTITY" ]]; then
   echo "error: APP_NOTARY_PROFILE requires APP_SIGN_IDENTITY" >&2
@@ -38,21 +34,28 @@ mkdir -p "$OUT"
 build_askpass() {
   local rust_target="$1"
   local output="$2"
-  local target_args=()
   if [[ -n "$rust_target" ]]; then
-    target_args=(--target "$rust_target")
+    CARGO_PROFILE_RELEASE_STRIP=symbols cargo build \
+      --manifest-path "$ROOT_DIR/Cargo.toml" \
+      --package nsh-app \
+      --bin gitui-askpass \
+      --release \
+      --target "$rust_target"
+  else
+    CARGO_PROFILE_RELEASE_STRIP=symbols cargo build \
+      --manifest-path "$ROOT_DIR/Cargo.toml" \
+      --package nsh-app \
+      --bin gitui-askpass \
+      --release
   fi
-  CARGO_PROFILE_RELEASE_STRIP=symbols cargo build \
-    --manifest-path "$ROOT_DIR/Cargo.toml" \
-    --package nsh-app \
-    --bin gitui-askpass \
-    --release \
-    "${target_args[@]}"
   local built="$ROOT_DIR/target"
   if [[ -n "$rust_target" ]]; then
     built="$built/$rust_target"
   fi
-  cp "$built/release/gitui-askpass" "$output"
+  local helper="$built/release/gitui-askpass"
+  if [[ "$helper" != "$output" ]]; then
+    cp "$helper" "$output"
+  fi
 }
 
 ASKPASS_BUILD="$ROOT_DIR/target/release/gitui-askpass"
@@ -81,12 +84,20 @@ case "$ARCH" in
     ;;
 esac
 
-CARGO_PROFILE_RELEASE_STRIP=symbols nsh package \
-  --target macos \
-  "${ARCH_ARGS[@]}" \
-  --out "$OUT" \
-  --app-version "$VERSION" \
-  --build "$BUILD"
+if [[ -n "$ARCH" ]]; then
+  CARGO_PROFILE_RELEASE_STRIP=symbols nsh package \
+    --target macos \
+    --arch "$ARCH" \
+    --out "$OUT" \
+    --app-version "$VERSION" \
+    --build "$BUILD"
+else
+  CARGO_PROFILE_RELEASE_STRIP=symbols nsh package \
+    --target macos \
+    --out "$OUT" \
+    --app-version "$VERSION" \
+    --build "$BUILD"
+fi
 
 APP="$OUT/$NAME.app"
 ASKPASS="$APP/Contents/Helpers/gitui-askpass"
