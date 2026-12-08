@@ -1968,8 +1968,28 @@ impl RefsCommands {
         let tabs = self.session.tabs;
         let mut list = tabs.get_untracked();
         if let Some(tab) = list.iter_mut().find(|tab| tab.id == tab_id) {
-            if let Err(detail) = ops::merge_reference(tab, reference.as_str(), true) {
-                crate::interactions::notify(self.notice, detail);
+            if tab.operation != git::Operation::None || !tab.conflicts.is_empty() {
+                crate::interactions::notify(
+                    self.notice,
+                    crate::i18n::t(
+                        self.language.get_untracked().as_str(),
+                        "branch.historyOperationBlocked",
+                    ),
+                );
+                return;
+            }
+            match ops::merge_reference(tab, reference.as_str(), true) {
+                Err(detail) => crate::interactions::notify(self.notice, detail),
+                Ok(()) if tab.operation == git::Operation::None && !tab.conflicts.is_empty() => {
+                    crate::interactions::notify(
+                        self.notice,
+                        crate::i18n::t(
+                            self.language.get_untracked().as_str(),
+                            "conflicts.stashApply",
+                        ),
+                    );
+                }
+                Ok(()) => {}
             }
             tabs.set(list);
             self.session.refresh_after_repo_write(tab_id, false);
@@ -1980,7 +2000,7 @@ impl RefsCommands {
         &self,
         tab_id: u64,
         current_branch: String,
-        target_branch: String,
+        target_ref: String,
     ) {
         let tabs = self.session.tabs;
         let Some(tab) = tabs
@@ -1990,9 +2010,13 @@ impl RefsCommands {
         else {
             return;
         };
-        if ops::is_dirty(&tab) || tab.operation != git::Operation::None {
+        if tab.operation != git::Operation::None || !tab.conflicts.is_empty() {
             return;
         }
+        let target_name = target_ref
+            .strip_prefix("refs/heads/")
+            .or_else(|| target_ref.strip_prefix("refs/remotes/"))
+            .unwrap_or(target_ref.as_str());
         let language_now = self.language.get_untracked();
         let pending = crate::interactions::confirm(
             crate::i18n::t(language_now.as_str(), "confirm.rebaseBranchTitle"),
@@ -2001,7 +2025,7 @@ impl RefsCommands {
                 "confirm.rebaseBranchMessage",
                 &[
                     ("current", current_branch.clone()),
-                    ("target", target_branch.clone()),
+                    ("target", target_name.to_string()),
                 ],
             ),
             "rebase-branch",
@@ -2020,17 +2044,18 @@ impl RefsCommands {
             let Some(tab) = list.iter_mut().find(|tab| tab.id == tab_id) else {
                 return;
             };
-            if tab.branch != current_branch
-                || !(tab
-                    .refs
-                    .branches
+            let target_exists = if let Some(name) = target_ref.strip_prefix("refs/heads/") {
+                tab.refs.branches.iter().any(|branch| branch.name == name)
+            } else if let Some(name) = target_ref.strip_prefix("refs/remotes/") {
+                tab.refs
+                    .remote_branches
                     .iter()
-                    .any(|branch| branch.name == target_branch)
-                    || tab
-                        .refs
-                        .remote_branches
-                        .iter()
-                        .any(|branch| branch.full_name() == target_branch))
+                    .any(|branch| branch.full_name() == name)
+            } else {
+                false
+            };
+            if !matches!(&tab.head, git::HeadState::Branch(name) if name == &current_branch)
+                || !target_exists
             {
                 crate::interactions::notify(
                     notice,
@@ -2038,20 +2063,30 @@ impl RefsCommands {
                 );
                 return;
             }
-            if ops::is_dirty(tab) || tab.operation != git::Operation::None {
+            if tab.operation != git::Operation::None || !tab.conflicts.is_empty() {
                 crate::interactions::notify(
                     notice,
                     crate::i18n::t(
                         language.get_untracked().as_str(),
-                        "branch.rebaseRequiresClean",
+                        "branch.historyOperationBlocked",
                     ),
                 );
                 return;
             }
-            match ops::rebase_reference(tab, target_branch.as_str(), true) {
+            match ops::rebase_reference(tab, target_ref.as_str(), true) {
                 Ok(rebase_conflict) => {
+                    let stash_conflict =
+                        tab.operation == git::Operation::None && !tab.conflicts.is_empty();
                     tabs.set(list);
-                    if !rebase_conflict {
+                    if stash_conflict {
+                        crate::interactions::notify(
+                            notice,
+                            crate::i18n::t(
+                                language.get_untracked().as_str(),
+                                "conflicts.stashApply",
+                            ),
+                        );
+                    } else if !rebase_conflict {
                         crate::interactions::notify(
                             notice,
                             crate::i18n::t(language.get_untracked().as_str(), "toast.historyDone"),

@@ -35,18 +35,18 @@ impl Operation {
 }
 
 impl Repo {
-    /// 合并某个引用到当前分支（`git merge --no-edit <reference>`）。
+    /// 合并某个引用到当前分支（`git merge --no-edit --autostash <reference>`）。
     ///
     /// 冲突时返回 `HookFailed`，日志里有 Git 的提示；操作状态由 `operation()` 读出。
     pub fn merge(&self, reference: &str) -> Result<String, GitError> {
-        let output = self.run_git_combined(&["merge", "--no-edit", reference])?;
+        let output = self.run_git_combined(&["merge", "--no-edit", "--autostash", reference])?;
         return Ok(summarise(&output));
     }
 
     /// 把当前分支变基到指定引用；冲突保留给 `operation()` 与冲突流程处理。
     pub fn rebase_onto(&self, reference: &str) -> Result<String, GitError> {
         let output = self.run_git_combined_with_env(
-            &["rebase", reference],
+            &["rebase", "--autostash", reference],
             &[("GIT_EDITOR", "true"), ("GIT_TERMINAL_PROMPT", "0")],
         )?;
         return Ok(summarise(&output));
@@ -337,8 +337,14 @@ mod tests {
         repo.commit("side work", "").expect("commit");
         run_git(repo.root(), &["checkout", "-q", "main"]).expect("checkout");
 
-        let summary = repo.merge("side").expect("merge");
-        assert!(!summary.is_empty() || summary.is_empty());
+        std::fs::write(repo.root().join("a.txt"), "local edit\n").expect("write local edit");
+        repo.stage_all().expect("stage local edit");
+        repo.merge("side").expect("merge with a staged change");
+        assert_eq!(
+            std::fs::read_to_string(repo.root().join("a.txt")).expect("read local edit"),
+            "local edit\n"
+        );
+        assert!(repo.refs().expect("refs").stashes.is_empty());
         assert_eq!(repo.operation(), Operation::None);
         assert!(repo.root().join("b.txt").exists());
         assert_eq!(repo.ahead_behind(), (0, 0));
@@ -361,7 +367,13 @@ mod tests {
         repo.stage_all().expect("stage feature");
         repo.commit("feature work", "").expect("commit feature");
 
-        repo.rebase_onto("main").expect("rebase");
+        std::fs::write(repo.root().join("a.txt"), "local edit\n").expect("write local edit");
+        repo.rebase_onto("main").expect("rebase with a local edit");
+        assert_eq!(
+            std::fs::read_to_string(repo.root().join("a.txt")).expect("read local edit"),
+            "local edit\n"
+        );
+        assert!(repo.refs().expect("refs").stashes.is_empty());
         assert_eq!(repo.abbrev_branch().expect("branch"), "feature/rebase");
         assert_eq!(repo.operation(), Operation::None);
         let parent = run_git(repo.root(), &["rev-parse", "HEAD^"]).expect("rebased parent");
@@ -370,7 +382,11 @@ mod tests {
 
     #[test]
     fn rebase_keeps_conflicts_open_for_resolution() {
-        let (_guard, path) = fixture("rebase-conflict", &[("a.txt", "base\n")], "base");
+        let (_guard, path) = fixture(
+            "rebase-conflict",
+            &[("a.txt", "base\n"), ("draft.txt", "original\n")],
+            "base",
+        );
         let repo = Repo::open(&path).expect("open");
         let base = repo.log(1, "").expect("log")[0].sha.clone();
 
@@ -387,12 +403,23 @@ mod tests {
         run_git(repo.root(), &["checkout", "-q", "feature/rebase-conflict"])
             .expect("checkout feature");
 
+        let draft = repo.root().join("draft.txt");
+        std::fs::write(&draft, "local draft\n").expect("write local draft");
         assert!(repo.rebase_onto("main").is_err());
         assert_eq!(repo.operation(), Operation::Rebase);
+        assert_eq!(
+            std::fs::read_to_string(&draft).expect("read draft during rebase"),
+            "original\n"
+        );
         assert_eq!(repo.conflicts().expect("conflicts"), vec!["a.txt"]);
         repo.abort_operation(Operation::Rebase)
             .expect("abort rebase");
         assert_eq!(repo.operation(), Operation::None);
+        assert_eq!(
+            std::fs::read_to_string(&draft).expect("read restored draft"),
+            "local draft\n"
+        );
+        assert!(repo.refs().expect("refs").stashes.is_empty());
     }
 
     #[test]

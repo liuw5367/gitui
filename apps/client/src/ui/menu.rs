@@ -93,6 +93,17 @@ pub(crate) fn action(
         .on_select(on_select)
 }
 
+pub(crate) fn action_with_disabled_state(
+    label: impl Into<String>,
+    enabled: bool,
+    on_select: impl Fn() + 'static,
+) -> ContextItem {
+    ContextItem::Action(
+        MenuItem::new(label).disabled(!enabled).on_select(on_select),
+        true,
+    )
+}
+
 pub(crate) fn checkable(
     label: impl Into<String>,
     checked: bool,
@@ -307,6 +318,15 @@ pub(crate) fn section(label: impl Into<String>) -> MenuItem {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn context_menu_retains_actions_with_an_explicit_disabled_state() {
+        let items = visible_items(vec![ContextItem::submenu(
+            "Branch",
+            vec![action_with_disabled_state("Rebase", false, || {})],
+        )]);
+        assert_eq!(items.len(), 1);
+    }
 
     #[test]
     fn context_menu_hides_unavailable_actions_and_empty_groups() {

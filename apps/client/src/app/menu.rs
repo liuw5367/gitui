@@ -237,7 +237,7 @@ pub(crate) fn selected_reference_actions(
         let lang = handles.language;
         let can_rebase = matches!(&tab.head, git::HeadState::Branch(_))
             && tab.operation == git::Operation::None
-            && tab.status.is_empty();
+            && tab.conflicts.is_empty();
         let items = if let Some(branch) = reference
             .strip_prefix("refs/heads/")
             .and_then(|name| tab.refs.branches.iter().find(|branch| branch.name == name))

@@ -952,7 +952,7 @@ pub(crate) fn history(
                                             if let Some(tab) = tabs.iter().find(|tab| tab.id == tab_id) {
                                                 ref_context.current_branch.clone_from(&tab.branch);
                                                 ref_context.can_rebase = matches!(&tab.head, git::HeadState::Branch(_))
-                                                    && tab.operation == git::Operation::None && tab.status.is_empty();
+                                                    && tab.operation == git::Operation::None && tab.conflicts.is_empty();
                                                 ref_context.has_origin = tab.refs.remotes.iter().any(|name| name == "origin");
                                             }
                                         });

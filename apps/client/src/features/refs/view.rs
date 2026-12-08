@@ -31,7 +31,7 @@ pub(crate) fn refs_sidebar(
     let branch_tree = build_branch_tree(&refs.branches);
     let can_rebase = matches!(&tab.head, git::HeadState::Branch(_))
         && tab.operation == git::Operation::None
-        && tab.status.is_empty();
+        && tab.conflicts.is_empty();
     let has_origin = tab.remote_urls.iter().any(|(remote, _)| remote == "origin");
     let branch_rows = branch_tree_rows(
         &branch_tree,
@@ -1211,14 +1211,15 @@ pub(crate) fn local_branch_menu_items(
     ));
     let merge_cmd = cmd.clone();
     let merge_name = branch_name.clone();
+    let merge_ref = format!("refs/heads/{branch_name}");
     items.push(ui::menu::action(
         i18n::with_arguments(
             language.get().as_str(),
             "branch.mergeNamedIntoCurrent",
             &[("name", merge_name.clone())],
         ),
-        !current,
-        move || merge_cmd.merge_reference_at(tab_id, merge_name.clone()),
+        !current && can_rebase,
+        move || merge_cmd.merge_reference_at(tab_id, merge_ref.clone()),
     ));
     items.push(ui::menu::divider());
     let new_tag_search = cmd.search.clone();
@@ -1287,14 +1288,15 @@ fn rebase_branch_menu_item(
     enabled: bool,
 ) -> ContextItem {
     let cmd = cmd.clone();
-    ui::menu::action(
+    let target_ref = format!("refs/heads/{target_branch}");
+    ui::menu::action_with_disabled_state(
         i18n::with_arguments(
             language,
             "branch.rebaseCurrentOnto",
             &[("name", target_branch.clone())],
         ),
         enabled,
-        move || cmd.rebase_current_on(tab_id, current_branch.clone(), target_branch.clone()),
+        move || cmd.rebase_current_on(tab_id, current_branch.clone(), target_ref.clone()),
     )
 }
 
@@ -1334,16 +1336,16 @@ pub(crate) fn remote_branch_menu_items(
         },
     ));
     let merge_cmd = cmd.clone();
-    let merge_ref = full_name.clone();
-    items.push(ui::menu::action(
+    let merge_ref = format!("refs/remotes/{full_name}");
+    items.push(ui::menu::action_with_disabled_state(
         i18n::t(language.get().as_str(), "remote.mergeInto"),
         can_rebase,
         move || merge_cmd.merge_reference_at(tab_id, merge_ref.clone()),
     ));
     let rebase_cmd = cmd.clone();
-    let rebase_target = full_name.clone();
+    let rebase_target = format!("refs/remotes/{full_name}");
     let rebase_current = current_branch.clone();
-    items.push(ui::menu::action(
+    items.push(ui::menu::action_with_disabled_state(
         i18n::t(language.get().as_str(), "remote.rebaseCurrent"),
         can_rebase && !rebase_current.is_empty(),
         move || rebase_cmd.rebase_current_on(tab_id, rebase_current.clone(), rebase_target.clone()),
@@ -1353,7 +1355,11 @@ pub(crate) fn remote_branch_menu_items(
     let pull_branch = branch_name.clone();
     items.push(ui::menu::action(
         i18n::t(language.get().as_str(), "remote.pullIntoCurrent"),
-        can_rebase,
+        can_rebase
+            && cmd.session.tabs.with_untracked(|tabs| {
+                tabs.iter()
+                    .any(|tab| tab.id == tab_id && tab.status.is_empty())
+            }),
         move || pull_cmd.pull_remote_branch_at(tab_id, pull_remote.clone(), pull_branch.clone()),
     ));
     items.push(ui::menu::divider());
@@ -2488,7 +2494,7 @@ fn refs_table(
     let mut sections: Vec<AnyElement> = Vec::new();
     let can_rebase = current_compare_base.is_some()
         && tab.operation == git::Operation::None
-        && tab.status.is_empty();
+        && tab.conflicts.is_empty();
     // 分支：检出、检出为新本地分支、比较、变基、合并、重命名、删除、复制。
     let mut branch_rows: Vec<AnyElement> = Vec::new();
     for (index, branch) in tab.refs.branches.iter().enumerate() {
@@ -2557,7 +2563,7 @@ fn refs_table(
             ),
             ui::menu::action(
                 i18n::t(language.get_untracked().as_str(), "branch.mergeInto"),
-                !is_current,
+                !is_current && can_rebase,
                 {
                     let merge = merge.clone();
                     let name = name_for_menu.clone();

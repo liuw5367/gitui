@@ -61,6 +61,6 @@ Rust 格式由根目录 `rustfmt.toml` 固定；Agent 修改 Rust 代码后运�
 
 工作区分支选择器：标题栏当前分支名打开单选搜索弹层，本地分支可切换，远端分支可创建本地跟踪分支，各分支可跳转对应 commit；状态栏移除重复分支名并将临时提示移到左端。History 可见的分支与 tag 徽标提供目标引用右键菜单；合并的同名本地／远端分支按完整 ref 分组操作，右键沿用提交行选中与多选规则。交互见[工作区](pages/workspace.md)与[历史筛选](pages/history-filters.md)，页面开发规则见[页面开发规范](development/page-development.md)和项目 [AGENTS.md](../AGENTS.md)。
 
-Refs 的 Branches 表格与工作区侧栏均可从目标分支的右键菜单发起「将当前分支变基到…」，适用条件见[工作区](pages/workspace.md)。
+工作区左侧的本地分支和远端分支右键菜单，以及 History 提交右键菜单中的分支子菜单，均提供变基和合并操作。变基和远端合并在条件不满足时保留为禁用项。普通未提交改动不影响可用性。Git 自动贮藏已跟踪文件的改动，并在合并或变基完成或中止后尝试恢复。Refs 的 Branches 表格也提供变基。适用条件见[工作区](pages/workspace.md)和[引用管理](pages/refs-manager.md)。
 
 历史文档在 [archive/2026-11-15-docs/](../archive/2026-11-15-docs/)，已冻结，只作参考。
