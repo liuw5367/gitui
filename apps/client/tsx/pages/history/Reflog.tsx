@@ -120,6 +120,16 @@ export function Reflog(props: { api: () => AppContentRef | undefined }) {
 
     return (
       <View testID="reflog-tsx" class="w-full h-full min-h-0 flex-col">
+        <View class="h-8 w-full flex-row items-center gap-2 border-b px-3" style={{ borderColor: color("line") }}>
+          <AppText size="body" class="font-semibold">{labels["refs.title"]}</AppText>
+          <View class="flex-1" />
+          <AppButton small tone="ghost" onPress={() => props.api()?.refsManagerAction("select-tab", data.tabId, "refs")}>
+            <AppText size="secondary">{labels["refs.title"]}</AppText>
+          </AppButton>
+          <AppButton small tone="secondary" selected>
+            <AppText size="secondary">{labels["reflog.title"]}</AppText>
+          </AppButton>
+        </View>
         <View class="w-full flex-row items-center gap-2 border-b px-3 py-2" style={{ borderColor: color("line") }}>
           <AppText size="secondary" tone="muted" class="min-w-0 flex-1">{labels["reflog.hint"]}</AppText>
           <View class="w-45">

@@ -14,7 +14,6 @@ import { RefDialogs } from "./tsx/pages/refs/RefDialogs";
 import { CommandPalette } from "./tsx/pages/search/CommandPalette";
 import { CommandForm } from "./tsx/pages/search/CommandForm";
 import { CommitDialogs } from "./tsx/pages/commit/CommitDialogs";
-import { MergePage } from "./tsx/pages/merge/Merge";
 import { Workspace } from "./tsx/workspace/Workspace";
 
 mount(() => {
@@ -41,7 +40,6 @@ mount(() => {
           refsDialogs={<RefDialogs api={appContent} />}
           searchPalette={<CommandPalette api={appContent} />}
           searchForm={<CommandForm api={appContent} />}
-          mergePage={<MergePage api={appContent} />}
         >
           <Workspace api={appContent} />
         </AppContent>

@@ -47,6 +47,8 @@ struct ReflogFileContextAction {
 
 fn labels(language: &str) -> Map<String, Value> {
     [
+        "refs.title",
+        "reflog.title",
         "reflog.hint",
         "reflog.filterHint",
         "reflog.loading",

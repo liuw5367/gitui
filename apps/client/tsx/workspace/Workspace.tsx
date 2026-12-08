@@ -17,7 +17,6 @@ import { ReflogDiff } from "../pages/history/ReflogDiff";
 import { ReflogInspector } from "../pages/history/ReflogInspector";
 import { RefsManager } from "../pages/refs/RefsManager";
 import { RefsSidebar } from "../pages/refs/RefsSidebar";
-import { SyncDialog } from "../pages/sync/SyncDialog";
 import { Welcome } from "../pages/welcome/Welcome";
 import { StatusBar } from "./StatusBar";
 import { Titlebar } from "./Titlebar";
@@ -137,7 +136,6 @@ export function Workspace(props: { api: () => AppContentRef | undefined }) {
       </Split>
       <StatusBar api={props.api} />
       <Welcome api={props.api} />
-      <SyncDialog api={props.api} />
     </View>
   );
 }

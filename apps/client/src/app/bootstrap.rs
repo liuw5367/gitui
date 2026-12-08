@@ -1247,9 +1247,8 @@ fn app_content_inner(
             let merge = handles.merge.clone();
             let language = language_value;
             let tab = current_tab;
-            let tsx_host = cx.is_some();
             move || -> AnyElement {
-                if tsx_host {
+                if slot.is_some() {
                     return view().slot(slot.clone(), |slot| slot).into_element();
                 }
                 features::merge::view::conflict_view(&merge.state, &merge, language, tab)
@@ -1271,24 +1270,13 @@ fn app_content_inner(
                 }
             }
         }))
-        .child(dynamic({
-            let sync = handles.sync.clone();
-            let tsx_host = cx.is_some();
-            move || -> AnyElement {
-                if tsx_host {
-                    view().into_element()
-                } else {
-                    features::sync::view::sync_dialog(
-                        &sync.state,
-                        &sync,
-                        language_value,
-                        tabs,
-                        current_tab,
-                    )
-                    .into_element()
-                }
-            }
-        }))
+        .child(features::sync::view::sync_dialog(
+            &handles.sync.state,
+            &handles.sync,
+            language_value,
+            tabs,
+            current_tab,
+        ))
         // 表单浮层只在一扇窗口里画：设置窗口开着时归它（身份编辑从设置页进入）。
         .child(dynamic({
             let slot = tsx_search_form.clone();
