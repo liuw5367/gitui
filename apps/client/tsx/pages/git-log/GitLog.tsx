@@ -61,7 +61,6 @@ export function GitLog(props: { api: () => AppContentRef | undefined }) {
   const query = signal("");
   const limit = signal(pageSize);
   const expandedRows = signal<string[]>([]);
-  const editing = signal(false);
   const scrollRef = signal<ScrollRef | undefined>(undefined);
   let lastSnapshot = "";
 
@@ -69,13 +68,19 @@ export function GitLog(props: { api: () => AppContentRef | undefined }) {
     let active = true;
     let loading = false;
     const refresh = async () => {
-      if (untracked(() => editing()) || loading) return;
+      if (loading) return;
       const api = props.api();
       if (!api) return;
       try {
         loading = true;
-        const raw = await api.gitLogSnapshot(selectedDay(), limit(), query());
-        if (!active || untracked(() => editing()) || raw === lastSnapshot) return;
+        const requestedDay = untracked(selectedDay);
+        const requestedLimit = untracked(limit);
+        const requestedQuery = untracked(query);
+        const raw = await api.gitLogSnapshot(requestedDay, requestedLimit, requestedQuery);
+        if (!active || raw === lastSnapshot
+          || requestedDay !== selectedDay()
+          || requestedLimit !== limit()
+          || requestedQuery !== query()) return;
         const next = JSON.parse(raw) as LogSnapshot;
         lastSnapshot = raw;
         if (next.repository !== untracked(() => snapshot().repository)) {
@@ -99,44 +104,39 @@ export function GitLog(props: { api: () => AppContentRef | undefined }) {
   });
 
   return (
-    <Each of={[snapshot()]}>
+    <If when={snapshot().visible}>
       {() => {
-        const current = snapshot();
-        if (!current.visible) return <View />;
-        const activeDay = current.day || current.days[0] || "";
-        const index = current.days.indexOf(activeDay);
-        const visibleRows = current.rows.slice(0, limit());
-        const hasMore = current.rows.length > limit();
-        const focusProps = { onFocus: () => editing.set(true), onBlur: () => editing.set(false) };
+        const activeDay = () => snapshot().day || snapshot().days[0] || "";
+        const index = () => snapshot().days.indexOf(activeDay());
+        const visibleRows = () => snapshot().rows.slice(0, limit());
 
         return (
           <View class="absolute inset-0 z-50 flex-col overflow-hidden" style={{ backgroundColor: color("content") }}>
             <View class="flex-row items-center gap-2 border-b p-2" style={{ borderColor: color("line-soft"), backgroundColor: color("content") }}>
-              <AppText size="title" class="font-semibold">{current.labels.title}</AppText>
+              <AppText size="title" class="font-semibold">{snapshot().labels.title}</AppText>
               <View class="flex-1" />
               <AppField
                 label={undefined}
-                defaultValue={query()}
-                placeholder={current.labels.search}
-                accessibilityLabel={current.labels.search}
+                value={query()}
+                placeholder={snapshot().labels.search}
+                accessibilityLabel={snapshot().labels.search}
                 class="w-56"
-                {...focusProps}
                 onChange={(event) => {
                   query.set(event.value);
                   limit.set(pageSize);
                   scrollRef()?.scrollTo({ y: 0, animated: false });
                 }}
               />
-              <AppButton tone="ghost" small disabled={index < 0 || index >= current.days.length - 1} accessibilityLabel={current.labels.older} onPress={() => {
-                selectedDay.set(current.days[index + 1] ?? activeDay);
+              <AppButton tone="ghost" small disabled={index() < 0 || index() >= snapshot().days.length - 1} accessibilityLabel={snapshot().labels.older} onPress={() => {
+                selectedDay.set(snapshot().days[index() + 1] ?? activeDay());
                 limit.set(pageSize);
                 scrollRef()?.scrollTo({ y: 0, animated: false });
               }}>
                 <AppText>‹</AppText>
               </AppButton>
-              <AppText size="secondary" class="font-mono">{activeDay}</AppText>
-              <AppButton tone="ghost" small disabled={index <= 0} accessibilityLabel={current.labels.newer} onPress={() => {
-                selectedDay.set(current.days[index - 1] ?? activeDay);
+              <AppText size="secondary" class="font-mono">{activeDay()}</AppText>
+              <AppButton tone="ghost" small disabled={index() <= 0} accessibilityLabel={snapshot().labels.newer} onPress={() => {
+                selectedDay.set(snapshot().days[index() - 1] ?? activeDay());
                 limit.set(pageSize);
                 scrollRef()?.scrollTo({ y: 0, animated: false });
               }}>
@@ -148,27 +148,27 @@ export function GitLog(props: { api: () => AppContentRef | undefined }) {
               class="min-h-0 flex-1"
               contentStyle={{ flexDirection: "column" }}
             >
-              {current.error ? (
-                <View class="p-2"><AppText size="secondary" tone="muted">{current.labels.readFailed}</AppText></View>
-              ) : visibleRows.length === 0 ? (
-                <View class="p-2"><AppText size="secondary" tone="muted">{query().trim() ? current.labels.noMatches : current.labels.empty}</AppText></View>
+              {snapshot().error ? (
+                <View class="p-2"><AppText size="secondary" tone="muted">{snapshot().labels.readFailed}</AppText></View>
+              ) : visibleRows().length === 0 ? (
+                <View class="p-2"><AppText size="secondary" tone="muted">{query().trim() ? snapshot().labels.noMatches : snapshot().labels.empty}</AppText></View>
               ) : (
-                <Each of={[`${query()}|${limit()}|${current.rows.map((row) => row.id).join("\n")}`]}>
+                <Each of={[`${query()}|${limit()}|${snapshot().rows.map((row) => row.id).join("\n")}`]}>
                   {() => (
                     <View class="flex-col">
-                      {visibleRows.map((row) => (
+                      {visibleRows().map((row) => (
                         <LogEntry
                           key={row.id}
                           row={row}
-                          labels={current.labels}
+                          labels={snapshot().labels}
                           expanded={expandedRows().includes(row.id)}
                           onToggle={() => expandedRows.update((ids) => ids.includes(row.id) ? ids.filter((id) => id !== row.id) : [...ids, row.id])}
                         />
                       ))}
-                      {hasMore ? (
+                      {snapshot().rows.length > limit() ? (
                         <View class="items-start p-2">
                           <AppButton tone="ghost" small onPress={() => limit.update((count) => count + pageSize)}>
-                            <AppText>{current.labels.more}</AppText>
+                            <AppText>{snapshot().labels.more}</AppText>
                           </AppButton>
                         </View>
                       ) : null}
@@ -180,7 +180,7 @@ export function GitLog(props: { api: () => AppContentRef | undefined }) {
           </View>
         );
       }}
-    </Each>
+    </If>
   );
 }
 
