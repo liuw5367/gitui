@@ -1,5 +1,5 @@
 import { cleanup, effect, signal, View } from "nsh";
-import { NativeChangesSurface, NativeHistoryPreviewSurface, NativeReflogPreviewSurface } from "app/native";
+import { NativeChangesSurface, NativeHistoryInspector, NativeHistoryPreviewSurface, NativeHistorySnapshotPreview, NativeReflogPreviewSurface } from "app/native";
 import type { AppContentRef } from "app/native";
 import { color } from "../design/colors";
 import { metrics } from "../design/metrics";
@@ -10,7 +10,6 @@ import { FileDiff } from "../pages/changes/FileDiff";
 import { GitLog } from "../pages/git-log/GitLog";
 import { BlameHistoryPanel } from "../pages/history/BlameHistoryPanel";
 import { BlamePage } from "../pages/history/Blame";
-import { CommitInspector } from "../pages/history/CommitInspector";
 import { History } from "../pages/history/History";
 import { HistoryDiff } from "../pages/history/HistoryDiff";
 import { Reflog } from "../pages/history/Reflog";
@@ -72,81 +71,73 @@ export function Workspace(props: { api: () => AppContentRef | undefined }) {
     });
   });
 
-  return <Each of={[snapshot()]}>{() => {
+  const panelsAvailable = () => Boolean(snapshot()?.hasTab && snapshot()?.status !== "error");
+  const centerPage = () => {
     const current = snapshot();
-    const hasRepository = Boolean(current?.hasTab);
-    const panelsAvailable = hasRepository && current?.status !== "error";
-    const center = () => {
-      if (!current || current.status === "empty" || current.status === "error" || current.status === "loading") {
-        return <WorkspaceStatus api={props.api} />;
-      }
-      switch (current.mode) {
-        case "history":
-          return current.historyDiff
-            ? <HistoryDiff key={current.historyDiffKey} api={props.api} />
-            : <History api={props.api} />;
-        case "changes":
-          return current.changesDiff
-            ? <FileDiff key={current.changesDiffKey} api={props.api} />
-            : <History api={props.api} />;
-        case "refs":
-          if (current.reflogDiff) return <ReflogDiff key={current.reflogDiffKey} api={props.api} />;
-          return current.refsTab === "reflog"
-            ? <Reflog api={props.api} />
-            : <RefsManager api={props.api} />;
-        case "git-log":
-          return <GitLog api={props.api} />;
-        case "blame":
-          return <BlamePage api={props.api} />;
-        case "agent":
-          return <View class="w-full h-full" />;
-      }
-    };
-    const right = () => {
-      if (!current || !panelsAvailable) return <View class="w-full h-full" />;
-      switch (current.mode) {
-        case "history":
-          return <CommitInspector api={props.api} />;
-        case "changes":
-          return <CommitPanel api={props.api} />;
-        case "refs":
-          return current.refsTab === "reflog"
-            ? <ReflogInspector api={props.api} />
-            : <CommitPanel api={props.api} />;
-        case "blame":
-          return <BlameHistoryPanel api={props.api} />;
-        case "agent":
-          return <AgentPanel api={props.api} />;
-        case "git-log":
-          return <View class="w-full h-full" />;
-      }
-    };
+    if (current?.status !== "ready") return "status";
+    switch (current.mode) {
+      case "history": return current.historyDiff ? "history-diff" : "history";
+      case "changes": return current.changesDiff ? "changes-diff" : "history";
+      case "refs": return current.reflogDiff ? "reflog-diff" : current.refsTab;
+      default: return current.mode;
+    }
+  };
+  const inspectorPage = () => {
+    const current = snapshot();
+    if (current?.status === "loading") return "loading";
+    if (current?.status !== "ready") return "empty";
+    return current.mode === "refs" ? current.refsTab : current.mode;
+  };
 
-    return (
-      <View testID="workspace-tsx" class="relative w-full h-full min-h-0 flex-col overflow-hidden" style={{ backgroundColor: color("content") }}>
-        <Titlebar api={props.api} />
-        <Toolbar api={props.api} />
-        <WorkspaceBanners api={props.api} />
-        <Split axis="horizontal" class="w-full min-h-0 flex-1">
-          <SplitPane size={metrics.workspaceSidebarWidth} minSize={180} fixed visible={Boolean(current?.sidebarOpen && panelsAvailable)}>
-            <RefsSidebar api={props.api} />
-          </SplitPane>
-          <SplitPane minSize={320}>
-            <View class="relative w-full h-full min-w-0 min-h-0 overflow-hidden">
-              <NativeChangesSurface />
-              <NativeHistoryPreviewSurface />
-              <NativeReflogPreviewSurface />
-              {center()}
-            </View>
-          </SplitPane>
-          <SplitPane size={metrics.workspaceInspectorWidth} minSize={280} fixed visible={Boolean(current?.rightPanelOpen && panelsAvailable)}>
-            {right()}
-          </SplitPane>
-        </Split>
-        <StatusBar api={props.api} />
-        <Welcome api={props.api} />
-        <SyncDialog api={props.api} />
-      </View>
-    );
-  }}</Each>;
+  return (
+    <View testID="workspace-tsx" class="relative w-full h-full min-h-0 flex-col overflow-hidden" style={{ backgroundColor: color("content") }}>
+      <Titlebar api={props.api} />
+      <Toolbar api={props.api} />
+      <WorkspaceBanners api={props.api} />
+      <Split axis="horizontal" class="w-full min-h-0 flex-1">
+        <SplitPane size={metrics.workspaceSidebarWidth} minSize={180} fixed visible={Boolean(snapshot()?.sidebarOpen && panelsAvailable())}>
+          <RefsSidebar api={props.api} />
+        </SplitPane>
+        <SplitPane minSize={320}>
+          <View class="relative w-full h-full min-w-0 min-h-0 overflow-hidden">
+            <NativeChangesSurface />
+            <NativeHistoryPreviewSurface />
+            <NativeHistorySnapshotPreview />
+            <NativeReflogPreviewSurface />
+            <Each of={[centerPage()]}>{(page) => {
+              switch (page()) {
+                case "history": return <History api={props.api} />;
+                case "history-diff": return <Each of={[snapshot()?.historyDiffKey]}>{() => <HistoryDiff api={props.api} />}</Each>;
+                case "changes-diff": return <Each of={[snapshot()?.changesDiffKey]}>{() => <FileDiff api={props.api} />}</Each>;
+                case "reflog-diff": return <Each of={[snapshot()?.reflogDiffKey]}>{() => <ReflogDiff api={props.api} />}</Each>;
+                case "reflog": return <Reflog api={props.api} />;
+                case "refs": return <RefsManager api={props.api} />;
+                case "git-log": return <GitLog api={props.api} />;
+                case "blame": return <BlamePage api={props.api} />;
+                case "status": return <WorkspaceStatus api={props.api} />;
+                default: return <View class="w-full h-full" />;
+              }
+            }}</Each>
+          </View>
+        </SplitPane>
+        <SplitPane size={metrics.workspaceInspectorWidth} minSize={280} fixed visible={Boolean(snapshot()?.rightPanelOpen && panelsAvailable())}>
+          <Each of={[inspectorPage()]}>{(page) => {
+            switch (page()) {
+              case "loading":
+              case "history": return <NativeHistoryInspector />;
+              case "changes":
+              case "refs": return <CommitPanel api={props.api} />;
+              case "reflog": return <ReflogInspector api={props.api} />;
+              case "blame": return <BlameHistoryPanel api={props.api} />;
+              case "agent": return <AgentPanel api={props.api} />;
+              default: return <View class="w-full h-full" />;
+            }
+          }}</Each>
+        </SplitPane>
+      </Split>
+      <StatusBar api={props.api} />
+      <Welcome api={props.api} />
+      <SyncDialog api={props.api} />
+    </View>
+  );
 }

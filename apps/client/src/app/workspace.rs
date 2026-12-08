@@ -165,6 +165,38 @@ pub(crate) fn native_changes_surface() -> impl IntoElement {
     });
 }
 
+/// 复用 History 检查器的文件树、版本切换与文件操作。
+pub(crate) fn native_history_inspector() -> impl IntoElement {
+    let api = crate::native::app::current();
+    let file_list_mode = signal(inspector::FileListMode::Tree);
+    dynamic(move || -> AnyElement {
+        let Some(api) = &api else {
+            return view().into_element();
+        };
+        let Some(tab) = api
+            .session
+            .tabs
+            .with(|tabs| tabs.get(api.session.active.get()).cloned())
+        else {
+            return view().into_element();
+        };
+        if !tab.loaded {
+            return repository_inspector_loading();
+        }
+        inspector::inspector(
+            &api.history.state,
+            &api.history,
+            tab,
+            api.settings.language,
+            file_list_mode,
+            crate::app::session::TreeOptions::from_settings(
+                &api.settings.state.settings_state.get(),
+            ),
+        )
+        .into_element()
+    })
+}
+
 /// Keep the AppKit file preview for History patches while rendering ordinary diffs in TSX.
 pub(crate) fn native_history_preview_surface() -> impl IntoElement {
     let api = crate::native::app::current();
@@ -181,7 +213,7 @@ pub(crate) fn native_history_preview_surface() -> impl IntoElement {
             history_preview_diff(&diff, &tab).map(|_| tab)
         })
     });
-    return dynamic(move || -> AnyElement {
+    dynamic(move || -> AnyElement {
         let (Some(api), Some(selected)) = (api.clone(), selected) else {
             return view().into_element();
         };
@@ -200,7 +232,64 @@ pub(crate) fn native_history_preview_surface() -> impl IntoElement {
             .z_index(20)
             .child(element)
             .into_element();
-    });
+    })
+}
+
+/// 在中栏覆盖指定版本的文件预览，保留底下的页面。
+pub(crate) fn native_history_snapshot_preview() -> impl IntoElement {
+    let history = crate::native::app::current();
+    dynamic(move || -> AnyElement {
+        let Some(api) = &history else {
+            return view().into_element();
+        };
+        let Some(entry) = api.history.state.snapshot_preview.get() else {
+            return view().into_element();
+        };
+        let active = api
+            .session
+            .tabs
+            .with(|tabs| tabs.get(api.session.active.get()).cloned());
+        let Some(tab) = active.filter(|tab| {
+            api.mode.get() == crate::Mode::History
+                && snapshot::enabled(&api.history.state, tab.id)
+                && !api
+                    .history
+                    .state
+                    .multi_commit_selection
+                    .get()
+                    .is_some_and(|selection| selection.tab_id == tab.id)
+                && snapshot::revision(
+                    &api.history.state,
+                    tab.id,
+                    tab.selected_commit().map(|commit| commit.sha.as_str()),
+                )
+                .as_ref()
+                    == Some(&entry.revision)
+        }) else {
+            return view().into_element();
+        };
+        let commands = api.history.clone();
+        let close = move || {
+            commands.state.snapshot_preview.set(None);
+            if tab.show_commit_diff {
+                commands.return_to_history();
+            }
+        };
+        view()
+            .absolute()
+            .top(px(0.0))
+            .left(px(0.0))
+            .w_full()
+            .h_full()
+            .z_index(21)
+            .child(snapshot::preview_panel(
+                entry,
+                &api.history,
+                api.settings.language,
+                close,
+            ))
+            .into_element()
+    })
 }
 
 fn history_preview_diff(

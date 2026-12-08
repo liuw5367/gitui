@@ -157,10 +157,22 @@ pub fn NativeChangesSurface() -> impl IntoElement {
     app::workspace::native_changes_surface()
 }
 
+/// History 检查器包含选中提交的变更文件与版本文件树。
+#[component]
+pub fn NativeHistoryInspector() -> impl IntoElement {
+    app::workspace::native_history_inspector()
+}
+
 /// AppKit-backed file preview retained for History diffs.
 #[component]
 pub fn NativeHistoryPreviewSurface() -> impl IntoElement {
     app::workspace::native_history_preview_surface()
+}
+
+/// History 版本文件预览层。
+#[component]
+pub fn NativeHistorySnapshotPreview() -> impl IntoElement {
+    app::workspace::native_history_snapshot_preview()
 }
 
 /// AppKit-backed file preview retained for Reflog diffs.
@@ -195,7 +207,9 @@ fn native(registry: &mut Registry) {
         .register::<native::blame_text::BlameSource>()
         .register::<BrandMark>()
         .register::<NativeChangesSurface>()
+        .register::<NativeHistoryInspector>()
         .register::<NativeHistoryPreviewSurface>()
+        .register::<NativeHistorySnapshotPreview>()
         .register::<NativeReflogPreviewSurface>();
     app::hotkeys::register(registry);
 }
