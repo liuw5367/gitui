@@ -1201,16 +1201,13 @@ pub(crate) fn local_branch_menu_items(
             )
         },
     ));
-    let rebase_cmd = cmd.clone();
-    let rebase_name = branch_name.clone();
-    items.push(ui::menu::action(
-        i18n::with_arguments(
-            language.get().as_str(),
-            "branch.rebaseCurrentOnto",
-            &[("name", rebase_name.clone())],
-        ),
+    items.push(rebase_branch_menu_item(
+        language.get().as_str(),
+        cmd,
+        tab_id,
+        current_branch,
+        branch_name.clone(),
         !current && can_rebase,
-        move || rebase_cmd.rebase_current_on(tab_id, current_branch.clone(), rebase_name.clone()),
     ));
     let merge_cmd = cmd.clone();
     let merge_name = branch_name.clone();
@@ -1279,6 +1276,26 @@ pub(crate) fn local_branch_menu_items(
         move || push_cmd.push_branch_at(tab_id, push_name.clone()),
     ));
     return items;
+}
+
+fn rebase_branch_menu_item(
+    language: &str,
+    cmd: &RefsCommands,
+    tab_id: u64,
+    current_branch: String,
+    target_branch: String,
+    enabled: bool,
+) -> ContextItem {
+    let cmd = cmd.clone();
+    ui::menu::action(
+        i18n::with_arguments(
+            language,
+            "branch.rebaseCurrentOnto",
+            &[("name", target_branch.clone())],
+        ),
+        enabled,
+        move || cmd.rebase_current_on(tab_id, current_branch.clone(), target_branch.clone()),
+    )
 }
 
 /// 远端分支侧栏和 History 徽标共用同一组原生菜单项。
@@ -2469,7 +2486,10 @@ fn refs_table(
         std::sync::Arc::new(move |kind: crate::app::session::Sync| sync.open_sync(kind))
     };
     let mut sections: Vec<AnyElement> = Vec::new();
-    // 分支：检出、检出为新本地分支、比较、合并、重命名、删除、复制。
+    let can_rebase = current_compare_base.is_some()
+        && tab.operation == git::Operation::None
+        && tab.status.is_empty();
+    // 分支：检出、检出为新本地分支、比较、变基、合并、重命名、删除、复制。
     let mut branch_rows: Vec<AnyElement> = Vec::new();
     for (index, branch) in tab.refs.branches.iter().enumerate() {
         let name = branch.name.clone();
@@ -2526,6 +2546,14 @@ fn refs_table(
                     let base = compare_base.clone();
                     move || compare(base.clone(), Some(target.clone()))
                 },
+            ),
+            rebase_branch_menu_item(
+                language.get_untracked().as_str(),
+                cmd,
+                tab.id,
+                tab.branch.clone(),
+                name.clone(),
+                !is_current && can_rebase,
             ),
             ui::menu::action(
                 i18n::t(language.get_untracked().as_str(), "branch.mergeInto"),
