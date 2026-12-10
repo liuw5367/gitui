@@ -45,6 +45,24 @@ impl GitExecutable {
         return self;
     }
 
+    /// 为此 Git 进程追加一条高优先级配置。
+    pub fn with_config(self, key: &str, value: &str) -> Self {
+        let configured_count = self
+            .env
+            .iter()
+            .find(|(name, _)| name.as_os_str() == OsStr::new("GIT_CONFIG_COUNT"))
+            .map(|(_, value)| value.to_string_lossy().into_owned())
+            .or_else(|| std::env::var("GIT_CONFIG_COUNT").ok());
+        let index = configured_count
+            .and_then(|value| value.parse::<u32>().ok())
+            .unwrap_or(0);
+        let next = index.saturating_add(1);
+        return self
+            .with_env("GIT_CONFIG_COUNT", next.to_string())
+            .with_env(format!("GIT_CONFIG_KEY_{index}"), key)
+            .with_env(format!("GIT_CONFIG_VALUE_{index}"), value);
+    }
+
     /// 创建一个使用此 executable 的 Git 命令。
     pub fn command(&self) -> Command {
         let mut command = Command::new(&self.path);

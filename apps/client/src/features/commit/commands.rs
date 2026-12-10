@@ -431,12 +431,22 @@ impl CommitCommands {
             ),
         };
         match result {
-            Ok(()) => {
+            Ok(outcome) => {
                 tabs.set(list);
                 self.session.refresh_after_repo_write(tab_id, false);
                 rewrite_state.set(None);
                 let lang = language.get_untracked();
-                crate::interactions::notify(notice, crate::i18n::t(lang.as_str(), "rewrite.done"));
+                let message = outcome.stash_warning.map_or_else(
+                    || crate::i18n::t(lang.as_str(), "rewrite.done"),
+                    |detail| {
+                        crate::i18n::with_arguments(
+                            lang.as_str(),
+                            "rewrite.stashWarning",
+                            &[("detail", detail)],
+                        )
+                    },
+                );
+                crate::interactions::notify(notice, message);
             }
             Err(detail) => {
                 tabs.set(list);

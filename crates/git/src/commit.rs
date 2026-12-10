@@ -17,6 +17,13 @@ pub struct CommitOutcome {
     pub log: String,
 }
 
+/// 历史改写的结果。贮藏恢复或清理未完成时带回用户提示。
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct RewriteOutcome {
+    /// 恢复或清理本地 changes 的具体问题。
+    pub stash_warning: Option<String>,
+}
+
 /// 提交开关。默认是普通提交。
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct CommitOptions {
@@ -169,7 +176,7 @@ impl Repo {
         selected: &[String],
         steps: &[(String, RebaseAction)],
     ) -> Result<(), GitError> {
-        self.ensure_clean_for_rewrite()?;
+        self.ensure_clean_for_rebase_todo()?;
         if !matches!(self.head_state(), crate::HeadState::Branch(name) if name == branch)
             || self.head_oid().as_deref() != Some(head)
         {
@@ -224,10 +231,11 @@ impl Repo {
         for sha in &history[selected.len()..] {
             todo.push_str(&format!("pick {sha}\n"));
         }
-        self.run_git_combined_with_env(
+        self.run_git_combined_without_hooks(
             &[
                 "rebase",
                 "-i",
+                "--no-verify",
                 "--no-autostash",
                 "--no-rebase-merges",
                 "--no-update-refs",
@@ -250,25 +258,30 @@ impl Repo {
 
     /// 改写某个提交的说明，不改内容（脚本化 `git rebase -i`）。
     ///
-    /// 前置：工作区干净、没有进行中的操作、目标提交在 HEAD 的历史上。任一条不满足
-    /// 就直接返回可读错误，不启动 rebase。
-    pub fn reword_commit(&self, sha: &str, message: &str) -> Result<(), GitError> {
+    /// 本地改动先用 `stash push -u` 保存，改写完成后按原暂存状态恢复；历史改写
+    /// 不运行 hooks。目标提交必须在 HEAD 的历史上，且仓库不能有进行中的 Git 操作。
+    pub fn reword_commit(&self, sha: &str, message: &str) -> Result<RewriteOutcome, GitError> {
         let target = self.full_sha(sha)?;
-        self.ensure_clean_for_rewrite()?;
+        self.ensure_no_operation()?;
         if !self.is_ancestor(target.as_str(), "HEAD")? {
             return Err(rewrite_error(format!("{sha} 不在当前分支的历史上")));
         }
         let base = format!("{target}^");
-        return self.rewrite(&base, &[(target, RewriteMark::Reword)], message);
+        return self.rewrite_with_stash(&base, &[(target, RewriteMark::Reword)], message);
     }
 
     /// 把 `from..=to` 这一段合成一个提交，说明用 `message`。
     ///
     /// 只接受连续、不含合并提交的区间；`to` 之后的提交原样保留。
-    pub fn squash_commits(&self, from: &str, to: &str, message: &str) -> Result<(), GitError> {
+    pub fn squash_commits(
+        &self,
+        from: &str,
+        to: &str,
+        message: &str,
+    ) -> Result<RewriteOutcome, GitError> {
         let first = self.full_sha(from)?;
         let last = self.full_sha(to)?;
-        self.ensure_clean_for_rewrite()?;
+        self.ensure_no_operation()?;
         if first == last {
             return Err(rewrite_error("至少要选两个提交才能合并".to_string()));
         }
@@ -297,7 +310,7 @@ impl Repo {
             };
             marks.push((sha.clone(), mark));
         }
-        return self.rewrite(&base, &marks, message);
+        return self.rewrite_with_stash(&base, &marks, message);
     }
 
     /// 当前分支尖端是否等于 `sha`（界面上用来提示「只能改到分支尖端」）。
@@ -312,20 +325,26 @@ impl Repo {
             .unwrap_or(false);
     }
 
-    /// 工作区是否干净到可以改写历史。
+    /// reword 与 squash 是否可启动；本地 changes 会由操作自动贮藏和恢复。
     pub fn can_rewrite(&self) -> Result<(), String> {
         if self.operation() != Operation::None {
             return Err("有进行中的操作，先完成或放弃它".to_string());
         }
-        let entries = self.status().map_err(|error| error.detail())?;
-        if !entries.is_empty() {
-            return Err("工作区有未提交的改动，先提交或贮藏".to_string());
-        }
         return Ok(());
     }
 
-    fn ensure_clean_for_rewrite(&self) -> Result<(), GitError> {
+    fn ensure_no_operation(&self) -> Result<(), GitError> {
         return self.can_rewrite().map_err(rewrite_error);
+    }
+
+    fn ensure_clean_for_rebase_todo(&self) -> Result<(), GitError> {
+        self.ensure_no_operation()?;
+        if !self.status()?.is_empty() {
+            return Err(rewrite_error(
+                "工作区有未提交的改动，先提交或贮藏".to_string(),
+            ));
+        }
+        Ok(())
     }
 
     fn full_sha(&self, reference: &str) -> Result<String, GitError> {
@@ -417,8 +436,8 @@ impl Repo {
                 let _ = std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755));
             }
         }
-        let result = self.run_git_combined_with_env(
-            &["rebase", "-i", base],
+        let result = self.run_git_combined_without_hooks(
+            &["rebase", "-i", "--no-verify", base],
             &[
                 (
                     "GIT_SEQUENCE_EDITOR",
@@ -437,6 +456,114 @@ impl Repo {
         }
         result?;
         return Ok(());
+    }
+
+    fn rewrite_with_stash(
+        &self,
+        base: &str,
+        marks: &[(String, RewriteMark)],
+        message: &str,
+    ) -> Result<RewriteOutcome, GitError> {
+        let stash_oid = self.stash_worktree_for_rewrite()?;
+        let result = self.rewrite(base, marks, message);
+        let restore = stash_oid
+            .as_deref()
+            .map(|oid| self.restore_rewrite_stash(oid));
+
+        match (result, restore) {
+            (Ok(()), None) | (Ok(()), Some(Ok(()))) => Ok(RewriteOutcome::default()),
+            (Ok(()), Some(Err(warning))) => Ok(RewriteOutcome {
+                stash_warning: Some(warning),
+            }),
+            (Err(error), None) | (Err(error), Some(Ok(()))) => Err(error),
+            (Err(error), Some(Err(warning))) => Err(rewrite_error(format!(
+                "{}；历史改写已回滚，但本地改动恢复失败且仍保存在 stash {}：{}",
+                error.detail(),
+                stash_oid.as_deref().unwrap_or_default(),
+                warning
+            ))),
+        }
+    }
+
+    fn stash_worktree_for_rewrite(&self) -> Result<Option<String>, GitError> {
+        if self.status()?.is_empty() {
+            return Ok(None);
+        }
+        let previous = self
+            .run_git(&["rev-parse", "--verify", "--quiet", "refs/stash"])
+            .ok()
+            .map(|output| String::from_utf8_lossy(&output).trim().to_string());
+        self.run_git(&[
+            "stash",
+            "push",
+            "--include-untracked",
+            "--message",
+            "GitUI history rewrite",
+        ])?;
+        let current = self
+            .run_git(&["rev-parse", "--verify", "--quiet", "refs/stash"])
+            .ok()
+            .map(|output| String::from_utf8_lossy(&output).trim().to_string());
+        let Some(oid) = current.filter(|oid| Some(oid) != previous.as_ref()) else {
+            return Err(rewrite_error(
+                "贮藏本地改动失败，已取消历史改写".to_string(),
+            ));
+        };
+        if !self.status()?.is_empty() {
+            let warning = self.restore_rewrite_stash(&oid).err();
+            let detail = match warning {
+                Some(warning) => format!(
+                    "贮藏后工作区仍有改动，已取消历史改写；本地改动仍保存在 stash {oid}：{warning}"
+                ),
+                None => "贮藏后工作区仍有改动，已取消历史改写".to_string(),
+            };
+            return Err(rewrite_error(detail));
+        }
+        Ok(Some(oid))
+    }
+
+    fn restore_rewrite_stash(&self, oid: &str) -> Result<(), String> {
+        self.run_git(&["stash", "apply", "--index", oid])
+            .map_err(|error| error.detail())?;
+        let entries = self
+            .lines(&["stash", "list", "--format=%H"])
+            .map_err(|error| error.detail())?;
+        let Some(index) = entries.iter().position(|entry| entry == oid) else {
+            return Err(format!("找不到已恢复的 stash {oid}，请手动检查贮藏列表"));
+        };
+        let reference = format!("stash@{{{index}}}");
+        self.run_git(&["stash", "drop", reference.as_str()])
+            .map_err(|error| error.detail())?;
+        Ok(())
+    }
+
+    fn run_git_combined_without_hooks(
+        &self,
+        args: &[&str],
+        envs: &[(&str, &str)],
+    ) -> Result<String, GitError> {
+        let stamp = format!(
+            "{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|duration| duration.as_nanos())
+                .unwrap_or(0)
+        );
+        let hooks_path = std::env::temp_dir().join(format!("gitui-empty-hooks-{stamp}"));
+        std::fs::create_dir(&hooks_path).map_err(|error| GitError::Unreadable {
+            path: hooks_path.display().to_string(),
+            reason: error.to_string(),
+        })?;
+        let hooks_path = hooks_path.to_string_lossy().into_owned();
+        let executable = self
+            .executable
+            .clone()
+            .with_config("core.hooksPath", &hooks_path);
+        let result =
+            crate::exec::run_git_combined_with_executable_env(&executable, &self.root, args, envs);
+        let _ = std::fs::remove_dir(&hooks_path);
+        result
     }
 
     /// 把当前分支重置到某个提交（`git reset --hard <sha>`）。
@@ -760,21 +887,49 @@ mod tests {
     }
 
     #[test]
-    fn rewriting_is_refused_on_a_dirty_worktree() {
+    fn reword_preserves_staged_unstaged_and_untracked_changes() {
         let (_guard, path) = fixture("dirty-rewrite", &[("a.txt", "one\n")], "first");
         let repo = Repo::open(&path).expect("open");
+        std::fs::write(repo.root().join("b.txt"), "second\n").expect("write");
+        repo.stage_all().expect("stage");
+        repo.commit("second", "").expect("second commit");
         let head = repo.log(1, "").expect("log")[0].sha.clone();
-        std::fs::write(repo.root().join("a.txt"), "changed\n").expect("write");
+        std::fs::write(repo.root().join("a.txt"), "staged\n").expect("write staged");
+        repo.stage_all().expect("stage staged changes");
+        std::fs::write(repo.root().join("a.txt"), "worktree\n").expect("write worktree");
+        std::fs::write(repo.root().join("new.txt"), "untracked\n").expect("write untracked");
 
-        let error = repo.reword_commit(head.as_str(), "nope");
-        assert!(error.is_err(), "脏工作区必须拒绝改写");
-        let detail = error.unwrap_err().detail();
-        assert!(detail.contains("未提交"), "错误应说明原因：{detail}");
+        let outcome = repo
+            .reword_commit(head.as_str(), "second (edited)")
+            .expect("dirty worktree can be reworded");
+        assert!(outcome.stash_warning.is_none());
         assert_eq!(
             repo.log(1, "").expect("log")[0].summary,
-            "first",
-            "拒绝时不应改动历史"
+            "second (edited)",
+            "目标提交说明应更新"
         );
+        assert_eq!(
+            std::fs::read_to_string(repo.root().join("a.txt")).expect("read"),
+            "worktree\n",
+            "未暂存内容应恢复"
+        );
+        assert_eq!(
+            std::fs::read_to_string(repo.root().join("new.txt")).expect("read"),
+            "untracked\n",
+            "未跟踪文件应恢复"
+        );
+        let staged =
+            run_git(repo.root(), &["diff", "--cached", "--", "a.txt"]).expect("staged diff");
+        assert!(
+            String::from_utf8_lossy(&staged).contains("+staged"),
+            "暂存内容应恢复到 index"
+        );
+        let unstaged = run_git(repo.root(), &["diff", "--", "a.txt"]).expect("worktree diff");
+        assert!(
+            String::from_utf8_lossy(&unstaged).contains("+worktree"),
+            "未暂存内容应留在工作区"
+        );
+        assert!(repo.refs().expect("refs").stashes.is_empty());
     }
 
     #[test]

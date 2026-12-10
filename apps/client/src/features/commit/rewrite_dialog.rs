@@ -1,8 +1,7 @@
 //! 历史改写弹窗（设计板 22 的 Edit commit message 与 Squash commits）。
 //!
 //! 两种形态共用一个模态：改写说明只填一段文本，合并提交额外列出将被合并的提交。
-//! 工作区不干净或有进行中的操作时，主按钮禁用并写明原因——改写历史前必须先让仓库
-//! 处于干净状态，否则 rebase 会带着改动一起跑。
+//! 有进行中的 Git 操作时，主按钮禁用并写明原因。改写前会暂存本地 changes，完成后恢复。
 
 use super::commands::CommitCommands;
 use super::state::{CommitState, RewriteKind};

@@ -34,12 +34,13 @@ pub(crate) fn reword_commit(
     sha: &str,
     message: &str,
     defer_history: bool,
-) -> Result<(), String> {
+) -> Result<git::RewriteOutcome, String> {
     let repo = tab.open_repo().map_err(|error| error.detail())?;
-    repo.reword_commit(sha, message)
+    let outcome = repo
+        .reword_commit(sha, message)
         .map_err(|error| error.detail())?;
     reconcile_after_history_write(tab, defer_history)?;
-    return Ok(());
+    return Ok(outcome);
 }
 
 /// 合并连续的一段提交。
@@ -49,12 +50,13 @@ pub(crate) fn squash_commits(
     to: &str,
     message: &str,
     defer_history: bool,
-) -> Result<(), String> {
+) -> Result<git::RewriteOutcome, String> {
     let repo = tab.open_repo().map_err(|error| error.detail())?;
-    repo.squash_commits(from, to, message)
+    let outcome = repo
+        .squash_commits(from, to, message)
         .map_err(|error| error.detail())?;
     reconcile_after_history_write(tab, defer_history)?;
-    return Ok(());
+    return Ok(outcome);
 }
 
 /// 当前是否能改写历史；`Err` 里是给用户看的原因。
@@ -299,12 +301,11 @@ mod tests {
     }
 
     #[test]
-    fn rewrite_blocker_reports_a_dirty_worktree() {
+    fn rewrite_blocker_allows_a_dirty_worktree() {
         let repo = TempRepo::new("rewrite-dirty");
         std::fs::write(repo.path.join("a.txt"), "dirty\n").expect("write");
         let tab = load_tab(&repo.path.display().to_string(), &LogFilter::default());
-        let blocker = rewrite_blocker(&tab).expect("脏工作区应被拦下");
-        assert!(blocker.contains("未提交"), "原因应可读：{blocker}");
+        assert!(rewrite_blocker(&tab).is_none(), "脏工作区会由操作自动贮藏");
     }
 
     #[test]

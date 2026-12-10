@@ -8,8 +8,8 @@ Git 执行层。仓库里只有这里拼装并运行 `git` 命令，并把输出
 - 读取命令设置 `GIT_TERMINAL_PROMPT=0` 与 `GIT_OPTIONAL_LOCKS=0`：没有配置 AskPass 时凭据缺失会直接失败，只读命令不拿可选锁。客户端可通过 `GitExecutable::with_env` 给单次操作附加 AskPass 环境，credential helper 仍由 Git 优先调用。stdout 超过 8 MiB 截断，错误详情截断到前 4096 个字符。
 - fetch、pull、push、merge 等同步调用把 stdout 与 stderr 合并，成功后取最后 3 条有效行作为摘要；失败时把合并输出截断到前 4096 个字符作为 `detail`。后台同步仍把两路合并供日志显示，同时独立保留 stdout 状态记录；Push 使用 porcelain 行，Fetch 由执行前后的本地远端引用与 tag 快照判断变化。
 - 命令以非零状态退出时返回 `GitError::CommandFailed`，保留程序名、参数、退出码与截断后的输出。
-- `Repo::open` 使用 PATH 中的 `git`；`Repo::open_with_executable` 接收明确的 executable，并把该选择保存在 `Repo` 内。`GitExecutable::with_env` 可在不改变程序路径的前提下给进程及其 Git 子进程附加环境变量。`init_with_executable`、`init_repository_with_executable`、`clone_with_executable`、`start_clone_with_executable` 与 `info_with` 也可显式选择程序。设置值由客户端传入，本 crate 不读取应用配置。
-- `reword_commit` 与 `squash_commits` 自行生成 rebase todo，并用临时脚本覆盖 `GIT_SEQUENCE_EDITOR` 与 `GIT_EDITOR`；命令失败后执行 `git rebase --abort`，不把仓库留在改写中间状态。`rebase_onto` 执行普通分支变基，冲突时保留 Git 的 rebase 状态供界面解决。
+- `Repo::open` 使用 PATH 中的 `git`；`Repo::open_with_executable` 接收明确的 executable，并把该选择保存在 `Repo` 内。`GitExecutable::with_env` 可在不改变程序路径的前提下给进程及其 Git 子进程附加环境变量，`with_config` 可追加单次 Git 进程配置。`init_with_executable`、`init_repository_with_executable`、`clone_with_executable`、`start_clone_with_executable` 与 `info_with` 也可显式选择程序。设置值由客户端传入，本 crate 不读取应用配置。
+- `reword_commit` 与 `squash_commits` 自行生成 rebase todo，并用临时脚本覆盖 `GIT_SEQUENCE_EDITOR` 与 `GIT_EDITOR`；本地 tracked、staged 与 untracked changes 会先贮藏，改写后使用 `stash apply --index` 恢复，并在成功后删除对应贮藏。两种历史改写及交互式 todo rebase 都禁用 hooks；普通 `git commit` 仍运行 hooks。改写失败后执行 `git rebase --abort`，再尝试恢复本地 changes；恢复或清理失败会保留贮藏并返回提示。`rebase_onto` 执行普通分支变基，冲突时保留 Git 的 rebase 状态供界面解决。
 
 ## 打开仓库
 

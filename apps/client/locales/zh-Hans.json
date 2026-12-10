@@ -1340,7 +1340,8 @@
     "editMessage": "改写提交说明…",
     "placeholder": "提交说明",
     "squashRange": "%{range} · %{count} 个提交将合并成一个",
-    "done": "历史已改写"
+    "done": "历史已改写",
+    "stashWarning": "历史已改写，但本地改动的贮藏恢复或清理未完全成功，请检查工作区和 stash 列表：%{detail}"
   },
   "askpass": {
     "title": "需要输入身份验证信息",

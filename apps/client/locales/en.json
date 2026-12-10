@@ -1340,7 +1340,8 @@
     "editMessage": "Edit Commit Message…",
     "placeholder": "Commit message",
     "squashRange": "%{range} · %{count} commits will become one",
-    "done": "History rewritten"
+    "done": "History rewritten",
+    "stashWarning": "History rewritten, but restoring or cleaning up the local changes stash did not finish. Check the worktree and stash list: %{detail}"
   },
   "askpass": {
     "title": "Authentication input requested",
