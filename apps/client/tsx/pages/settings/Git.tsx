@@ -27,6 +27,10 @@ interface GitSnapshot {
   gitPath: string;
   execPath: string;
   versionStatus: string;
+  hookRuntimeChecked: boolean;
+  nodeVersion: string | null;
+  npmVersion: string | null;
+  npxVersion: string | null;
   scanFolders: ScanFolder[];
   scanFound: ScanRepository[];
   scanFoundLabel: string;
@@ -86,6 +90,21 @@ export function SettingsGit(props: { api: () => AppContentRef | undefined }) {
         const allSelected = current.scanFound.length > 0 && current.scanFound.every((repo) => repo.selected);
         const foldersEmpty = current.scanFolders.length === 0;
         const reposEmpty = current.scanFound.length === 0;
+        const hookRuntimeAvailable = current.nodeVersion !== null
+          && current.npmVersion !== null
+          && current.npxVersion !== null;
+        const hookRuntimeStatus = current.hookRuntimeChecked
+          ? [
+              `${labels.nodeTool} ${current.nodeVersion ?? labels.runtimeNotAvailable}`,
+              `${labels.npmTool} ${current.npmVersion ?? labels.runtimeNotAvailable}`,
+              `${labels.npxTool} ${current.npxVersion ?? labels.runtimeNotAvailable}`,
+            ].join(" · ")
+          : labels.runtimeNotChecked;
+        const hookRuntimeTone = !current.hookRuntimeChecked
+          ? "muted"
+          : hookRuntimeAvailable
+            ? "success"
+            : "warning";
 
         return (
           <View testID="settings-git-tsx" class="w-full flex-col">
@@ -130,6 +149,18 @@ export function SettingsGit(props: { api: () => AppContentRef | undefined }) {
                     checked={current.useSystemGit}
                     onChange={(checked) => act("use-system-git", String(checked))}
                   />
+                )}
+              />
+              <SettingRow
+                title={labels.hookRuntime}
+                description={labels.hookRuntimeHint}
+                control={(
+                  <View class="flex-col items-end gap-1">
+                    <AppButton small onPress={() => act("detect-hook-runtime")}>
+                      <AppText size="secondary">{labels.detect}</AppText>
+                    </AppButton>
+                    <AppText size="meta" tone={hookRuntimeTone}>{hookRuntimeStatus}</AppText>
+                  </View>
                 )}
               />
             </Section>

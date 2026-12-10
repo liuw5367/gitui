@@ -795,6 +795,7 @@ fn app_content_inner(
             git_exec_path: signal(git_info.1.clone()),
             credential_helper: signal(git_info.2.clone()),
             git_path: signal(settings_state.get_untracked().git_path),
+            hook_runtime_versions: signal(None),
             scan_folders: signal(git_folders),
             scan_counts: signal(git_counts),
             scan_found: signal(git_found),

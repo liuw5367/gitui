@@ -654,6 +654,13 @@ impl AppApi {
             "executableHint",
             "gitExecutable",
             "gitExecutableHint",
+            "hookRuntime",
+            "hookRuntimeHint",
+            "nodeTool",
+            "npmTool",
+            "npxTool",
+            "runtimeNotChecked",
+            "runtimeNotAvailable",
             "choose",
             "detect",
             "notDetected",
@@ -693,6 +700,17 @@ impl AppApi {
                 .unwrap_or(version);
             i18n::with_arguments(&language, "settings.detected", &[("version", version)])
         };
+        let hook_runtime = self.settings.state.hook_runtime_versions.get_untracked();
+        let hook_runtime_checked = hook_runtime.is_some();
+        let node_version = hook_runtime
+            .as_ref()
+            .and_then(|versions| versions.node.clone());
+        let npm_version = hook_runtime
+            .as_ref()
+            .and_then(|versions| versions.npm.clone());
+        let npx_version = hook_runtime
+            .as_ref()
+            .and_then(|versions| versions.npx.clone());
         let folders = self.settings.state.scan_folders.get_untracked();
         let counts = self.settings.state.scan_counts.get_untracked();
         let found = self.settings.state.scan_found.get_untracked();
@@ -760,6 +778,10 @@ impl AppApi {
             "gitPath": self.settings.state.git_path.get_untracked(),
             "execPath": self.settings.state.git_exec_path.get_untracked(),
             "versionStatus": version_status,
+            "hookRuntimeChecked": hook_runtime_checked,
+            "nodeVersion": node_version,
+            "npmVersion": npm_version,
+            "npxVersion": npx_version,
             "scanFolders": scan_folders,
             "scanFound": scan_found,
             "scanFoundLabel": i18n::with_arguments(
@@ -784,6 +806,7 @@ impl AppApi {
             "use-system-git" => self.settings.set_use_system_git(value == "true"),
             "choose-git" => self.settings.choose_git(),
             "detect-git" => self.settings.detect_git(),
+            "detect-hook-runtime" => self.settings.detect_hook_runtime(),
             "add-scan-folder" => self.settings.add_scan_folder(),
             "scan-now" => self.settings.scan_now(),
             "remove-scan-folder" => self.settings.remove_scan_folder(value),

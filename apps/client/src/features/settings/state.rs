@@ -1,7 +1,7 @@
 //! 设置页的 Signal 集合：持久化设置、当前分区与快捷键分区的编辑状态。
 //!
-//! 主题（`ThemeMode`）、语言、最近仓库与 Git 探测结果不在这里：它们是会话级或
-//! 启动时读取的值，走 `SessionHandle` 与 `SettingsCommands` 的字段。
+//! 主题（`ThemeMode`）、语言与最近仓库不在这里；Git 和 Hook runtime 的探测结果
+//! 保存在本状态中，由启动初始化与 `SettingsCommands` 更新。
 
 use nsh_core::prelude::*;
 
@@ -98,6 +98,8 @@ pub(crate) struct SettingsState {
     pub(crate) credential_helper: Signal<String>,
     /// Git 可执行文件的编辑值（Choose… / 手动输入）。
     pub(crate) git_path: Signal<String>,
+    /// 最近一次按 GitUI 当前进程环境探测到的 Node、npm、npx 版本；None 表示尚未检测。
+    pub(crate) hook_runtime_versions: Signal<Option<HookRuntimeVersions>>,
     /// 扫描目录、每个目录的仓库数、聚合结果、允许命令面板搜索的仓库与上次扫描时间。
     pub(crate) scan_folders: Signal<Vec<std::path::PathBuf>>,
     pub(crate) scan_counts: Signal<Vec<usize>>,
@@ -112,4 +114,12 @@ pub(crate) struct SettingsState {
     pub(crate) agent_app_key: Signal<String>,
     /// `~/.ssh` 里的公钥条目与相邻私钥状态。
     pub(crate) ssh_keys: Signal<Vec<super::ssh::SshKeyEntry>>,
+}
+
+/// Git hook 常用 Node 工具的版本；单项 None 表示当前 GitUI 环境未能运行该工具。
+#[derive(Clone, PartialEq, Eq)]
+pub(crate) struct HookRuntimeVersions {
+    pub(crate) node: Option<String>,
+    pub(crate) npm: Option<String>,
+    pub(crate) npx: Option<String>,
 }
