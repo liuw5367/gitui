@@ -4,7 +4,7 @@
 //! 方法体由原 `Actions`（与 `lib.rs` 里的闭包）原样搬来，只把捕获的局部变量换成
 //! `self.*`；返回欢迎页这类会话动作走 `SessionHandle` 的方法。
 
-use super::state::{Section, SettingsState};
+use super::state::{HookRuntimeVersions, Section, SettingsState};
 use crate::brand::ThemeMode;
 use crate::features::SessionHandle;
 use crate::i18n;
@@ -277,6 +277,17 @@ impl SettingsCommands {
         self.probe_git(path);
     }
 
+    /// 检查 GitUI 当前进程环境可见的 Node 工具，不运行仓库 hook。
+    pub(crate) fn detect_hook_runtime(&self) {
+        self.state
+            .hook_runtime_versions
+            .set(Some(HookRuntimeVersions {
+                node: probe_command_version("node"),
+                npm: probe_command_version("npm"),
+                npx: probe_command_version("npx"),
+            }));
+    }
+
     fn probe_git(&self, path: Option<String>) {
         let language = self.language.get_untracked();
         let executable = path
@@ -536,6 +547,19 @@ impl SettingsCommands {
     }
 }
 
+/// 使用当前进程的 PATH 运行版本探测。
+fn probe_command_version(program: &str) -> Option<String> {
+    let output = std::process::Command::new(program)
+        .arg("--version")
+        .output()
+        .ok()?;
+    if !output.status.success() {
+        return None;
+    }
+    let version = String::from_utf8_lossy(&output.stdout).trim().to_string();
+    (!version.is_empty()).then_some(version)
+}
+
 #[cfg(test)]
 mod scan_search_tests {
     use super::*;
@@ -558,6 +582,55 @@ mod scan_search_tests {
         assert_eq!(selected, vec!["/scan/beta", "/scan/gamma"]);
         assert_eq!(preferences[2], ("/removed/old".to_string(), false));
         assert_eq!(preferences[3], ("/scan/gamma".to_string(), true));
+    }
+}
+
+#[cfg(all(test, unix))]
+mod hook_runtime_tests {
+    use super::*;
+    use std::os::unix::fs::PermissionsExt;
+
+    struct TempDir(std::path::PathBuf);
+
+    impl TempDir {
+        fn new() -> Self {
+            let stamp = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos();
+            let path = std::env::temp_dir()
+                .join(format!("gitui-hook-runtime-{}-{stamp}", std::process::id()));
+            std::fs::create_dir(&path).unwrap();
+            Self(path)
+        }
+
+        fn script(&self, name: &str, contents: &str) -> std::path::PathBuf {
+            let path = self.0.join(name);
+            std::fs::write(&path, contents).unwrap();
+            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+            path
+        }
+    }
+
+    impl Drop for TempDir {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
+    #[test]
+    fn version_probe_returns_versions_and_marks_unavailable_tools() {
+        let temp = TempDir::new();
+        let available = temp.script("available", "#!/bin/sh\nprintf '%s\\n' 'v22.1.0'\n");
+        let failed = temp.script("failed", "#!/bin/sh\nexit 1\n");
+        let missing = temp.0.join("missing");
+
+        assert_eq!(
+            probe_command_version(available.to_str().unwrap()),
+            Some("v22.1.0".to_string())
+        );
+        assert_eq!(probe_command_version(failed.to_str().unwrap()), None);
+        assert_eq!(probe_command_version(missing.to_str().unwrap()), None);
     }
 }
 

@@ -14,6 +14,7 @@ pub(super) fn git_page(cmd: SettingsCommands) -> AnyElement {
     let version = cmd.state.git_version;
     let exec_path = cmd.state.git_exec_path;
     let git_path = cmd.state.git_path;
+    let hook_runtime_versions = cmd.state.hook_runtime_versions;
     let scan_folders = cmd.state.scan_folders;
     let scan_counts = cmd.state.scan_counts;
     let scan_found = cmd.state.scan_found;
@@ -98,6 +99,51 @@ pub(super) fn git_page(cmd: SettingsCommands) -> AnyElement {
             .text_color(move || design::text3()),
         )
         .into_element();
+    let hook_runtime_control = view()
+        .flex_col()
+        .items_end()
+        .gap(px(4.0))
+        .child(ui::button::button(
+            move || i18n::t(language.get().as_str(), "settings.detect"),
+            ui::button::ButtonVariant::Secondary,
+            ui::button::ButtonSize::Small,
+            false,
+            {
+                let cmd = cmd.clone();
+                move || cmd.detect_hook_runtime()
+            },
+        ))
+        .child(
+            text(move || match hook_runtime_versions.get() {
+                None => i18n::t(language.get().as_str(), "settings.runtimeNotChecked"),
+                Some(versions) => {
+                    let tool_label = |key: &str, version: Option<String>| {
+                        let version = version.unwrap_or_else(|| {
+                            i18n::t(language.get().as_str(), "settings.runtimeNotAvailable")
+                        });
+                        format!("{} {version}", i18n::t(language.get().as_str(), key))
+                    };
+                    [
+                        tool_label("settings.nodeTool", versions.node),
+                        tool_label("settings.npmTool", versions.npm),
+                        tool_label("settings.npxTool", versions.npx),
+                    ]
+                    .join(" · ")
+                }
+            })
+            .text_size(px(ui::SECONDARY))
+            .line_height(px(ui::SECONDARY_LINE))
+            .text_color(move || {
+                if hook_runtime_versions.get().is_some_and(|versions| {
+                    versions.node.is_none() || versions.npm.is_none() || versions.npx.is_none()
+                }) {
+                    design::warn()
+                } else {
+                    design::text3()
+                }
+            }),
+        )
+        .into_element();
     let system_git = ui::check::check_control(
         move || i18n::t(language.get().as_str(), "settings.useSystemGit"),
         use_system_git,
@@ -115,6 +161,13 @@ pub(super) fn git_page(cmd: SettingsCommands) -> AnyElement {
             "settings.gitExecutable",
             Some("settings.gitExecutableHint"),
             executable_control,
+            true,
+        ))
+        .child(setting_row(
+            language,
+            "settings.hookRuntime",
+            Some("settings.hookRuntimeHint"),
+            hook_runtime_control,
             true,
         ))
         .child(setting_row(

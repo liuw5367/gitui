@@ -118,6 +118,8 @@ Merge 冲突页从 Git index 读取三方版本。macOS 文本冲突使用与 Ch
 
 客户端启动时从 `store::Settings` 读取 Git 选择。启用 `use_system_git` 时，应用直接启动的 Git 命令使用 App 启动环境 PATH 中解析的 `git`；关闭时使用 `git_path`。打开的仓库标签页保存当前 executable 快照，设置变更后新操作使用新选择，已经启动的子进程继续运行原 executable。自定义路径无法启动时操作返回 Git 错误，不会回退到 PATH。该选择适用于仓库操作、克隆、初始化、同步、子模块、工作树和版本探测；不会传给 hooks、credential helper 等 Git 启动的外部程序。
 
+Git 设置中的 Hook runtime 检查按需运行 `node --version`、`npm --version` 和 `npx --version`，显示当前 GitUI 进程环境能找到的工具版本；它只用于诊断，不运行仓库 hook、不修改 PATH，也不保存 Node 路径。
+
 ## Git 凭据提示
 
 HTTP(S) 克隆、同步、远端推送/分支操作、子模块更新与 Agent 发起的同步动作，为当前操作创建单独的短路径 Unix socket。Git 仍先调用本机 credential helper；只有 helper 未提供可用凭据且 Git 实际启动 AskPass 时，App 才打开原生输入窗口。用户名明文显示，密码、令牌与 SSH passphrase 使用遮罩输入。取消会中止当前 Git 操作；回答只通过 AskPass helper 的 stdout 返回给 Git，不写入设置、日志、URL 或命令参数。凭据是否保存、缓存与再次使用由 Git credential helper 决定。并发操作的请求与回答按 socket 隔离。

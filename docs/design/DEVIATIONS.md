@@ -92,6 +92,7 @@
 | 66 | 欢迎页与设置页品牌标记 | 欢迎页英雄区和 About 标识块使用主题色底的分支字形，设置侧栏顶部沿用该样式 | 三处均通过 `ui::icon::brand_mark` 使用 `apps/client/assets/icon.png`，布局尺寸分别为 44、36、28pt | 与 macOS 应用图标统一 | 是 |
 | 67 | Diff 与历史文件预览 | 差异画板正文仅展示文本补丁 | 单文件原生预览占中栏正文，可切换变更前后。多文件补丁从工具栏选择预览文件。历史快照共用预览组件（`shared/diff.rs`、`ui/file_preview.rs`） | 在当前工作区查看文件，不需要离开 Diff 或历史快照 | 是（恢复文本 Diff 和历史源码视图） |
 | 68 | 操作日志长条目 | 画板未定义操作日志及折叠控件 | 长条目以命令摘要和运行状态呈现，通过行内按钮显示或收起详情（`app/git_log.rs`） | 减少长输出占用的列表空间 | 是（恢复直接显示完整输出） |
+| 69 | Git 设置的 Hook runtime 行 | Executable 段只有 Git 可执行文件与 Use system Git 两行 | 增加 Hook runtime 行和 Detect 按钮，显示当前进程环境中的 Node、npm、npx 版本或不可用状态（`apps/client/src/features/settings/git.rs`、`apps/client/src/features/settings/commands.rs`） | 便于排查 Git hook 启动失败时的 Node 工具可见性；检查不会运行仓库 hook | 是（移除该设置行和探测状态） |
 
 ## 3. 已澄清：不算偏离
 
