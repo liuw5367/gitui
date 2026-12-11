@@ -36,6 +36,101 @@ pub(crate) struct HistoryCommands {
     pub(crate) language: Signal<SharedString>,
 }
 
+#[derive(Default)]
+pub(crate) struct CompareDisplayCache {
+    key: Option<(u64, u64, String, String, bool)>,
+    raw: Option<Arc<domain::diff::Patch>>,
+    filtered: Option<Arc<domain::diff::Patch>>,
+}
+
+impl CompareDisplayCache {
+    pub(crate) fn clear(&mut self) {
+        *self = Self::default();
+    }
+
+    pub(crate) fn read(
+        &mut self,
+        tab: &crate::app::session::Tab,
+        filtered: bool,
+    ) -> Result<Arc<domain::diff::Patch>, ops::CompareFailure> {
+        let stable_endpoint = |reference: &str| {
+            if reference == "HEAD" {
+                return tab.head_oid.clone();
+            }
+            tab.ref_oids.get(reference).cloned().or_else(|| {
+                ((reference.len() == 40 || reference.len() == 64)
+                    && reference.bytes().all(|byte| byte.is_ascii_hexdigit()))
+                .then(|| reference.to_owned())
+            })
+        };
+        let endpoints = if tab.compare_worktree {
+            None
+        } else if let (Some(base), Some(target)) = (&tab.compare_base, &tab.compare_target) {
+            stable_endpoint(base).zip(stable_endpoint(target))
+        } else {
+            tab.compare_range().and_then(|(newer, older)| {
+                Some((
+                    tab.commits.get(older)?.sha.clone(),
+                    tab.commits.get(newer)?.sha.clone(),
+                ))
+            })
+        };
+        let Some((base, target)) = endpoints else {
+            self.clear();
+            return ops::comparison_patch(tab, filtered).map(Arc::new);
+        };
+        let key = (tab.id, tab.load_id, base, target, tab.compare_three_dot);
+        if self.key.as_ref() != Some(&key) {
+            self.clear();
+            self.key = Some(key);
+        }
+        let patch = if filtered {
+            &mut self.filtered
+        } else {
+            &mut self.raw
+        };
+        if let Some(patch) = patch {
+            return Ok(patch.clone());
+        }
+        let loaded = Arc::new(ops::comparison_patch(tab, filtered)?);
+        *patch = Some(loaded.clone());
+        Ok(loaded)
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn compare_cache_releases_the_previous_generation() {
+    let fixture = crate::test_support::TempRepo::new("compare-display-cache");
+    let path = fixture.path.to_str().unwrap();
+    let repo = Repo::open(path).unwrap();
+    let base = repo.head_oid().unwrap();
+    repo.commit_with(
+        "next",
+        "",
+        &git::CommitOptions {
+            allow_empty: true,
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let mut tab = crate::app::session::load_workspace_tab(
+        path,
+        &LogFilter::default(),
+        &git::GitExecutable::system(),
+    );
+    tab.compare_base = Some(base);
+    tab.compare_target = repo.head_oid();
+    let mut cache = CompareDisplayCache::default();
+    let first = cache.read(&tab, false).ok().unwrap();
+    assert!(Arc::ptr_eq(&first, &cache.read(&tab, false).ok().unwrap()));
+    let old = Arc::downgrade(&first);
+    drop(first);
+    tab.load_id += 1;
+    cache.read(&tab, false).ok().unwrap();
+    assert!(old.upgrade().is_none());
+}
+
 impl HistoryCommands {
     pub(crate) fn load_author_choices(&self, tab_id: u64, choices: Signal<Vec<git::Author>>) {
         let Some((path, executable)) = self.snapshot_repository(tab_id) else {

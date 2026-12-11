@@ -47,20 +47,19 @@ impl WorktreeEdit {
             return Err("Unsupported text format".into());
         }
         let relative = path.strip_prefix(&root).map_err(|e| e.to_string())?;
+        let relative = relative
+            .to_str()
+            .ok_or_else(|| "Unsupported file path".to_string())?;
         let head = repo.head_oid();
-        let base = match repo.snapshot_entries(head.as_deref().unwrap_or("HEAD")) {
-            Ok(entries) => match entries
-                .into_iter()
-                .find(|entry| Path::new(&entry.path) == relative)
-            {
+        let base = match head.as_deref() {
+            Some(sha) => match repo.snapshot_entry(sha, relative).map_err(|e| e.detail())? {
                 Some(entry) => match repo.snapshot_content(&entry.oid).map_err(|e| e.detail())? {
                     git::SnapshotContent::Text(text) => text.replace("\r\n", "\n"),
                     _ => return Err("The HEAD version is not text".into()),
                 },
                 None => String::new(),
             },
-            Err(_) if head.is_none() => String::new(),
-            Err(error) => return Err(error.detail()),
+            None => String::new(),
         };
         Ok(Self {
             root,

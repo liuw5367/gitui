@@ -821,15 +821,7 @@ fn load_repository(
         && filter.path.is_none()
         && filter.message.is_empty()
     {
-        commits
-            .iter()
-            .map(|commit| Commit {
-                sha: commit.sha.clone(),
-                parents: commit.parents.clone(),
-                refs: commit.refs.clone(),
-                ..Commit::default()
-            })
-            .collect()
+        Vec::new()
     } else {
         let graph_started = std::time::Instant::now();
         repo.log_history_graph(filter)
@@ -849,7 +841,7 @@ fn load_repository(
                     graph_started.elapsed().as_millis(),
                 );
             })
-            .unwrap_or_else(|_| commits.clone())
+            .unwrap_or_default()
     };
     let refs = repo.refs().unwrap_or_default();
     let ref_oids = repo.ref_oid_snapshot().unwrap_or_default();
@@ -863,7 +855,11 @@ fn load_repository(
     } else {
         &branch_graph_commits
     };
-    git::decorate_commit_branch_history(&mut commits, branch_graph, &refs);
+    if branch_graph.is_empty() {
+        git::decorate_complete_commit_history(&mut commits, &refs);
+    } else {
+        git::decorate_commit_branch_history(&mut commits, branch_graph, &refs);
+    }
     let graph_commits = compact_graph(graph_commits, &commits);
     let (status, changes) = load_changes_checked(&repo).unwrap_or_default();
     let operation = repo.operation();
@@ -1364,15 +1360,7 @@ fn read_history_refresh(
         && input.filter.path.is_none()
         && input.filter.message.is_empty()
     {
-        commits
-            .iter()
-            .map(|commit| Commit {
-                sha: commit.sha.clone(),
-                parents: commit.parents.clone(),
-                refs: commit.refs.clone(),
-                ..Commit::default()
-            })
-            .collect()
+        Vec::new()
     } else {
         repo.log_history_graph(&input.filter)
             .map_err(|error| error.detail())?
@@ -1388,7 +1376,11 @@ fn read_history_refresh(
     } else {
         &branch_graph_commits
     };
-    git::decorate_commit_branch_history(&mut commits, branch_graph, refs);
+    if branch_graph.is_empty() {
+        git::decorate_complete_commit_history(&mut commits, refs);
+    } else {
+        git::decorate_commit_branch_history(&mut commits, branch_graph, refs);
+    }
     let graph_commits = compact_graph(graph_commits, &commits);
 
     let previous_selected_sha = input.selected_commit_sha.clone();

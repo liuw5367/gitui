@@ -95,8 +95,8 @@ pub(crate) enum ReflogDetailState {
 pub(crate) enum ReflogFileDiffStatus {
     Loading,
     Loaded {
-        patch: domain::diff::Patch,
-        raw_patch: domain::diff::Patch,
+        patch: Arc<domain::diff::Patch>,
+        raw_patch: Arc<domain::diff::Patch>,
     },
     Failed,
 }

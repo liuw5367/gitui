@@ -512,6 +512,18 @@ fn center_content(
             snapshot::clear_preview(preview);
         }
     });
+    let compare_visible = computed(move || {
+        mode.get() == crate::Mode::History
+            && current.with(|tab| {
+                tab.as_ref().is_some_and(|tab| {
+                    tab.compare_range().is_some()
+                        || tab.compare_target.is_some()
+                            && (tab.compare_worktree || tab.compare_base.is_some())
+                })
+            })
+    });
+    let compare_cache =
+        std::cell::RefCell::new(crate::features::history::commands::CompareDisplayCache::default());
     return view()
         .w_full()
         .h_full()
@@ -520,6 +532,10 @@ fn center_content(
         .relative()
         .child(dynamic(move || -> AnyElement {
             let current_mode = mode.get();
+            if !compare_visible.get() {
+                compare_cache.borrow_mut().clear();
+            }
+
             let reflog_visible = current_mode == crate::Mode::Refs
                 && refs.state.selected_tab.get() == refs::state::RefsTab::Reflog
                 && current_error.get().is_none()
@@ -609,41 +625,48 @@ fn center_content(
                                 &[("from", from), ("to", to)],
                             )
                         };
-                        let (patch, feedback) =
-                            match crate::features::history::ops::comparison_patch(&tab, false) {
-                                Ok(patch) if patch.raw.trim().is_empty() => {
-                                    (patch, Some("compare.noChanges"))
-                                }
-                                Ok(patch) => (patch, None),
-                                Err(
-                                    crate::features::history::ops::CompareFailure::IdenticalEndpoints,
-                                ) => (domain::diff::Patch::default(), Some("compare.sameEndpoint")),
-                                Err(
-                                    crate::features::history::ops::CompareFailure::UnrelatedHistories,
-                                ) => (domain::diff::Patch::default(), Some("compare.unrelated")),
-                                Err(crate::features::history::ops::CompareFailure::Git) => {
-                                    (domain::diff::Patch::default(), Some("compare.failed"))
-                                }
-                            };
+                        let (patch, feedback) = match compare_cache.borrow_mut().read(&tab, false) {
+                            Ok(patch) if patch.raw.trim().is_empty() => {
+                                (patch, Some("compare.noChanges"))
+                            }
+                            Ok(patch) => (patch, None),
+                            Err(
+                                crate::features::history::ops::CompareFailure::IdenticalEndpoints,
+                            ) => (std::sync::Arc::default(), Some("compare.sameEndpoint")),
+                            Err(
+                                crate::features::history::ops::CompareFailure::UnrelatedHistories,
+                            ) => (std::sync::Arc::default(), Some("compare.unrelated")),
+                            Err(crate::features::history::ops::CompareFailure::Git) => {
+                                (std::sync::Arc::default(), Some("compare.failed"))
+                            }
+                        };
                         (label, patch, feedback)
                     } else {
                         match tab.file_patch.clone() {
-                            Some((path, patch)) => (path, patch, None),
+                            Some((path, patch)) => (path, std::sync::Arc::new(patch), None),
                             None => (
                                 tab.selected_commit()
                                     .map(|commit| commit.short.clone())
                                     .unwrap_or_default(),
-                                tab.patch.clone(),
+                                std::sync::Arc::new(tab.patch.clone()),
                                 None,
                             ),
                         }
                     };
                     let ignore_whitespace = history.diff.state.ignore_whitespace.get();
-                    let patch = if ignore_whitespace {
-                        crate::features::history::ops::diff_patch_for_tab(&tab, true)
-                    } else {
-                        raw_patch.clone()
-                    };
+                    let filtered = ignore_whitespace.then(|| {
+                        if compare_active {
+                            compare_cache
+                                .borrow_mut()
+                                .read(&tab, true)
+                                .unwrap_or_default()
+                        } else {
+                            std::sync::Arc::new(crate::features::history::ops::diff_patch_for_tab(
+                                &tab, true,
+                            ))
+                        }
+                    });
+                    let patch = filtered.as_deref().unwrap_or(&raw_patch);
                     let return_title = if compare_active {
                         label.clone()
                     } else {
@@ -682,22 +705,29 @@ fn center_content(
                     } else {
                         None
                     };
-                    let tool = history.session.settings.with(|settings| settings.diff_tool.clone());
+                    let tool = history
+                        .session
+                        .settings
+                        .with(|settings| settings.diff_tool.clone());
                     let external_diff: Option<std::sync::Arc<dyn Fn()>> =
                         if matches!(tool.as_str(), "filemerge" | "kaleidoscope")
                             && compare_feedback.is_none()
                             && (compare_active || tab.selected_commit().is_some())
                         {
                             let notice = history.notice;
-                            Some(std::sync::Arc::new(move || {
-                                let tab = tab.clone();
-                                let tool = tool.clone();
-                                diff::launch_external_diff(notice, language, move || {
-                                    crate::features::history::ops::open_history_difftool(
-                                        &tab, &tool, compare_active, ignore_whitespace,
-                                    )
-                                });
-                            }))
+                            crate::features::history::ops::HistoryDiffToolTarget::from_tab(
+                                &tab,
+                                compare_active,
+                            )
+                            .map(|target| {
+                                std::sync::Arc::new(move || {
+                                    let target = target.clone();
+                                    let tool = tool.clone();
+                                    diff::launch_external_diff(notice, language, move || {
+                                        target.open(&tool, ignore_whitespace)
+                                    });
+                                }) as std::sync::Arc<dyn Fn()>
+                            })
                         } else {
                             None
                         };
@@ -706,7 +736,7 @@ fn center_content(
                         &history.diff,
                         language,
                         patch,
-                        raw_patch,
+                        &raw_patch,
                         compare_feedback,
                         return_title,
                         return_to_history,
@@ -741,15 +771,10 @@ fn center_content(
                     };
                     // 差异状态自身带 Reflog 行身份；这里不订阅行选中信号，避免重建整个中栏。
                     if refs.state.selected_tab.get() == refs::state::RefsTab::Reflog
-                        && let Some(file_diff) = refs
-                            .state
-                            .reflog_file_diff
-                            .get()
-                            .filter(|diff| {
-                                diff.selection.tab_id == tab.id && diff.selection.path == tab.path
-                            })
+                        && let Some(file_diff) = refs.state.reflog_file_diff.get().filter(|diff| {
+                            diff.selection.tab_id == tab.id && diff.selection.path == tab.path
+                        })
                     {
-                        let selection = file_diff.selection.clone();
                         match file_diff.status.clone() {
                             refs::state::ReflogFileDiffStatus::Loading => {
                                 return inspector::reflog_commit_placeholder(
@@ -841,7 +866,12 @@ fn center_content(
                 .w_full()
                 .h_full()
                 .z_index(1)
-                .child(snapshot::preview_panel(entry, &snapshot_commands, language, close))
+                .child(snapshot::preview_panel(
+                    entry,
+                    &snapshot_commands,
+                    language,
+                    close,
+                ))
                 .into_element()
         }));
 }
@@ -853,8 +883,8 @@ fn reflog_file_diff_view(
     refs: RefsCommands,
     file_diff: refs::state::ReflogFileDiffState,
     title: String,
-    patch: domain::diff::Patch,
-    raw_patch: domain::diff::Patch,
+    patch: std::sync::Arc<domain::diff::Patch>,
+    raw_patch: std::sync::Arc<domain::diff::Patch>,
 ) -> AnyElement {
     let index = file_diff
         .files

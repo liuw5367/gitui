@@ -836,43 +836,44 @@ fn comparison_endpoints(
     repo: &Repo,
     tab: &Tab,
 ) -> Result<(String, Option<String>), CompareFailure> {
-    if tab.compare_worktree {
-        let target = tab.compare_target.as_deref().ok_or(CompareFailure::Git)?;
-        let target = repo
-            .resolve_commit(target)
-            .map_err(|_| CompareFailure::Git)?;
-        return Ok((target, None));
-    }
-    let (base, target) = if let (Some(base), Some(target)) =
-        (tab.compare_base.as_deref(), tab.compare_target.as_deref())
-    {
-        (base.to_string(), target.to_string())
-    } else {
-        let (newer, older) = tab.compare_range().ok_or(CompareFailure::Git)?;
-        let base = tab
-            .commits
-            .get(older)
-            .ok_or(CompareFailure::Git)?
-            .sha
-            .clone();
-        let target = tab
-            .commits
-            .get(newer)
-            .ok_or(CompareFailure::Git)?
-            .sha
-            .clone();
-        (base, target)
+    let (base, target) = comparison_inputs(tab).ok_or(CompareFailure::Git)?;
+    let Some(target) = target else {
+        return repo
+            .resolve_commit(&base)
+            .map(|base| (base, None))
+            .map_err(|_| CompareFailure::Git);
     };
-    let base = repo
-        .resolve_commit(base.as_str())
-        .map_err(|_| CompareFailure::Git)?;
+    resolve_comparison(repo, &base, &target, tab.compare_three_dot)
+}
+
+fn comparison_inputs(tab: &Tab) -> Option<(String, Option<String>)> {
+    if tab.compare_worktree {
+        return Some((tab.compare_target.clone()?, None));
+    }
+    if let (Some(base), Some(target)) = (&tab.compare_base, &tab.compare_target) {
+        return Some((base.clone(), Some(target.clone())));
+    }
+    let (newer, older) = tab.compare_range()?;
+    Some((
+        tab.commits.get(older)?.sha.clone(),
+        Some(tab.commits.get(newer)?.sha.clone()),
+    ))
+}
+
+fn resolve_comparison(
+    repo: &Repo,
+    base: &str,
+    target: &str,
+    three_dot: bool,
+) -> Result<(String, Option<String>), CompareFailure> {
+    let base = repo.resolve_commit(base).map_err(|_| CompareFailure::Git)?;
     let target = repo
-        .resolve_commit(target.as_str())
+        .resolve_commit(target)
         .map_err(|_| CompareFailure::Git)?;
     if base == target {
         return Err(CompareFailure::IdenticalEndpoints);
     }
-    let base = if tab.compare_three_dot {
+    let base = if three_dot {
         repo.merge_base(base.as_str(), target.as_str())
             .map_err(|_| CompareFailure::Git)?
             .ok_or(CompareFailure::UnrelatedHistories)?
@@ -882,26 +883,81 @@ fn comparison_endpoints(
     Ok((base, Some(target)))
 }
 
-pub(crate) fn open_history_difftool(
-    tab: &Tab,
-    tool: &str,
-    compare: bool,
-    ignore_whitespace: bool,
-) -> Result<(), String> {
-    let repo = tab.open_repo().map_err(|error| error.detail())?;
-    if compare {
-        let (base, target) =
-            comparison_endpoints(&repo, tab).map_err(|error| format!("{error:?}"))?;
-        return repo
-            .open_comparison_difftool(tool, &base, target.as_deref(), None, ignore_whitespace)
-            .map_err(|error| error.detail());
+#[derive(Clone)]
+pub(crate) struct HistoryDiffToolTarget {
+    path: String,
+    executable: git::GitExecutable,
+    input: HistoryDiffToolInput,
+}
+
+#[derive(Clone)]
+enum HistoryDiffToolInput {
+    Commit {
+        sha: String,
+        file: Option<String>,
+    },
+    Compare {
+        base: String,
+        target: Option<String>,
+        three_dot: bool,
+    },
+}
+
+impl HistoryDiffToolTarget {
+    pub(crate) fn from_tab(tab: &Tab, compare: bool) -> Option<Self> {
+        let input = if compare {
+            let (base, target) = comparison_inputs(tab)?;
+            HistoryDiffToolInput::Compare {
+                base,
+                target,
+                three_dot: tab.compare_three_dot,
+            }
+        } else {
+            HistoryDiffToolInput::Commit {
+                sha: tab.selected_commit()?.sha.clone(),
+                file: tab.file_patch.as_ref().map(|(path, _)| path.clone()),
+            }
+        };
+        Some(Self {
+            path: tab.path.clone(),
+            executable: tab.git_executable.clone(),
+            input,
+        })
     }
-    if let Some(commit) = tab.selected_commit() {
-        let path = tab.file_patch.as_ref().map(|(path, _)| path.as_str());
-        repo.open_commit_difftool(tool, &commit.sha, path, ignore_whitespace)
+
+    pub(crate) fn open(&self, tool: &str, ignore_whitespace: bool) -> Result<(), String> {
+        let repo = Repo::open_with_executable(&self.path, &self.executable)
             .map_err(|error| error.detail())?;
+        match &self.input {
+            HistoryDiffToolInput::Commit { sha, file } => {
+                repo.open_commit_difftool(tool, sha, file.as_deref(), ignore_whitespace)
+            }
+            HistoryDiffToolInput::Compare {
+                base,
+                target,
+                three_dot,
+            } => {
+                let (base, target) = if let Some(target) = target {
+                    resolve_comparison(&repo, base, target, *three_dot)
+                        .map_err(|error| format!("{error:?}"))?
+                } else {
+                    (
+                        repo.resolve_commit(base)
+                            .map_err(|_| format!("{:?}", CompareFailure::Git))?,
+                        None,
+                    )
+                };
+                repo.open_comparison_difftool(
+                    tool,
+                    &base,
+                    target.as_deref(),
+                    None,
+                    ignore_whitespace,
+                )
+            }
+        }
+        .map_err(|error| error.detail())
     }
-    Ok(())
 }
 
 /// Commit comparison patch. Fewer than two selected commits means no range.

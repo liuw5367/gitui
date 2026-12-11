@@ -115,6 +115,36 @@ pub struct LogFilter {
     pub path: Option<String>,
 }
 
+fn parse_snapshot_entry(record: &[u8]) -> Result<SnapshotEntry, GitError> {
+    let invalid = || GitError::Parse {
+        context: "ls-tree".into(),
+        detail: "invalid snapshot entry".into(),
+    };
+    let tab = record
+        .iter()
+        .position(|byte| *byte == b'\t')
+        .ok_or_else(invalid)?;
+    let fields = std::str::from_utf8(&record[..tab]).map_err(|_| invalid())?;
+    let mut fields = fields.split(' ');
+    let _mode = fields.next();
+    let kind = fields.next().ok_or_else(invalid)?;
+    let oid = fields.next().ok_or_else(invalid)?;
+    let mut path = String::new();
+    // 转义无效 UTF-8 和反斜杠，避免不同 Git 路径合并为同一树节点。
+    for chunk in record[tab + 1..].utf8_chunks() {
+        path.push_str(&chunk.valid().replace('\\', "\\\\"));
+        for byte in chunk.invalid() {
+            use std::fmt::Write as _;
+            let _ = write!(path, "\\x{byte:02x}");
+        }
+    }
+    Ok(SnapshotEntry {
+        path,
+        oid: oid.into(),
+        submodule: kind == "commit",
+    })
+}
+
 fn validate_snapshot_oid(oid: &str) -> Result<(), GitError> {
     if !matches!(oid.len(), 40 | 64) || !oid.bytes().all(|byte| byte.is_ascii_hexdigit()) {
         return Err(GitError::Parse {
@@ -375,36 +405,36 @@ impl Repo {
         output
             .split(|byte| *byte == 0)
             .filter(|record| !record.is_empty())
-            .map(|record| {
-                let invalid = || GitError::Parse {
-                    context: "ls-tree".into(),
-                    detail: "invalid snapshot entry".into(),
-                };
-                let tab = record
-                    .iter()
-                    .position(|byte| *byte == b'\t')
-                    .ok_or_else(invalid)?;
-                let fields = std::str::from_utf8(&record[..tab]).map_err(|_| invalid())?;
-                let mut fields = fields.split(' ');
-                let _mode = fields.next();
-                let kind = fields.next().ok_or_else(invalid)?;
-                let oid = fields.next().ok_or_else(invalid)?;
-                let mut path = String::new();
-                // 转义无效 UTF-8 和反斜杠，避免不同 Git 路径合并为同一树节点。
-                for chunk in record[tab + 1..].utf8_chunks() {
-                    path.push_str(&chunk.valid().replace('\\', "\\\\"));
-                    for byte in chunk.invalid() {
-                        use std::fmt::Write as _;
-                        let _ = write!(path, "\\x{byte:02x}");
-                    }
-                }
-                Ok(SnapshotEntry {
-                    path,
-                    oid: oid.into(),
-                    submodule: kind == "commit",
-                })
-            })
+            .map(parse_snapshot_entry)
             .collect()
+    }
+
+    /// 在提交的树中按字节精确查找一个仓库相对路径。
+    pub fn snapshot_entry(&self, sha: &str, path: &str) -> Result<Option<SnapshotEntry>, GitError> {
+        let output = self.run_git_full(&[
+            "--literal-pathspecs",
+            "ls-tree",
+            "-z",
+            "--full-tree",
+            "--end-of-options",
+            sha,
+            "--",
+            path,
+        ])?;
+        for record in output
+            .split(|byte| *byte == 0)
+            .filter(|record| !record.is_empty())
+        {
+            let Some(separator) = record.iter().position(|byte| *byte == b'\t') else {
+                continue;
+            };
+            if &record[separator + 1..] == path.as_bytes()
+                && !record[..separator].starts_with(b"040000 tree ")
+            {
+                return parse_snapshot_entry(record).map(Some);
+            }
+        }
+        Ok(None)
     }
 
     /// 把指定 blob 的原始字节流式写入预览文件。调用方负责关闭和清理文件。
@@ -708,18 +738,70 @@ pub fn decorate_commit_branch_history(commits: &mut [Commit], graph: &[Commit], 
         return;
     }
 
+    let Some(mut memberships) = branch_memberships(graph, refs) else {
+        return;
+    };
+    let indexes = graph
+        .iter()
+        .enumerate()
+        .map(|(index, commit)| (commit.sha.as_str(), index))
+        .collect::<std::collections::HashMap<_, _>>();
+    let current_branch = current_branch_name(refs);
+    for commit in commits {
+        if let Some(&index) = indexes.get(commit.sha.as_str()) {
+            assign_branches(
+                commit,
+                std::mem::take(&mut memberships[index]),
+                current_branch,
+            );
+        }
+    }
+}
+
+/// 给完整历史添加分支归属，直接读取随后要更新的同一组提交。
+pub fn decorate_complete_commit_history(commits: &mut [Commit], refs: &Refs) {
+    let Some(memberships) = branch_memberships(commits, refs) else {
+        return;
+    };
+    let current_branch = current_branch_name(refs);
+    for (commit, branches) in commits.iter_mut().zip(memberships) {
+        assign_branches(commit, branches, current_branch);
+    }
+}
+
+fn current_branch_name(refs: &Refs) -> Option<&str> {
+    refs.branches
+        .iter()
+        .find(|branch| branch.current)
+        .map(|branch| branch.name.as_str())
+}
+
+fn assign_branches(
+    commit: &mut Commit,
+    branches: std::collections::HashSet<String>,
+    current: Option<&str>,
+) {
+    let mut branches = branches.into_iter().collect::<Vec<_>>();
+    branches.sort_by(|left, right| {
+        let left_current = current == Some(left.as_str());
+        let right_current = current == Some(right.as_str());
+        right_current
+            .cmp(&left_current)
+            .then_with(|| left.cmp(right))
+    });
+    commit.branches = branches;
+}
+
+fn branch_memberships(
+    graph: &[Commit],
+    refs: &Refs,
+) -> Option<Vec<std::collections::HashSet<String>>> {
     let mut branch_names = refs
         .branches
         .iter()
         .map(|branch| branch.name.clone())
         .collect::<std::collections::HashSet<_>>();
     branch_names.extend(refs.remote_branches.iter().map(RemoteBranch::full_name));
-    let current_branch = refs
-        .branches
-        .iter()
-        .find(|branch| branch.current)
-        .map(|branch| branch.name.as_str());
-
     let indexes = graph
         .iter()
         .enumerate()
@@ -729,7 +811,7 @@ pub fn decorate_commit_branch_history(commits: &mut [Commit], graph: &[Commit], 
     let mut remaining_children = vec![0usize; graph.len()];
     for (child_index, commit) in graph.iter().enumerate() {
         if child_index % 256 == 0 && crate::exec::read_is_cancelled() {
-            return;
+            return None;
         }
         for parent in &commit.parents {
             let Some(parent_index) = indexes.get(parent.as_str()).copied() else {
@@ -770,20 +852,7 @@ pub fn decorate_commit_branch_history(commits: &mut [Commit], graph: &[Commit], 
         }
     }
 
-    for commit in commits {
-        let Some(index) = indexes.get(commit.sha.as_str()).copied() else {
-            continue;
-        };
-        let mut branches = branch_sets[index].iter().cloned().collect::<Vec<_>>();
-        branches.sort_by(|left, right| {
-            let left_current = current_branch == Some(left.as_str());
-            let right_current = current_branch == Some(right.as_str());
-            right_current
-                .cmp(&left_current)
-                .then_with(|| left.cmp(right))
-        });
-        commit.branches = branches;
-    }
+    Some(branch_sets)
 }
 
 fn push_path(args: &mut Vec<String>, path: Option<&str>) {
@@ -868,6 +937,13 @@ mod tests {
 
         let first = repo.snapshot_entries("HEAD^").unwrap();
         let second = repo.snapshot_entries("HEAD").unwrap();
+        let special = "tab\tline\nname";
+        assert_eq!(
+            repo.snapshot_entry("HEAD", special).unwrap().as_ref(),
+            second.iter().find(|entry| entry.path == special)
+        );
+        assert!(repo.snapshot_entry("HEAD", "nested/*").unwrap().is_none());
+        assert!(repo.snapshot_entry("HEAD", "nested").unwrap().is_none());
         let content = |entries: &[SnapshotEntry], path: &str| {
             let entry = entries.iter().find(|entry| entry.path == path).unwrap();
             repo.snapshot_content(&entry.oid).unwrap()

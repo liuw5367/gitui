@@ -855,17 +855,17 @@ impl RefsCommands {
             let result = read.run(|| {
                 git::Repo::open_with_executable(repo_path.as_str(), &git_executable)
                     .and_then(|repo| {
-                        let raw_patch = repo.patch_for_path_with_whitespace(
+                        let raw_patch = std::sync::Arc::new(repo.patch_for_path_with_whitespace(
                             sha.as_str(),
                             query_path.as_str(),
                             false,
-                        )?;
+                        )?);
                         let patch = if ignore_whitespace {
-                            repo.patch_for_path_with_whitespace(
+                            std::sync::Arc::new(repo.patch_for_path_with_whitespace(
                                 sha.as_str(),
                                 query_path.as_str(),
                                 true,
-                            )?
+                            )?)
                         } else {
                             raw_patch.clone()
                         };

@@ -253,8 +253,8 @@ pub(crate) fn diff(
     state: &DiffState,
     cmd: &DiffCommands,
     language: Signal<SharedString>,
-    patch: Patch,
-    raw_patch: Patch,
+    patch: &Patch,
+    raw_patch: &Patch,
     empty_feedback: Option<&'static str>,
     return_title: String,
     return_to_history: std::sync::Arc<dyn Fn()>,
@@ -262,7 +262,7 @@ pub(crate) fn diff(
     file_name: Option<String>,
     file_navigation: Option<FileNavigation>,
     external_diff: Option<std::sync::Arc<dyn Fn()>>,
-) -> impl IntoElement {
+) -> impl IntoElement + use<> {
     let title_bar = diff_title_bar(
         language,
         "history.backToList",
@@ -284,8 +284,8 @@ pub(crate) fn diff(
             state,
             cmd,
             language,
-            &patch,
-            &raw_patch,
+            patch,
+            raw_patch,
             empty_feedback,
             open_blame,
             None,
