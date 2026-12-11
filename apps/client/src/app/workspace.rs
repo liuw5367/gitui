@@ -84,6 +84,15 @@ pub(crate) fn workspace(handles: &AppHandles) -> impl IntoElement + use<> {
         view_state
             .visible_anchors
             .update(|anchors| anchors.retain(|id, _| open_ids.contains(id)));
+        view_state
+            .snapshot_tabs
+            .update(|tabs| tabs.retain(|id| open_ids.contains(id)));
+        view_state
+            .snapshot_expanded
+            .update(|expanded| expanded.retain(|id, _| open_ids.contains(id)));
+        view_state
+            .diff_history_anchor
+            .update(|anchors| anchors.retain(|id, _| open_ids.contains(id)));
         if previous == id {
             return;
         }
