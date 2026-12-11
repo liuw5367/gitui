@@ -114,6 +114,9 @@ pub(crate) struct ReflogFileDiffState {
 
 #[derive(Clone)]
 pub(crate) struct RefsState {
+    /// None means the remote list must be collected when the repository is visible.
+    pub(crate) pending_tag_restore:
+        Signal<std::collections::BTreeMap<u64, Option<std::collections::BTreeSet<String>>>>,
     pub(crate) push_tag: Signal<Option<(u64, String)>>,
     pub(crate) delete_branch: Signal<Option<BranchDelete>>,
     pub(crate) delete_tag: Signal<Option<(u64, String, Option<String>)>>,

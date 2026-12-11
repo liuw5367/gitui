@@ -354,6 +354,7 @@ impl RefsCommands {
 
         let language = self.language;
         let notice = self.notice;
+        let pending_restore = self.state.pending_tag_restore;
         let operation_for_ui = operation;
         let session = self.session.clone();
         Owner::detached().run(|| {
@@ -371,10 +372,39 @@ impl RefsCommands {
                                 .iter_mut()
                                 .find(|tab| tab.id == tab_id && tab.path == path)
                             {
-                                if let Some((remote, before)) = &read_before
-                                    && current.remote_tags.get(remote) != before.as_ref()
-                                {
-                                    return;
+                                if let Some((remote, before)) = &read_before {
+                                    let restoring = matches!(
+                                        &operation_for_ui,
+                                        RemoteOperation::ReadTags {
+                                            restore_visibility: true,
+                                            ..
+                                        }
+                                    );
+                                    let pending = pending_restore.with_untracked(|entries| {
+                                        entries.get(&tab_id).is_some_and(|names| {
+                                            names
+                                                .as_ref()
+                                                .is_none_or(|names| names.contains(remote))
+                                        })
+                                    });
+                                    if (pending && !restoring)
+                                        || current.remote_tags.get(remote) != before.as_ref()
+                                    {
+                                        return;
+                                    }
+                                    if restoring
+                                        && current.loaded
+                                        && current.refs.remotes.contains(remote)
+                                    {
+                                        pending_restore.update(|entries| {
+                                            if let Some(Some(names)) = entries.get_mut(&tab_id) {
+                                                names.remove(remote);
+                                                if names.is_empty() {
+                                                    entries.remove(&tab_id);
+                                                }
+                                            }
+                                        });
+                                    }
                                 }
                                 if let RemoteOperation::DeleteTag {
                                     name, local_target, ..

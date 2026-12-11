@@ -763,6 +763,7 @@ fn workspace_content() -> impl IntoElement {
     // 引用管理（P3 批 A）：页签与 reflog 过滤收进 RefsState，用例收进 RefsCommands。
     // 「切到某个提交」的确认流程归恢复功能，这里只是持有它的用例。
     let refs_state = features::refs::state::RefsState {
+        pending_tag_restore: signal(Default::default()),
         push_tag: signal(None),
         delete_branch: signal(None),
         delete_tag: signal(None),
@@ -962,17 +963,6 @@ fn workspace_content() -> impl IntoElement {
             (tag_sidebar.get() || history_visible).then(|| (tab.id, tab.refs.remotes.clone()))
         })
     });
-    effect({
-        let refs = handles.refs.clone();
-        move || {
-            if let Some((id, remotes)) = remote_tag_targets.get() {
-                for remote in remotes {
-                    refs.read_remote_tags_at(id, remote, false);
-                }
-            }
-        }
-    });
-
     let sync_task = handles.sync.state.task;
     let remote_tag_sync = computed(move || {
         sync_task.with(|task| {
@@ -995,18 +985,46 @@ fn workspace_content() -> impl IntoElement {
     });
     effect({
         let refs = handles.refs.clone();
+        let previous_targets = std::cell::RefCell::new(None);
+        let previous_sync = std::cell::Cell::new(None);
         move || {
-            let Some((id, restore)) = remote_tag_sync.get() else {
-                return;
-            };
-            let Some((active_id, remotes)) = remote_tag_targets.get() else {
-                return;
-            };
-            if active_id != id {
-                return;
+            let sync = remote_tag_sync.get();
+            let new_sync = sync.filter(|_| previous_sync.replace(sync) != sync);
+            if sync.is_none() {
+                previous_sync.set(None);
             }
-            for remote in remotes {
-                refs.read_remote_tags_at(id, remote, restore);
+            let targets = remote_tag_targets.get();
+            let changed_targets = *previous_targets.borrow() != targets;
+            *previous_targets.borrow_mut() = targets.clone();
+            let pending = refs.state.pending_tag_restore;
+            let live = tabs.with(|tabs| {
+                tabs.iter()
+                    .map(|tab| tab.id)
+                    .collect::<std::collections::BTreeSet<_>>()
+            });
+            pending.update(|entries| {
+                entries.retain(|id, _| live.contains(id));
+                if let Some((id, true)) = new_sync.filter(|(id, _)| live.contains(id)) {
+                    entries.insert(id, None);
+                }
+            });
+            if let Some((id, remotes)) = targets
+                && (changed_targets || new_sync.is_some_and(|(synced, _)| synced == id))
+            {
+                pending.update(|entries| {
+                    if let Some(names @ None) = entries.get_mut(&id) {
+                        *names = Some(remotes.iter().cloned().collect());
+                    }
+                });
+                for remote in remotes {
+                    let restore = pending.with_untracked(|entries| {
+                        entries
+                            .get(&id)
+                            .and_then(Option::as_ref)
+                            .is_some_and(|names| names.contains(&remote))
+                    });
+                    refs.read_remote_tags_at(id, remote, restore);
+                }
             }
         }
     });
