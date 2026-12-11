@@ -36,7 +36,13 @@ pub(crate) fn parse_track(track: &str) -> (u32, u32) {
 
 pub(crate) fn parse_log(text: &str) -> Result<Vec<Commit>, GitError> {
     let mut commits = Vec::new();
-    for record in text.split('\u{1e}') {
+    for (index, record) in text.split('\u{1e}').enumerate() {
+        if index % 256 == 0 && crate::exec::read_is_cancelled() {
+            return Err(GitError::Parse {
+                context: "git log".into(),
+                detail: "Git read cancelled".into(),
+            });
+        }
         let record = record.trim_start_matches('\n');
         if record.trim().is_empty() {
             continue;

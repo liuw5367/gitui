@@ -83,6 +83,8 @@ impl AppHandles {
             window: signal(None),
             main_window: self.session.main_window,
             settings_window: signal(None),
+            read_cancellation: Default::default(),
+            repository_read_gate: Default::default(),
             refresh_requests: std::sync::Arc::new(std::sync::Mutex::new(
                 std::collections::HashMap::new(),
             )),
@@ -130,6 +132,8 @@ impl AppHandles {
             file_tree_expanded: signal(None),
             snapshot_tabs: signal(Default::default()),
             inspector_demand: signal(None),
+            inspector_read: signal(Default::default()),
+            multi_inspector_read: signal(Default::default()),
             snapshot_tree: signal_with(None, SignalEquals::Never),
             snapshot_expanded: signal(Default::default()),
             snapshot_preview: signal_with(None, SignalEquals::Never),

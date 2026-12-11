@@ -4,6 +4,59 @@ use domain::GitError;
 use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+/// 一次界面只读请求的取消信号。在实际执行命令的阻塞线程中启用。
+#[derive(Clone, Default)]
+pub struct ReadCancellation(Arc<AtomicBool>);
+
+impl PartialEq for ReadCancellation {
+    fn eq(&self, other: &Self) -> bool {
+        self.same_request(other)
+    }
+}
+
+impl Eq for ReadCancellation {}
+
+pub(crate) fn read_is_cancelled() -> bool {
+    READ_CANCELLATION.with(|slot| {
+        slot.borrow()
+            .as_ref()
+            .is_some_and(ReadCancellation::is_cancelled)
+    })
+}
+
+thread_local! {
+    static READ_CANCELLATION: std::cell::RefCell<Option<ReadCancellation>> = const {
+        std::cell::RefCell::new(None)
+    };
+}
+
+impl ReadCancellation {
+    pub fn cancel(&self) {
+        self.0.store(true, Ordering::Release);
+    }
+
+    pub fn is_cancelled(&self) -> bool {
+        self.0.load(Ordering::Acquire)
+    }
+
+    pub fn same_request(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
+    }
+
+    pub fn run<T>(&self, read: impl FnOnce() -> T) -> T {
+        struct Restore(Option<ReadCancellation>);
+        impl Drop for Restore {
+            fn drop(&mut self) {
+                READ_CANCELLATION.with(|slot| slot.replace(self.0.take()));
+            }
+        }
+        let _restore = Restore(READ_CANCELLATION.with(|slot| slot.replace(Some(self.clone()))));
+        read()
+    }
+}
 
 /// Git 可执行文件。应用显式选择路径；库测试与兼容入口默认使用 PATH 中的 `git`。
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -140,11 +193,15 @@ fn run_git_inner(
         .args(args)
         .env("GIT_TERMINAL_PROMPT", "0")
         .env("GIT_OPTIONAL_LOCKS", "0");
-    let output =
-        observed_output(&mut command, Some(directory)).map_err(|error| GitError::Spawn {
-            program: program.clone(),
-            reason: error.to_string(),
-        })?;
+    let cancellation = READ_CANCELLATION.with(|slot| slot.borrow().clone());
+    let output = match cancellation {
+        Some(cancellation) => cancellable_output(&mut command, directory, &cancellation),
+        None => observed_output(&mut command, Some(directory)),
+    }
+    .map_err(|error| GitError::Spawn {
+        program: program.clone(),
+        reason: error.to_string(),
+    })?;
     if !output.status.success()
         && (output.status.code() != allowed_exit_code || !output.stderr.is_empty())
     {
@@ -165,6 +222,112 @@ fn run_git_inner(
         stdout.truncate(MAX_OUTPUT);
     }
     return Ok(stdout);
+}
+
+/// 大文件预览以文件作为 stdout，保留流式写入和请求取消。
+pub(crate) fn read_status(command: &mut Command) -> std::io::Result<std::process::ExitStatus> {
+    let cancellation = READ_CANCELLATION.with(|slot| slot.borrow().clone());
+    let Some(cancellation) = cancellation else {
+        return command.status();
+    };
+    if cancellation.is_cancelled() {
+        return Err(read_cancelled());
+    }
+    configure_read_process(command);
+    let mut child = command.spawn()?;
+    loop {
+        if cancellation.is_cancelled() {
+            stop_read_process(&mut child);
+            return Err(read_cancelled());
+        }
+        if let Some(status) = child.try_wait()? {
+            return Ok(status);
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+}
+
+fn read_cancelled() -> std::io::Error {
+    std::io::Error::new(std::io::ErrorKind::Interrupted, "Git read cancelled")
+}
+
+fn configure_read_process(command: &mut Command) {
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt;
+        command.process_group(0);
+    }
+}
+
+fn stop_read_process(child: &mut std::process::Child) {
+    #[cfg(unix)]
+    unsafe {
+        // Git 及其子进程在本次读取的独立进程组中。
+        libc::kill(-(child.id() as libc::pid_t), libc::SIGKILL);
+    }
+    let _ = child.kill();
+    let _ = child.wait();
+}
+
+fn cancellable_output(
+    command: &mut Command,
+    directory: &Path,
+    cancellation: &ReadCancellation,
+) -> std::io::Result<std::process::Output> {
+    use std::io::{self, Read};
+    use std::process::{Output, Stdio};
+
+    if cancellation.is_cancelled() {
+        return Err(read_cancelled());
+    }
+    configure_read_process(command);
+    let invocation = Invocation::new(command, Some(directory));
+    let mut child = command
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()?;
+    fn drain(mut pipe: impl Read) -> io::Result<Vec<u8>> {
+        let mut bytes = Vec::new();
+        pipe.read_to_end(&mut bytes)?;
+        Ok(bytes)
+    }
+    std::thread::scope(|scope| {
+        let stdout = child.stdout.take().expect("piped stdout");
+        let stderr = child.stderr.take().expect("piped stderr");
+        let out = scope.spawn(move || drain(stdout));
+        let err = scope.spawn(move || drain(stderr));
+        let status = loop {
+            if cancellation.is_cancelled() {
+                stop_read_process(&mut child);
+                if let Some(invocation) = invocation {
+                    invocation.finish(None, true, &[], &[], false);
+                }
+                return Err(read_cancelled());
+            }
+            if let Some(status) = child.try_wait()?
+                && out.is_finished()
+                && err.is_finished()
+            {
+                break status;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        };
+        let stdout = out
+            .join()
+            .map_err(|_| io::Error::other("Git stdout reader failed"))??;
+        let stderr = err
+            .join()
+            .map_err(|_| io::Error::other("Git stderr reader failed"))??;
+        if let Some(invocation) = invocation {
+            invocation.finish(status.code(), false, &stdout, &stderr, false);
+        }
+        Ok(Output {
+            status,
+            stdout,
+            stderr,
+        })
+    })
 }
 
 pub(crate) fn run_git_combined_with_executable_env(
@@ -347,4 +510,38 @@ pub fn observed_output(
         }
     }
     result
+}
+
+#[cfg(all(test, unix))]
+mod cancellation_tests {
+    use super::*;
+
+    #[test]
+    fn cancelled_read_reaps_the_git_process_group() {
+        let directory =
+            std::env::temp_dir().join(format!("gitui-cancel-read-{}", std::process::id()));
+        std::fs::create_dir(&directory).unwrap();
+        let started = directory.join("started");
+        let cancellation = ReadCancellation::default();
+        let read = cancellation.clone();
+        let workdir = directory.clone();
+        let worker = std::thread::spawn(move || {
+            let mut command = Command::new("/bin/sh");
+            command
+                .current_dir(&workdir)
+                .args(["-c", "sleep 15 & echo $! > started; wait"]);
+            cancellable_output(&mut command, &workdir, &read)
+        });
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
+        while !started.exists() && std::time::Instant::now() < deadline {
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        let did_start = started.exists();
+        cancellation.cancel();
+        let result = worker.join().unwrap();
+        std::fs::remove_dir_all(directory).unwrap();
+        assert!(did_start);
+        assert_eq!(result.unwrap_err().kind(), std::io::ErrorKind::Interrupted);
+        assert!(std::time::Instant::now() < deadline);
+    }
 }

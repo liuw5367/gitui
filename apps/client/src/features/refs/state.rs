@@ -123,6 +123,9 @@ pub(crate) struct RefsState {
     /// 只保留当前打开的 Reflog 页已加载的行，离开时清空。
     pub(crate) reflog_entries: Signal<Arc<Vec<git::ReflogEntry>>>,
     /// 当前仓库 Reflog 分页状态。
+    pub(crate) reflog_page_read: Signal<git::ReadCancellation>,
+    pub(crate) reflog_detail_read: Signal<git::ReadCancellation>,
+    pub(crate) reflog_diff_read: Signal<git::ReadCancellation>,
     pub(crate) reflog_page: Signal<ReflogPageState>,
     /// 当前选择按原始 Reflog 快照行区分，而非只按 SHA。
     pub(crate) reflog_selection: Signal<Option<ReflogEntryKey>>,

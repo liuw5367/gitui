@@ -13,7 +13,7 @@ type Load<T> = Option<Result<T, domain::GitError>>;
 pub(crate) struct TreeLoad {
     pub(super) revision: Revision,
     pub(super) result: Load<Entries>,
-    pub(super) request: Arc<()>,
+    pub(super) request: git::ReadCancellation,
 }
 
 #[derive(Clone)]
@@ -21,7 +21,25 @@ pub(crate) struct Preview {
     pub(crate) revision: Revision,
     pub(super) entry: SnapshotEntry,
     pub(super) result: Load<Content>,
-    pub(super) request: Arc<()>,
+    pub(super) request: git::ReadCancellation,
+}
+
+pub(crate) fn clear_tree(tree: Signal<Option<TreeLoad>>) {
+    tree.with_untracked(|state| {
+        if let Some(state) = state {
+            state.request.cancel();
+        }
+    });
+    tree.set(None);
+}
+
+pub(crate) fn clear_preview(preview: Signal<Option<Preview>>) {
+    preview.with_untracked(|state| {
+        if let Some(state) = state {
+            state.request.cancel();
+        }
+    });
+    preview.set(None);
 }
 
 pub(crate) fn enabled(state: &HistoryState, tab_id: u64) -> bool {

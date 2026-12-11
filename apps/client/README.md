@@ -23,6 +23,8 @@ RUST_LOG=gitui::history=debug,gitui::diff=debug,nsh_base=debug nsh run
 
 日志记录读取阶段、结果数量、补丁字节数、hunk 数与耗时；不记录仓库路径、提交说明或补丁正文。
 
+仓库切换和窗口关闭会取消不再需要的后台读取。关闭检查器、快照预览或 Reflog 时释放各自的详情请求。已开始的提交、同步和文件保存继续使用原仓库路径。
+
 - 应用数据目录默认是 `~/.config/gitui`，由 `src/brand.rs` 的 `STORAGE_DIR` 决定；`APP_HOME` 可以直接覆盖。解析规则见 [store README](../../crates/store/README.md)。
 - 窗口初始内容区 1392×852，与设计板的内容区一致；最小尺寸为 1100×700。
 - 客户端通过 `window().id("main")` 声明主窗口，并保存 `current_window()` 供菜单与会话操作使用。主窗口隐藏后，由 Dock 重开事件恢复显示。

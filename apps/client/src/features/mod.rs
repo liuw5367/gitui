@@ -67,10 +67,34 @@ pub(crate) struct SessionHandle {
     /// Settings 窗口的原生引用；关闭时清空，重复入口用它置前。
     pub(crate) settings_window: Signal<Option<nsh_core::element::desktop::WindowRef>>,
     /// 每个标签最多运行一个刷新任务；运行期间的重复事件合并为一次后续读取。
+    pub(crate) read_cancellation: Arc<Mutex<git::ReadCancellation>>,
+    pub(crate) repository_read_gate: Arc<Mutex<()>>,
     pub(crate) refresh_requests: Arc<Mutex<HashMap<u64, bool>>>,
 }
 
+pub(crate) fn replace_read(slot: Signal<git::ReadCancellation>) -> git::ReadCancellation {
+    slot.with_untracked(git::ReadCancellation::cancel);
+    let request = git::ReadCancellation::default();
+    slot.set(request.clone());
+    request
+}
+
 impl SessionHandle {
+    pub(crate) fn current_read_cancellation(&self) -> git::ReadCancellation {
+        self.read_cancellation
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone()
+    }
+
+    pub(crate) fn cancel_repository_reads(&self) {
+        let mut current = self
+            .read_cancellation
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        std::mem::take(&mut *current).cancel();
+    }
+
     pub(crate) fn current_git_executable(&self) -> git::GitExecutable {
         return (self.git_executable)();
     }
@@ -168,14 +192,24 @@ impl SessionHandle {
                     let mode = session.mode.get_untracked();
                     let refresh_started = std::time::Instant::now();
                     let refresh_input_for_read = refresh_input.clone();
+                    let cancellation = session.current_read_cancellation();
+                    let read = cancellation.clone();
+                    let gate = session.repository_read_gate.clone();
                     let refresh_result = match blocking(move || {
-                        crate::app::session::read_refresh_snapshot(&refresh_input_for_read, mode)
+                        let _guard = gate.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+                        read.run(|| crate::app::session::read_refresh_snapshot(&refresh_input_for_read, mode))
                     })
                     .await
                     {
                         Ok(result) => result,
                         Err(error) => Err(crate::i18n::with_arguments(session.language.get_untracked().as_str(), "shell.refreshTaskFailed", &[("error", error.to_string())])),
                     };
+                    if cancellation.is_cancelled() {
+                        if !session.repeat_or_finish_refresh(tab_id) {
+                            return;
+                        }
+                        continue;
+                    }
                     match refresh_result {
                         Ok(snapshot) => {
                             log::debug!(
@@ -197,14 +231,22 @@ impl SessionHandle {
                                     active.id == tab_id_at_start
                                         && active.load_id == load_id_at_start
                                         && active.path == path_at_start
+                                        && crate::app::session::RefreshInput::from_tab(active) == refresh_input
                                 })
                             });
                             if !still_active {
-                                session.finish_refresh_request(tab_id);
-                                return;
+                                session.request_refresh_again(tab_id);
+                                if !session.repeat_or_finish_refresh(tab_id) {
+                                    return;
+                                }
+                                continue;
                             }
                             let apply_input = refresh_input.clone();
+                            let check_cancelled = cancellation.clone();
                             let snapshot = match blocking(move || {
+                                if check_cancelled.is_cancelled() {
+                                    return Ok(snapshot);
+                                }
                                 crate::app::session::reconcile_refresh_snapshot(
                                     &refresh_input,
                                     mode,
@@ -345,6 +387,8 @@ impl SessionHandle {
         let recent = self.recent;
         let store_dir = self.store_dir.clone();
         let persist_session = self.persist_session;
+        let cancellation = self.current_read_cancellation();
+        let gate = self.repository_read_gate.clone();
         let load_started = std::time::Instant::now();
         log::debug!(
             target: "gitui::history",
@@ -353,26 +397,35 @@ impl SessionHandle {
         );
         self.task_owner.run(|| {
             spawn(async move {
+                let read = cancellation.clone();
                 let loaded_result = blocking(move || {
-                    let mut loaded = crate::app::session::load_tab_with_executable(
-                        &pending.path,
-                        &pending.filter,
-                        &pending.git_executable,
-                    );
-                    loaded.resume = pending.resume.take();
-                    if loaded.resume.is_some() {
-                        loaded
-                            .sidebar_collapsed
-                            .clone_from(&pending.sidebar_collapsed);
-                    }
-                    loaded.show_commit_diff = pending.show_commit_diff;
-                    pending.install_loaded(loaded);
-                    if pending.error.is_none() {
-                        pending.restore_page(mode);
-                    }
-                    pending
+                    let _guard = gate
+                        .lock()
+                        .unwrap_or_else(std::sync::PoisonError::into_inner);
+                    read.run(|| {
+                        let mut loaded = crate::app::session::load_tab_with_executable(
+                            &pending.path,
+                            &pending.filter,
+                            &pending.git_executable,
+                        );
+                        loaded.resume = pending.resume.take();
+                        if loaded.resume.is_some() {
+                            loaded
+                                .sidebar_collapsed
+                                .clone_from(&pending.sidebar_collapsed);
+                        }
+                        loaded.show_commit_diff = pending.show_commit_diff;
+                        pending.install_loaded(loaded);
+                        if pending.error.is_none() {
+                            pending.restore_page(mode);
+                        }
+                        pending
+                    })
                 })
                 .await;
+                if cancellation.is_cancelled() {
+                    return;
+                }
                 let loaded = match loaded_result {
                     Ok(loaded) => loaded,
                     Err(error) => {
@@ -668,6 +721,9 @@ impl SessionHandle {
             return;
         };
         let old_active = self.active.get_untracked().min(count - 1);
+        if old_active == index {
+            self.cancel_repository_reads();
+        }
         let next_active = if old_active == index {
             index.min(count.saturating_sub(2))
         } else if index < old_active {
@@ -740,6 +796,12 @@ impl SessionHandle {
         }) else {
             return;
         };
+        if self.tabs.with_untracked(|tabs| {
+            tabs.get(active_index)
+                .is_some_and(|tab| ids.contains(&tab.id))
+        }) {
+            self.cancel_repository_reads();
+        }
         batch(|| {
             self.tabs
                 .update(|tabs| tabs.retain(|tab| !ids.contains(&tab.id)));
@@ -765,6 +827,7 @@ impl SessionHandle {
             self.remove_tab_group(anchor, ids);
             return;
         }
+        self.cancel_repository_reads();
         batch(|| {
             self.tabs.set(Vec::new());
             self.active.set(0);
@@ -794,6 +857,7 @@ impl SessionHandle {
     }
 
     fn hide_workspace(&self) {
+        self.cancel_repository_reads();
         self.persist();
         self.dock_reopen_pending.set(true);
         self.tabs
@@ -872,6 +936,9 @@ impl SessionHandle {
         let Some((tab_id, content_cached)) = tab else {
             return;
         };
+        if active.get_untracked() != index {
+            self.cancel_repository_reads();
+        }
         batch(|| {
             active.set(index);
             if !self.auxiliary {
@@ -1071,6 +1138,8 @@ mod session_tab_tests {
             window: signal(None),
             main_window: signal(None),
             settings_window: signal(None),
+            read_cancellation: Default::default(),
+            repository_read_gate: Default::default(),
             refresh_requests: Arc::new(Mutex::new(HashMap::new())),
         };
     }

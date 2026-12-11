@@ -229,8 +229,15 @@ pub(crate) fn diff_view(
                     let root = root.clone();
                     let executable = executable.clone();
                     let result = signal_with(None, SignalEquals::Never);
+                    let read_request = git::ReadCancellation::default();
+                    let cancellation = read_request.clone();
+                    cleanup(move || cancellation.cancel());
                     load(
-                        move || read(&git::Repo::open_with_executable(&root, &executable)?, &side),
+                        move || {
+                            read_request.run(|| {
+                                read(&git::Repo::open_with_executable(&root, &executable)?, &side)
+                            })
+                        },
                         move |value| {
                             result.try_set(Some(value));
                         },

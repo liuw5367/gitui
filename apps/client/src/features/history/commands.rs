@@ -57,21 +57,26 @@ impl HistoryCommands {
         let Some((path, executable)) = self.snapshot_repository(revision.0) else {
             return;
         };
-        let request = Arc::new(());
+        super::snapshot::clear_tree(tree);
+        let request = git::ReadCancellation::default();
         tree.set(Some(TreeLoad {
             revision: revision.clone(),
             result: None,
             request: request.clone(),
         }));
+        let cancellation = request.clone();
         file_preview::load(
             move || {
-                git::Repo::open_with_executable(&path, &executable)?
-                    .snapshot_entries(&revision.1)
-                    .map(Arc::new)
+                cancellation.run(|| {
+                    git::Repo::open_with_executable(&path, &executable)?
+                        .snapshot_entries(&revision.1)
+                        .map(Arc::new)
+                })
             },
             move |result| {
                 if let Some(Some(mut pending)) = tree.try_get()
-                    && Arc::ptr_eq(&pending.request, &request)
+                    && !request.is_cancelled()
+                    && pending.request.same_request(&request)
                 {
                     pending.result = Some(result);
                     tree.try_set(Some(pending));
@@ -85,7 +90,8 @@ impl HistoryCommands {
         let Some((path, executable)) = self.snapshot_repository(revision.0) else {
             return;
         };
-        let request = Arc::new(());
+        super::snapshot::clear_preview(preview);
+        let request = git::ReadCancellation::default();
         let result = entry
             .submodule
             .then(|| Ok(file_preview::Content::Text(entry.oid.clone())));
@@ -98,20 +104,24 @@ impl HistoryCommands {
         if entry.submodule {
             return;
         }
+        let cancellation = request.clone();
         file_preview::load(
             move || {
-                let repo = git::Repo::open_with_executable(&path, &executable)?;
-                file_preview::read(
-                    &repo,
-                    &domain::diff::PreviewSide {
-                        path: entry.path,
-                        oid: Some(entry.oid),
-                    },
-                )
+                cancellation.run(|| {
+                    let repo = git::Repo::open_with_executable(&path, &executable)?;
+                    file_preview::read(
+                        &repo,
+                        &domain::diff::PreviewSide {
+                            path: entry.path,
+                            oid: Some(entry.oid),
+                        },
+                    )
+                })
             },
             move |result| {
                 if let Some(Some(mut pending)) = preview.try_get()
-                    && Arc::ptr_eq(&pending.request, &request)
+                    && !request.is_cancelled()
+                    && pending.request.same_request(&request)
                 {
                     pending.result = Some(result);
                     preview.try_set(Some(pending));
@@ -395,9 +405,12 @@ impl HistoryCommands {
         let tab_id = selection.tab_id;
         let shas = selection.shas.clone();
         let (sender, receiver) = std::sync::mpsc::channel();
+        let request = crate::features::replace_read(self.state.multi_inspector_read);
+        let read = request.clone();
         std::thread::spawn(move || {
-            let result =
-                ops::load_multi_commit_data(path.as_str(), &git_executable, shas.as_slice());
+            let result = read.run(|| {
+                ops::load_multi_commit_data(path.as_str(), &git_executable, shas.as_slice())
+            });
             let _ = sender.send(result);
         });
         let state = self.state.clone();
@@ -406,10 +419,11 @@ impl HistoryCommands {
                 loop {
                     match receiver.try_recv() {
                         Ok(result) => {
-                            if state
-                                .inspector_demand
-                                .get_untracked()
-                                .is_some_and(|(id, _)| id == tab_id)
+                            if !request.is_cancelled()
+                                && state
+                                    .inspector_demand
+                                    .get_untracked()
+                                    .is_some_and(|(id, _)| id == tab_id)
                                 && state.multi_commit_selection.get_untracked().as_ref()
                                     == Some(&selection)
                             {
@@ -588,13 +602,17 @@ impl HistoryCommands {
         let command = self.clone();
         let (sender, receiver) = std::sync::mpsc::channel();
         let load_sha = sha.clone();
+        let cancellation = crate::features::replace_read(self.state.inspector_read);
+        let read = cancellation.clone();
         std::thread::spawn(move || {
-            let result = ops::load_commit_selection(
-                path.as_str(),
-                &git_executable,
-                load_sha.as_str(),
-                short.as_str(),
-            );
+            let result = read.run(|| {
+                ops::load_commit_selection(
+                    path.as_str(),
+                    &git_executable,
+                    load_sha.as_str(),
+                    short.as_str(),
+                )
+            });
             let _ = sender.send(result);
         });
         Owner::detached().run(|| {
@@ -605,7 +623,8 @@ impl HistoryCommands {
                             let mut current_tabs = tabs.get_untracked();
                             let mut changed = false;
                             if let Some(tab) = current_tabs.iter_mut().find(|tab| {
-                                tab.id == tab_id
+                                !cancellation.is_cancelled()
+                                    && tab.id == tab_id
                                     && tab.loaded
                                     && tab.load_id == load_id
                                     && command.state.inspector_demand.get_untracked()
@@ -1209,14 +1228,20 @@ impl HistoryCommands {
         let tabs = self.session.tabs;
         tabs.set(list);
         let (sender, receiver) = std::sync::mpsc::channel();
+        let cancellation = self.session.current_read_cancellation();
+        let read = cancellation.clone();
         std::thread::spawn(move || {
-            let _ = sender.send(ops::reload_with_filter(&snapshot, &filter, &compare_shas));
+            let _ = sender
+                .send(read.run(|| ops::reload_with_filter(&snapshot, &filter, &compare_shas)));
         });
         self.session.task_owner.run(|| {
             spawn(async move {
                 loop {
                     match receiver.try_recv() {
                         Ok(mut loaded) => {
+                            if cancellation.is_cancelled() {
+                                return;
+                            }
                             let mut list = tabs.get_untracked();
                             if let Some(tab) = list
                                 .iter_mut()

@@ -217,8 +217,14 @@ fn match_body(
         if requested == state.inspector_demand.get_untracked() {
             return;
         }
+        state
+            .inspector_read
+            .with_untracked(git::ReadCancellation::cancel);
+        state
+            .multi_inspector_read
+            .with_untracked(git::ReadCancellation::cancel);
         state.inspector_demand.set(requested);
-        state.snapshot_tree.set(None);
+        snapshot::clear_tree(state.snapshot_tree);
         state.multi_commit_data.set(None);
         if let Some((tab_id, _)) = requested {
             if state
@@ -260,6 +266,10 @@ fn match_body(
         if !right_panel_open.get() {
             // The middle column still uses these details while a Reflog file diff is visible.
             if reflog.state.reflog_file_diff.get().is_none() {
+                reflog
+                    .state
+                    .reflog_detail_read
+                    .with_untracked(git::ReadCancellation::cancel);
                 reflog.state.reflog_detail.set(None);
             }
         } else if let Some(selection) = reflog.state.reflog_selection.get_untracked() {
@@ -502,7 +512,7 @@ fn center_content(
                 .as_ref()
                 .is_some_and(|preview| Some(&preview.revision) != revision.as_ref())
         }) {
-            preview.set(None);
+            snapshot::clear_preview(preview);
         }
     });
     return view()
@@ -828,7 +838,7 @@ fn center_content(
             };
             let commands = snapshot_commands.clone();
             let close = move || {
-                preview.set(None);
+                snapshot::clear_preview(preview);
                 if current_has_history_diff.get_untracked() {
                     commands.return_to_history();
                 }

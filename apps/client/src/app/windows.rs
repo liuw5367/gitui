@@ -423,6 +423,7 @@ pub(crate) fn open_worktree_window(handles: &AppHandles, tab_id: u64, path: Stri
         .on_open_change(move |change| {
             if !change.open {
                 message_drafts.set(Default::default());
+                open_session.cancel_repository_reads();
                 open_session.tabs.set(Vec::new());
                 open_session.window.set(None);
                 registry.update(|open| open.retain(|window| window.path != close_path));

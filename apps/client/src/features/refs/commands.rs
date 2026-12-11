@@ -316,15 +316,17 @@ impl RefsCommands {
         let (sender, receiver) = mpsc::channel();
         let askpass = self.askpass.clone();
         let operation_for_worker = operation.clone();
+        let read_cancellation = self.session.current_read_cancellation();
+        let read = read_cancellation.clone();
         std::thread::spawn(move || {
             let executable = tab.git_executable.clone();
             let mut tab = tab;
             if matches!(operation_for_worker, RemoteOperation::ReadTags { .. }) {
-                let result = operation_for_worker.run(&mut tab);
+                let result = read.run(|| operation_for_worker.run(&mut tab));
                 let _ = sender.send(RemoteOperationResult {
                     tab,
                     result,
-                    cancelled: false,
+                    cancelled: read.is_cancelled(),
                 });
                 return;
             }
@@ -360,7 +362,7 @@ impl RefsCommands {
                     match receiver.try_recv() {
                         Ok(result) => {
                             if matches!(operation_for_ui, RemoteOperation::ReadTags { .. })
-                                && result.result.is_err()
+                                && (read_cancellation.is_cancelled() || result.result.is_err())
                             {
                                 return;
                             }
@@ -483,6 +485,9 @@ impl RefsCommands {
     }
 
     fn reset_reflog_cache(&self, identity: Option<ReflogPageIdentity>) {
+        self.state
+            .reflog_page_read
+            .with_untracked(git::ReadCancellation::cancel);
         let request_id = self
             .state
             .reflog_page
@@ -494,7 +499,13 @@ impl RefsCommands {
             .reflog_entries
             .set(std::sync::Arc::new(Vec::new()));
         self.state.reflog_selection.set(None);
+        self.state
+            .reflog_detail_read
+            .with_untracked(git::ReadCancellation::cancel);
         self.state.reflog_detail.set(None);
+        self.state
+            .reflog_diff_read
+            .with_untracked(git::ReadCancellation::cancel);
         self.state.reflog_file_diff.set(None);
         self.state.reflog_page.set(ReflogPageState {
             identity,
@@ -544,10 +555,14 @@ impl RefsCommands {
         let path = tab.path.clone();
         let executable = tab.git_executable.clone();
         let (sender, receiver) = mpsc::channel();
+        let cancellation = crate::features::replace_read(self.state.reflog_page_read);
+        let read = cancellation.clone();
         std::thread::spawn(move || {
-            let result = git::Repo::open_with_executable(path.as_str(), &executable)
-                .and_then(|repo| repo.reflog_page(REFLOG_PAGE_SIZE, offset))
-                .map_err(|_| ());
+            let result = read.run(|| {
+                git::Repo::open_with_executable(path.as_str(), &executable)
+                    .and_then(|repo| repo.reflog_page(REFLOG_PAGE_SIZE, offset))
+                    .map_err(|_| ())
+            });
             let _ = sender.send(result);
         });
 
@@ -557,6 +572,9 @@ impl RefsCommands {
                 loop {
                     match receiver.try_recv() {
                         Ok(result) => {
+                            if cancellation.is_cancelled() {
+                                return;
+                            }
                             command.finish_reflog_page(identity, request_id, offset, result);
                             return;
                         }
@@ -653,6 +671,9 @@ impl RefsCommands {
         if previous_selection.as_ref() != Some(&selection)
             && self.state.reflog_file_diff.get_untracked().is_some()
         {
+            self.state
+                .reflog_diff_read
+                .with_untracked(git::ReadCancellation::cancel);
             self.state.reflog_file_diff.set(None);
         }
         let already_loading_or_loaded = self
@@ -683,14 +704,18 @@ impl RefsCommands {
         let git_executable = tab.git_executable.clone();
         let sha = selection.sha.clone();
         let (sender, receiver) = std::sync::mpsc::channel();
+        let cancellation = crate::features::replace_read(self.state.reflog_detail_read);
+        let read = cancellation.clone();
         std::thread::spawn(move || {
-            let result = git::Repo::open_with_executable(path.as_str(), &git_executable)
-                .and_then(|repo| {
-                    let details = repo.commit_details(sha.as_str())?;
-                    let files = repo.numstat(sha.as_str())?;
-                    Ok((details, files))
-                })
-                .map_err(|_| ());
+            let result = read.run(|| {
+                git::Repo::open_with_executable(path.as_str(), &git_executable)
+                    .and_then(|repo| {
+                        let details = repo.commit_details(sha.as_str())?;
+                        let files = repo.numstat(sha.as_str())?;
+                        Ok((details, files))
+                    })
+                    .map_err(|_| ())
+            });
             let _ = sender.send(result);
         });
 
@@ -703,6 +728,9 @@ impl RefsCommands {
                 loop {
                     match receiver.try_recv() {
                         Ok(result) => {
+                            if cancellation.is_cancelled() {
+                                return;
+                            }
                             let still_exists = reflog_selection_exists(
                                 entries.get_untracked().as_slice(),
                                 &selection,
@@ -811,26 +839,30 @@ impl RefsCommands {
         let sha = selection.sha.clone();
         let query_path = path.clone();
         let (sender, receiver) = std::sync::mpsc::channel();
+        let cancellation = crate::features::replace_read(self.state.reflog_diff_read);
+        let read = cancellation.clone();
         std::thread::spawn(move || {
-            let result = git::Repo::open_with_executable(repo_path.as_str(), &git_executable)
-                .and_then(|repo| {
-                    let raw_patch = repo.patch_for_path_with_whitespace(
-                        sha.as_str(),
-                        query_path.as_str(),
-                        false,
-                    )?;
-                    let patch = if ignore_whitespace {
-                        repo.patch_for_path_with_whitespace(
+            let result = read.run(|| {
+                git::Repo::open_with_executable(repo_path.as_str(), &git_executable)
+                    .and_then(|repo| {
+                        let raw_patch = repo.patch_for_path_with_whitespace(
                             sha.as_str(),
                             query_path.as_str(),
-                            true,
-                        )?
-                    } else {
-                        raw_patch.clone()
-                    };
-                    Ok((patch, raw_patch))
-                })
-                .map_err(|_| ());
+                            false,
+                        )?;
+                        let patch = if ignore_whitespace {
+                            repo.patch_for_path_with_whitespace(
+                                sha.as_str(),
+                                query_path.as_str(),
+                                true,
+                            )?
+                        } else {
+                            raw_patch.clone()
+                        };
+                        Ok((patch, raw_patch))
+                    })
+                    .map_err(|_| ())
+            });
             let _ = sender.send(result);
         });
 
@@ -843,6 +875,9 @@ impl RefsCommands {
                 loop {
                     match receiver.try_recv() {
                         Ok(result) => {
+                            if cancellation.is_cancelled() {
+                                return;
+                            }
                             let still_exists = reflog_selection_exists(
                                 entries_state.get_untracked().as_slice(),
                                 &selection,
@@ -948,6 +983,9 @@ impl RefsCommands {
     }
 
     pub(crate) fn return_to_reflog(&self) {
+        self.state
+            .reflog_diff_read
+            .with_untracked(git::ReadCancellation::cancel);
         self.state.reflog_file_diff.set(None);
     }
 

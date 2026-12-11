@@ -414,21 +414,19 @@ impl Repo {
         validate_snapshot_oid(oid)?;
         let args = ["cat-file", "blob", oid];
         let program = self.executable.path().display().to_string();
-        let status = self
-            .executable
-            .command()
+        let mut command = self.executable.command();
+        command
             .arg("-C")
             .arg(self.root())
             .args(args)
             .env("GIT_TERMINAL_PROMPT", "0")
             .stdin(Stdio::null())
             .stdout(output)
-            .stderr(Stdio::null())
-            .status()
-            .map_err(|error| GitError::Spawn {
-                program: program.clone(),
-                reason: error.to_string(),
-            })?;
+            .stderr(Stdio::null());
+        let status = crate::exec::read_status(&mut command).map_err(|error| GitError::Spawn {
+            program: program.clone(),
+            reason: error.to_string(),
+        })?;
         if !status.success() {
             return Err(GitError::CommandFailed {
                 program,
@@ -730,6 +728,9 @@ pub fn decorate_commit_branch_history(commits: &mut [Commit], graph: &[Commit], 
     let mut parent_indexes = vec![Vec::new(); graph.len()];
     let mut remaining_children = vec![0usize; graph.len()];
     for (child_index, commit) in graph.iter().enumerate() {
+        if child_index % 256 == 0 && crate::exec::read_is_cancelled() {
+            return;
+        }
         for parent in &commit.parents {
             let Some(parent_index) = indexes.get(parent.as_str()).copied() else {
                 continue;
