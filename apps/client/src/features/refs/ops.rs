@@ -260,7 +260,7 @@ pub(crate) fn show_stash_diff(
     return Ok(Some(crate::app::session::StashDiff {
         oid: oid.to_string(),
         label: format!("{} · {}", stash.reference, stash.summary),
-        patch,
+        patch: patch.into(),
     }));
 }
 

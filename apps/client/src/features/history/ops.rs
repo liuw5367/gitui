@@ -119,7 +119,7 @@ pub(crate) fn select_reference_sha(tab: &mut Tab, sha: &str, filter: &LogFilter)
     if let Some(index) = tab.commits.iter().position(|commit| commit.sha == sha) {
         select_commit(tab, index);
         if tab.compare.len() >= 2 {
-            tab.patch = compare_patch(tab).unwrap_or_default();
+            tab.patch = Default::default();
         } else if compare_refs_active {
             tab.patch = compare_refs_patch;
         }
@@ -139,7 +139,7 @@ pub(crate) fn prepare_commit_selection(tab: &mut Tab, index: usize) -> Option<(S
     tab.show_commit_diff = false;
     tab.selected_file = None;
     tab.file_patch = None;
-    tab.patch = domain::diff::Patch::default();
+    tab.patch = Default::default();
     tab.files.clear();
     tab.details = None;
     tab.error = None;
@@ -283,7 +283,7 @@ pub(crate) fn show_commit_diff(tab: &mut Tab, index: usize) {
     select_commit(tab, index);
     if let Some(commit) = tab.selected_commit() {
         match tab.open_repo().and_then(|repo| repo.patch(&commit.sha)) {
-            Ok(patch) => tab.patch = patch,
+            Ok(patch) => tab.patch = patch.into(),
             Err(error) => {
                 tab.error = Some(error.detail());
                 return;
@@ -313,7 +313,7 @@ pub(crate) fn return_to_history(tab: &mut Tab) {
         tab.show_commit_diff = false;
         tab.selected_file = None;
         tab.file_patch = None;
-        tab.patch = domain::diff::Patch::default();
+        tab.patch = Default::default();
         tab.files.clear();
         tab.details = None;
         clear_blame(tab);
@@ -458,10 +458,11 @@ fn load_blame_data(
     repo: &Repo,
     path: &str,
     revision: &str,
-    history: Vec<git::FileHistoryEntry>,
+    history: impl Into<std::sync::Arc<Vec<git::FileHistoryEntry>>>,
     focus_sha: Option<String>,
 ) {
     let started = std::time::Instant::now();
+    let history = history.into();
     let entry = history.iter().find(|entry| entry.commit.sha == revision);
     let path_at_revision = entry.map_or_else(|| path.to_string(), |entry| entry.path.clone());
     let content_revision = entry
@@ -531,11 +532,11 @@ fn load_blame_data(
             );
         }) {
         Ok(lines) => {
-            tab.blame = lines;
+            tab.blame = lines.into();
             tab.blame_error = None;
         }
         Err(error) => {
-            tab.blame.clear();
+            tab.blame = Default::default();
             tab.blame_error = Some(error.detail());
         }
     }
@@ -545,20 +546,20 @@ fn load_blame_data(
     tab.blame_selected_line = None;
     tab.file_history = history;
     tab.blame_show_diff = false;
-    tab.blame_patch = patch;
+    tab.blame_patch = patch.into();
 }
 
 pub(crate) fn clear_blame(tab: &mut Tab) {
-    tab.blame = Vec::new();
+    tab.blame = Default::default();
     tab.blame_path.clear();
     tab.blame_revision.clear();
     tab.blame_return_mode = None;
     tab.blame_focus_sha = None;
     tab.blame_selected_line = None;
     tab.blame_show_diff = false;
-    tab.blame_patch = domain::diff::Patch::default();
+    tab.blame_patch = Default::default();
     tab.blame_error = None;
-    tab.file_history = Vec::new();
+    tab.file_history = Default::default();
 }
 
 /// 当前历史差异的展示补丁。忽略空白只改变 Git 生成的可见差异，调用方仍保留普通补丁
@@ -744,7 +745,7 @@ pub(crate) fn select_file(tab: &mut Tab, index: usize) {
         }) {
         Ok(patch) => {
             tab.selected_file = Some(index);
-            tab.file_patch = Some((file_path.clone(), patch));
+            tab.file_patch = Some((file_path.clone(), patch.into()));
             let history = repo
                 .file_history(file_path.as_str(), commit_sha.as_str(), 50)
                 .inspect(|history| {
@@ -790,7 +791,7 @@ pub(crate) fn toggle_compare(tab: &mut Tab, index: usize) {
     if tab.compare.contains(&index) {
         let Some((first, last)) = tab.compare_range() else {
             tab.compare.clear();
-            tab.patch = domain::diff::Patch::default();
+            tab.patch = Default::default();
             return;
         };
         if first == last {
@@ -815,7 +816,7 @@ pub(crate) fn toggle_compare(tab: &mut Tab, index: usize) {
             tab.compare = vec![index];
         }
     }
-    tab.patch = compare_patch(tab).unwrap_or_default();
+    tab.patch = Default::default();
 }
 
 /// Compare 的实际补丁。提交与引用使用相同端点语义；工作区模式以右端引用为基准。
@@ -961,6 +962,7 @@ impl HistoryDiffToolTarget {
 }
 
 /// Commit comparison patch. Fewer than two selected commits means no range.
+#[cfg(test)]
 pub(crate) fn compare_patch(tab: &Tab) -> Option<domain::diff::Patch> {
     tab.compare_range()?;
     return comparison_patch(tab, false).ok();
@@ -996,7 +998,7 @@ pub(crate) fn set_compare_refs(tab: &mut Tab, base: Option<String>, target: Opti
         tab.compare_target = target;
         tab.compare.clear();
         tab.show_commit_diff = false;
-        tab.patch = domain::diff::Patch::default();
+        tab.patch = Default::default();
         tab.selected_file = None;
         tab.file_patch = None;
         if tab.compare_target.is_none() {
@@ -1035,7 +1037,7 @@ pub(crate) fn set_compare_refs(tab: &mut Tab, base: Option<String>, target: Opti
             if let Some(index) = tab.selected {
                 select_commit(tab, index);
             } else {
-                tab.patch = domain::diff::Patch::default();
+                tab.patch = Default::default();
                 tab.files.clear();
                 tab.details = None;
                 clear_blame(tab);
@@ -1080,7 +1082,7 @@ pub(crate) fn reload_with_filter(tab: &Tab, filter: &LogFilter, selected_shas: &
         if let Some(index) = next.selected {
             select_commit(&mut next, index);
         } else {
-            next.patch = domain::diff::Patch::default();
+            next.patch = Default::default();
             next.files.clear();
             next.details = None;
             clear_blame(&mut next);
@@ -1095,7 +1097,7 @@ pub(crate) fn reload_with_filter(tab: &Tab, filter: &LogFilter, selected_shas: &
             .collect();
         if let Some((first, last)) = next.compare_range() {
             next.compare = (first..=last).collect();
-            next.patch = compare_patch(&next).unwrap_or_default();
+            next.patch = Default::default();
         }
     }
     return next;

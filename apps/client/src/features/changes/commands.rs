@@ -156,7 +156,7 @@ impl ChangesCommands {
         });
         if let Ok(patch) = patch {
             if let Some(stash) = tabs[index].stash_diff.as_mut() {
-                stash.patch = patch;
+                stash.patch = patch.into();
             }
             self.session.tabs.set(tabs);
         }

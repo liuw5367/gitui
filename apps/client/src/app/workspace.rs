@@ -662,12 +662,12 @@ fn center_content(
                         (label, patch, feedback)
                     } else {
                         match tab.file_patch.clone() {
-                            Some((path, patch)) => (path, std::sync::Arc::new(patch), None),
+                            Some((path, patch)) => (path, patch, None),
                             None => (
                                 tab.selected_commit()
                                     .map(|commit| commit.short.clone())
                                     .unwrap_or_default(),
-                                std::sync::Arc::new(tab.patch.clone()),
+                                tab.patch.clone(),
                                 None,
                             ),
                         }

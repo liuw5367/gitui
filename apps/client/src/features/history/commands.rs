@@ -935,7 +935,7 @@ impl HistoryCommands {
             )
         });
         if let Ok(patch) = patch {
-            tab.blame_patch = patch;
+            tab.blame_patch = patch.into();
             self.session.tabs.set(list);
         }
     }

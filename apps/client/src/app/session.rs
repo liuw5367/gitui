@@ -70,7 +70,7 @@ impl WorkflowProgress {
 pub(crate) struct StashDiff {
     pub(crate) oid: String,
     pub(crate) label: String,
-    pub(crate) patch: domain::diff::Patch,
+    pub(crate) patch: std::sync::Arc<domain::diff::Patch>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -205,11 +205,11 @@ pub(crate) struct RepositoryData {
     pub(crate) remote_tags: BTreeMap<String, Vec<git::RemoteTag>>,
     pub(crate) status: Vec<StatusEntry>,
     /// 当前显式显示的提交或比较补丁；导出 patch 与复制用 `patch.raw`（原始文本）。
-    pub(crate) patch: domain::diff::Patch,
+    pub(crate) patch: std::sync::Arc<domain::diff::Patch>,
     /// 选中的提交改动的文件统计。
     pub(crate) files: Vec<DiffStat>,
     /// 单文件补丁：(路径, 补丁)。原始文本在 `Patch::raw` 里。
-    pub(crate) file_patch: Option<(String, domain::diff::Patch)>,
+    pub(crate) file_patch: Option<(String, std::sync::Arc<domain::diff::Patch>)>,
     /// 工作区与暂存区的变更（设计板 10 的列表）。
     pub(crate) changes: Vec<ChangeEntry>,
     /// 当前正在检查的贮藏补丁；仅用于 Refs 侧栏的 Show Diff。
@@ -221,10 +221,10 @@ pub(crate) struct RepositoryData {
     /// 选中提交的完整元信息（Info 页）。
     pub(crate) details: Option<git::CommitDetails>,
     /// 选中文件的 blame 行。
-    pub(crate) blame: Vec<git::BlameLine>,
-    pub(crate) blame_patch: domain::diff::Patch,
+    pub(crate) blame: std::sync::Arc<Vec<git::BlameLine>>,
+    pub(crate) blame_patch: std::sync::Arc<domain::diff::Patch>,
     /// 文件历史项含该提交时实际存在的路径。
-    pub(crate) file_history: Vec<git::FileHistoryEntry>,
+    pub(crate) file_history: std::sync::Arc<Vec<git::FileHistoryEntry>>,
     /// 各远端的 URL（`remote -v`），用于展示与「复制 URL」。
     pub(crate) remote_urls: Vec<(String, String)>,
     /// 冲突文件当前内容（含标记）。
@@ -616,7 +616,7 @@ impl Tab {
                     .selected_commit()
                     .and_then(|commit| self.open_repo().ok()?.patch(&commit.sha).ok())
                 {
-                    self.patch = patch;
+                    self.patch = patch.into();
                 } else {
                     self.show_commit_diff = false;
                 }
@@ -1116,15 +1116,15 @@ struct HistoryRefresh {
 }
 
 struct BlameRefresh {
-    blame: Vec<git::BlameLine>,
+    blame: std::sync::Arc<Vec<git::BlameLine>>,
     blame_path: String,
     blame_revision: String,
     blame_return_mode: Option<crate::Mode>,
     blame_focus_sha: Option<String>,
     blame_selected_line: Option<u32>,
-    blame_patch: domain::diff::Patch,
+    blame_patch: std::sync::Arc<domain::diff::Patch>,
     blame_error: Option<String>,
-    file_history: Vec<git::FileHistoryEntry>,
+    file_history: std::sync::Arc<Vec<git::FileHistoryEntry>>,
 }
 
 struct ConflictEditorRefresh {
@@ -1528,7 +1528,7 @@ fn apply_history_refresh(tab: &mut Tab, history: HistoryRefresh) -> bool {
         }
     }
     if let Some(patch) = history.show_commit_patch {
-        changed |= replace_if_changed(&mut tab.patch, patch);
+        changed |= replace_if_changed(&mut tab.patch, patch.into());
     }
     if tab.selected.is_none() && tab.show_commit_diff {
         tab.show_commit_diff = false;
@@ -2230,6 +2230,22 @@ mod tests {
         assert!(tab.selected_commit().is_some());
         assert!(tab.details.is_none());
         assert!(tab.files.is_empty());
+    }
+
+    #[test]
+    fn repository_snapshot_shares_large_payloads_after_metadata_changes() {
+        let mut tab = Tab::default();
+        tab.patch = domain::diff::Patch {
+            raw: "shared diff".into(),
+            ..Default::default()
+        }
+        .into();
+        tab.blame = vec![git::BlameLine::default()].into();
+        let snapshot = tab.clone();
+        tab.remote_urls.push(("origin".into(), "remote".into()));
+        assert!(std::sync::Arc::ptr_eq(&tab.patch, &snapshot.patch));
+        assert!(std::sync::Arc::ptr_eq(&tab.blame, &snapshot.blame));
+        assert!(snapshot.remote_urls.is_empty());
     }
 
     #[test]

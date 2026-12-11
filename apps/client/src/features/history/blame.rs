@@ -19,8 +19,8 @@ pub(crate) struct BlameSnapshot {
     return_mode: Option<crate::Mode>,
     show_diff: bool,
     has_error: bool,
-    lines: Vec<git::BlameLine>,
-    patch: Option<domain::diff::Patch>,
+    lines: std::sync::Arc<Vec<git::BlameLine>>,
+    patch: Option<std::sync::Arc<domain::diff::Patch>>,
 }
 
 pub(crate) fn snapshot(tab: &Tab) -> BlameSnapshot {
@@ -236,7 +236,7 @@ fn blame_lines(
 fn blame_diff(
     language: Signal<SharedString>,
     cmd: &HistoryCommands,
-    patch: domain::diff::Patch,
+    patch: std::sync::Arc<domain::diff::Patch>,
 ) -> AnyElement {
     return crate::shared::diff::diff_panel(
         &cmd.diff.state,
@@ -297,11 +297,11 @@ mod tests {
         tab.blame_show_diff = true;
         let diff = snapshot(&tab);
         assert_ne!(diff, new_head);
-        tab.blame_patch.raw = "updated patch".into();
+        std::sync::Arc::make_mut(&mut tab.blame_patch).raw = "updated patch".into();
         assert_ne!(snapshot(&tab), diff);
 
         tab.blame_show_diff = false;
-        tab.blame.push(git::BlameLine::default());
+        std::sync::Arc::make_mut(&mut tab.blame).push(git::BlameLine::default());
         assert_ne!(snapshot(&tab), new_head);
     }
 }
