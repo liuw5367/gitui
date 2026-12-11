@@ -359,7 +359,17 @@ pub(crate) fn sync_dialog(
                     kind,
                     options.clone(),
                     is_running,
-                    result.is_some(),
+                    result.as_ref().is_some_and(Result::is_err)
+                        && !task.get().is_some_and(|task| {
+                            task.cancelled
+                                && sync_task_matches(
+                                    &task,
+                                    kind,
+                                    target_tab_id,
+                                    target_path.as_deref(),
+                                    dialog_state.remote.as_deref(),
+                                )
+                        }),
                     branch,
                     remote,
                     remote_url,
@@ -492,7 +502,7 @@ fn action_panel(
     kind: Sync,
     options: SyncOptions,
     running: bool,
-    finished: bool,
+    failed: bool,
     branch: String,
     remote: String,
     remote_url: String,
@@ -570,13 +580,7 @@ fn action_panel(
     }
 
     form = form.child(view().flex_1());
-    let action_label_key = if running {
-        "sync.running"
-    } else if finished {
-        "sync.retry"
-    } else {
-        sync_kind_key(kind)
-    };
+    let action_label_key = sync_action_key(kind, running, failed);
     form = form.child(
         view()
             .w_full()
@@ -1231,6 +1235,16 @@ fn sync_footer(
         ));
 }
 
+fn sync_action_key(kind: Sync, running: bool, failed: bool) -> &'static str {
+    if running {
+        "sync.running"
+    } else if failed {
+        "sync.retry"
+    } else {
+        sync_kind_key(kind)
+    }
+}
+
 fn sync_kind_key(kind: Sync) -> &'static str {
     return match kind {
         Sync::Fetch => "sync.fetch",
@@ -1264,6 +1278,19 @@ mod log_panel_tests {
             retry_push: false,
             cancel: Arc::new(AtomicBool::new(false)),
         };
+    }
+
+    #[test]
+    fn action_label_resets_after_success_and_retries_only_after_failure() {
+        for (kind, initial) in [
+            (Sync::Fetch, "sync.fetch"),
+            (Sync::Pull, "sync.pull"),
+            (Sync::Push, "sync.push"),
+        ] {
+            assert_eq!(super::sync_action_key(kind, false, false), initial);
+            assert_eq!(super::sync_action_key(kind, false, true), "sync.retry");
+            assert_eq!(super::sync_action_key(kind, true, true), "sync.running");
+        }
     }
 
     #[test]

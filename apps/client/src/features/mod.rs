@@ -373,9 +373,11 @@ impl SessionHandle {
             list.get(self.active.get_untracked())
                 .filter(|tab| tab.id == tab_id)
                 .filter(|tab| !tab.loaded && !tab.loading && !tab.path.is_empty())
-                .map(Tab::load_input)
+                .map(|tab| (tab.load_input(), tab.repo_write_generation))
         });
-        let Some(mut pending) = request else { return };
+        let Some((mut pending, write_generation)) = request else {
+            return;
+        };
         tabs.update(|list| {
             if let Some(tab) = list.iter_mut().find(|tab| tab.id == tab_id) {
                 tab.load_id = load_id;
@@ -390,6 +392,7 @@ impl SessionHandle {
         let persist_session = self.persist_session;
         let cancellation = self.current_read_cancellation();
         let gate = self.repository_read_gate.clone();
+        let session = self.clone();
         let load_started = std::time::Instant::now();
         log::debug!(
             target: "gitui::history",
@@ -461,14 +464,20 @@ impl SessionHandle {
                 if !is_active {
                     return;
                 }
+                let mut refresh_after_load = false;
                 tabs.update(|list| {
                     if let Some(tab) = list
                         .get_mut(current.get_untracked())
                         .filter(|tab| tab.id == tab_id && tab.load_id == load_id)
                     {
+                        refresh_after_load = tab.repo_write_generation != write_generation;
+                        tab.history_dirty &= refresh_after_load;
                         tab.install_loaded(loaded);
                     }
                 });
+                if refresh_after_load {
+                    session.refresh_tab(tab_id);
+                }
                 log::debug!(
                     target: "gitui::history",
                     "event=repo_load.available tab_id={} elapsed_ms={}",

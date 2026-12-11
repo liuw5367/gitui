@@ -1372,6 +1372,7 @@ impl HistoryCommands {
                                 .iter_mut()
                                 .find(|tab| tab.id == tab_id && tab.load_id == load_id)
                             {
+                                loaded.history_reveal = tab.history_reveal.take();
                                 loaded.sidebar_collapsed = tab.sidebar_collapsed.clone();
                                 loaded.remote_tags = tab.remote_tags.clone();
                                 loaded.hidden_remote_tags = tab.hidden_remote_tags.clone();

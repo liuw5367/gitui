@@ -2100,15 +2100,15 @@ fn tag_row(
         .child(crate::ui::row::row_sized(
             move || name.clone(),
             None,
-            None,
-            vec![
+            Some(
                 crate::ui::icon::icon_view(
                     "tag",
                     crate::ui::icon::IconSize::Compact,
                     design::tag_fg,
                 )
                 .into_element(),
-            ],
+            ),
+            vec![],
             false,
             false,
             metrics::SIDE_ROW_H,

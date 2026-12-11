@@ -1,7 +1,6 @@
 //! 恢复的操作：检出提交、拣选、回滚、重置与按 reflog 撤销。
 
 use crate::app::session::{Tab, entered_conflict, reconcile_after_history_write};
-use crate::features::changes::ops::refresh_changes;
 
 /// 把某个引用合并进当前分支。
 /// 切到某个提交（detached HEAD）。调用方先确认，因为离开当前分支容易误提交。
@@ -81,19 +80,7 @@ pub(crate) fn undo_to_reflog(tab: &mut Tab, sha: &str) {
     };
     match repo.reset_hard(sha) {
         Ok(()) => {
-            refresh_changes(tab);
-            let filter = tab.filter.clone();
-            let mut refreshed = crate::app::session::load_tab_with_executable(
-                tab.path.as_str(),
-                &filter,
-                &tab.git_executable,
-            );
-            tab.commits = std::mem::take(&mut refreshed.data.commits);
-            tab.branch = refreshed.branch;
-            tab.head = refreshed.head;
-            tab.head_oid = refreshed.head_oid;
-            tab.ahead = refreshed.ahead;
-            tab.behind = refreshed.behind;
+            tab.error = reconcile_after_history_write(tab, false).err();
         }
         Err(error) => tab.error = Some(error.detail()),
     }

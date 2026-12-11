@@ -94,8 +94,9 @@ impl RemoteOperation {
                     tags.push(git::RemoteTag {
                         name: name.clone(),
                         oid,
-                        target,
+                        target: target.clone(),
                     });
+                    tab.reveal_history_commit(target);
                 }
                 Ok(())
             }
@@ -112,9 +113,13 @@ impl RemoteOperation {
             } => {
                 let repo = tab.open_repo().map_err(|error| error.detail())?;
                 if let Some(oid) = local_target {
+                    let commit = repo.resolve_commit(&format!("refs/tags/{name}")).ok();
                     repo.delete_tag_if_matches(name, oid)
                         .map_err(|error| error.detail())?;
                     tab.refs.tags.retain(|tag| tag != name);
+                    if let Some(commit) = commit {
+                        tab.reveal_history_commit(commit);
+                    }
                 }
                 let mut failures = Vec::new();
                 for remote in remotes {
@@ -414,6 +419,14 @@ impl RefsCommands {
                                             && !result.tab.refs.tags.contains(name)))
                                 {
                                     current.hidden_remote_tags.insert(name.clone());
+                                }
+                                if matches!(
+                                    operation_for_ui,
+                                    RemoteOperation::PushTag { .. }
+                                        | RemoteOperation::DeleteTag { .. }
+                                ) && let Some(reveal) = &result.tab.history_reveal
+                                {
+                                    current.history_reveal = Some(reveal.clone());
                                 }
                                 if current.loaded {
                                     operation_for_ui.apply_tab_updates(current, &result.tab);

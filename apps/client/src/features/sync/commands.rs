@@ -5,7 +5,7 @@
 
 use super::ops;
 use super::state::{SyncDialogState, SyncState, SyncSummary, SyncTaskState};
-use crate::app::session::{Sync, SyncOptions, WorkflowProgress};
+use crate::app::session::{HistoryReveal, Sync, SyncOptions, WorkflowProgress};
 use crate::features::SessionHandle;
 use nsh_core::prelude::*;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -18,6 +18,7 @@ enum SyncWorkerEvent {
         previous_operation: Option<git::Operation>,
         result: Option<Result<String, domain::GitError>>,
         summary: Option<SyncSummary>,
+        reveal: HistoryReveal,
         output: String,
         cancelled: bool,
     },
@@ -953,6 +954,7 @@ impl SyncCommands {
                             reason: error.to_string(),
                         })),
                         summary: None,
+                        reveal: HistoryReveal::default(),
                         cancelled: false,
                     });
                     return;
@@ -967,6 +969,7 @@ impl SyncCommands {
                             output: error.detail(),
                             result: Some(Err(error)),
                             summary: None,
+                            reveal: HistoryReveal::default(),
                             cancelled: false,
                         });
                         return;
@@ -981,6 +984,9 @@ impl SyncCommands {
                 })
                 .unwrap_or_else(|| "origin".to_string());
             let before = sync_before(&repo, kind);
+            let other_before_refs = (kind != Sync::Fetch)
+                .then(|| repo.sync_ref_snapshot().ok())
+                .flatten();
             let previous_operation = (kind == Sync::Pull).then(|| repo.operation());
             let started = match kind {
                 Sync::Fetch => repo.start_fetch_with(remote_name.as_str(), &worker_options.fetch),
@@ -997,6 +1003,7 @@ impl SyncCommands {
                         output: error.detail(),
                         result: Some(Err(error)),
                         summary: None,
+                        reveal: HistoryReveal::default(),
                         cancelled: false,
                     });
                     return;
@@ -1009,6 +1016,20 @@ impl SyncCommands {
                     let output = run.progress();
                     let status_output = run.status_output();
                     let status_complete = !run.status_output_truncated();
+                    // 任务结束时仓库可能已经切到后台，保留目标 SHA 而不用留住整份引用。
+                    let mut reveal = HistoryReveal::default();
+                    let before_refs = match &before {
+                        SyncBefore::Fetch(refs) => refs.as_ref(),
+                        _ => other_before_refs.as_ref(),
+                    };
+                    if let Some(before_refs) = before_refs
+                        && let Ok(after_refs) = repo.sync_ref_snapshot()
+                    {
+                        reveal.record_ref_updates(before_refs, &after_refs);
+                    }
+                    if let SyncBefore::Pull { head, .. } = &before {
+                        reveal.head = repo.head_oid().filter(|after| Some(after) != head.as_ref());
+                    }
                     let summary = completion_summary(
                         &repo,
                         kind,
@@ -1023,6 +1044,7 @@ impl SyncCommands {
                         previous_operation,
                         result: if cancelled { None } else { Some(result) },
                         summary: if cancelled { None } else { summary },
+                        reveal,
                         output,
                         cancelled,
                     });
@@ -1034,6 +1056,7 @@ impl SyncCommands {
                         previous_operation: None,
                         result: None,
                         summary: None,
+                        reveal: HistoryReveal::default(),
                         output,
                         cancelled: true,
                     });
@@ -1070,6 +1093,7 @@ impl SyncCommands {
                             previous_operation,
                             result,
                             summary,
+                            reveal,
                             output,
                             cancelled,
                         }) => {
@@ -1110,6 +1134,9 @@ impl SyncCommands {
                                         previous_operation,
                                         true,
                                     );
+                                }
+                                if !target.loaded && reveal != HistoryReveal::default() {
+                                    target.history_reveal = Some(reveal.into());
                                 }
                                 if !pull_conflict && let Some(message) = localized_failure.as_ref()
                                 {

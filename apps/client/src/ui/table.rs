@@ -76,7 +76,7 @@ pub(crate) struct TableSpec {
 
 /// 一张虚拟化表格。
 pub(crate) fn table(spec: TableSpec) -> impl IntoElement {
-    return table_inner(spec, None, None, None);
+    return table_inner(spec, None, None, None, None);
 }
 
 /// 带虚拟滚动近底部加载回调的表格。
@@ -93,6 +93,7 @@ pub(crate) fn table_with_load_more(
         Some((table_ref, scroll_request)),
         Some((has_more, loading, Box::new(on_load_more))),
         None,
+        None,
     ));
 }
 
@@ -103,12 +104,15 @@ pub(crate) fn table_with_scroll(
     scroll_request: Signal<Option<usize>>,
     initial_row: Option<usize>,
     on_visible_row: impl Fn(usize) + 'static,
+    reveal_row: Memo<Option<usize>>,
+    on_reveal: impl Fn(usize) + 'static,
 ) -> impl IntoElement {
     return table_inner(
         spec,
         Some((table_ref, scroll_request)),
         None,
         Some((initial_row, Box::new(on_visible_row))),
+        Some((reveal_row, std::rc::Rc::new(on_reveal))),
     );
 }
 
@@ -127,11 +131,14 @@ pub(crate) fn select_row(table_ref: ComponentRef<nsh_base::DataTable>, row: u32)
     }
 }
 
+type TableReveal = (Memo<Option<usize>>, std::rc::Rc<dyn Fn(usize)>);
+
 fn table_inner(
     spec: TableSpec,
     scroll: Option<(ComponentRef<nsh_base::DataTable>, Signal<Option<usize>>)>,
     load_more: Option<(bool, bool, Box<dyn Fn()>)>,
     viewport: Option<(Option<usize>, Box<dyn Fn(usize)>)>,
+    reveal: Option<TableReveal>,
 ) -> impl IntoElement {
     let columns = columns_of(&spec.columns);
     let full_width_column = spec.columns.len() == 1 && spec.columns[0].width.is_none();
@@ -242,29 +249,36 @@ fn table_inner(
         .child(dynamic(move || {
             if let Some((table_ref, request)) = mounted_scroll {
                 let waiting = waiting_for_initial_scroll.clone();
-                if waiting.get() {
+                let requested = request.get();
+                let reveal = reveal.as_ref().and_then(|(target, on_reveal)| {
+                    target.get().map(|row| (*target, row, on_reveal.clone()))
+                });
+                if waiting.get() || requested.is_some() || reveal.is_some() {
+                    // 显式定位、仓库变更定位、旧视口恢复依次优先，统一在表格挂载后执行。
                     spawn(async move {
                         next_frame().await;
-                        if waiting.replace(false)
-                            && request.get_untracked().is_none()
-                            && let Some(api) = table_ref.api::<nsh_base::DataTableApi>()
-                            && let Some(row) = initial_row
-                        {
-                            api.scroll_to_row(row as u32, Some(false));
+                        let Some(api) = table_ref.api::<nsh_base::DataTableApi>() else {
+                            return;
+                        };
+                        if request.get_untracked() != requested {
+                            return;
                         }
-                    });
-                }
-                if let Some(row) = request.get() {
-                    // 等待表格挂载与活动行同步，再明确将目标放到视口顶部。
-                    spawn(async move {
-                        next_frame().await;
-                        if request.get_untracked() == Some(row) {
-                            if let Some(api) = table_ref.api::<nsh_base::DataTableApi>() {
-                                api.scroll_to_row(row as u32, Some(false));
-                                if !loading_more {
-                                    request.set(None);
-                                }
+                        let restore = waiting.replace(false);
+                        if let Some(row) = requested {
+                            api.scroll_to_row(row as u32, Some(false));
+                            if !loading_more {
+                                request.set(None);
                             }
+                        } else if let Some((target, row, on_reveal)) = reveal
+                            && target.get_untracked() == Some(row)
+                        {
+                            let visible = api.visible_rows();
+                            if !(visible.start..visible.end).contains(&(row as u32)) {
+                                api.scroll_to_row(row as u32, Some(false));
+                            }
+                            on_reveal(row);
+                        } else if restore && let Some(row) = initial_row {
+                            api.scroll_to_row(row as u32, Some(false));
                         }
                     });
                 }
@@ -398,6 +412,54 @@ mod tests {
                 node = parent;
             }
         }
+    }
+
+    #[component]
+    fn HistoryRevealFixture() -> impl IntoElement {
+        let pending = signal(Some(25));
+        let revealed = signal(None);
+        view()
+            .w_full()
+            .h_full()
+            .flex_col()
+            .child(text(move || format!("Revealed {:?}", revealed.get())))
+            .child(
+                view().flex_1().min_h_0().child(table_with_scroll(
+                    TableSpec {
+                        columns: vec![column("commit", None, false)],
+                        rows: (0..60)
+                            .map(|row| vec![format!("Commit row {row}")])
+                            .collect(),
+                        selected: Some(1),
+                        row_height: Some(28.0),
+                        on_select: Box::new(|_| panic!("revealing a row changed selection")),
+                        render: None,
+                        on_row_press: None,
+                        on_context_menu: None,
+                    },
+                    component_ref(),
+                    signal(None),
+                    Some(50),
+                    |_| {},
+                    computed(move || pending.get()),
+                    move |row| {
+                        revealed.set(Some(row));
+                        pending.set(None);
+                    },
+                )),
+            )
+    }
+
+    #[test]
+    fn history_reveal_overrides_anchor_and_scrolls_to_offscreen_commit() {
+        let mut app = nsh_testing::Headless::start(nsh_engine::EngineConfig {
+            viewport: Size::new(px(400.0), px(240.0)),
+            ..nsh_engine::EngineConfig::new(nsh_core::element::Root::of::<HistoryRevealFixture>())
+        })
+        .unwrap();
+        app.first_render().unwrap();
+        app.wait_for("Revealed Some(25)").unwrap();
+        app.wait_for("Commit row 25").unwrap();
     }
 
     #[test]

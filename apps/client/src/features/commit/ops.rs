@@ -1,7 +1,6 @@
 //! 提交的操作：提交暂存区、创建首个提交、改写说明与合并提交。
 
 use crate::app::session::{CommitFeedbackKind, Tab, reconcile_after_history_write};
-use crate::features::changes::ops::refresh_changes;
 
 /// 空仓库里创建第一个提交（`--allow-empty`，只为了让分支有起点）。
 pub(crate) fn create_initial_commit(tab: &mut Tab, summary: &str) -> Result<(), String> {
@@ -12,19 +11,7 @@ pub(crate) fn create_initial_commit(tab: &mut Tab, summary: &str) -> Result<(), 
     };
     repo.commit_with(summary, "", &options)
         .map_err(|error| error.detail())?;
-    let filter = tab.filter.clone();
-    let mut refreshed = crate::app::session::load_tab_with_executable(
-        tab.path.as_str(),
-        &filter,
-        &tab.git_executable,
-    );
-    tab.commits = std::mem::take(&mut refreshed.data.commits);
-    tab.head = refreshed.head;
-    tab.branch = refreshed.branch;
-    tab.refs = std::mem::take(&mut refreshed.data.refs);
-    tab.remote_urls = std::mem::take(&mut refreshed.data.remote_urls);
-    tab.status = std::mem::take(&mut refreshed.data.status);
-    tab.changes = std::mem::take(&mut refreshed.data.changes);
+    reconcile_after_history_write(tab, false)?;
     return Ok(());
 }
 
@@ -120,19 +107,10 @@ pub(crate) fn commit_staged_with(tab: &mut Tab, no_verify: bool, language: &str)
             tab.amend = false;
             tab.signoff = false;
             tab.no_verify = false;
-            refresh_changes(tab);
-            // 提交后历史新增一条，重新读取以显示。
-            let filter = tab.filter.clone();
-            let mut refreshed = crate::app::session::load_tab_with_executable(
-                tab.path.as_str(),
-                &filter,
-                &tab.git_executable,
-            );
-            tab.commits = std::mem::take(&mut refreshed.data.commits);
-            tab.refs = std::mem::take(&mut refreshed.data.refs);
-            tab.branch = refreshed.branch;
-            tab.ahead = refreshed.ahead;
-            tab.behind = refreshed.behind;
+            if let Err(detail) = crate::app::session::reconcile_after_history_write(tab, false) {
+                log::warn!("Cannot refresh history after commit: {detail}");
+            }
+            tab.reveal_history_commit(outcome.sha);
         }
         Err(error) => {
             tab.hook_ok = false;
@@ -163,6 +141,7 @@ mod tests {
         stage_all_or_none(&mut tab, true);
         assert!(!tab.changes.is_empty());
 
+        let selected = tab.selected_commit().unwrap().sha.clone();
         tab.summary = "Working tree and commit".to_string();
         tab.description = "Details.".to_string();
         commit_staged(&mut tab);
@@ -174,6 +153,17 @@ mod tests {
         assert_eq!(
             tab.commits.first().map(|commit| commit.summary.as_str()),
             Some("Working tree and commit")
+        );
+        assert_eq!(tab.head_oid.as_ref(), Some(&tab.commits[0].sha));
+        assert_eq!(tab.selected_commit().unwrap().sha, selected);
+        let rows = tab
+            .commits
+            .iter()
+            .map(|commit| commit.sha.as_str())
+            .enumerate();
+        assert_eq!(
+            tab.history_reveal.as_ref().unwrap().row(rows, &tab.commits),
+            Some(0)
         );
     }
 

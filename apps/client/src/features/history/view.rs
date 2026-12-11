@@ -115,6 +115,7 @@ struct CommitRefChip {
     label: String,
     kind: CommitRefKind,
     remote: bool,
+    current: bool,
     targets: Vec<CommitRefTarget>,
 }
 
@@ -685,6 +686,26 @@ pub(crate) fn history(
                             );
                             let row_shas = std::rc::Rc::new(rows_snapshot.iter()
                                 .map(|&index| commits[index].sha.clone()).collect::<Vec<_>>());
+                            let reveal_shas = row_shas.clone();
+                            let pending_reveal = computed(move || {
+                                tabs.with(|tabs| {
+                                    let tab = tabs.get(active.get())?;
+                                    if tab.id != tab_id || tab.loading || tab.history_dirty {
+                                        return None;
+                                    }
+                                    tab.history_reveal.clone()
+                                })
+                            });
+                            let reveal_row = computed(move || {
+                                let target = pending_reveal.get()?;
+                                if compare_mode.get() {
+                                    return None;
+                                }
+                                tabs.with_untracked(|tabs| {
+                                    let tab = tabs.get(active.get_untracked())?;
+                                    target.row(reveal_shas.iter().map(String::as_str).enumerate(), &tab.commits)
+                                })
+                            });
                             let query_at_mount = query.get_untracked();
                             let initial_row = visible_anchors.with_untracked(|anchors| {
                                 anchors.get(&tab_id)?.restore_row(&history_filter, &query_at_mount, &row_shas)
@@ -1000,6 +1021,20 @@ pub(crate) fn history(
                                             candidates,
                                             row,
                                         });
+                                    });
+                                },
+                                reveal_row,
+                                move |row| {
+                                    if reveal_row.get_untracked() != Some(row) {
+                                        return;
+                                    }
+                                    let pending = pending_reveal.get_untracked();
+                                    tabs.update(|tabs| {
+                                        if let Some(tab) = tabs.get_mut(active.get_untracked())
+                                            && tab.id == tab_id && tab.history_reveal == pending
+                                        {
+                                            tab.history_reveal = None;
+                                        }
                                     });
                                 },
                             )
@@ -2411,6 +2446,10 @@ fn commit_ref_chips(
         .collect::<std::collections::HashSet<_>>();
     let mut seen_stashes = std::collections::HashSet::<String>::new();
     let mut has_head = false;
+    let current_branch = refs
+        .iter()
+        .find_map(|reference| reference.strip_prefix("HEAD -> "))
+        .map(str::to_string);
     for reference in refs {
         let label = if let Some(target) = reference.strip_prefix("HEAD -> ") {
             if !has_head {
@@ -2419,6 +2458,7 @@ fn commit_ref_chips(
                     label: String::from("HEAD"),
                     kind: CommitRefKind::Head,
                     remote: false,
+                    current: false,
                     targets: Vec::new(),
                 });
             }
@@ -2430,6 +2470,7 @@ fn commit_ref_chips(
                     label: String::from("HEAD"),
                     kind: CommitRefKind::Head,
                     remote: false,
+                    current: false,
                     targets: Vec::new(),
                 });
             }
@@ -2446,6 +2487,7 @@ fn commit_ref_chips(
                     label: label.to_string(),
                     kind: CommitRefKind::Tag,
                     remote: remote_tags.contains(label),
+                    current: false,
                     targets: vec![CommitRefTarget::Tag {
                         name: label.to_string(),
                     }],
@@ -2459,6 +2501,7 @@ fn commit_ref_chips(
                     label: label.to_string(),
                     kind: CommitRefKind::Stash,
                     remote: false,
+                    current: false,
                     targets: Vec::new(),
                 });
             }
@@ -2475,17 +2518,22 @@ fn commit_ref_chips(
                 name: label.clone(),
             }
         };
+        if matches!(&target, CommitRefTarget::RemoteBranch { name, .. } if name == "HEAD") {
+            continue;
+        }
         let branch_name = match &target {
             CommitRefTarget::LocalBranch { name } => name.clone(),
             CommitRefTarget::RemoteBranch { name, .. } => name.clone(),
             CommitRefTarget::Tag { name } => name.clone(),
         };
         let remote = matches!(&target, CommitRefTarget::RemoteBranch { .. });
+        let current = !remote && current_branch.as_deref() == Some(branch_name.as_str());
         if let Some(existing) = branch_indices
             .get(&branch_name)
             .and_then(|index| references.get_mut(*index))
         {
             existing.remote |= remote;
+            existing.current |= current;
             if !existing.targets.contains(&target) {
                 existing.targets.push(target);
             }
@@ -2500,6 +2548,7 @@ fn commit_ref_chips(
             label: if remote { label } else { branch_name.clone() },
             kind: CommitRefKind::Branch,
             remote,
+            current,
             targets: vec![target],
         };
         references.push(chip);
@@ -2560,6 +2609,20 @@ fn render_ref_chips(references: Vec<CommitRefChip>) -> impl IntoElement {
                     design::branch_bg()
                 }
             });
+        if chip.current {
+            badge = badge.child(crate::ui::icon::icon_view(
+                "check",
+                crate::ui::icon::IconSize::Compact,
+                move || branch_ink,
+            ));
+        }
+        if is_tag {
+            badge = badge.child(crate::ui::icon::icon_view(
+                "tag",
+                crate::ui::icon::IconSize::Compact,
+                design::tag_fg,
+            ));
+        }
         if is_remote {
             badge = badge.child(crate::ui::icon::icon_view(
                 "globe",
@@ -2760,6 +2823,7 @@ mod tests {
             "HEAD -> main",
             "main",
             "origin/main",
+            "origin/HEAD",
             "upstream/main",
             "tag: v1.0",
             "tag: v2.0",
@@ -2768,6 +2832,13 @@ mod tests {
         .map(String::from)
         .collect();
         let remotes = std::collections::HashMap::from([
+            (
+                "origin/HEAD".to_string(),
+                git::RemoteBranch {
+                    remote: "origin".to_string(),
+                    name: "HEAD".to_string(),
+                },
+            ),
             (
                 String::from("origin/main"),
                 git::RemoteBranch {
@@ -2790,7 +2861,15 @@ mod tests {
             .find(|chip| chip.kind == CommitRefKind::Branch && chip.label == "main")
             .unwrap();
 
-        assert_eq!(chips.len(), 3);
+        assert_eq!(
+            chips
+                .iter()
+                .map(|chip| chip.label.as_str())
+                .collect::<Vec<_>>(),
+            ["HEAD", "main", "v1.0", "v2.0"],
+        );
+        assert!(main.current);
+        assert_eq!(chips.iter().filter(|chip| chip.current).count(), 1);
         assert_eq!(
             main.targets,
             vec![

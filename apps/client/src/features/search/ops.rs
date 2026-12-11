@@ -84,6 +84,7 @@ fn record_history_ref(tab: &mut Tab, repo: &git::Repo, reference: String) {
         {
             tab.ref_oids.insert(reference.clone(), oid);
         }
+        tab.reveal_history_commit(sha.clone());
         tab.new_history_refs.insert(reference, sha);
     }
 }
@@ -105,7 +106,7 @@ pub(crate) fn stash_changes(
     let repo = tab.open_repo().map_err(|error| error.detail())?;
     repo.stash_push_with(message, include_untracked)
         .map_err(|error| error.detail())?;
-    tab.refs = repo.refs().unwrap_or_default();
+    refresh_refs(tab, &repo);
     refresh_changes(tab);
     tab.stash_diff = None;
     return Ok(());

@@ -272,6 +272,9 @@ impl AgentCommands {
             .iter_mut()
             .find(|current| current.id == tab_id && current.path == path)
         {
+            if let Some(reveal) = &result.tab.history_reveal {
+                current.history_reveal = Some(reveal.clone());
+            }
             if current.loaded {
                 apply_sync_updates(current, &result.tab);
             }
@@ -479,6 +482,8 @@ fn apply_sync_updates(target: &mut crate::app::session::Tab, updated: &crate::ap
     target.remote_urls = updated.remote_urls.clone();
     target.changelists = updated.changelists.clone();
     target.head = updated.head.clone();
+    target.head_oid = updated.head_oid.clone();
+    target.ref_oids = updated.ref_oids.clone();
     target.operation = updated.operation;
     target.conflicts = updated.conflicts.clone();
 }

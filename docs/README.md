@@ -65,6 +65,8 @@ Rust 格式由根目录 `rustfmt.toml` 固定；Agent 修改 Rust 代码后运�
 新增一类文档时：在 `docs/` 下开一个同级目录（例如 `docs/architecture/`），把该主题的
 入口写成 `<目录>/README.md`，再在本表加一行。不同主题的文件不要平铺在 `docs/` 根下。
 
+左侧 Tags 行的图标紧邻名称。History 的标签徽标在左侧显示标签图标，当前本地分支徽标以对号开头，提交图只显示本地 HEAD 徽标。提交、引用或分支位置变化后，History 优先显示变化后的 HEAD，其次显示列表中第一个受影响的提交。定位保留现有筛选和提交选中状态；在 Diff 等视图中操作时，回到提交列表后定位。Fetch、Pull、Push 成功或取消后恢复各自的按钮名称，仅失败显示 Retry。页面入口见[工作区](pages/workspace.md)与[同步](pages/sync.md)。
+
 工作区分支选择器：标题栏当前分支名打开单选搜索弹层，本地分支可切换，远端分支可创建本地跟踪分支，各分支可跳转对应 commit；状态栏移除重复分支名并将临时提示移到左端。History 可见的分支与 tag 徽标提供目标引用右键菜单；合并的同名本地／远端分支按完整 ref 分组操作，右键沿用提交行选中与多选规则。交互见[工作区](pages/workspace.md)与[历史筛选](pages/history-filters.md)，页面开发规则见[页面开发规范](development/page-development.md)和项目 [AGENTS.md](../AGENTS.md)。
 
 工作区左侧的本地分支和远端分支右键菜单，以及 History 提交右键菜单中的分支子菜单，均提供变基和合并操作。变基和远端合并在条件不满足时保留为禁用项。普通未提交改动不影响可用性。Git 自动贮藏已跟踪文件的改动，并在合并或变基完成或中止后尝试恢复。Refs 的 Branches 表格也提供变基。适用条件见[工作区](pages/workspace.md)和[引用管理](pages/refs-manager.md)。

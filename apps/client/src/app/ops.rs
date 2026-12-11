@@ -42,7 +42,9 @@ pub(crate) fn identity(tab: &Tab) -> (String, String) {
 
 /// 刷新引用与其附属信息（远端 URL）。所有改引用的动作都走这里。
 pub(crate) fn refresh_refs(tab: &mut Tab, repo: &Repo) {
-    tab.refs = repo.refs().unwrap_or_default();
+    let refs = repo.refs().unwrap_or_default();
+    tab.reveal_new_stash(&refs);
+    tab.refs = refs;
     tab.remote_urls = repo.remote_urls().unwrap_or_default();
 }
 

@@ -82,6 +82,70 @@ pub(crate) struct TabResume {
     stash_oid: Option<String>,
 }
 
+/// 提交图变化后的单次定位目标。用 SHA 匹配当前可见行，避免刷新时的行号变化。
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct HistoryReveal {
+    pub(crate) head: Option<String>,
+    pub(crate) commits: std::collections::BTreeSet<String>,
+    // 附注标签的引用 OID 是标签对象，提交行需通过标签 decoration 匹配。
+    pub(crate) tags: std::collections::BTreeSet<String>,
+}
+
+impl HistoryReveal {
+    pub(crate) fn record_ref_updates(
+        &mut self,
+        before: &BTreeMap<String, String>,
+        after: &BTreeMap<String, String>,
+    ) {
+        if before == after {
+            return;
+        }
+        for (name, oid) in after {
+            if before.get(name) == Some(oid) {
+                continue;
+            }
+            if let Some(tag) = name.strip_prefix("refs/tags/") {
+                self.tags.insert(tag.to_string());
+            } else if name.starts_with("refs/heads/")
+                || name.starts_with("refs/remotes/")
+                || name == "refs/stash"
+            {
+                self.commits.insert(oid.clone());
+            }
+        }
+    }
+
+    pub(crate) fn row<'a>(
+        &self,
+        rows: impl Iterator<Item = (usize, &'a str)> + Clone,
+        live_commits: &[domain::Commit],
+    ) -> Option<usize> {
+        if let Some(head) = &self.head
+            && let Some((row, _)) = rows.clone().find(|(_, sha)| *sha == head)
+        {
+            return Some(row);
+        }
+        let mut tagged_commits = std::collections::BTreeSet::new();
+        if !self.tags.is_empty() {
+            tagged_commits.extend(
+                live_commits
+                    .iter()
+                    .filter(|commit| {
+                        commit.refs.iter().any(|reference| {
+                            reference
+                                .strip_prefix("tag: ")
+                                .is_some_and(|name| self.tags.contains(name))
+                        })
+                    })
+                    .map(|commit| commit.sha.as_str()),
+            );
+        }
+        rows.into_iter()
+            .find(|(_, sha)| self.commits.contains(*sha) || tagged_commits.contains(*sha))
+            .map(|(row, _)| row)
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Tab {
     pub(crate) data: RepositoryDataSlot,
@@ -93,6 +157,7 @@ pub(crate) struct Tab {
     /// Invalidates a background read if a write finished after the read started.
     pub(crate) repo_write_generation: u64,
     pub(crate) history_dirty: bool,
+    pub(crate) history_reveal: Option<std::sync::Arc<HistoryReveal>>,
     pub(crate) path: String,
     /// 该仓库当前使用的 Git executable；在途操作的 Repo 会保留自己的快照。
     pub(crate) git_executable: GitExecutable,
@@ -431,6 +496,7 @@ impl Tab {
             resume: self.resume.take(),
             repo_write_generation: self.repo_write_generation,
             history_dirty: self.history_dirty,
+            history_reveal: self.history_reveal.take(),
             path: std::mem::take(&mut self.path),
             git_executable: std::mem::take(&mut self.git_executable),
             name: std::mem::take(&mut self.name),
@@ -481,8 +547,35 @@ impl Tab {
         };
     }
 
+    pub(crate) fn reveal_history_commit(&mut self, sha: String) {
+        self.history_reveal = Some(
+            HistoryReveal {
+                commits: [sha].into(),
+                ..HistoryReveal::default()
+            }
+            .into(),
+        );
+    }
+
+    pub(crate) fn reveal_new_stash(&mut self, refs: &Refs) {
+        if let Some(stash) = refs.stashes.first()
+            && !self.refs.stashes.iter().any(|old| old.oid == stash.oid)
+        {
+            self.reveal_history_commit(stash.oid.clone());
+        }
+    }
+
     /// Apply only disk-backed fields so drafts edited during loading survive.
     pub(crate) fn install_loaded(&mut self, mut loaded: Tab) {
+        if self.resume.is_some()
+            && loaded.loaded
+            && (self.head != loaded.head || self.head_oid != loaded.head_oid)
+            && let Some(sha) = &loaded.head_oid
+        {
+            let mut reveal = self.history_reveal.take().unwrap_or_default();
+            std::sync::Arc::make_mut(&mut reveal).head = Some(sha.clone());
+            self.history_reveal = Some(reveal);
+        }
         self.name = loaded.name;
         self.sidebar_collapsed = loaded.sidebar_collapsed;
         self.problem = loaded.problem;
@@ -1451,6 +1544,14 @@ fn read_history_refresh(
 
 /// 只替换变化的仓库字段，保留草稿、筛选、折叠和其余交互状态。
 pub(crate) fn apply_refresh_snapshot(tab: &mut Tab, snapshot: RefreshSnapshot) -> bool {
+    let mut reveal = HistoryReveal::default();
+    if tab.head != snapshot.head || tab.head_oid != snapshot.head_oid {
+        reveal.head.clone_from(&snapshot.head_oid);
+    }
+    reveal.record_ref_updates(&tab.ref_oids, &snapshot.ref_oids);
+    if reveal != HistoryReveal::default() {
+        tab.history_reveal = Some(reveal.into());
+    }
     let mut changed = false;
     changed |= replace_if_changed(&mut tab.name, snapshot.summary.name);
     changed |= replace_if_changed(&mut tab.branch, snapshot.summary.branch);
@@ -1896,6 +1997,12 @@ mod tests {
         assert!(tab.changes.is_empty(), "外部提交后工作区变更应清空");
         assert_ne!(tab.head_oid.as_deref(), Some(old_head.as_str()));
         assert_eq!(tab.commits[0].summary, "outside commit");
+        assert_eq!(
+            tab.history_reveal
+                .as_ref()
+                .and_then(|reveal| reveal.head.as_ref()),
+            tab.head_oid.as_ref(),
+        );
         assert_eq!(tab.summary, "unsaved commit title");
         assert_eq!(tab.description, "unsaved commit body");
         assert!(tab.sidebar_collapsed.contains("user-fold"));
@@ -2090,6 +2197,30 @@ mod tests {
             tab.commits
                 .iter()
                 .any(|commit| commit.summary == "side advancement")
+        );
+    }
+
+    #[test]
+    fn history_reveal_prioritizes_visible_head_and_matches_annotated_tags() {
+        let repo = TempRepo::new("history-reveal-tag");
+        let mut tab = load_tab(&repo.path.display().to_string(), &LogFilter::default());
+        run_test_git(&repo.path, &["tag", "-a", "release", "-m", "Release"]);
+        let snapshot = read_refresh_snapshot(&RefreshInput::from_tab(&tab), crate::Mode::History)
+            .expect("refresh snapshot");
+        apply_refresh_snapshot(&mut tab, snapshot);
+        let mut reveal = tab.history_reveal.as_deref().cloned().expect("tag reveal");
+        assert!(
+            reveal.commits.is_empty(),
+            "annotated tag OID is not used as the commit SHA"
+        );
+        let tagged = tab.commits[0].sha.as_str();
+        let rows = [(2, tagged), (8, "new-head")];
+        reveal.head = Some("new-head".into());
+        assert_eq!(reveal.row(rows.into_iter(), &tab.commits), Some(8));
+        assert_eq!(reveal.row(rows[..1].iter().copied(), &tab.commits), Some(2));
+        assert_eq!(
+            reveal.row([(0, "unrelated")].into_iter(), &tab.commits),
+            None
         );
     }
 
