@@ -37,6 +37,28 @@ pub(crate) struct HistoryCommands {
 }
 
 impl HistoryCommands {
+    pub(crate) fn load_author_choices(&self, tab_id: u64, choices: Signal<Vec<git::Author>>) {
+        let Some((path, executable)) = self.snapshot_repository(tab_id) else {
+            return;
+        };
+        let request = git::ReadCancellation::default();
+        let worker = request.clone();
+        let on_close = request.clone();
+        cleanup(move || on_close.cancel());
+        file_preview::load(
+            move || {
+                worker.run(|| Repo::open_with_executable(&path, &executable)?.authors_with_email())
+            },
+            move |result| {
+                if !request.is_cancelled()
+                    && let Ok(result) = result
+                {
+                    choices.try_set(result);
+                }
+            },
+        );
+    }
+
     fn snapshot_repository(&self, tab_id: u64) -> Option<(String, git::GitExecutable)> {
         let active = self.session.active.get_untracked();
         self.session.tabs.with_untracked(|tabs| {

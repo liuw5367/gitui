@@ -76,6 +76,8 @@ pub(crate) fn inspector(
                 && let Some(revision) = snapshot::revision(&state, tab_id, selected_sha.as_deref())
             {
                 commands.load_snapshot_tree(revision, false);
+            } else if state.snapshot_tree.with_untracked(Option::is_some) {
+                snapshot::clear_tree(state.snapshot_tree);
             }
         });
     }

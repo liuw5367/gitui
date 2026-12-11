@@ -809,13 +809,22 @@ impl RefsCommands {
         {
             return;
         }
-        let files = match self.state.reflog_detail.get_untracked() {
+        let (files, title) = match self.state.reflog_detail.get_untracked() {
             Some(ReflogDetailState::Loaded {
                 selection: loaded,
                 files,
-                ..
-            }) if loaded == selection && files.iter().any(|file| file.path == path) => files,
-            _ => return,
+                details,
+            }) if loaded == selection && files.iter().any(|file| file.path == path) => {
+                (files, details.subject)
+            }
+            _ => {
+                let Some(diff) = self.state.reflog_file_diff.get_untracked().filter(|diff| {
+                    diff.selection == selection && diff.files.iter().any(|file| file.path == path)
+                }) else {
+                    return;
+                };
+                (diff.files, diff.title)
+            }
         };
         let tabs = self.session.tabs.get_untracked();
         let Some(tab) = tabs
@@ -829,6 +838,7 @@ impl RefsCommands {
             return;
         }
         self.state.reflog_file_diff.set(Some(ReflogFileDiffState {
+            title: title.clone(),
             selection: selection.clone(),
             path: path.clone(),
             files: files.clone(),
@@ -868,7 +878,6 @@ impl RefsCommands {
 
         let diff_state = self.state.reflog_file_diff;
         let current_selection = self.state.reflog_selection;
-        let detail_state = self.state.reflog_detail;
         let entries_state = self.state.reflog_entries;
         Owner::detached().run(|| {
             spawn(async move {
@@ -892,13 +901,9 @@ impl RefsCommands {
                                         && current.path == path
                                         && current.status == ReflogFileDiffStatus::Loading
                                 });
-                            let details_current = matches!(
-                                detail_state.get_untracked(),
-                                Some(ReflogDetailState::Loaded { selection: loaded, .. })
-                                    if loaded == selection
-                            );
-                            if still_exists && still_selected && still_loading && details_current {
+                            if still_exists && still_selected && still_loading {
                                 diff_state.set(Some(ReflogFileDiffState {
+                                    title,
                                     selection,
                                     path,
                                     files,
@@ -927,13 +932,9 @@ impl RefsCommands {
                                         && current.path == path
                                         && current.status == ReflogFileDiffStatus::Loading
                                 });
-                            let details_current = matches!(
-                                detail_state.get_untracked(),
-                                Some(ReflogDetailState::Loaded { selection: loaded, .. })
-                                    if loaded == selection
-                            );
-                            if still_exists && still_selected && still_loading && details_current {
+                            if still_exists && still_selected && still_loading {
                                 diff_state.set(Some(ReflogFileDiffState {
+                                    title,
                                     selection,
                                     path,
                                     files,

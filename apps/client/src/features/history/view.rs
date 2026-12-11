@@ -461,7 +461,6 @@ pub(crate) fn history(
         branches.dedup_by(|left, right| left.reference == right.reference);
         branches
     };
-    let authors = tab.authors.clone();
     let language_value = language;
     let filter_open = state.filter_open;
     let filter_tab_id = state.filter_tab_id;
@@ -1127,21 +1126,24 @@ pub(crate) fn history(
                 filter_pop(
                     language_value,
                     branches.clone(),
-                    authors.clone(),
+                    Vec::new(),
                     filter_state.clone(),
                     filter_cmd.clone(),
                 )
                 .into_element()
             } else {
-                quick_filter_pop(
-                    language_value,
-                    menu.unwrap_or(crate::features::history::state::FilterMenu::Branches),
-                    branches.clone(),
-                    authors.clone(),
-                    filter_state.clone(),
-                    filter_cmd.clone(),
-                )
-                .into_element()
+                let kind = menu.unwrap_or(crate::features::history::state::FilterMenu::Branches);
+                let state = filter_state.clone();
+                let cmd = filter_cmd.clone();
+                let authors = signal(Vec::new());
+                if kind == super::state::FilterMenu::Authors {
+                    cmd.load_author_choices(tab_id, authors);
+                }
+                dynamic(move || {
+                    quick_filter_pop(
+                        language_value, kind, branches.clone(), authors.get(), state.clone(), cmd.clone(),
+                    )
+                }).into_element()
             };
             let close_state = filter_state.clone();
             let content = if let Some((left, top)) = position {

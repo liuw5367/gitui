@@ -264,14 +264,11 @@ fn match_body(
             return;
         }
         if !right_panel_open.get() {
-            // The middle column still uses these details while a Reflog file diff is visible.
-            if reflog.state.reflog_file_diff.get().is_none() {
-                reflog
-                    .state
-                    .reflog_detail_read
-                    .with_untracked(git::ReadCancellation::cancel);
-                reflog.state.reflog_detail.set(None);
-            }
+            reflog
+                .state
+                .reflog_detail_read
+                .with_untracked(git::ReadCancellation::cancel);
+            reflog.state.reflog_detail.set(None);
         } else if let Some(selection) = reflog.state.reflog_selection.get_untracked() {
             if reflog.state.reflog_detail.get_untracked().is_none() {
                 reflog.select_reflog_entry(selection);
@@ -769,14 +766,7 @@ fn center_content(
                                 .into_element();
                             }
                             refs::state::ReflogFileDiffStatus::Loaded { patch, raw_patch } => {
-                                let title = match refs.state.reflog_detail.get() {
-                                    Some(refs::state::ReflogDetailState::Loaded {
-                                        selection: loaded,
-                                        details,
-                                        ..
-                                    }) if loaded == selection => details.subject,
-                                    _ => selection.summary.clone(),
-                                };
+                                let title = file_diff.title.clone();
                                 return reflog_file_diff_view(
                                     language,
                                     &history.diff.state,
@@ -969,7 +959,6 @@ fn history_list_snapshot(tab: &Tab) -> HistoryListSnapshot {
                     commit
                 })
                 .collect(),
-            authors: tab.authors.clone(),
             ..Default::default()
         }
         .into(),

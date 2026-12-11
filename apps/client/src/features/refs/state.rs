@@ -105,6 +105,7 @@ pub(crate) enum ReflogFileDiffStatus {
 /// because the same commit can appear at multiple positions in a reflog snapshot.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct ReflogFileDiffState {
+    pub(crate) title: String,
     pub(crate) selection: ReflogEntryKey,
     pub(crate) path: String,
     pub(crate) files: Vec<domain::DiffStat>,

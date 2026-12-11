@@ -939,12 +939,26 @@ fn workspace_content() -> impl IntoElement {
         });
     }
 
+    let tag_sidebar = handles.search.sidebar_open;
+    let tag_mode = handles.search.state.mode;
     let remote_tag_targets = computed(move || {
+        if session_is_hidden.get() {
+            return None;
+        }
         tabs.with(|items| {
-            items
-                .get(active.get())
-                .filter(|tab| tab.loaded)
-                .map(|tab| (tab.id, tab.refs.remotes.clone()))
+            let tab = items.get(active.get()).filter(|tab| tab.loaded)?;
+            let history_visible = match tag_mode.get() {
+                Mode::History => {
+                    !tab.show_commit_diff
+                        && tab.file_patch.is_none()
+                        && tab.compare_base.is_none()
+                        && tab.compare_target.is_none()
+                        && tab.compare_range().is_none()
+                }
+                Mode::Changes => tab.selected_change.is_none() && tab.stash_diff.is_none(),
+                _ => false,
+            };
+            (tag_sidebar.get() || history_visible).then(|| (tab.id, tab.refs.remotes.clone()))
         })
     });
     effect({
@@ -984,12 +998,12 @@ fn workspace_content() -> impl IntoElement {
             let Some((id, restore)) = remote_tag_sync.get() else {
                 return;
             };
-            let remotes = tabs.with_untracked(|tabs| {
-                tabs.iter()
-                    .find(|tab| tab.id == id)
-                    .map(|tab| tab.refs.remotes.clone())
-                    .unwrap_or_default()
-            });
+            let Some((active_id, remotes)) = remote_tag_targets.get() else {
+                return;
+            };
+            if active_id != id {
+                return;
+            }
             for remote in remotes {
                 refs.read_remote_tags_at(id, remote, restore);
             }

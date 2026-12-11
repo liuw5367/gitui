@@ -403,7 +403,7 @@ impl SessionHandle {
                         .lock()
                         .unwrap_or_else(std::sync::PoisonError::into_inner);
                     read.run(|| {
-                        let mut loaded = crate::app::session::load_tab_with_executable(
+                        let mut loaded = crate::app::session::load_workspace_tab(
                             &pending.path,
                             &pending.filter,
                             &pending.git_executable,

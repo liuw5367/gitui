@@ -129,7 +129,6 @@ pub(crate) fn commit_staged_with(tab: &mut Tab, no_verify: bool, language: &str)
                 &tab.git_executable,
             );
             tab.commits = std::mem::take(&mut refreshed.data.commits);
-            tab.authors = std::mem::take(&mut refreshed.data.authors);
             tab.refs = std::mem::take(&mut refreshed.data.refs);
             tab.branch = refreshed.branch;
             tab.ahead = refreshed.ahead;

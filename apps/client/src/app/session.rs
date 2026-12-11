@@ -234,7 +234,6 @@ pub(crate) struct RepositoryData {
     pub(crate) commits: std::sync::Arc<Vec<Commit>>,
     /// Ancestors retained to reconnect graph lanes after non-branch filters hide commits.
     pub(crate) graph_commits: Vec<Commit>,
-    pub(crate) authors: Vec<git::Author>,
     pub(crate) change_diff: std::sync::Arc<domain::diff::Patch>,
     pub(crate) change_hunk_staged: Vec<bool>,
 }
@@ -576,7 +575,9 @@ impl Tab {
             .and_then(|sha| self.commits.iter().position(|commit| commit.sha == sha))
             && self.selected != Some(index)
         {
-            select_commit(self, index);
+            self.selected = Some(index);
+            self.details = None;
+            self.files = Vec::new();
         }
         self.compare = resume
             .compare
@@ -584,6 +585,13 @@ impl Tab {
             .filter_map(|sha| self.commits.iter().position(|commit| &commit.sha == sha))
             .collect();
         self.show_commit_diff = show_commit_diff;
+        if mode == crate::Mode::History
+            && resume.selected_file.is_some()
+            && self.files.is_empty()
+            && let Some(index) = self.selected
+        {
+            select_commit(self, index);
+        }
         let (path, revision, return_mode, focus, line, show_diff) = blame_context;
         if mode == crate::Mode::Blame && !path.is_empty() {
             crate::features::history::ops::open_blame(
@@ -632,8 +640,8 @@ impl Tab {
                 && mode != crate::Mode::Changes
                 && (self.selected_change.is_some() || self.stash_diff.is_some()))
             || (!(history && right_open)
-                && self.file_patch.is_none()
-                && (self.details.is_some() || !self.files.is_empty()))
+                && (self.details.is_some()
+                    || (self.file_patch.is_none() && !self.files.is_empty())))
     }
 
     pub(crate) fn release_invisible_payload(&mut self, mode: crate::Mode, right_open: bool) {
@@ -654,9 +662,11 @@ impl Tab {
             self.change_hunk_staged = Vec::new();
             self.stash_diff = None;
         }
-        if !(history && right_open) && self.file_patch.is_none() {
+        if !(history && right_open) {
             self.details = None;
-            self.files = Vec::new();
+            if self.file_patch.is_none() {
+                self.files = Vec::new();
+            }
         }
     }
 
@@ -723,6 +733,24 @@ pub(crate) fn load_tab_with_executable(
     path: &str,
     filter: &LogFilter,
     executable: &GitExecutable,
+) -> Tab {
+    load_repository(path, filter, executable, true)
+}
+
+/// 工作区首次显示只需要选中的提交标识。检查器会按可见性读取详情。
+pub(crate) fn load_workspace_tab(
+    path: &str,
+    filter: &LogFilter,
+    executable: &GitExecutable,
+) -> Tab {
+    load_repository(path, filter, executable, false)
+}
+
+fn load_repository(
+    path: &str,
+    filter: &LogFilter,
+    executable: &GitExecutable,
+    load_details: bool,
 ) -> Tab {
     let started = std::time::Instant::now();
     log::debug!(
@@ -838,7 +866,6 @@ pub(crate) fn load_tab_with_executable(
     git::decorate_commit_branch_history(&mut commits, branch_graph, &refs);
     let graph_commits = compact_graph(graph_commits, &commits);
     let (status, changes) = load_changes_checked(&repo).unwrap_or_default();
-    let authors = repo.authors_with_email().unwrap_or_default();
     let operation = repo.operation();
     let conflicts = repo.conflicts().unwrap_or_default();
     let remote_urls = repo.remote_urls().unwrap_or_default();
@@ -870,7 +897,6 @@ pub(crate) fn load_tab_with_executable(
             changelists,
             commits: commits.into(),
             graph_commits,
-            authors,
             ..Default::default()
         }
         .into(),
@@ -886,15 +912,18 @@ pub(crate) fn load_tab_with_executable(
         tab.conflict_paths = tab.conflicts.clone();
     }
     if !tab.commits.is_empty() {
-        select_commit(&mut tab, 0);
+        if load_details {
+            select_commit(&mut tab, 0);
+        } else {
+            tab.selected = Some(0);
+        }
     }
     log::debug!(
         target: "gitui::history",
-        "event=repo_load.complete commits={} graph_commits={} refs={} authors={} changes={} elapsed_ms={}",
+        "event=repo_load.complete commits={} graph_commits={} refs={} changes={} elapsed_ms={}",
         tab.commits.len(),
         tab.graph_commits.len(),
         tab.refs.branches.len() + tab.refs.remote_branches.len() + tab.refs.tags.len(),
-        tab.authors.len(),
         tab.changes.len(),
         started.elapsed().as_millis(),
     );
@@ -1084,7 +1113,6 @@ impl RefreshInput {
 struct HistoryRefresh {
     commits: std::sync::Arc<Vec<Commit>>,
     graph_commits: Vec<Commit>,
-    authors: Vec<git::Author>,
     selected: Option<usize>,
     selection: Option<CommitSelectionData>,
     compare: Vec<usize>,
@@ -1395,11 +1423,9 @@ fn read_history_refresh(
     } else {
         None
     };
-    let authors = repo.authors_with_email().map_err(|error| error.detail())?;
     return Ok(HistoryRefresh {
         commits: commits.into(),
         graph_commits,
-        authors,
         selected,
         selection,
         compare,
@@ -1469,7 +1495,6 @@ fn apply_history_refresh(tab: &mut Tab, history: HistoryRefresh) -> bool {
     let mut changed = false;
     changed |= replace_if_changed(&mut tab.commits, history.commits);
     changed |= replace_if_changed(&mut tab.graph_commits, history.graph_commits);
-    changed |= replace_if_changed(&mut tab.authors, history.authors);
     changed |= replace_if_changed(&mut tab.selected, history.selected);
     changed |= replace_if_changed(&mut tab.compare, history.compare);
     if let Some(selection) = history.selection {
@@ -1740,7 +1765,6 @@ mod tests {
         assert!(!tab.sidebar_collapsed.contains("group:remotes"));
         assert!(tab.patch.lines.is_empty(), "提交列表不预载完整 patch");
         assert_eq!(tab.files.len(), 1);
-        assert_eq!(tab.authors[0].name, "Test");
     }
 
     #[test]
@@ -2136,21 +2160,35 @@ mod tests {
     }
 
     #[test]
+    fn workspace_load_selects_history_without_reading_inspector_details() {
+        let fixture = crate::test_support::TempRepo::new("workspace-history-only");
+        let tab = load_workspace_tab(
+            fixture.path.to_str().unwrap(),
+            &LogFilter::default(),
+            &GitExecutable::system(),
+        );
+        assert!(tab.loaded);
+        assert_eq!(tab.selected, Some(0));
+        assert!(tab.selected_commit().is_some());
+        assert!(tab.details.is_none());
+        assert!(tab.files.is_empty());
+    }
+
+    #[test]
     fn hidden_inspector_releases_details_but_keeps_the_visible_file_diff() {
         let fixture = crate::test_support::TempRepo::new("hidden-inspector");
         let mut tab = load_tab(fixture.path.to_str().unwrap(), &LogFilter::default());
         assert!(tab.details.is_some());
+        tab.file_patch = Some(("a.txt".into(), Default::default()));
         assert!(tab.has_invisible_payload(crate::Mode::History, false));
         tab.release_invisible_payload(crate::Mode::History, false);
         assert!(tab.details.is_none());
-        assert!(tab.files.is_empty());
+        assert!(!tab.files.is_empty());
         assert!(tab.selected_commit().is_some());
-
-        tab.file_patch = Some(("a.txt".into(), Default::default()));
-        tab.release_invisible_payload(crate::Mode::History, false);
         assert!(tab.file_patch.is_some());
         tab.release_invisible_payload(crate::Mode::Agent, false);
         assert!(tab.file_patch.is_none());
+        assert!(tab.files.is_empty());
     }
 
     #[test]
