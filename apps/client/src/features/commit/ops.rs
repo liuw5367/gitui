@@ -13,18 +13,18 @@ pub(crate) fn create_initial_commit(tab: &mut Tab, summary: &str) -> Result<(), 
     repo.commit_with(summary, "", &options)
         .map_err(|error| error.detail())?;
     let filter = tab.filter.clone();
-    let refreshed = crate::app::session::load_tab_with_executable(
+    let mut refreshed = crate::app::session::load_tab_with_executable(
         tab.path.as_str(),
         &filter,
         &tab.git_executable,
     );
-    tab.commits = refreshed.commits;
+    tab.commits = std::mem::take(&mut refreshed.data.commits);
     tab.head = refreshed.head;
     tab.branch = refreshed.branch;
-    tab.refs = refreshed.refs;
-    tab.remote_urls = refreshed.remote_urls;
-    tab.status = refreshed.status;
-    tab.changes = refreshed.changes;
+    tab.refs = std::mem::take(&mut refreshed.data.refs);
+    tab.remote_urls = std::mem::take(&mut refreshed.data.remote_urls);
+    tab.status = std::mem::take(&mut refreshed.data.status);
+    tab.changes = std::mem::take(&mut refreshed.data.changes);
     return Ok(());
 }
 
@@ -123,14 +123,14 @@ pub(crate) fn commit_staged_with(tab: &mut Tab, no_verify: bool, language: &str)
             refresh_changes(tab);
             // 提交后历史新增一条，重新读取以显示。
             let filter = tab.filter.clone();
-            let refreshed = crate::app::session::load_tab_with_executable(
+            let mut refreshed = crate::app::session::load_tab_with_executable(
                 tab.path.as_str(),
                 &filter,
                 &tab.git_executable,
             );
-            tab.commits = refreshed.commits;
-            tab.authors = refreshed.authors;
-            tab.refs = refreshed.refs;
+            tab.commits = std::mem::take(&mut refreshed.data.commits);
+            tab.authors = std::mem::take(&mut refreshed.data.authors);
+            tab.refs = std::mem::take(&mut refreshed.data.refs);
             tab.branch = refreshed.branch;
             tab.ahead = refreshed.ahead;
             tab.behind = refreshed.behind;

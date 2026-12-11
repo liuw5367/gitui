@@ -149,11 +149,15 @@ impl AgentCommands {
                 tabs.iter()
                     .find(|tab| tab.id == tab_id)
                     .map(|tab| crate::app::session::Tab {
+                        data: crate::app::session::RepositoryData {
+                            changelists: tab.changelists.clone(),
+                            ..Default::default()
+                        }
+                        .into(),
                         id: tab.id,
                         path: tab.path.clone(),
                         git_executable: tab.git_executable.clone(),
                         filter: tab.filter.clone(),
-                        changelists: tab.changelists.clone(),
                         ..Default::default()
                     })
             }) else {

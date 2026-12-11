@@ -41,7 +41,7 @@ pub(crate) fn operation_label(language: &str, operation: git::Operation) -> Stri
 /// 打开冲突视图，并载入第一个冲突文件的内容。
 pub(crate) fn open_conflict(tab: &mut Tab) {
     tab.conflict_open = true;
-    for path in &tab.conflicts {
+    for path in &tab.data.conflicts {
         if !tab.conflict_paths.contains(path) {
             tab.conflict_paths.push(path.clone());
         }
@@ -49,7 +49,7 @@ pub(crate) fn open_conflict(tab: &mut Tab) {
     tab.conflict_index = tab
         .conflict_paths
         .iter()
-        .position(|path| tab.conflicts.contains(path))
+        .position(|path| tab.data.conflicts.contains(path))
         .unwrap_or(0);
     load_conflict_text(tab);
 }
@@ -78,18 +78,18 @@ pub(crate) fn step_conflict(tab: &mut Tab, forward: bool) {
 
 fn load_conflict_text(tab: &mut Tab) {
     let Some(path) = tab.conflict_paths.get(tab.conflict_index).cloned() else {
-        tab.conflict_text.clear();
-        tab.conflict_sides = None;
+        tab.data.conflict_text.clear();
+        tab.data.conflict_sides = None;
         tab.conflict_binary = false;
         return;
     };
-    if tab.conflicts.contains(&path) {
+    if tab.data.conflicts.contains(&path) {
         tab.resolved_conflicts.remove(&path);
     }
     if let Some(resolved) = tab.resolved_conflicts.get(&path) {
-        tab.conflict_sides = resolved.sides.clone();
+        tab.data.conflict_sides = resolved.sides.clone();
         tab.conflict_binary = matches!(resolved.result, ConflictDraft::Binary(_));
-        tab.conflict_text = match &resolved.result {
+        tab.data.conflict_text = match &resolved.result {
             ConflictDraft::Text(value) => value.clone(),
             ConflictDraft::Binary(_) | ConflictDraft::Delete => String::new(),
         };
@@ -99,8 +99,8 @@ fn load_conflict_text(tab: &mut Tab) {
         Ok(repo) => repo,
         Err(error) => {
             tab.error = Some(error.detail());
-            tab.conflict_text.clear();
-            tab.conflict_sides = None;
+            tab.data.conflict_text.clear();
+            tab.data.conflict_sides = None;
             tab.conflict_binary = false;
             return;
         }
@@ -113,16 +113,16 @@ fn load_conflict_text(tab: &mut Tab) {
         }
     };
     match repo.conflict_sides(path.as_str()) {
-        Ok(sides) => tab.conflict_sides = Some(sides),
+        Ok(sides) => tab.data.conflict_sides = Some(sides),
         Err(error) => {
             tab.error = Some(error.detail());
-            tab.conflict_sides = None;
+            tab.data.conflict_sides = None;
         }
     }
     tab.conflict_binary = worktree
         .as_deref()
         .is_some_and(|bytes| conflict_text(bytes).is_none());
-    tab.conflict_text = worktree
+    tab.data.conflict_text = worktree
         .as_deref()
         .and_then(conflict_text)
         .unwrap_or_default();
@@ -142,7 +142,7 @@ pub(crate) fn conflict_result(tab: &Tab) -> String {
     return match tab.conflict_drafts.get(path) {
         Some(ConflictDraft::Text(value)) => value.clone(),
         Some(ConflictDraft::Binary(_) | ConflictDraft::Delete) => String::new(),
-        None => tab.conflict_text.clone(),
+        None => tab.data.conflict_text.clone(),
     };
 }
 
@@ -216,7 +216,7 @@ pub(crate) fn update_conflict_result(tab: &mut Tab, value: String) {
     let Some(path) = tab.conflict_paths.get(tab.conflict_index).cloned() else {
         return;
     };
-    if !tab.conflicts.contains(&path) {
+    if !tab.data.conflicts.contains(&path) {
         return;
     }
     tab.conflict_drafts.insert(path, ConflictDraft::Text(value));
@@ -227,19 +227,24 @@ pub(crate) fn conflict_take_side(tab: &mut Tab, side: domain::conflict::Side) ->
     let Some(path) = tab.conflict_paths.get(tab.conflict_index).cloned() else {
         return String::new();
     };
-    if !tab.conflicts.contains(&path) {
+    if !tab.data.conflicts.contains(&path) {
         return String::new();
     }
     let draft = match side {
-        domain::conflict::Side::Both => {
-            ConflictDraft::Text(domain::conflict::merge(tab.conflict_text.as_str(), side))
-        }
+        domain::conflict::Side::Both => ConflictDraft::Text(domain::conflict::merge(
+            tab.data.conflict_text.as_str(),
+            side,
+        )),
         domain::conflict::Side::Ours | domain::conflict::Side::Theirs => {
-            let content = tab.conflict_sides.as_ref().and_then(|sides| match side {
-                domain::conflict::Side::Ours => sides.ours.clone(),
-                domain::conflict::Side::Theirs => sides.theirs.clone(),
-                domain::conflict::Side::Both => None,
-            });
+            let content = tab
+                .data
+                .conflict_sides
+                .as_ref()
+                .and_then(|sides| match side {
+                    domain::conflict::Side::Ours => sides.ours.clone(),
+                    domain::conflict::Side::Theirs => sides.theirs.clone(),
+                    domain::conflict::Side::Both => None,
+                });
             match content {
                 None => ConflictDraft::Delete,
                 Some(bytes) => conflict_text(&bytes)
@@ -260,7 +265,7 @@ pub(crate) fn mark_conflict_resolved(
     let Some(path) = tab.conflict_paths.get(tab.conflict_index).cloned() else {
         return Ok(());
     };
-    if !tab.conflicts.contains(&path) {
+    if !tab.data.conflicts.contains(&path) {
         return Ok(());
     }
     let repo = tab
@@ -286,13 +291,13 @@ pub(crate) fn mark_conflict_resolved(
     }
     .map_err(|error| MarkResolvedError::Git(error.detail()))?;
     tab.conflict_drafts.remove(&path);
-    let sides = tab.conflict_sides.clone();
+    let sides = tab.data.conflict_sides.clone();
     tab.resolved_conflicts
         .insert(path.clone(), ResolvedConflict { sides, result });
-    tab.conflicts = repo
+    tab.data.conflicts = repo
         .conflicts()
         .map_err(|error| MarkResolvedError::Git(error.detail()))?;
-    for unresolved in &tab.conflicts {
+    for unresolved in &tab.data.conflicts {
         if !tab.conflict_paths.contains(unresolved) {
             tab.conflict_paths.push(unresolved.clone());
         }
@@ -301,7 +306,7 @@ pub(crate) fn mark_conflict_resolved(
     tab.conflict_index = tab
         .conflict_paths
         .iter()
-        .position(|candidate| tab.conflicts.contains(candidate))
+        .position(|candidate| tab.data.conflicts.contains(candidate))
         .or_else(|| {
             tab.conflict_paths
                 .iter()
@@ -326,12 +331,12 @@ pub(crate) fn continue_operation(tab: &mut Tab) -> Result<String, ContinueError>
         return Err(ContinueError::OperationChanged);
     }
     tab.operation = operation;
-    tab.conflicts = conflicts;
+    tab.data.conflicts = conflicts;
     if operation == git::Operation::None {
         sync_conflict_editor(tab, false);
         return Err(ContinueError::NoOperation);
     }
-    if !tab.conflicts.is_empty() {
+    if !tab.data.conflicts.is_empty() {
         sync_conflict_editor(tab, true);
         return Err(ContinueError::UnresolvedConflicts);
     }
@@ -343,7 +348,7 @@ pub(crate) fn continue_operation(tab: &mut Tab) -> Result<String, ContinueError>
         Err(error) => {
             let detail = error.detail();
             refresh_operation_state(tab, &repo, true, true, false).map_err(ContinueError::Git)?;
-            if tab.operation != git::Operation::None && !tab.conflicts.is_empty() {
+            if tab.operation != git::Operation::None && !tab.data.conflicts.is_empty() {
                 return Err(ContinueError::UnresolvedConflicts);
             }
             return Err(ContinueError::Git(detail));
@@ -398,14 +403,14 @@ pub(crate) fn resolve_conflict(tab: &mut Tab, path: &str, ours: bool) {
                 }
             }
             refresh_changes(tab);
-            tab.conflicts = match repo.conflicts() {
+            tab.data.conflicts = match repo.conflicts() {
                 Ok(conflicts) => conflicts,
                 Err(error) => {
                     tab.error = Some(error.detail());
                     return;
                 }
             };
-            for unresolved in &tab.conflicts {
+            for unresolved in &tab.data.conflicts {
                 tab.resolved_conflicts.remove(unresolved);
                 if !tab.conflict_paths.contains(unresolved) {
                     tab.conflict_paths.push(unresolved.clone());
@@ -470,14 +475,14 @@ fn refresh_operation_state(
         refresh_changes(tab);
     }
     tab.operation = operation;
-    tab.conflicts = conflicts;
+    tab.data.conflicts = conflicts;
     if operation != previous_operation || operation == git::Operation::None {
         tab.conflict_paths.clear();
         tab.resolved_conflicts.clear();
         tab.conflict_drafts.clear();
     } else {
         tab.conflict_paths = previous_paths;
-        for path in &tab.conflicts {
+        for path in &tab.data.conflicts {
             tab.resolved_conflicts.remove(path);
             if !tab.conflict_paths.contains(path) {
                 tab.conflict_paths.push(path.clone());
@@ -485,14 +490,14 @@ fn refresh_operation_state(
         }
         tab.resolved_conflicts = previous_resolved
             .into_iter()
-            .filter(|(path, _)| !tab.conflicts.contains(path))
+            .filter(|(path, _)| !tab.data.conflicts.contains(path))
             .collect();
         tab.conflict_drafts = if clear_drafts {
             Default::default()
         } else {
             previous_drafts
                 .into_iter()
-                .filter(|(path, _)| tab.conflicts.contains(path))
+                .filter(|(path, _)| tab.data.conflicts.contains(path))
                 .collect()
         };
         tab.conflict_index = selected_path
@@ -501,7 +506,7 @@ fn refresh_operation_state(
             .or_else(|| {
                 tab.conflict_paths
                     .iter()
-                    .position(|path| tab.conflicts.contains(path))
+                    .position(|path| tab.data.conflicts.contains(path))
             })
             .unwrap_or(0);
     }
@@ -513,7 +518,7 @@ fn sync_conflict_editor(tab: &mut Tab, open_conflicts: bool) {
     let selected_path = tab
         .conflict_paths
         .get(tab.conflict_index)
-        .filter(|selected| tab.conflicts.contains(selected))
+        .filter(|selected| tab.data.conflicts.contains(selected))
         .cloned();
     let was_open = tab.conflict_open;
     if tab.operation == git::Operation::None {
@@ -522,12 +527,12 @@ fn sync_conflict_editor(tab: &mut Tab, open_conflicts: bool) {
         tab.resolved_conflicts.clear();
         tab.conflict_drafts.clear();
         tab.conflict_index = 0;
-        tab.conflict_text.clear();
-        tab.conflict_sides = None;
+        tab.data.conflict_text.clear();
+        tab.data.conflict_sides = None;
         tab.conflict_binary = false;
         return;
     }
-    for path in &tab.conflicts {
+    for path in &tab.data.conflicts {
         tab.resolved_conflicts.remove(path);
         if !tab.conflict_paths.contains(path) {
             tab.conflict_paths.push(path.clone());
@@ -539,7 +544,7 @@ fn sync_conflict_editor(tab: &mut Tab, open_conflicts: bool) {
         .or_else(|| {
             tab.conflict_paths
                 .iter()
-                .position(|path| tab.conflicts.contains(path))
+                .position(|path| tab.data.conflicts.contains(path))
         })
         .unwrap_or(0);
     tab.conflict_open = was_open || open_conflicts;
@@ -586,7 +591,7 @@ mod tests {
         assert!(tab.conflict_open);
         assert_eq!(tab.conflict_index, 0);
         assert!(
-            domain::conflict::has_markers(tab.conflict_text.as_str()),
+            domain::conflict::has_markers(tab.data.conflict_text.as_str()),
             "文件里应有冲突标记"
         );
 
@@ -615,7 +620,7 @@ mod tests {
         let merged = conflict_take_side(&mut tab, domain::conflict::Side::Theirs);
         assert!(!domain::conflict::has_markers(merged.as_str()));
         mark_conflict_resolved(&mut tab, merged.as_str()).expect("mark resolved");
-        assert!(tab.conflicts.is_empty(), "标记后不应再有冲突");
+        assert!(tab.data.conflicts.is_empty(), "标记后不应再有冲突");
         assert_eq!(tab.conflict_paths, vec!["a.txt".to_string()]);
         assert_eq!(conflict_result(&tab), "side\n");
         assert!(tab.resolved_conflicts.contains_key("a.txt"));
@@ -653,10 +658,10 @@ mod tests {
 
         let mut tab = load_tab(&path, &LogFilter::default());
         assert_eq!(tab.operation, git::Operation::Merge);
-        assert_eq!(tab.conflicts, vec!["a.txt".to_string()]);
+        assert_eq!(tab.data.conflicts, vec!["a.txt".to_string()]);
 
         resolve_conflict(&mut tab, "a.txt", true);
-        assert!(tab.conflicts.is_empty(), "解决后不应再有冲突");
+        assert!(tab.data.conflicts.is_empty(), "解决后不应再有冲突");
         assert_eq!(tab.conflict_paths, vec!["a.txt".to_string()]);
         assert_eq!(conflict_result(&tab), "main\n");
         assert_eq!(
@@ -666,7 +671,7 @@ mod tests {
 
         abort_operation(&mut tab, git::Operation::Merge).expect("abort merge");
         assert_eq!(tab.operation, git::Operation::None);
-        assert!(tab.changes.is_empty());
+        assert!(tab.data.changes.is_empty());
     }
 
     #[test]
@@ -708,7 +713,7 @@ mod tests {
 
         let mut tab = load_tab(&path, &LogFilter::default());
         assert_eq!(tab.operation, git::Operation::Rebase);
-        assert_eq!(tab.conflicts, vec!["a.txt".to_string()]);
+        assert_eq!(tab.data.conflicts, vec!["a.txt".to_string()]);
         open_conflict(&mut tab);
         Repo::open(&path)
             .expect("open repo")
@@ -720,7 +725,7 @@ mod tests {
             Err(ContinueError::UnresolvedConflicts)
         ));
         assert_eq!(tab.operation, git::Operation::Rebase);
-        assert_eq!(tab.conflicts, vec!["b.txt".to_string()]);
+        assert_eq!(tab.data.conflicts, vec!["b.txt".to_string()]);
         assert!(tab.conflict_open, "下一轮冲突应留在冲突视图中");
         assert_eq!(
             tab.conflict_paths
@@ -728,11 +733,11 @@ mod tests {
                 .map(String::as_str),
             Some("b.txt")
         );
-        assert!(tab.conflict_text.contains("<<<<<<<"));
+        assert!(tab.data.conflict_text.contains("<<<<<<<"));
 
         abort_operation(&mut tab, git::Operation::Rebase).expect("abort remaining rebase");
         assert_eq!(tab.operation, git::Operation::None);
-        assert!(tab.conflicts.is_empty());
+        assert!(tab.data.conflicts.is_empty());
     }
 
     #[test]
@@ -772,7 +777,7 @@ mod tests {
         ));
         assert_eq!(tab.operation, git::Operation::None);
         assert!(!tab.conflict_open);
-        assert!(tab.conflict_text.is_empty());
+        assert!(tab.data.conflict_text.is_empty());
 
         tab.operation = git::Operation::Merge;
         assert!(matches!(
@@ -780,6 +785,6 @@ mod tests {
             Err(AbortError::NoOperation)
         ));
         assert_eq!(tab.operation, git::Operation::None);
-        assert!(tab.changes.is_empty());
+        assert!(tab.data.changes.is_empty());
     }
 }

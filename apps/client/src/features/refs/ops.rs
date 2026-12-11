@@ -75,14 +75,14 @@ pub(crate) fn checkout_new_branch(tab: &mut Tab, name: &str, from: &str) -> Resu
     repo.checkout_new_branch(name, from)
         .map_err(|error| error.detail())?;
     let filter = tab.filter.clone();
-    let refreshed = crate::app::session::load_tab_with_executable(
+    let mut refreshed = crate::app::session::load_tab_with_executable(
         tab.path.as_str(),
         &filter,
         &tab.git_executable,
     );
     tab.branch = refreshed.branch;
-    tab.refs = refreshed.refs;
-    tab.commits = refreshed.commits;
+    tab.refs = std::mem::take(&mut refreshed.data.refs);
+    tab.commits = std::mem::take(&mut refreshed.data.commits);
     tab.selected = refreshed.selected;
     tab.error = None;
     return Ok(());
@@ -102,18 +102,18 @@ pub(crate) fn checkout_default_branch(tab: &mut Tab) -> Result<(), String> {
     repo.checkout_branch(target.as_str())
         .map_err(|error| error.detail())?;
     let filter = tab.filter.clone();
-    let refreshed = crate::app::session::load_tab_with_executable(
+    let mut refreshed = crate::app::session::load_tab_with_executable(
         tab.path.as_str(),
         &filter,
         &tab.git_executable,
     );
-    tab.commits = refreshed.commits;
+    tab.commits = std::mem::take(&mut refreshed.data.commits);
     tab.head = refreshed.head;
     tab.branch = refreshed.branch;
-    tab.refs = refreshed.refs;
-    tab.status = refreshed.status;
-    tab.changes = refreshed.changes;
-    tab.conflicts = refreshed.conflicts;
+    tab.refs = std::mem::take(&mut refreshed.data.refs);
+    tab.status = std::mem::take(&mut refreshed.data.status);
+    tab.changes = std::mem::take(&mut refreshed.data.changes);
+    tab.conflicts = std::mem::take(&mut refreshed.data.conflicts);
     tab.operation = refreshed.operation;
     return Ok(());
 }

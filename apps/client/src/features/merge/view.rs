@@ -87,7 +87,8 @@ pub(crate) fn conflict_view(
     state: &MergeState,
     cmd: &MergeCommands,
     language: Signal<SharedString>,
-    tab: Memo<Option<Tab>>,
+    tabs: Signal<Vec<Tab>>,
+    active: Signal<usize>,
 ) -> impl IntoElement {
     #[cfg(target_os = "macos")]
     let histories = std::cell::RefCell::new(std::collections::HashMap::<
@@ -103,6 +104,30 @@ pub(crate) fn conflict_view(
         move || cmd.close_conflict()
     };
     let files_command = cmd.clone();
+    let tab = computed(move || {
+        tabs.with(|tabs| {
+            let tab = tabs.get(active.get()).filter(|tab| tab.conflict_open)?;
+            Some(Tab {
+                data: crate::app::session::RepositoryData {
+                    conflicts: tab.conflicts.clone(),
+                    conflict_text: tab.conflict_text.clone(),
+                    conflict_sides: tab.conflict_sides.clone(),
+                    ..Default::default()
+                }
+                .into(),
+                id: tab.id,
+                branch: tab.branch.clone(),
+                operation: tab.operation,
+                conflict_open: true,
+                conflict_index: tab.conflict_index,
+                conflict_paths: tab.conflict_paths.clone(),
+                resolved_conflicts: tab.resolved_conflicts.clone(),
+                conflict_drafts: tab.conflict_drafts.clone(),
+                conflict_binary: tab.conflict_binary,
+                ..Tab::default()
+            })
+        })
+    });
     let apply_side = {
         let cmd = cmd.clone();
         move |side: Side| cmd.apply_side(side)

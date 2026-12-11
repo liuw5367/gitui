@@ -286,7 +286,8 @@ fn match_body(
         )
         .min(180.0)
         .visible(move || {
-            sidebar_open.get() && left_current.get().is_some_and(|tab| tab.error.is_none())
+            sidebar_open.get()
+                && left_current.with(|tab| tab.as_ref().is_some_and(|tab| tab.error.is_none()))
         }),
         crate::ui::split::Pane::flex(center_content(
             language,
@@ -324,7 +325,8 @@ fn match_body(
         )
         .min(280.0)
         .visible(move || {
-            right_panel_open.get() && right_current.get().is_some_and(|tab| tab.error.is_none())
+            right_panel_open.get()
+                && right_current.with(|tab| tab.as_ref().is_some_and(|tab| tab.error.is_none()))
         }),
     ]);
 }
@@ -339,17 +341,21 @@ fn refs_sidebar_content(
     let sidebar = computed(move || {
         current.with(|current| {
             current.as_ref().map(|tab| Tab {
+                data: crate::app::session::RepositoryData {
+                    refs: tab.refs.clone(),
+                    remote_tags: tab.remote_tags.clone(),
+                    status: tab.status.clone(),
+                    changes: tab.changes.clone(),
+                    remote_urls: tab.remote_urls.clone(),
+                    ..Default::default()
+                }
+                .into(),
                 id: tab.id,
-                refs: tab.refs.clone(),
-                remote_tags: tab.remote_tags.clone(),
                 hidden_remote_tags: tab.hidden_remote_tags.clone(),
                 branch: tab.branch.clone(),
                 head: tab.head.clone(),
                 sidebar_collapsed: tab.sidebar_collapsed.clone(),
                 operation: tab.operation.clone(),
-                status: tab.status.clone(),
-                changes: tab.changes.clone(),
-                remote_urls: tab.remote_urls.clone(),
                 error: tab.error.clone(),
                 loaded: tab.loaded,
                 ..Default::default()
@@ -393,7 +399,8 @@ fn center_content(
     let current_selection = computed({
         let current = current;
         move || {
-            current.get().and_then(|tab| {
+            current.with(|tab| {
+                let tab = tab.as_ref()?;
                 tab.selected_commit()
                     .map(|commit| (tab.id, commit.sha.clone()))
             })
@@ -403,11 +410,11 @@ fn center_content(
         computed(move || current.with(|tab| tab.as_ref().map(|tab| tab.path.clone())));
     let current_error = computed({
         let current = current;
-        move || current.get().and_then(|tab| tab.error.clone())
+        move || current.with(|tab| tab.as_ref().and_then(|tab| tab.error.clone()))
     });
     let current_unloaded = computed({
         let current = current;
-        move || current.get().is_some_and(|tab| !tab.loaded)
+        move || current.with(|tab| tab.as_ref().is_some_and(|tab| !tab.loaded))
     });
     let current_has_history_diff = computed({
         let current = current;
@@ -459,7 +466,7 @@ fn center_content(
         computed(move || current.with(|tab| tab.as_ref().and_then(|tab| tab.blame_selected_line)));
     let current_exists = computed({
         let current = current;
-        move || current.get().is_some()
+        move || current.with(Option::is_some)
     });
     let snapshot_commands = history.clone();
     let snapshot_state = history.state.clone();
@@ -920,10 +927,9 @@ impl PartialEq for HistoryListSnapshot {
 
 impl HistoryListSnapshot {
     fn into_tab(self) -> Tab {
-        Tab {
-            commits: self.commits,
-            ..self.view
-        }
+        let mut view = self.view;
+        view.commits = self.commits;
+        view
     }
 }
 
@@ -936,23 +942,27 @@ fn history_list_snapshot(tab: &Tab) -> HistoryListSnapshot {
         } else {
             String::new()
         },
-        graph_commits: tab
-            .graph_commits
-            .iter()
-            .cloned()
-            .map(|mut commit| {
-                commit.refs.clear();
-                commit.branches.clear();
-                commit
-            })
-            .collect(),
-        refs: git::Refs {
-            remote_branches: tab.refs.remote_branches.clone(),
-            remotes: tab.refs.remotes.clone(),
-            remote_info: tab.refs.remote_info.clone(),
-            ..git::Refs::default()
-        },
-        authors: tab.authors.clone(),
+        data: crate::app::session::RepositoryData {
+            refs: git::Refs {
+                remote_branches: tab.refs.remote_branches.clone(),
+                remotes: tab.refs.remotes.clone(),
+                remote_info: tab.refs.remote_info.clone(),
+                ..git::Refs::default()
+            },
+            graph_commits: tab
+                .graph_commits
+                .iter()
+                .cloned()
+                .map(|mut commit| {
+                    commit.refs.clear();
+                    commit.branches.clear();
+                    commit
+                })
+                .collect(),
+            authors: tab.authors.clone(),
+            ..Default::default()
+        }
+        .into(),
         filter: tab.filter.clone(),
         compare: tab.compare.clone(),
         compare_base: tab.compare_base.clone(),

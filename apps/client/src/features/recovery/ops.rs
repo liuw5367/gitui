@@ -83,12 +83,12 @@ pub(crate) fn undo_to_reflog(tab: &mut Tab, sha: &str) {
         Ok(()) => {
             refresh_changes(tab);
             let filter = tab.filter.clone();
-            let refreshed = crate::app::session::load_tab_with_executable(
+            let mut refreshed = crate::app::session::load_tab_with_executable(
                 tab.path.as_str(),
                 &filter,
                 &tab.git_executable,
             );
-            tab.commits = refreshed.commits;
+            tab.commits = std::mem::take(&mut refreshed.data.commits);
             tab.branch = refreshed.branch;
             tab.head = refreshed.head;
             tab.head_oid = refreshed.head_oid;

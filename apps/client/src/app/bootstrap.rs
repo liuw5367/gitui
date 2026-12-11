@@ -993,7 +993,6 @@ fn workspace_content() -> impl IntoElement {
     crate::app::hotkeys::install(&handles, gallery_open);
 
     // Welcome 是主窗口内的模态层；Settings 与 AskPass 仍由 `app::windows` 创建独立窗口。
-    let current_tab = computed(move || tabs.with(|tabs| tabs.get(active.get()).cloned()));
     let language_value = language;
     let handles_for_screen = handles.clone();
     let search_for_overlay = handles.search.clone();
@@ -1034,20 +1033,22 @@ fn workspace_content() -> impl IntoElement {
             &handles.merge.state,
             &handles.merge,
             language_value,
-            current_tab,
+            tabs,
+            active,
         ))
         .child(features::commit::hook_sheet::hook_sheet(
             &handles.commit.state,
             &handles.commit,
             language_value,
-            current_tab,
+            tabs,
+            active,
         ))
         .child(features::sync::view::sync_dialog(
             &handles.sync.state,
             &handles.sync,
             language_value,
             tabs,
-            current_tab,
+            active,
         ))
         // 表单浮层只在一扇窗口里画：设置窗口开着时归它（身份编辑从设置页进入）。
         .child(dynamic(move || -> AnyElement {

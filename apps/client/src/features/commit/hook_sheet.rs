@@ -18,7 +18,8 @@ pub(crate) fn hook_sheet(
     _state: &CommitState,
     cmd: &CommitCommands,
     language: Signal<SharedString>,
-    tab: Memo<Option<Tab>>,
+    tabs: Signal<Vec<Tab>>,
+    active: Signal<usize>,
 ) -> impl IntoElement {
     let close = {
         let cmd = cmd.clone();
@@ -27,22 +28,22 @@ pub(crate) fn hook_sheet(
     let notice = cmd.notice;
     let dismiss = close.clone();
     return crate::ui::dialog::modal(
-        move || tab.get().map(|tab| tab.hook_open).unwrap_or(false),
+        move || tabs.with(|tabs| tabs.get(active.get()).is_some_and(|tab| tab.hook_open)),
         move || i18n::t(language.get().as_str(), "commit.logTitle"),
         120,
         move || {
-            let tab = tab;
             let language = language;
             let close = close.clone();
             let notice = notice;
             dynamic(move || -> AnyElement {
-                let Some(tab) = tab.get() else {
+                let log = tabs.with(|tabs| {
+                    tabs.get(active.get())
+                        .filter(|tab| tab.hook_open)
+                        .map(|tab| tab.hook_log.clone().unwrap_or_default())
+                });
+                let Some(log) = log else {
                     return view().w(px(0.0)).h(px(0.0)).into_element();
                 };
-                if !tab.hook_open {
-                    return view().w(px(0.0)).h(px(0.0)).into_element();
-                }
-                let log = tab.hook_log.clone().unwrap_or_default();
                 let language_value = language;
                 let close = close.clone();
                 let close_button = close.clone();

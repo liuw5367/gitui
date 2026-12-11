@@ -290,13 +290,17 @@ impl RefsCommands {
             tabs.iter()
                 .find(|tab| tab.id == tab_id)
                 .map(|tab| crate::app::session::Tab {
+                    data: crate::app::session::RepositoryData {
+                        refs: tab.refs.clone(),
+                        remote_tags: tab.remote_tags.clone(),
+                        changelists: tab.changelists.clone(),
+                        ..Default::default()
+                    }
+                    .into(),
                     id: tab.id,
                     load_id: tab.load_id,
                     path: tab.path.clone(),
                     git_executable: tab.git_executable.clone(),
-                    refs: tab.refs.clone(),
-                    remote_tags: tab.remote_tags.clone(),
-                    changelists: tab.changelists.clone(),
                     ..Default::default()
                 })
         }) else {

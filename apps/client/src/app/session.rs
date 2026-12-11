@@ -84,6 +84,7 @@ pub(crate) struct TabResume {
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Tab {
+    pub(crate) data: RepositoryDataSlot,
     /// 运行期标签身份。重排和关闭确认使用它，不依赖可变位置或路径。
     pub(crate) id: u64,
     /// 每次装载请求的身份。关闭后同路径重开时，旧任务不能覆盖新标签。
@@ -103,57 +104,27 @@ pub(crate) struct Tab {
     pub(crate) behind: u32,
     /// 读取 HEAD 的真实提交 OID；分支名相同也能识别外部提交或 reset。
     pub(crate) head_oid: Option<String>,
-    /// 所有非符号引用及其 OID；检测非当前分支推进后再决定是否读取 History。
-    pub(crate) ref_oids: BTreeMap<String, String>,
-    /// 刚创建的本地引用及其指向的提交，用于增量更新 History 徽标。
-    pub(crate) new_history_refs: BTreeMap<String, String>,
-    pub(crate) commits: std::sync::Arc<Vec<Commit>>,
-    /// Ancestors retained to reconnect graph lanes after non-branch filters hide commits.
-    pub(crate) graph_commits: Vec<Commit>,
     /// 普通 History 浏览只显示提交图；右键菜单可临时切到提交补丁。
     pub(crate) show_commit_diff: bool,
-    pub(crate) refs: Refs,
     pub(crate) hidden_remote_tags: BTreeSet<String>,
-    pub(crate) remote_tags: BTreeMap<String, Vec<git::RemoteTag>>,
     /// 侧栏分组与引用树的折叠键，只在对应仓库标签的运行期保存。
     pub(crate) sidebar_collapsed: BTreeSet<String>,
-    pub(crate) status: Vec<StatusEntry>,
-    /// 历史里出现过的作者（按最近提交顺序）。
-    pub(crate) authors: Vec<git::Author>,
     /// 当前生效的筛选条件。
     pub(crate) filter: LogFilter,
     /// 选中的提交下标；空仓库时为 `None`。
     pub(crate) selected: Option<usize>,
-    /// 当前显式显示的提交或比较补丁；导出 patch 与复制用 `patch.raw`（原始文本）。
-    pub(crate) patch: domain::diff::Patch,
-    /// 选中的提交改动的文件统计。
-    pub(crate) files: Vec<DiffStat>,
     /// 选中的文件下标（`files`），用于单文件 diff。
     pub(crate) selected_file: Option<usize>,
-    /// 单文件补丁：(路径, 补丁)。原始文本在 `Patch::raw` 里。
-    pub(crate) file_patch: Option<(String, domain::diff::Patch)>,
     /// 多选对比的提交下标（升序无关，按点击顺序）。
     pub(crate) compare: Vec<usize>,
     /// 对比模式：开启后点击提交是加入/移出对比集合。
     pub(crate) comparing: bool,
-    /// 工作区与暂存区的变更（设计板 10 的列表）。
-    pub(crate) changes: Vec<ChangeEntry>,
-    /// 当前正在检查的贮藏补丁；仅用于 Refs 侧栏的 Show Diff。
-    pub(crate) stash_diff: Option<StashDiff>,
     /// 选中的变更下标。
     pub(crate) selected_change: Option<usize>,
-    /// 选中变更的 diff（加载期解析好，渲染期不再解析）。
-    pub(crate) change_diff: std::sync::Arc<domain::diff::Patch>,
-    /// 选中变更每个 diff hunk 是否仍包含暂存改动。
-    pub(crate) change_hunk_staged: Vec<bool>,
-    /// 变更清单（本地存储，按仓库分组）。
-    pub(crate) changelists: Vec<store::Changelist>,
     /// 当前清单名；`None` 表示默认清单。
     pub(crate) active_changelist: Option<String>,
     /// 进行中的多步操作（合并/变基/拣选/回滚）。
     pub(crate) operation: git::Operation,
-    /// 冲突文件路径。
-    pub(crate) conflicts: Vec<String>,
     /// 当前多步操作期间出现过的全部冲突文件，包含已经解决的路径。
     pub(crate) conflict_paths: Vec<String>,
     /// 已解决文件的阶段快照与最终结果，供 Files 列表回看。
@@ -162,10 +133,6 @@ pub(crate) struct Tab {
     pub(crate) sync_message: Option<String>,
     /// 最近一次同步是否失败。
     pub(crate) sync_failed: bool,
-    /// 选中提交的完整元信息（Info 页）。
-    pub(crate) details: Option<git::CommitDetails>,
-    /// 选中文件的 blame 行。
-    pub(crate) blame: Vec<git::BlameLine>,
     /// 当前 blame 的文件路径（重命名以前会指向历史路径）。
     pub(crate) blame_path: String,
     /// blame 的逻辑 revision；`HEAD` 表示从工作区打开。
@@ -178,11 +145,8 @@ pub(crate) struct Tab {
     pub(crate) blame_selected_line: Option<u32>,
     /// 是否在 blame 页内显示当前 revision 的文件 patch。
     pub(crate) blame_show_diff: bool,
-    pub(crate) blame_patch: domain::diff::Patch,
     /// 当前 blame 失败时的可读原因。
     pub(crate) blame_error: Option<String>,
-    /// 文件历史项含该提交时实际存在的路径。
-    pub(crate) file_history: Vec<git::FileHistoryEntry>,
     /// 对比引用的起点（`None` 表示未开启 Compare refs）。
     pub(crate) compare_base: Option<String>,
     /// 对比引用的终点。
@@ -219,21 +183,99 @@ pub(crate) struct Tab {
     pub(crate) head: git::HeadState,
     /// 最近一次同步失败的归类（offline / auth / rejected），猜不出来时为空。
     pub(crate) sync_fault: Option<domain::NetworkFault>,
-    /// 各远端的 URL（`remote -v`），用于展示与「复制 URL」。
-    pub(crate) remote_urls: Vec<(String, String)>,
     /// 冲突视图：当前查看的冲突文件下标与是否打开。
     pub(crate) conflict_index: usize,
     pub(crate) conflict_open: bool,
-    /// 冲突文件当前内容（含标记）。
-    pub(crate) conflict_text: String,
-    /// 当前冲突路径在 index stage 1/2/3 中的原始内容。
-    pub(crate) conflict_sides: Option<domain::conflict::ConflictSides>,
     /// 当前工作区冲突内容是否为二进制，二进制 Result 必须先选择一侧。
     pub(crate) conflict_binary: bool,
     /// 按仓库路径保存的未解决结果，切换文件或关闭视图不会丢失。
     pub(crate) conflict_drafts: BTreeMap<String, ConflictDraft>,
     /// 打开失败时的错误详情；成功时为 `None`。
     pub(crate) error: Option<String>,
+}
+
+/// 从 Git 重读的大数据。非活动标签的槽为空，显示快照按需共享。
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct RepositoryData {
+    /// 所有非符号引用及其 OID；检测非当前分支推进后再决定是否读取 History。
+    pub(crate) ref_oids: BTreeMap<String, String>,
+    /// 刚创建的本地引用及其指向的提交，用于增量更新 History 徽标。
+    pub(crate) new_history_refs: BTreeMap<String, String>,
+    pub(crate) refs: Refs,
+    pub(crate) remote_tags: BTreeMap<String, Vec<git::RemoteTag>>,
+    pub(crate) status: Vec<StatusEntry>,
+    /// 当前显式显示的提交或比较补丁；导出 patch 与复制用 `patch.raw`（原始文本）。
+    pub(crate) patch: domain::diff::Patch,
+    /// 选中的提交改动的文件统计。
+    pub(crate) files: Vec<DiffStat>,
+    /// 单文件补丁：(路径, 补丁)。原始文本在 `Patch::raw` 里。
+    pub(crate) file_patch: Option<(String, domain::diff::Patch)>,
+    /// 工作区与暂存区的变更（设计板 10 的列表）。
+    pub(crate) changes: Vec<ChangeEntry>,
+    /// 当前正在检查的贮藏补丁；仅用于 Refs 侧栏的 Show Diff。
+    pub(crate) stash_diff: Option<StashDiff>,
+    /// 变更清单（本地存储，按仓库分组）。
+    pub(crate) changelists: Vec<store::Changelist>,
+    /// 冲突文件路径。
+    pub(crate) conflicts: Vec<String>,
+    /// 选中提交的完整元信息（Info 页）。
+    pub(crate) details: Option<git::CommitDetails>,
+    /// 选中文件的 blame 行。
+    pub(crate) blame: Vec<git::BlameLine>,
+    pub(crate) blame_patch: domain::diff::Patch,
+    /// 文件历史项含该提交时实际存在的路径。
+    pub(crate) file_history: Vec<git::FileHistoryEntry>,
+    /// 各远端的 URL（`remote -v`），用于展示与「复制 URL」。
+    pub(crate) remote_urls: Vec<(String, String)>,
+    /// 冲突文件当前内容（含标记）。
+    pub(crate) conflict_text: String,
+    /// 当前冲突路径在 index stage 1/2/3 中的原始内容。
+    pub(crate) conflict_sides: Option<domain::conflict::ConflictSides>,
+    pub(crate) commits: std::sync::Arc<Vec<Commit>>,
+    /// Ancestors retained to reconnect graph lanes after non-branch filters hide commits.
+    pub(crate) graph_commits: Vec<Commit>,
+    pub(crate) authors: Vec<git::Author>,
+    pub(crate) change_diff: std::sync::Arc<domain::diff::Patch>,
+    pub(crate) change_hunk_staged: Vec<bool>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct RepositoryDataSlot(Option<std::sync::Arc<RepositoryData>>);
+
+impl From<RepositoryData> for RepositoryDataSlot {
+    fn from(data: RepositoryData) -> Self {
+        Self(Some(std::sync::Arc::new(data)))
+    }
+}
+
+impl std::ops::Deref for RepositoryDataSlot {
+    type Target = RepositoryData;
+
+    fn deref(&self) -> &Self::Target {
+        static EMPTY: std::sync::LazyLock<RepositoryData> =
+            std::sync::LazyLock::new(RepositoryData::default);
+        self.0.as_deref().unwrap_or(&EMPTY)
+    }
+}
+
+impl std::ops::DerefMut for RepositoryDataSlot {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        std::sync::Arc::make_mut(self.0.get_or_insert_with(Default::default))
+    }
+}
+
+impl std::ops::Deref for Tab {
+    type Target = RepositoryDataSlot;
+
+    fn deref(&self) -> &Self::Target {
+        &self.data
+    }
+}
+
+impl std::ops::DerefMut for Tab {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.data
+    }
 }
 
 /// 已解决冲突的只读快照；只在多步 Git 操作仍进行时保留。
@@ -321,6 +363,37 @@ fn normalise_status(status: char) -> char {
 }
 
 impl Tab {
+    /// 后台装载只保留恢复页面需要的字段。编辑草稿由会话持有。
+    pub(crate) fn load_input(&self) -> Self {
+        let resolved_conflicts = self
+            .conflict_open
+            .then(|| self.conflict_paths.get(self.conflict_index))
+            .flatten()
+            .and_then(|path| Some((path.clone(), self.resolved_conflicts.get(path)?.clone())))
+            .into_iter()
+            .collect();
+        Self {
+            path: self.path.clone(),
+            filter: self.filter.clone(),
+            git_executable: self.git_executable.clone(),
+            resume: self.resume.clone(),
+            sidebar_collapsed: self.sidebar_collapsed.clone(),
+            show_commit_diff: self.show_commit_diff,
+            operation: self.operation,
+            conflict_open: self.conflict_open,
+            conflict_index: self.conflict_index,
+            conflict_paths: self.conflict_paths.clone(),
+            resolved_conflicts,
+            blame_path: self.blame_path.clone(),
+            blame_revision: self.blame_revision.clone(),
+            blame_return_mode: self.blame_return_mode,
+            blame_focus_sha: self.blame_focus_sha.clone(),
+            blame_selected_line: self.blame_selected_line,
+            blame_show_diff: self.blame_show_diff,
+            ..Self::default()
+        }
+    }
+
     pub(crate) fn open_repo(&self) -> Result<Repo, domain::GitError> {
         return Repo::open_with_executable(self.path.as_str(), &self.git_executable);
     }
@@ -352,40 +425,65 @@ impl Tab {
                 stash_oid: self.stash_diff.as_ref().map(|diff| diff.oid.clone()),
             });
         }
-        self.load_id = next_tab_id();
-        self.loaded = false;
-        self.loading = false;
-        self.error = None;
-        self.commits = Default::default();
-        self.graph_commits = Vec::new();
-        self.refs = Refs::default();
-        self.ref_oids = BTreeMap::new();
-        self.new_history_refs = BTreeMap::new();
-        self.remote_tags = BTreeMap::new();
-        self.remote_urls = Vec::new();
-        self.status = Vec::new();
-        self.changes = Vec::new();
-        self.authors = Vec::new();
-        self.selected = None;
-        self.selected_file = None;
-        self.selected_change = None;
-        self.compare = Vec::new();
-        self.patch = Default::default();
-        self.file_patch = None;
-        self.files = Vec::new();
-        self.details = None;
-        self.change_diff = Default::default();
-        self.change_hunk_staged = Vec::new();
-        self.stash_diff = None;
-        self.blame = Vec::new();
-        self.blame_patch = Default::default();
-        self.file_history = Vec::new();
-        self.conflict_text = String::new();
-        self.conflict_sides = None;
+        // 保留项按字段声明。新加入的可重读字段默认随旧仓库数据释放。
+        *self = Self {
+            id: self.id,
+            load_id: next_tab_id(),
+            resume: self.resume.take(),
+            repo_write_generation: self.repo_write_generation,
+            history_dirty: self.history_dirty,
+            path: std::mem::take(&mut self.path),
+            git_executable: std::mem::take(&mut self.git_executable),
+            name: std::mem::take(&mut self.name),
+            problem: self.problem,
+            branch: std::mem::take(&mut self.branch),
+            ahead: self.ahead,
+            behind: self.behind,
+            head: std::mem::take(&mut self.head),
+            head_oid: self.head_oid.take(),
+            show_commit_diff: self.show_commit_diff,
+            hidden_remote_tags: std::mem::take(&mut self.hidden_remote_tags),
+            sidebar_collapsed: std::mem::take(&mut self.sidebar_collapsed),
+            filter: std::mem::take(&mut self.filter),
+            comparing: self.comparing,
+            active_changelist: self.active_changelist.take(),
+            operation: self.operation,
+            conflict_paths: std::mem::take(&mut self.conflict_paths),
+            resolved_conflicts: std::mem::take(&mut self.resolved_conflicts),
+            sync_message: self.sync_message.take(),
+            sync_failed: self.sync_failed,
+            blame_path: std::mem::take(&mut self.blame_path),
+            blame_revision: std::mem::take(&mut self.blame_revision),
+            blame_return_mode: self.blame_return_mode,
+            blame_focus_sha: self.blame_focus_sha.take(),
+            blame_selected_line: self.blame_selected_line,
+            blame_show_diff: self.blame_show_diff,
+            compare_base: self.compare_base.take(),
+            compare_target: self.compare_target.take(),
+            compare_three_dot: self.compare_three_dot,
+            compare_worktree: self.compare_worktree,
+            summary: std::mem::take(&mut self.summary),
+            description: std::mem::take(&mut self.description),
+            hook_log: self.hook_log.take(),
+            hook_ok: self.hook_ok,
+            commit_feedback_kind: self.commit_feedback_kind,
+            commit_feedback_progress: self.commit_feedback_progress,
+            amend: self.amend,
+            signoff: self.signoff,
+            no_verify: self.no_verify,
+            push_after_commit: self.push_after_commit,
+            force_push_after_commit: self.force_push_after_commit,
+            hook_open: self.hook_open,
+            sync_fault: self.sync_fault,
+            conflict_index: self.conflict_index,
+            conflict_open: self.conflict_open,
+            conflict_drafts: std::mem::take(&mut self.conflict_drafts),
+            ..Self::default()
+        };
     }
 
     /// Apply only disk-backed fields so drafts edited during loading survive.
-    pub(crate) fn install_loaded(&mut self, loaded: Tab) {
+    pub(crate) fn install_loaded(&mut self, mut loaded: Tab) {
         self.name = loaded.name;
         self.sidebar_collapsed = loaded.sidebar_collapsed;
         self.problem = loaded.problem;
@@ -394,34 +492,23 @@ impl Tab {
         self.behind = loaded.behind;
         self.head = loaded.head;
         self.head_oid = loaded.head_oid;
-        self.ref_oids = loaded.ref_oids;
-        self.commits = loaded.commits;
-        self.graph_commits = loaded.graph_commits;
-        self.refs = loaded.refs;
-        self.authors = loaded.authors;
-        self.status = loaded.status;
-        self.changes = loaded.changes;
-        self.remote_urls = loaded.remote_urls;
-        self.changelists = loaded.changelists;
+        if let Some(data) = self.data.0.as_mut() {
+            let data = std::sync::Arc::make_mut(data);
+            if !data.remote_tags.is_empty() {
+                loaded.data.remote_tags = std::mem::take(&mut data.remote_tags);
+            }
+            if !data.new_history_refs.is_empty() {
+                loaded.data.new_history_refs = std::mem::take(&mut data.new_history_refs);
+            }
+        }
+        self.data = loaded.data;
         self.selected = loaded.selected;
-        self.files = loaded.files;
-        self.details = loaded.details;
-        self.patch = loaded.patch;
         self.resume = loaded.resume;
         self.selected_file = loaded.selected_file;
         self.selected_change = loaded.selected_change;
-        self.file_patch = loaded.file_patch;
-        self.change_diff = loaded.change_diff;
-        self.change_hunk_staged = loaded.change_hunk_staged;
-        self.stash_diff = loaded.stash_diff;
         self.compare = loaded.compare;
         self.show_commit_diff = loaded.show_commit_diff;
-        self.blame = loaded.blame;
-        self.blame_patch = loaded.blame_patch;
-        self.file_history = loaded.file_history;
         self.blame_error = loaded.blame_error;
-        self.conflict_text = loaded.conflict_text;
-        self.conflict_sides = loaded.conflict_sides;
         self.conflict_binary = loaded.conflict_binary;
         if self.operation != loaded.operation {
             self.conflict_open = false;
@@ -430,9 +517,8 @@ impl Tab {
             self.resolved_conflicts.clear();
         }
         self.operation = loaded.operation;
-        self.conflicts = loaded.conflicts;
         if self.operation != git::Operation::None {
-            for path in &self.conflicts {
+            for path in &self.data.conflicts {
                 if !self.conflict_paths.contains(path) {
                     self.conflict_paths.push(path.clone());
                 }
@@ -774,19 +860,23 @@ pub(crate) fn load_tab_with_executable(
         ahead: summary.ahead,
         behind: summary.behind,
         head_oid: repo.head_oid(),
-        ref_oids,
-        commits: commits.into(),
-        graph_commits,
-        refs,
+        data: RepositoryData {
+            ref_oids,
+            refs,
+            status,
+            changes,
+            conflicts,
+            remote_urls,
+            changelists,
+            commits: commits.into(),
+            graph_commits,
+            authors,
+            ..Default::default()
+        }
+        .into(),
         sidebar_collapsed,
-        status,
-        authors,
-        changes,
         operation,
-        conflicts,
         head,
-        remote_urls,
-        changelists,
         filter: filter.clone(),
         loaded: true,
         ..Tab::default()
@@ -1146,15 +1236,15 @@ fn read_repo_snapshot(
             refreshed.blame_selected_line = Some(line);
         }
         Some(BlameRefresh {
-            blame: refreshed.blame,
+            blame: std::mem::take(&mut refreshed.data.blame),
             blame_path: refreshed.blame_path,
             blame_revision: refreshed.blame_revision,
             blame_return_mode: refreshed.blame_return_mode,
             blame_focus_sha: refreshed.blame_focus_sha,
             blame_selected_line: refreshed.blame_selected_line,
-            blame_patch: refreshed.blame_patch,
+            blame_patch: std::mem::take(&mut refreshed.data.blame_patch),
             blame_error: refreshed.blame_error,
-            file_history: refreshed.file_history,
+            file_history: std::mem::take(&mut refreshed.data.file_history),
         })
     } else {
         None
@@ -1432,16 +1522,16 @@ fn apply_operation_refresh(
         }
         return true;
     }
-    for path in &tab.conflicts {
+    for path in &tab.data.conflicts {
         tab.resolved_conflicts.remove(path);
         if !tab.conflict_paths.contains(path) {
             tab.conflict_paths.push(path.clone());
         }
     }
     tab.resolved_conflicts
-        .retain(|path, _| !tab.conflicts.contains(path));
+        .retain(|path, _| !tab.data.conflicts.contains(path));
     tab.conflict_drafts
-        .retain(|path, _| tab.conflicts.contains(path));
+        .retain(|path, _| tab.data.conflicts.contains(path));
     tab.conflict_index = selected_path
         .as_ref()
         .and_then(|selected| tab.conflict_paths.iter().position(|path| path == selected))
@@ -2070,16 +2160,26 @@ mod tests {
         let mut tab = load_tab(path, &LogFilter::default());
         let sha = tab.selected_commit().unwrap().sha.clone();
         let old_load = tab.load_id;
+        let old_commits = std::sync::Arc::downgrade(&tab.commits);
         tab.summary = "unfinished draft".to_string();
+        tab.changelists.push(store::Changelist {
+            name: "review".into(),
+            paths: vec!["file.txt".into()],
+        });
+        tab.conflicts.push("file.txt".into());
 
         tab.suspend();
 
         assert!(!tab.loaded);
         assert_ne!(tab.load_id, old_load);
+        assert!(old_commits.upgrade().is_none());
+        assert!(tab.data.0.is_none());
         assert!(tab.commits.is_empty());
         assert!(tab.graph_commits.is_empty());
         assert!(tab.refs.branches.is_empty());
         assert!(tab.details.is_none());
+        assert!(tab.changelists.is_empty());
+        assert!(tab.conflicts.is_empty());
 
         tab.open_repo()
             .unwrap()

@@ -148,8 +148,9 @@ fn refresh_staging_state(tab: &mut Tab, ignore_whitespace: bool) -> Result<(), G
 
 /// 把持久化清单中的路径归属恢复到当前工作区变更行。
 pub(crate) fn apply_changelist_assignments(tab: &mut Tab) {
-    for entry in &mut tab.changes {
-        entry.changelist = tab
+    let data = &mut *tab.data;
+    for entry in &mut data.changes {
+        entry.changelist = data
             .changelists
             .iter()
             .find(|list| list.paths.iter().any(|path| path == &entry.path))

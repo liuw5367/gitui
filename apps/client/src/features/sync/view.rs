@@ -18,7 +18,7 @@ pub(crate) fn sync_dialog(
     cmd: &SyncCommands,
     language: Signal<SharedString>,
     tabs: Signal<Vec<Tab>>,
-    tab: Memo<Option<Tab>>,
+    active: Signal<usize>,
 ) -> impl IntoElement + use<> {
     let dialog = state.dialog;
     let task = state.task;
@@ -48,7 +48,6 @@ pub(crate) fn sync_dialog(
         move || {
             let dialog = dialog;
             let tabs = tabs;
-            let tab = tab;
             let language = language;
             let set_kind = set_kind.clone();
             let set_option = set_option.clone();
@@ -61,12 +60,30 @@ pub(crate) fn sync_dialog(
                 let Some(dialog_state) = dialog.get() else {
                     return view().w(px(0.0)).h(px(0.0)).into_element();
                 };
-                let current_tab = match dialog_state.target_tab_id {
-                    Some(id) => {
-                        tabs.with(|tabs| tabs.iter().find(|candidate| candidate.id == id).cloned())
-                    }
-                    None => tab.get(),
-                };
+                let current_tab = tabs.with(|tabs| {
+                    let tab = match dialog_state.target_tab_id {
+                        Some(id) => tabs.iter().find(|candidate| candidate.id == id),
+                        None => tabs.get(active.get()),
+                    }?;
+                    Some(Tab {
+                        data: crate::app::session::RepositoryData {
+                            refs: git::Refs {
+                                remotes: tab.refs.remotes.clone(),
+                                branches: tab.refs.branches.clone(),
+                                remote_branches: tab.refs.remote_branches.clone(),
+                                ..git::Refs::default()
+                            },
+                            remote_urls: tab.remote_urls.clone(),
+                            ..Default::default()
+                        }
+                        .into(),
+                        path: tab.path.clone(),
+                        branch: tab.branch.clone(),
+                        ahead: tab.ahead,
+                        behind: tab.behind,
+                        ..Tab::default()
+                    })
+                });
                 let is_running = dialog_state.running;
                 let result = dialog_state.result.clone();
                 let target_tab_id = dialog_state.target_tab_id;

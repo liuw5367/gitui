@@ -408,6 +408,7 @@ pub(crate) fn open_worktree_window(handles: &AppHandles, tab_id: u64, path: Stri
     let close_path = path.clone();
     let auxiliary_gallery = signal(false);
     let close_session = session.clone();
+    let open_session = session.clone();
     let message_drafts = worktree_handles.commit.state.external_message;
     let window = nsh_core::element::desktop::window()
         .id(id)
@@ -422,6 +423,8 @@ pub(crate) fn open_worktree_window(handles: &AppHandles, tab_id: u64, path: Stri
         .on_open_change(move |change| {
             if !change.open {
                 message_drafts.set(Default::default());
+                open_session.tabs.set(Vec::new());
+                open_session.window.set(None);
                 registry.update(|open| open.retain(|window| window.path != close_path));
             }
         })
@@ -440,6 +443,7 @@ pub(crate) fn open_worktree_window(handles: &AppHandles, tab_id: u64, path: Stri
                 refs,
             });
         });
+        session.ensure_active_tab_loaded();
     } else {
         crate::interactions::notify(
             handles.session.notice,
@@ -454,7 +458,6 @@ pub(crate) fn open_worktree_window(handles: &AppHandles, tab_id: u64, path: Stri
 fn worktree_window_content(handles: AppHandles) -> impl IntoElement + use<> {
     let tabs = handles.session.tabs;
     let active = handles.session.active;
-    let current_tab = computed(move || tabs.with(|list| list.get(active.get()).cloned()));
     let language = handles.language;
     let search = handles.search.clone();
     let refs = handles.refs.clone();
@@ -486,20 +489,22 @@ fn worktree_window_content(handles: AppHandles) -> impl IntoElement + use<> {
             &handles.merge.state,
             &handles.merge,
             language,
-            current_tab,
+            tabs,
+            active,
         ))
         .child(crate::features::commit::hook_sheet::hook_sheet(
             &handles.commit.state,
             &handles.commit,
             language,
-            current_tab,
+            tabs,
+            active,
         ))
         .child(crate::features::sync::view::sync_dialog(
             &handles.sync.state,
             &handles.sync,
             language,
             tabs,
-            current_tab,
+            active,
         ))
         .child(dynamic(move || -> AnyElement {
             if settings_open.get() {

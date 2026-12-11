@@ -918,17 +918,17 @@ pub(crate) fn set_compare_refs(tab: &mut Tab, base: Option<String>, target: Opti
         tab.compare_target = None;
         tab.compare_worktree = false;
         let filter = tab.filter.clone();
-        let refreshed = crate::app::session::load_tab_with_executable(
+        let mut refreshed = crate::app::session::load_tab_with_executable(
             tab.path.as_str(),
             &filter,
             &tab.git_executable,
         );
-        tab.commits = refreshed.commits;
-        tab.graph_commits = refreshed.graph_commits;
+        tab.commits = std::mem::take(&mut refreshed.data.commits);
+        tab.graph_commits = std::mem::take(&mut refreshed.data.graph_commits);
         tab.selected = refreshed.selected;
-        tab.patch = refreshed.patch;
-        tab.files = refreshed.files;
-        tab.details = refreshed.details;
+        tab.patch = std::mem::take(&mut refreshed.data.patch);
+        tab.files = std::mem::take(&mut refreshed.data.files);
+        tab.details = std::mem::take(&mut refreshed.data.details);
         clear_blame(tab);
         tab.selected_file = None;
         tab.file_patch = None;

@@ -325,15 +325,12 @@ impl SessionHandle {
     /// 按标签身份启动一次延迟装载；重复激活和在途任务不会启动重复 Git 读取。
     fn ensure_tab_loaded(&self, tab_id: u64) {
         let tabs = self.tabs;
-        if self.auxiliary {
-            return;
-        }
         let load_id = crate::app::session::next_tab_id();
         let request = tabs.with_untracked(|list| {
-            list.iter()
-                .find(|tab| tab.id == tab_id)
+            list.get(self.active.get_untracked())
+                .filter(|tab| tab.id == tab_id)
                 .filter(|tab| !tab.loaded && !tab.loading && !tab.path.is_empty())
-                .cloned()
+                .map(Tab::load_input)
         });
         let Some(mut pending) = request else { return };
         tabs.update(|list| {
@@ -478,11 +475,13 @@ impl SessionHandle {
         let filter = current_filter();
         let auxiliary = self.auxiliary;
         let persist_session = self.persist_session;
-        let mut list = tabs.get_untracked();
-        if let Some(index) = list
-            .iter()
-            .position(|candidate| candidate.path == path.as_str())
-        {
+        let (existing, new_index) = tabs.with_untracked(|list| {
+            (
+                list.iter().position(|candidate| candidate.path == path),
+                list.len(),
+            )
+        });
+        if let Some(index) = existing {
             self.activate_tab(index);
             if !auxiliary {
                 self.dock_reopen_pending.set(false);
@@ -497,10 +496,10 @@ impl SessionHandle {
         }
         let mut placeholder = crate::app::session::placeholder_tab(path.as_str(), &filter);
         placeholder.git_executable = executable.clone();
-        list.push(placeholder);
-        let index = list.len() - 1;
-        tabs.set(list);
-        self.activate_tab(index);
+        batch(|| {
+            tabs.update(|list| list.push(placeholder));
+            self.activate_tab(new_index);
+        });
         if persist_session {
             store::remember_recent(&store_dir, &recent.get_untracked(), path.as_str());
             recent.set(store::load_recent(&store_dir));
@@ -661,28 +660,30 @@ impl SessionHandle {
     }
 
     fn remove_tab(&self, tab_id: u64) {
-        let mut list = self.tabs.get_untracked();
-        let Some(index) = list.iter().position(|tab| tab.id == tab_id) else {
+        let Some((index, count)) = self.tabs.with_untracked(|tabs| {
+            tabs.iter()
+                .position(|tab| tab.id == tab_id)
+                .map(|index| (index, tabs.len()))
+        }) else {
             return;
         };
-        let old_active = self
-            .active
-            .get_untracked()
-            .min(list.len().saturating_sub(1));
-        let removed_active = old_active == index;
-        list.remove(index);
-        let next_active = if list.is_empty() || removed_active {
-            index.min(list.len().saturating_sub(1))
+        let old_active = self.active.get_untracked().min(count - 1);
+        let next_active = if old_active == index {
+            index.min(count.saturating_sub(2))
         } else if index < old_active {
             old_active - 1
         } else {
             old_active
         };
-        let next_tab_id = list.get(next_active).map(|tab| tab.id);
         batch(|| {
-            self.tabs.set(list);
+            self.tabs.update(|tabs| {
+                tabs.remove(index);
+            });
             self.active.set(next_active);
         });
+        let next_tab_id = self
+            .tabs
+            .with_untracked(|tabs| tabs.get(next_active).map(|tab| tab.id));
         if let Some(tab_id) = next_tab_id {
             self.schedule_active_tab_work(tab_id);
         } else {
@@ -702,18 +703,17 @@ impl SessionHandle {
     }
 
     fn close_tabs_on_side(&self, anchor_id: u64, close_left: bool) {
-        let list = self.tabs.get_untracked();
-        let Some(anchor_index) = list.iter().position(|tab| tab.id == anchor_id) else {
+        let Some(ids) = self.tabs.with_untracked(|tabs| {
+            let index = tabs.iter().position(|tab| tab.id == anchor_id)?;
+            let side = if close_left {
+                &tabs[..index]
+            } else {
+                &tabs[index + 1..]
+            };
+            Some(side.iter().map(|tab| tab.id).collect::<Vec<_>>())
+        }) else {
             return;
         };
-        let ids: Vec<_> = if close_left {
-            &list[..anchor_index]
-        } else {
-            &list[anchor_index + 1..]
-        }
-        .iter()
-        .map(|tab| tab.id)
-        .collect();
         let session = self.clone();
         self.before_closing(Some(ids.clone()), move || {
             session.remove_tab_group(anchor_id, &ids)
@@ -721,26 +721,28 @@ impl SessionHandle {
     }
 
     fn remove_tab_group(&self, anchor_id: u64, ids: &[u64]) {
-        let list = self.tabs.get_untracked();
-        let old_len = list.len();
         let active_index = self.active.get_untracked();
-        let active_id = list.get(active_index).map(|tab| tab.id);
-        let next: Vec<_> = list
-            .into_iter()
-            .filter(|tab| !ids.contains(&tab.id))
-            .collect();
-        if next.len() == old_len {
+        let Some((next_active, next_active_id)) = self.tabs.with_untracked(|tabs| {
+            if !tabs.iter().any(|tab| ids.contains(&tab.id)) {
+                return None;
+            }
+            let next_id = tabs
+                .get(active_index)
+                .map(|tab| tab.id)
+                .filter(|id| !ids.contains(id))
+                .unwrap_or(anchor_id);
+            let next_index = tabs
+                .iter()
+                .filter(|tab| !ids.contains(&tab.id))
+                .position(|tab| tab.id == next_id)
+                .unwrap_or(0);
+            Some((next_index, next_id))
+        }) else {
             return;
-        }
-        let next_active_id = active_id
-            .filter(|id| next.iter().any(|tab| tab.id == *id))
-            .unwrap_or(anchor_id);
-        let next_active = next
-            .iter()
-            .position(|tab| tab.id == next_active_id)
-            .unwrap_or(0);
+        };
         batch(|| {
-            self.tabs.set(next);
+            self.tabs
+                .update(|tabs| tabs.retain(|tab| !ids.contains(&tab.id)));
             self.active.set(next_active);
         });
         self.persist();
@@ -803,28 +805,33 @@ impl SessionHandle {
 
     /// 将指定标签放到新位置，并保持原活动仓库不变。
     pub(crate) fn move_tab(&self, tab_id: u64, destination: usize) {
-        let mut list = self.tabs.get_untracked();
-        let Some(source) = list.iter().position(|tab| tab.id == tab_id) else {
+        let Some((source, destination)) = self.tabs.with_untracked(|tabs| {
+            let source = tabs.iter().position(|tab| tab.id == tab_id)?;
+            let destination = destination.min(tabs.len() - 1);
+            (source != destination).then_some((source, destination))
+        }) else {
             return;
         };
-        if list.is_empty() {
-            return;
-        }
-        let destination = destination.min(list.len() - 1);
-        if source == destination {
-            return;
-        }
-        let active_id = list.get(self.active.get_untracked()).map(|tab| tab.id);
-        let tab = list.remove(source);
-        list.insert(destination, tab);
-        let next_active =
-            active_id.and_then(|active_id| list.iter().position(|tab| tab.id == active_id));
+        let active = self.active.get_untracked();
         batch(|| {
-            self.tabs.set(list);
-            if let Some(index) = next_active {
-                self.active.set(index);
-            }
+            self.tabs.update(|tabs| {
+                let tab = tabs.remove(source);
+                tabs.insert(destination, tab);
+            });
+            let next_active = if active == source {
+                destination
+            } else if source < active && active <= destination {
+                active - 1
+            } else if destination <= active && active < source {
+                active + 1
+            } else {
+                active
+            };
+            self.active.set(next_active);
         });
+        if !self.persist_session {
+            return;
+        }
         let session = self.clone();
         self.task_owner.run(|| {
             spawn(async move {
