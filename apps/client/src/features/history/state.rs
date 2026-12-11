@@ -153,6 +153,7 @@ pub(crate) struct HistoryState {
     /// 提交文件树的展开路径，切换提交时继续显示同一目录层级。
     pub(crate) file_tree_expanded: Signal<Option<Vec<SharedString>>>,
     pub(crate) snapshot_tabs: Signal<std::collections::HashSet<u64>>,
+    pub(crate) filter_read: Signal<git::ReadCancellation>,
     pub(crate) inspector_read: Signal<git::ReadCancellation>,
     pub(crate) multi_inspector_read: Signal<git::ReadCancellation>,
     pub(crate) inspector_demand: Signal<Option<(u64, u64)>>,

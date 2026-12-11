@@ -49,6 +49,13 @@ pub(crate) fn workspace(handles: &AppHandles) -> impl IntoElement + use<> {
     let pane_states = std::cell::RefCell::new(std::collections::HashMap::new());
     let previous_tab = std::cell::Cell::new(active_id.get_untracked());
     let view_state = history.state.clone();
+    let filter_read = view_state.filter_read;
+    let workspace_hidden = session.dock_reopen_pending;
+    effect(move || {
+        if workspace_hidden.get() {
+            filter_read.with_untracked(git::ReadCancellation::cancel);
+        }
+    });
     let refs_view = refs.state.clone();
     let commit_view = commit.state.clone();
     let search_view = search.state.clone();
@@ -96,6 +103,9 @@ pub(crate) fn workspace(handles: &AppHandles) -> impl IntoElement + use<> {
         if previous == id {
             return;
         }
+        view_state
+            .filter_read
+            .with_untracked(git::ReadCancellation::cancel);
         let (next_mode, left, right, query, refs_tab, compare) = id
             .and_then(|id| states.get(&id).cloned())
             .unwrap_or_else(|| defaults.clone());

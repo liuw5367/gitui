@@ -1345,18 +1345,26 @@ impl HistoryCommands {
         let tabs = self.session.tabs;
         tabs.set(list);
         let (sender, receiver) = std::sync::mpsc::channel();
-        let cancellation = self.session.current_read_cancellation();
+        let cancellation = crate::features::replace_read(self.state.filter_read);
+        let repository_read = self.session.current_read_cancellation();
+        let gate = self.session.repository_read_gate.clone();
         let read = cancellation.clone();
+        let worker_repository_read = repository_read.clone();
         std::thread::spawn(move || {
-            let _ = sender
-                .send(read.run(|| ops::reload_with_filter(&snapshot, &filter, &compare_shas)));
+            let _guard = gate
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            if !read.is_cancelled() && !worker_repository_read.is_cancelled() {
+                let _ = sender
+                    .send(read.run(|| ops::reload_with_filter(&snapshot, &filter, &compare_shas)));
+            }
         });
         self.session.task_owner.run(|| {
             spawn(async move {
                 loop {
                     match receiver.try_recv() {
                         Ok(mut loaded) => {
-                            if cancellation.is_cancelled() {
+                            if cancellation.is_cancelled() || repository_read.is_cancelled() {
                                 return;
                             }
                             let mut list = tabs.get_untracked();

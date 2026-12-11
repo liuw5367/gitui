@@ -493,6 +493,7 @@ fn workspace_content() -> impl IntoElement {
         file_tree_expanded: signal(None),
         snapshot_tabs: signal(Default::default()),
         inspector_demand: signal(None),
+        filter_read: signal(Default::default()),
         inspector_read: signal(Default::default()),
         multi_inspector_read: signal(Default::default()),
         snapshot_tree: signal_with(None, SignalEquals::Never),
