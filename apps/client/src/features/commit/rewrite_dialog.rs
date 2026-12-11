@@ -105,6 +105,7 @@ pub(crate) fn rewrite_dialog(
                             view()
                                 .w_full()
                                 .flex_col()
+                                .selectable(true)
                                 .gap(px(crate::ui::GAP_XS))
                                 .children(rows),
                         ),

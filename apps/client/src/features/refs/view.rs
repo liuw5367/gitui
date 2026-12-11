@@ -1567,64 +1567,83 @@ pub(crate) fn delete_branch_dialog(cmd: &RefsCommands) -> impl IntoElement + use
                 let Some(request) = pending.get() else {
                     return view().into_element();
                 };
-                let force = request.force;
-                let can_delete = force || request.error.is_none();
-                let title = if force {
-                    "branch.forceDeleteTitle"
-                } else {
-                    "branch.deleteTitle"
-                };
-                let message = if force {
-                    "branch.forceDeleteMessage"
-                } else {
-                    "branch.deleteMessage"
-                };
                 let name = request.name.clone();
-                let confirmed = signal(false);
-                let remote_checked = signal(force && request.remote.is_some());
                 let mut body = view().w_full().flex_col().gap(px(ui::GAP)).child(
                     text(move || {
                         i18n::with_arguments(
                             language.get().as_str(),
-                            message,
+                            "branch.deleteMessage",
                             &[("name", name.clone())],
                         )
                     })
                     .text_size(px(ui::BODY))
                     .text_color(design::text),
                 );
-                if can_delete {
-                    body = body.child(ui::check::check_row(
-                        move || {
-                            i18n::t(
+                let allow_unmerged = request.delete_unmerged;
+                let force_tab_id = request.tab_id;
+                let force_branch_name = request.name.clone();
+                body = body.child(ui::check::check_row_button(
+                    move || i18n::t(language.get().as_str(), "branch.deleteUnmerged"),
+                    allow_unmerged,
+                    move |checked| {
+                        pending.update(|current| {
+                            if let Some(current) = current
+                                && current.tab_id == force_tab_id
+                                && current.name == force_branch_name
+                            {
+                                current.delete_unmerged = checked;
+                            }
+                        });
+                    },
+                ));
+                if allow_unmerged {
+                    let warning_name = request.name.clone();
+                    body = body.child(
+                        text(move || {
+                            i18n::with_arguments(
                                 language.get().as_str(),
-                                if force {
-                                    "branch.confirmForceDelete"
-                                } else {
-                                    "branch.confirmDelete"
-                                },
+                                "branch.forceDeleteMessage",
+                                &[("name", warning_name.clone())],
                             )
-                        },
-                        confirmed,
-                        false,
-                        move |value| confirmed.set(value),
-                    ));
-                    let remote = request.remote.as_ref().map(|remote| remote.full_name());
-                    let disabled = remote.is_none();
-                    body = body.child(ui::check::check_row(
-                        move || match &remote {
-                            Some(remote) => i18n::with_arguments(
+                        })
+                        .text_size(px(ui::SECONDARY))
+                        .line_height(px(ui::SECONDARY_LINE))
+                        .text_color(design::warn),
+                    );
+                }
+                if let Some(remote) = request.remote.as_ref() {
+                    let remote_name = remote.full_name();
+                    let remote_tab_id = request.tab_id;
+                    let remote_branch_name = request.name.clone();
+                    body = body.child(ui::check::check_row_button(
+                        move || {
+                            i18n::with_arguments(
                                 language.get().as_str(),
                                 "branch.deleteRemoteAlso",
-                                &[("name", remote.clone())],
-                            ),
-                            None => i18n::t(language.get().as_str(), "branch.noRemoteToDelete"),
+                                &[("name", remote_name.clone())],
+                            )
                         },
-                        remote_checked,
-                        disabled,
-                        move |value| remote_checked.set(value),
+                        request.delete_remote,
+                        move |checked| {
+                            pending.update(|current| {
+                                if let Some(current) = current
+                                    && current.tab_id == remote_tab_id
+                                    && current.name == remote_branch_name
+                                {
+                                    current.delete_remote = checked;
+                                }
+                            });
+                        },
                     ));
-                } else if let Some(detail) = &request.error {
+                } else {
+                    body = body.child(ui::check::check_row(
+                        move || i18n::t(language.get().as_str(), "branch.noRemoteToDelete"),
+                        false,
+                        true,
+                        |_| {},
+                    ));
+                }
+                if let Some(detail) = &request.error {
                     body = body.child(
                         text(detail.clone())
                             .text_size(px(ui::BODY))
@@ -1633,16 +1652,7 @@ pub(crate) fn delete_branch_dialog(cmd: &RefsCommands) -> impl IntoElement + use
                 }
                 let mut footer = vec![
                     ui::button::button(
-                        move || {
-                            i18n::t(
-                                language.get().as_str(),
-                                if can_delete {
-                                    "common.cancel"
-                                } else {
-                                    "common.close"
-                                },
-                            )
-                        },
+                        move || i18n::t(language.get().as_str(), "common.cancel"),
                         ui::button::ButtonVariant::Secondary,
                         ui::button::ButtonSize::Regular,
                         false,
@@ -1650,37 +1660,20 @@ pub(crate) fn delete_branch_dialog(cmd: &RefsCommands) -> impl IntoElement + use
                     )
                     .into_element(),
                 ];
-                if can_delete {
-                    let cmd = cmd.clone();
-                    footer.push(
-                        ui::button::button(
-                            move || {
-                                i18n::t(
-                                    language.get().as_str(),
-                                    if force {
-                                        "branch.forceDeleteAction"
-                                    } else {
-                                        "branch.deleteAction"
-                                    },
-                                )
-                            },
-                            ui::button::ButtonVariant::Danger,
-                            ui::button::ButtonSize::Regular,
-                            move || !confirmed.get(),
-                            move || {
-                                let mut request = request.clone();
-                                if !remote_checked.get_untracked() {
-                                    request.remote = None;
-                                }
-                                cmd.confirm_delete_branch(request);
-                            },
-                        )
-                        .into_element(),
-                    );
-                }
+                let cmd = cmd.clone();
+                footer.push(
+                    ui::button::button(
+                        move || i18n::t(language.get().as_str(), "branch.deleteAction"),
+                        ui::button::ButtonVariant::Danger,
+                        ui::button::ButtonSize::Regular,
+                        false,
+                        move || cmd.confirm_delete_branch(request.clone()),
+                    )
+                    .into_element(),
+                );
                 ui::dialog::dialog_panel(
                     420.0,
-                    move || i18n::t(language.get().as_str(), title),
+                    move || i18n::t(language.get().as_str(), "branch.deleteTitle"),
                     Some(std::rc::Rc::new(move || {
                         i18n::t(language.get().as_str(), "common.close")
                     })),

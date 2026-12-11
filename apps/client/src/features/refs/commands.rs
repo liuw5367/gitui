@@ -1367,7 +1367,8 @@ impl RefsCommands {
                 tab_id,
                 name: branch,
                 remote,
-                force: false,
+                delete_unmerged: false,
+                delete_remote: false,
                 error: None,
             }));
     }
@@ -1379,13 +1380,18 @@ impl RefsCommands {
             self.state.delete_branch.set(None);
             return;
         };
-        let result = tab.open_repo().and_then(|repo| {
-            if request.force {
-                repo.force_delete_branch(&request.name)
-            } else {
-                repo.delete_branch(&request.name)
-            }
-        });
+        // 始终先执行普通删除；勾选项只授权在 Git 报告分支未完全合并时重试强制删除。
+        let result = tab
+            .open_repo()
+            .and_then(|repo| match repo.delete_branch(&request.name) {
+                Ok(()) => Ok(()),
+                Err(error)
+                    if request.delete_unmerged && error.detail().contains("not fully merged") =>
+                {
+                    repo.force_delete_branch(&request.name)
+                }
+                Err(error) => Err(error),
+            });
         match result {
             Ok(()) => {
                 tab.refs
@@ -1397,7 +1403,9 @@ impl RefsCommands {
                 tabs.set(list);
                 self.state.delete_branch.set(None);
                 self.session.refresh_after_repo_write(request.tab_id, true);
-                if let Some(remote) = request.remote {
+                if request.delete_remote
+                    && let Some(remote) = request.remote
+                {
                     self.run_remote_operation(
                         request.tab_id,
                         RemoteOperation::DeleteBranch {
@@ -1409,8 +1417,14 @@ impl RefsCommands {
             }
             Err(error) => {
                 let detail = error.detail();
-                request.force = !request.force && detail.contains("not fully merged");
-                request.error = Some(detail);
+                request.error = Some(if detail.contains("not fully merged") {
+                    i18n::t(
+                        self.language.get_untracked().as_str(),
+                        "branch.deleteUnmergedRefused",
+                    )
+                } else {
+                    detail
+                });
                 self.state.delete_branch.set(Some(request));
             }
         }

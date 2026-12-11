@@ -160,6 +160,9 @@ pub(crate) struct BranchDelete {
     pub tab_id: u64,
     pub name: String,
     pub remote: Option<git::RemoteBranch>,
-    pub force: bool,
+    /// Git 普通删除因分支未完全合并而拒绝时，是否允许立即强制删除。
+    pub delete_unmerged: bool,
+    /// 是否在删除本地分支后继续删除对应的远端分支。
+    pub delete_remote: bool,
     pub error: Option<String>,
 }
