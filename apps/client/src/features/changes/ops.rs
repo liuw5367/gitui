@@ -284,6 +284,16 @@ pub(crate) fn unstage_hunks_missing_from_worktree(
     current_patch: &str,
     staged_patch: &str,
 ) -> Result<bool, GitError> {
+    unstage_hunks_if_current(repo, current_patch, staged_patch, || Ok(true))
+}
+
+/// 校验放在补丁计算之后，紧邻不可撤销的暂存区写入。
+pub(crate) fn unstage_hunks_if_current(
+    repo: &Repo,
+    current_patch: &str,
+    staged_patch: &str,
+    can_apply: impl FnOnce() -> Result<bool, GitError>,
+) -> Result<bool, GitError> {
     let current = domain::stage::Sections::parse(current_patch);
     let current_marks = current
         .files
@@ -319,6 +329,9 @@ pub(crate) fn unstage_hunks_missing_from_worktree(
     let Some(patch) = hunks_patch(staged_file, &hunks_to_unstage) else {
         return Ok(false);
     };
+    if !can_apply()? {
+        return Ok(false);
+    }
     git::without_command_observation(|| repo.apply_cached(patch.as_str(), true))?;
     return Ok(true);
 }

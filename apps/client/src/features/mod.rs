@@ -251,6 +251,7 @@ impl SessionHandle {
                                     &refresh_input,
                                     mode,
                                     snapshot,
+                                    &check_cancelled,
                                 )
                             })
                             .await

@@ -1296,8 +1296,9 @@ pub(crate) fn reconcile_refresh_snapshot(
     input: &RefreshInput,
     mode: crate::Mode,
     snapshot: RefreshSnapshot,
+    cancellation: &git::ReadCancellation,
 ) -> Result<RefreshSnapshot, String> {
-    if mode != crate::Mode::Changes {
+    if mode != crate::Mode::Changes || cancellation.is_cancelled() {
         return Ok(snapshot);
     }
     let Some(path) = input.selected_change_path.as_deref() else {
@@ -1315,13 +1316,36 @@ pub(crate) fn reconcile_refresh_snapshot(
     }
     let repo = Repo::open_with_executable(input.path.as_str(), &input.git_executable)
         .map_err(|error| error.detail())?;
-    let changed = crate::features::changes::ops::unstage_hunks_missing_from_worktree(
+    let mut superseded = false;
+    let changed = crate::features::changes::ops::unstage_hunks_if_current(
         &repo,
         patch.raw.as_str(),
         staged_patch.as_str(),
+        || {
+            if cancellation.is_cancelled() {
+                return Ok(false);
+            }
+            let current =
+                cancellation.run(|| repo.file_diff_from_head_with_whitespace(path, false))?;
+            superseded = current.raw != patch.raw;
+            if superseded || cancellation.is_cancelled() {
+                return Ok(false);
+            }
+            let staged = cancellation
+                .run(|| repo.staged_file_patch_from_head_with_whitespace(path, false))?;
+            superseded = staged != *staged_patch;
+            Ok(!superseded && !cancellation.is_cancelled())
+        },
     )
+    .or_else(|error| {
+        if cancellation.is_cancelled() {
+            Ok(false)
+        } else {
+            Err(error)
+        }
+    })
     .map_err(|error| error.detail())?;
-    if !changed {
+    if cancellation.is_cancelled() || (!changed && !superseded) {
         return Ok(snapshot);
     }
     return read_refresh_snapshot(input, mode);
@@ -1907,6 +1931,38 @@ mod tests {
     }
 
     #[test]
+    fn stale_or_cancelled_refresh_keeps_the_index() {
+        let (repo, mut changed, mut tab) = three_hunk_change("stale-refresh");
+        crate::features::changes::ops::apply_piece(&mut tab, 0, false).expect("stage first hunk");
+        let input = RefreshInput::from_tab(&tab);
+        let staged_line = std::mem::replace(&mut changed[1], "new worktree text".into());
+        let path = repo.path.join("a.txt");
+        std::fs::write(&path, format!("{}\n", changed.join("\n"))).unwrap();
+        let cancellation = git::ReadCancellation::default();
+        let snapshot = read_refresh_snapshot(&input, crate::Mode::Changes).unwrap();
+        cancellation.cancel();
+        reconcile_refresh_snapshot(&input, crate::Mode::Changes, snapshot, &cancellation).unwrap();
+        let git = tab.open_repo().unwrap();
+        let staged = || {
+            git.staged_file_patch_from_head_with_whitespace("a.txt", false)
+                .unwrap()
+        };
+        assert!(staged().contains(&staged_line));
+
+        let snapshot = read_refresh_snapshot(&input, crate::Mode::Changes).unwrap();
+        changed[1] = staged_line.clone();
+        std::fs::write(&path, format!("{}\n", changed.join("\n"))).unwrap();
+        reconcile_refresh_snapshot(
+            &input,
+            crate::Mode::Changes,
+            snapshot,
+            &git::ReadCancellation::default(),
+        )
+        .unwrap();
+        assert!(staged().contains(&staged_line));
+    }
+
+    #[test]
     fn refresh_unstages_hunks_that_diffview_clears_after_conflicting_edits() {
         use crate::features::changes::ops::{apply_piece, load_change_diff};
 
@@ -1923,8 +1979,13 @@ mod tests {
             vec![true, false, false],
             "unchanged staged content should remain checked beside a new unstaged edit"
         );
-        let snapshot = reconcile_refresh_snapshot(&input, crate::Mode::Changes, snapshot)
-            .expect("reconcile adjacent edit");
+        let snapshot = reconcile_refresh_snapshot(
+            &input,
+            crate::Mode::Changes,
+            snapshot,
+            &git::ReadCancellation::default(),
+        )
+        .expect("reconcile adjacent edit");
         assert!(apply_refresh_snapshot(&mut tab, snapshot));
         let staged = tab
             .open_repo()
@@ -1974,8 +2035,13 @@ mod tests {
             vec![true, false, true],
             "DiffView should clear only the edited hunk"
         );
-        let snapshot = reconcile_refresh_snapshot(&input, crate::Mode::Changes, snapshot)
-            .expect("reconcile cleared hunk");
+        let snapshot = reconcile_refresh_snapshot(
+            &input,
+            crate::Mode::Changes,
+            snapshot,
+            &git::ReadCancellation::default(),
+        )
+        .expect("reconcile cleared hunk");
         assert!(apply_refresh_snapshot(&mut tab, snapshot));
         let entry = tab
             .changes
