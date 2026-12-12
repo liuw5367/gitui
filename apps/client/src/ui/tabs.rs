@@ -89,6 +89,18 @@ pub(crate) fn repository_tabs(
     language: Signal<SharedString>,
 ) -> impl IntoElement {
     let widths = signal(Vec::<(u64, f32)>::new());
+    let rows = computed(move || {
+        tabs.with(|list| {
+            list.iter()
+                .map(|tab| (tab.id, tab.label()))
+                .collect::<Vec<_>>()
+        })
+    });
+    effect(move || {
+        rows.with(|rows| {
+            widths.update(|widths| widths.retain(|(id, _)| rows.iter().any(|row| row.0 == *id)));
+        })
+    });
     let drag_preview = signal(None::<(u64, usize, usize, f32, f32)>);
     return scroll()
         .horizontal()
@@ -104,10 +116,10 @@ pub(crate) fn repository_tabs(
                 .gap(px(4.0))
                 .flex_shrink_0()
                 .child(each(
-                    tabs,
-                    |tab: &RepositoryTab| tab.id,
+                    rows,
+                    |row: &(u64, String)| row.0,
                     move |tab, index| {
-                        let id = tab.get_untracked().id;
+                        let id = tab.get_untracked().0;
                         let tab_ref = element_ref();
                         // 选中态先立即更新；等本帧完成布局，再把对应页签滚入视口。
                         // 按 ID 复核可避免快速连续切换时，过期的滚动任务移动到旧页签。
@@ -148,7 +160,7 @@ pub(crate) fn repository_tabs(
                         let close_label = i18n::with_arguments(
                             language.get_untracked().as_str(),
                             "shell.closeRepository",
-                            &[("name", tab.get_untracked().label())],
+                            &[("name", tab.get_untracked().1)],
                         );
                         view()
                             .relative()
@@ -229,8 +241,9 @@ pub(crate) fn repository_tabs(
                                 let tabs = tabs;
                                 let width_state = width_state;
                                 move |event: &ResponderEvent| {
-                                    let order: Vec<u64> =
-                                        tabs.get_untracked().iter().map(|tab| tab.id).collect();
+                                    let order: Vec<u64> = tabs.with_untracked(|list| {
+                                        list.iter().map(|tab| tab.id).collect()
+                                    });
                                     let Some(source) =
                                         order.iter().position(|candidate| *candidate == id)
                                     else {
@@ -260,8 +273,8 @@ pub(crate) fn repository_tabs(
                                 }
                             })
                             .on_responder_release(move |event: &ResponderEvent| {
-                                let order: Vec<u64> =
-                                    tabs.get_untracked().iter().map(|tab| tab.id).collect();
+                                let order: Vec<u64> = tabs
+                                    .with_untracked(|list| list.iter().map(|tab| tab.id).collect());
                                 let Some(source) =
                                     order.iter().position(|candidate| *candidate == id)
                                 else {
@@ -286,9 +299,9 @@ pub(crate) fn repository_tabs(
                             })
                             .on_press(move || activate.activate_tab_id(id))
                             .on_context_menu(move |event: &ContextMenuEvent| {
-                                let current_tabs = tabs.get_untracked();
+                                let current_tabs = rows.get_untracked();
                                 let Some(position) =
-                                    current_tabs.iter().position(|tab| tab.id == id)
+                                    current_tabs.iter().position(|row| row.0 == id)
                                 else {
                                     return;
                                 };
@@ -400,7 +413,7 @@ pub(crate) fn repository_tabs(
                                 }
                             }))
                             .child(
-                                text(move || tab.get().label())
+                                text(move || tab.get().1)
                                     .text_size(px(ui::BODY))
                                     .line_height(px(ui::BODY_LINE))
                                     .number_of_lines(1)

@@ -322,6 +322,7 @@ fn branch_picker(
     let trigger_ref = element_ref();
     let search_ref = element_ref();
 
+    let hidden = refs.session.dock_reopen_pending;
     // 弹层绑定到打开时的仓库；活动标签页变化时关闭，避免旧列表操作新仓库。
     effect({
         let open = open;
@@ -331,8 +332,14 @@ fn branch_picker(
         let trigger_ref = trigger_ref;
         let search_ref = search_ref;
         move || {
+            if !open.get() {
+                groups.set(Vec::new());
+                query.set(String::new());
+                opened_tab_id.set(None);
+                return;
+            }
             let current_tab_id = tabs.with(|list| list.get(active.get()).map(|tab| tab.id));
-            if open.get() && opened_tab_id.get() != current_tab_id {
+            if hidden.get() || opened_tab_id.get() != current_tab_id {
                 trigger_ref.focus_back(search_ref);
                 open.set(false);
             }
@@ -350,15 +357,21 @@ fn branch_picker(
                 return;
             }
             let index = active.get_untracked();
-            let Some(tab) = tabs.with_untracked(|list| list.get(index).cloned()) else {
+            let Some((id, candidates)) = tabs.with_untracked(|list| {
+                let tab = list.get(index)?;
+                Some((
+                    tab.id,
+                    branch_picker_groups(
+                        &tab.refs.branches,
+                        &tab.refs.remote_branches,
+                        &tab.branch,
+                    ),
+                ))
+            }) else {
                 return;
             };
-            opened_tab_id.set(Some(tab.id));
-            groups.set(branch_picker_groups(
-                &tab.refs.branches,
-                &tab.refs.remote_branches,
-                &tab.branch,
-            ));
+            opened_tab_id.set(Some(id));
+            groups.set(candidates);
             query.set(String::new());
             open.set(true);
         }
@@ -485,7 +498,8 @@ fn branch_picker_overlay(
     tab_id: u64,
     refs: crate::features::refs::commands::RefsCommands,
 ) -> impl IntoElement {
-    let filtered = computed(move || filter_branch_picker_groups(&groups.get(), &query.get()));
+    let filtered =
+        computed(move || groups.with(|groups| filter_branch_picker_groups(groups, &query.get())));
     let outside_open = open;
     let escape_open = open;
     let escape_trigger = trigger_ref;

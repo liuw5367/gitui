@@ -443,7 +443,7 @@ fn workspace_content() -> impl IntoElement {
         if reopen_session.dock_reopen_pending.get_untracked() {
             reopen_session.dock_reopen_pending.set(false);
             if reopen_settings.get_untracked().restore_session
-                && !reopen_session.tabs.get_untracked().is_empty()
+                && !reopen_session.tabs.with_untracked(Vec::is_empty)
             {
                 reopen_session.ensure_active_tab_loaded();
                 reopen_session.refresh_active_tab();
@@ -452,7 +452,7 @@ fn workspace_content() -> impl IntoElement {
             reopen_session.go_welcome();
             return;
         }
-        if !reopen_session.tabs.get_untracked().is_empty() {
+        if !reopen_session.tabs.with_untracked(Vec::is_empty) {
             reopen_session.refresh_active_tab();
             return;
         }

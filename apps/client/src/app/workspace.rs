@@ -47,6 +47,8 @@ pub(crate) fn workspace(handles: &AppHandles) -> impl IntoElement + use<> {
     let open_tab_ids =
         computed(move || tabs.with(|list| list.iter().map(|tab| tab.id).collect::<Vec<_>>()));
     let pane_states = std::cell::RefCell::new(std::collections::HashMap::new());
+    let collapsed = changes.state.collapsed_changelists;
+    let expanded_trees = changes.state.changelist_tree_expanded;
     let previous_tab = std::cell::Cell::new(active_id.get_untracked());
     let view_state = history.state.clone();
     let filter_read = view_state.filter_read;
@@ -88,6 +90,8 @@ pub(crate) fn workspace(handles: &AppHandles) -> impl IntoElement + use<> {
             );
         }
         states.retain(|id, _| open_ids.contains(id));
+        collapsed.update(|entries| entries.retain(|id, _| open_ids.contains(id)));
+        expanded_trees.update(|entries| entries.retain(|(id, _), _| open_ids.contains(id)));
         view_state
             .visible_anchors
             .update(|anchors| anchors.retain(|id, _| open_ids.contains(id)));
