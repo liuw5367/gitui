@@ -172,6 +172,10 @@ impl AppHandles {
             signal(crate::features::refs::state::ReflogPageState::default());
         handles.refs.state.reflog_selection = signal(None);
         handles.refs.state.reflog_detail = signal(None);
+        handles.refs.state.reflog_file_diff = signal(None);
+        handles.refs.state.reflog_page_read = signal(Default::default());
+        handles.refs.state.reflog_detail_read = signal(Default::default());
+        handles.refs.state.reflog_diff_read = signal(Default::default());
         handles.refs.open_worktree_window = None;
         handles.search.session = session.clone();
         handles.search.history = handles.history.clone();

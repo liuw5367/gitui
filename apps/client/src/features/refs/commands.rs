@@ -519,8 +519,8 @@ impl RefsCommands {
             || page.has_more
             || page.error.is_some()
             || self.state.reflog_selection.get_untracked().is_some()
-            || self.state.reflog_detail.get_untracked().is_some()
-            || self.state.reflog_file_diff.get_untracked().is_some();
+            || self.state.reflog_detail.with_untracked(Option::is_some)
+            || self.state.reflog_file_diff.with_untracked(Option::is_some);
         if !has_state {
             return;
         }
@@ -572,11 +572,14 @@ impl RefsCommands {
         if self.state.selected_tab.get_untracked() != RefsTab::Reflog {
             return;
         }
-        let tabs = self.session.tabs.get_untracked();
-        let Some(tab) = tabs.get(self.session.active.get_untracked()).cloned() else {
+        let Some((identity, executable)) = self.session.tabs.with_untracked(|tabs| {
+            let tab = tabs
+                .get(self.session.active.get_untracked())
+                .filter(|tab| tab.loaded)?;
+            Some((reflog_page_identity(tab), tab.git_executable.clone()))
+        }) else {
             return;
         };
-        let identity = reflog_page_identity(&tab);
         let entries = self.state.reflog_entries.get_untracked();
         let current_page = self.state.reflog_page.get_untracked();
         if current_page.identity.as_ref() != Some(&identity)
@@ -595,8 +598,7 @@ impl RefsCommands {
         page.error = None;
         self.state.reflog_page.set(page);
 
-        let path = tab.path.clone();
-        let executable = tab.git_executable.clone();
+        let path = identity.path.clone();
         let (sender, receiver) = mpsc::channel();
         let cancellation = crate::features::replace_read(self.state.reflog_page_read);
         let read = cancellation.clone();
@@ -612,12 +614,9 @@ impl RefsCommands {
         let command = self.clone();
         Owner::detached().run(|| {
             spawn(async move {
-                loop {
+                while !cancellation.is_cancelled() {
                     match receiver.try_recv() {
                         Ok(result) => {
-                            if cancellation.is_cancelled() {
-                                return;
-                            }
                             command.finish_reflog_page(identity, request_id, offset, result);
                             return;
                         }
@@ -712,7 +711,7 @@ impl RefsCommands {
         let previous_selection = self.state.reflog_selection.get_untracked();
         // 列表选中变化时通常没有打开差异；避免对 None 重复写入并触发中栏更新。
         if previous_selection.as_ref() != Some(&selection)
-            && self.state.reflog_file_diff.get_untracked().is_some()
+            && self.state.reflog_file_diff.with_untracked(Option::is_some)
         {
             self.state
                 .reflog_diff_read
@@ -768,12 +767,9 @@ impl RefsCommands {
         let entries = self.state.reflog_entries;
         Owner::detached().run(|| {
             spawn(async move {
-                loop {
+                while !cancellation.is_cancelled() {
                     match receiver.try_recv() {
                         Ok(result) => {
-                            if cancellation.is_cancelled() {
-                                return;
-                            }
                             let still_exists = reflog_selection_exists(
                                 entries.get_untracked().as_slice(),
                                 &selection,
@@ -924,12 +920,9 @@ impl RefsCommands {
         let entries_state = self.state.reflog_entries;
         Owner::detached().run(|| {
             spawn(async move {
-                loop {
+                while !cancellation.is_cancelled() {
                     match receiver.try_recv() {
                         Ok(result) => {
-                            if cancellation.is_cancelled() {
-                                return;
-                            }
                             let still_exists = reflog_selection_exists(
                                 entries_state.get_untracked().as_slice(),
                                 &selection,

@@ -409,6 +409,7 @@ pub(crate) fn open_worktree_window(handles: &AppHandles, tab_id: u64, path: Stri
     let auxiliary_gallery = signal(false);
     let close_session = session.clone();
     let open_session = session.clone();
+    let closing_refs = refs.clone();
     let message_drafts = worktree_handles.commit.state.external_message;
     let window = nsh_core::element::desktop::window()
         .id(id)
@@ -424,6 +425,7 @@ pub(crate) fn open_worktree_window(handles: &AppHandles, tab_id: u64, path: Stri
             if !change.open {
                 message_drafts.set(Default::default());
                 open_session.cancel_repository_reads();
+                closing_refs.clear_reflog_cache();
                 open_session.tabs.set(Vec::new());
                 open_session.window.set(None);
                 registry.update(|open| open.retain(|window| window.path != close_path));
@@ -447,6 +449,7 @@ pub(crate) fn open_worktree_window(handles: &AppHandles, tab_id: u64, path: Stri
         session.ensure_active_tab_loaded();
     } else {
         session.cancel_repository_reads();
+        refs.clear_reflog_cache();
         session.tabs.set(Vec::new());
         crate::interactions::notify(
             handles.session.notice,
