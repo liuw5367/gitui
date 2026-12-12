@@ -82,6 +82,53 @@ fn small_separator() -> impl IntoElement {
         .bg(move || design::line());
 }
 
+// 编辑器结构只依赖当前文件的来源和结果类型。正文变化走独立的 result_value。
+#[derive(Clone, PartialEq)]
+struct ConflictLayout {
+    id: u64,
+    operation: git::Operation,
+    branch: String,
+    conflict_index: usize,
+    conflict_paths: Vec<String>,
+    conflicts: Vec<String>,
+    conflict_text: String,
+    conflict_sides: Option<domain::conflict::ConflictSides>,
+    conflict_binary: bool,
+    binary_selected: bool,
+    result_is_binary: bool,
+    result_is_delete: bool,
+    can_continue: bool,
+}
+
+impl ConflictLayout {
+    fn from_tab(tab: &Tab) -> Self {
+        let result = tab.conflict_paths.get(tab.conflict_index).and_then(|path| {
+            tab.resolved_conflicts
+                .get(path)
+                .map(|resolved| &resolved.result)
+                .or_else(|| tab.conflict_drafts.get(path))
+        });
+        let binary_selected = matches!(result, Some(ConflictDraft::Binary(_)));
+        Self {
+            id: tab.id,
+            operation: tab.operation,
+            branch: tab.branch.clone(),
+            conflict_index: tab.conflict_index,
+            conflict_paths: tab.conflict_paths.clone(),
+            conflicts: tab.conflicts.clone(),
+            conflict_text: tab.conflict_text.clone(),
+            conflict_sides: tab.conflict_sides.clone(),
+            conflict_binary: tab.conflict_binary,
+            binary_selected,
+            result_is_binary: binary_selected || (result.is_none() && tab.conflict_binary),
+            result_is_delete: matches!(result, Some(ConflictDraft::Delete)),
+            can_continue: tab.conflicts.is_empty()
+                && tab.conflict_drafts.is_empty()
+                && tab.operation != git::Operation::None,
+        }
+    }
+}
+
 /// `conflict_view` 收本功能状态与用例；语言与当前仓库单独传入。
 pub(crate) fn conflict_view(
     state: &MergeState,
@@ -91,10 +138,12 @@ pub(crate) fn conflict_view(
     active: Signal<usize>,
 ) -> impl IntoElement {
     #[cfg(target_os = "macos")]
-    let histories = std::cell::RefCell::new(std::collections::HashMap::<
-        (u64, String),
-        (String, blocks::DraftHistory),
-    >::new());
+    let recovery = blocks::DraftRecovery::default();
+    #[cfg(target_os = "macos")]
+    effect({
+        let recovery = recovery.clone();
+        move || tabs.with(|tabs| recovery.retain_open_files(tabs))
+    });
     let settings = cmd.session.settings;
     let external_cmd = cmd.clone();
     let files_open = state.files_open;
@@ -104,28 +153,20 @@ pub(crate) fn conflict_view(
         move || cmd.close_conflict()
     };
     let files_command = cmd.clone();
-    let tab = computed(move || {
+    let visible = computed(move || {
         tabs.with(|tabs| {
-            let tab = tabs.get(active.get()).filter(|tab| tab.conflict_open)?;
-            Some(Tab {
-                data: crate::app::session::RepositoryData {
-                    conflicts: tab.conflicts.clone(),
-                    conflict_text: tab.conflict_text.clone(),
-                    conflict_sides: tab.conflict_sides.clone(),
-                    ..Default::default()
-                }
-                .into(),
-                id: tab.id,
-                branch: tab.branch.clone(),
-                operation: tab.operation,
-                conflict_open: true,
-                conflict_index: tab.conflict_index,
-                conflict_paths: tab.conflict_paths.clone(),
-                resolved_conflicts: tab.resolved_conflicts.clone(),
-                conflict_drafts: tab.conflict_drafts.clone(),
-                conflict_binary: tab.conflict_binary,
-                ..Tab::default()
-            })
+            tabs.get(active.get())
+                .is_some_and(|tab| tab.loaded && tab.conflict_open)
+        })
+    });
+    let structure = computed(move || {
+        if !visible.get() {
+            return None;
+        }
+        tabs.with(|tabs| {
+            tabs.get(active.get())
+                .map(ConflictLayout::from_tab)
+                .map(std::rc::Rc::new)
         })
     });
     let apply_side = {
@@ -153,40 +194,12 @@ pub(crate) fn conflict_view(
         move || cmd.abort_operation()
     };
 
-    // Draft text updates the mounted editor and its controls without
-    // replacing the split view, which would lose focus and undo history.
-    let structure = computed(move || {
-        tab.get().map(|mut current| {
-            for draft in current.conflict_drafts.values_mut() {
-                if let ConflictDraft::Text(text) = draft {
-                    text.clear();
-                }
-            }
-            if !current.conflict_binary
-                && let Some(path) = current.conflict_paths.get(current.conflict_index)
-                && current.conflicts.contains(path)
-            {
-                current
-                    .conflict_drafts
-                    .entry(path.clone())
-                    .or_insert_with(|| ConflictDraft::Text(String::new()));
-            }
-            current
-        })
-    });
-    let result_value = computed(move || {
-        tab.with(|tab| {
-            tab.as_ref()
-                .map(super::ops::conflict_result)
-                .unwrap_or_default()
-        })
-    });
     return view()
         .absolute()
         .inset(px(0.0))
         .z_index(130)
         .pointer_events(move || {
-            if tab.get().is_some_and(|tab| tab.conflict_open) {
+            if visible.get() {
                 PointerEvents::Auto
             } else {
                 PointerEvents::None
@@ -197,7 +210,7 @@ pub(crate) fn conflict_view(
         .p(px(metrics::MERGE_LAYER_PAD.1))
         .pt(px(metrics::MERGE_LAYER_PAD.0))
         .bg(move || {
-            if tab.get().is_some_and(|tab| tab.conflict_open) {
+            if visible.get() {
                 design::token("overlay")
             } else {
                 AdaptiveColor::TRANSPARENT
@@ -207,16 +220,17 @@ pub(crate) fn conflict_view(
             let Some(current) = structure.get() else {
                 return view().w(px(0.0)).h(px(0.0)).into_element();
             };
-            if !current.conflict_open {
-                return view().w(px(0.0)).h(px(0.0)).into_element();
-            }
-
-            let paths = current.conflict_paths.clone();
-            let unresolved_paths = current.conflicts.clone();
-            #[cfg(target_os = "macos")]
-            histories.borrow_mut().retain(|(tab_id, path), _| {
-                *tab_id != current.id || unresolved_paths.contains(path)
+            // 正文 memo 和编辑器同寿命，关闭浮层时一起释放。
+            let result_value = computed(move || {
+                tabs.with(|tabs| {
+                    tabs.get(active.get())
+                        .filter(|tab| tab.loaded && tab.conflict_open)
+                        .map(super::ops::conflict_result)
+                        .unwrap_or_default()
+                })
             });
+            let paths = &current.conflict_paths;
+            let unresolved_paths = &current.conflicts;
             let unresolved_count = unresolved_paths.len();
             let total = paths.len();
             let index = current.conflict_index.min(total.saturating_sub(1));
@@ -224,35 +238,18 @@ pub(crate) fn conflict_view(
             let selected_is_unresolved = selected_path
                 .as_ref()
                 .is_some_and(|path| unresolved_paths.contains(path));
-            let selected_draft = selected_path
-                .as_ref()
-                .and_then(|path| current.conflict_drafts.get(path))
-                .cloned();
-            let selected_resolved = selected_path
-                .as_ref()
-                .and_then(|path| current.resolved_conflicts.get(path))
-                .cloned();
-            let conflict_sides = current.conflict_sides.clone();
-            let result_draft = selected_resolved
-                .as_ref()
-                .map(|resolved| resolved.result.clone())
-                .or_else(|| selected_draft.clone());
-            let result_is_delete = matches!(result_draft.as_ref(), Some(ConflictDraft::Delete));
-            let result_is_binary = matches!(result_draft.as_ref(), Some(ConflictDraft::Binary(_)))
-                || (result_draft.is_none() && current.conflict_binary);
-            let result_text = result_value.get_untracked();
+            let conflict_sides = current.conflict_sides.as_ref();
+            let binary_selected = current.binary_selected;
+            let result_is_delete = current.result_is_delete;
+            let result_is_binary = current.result_is_binary;
             let operation = current.operation;
-            let can_continue = unresolved_count == 0
-                && current.conflict_drafts.is_empty()
-                && operation != git::Operation::None;
-            let can_mark = selected_is_unresolved
-                && (!result_is_binary
-                    || matches!(result_draft.as_ref(), Some(ConflictDraft::Binary(_))));
+            let can_continue = current.can_continue;
+            let can_mark = selected_is_unresolved && (!result_is_binary || binary_selected);
 
             let result_editor = component_ref();
             let can_highlight = !result_is_binary
                 && !result_is_delete
-                && conflict_sides.as_ref().is_some_and(|sides| {
+                && conflict_sides.is_some_and(|sides| {
                     [&sides.ours, &sides.theirs].into_iter().all(|bytes| {
                         bytes
                             .as_deref()
@@ -260,7 +257,7 @@ pub(crate) fn conflict_view(
                     })
                 });
             let changes = can_highlight.then(|| {
-                let sides = conflict_sides.as_ref().unwrap();
+                let sides = conflict_sides.unwrap();
                 let ours = conflict_text(sides.ours.as_deref().unwrap()).unwrap();
                 let theirs = conflict_text(sides.theirs.as_deref().unwrap()).unwrap();
                 compute_alignment(
@@ -281,23 +278,17 @@ pub(crate) fn conflict_view(
             });
             #[cfg(target_os = "macos")]
             let inline = (can_highlight && selected_is_unresolved)
-                .then(|| conflict_sides.as_ref())
+                .then_some(conflict_sides)
                 .flatten()
                 .filter(|_| domain::conflict::has_markers(&current.conflict_text))
                 .and_then(|sides| {
                     let ours = conflict_text(sides.ours.as_deref()?)?;
                     let theirs = conflict_text(sides.theirs.as_deref()?)?;
-                    let mapped_history = {
-                        let key = (current.id, selected_path.clone()?);
-                        let mut histories = histories.borrow_mut();
-                        let (original, history) = histories.entry(key).or_default();
-                        if *original != current.conflict_text {
-                            *original = current.conflict_text.clone();
-                            history.borrow_mut().clear();
-                        }
-                        history.clone()
-                    };
-                    Some(blocks::InlineBlocks::new(
+                    let key = (current.id, selected_path.clone()?);
+                    let source = blocks::source_version(&current.conflict_text, sides);
+                    let mapped_history =
+                        result_value.with_untracked(|text| recovery.restore(&key, source, text));
+                    let inline = blocks::InlineBlocks::new(
                         current.conflict_text.clone(),
                         &ours,
                         &theirs,
@@ -309,7 +300,22 @@ pub(crate) fn conflict_view(
                         result_value,
                         mapped_history,
                         language,
-                    ))
+                    );
+                    let recovery = recovery.clone();
+                    let projected = inline.projected;
+                    let editor = current.clone();
+                    effect(move || {
+                        let mapped = projected.get();
+                        result_value.with(|text| {
+                            let same_file = structure.with_untracked(|state| {
+                                state.as_ref().is_some_and(|file| file == &editor)
+                            });
+                            if same_file {
+                                recovery.save(key.clone(), source, text, mapped);
+                            }
+                        });
+                    });
+                    Some(inline)
                 });
             let configure = |pane: usize, editor: crate::ui::text_input::CodeEditor| {
                 let editor = if let Some(changes) = changes {
@@ -327,7 +333,7 @@ pub(crate) fn conflict_view(
                     let update_result = update_result.clone();
                     return inline
                         .pane(pane, path, move |value| {
-                            if tab.with_untracked(|data| {
+                            if structure.with_untracked(|data| {
                                 data.as_ref().is_some_and(|active| {
                                     active.id == tab_id
                                         && active.conflict_paths.get(active.conflict_index)
@@ -359,7 +365,7 @@ pub(crate) fn conflict_view(
                 view().into_element()
             };
             let detail: AnyElement = if let Some(path) = selected_path.clone() {
-                let sides = conflict_sides.clone();
+                let sides = conflict_sides;
                 let ours = code_pane(
                     language,
                     "conflicts.ours",
@@ -367,7 +373,7 @@ pub(crate) fn conflict_view(
                     sides.as_ref().and_then(|sides| sides.ours.as_deref()),
                     |editor| configure(0, editor),
                 );
-                let sides = conflict_sides.clone();
+                let sides = conflict_sides;
                 let theirs = code_pane(
                     language,
                     "conflicts.theirs",
@@ -383,7 +389,7 @@ pub(crate) fn conflict_view(
                         .justify_center()
                         .child(
                             text(move || {
-                                if matches!(result_draft.as_ref(), Some(ConflictDraft::Binary(_))) {
+                                if binary_selected {
                                     i18n::t(language.get().as_str(), "conflicts.binarySelected")
                                 } else {
                                     i18n::t(language.get().as_str(), "conflicts.binaryChooseSide")
@@ -398,7 +404,7 @@ pub(crate) fn conflict_view(
                         1,
                         crate::ui::text_input::code_view(
                             path.clone(),
-                            result_text.clone(),
+                            result_value.get_untracked(),
                             if result_is_delete {
                                 i18n::t(
                                     language.get_untracked().as_str(),
@@ -651,7 +657,7 @@ pub(crate) fn conflict_view(
                             if settings.with(|settings| settings.merge_tool != "builtin")
                                 && selected_is_unresolved
                                 && !current.conflict_binary
-                                && conflict_sides.as_ref().is_some_and(|sides| {
+                                && conflict_sides.is_some_and(|sides| {
                                     sides.ours.is_some() && sides.theirs.is_some()
                                 })
                             {
@@ -789,12 +795,9 @@ pub(crate) fn conflict_view(
             if !files_open.get() {
                 return view().w(px(0.0)).h(px(0.0)).into_element();
             }
-            let Some(current) = tab.get() else {
+            let Some(current) = structure.get() else {
                 return view().w(px(0.0)).h(px(0.0)).into_element();
             };
-            if !current.conflict_open {
-                return view().w(px(0.0)).h(px(0.0)).into_element();
-            }
             let paths = current.conflict_paths.clone();
             let unresolved = current.conflicts.clone();
             let selected = paths.get(current.conflict_index).cloned();

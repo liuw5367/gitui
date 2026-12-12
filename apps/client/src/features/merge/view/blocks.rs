@@ -334,6 +334,79 @@ type DraftSnapshot = (String, Vec<Option<DraftBlock>>);
 #[cfg(target_os = "macos")]
 pub(super) type DraftHistory = std::rc::Rc<std::cell::RefCell<Vec<DraftSnapshot>>>;
 
+// 窗口只保留每个文件当前的块位置和选择。全文撤销历史随编辑器销毁。
+#[cfg(target_os = "macos")]
+type FileKey = (u64, String);
+
+#[cfg(target_os = "macos")]
+struct SavedBlocks {
+    source: u64,
+    result: u64,
+    mapped: Vec<Option<DraftBlock>>,
+}
+
+#[cfg(target_os = "macos")]
+#[derive(Clone, Default)]
+pub(super) struct DraftRecovery(
+    std::rc::Rc<std::cell::RefCell<std::collections::HashMap<FileKey, SavedBlocks>>>,
+);
+
+#[cfg(target_os = "macos")]
+fn version(value: impl std::hash::Hash) -> u64 {
+    use std::hash::Hasher;
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    value.hash(&mut hasher);
+    hasher.finish()
+}
+
+#[cfg(target_os = "macos")]
+pub(super) fn source_version(original: &str, sides: &domain::conflict::ConflictSides) -> u64 {
+    version((original, &sides.base, &sides.ours, &sides.theirs))
+}
+
+#[cfg(target_os = "macos")]
+impl DraftRecovery {
+    pub(super) fn retain_open_files(&self, tabs: &[crate::app::session::Tab]) {
+        self.0.borrow_mut().retain(|(id, path), _| {
+            tabs.iter().find(|tab| tab.id == *id).is_some_and(|tab| {
+                if tab.loaded {
+                    tab.conflicts.contains(path)
+                } else {
+                    tab.conflict_paths.contains(path) && !tab.resolved_conflicts.contains_key(path)
+                }
+            })
+        });
+    }
+
+    pub(super) fn save(
+        &self,
+        key: FileKey,
+        source: u64,
+        text: &str,
+        mapped: Vec<Option<DraftBlock>>,
+    ) {
+        self.0.borrow_mut().insert(
+            key,
+            SavedBlocks {
+                source,
+                result: version(text),
+                mapped,
+            },
+        );
+    }
+
+    pub(super) fn restore(&self, key: &FileKey, source: u64, text: &str) -> DraftHistory {
+        let snapshots = DraftHistory::default();
+        if let Some(saved) = self.0.borrow_mut().remove(key)
+            && saved.source == source
+            && saved.result == version(text)
+        {
+            snapshots.borrow_mut().push((text.to_owned(), saved.mapped));
+        }
+        snapshots
+    }
+}
+
 #[derive(Clone)]
 #[cfg(target_os = "macos")]
 pub(super) struct InlineBlocks {
@@ -342,7 +415,7 @@ pub(super) struct InlineBlocks {
     base_blocks: std::rc::Rc<Vec<Option<String>>>,
     snapshots: DraftHistory,
     snapshot_revision: Signal<u64>,
-    projected: Memo<Vec<Option<DraftBlock>>>,
+    pub(super) projected: Memo<Vec<Option<DraftBlock>>>,
     result: Memo<String>,
     sources: std::rc::Rc<[String; 2]>,
     side_colors: std::rc::Rc<[Vec<(Range<usize>, usize)>; 2]>,
@@ -871,6 +944,40 @@ fn remap_after_edit(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn recovery_keeps_only_the_latest_decision_for_matching_file_and_version() {
+        let recovery = DraftRecovery::default();
+        let key = (8, "file".to_owned());
+        let block = DraftBlock {
+            range: 0..1,
+            keep: Some([false, false]),
+            rejected: [true, false],
+        };
+        recovery.save(key.clone(), 1, "a", vec![None]);
+        recovery.save(key.clone(), 1, "a", vec![Some(block.clone())]);
+        assert_eq!(recovery.0.borrow().len(), 1);
+        assert_eq!(
+            recovery.restore(&key, 1, "a").borrow()[0].1,
+            vec![Some(block.clone())]
+        );
+        recovery.save(key.clone(), 1, "a", vec![Some(block.clone())]);
+        assert!(recovery.restore(&key, 2, "a").borrow().is_empty());
+        recovery.save(key.clone(), 1, "a", vec![Some(block.clone())]);
+        assert!(recovery.restore(&key, 1, "b").borrow().is_empty());
+        recovery.save(key.clone(), 1, "a", vec![Some(block)]);
+        let mut tab = crate::app::session::Tab {
+            id: 8,
+            conflict_paths: vec![key.1.clone()],
+            ..Default::default()
+        };
+        recovery.retain_open_files(std::slice::from_ref(&tab));
+        assert_eq!(recovery.0.borrow().len(), 1);
+        tab.loaded = true;
+        recovery.retain_open_files(&[tab]);
+        assert!(recovery.0.borrow().is_empty());
+    }
 
     #[test]
     fn ignoring_one_side_does_not_accept_the_other_and_ignoring_both_uses_base() {
