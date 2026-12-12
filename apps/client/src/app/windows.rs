@@ -446,6 +446,8 @@ pub(crate) fn open_worktree_window(handles: &AppHandles, tab_id: u64, path: Stri
         });
         session.ensure_active_tab_loaded();
     } else {
+        session.cancel_repository_reads();
+        session.tabs.set(Vec::new());
         crate::interactions::notify(
             handles.session.notice,
             crate::i18n::t(

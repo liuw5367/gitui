@@ -413,6 +413,7 @@ fn workspace_content() -> impl IntoElement {
         settings_window: signal(None),
         read_cancellation: Default::default(),
         repository_read_gate: Default::default(),
+        recent_refresh: signal(0),
         refresh_requests: std::sync::Arc::new(std::sync::Mutex::new(
             std::collections::HashMap::new(),
         )),

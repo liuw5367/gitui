@@ -68,7 +68,7 @@ impl AppHandles {
             change_drafts: self.session.change_drafts,
             closing_drafts: self.session.closing_drafts,
             welcome_open: self.session.welcome_open,
-            dock_reopen_pending: self.session.dock_reopen_pending,
+            dock_reopen_pending: signal(false),
             settings_open: self.session.settings_open,
             settings: self.session.settings,
             mode,
@@ -85,6 +85,7 @@ impl AppHandles {
             settings_window: signal(None),
             read_cancellation: Default::default(),
             repository_read_gate: Default::default(),
+            recent_refresh: signal(0),
             refresh_requests: std::sync::Arc::new(std::sync::Mutex::new(
                 std::collections::HashMap::new(),
             )),
