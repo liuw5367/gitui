@@ -385,6 +385,11 @@ impl DraftRecovery {
         text: &str,
         mapped: Vec<Option<DraftBlock>>,
     ) {
+        log::debug!(
+            target: "gitui::history",
+            "event=conflict_recovery tab_id={} blocks={} mapped_bytes={}",
+            key.0, mapped.len(), std::mem::size_of_val(mapped.as_slice()),
+        );
         self.0.borrow_mut().insert(
             key,
             SavedBlocks {

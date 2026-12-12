@@ -1070,6 +1070,15 @@ mod session_tab_tests {
         loading_painted: String,
     }
 
+    fn watch_release(session: &SessionHandle, index: usize) -> impl Fn() + use<> {
+        let mut probe = None;
+        session.tabs.update(|tabs| {
+            tabs[index].loaded = true;
+            probe = Some(tabs[index].release_probe());
+        });
+        probe.unwrap()
+    }
+
     #[component]
     fn TabActivationFixture(props: TabActivationFixtureProps) -> impl IntoElement {
         let mut session = session_with_tabs(&[1, 2], 0);
@@ -1090,6 +1099,7 @@ mod session_tab_tests {
             placeholder.git_executable = executable;
             tabs[1] = placeholder;
         });
+        let released = std::sync::Arc::new(watch_release(&session, 0));
         let active = session.active;
         let tabs = session.tabs;
         let activate = session.clone();
@@ -1110,6 +1120,7 @@ mod session_tab_tests {
                         .map(|tab| (tab.loaded, tab.loading))
                         .unwrap_or((false, false))
                 });
+                let released = released.clone();
                 let selected_painted = selected_painted.clone();
                 let loading_painted = loading_painted.clone();
                 let state = if loaded {
@@ -1131,6 +1142,9 @@ mod session_tab_tests {
                         28.0
                     }))
                     .on_layout(move |_: &Bounds<Points>| {
+                        if index == 1 {
+                            released();
+                        }
                         if index == 1 && !loaded && !loading && !selected_painted.exists() {
                             let _ = std::fs::write(&selected_painted, "painted");
                         }
@@ -1370,8 +1384,17 @@ mod session_tab_tests {
         let _entered = runtime.enter();
         let (owner, session) =
             nsh_core::element::reactive::create_root(|| session_with_tabs(&[1, 2], 0));
+        session
+            .tabs
+            .update(|tabs| tabs[0].summary = "unfinished".into());
+        let released = watch_release(&session, 0);
         let queued = session.current_read_cancellation();
-        session.hide_workspace();
+        session.close_workspace();
+        released();
+        assert_eq!(
+            session.tabs.with_untracked(|tabs| tabs[0].summary.clone()),
+            "unfinished"
+        );
         assert!(queued.is_cancelled());
         session.ensure_active_tab_loaded();
         session.tabs.with_untracked(|tabs| {
@@ -1413,6 +1436,7 @@ mod session_tab_tests {
         let _entered = runtime.enter();
         let (owner, session) =
             nsh_core::element::reactive::create_root(|| session_with_tabs(&[1, 2, 3, 4], 1));
+        let released = watch_release(&session, 1);
         session.close_tab_id(1);
         assert_eq!(
             session
@@ -1426,6 +1450,7 @@ mod session_tab_tests {
         assert_eq!(session.active.get_untracked(), 0);
 
         session.close_tab_id(2);
+        released();
         assert_eq!(
             session
                 .tabs

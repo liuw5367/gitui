@@ -462,6 +462,26 @@ impl Tab {
         return Repo::open_with_executable(self.path.as_str(), &self.git_executable);
     }
 
+    #[cfg(test)]
+    pub(crate) fn release_probe(&mut self) -> impl Fn() + use<> {
+        let patch = std::sync::Arc::new(domain::diff::Patch {
+            raw: "large file diff".repeat(4096),
+            ..Default::default()
+        });
+        let old_patch = std::sync::Arc::downgrade(&patch);
+        self.file_patch = Some(("file.txt".into(), patch));
+        let old_commits = std::sync::Arc::downgrade(&self.commits);
+        let old_data = std::sync::Arc::downgrade(self.data.0.as_ref().unwrap());
+        move || {
+            assert!(
+                old_data.upgrade().is_none(),
+                "old repository data still owned"
+            );
+            assert!(old_commits.upgrade().is_none(), "old commits still owned");
+            assert!(old_patch.upgrade().is_none(), "old diff still owned");
+        }
+    }
+
     /// Release reloadable payloads while the tab is inactive. Owned drafts are kept.
     pub(crate) fn suspend(&mut self) {
         if !self.loaded && !self.loading {
@@ -488,6 +508,38 @@ impl Tab {
                     .collect(),
                 stash_oid: self.stash_diff.as_ref().map(|diff| diff.oid.clone()),
             });
+        }
+        // 仅统计需跨标签保留的内容字节，避免将正文或路径写入日志。
+        if log::log_enabled!(target: "gitui::history", log::Level::Debug) {
+            let bytes = |draft: &ConflictDraft| match draft {
+                ConflictDraft::Text(text) => text.len(),
+                ConflictDraft::Binary(data) => data.len(),
+                ConflictDraft::Delete => 0,
+            };
+            let resolved_bytes = self
+                .resolved_conflicts
+                .values()
+                .map(|file| {
+                    let stages = file.sides.as_ref().map_or(0, |sides| {
+                        [&sides.base, &sides.ours, &sides.theirs]
+                            .into_iter()
+                            .filter_map(Option::as_ref)
+                            .map(Vec::len)
+                            .sum::<usize>()
+                    });
+                    stages + bytes(&file.result)
+                })
+                .sum::<usize>();
+            log::debug!(
+                target: "gitui::history",
+                "event=tab_suspend tab_id={} message_bytes={} hook_bytes={} sync_bytes={} conflict_path_bytes={} draft_bytes={} resolved_bytes={}",
+                self.id, self.summary.len() + self.description.len(),
+                self.hook_log.as_ref().map_or(0, String::len),
+                self.sync_message.as_ref().map_or(0, String::len),
+                self.conflict_paths.iter().map(String::len).sum::<usize>(),
+                self.conflict_drafts.values().map(bytes).sum::<usize>(),
+                resolved_bytes,
+            );
         }
         // 保留项按字段声明。新加入的可重读字段默认随旧仓库数据释放。
         *self = Self {
