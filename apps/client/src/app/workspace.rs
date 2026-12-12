@@ -420,12 +420,6 @@ fn center_content(
 ) -> impl IntoElement {
     let mode = search.state.mode;
     let refresh = history.clone();
-    // commit 详情和文件变更只更新检查器；列表 snapshot 不包含这些高频变化，
-    // 因此选中 commit 时保留现有 History 表和 graph 布局。
-    let history_tab = computed({
-        let current = current;
-        move || current.with(|tab| tab.as_ref().map(history_list_snapshot))
-    });
     let current_selection = computed({
         let current = current;
         move || {
@@ -449,12 +443,14 @@ fn center_content(
     let current_has_history_diff = computed({
         let current = current;
         move || {
-            current.get().is_some_and(|tab| {
-                tab.show_commit_diff
-                    || (tab.compare_base.is_some() && tab.compare_target.is_some())
-                    || (tab.compare_worktree && tab.compare_target.is_some())
-                    || tab.compare_range().is_some()
-                    || tab.file_patch.is_some()
+            current.with(|tab| {
+                tab.as_ref().is_some_and(|tab| {
+                    tab.show_commit_diff
+                        || (tab.compare_base.is_some() && tab.compare_target.is_some())
+                        || (tab.compare_worktree && tab.compare_target.is_some())
+                        || tab.compare_range().is_some()
+                        || tab.file_patch.is_some()
+                })
             })
         }
     });
@@ -488,6 +484,18 @@ fn center_content(
                 })
             })
         }
+    });
+    // Changes 没有打开文件时也显示提交列表。列表隐藏时让 memo 交出图和引用。
+    let history_tab = computed(move || {
+        let show_list = match mode.get() {
+            crate::Mode::History => !current_has_history_diff.get(),
+            crate::Mode::Changes => current_changes_diff.with(Option::is_none),
+            _ => false,
+        };
+        if !show_list || current_unloaded.get() || current_error.with(Option::is_some) {
+            return None;
+        }
+        current.with(|tab| tab.as_ref().map(history_list_snapshot))
     });
     let current_blame = computed(move || {
         current.with(|tab| tab.as_ref().map(crate::features::history::blame::snapshot))
@@ -555,6 +563,8 @@ fn center_content(
         .relative()
         .child(dynamic(move || -> AnyElement {
             let current_mode = mode.get();
+            // 每次切换都读取一次，使离开列表的帧也能释放上一次的快照。
+            let list = history_tab.get();
             if !compare_visible.get() {
                 compare_cache.borrow_mut().clear();
             }
@@ -583,7 +593,7 @@ fn center_content(
                 crate::Mode::GitLog => unreachable!(),
                 crate::Mode::History => {
                     if !current_has_history_diff.get() {
-                        let Some(tab) = history_tab.get() else {
+                        let Some(tab) = list else {
                             return empty_workspace(language).into_element();
                         };
                         return history_view::history(
@@ -849,7 +859,7 @@ fn center_content(
                             snapshot,
                         )
                     } else {
-                        let Some(tab) = history_tab.get() else {
+                        let Some(tab) = list else {
                             return empty_workspace(language).into_element();
                         };
                         history_view::history(
