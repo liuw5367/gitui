@@ -74,7 +74,8 @@ export function MergeViewer(p:{w:Workbench; conflict:Conflict; source:MergeSourc
       <View class="px-2 py-1"><Label text={title} bold size="meta"/></View>
       <Editor class="flex-1" accessibilityLabel={title} readOnly={!center || busy() || confirm() || (complete() && !!remaining())}
         placeholder="Empty" value={get()} onChange={e=>{if(center) edit(e.value);}} decorations={marks()}
-        language={path} softWrap={false} lineNumbers fontFamily="Menlo" fontSize={12} lineHeight={18}/>
+        language={path} softWrap={w.diffOptions().wrap} lineNumbers={w.diffOptions().numbers} highlighting={w.diffOptions().syntax}
+        fontFamily={w.diffOptions().family} fontSize={w.diffOptions().size} lineHeight={w.diffOptions().size+w.diffOptions().spacing}/>
     </View>;
   }
   return <If when={!stale()} else={<View class="flex-1 gap-2 p-3">

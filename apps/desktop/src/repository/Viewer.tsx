@@ -1,3 +1,4 @@
+import { EditorOptions } from "./EditorOptions";
 import { ConflictViewer } from "./ConflictViewer";
 import { ImagePreview } from "../ui/diff/ImagePreview";
 import { diffActions } from "./DiffActions";
@@ -9,11 +10,11 @@ import { diffStyles, displayMenu, displayChange } from "../ui/diff/display";
 import { defaults, parsePreferences, storageKey, type Preferences } from "../ui/diff/preferences";
 import { ChangeStats } from "../ui/files/ChangeStats";
 import { navigation } from "../ui/diff/navigation";
-import { cleanup, effect, Storage, keymap, Scroll, Text, signal, View } from "nsh";
-import { DiffView, MenuButton, Tooltip } from "nsh/base";
-import { colors, transition, type } from "../design/theme";
+import { cleanup, effect, Storage, keymap, signal, View } from "nsh";
+import { DiffView, Editor, MenuButton, Tooltip } from "nsh/base";
+import { colors, transition } from "../design/theme";
 import { Button, Label, Segments } from "../ui/Controls";
-import { CopyButton, Selectable } from "../ui/Copy";
+import { CopyButton } from "../ui/Copy";
 import { Timeline } from "./Timeline";
 import type { Workbench } from "./workbench";
 
@@ -140,6 +141,7 @@ export function Viewer(p: { w: Workbench }) {
               <Icon name="SlidersHorizontal" size={14} color={w.expandedDiff() || options().ignore || options().context!==3 ? colors().accent : colors().ink}/>
             </MenuButton>
           </If>
+          <If when={file().source==="conflict" || !!w.preview().text}><EditorOptions w={w}/></If>
           <Button compact label={w.full()?"Restore":"Maximize"} icon={w.full()?"Minimize2":"Maximize2"}
             action={() => {transition(); w.full.set(!w.full());}} />
           <Button compact label="Close diff" icon="X" action={() => w.showFile(null)} />
@@ -150,9 +152,9 @@ export function Viewer(p: { w: Workbench }) {
           </View>
         }</If>
         <If when={w.preview().text}>
-          <Scroll class="flex-1 px-3 py-2"><Selectable>
-            <Text style={{fontFamily:"Menlo",fontSize:type.meta,color:colors().ink}}>{w.preview().text}</Text>
-          </Selectable></Scroll>
+          <Editor class="flex-1" readOnly language={file().path} value={w.preview().text}
+            fontFamily={options().family} fontSize={options().size} lineHeight={options().size+options().spacing}
+            lineNumbers={options().numbers} highlighting={options().syntax} softWrap={options().wrap}/>
         </If>
         <If when={w.preview().conflict}>{conflict=><ConflictViewer w={w} conflict={conflict()}/>}</If>
         <If when={w.preview().media}>{files=><ImagePreview files={files()} initial={w.preview().zoom ?? -1} reload={zoom=>w.showFile(file(),false,zoom)} />}</If>
@@ -180,7 +182,7 @@ export function Viewer(p: { w: Workbench }) {
             onScroll={e=>nav.scroll(e.offset.y,e.size.height,e.contentSize.height)} contextLines={options().context} class="flex-1" patch={w.preview().patch}
             styles={diffStyles()} language={file().path} inline={options().inline}
             lineNumbers={options().numbers} highlighting={options().syntax} softWrap={options().wrap}
-            fontSize={options().size} lineHeight={options().size+7}
+            fontFamily={options().family} fontSize={options().size} lineHeight={options().size+options().spacing}
             layout={options().mode==="Split" ? "split" : "unified"}/>
           <View style={{width:9,backgroundColor:colors().toolbar}}>
             <Each of={nav.marks()}>{mark =>

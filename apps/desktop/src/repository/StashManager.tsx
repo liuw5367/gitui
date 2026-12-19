@@ -1,3 +1,4 @@
+import { EditorOptions } from "./EditorOptions";
 import { cleanup, List, signal, Storage, View } from "nsh";
 import { DiffView, Input } from "nsh/base";
 import { colors } from "../design/theme";
@@ -50,6 +51,7 @@ export function StashManager(p:{w:Workbench}) {
     <View class="flex-1 rounded-xl shadow-lg gap-2 p-3" style={{backgroundColor:colors().canvas}}>
       <View class="flex-row items-center gap-2">
         <Label text="Stashes" bold size="title" grow/>
+        <EditorOptions w={w}/>
         <Button label="Auto stash by default" icon={w.autoStash()?"SquareCheck":"Square"} action={toggle}/>
         <Button compact icon="X" label="Close stashes" action={()=>w.stashOpen.set(false)}/>
       </View>
@@ -72,7 +74,9 @@ export function StashManager(p:{w:Workbench}) {
           <Label text={file()?.path ?? w.errors().Stashes ?? "Select a stash"} bold/>
           <If when={preview().patch} else={<Label text={w.errors()["Saved diff"] || preview().message || "No preview"} tone="muted"/>}>
             <DiffView class="flex-1" patch={preview().patch} styles={diffStyles()} language={file()?.path}
-              layout={w.diffOptions().mode==="Split"?"split":"unified"} lineNumbers/>
+              layout={w.diffOptions().mode==="Split"?"split":"unified"} lineNumbers={w.diffOptions().numbers}
+              fontFamily={w.diffOptions().family} fontSize={w.diffOptions().size} lineHeight={w.diffOptions().size+w.diffOptions().spacing}
+              inline={w.diffOptions().inline} softWrap={w.diffOptions().wrap} highlighting={w.diffOptions().syntax}/>
           </If>
         </View>
       </View>

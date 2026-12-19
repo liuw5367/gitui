@@ -2,6 +2,10 @@
 
 macOS 原生 TSX 应用，使用 Apple Silicon Homebrew NSH 0.10.1。进入本目录运行 `nsh run`。不依赖应用层 Rust 或 Node。支持本地仓库浏览、工作区操作、提交、分支管理及远程同步。
 
+## 文件编辑与显示设置
+
+工具栏的 Open file editor 可编辑当前工作树的 UTF-8 普通文件。按 ⌘S 保存，保留已有暂存内容。关闭编辑面板会保留当前仓库会话内的草稿，关闭仓库或窗口会清空。Diff options 与 Editor options 共用字体、字号、行距、换行、行号和语法高亮设置。详见[编辑器设计](EDITOR_DESIGN.md)。
+
 ## 浏览仓库
 
 - ⌘O 使用固定的 macOS choose folder 脚本选目录，或在 Welcome 输入绝对路径。支持工作树子目录。⌘K 搜索最近仓库，Esc 关闭。只在打开成功后更新最近 20 个工作树，下次恢复首项。
@@ -81,6 +85,7 @@ python3 conflicts.py
 python3 merge_blocks.py
 python3 stash.py
 python3 stash_manager.py
+python3 editor.py
 python3 media.py
 python3 diff_stress.py
 # 大仓库和关窗释放专项验证

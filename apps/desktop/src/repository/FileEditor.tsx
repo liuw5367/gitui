@@ -1,3 +1,4 @@
+import { EditorOptions } from "./EditorOptions";
 import { cleanup, keymap, signal, View } from "nsh";
 import { Editor } from "nsh/base";
 import { openDocument, saveDocument, workFiles, type Document } from "../git/editor";
@@ -56,6 +57,7 @@ export function FileEditor(p:{w:Workbench}) {
       <View class="flex-row items-center gap-2">
         <Label text="Working tree" bold/>
         <Label text={(dirty()?"● ":"")+(current()?.path ?? "")} grow mono/>
+        <EditorOptions w={w}/>
         <If when={reload()} else={<>
           <Button label="Reload" disabled={!current() || !!w.writing()} action={()=>dirty()?reload.set(true):show(current()!)}/>
           <Button label="Save" primary disabled={blocked() || !dirty()} action={save}/>
@@ -72,8 +74,8 @@ export function FileEditor(p:{w:Workbench}) {
         <View class="flex-1 gap-1">
           <If when={original()} else={<Label text={w.errors().Document || (current()?"Loading…":"Choose a file")} tone="muted"/>}>
             <Editor class="flex-1" accessibilityLabel="File contents" value={text()} readOnly={!!w.writing()}
-              language={current()?.path} onChange={e=>edit(e.value)} fontFamily="Menlo" fontSize={prefs().size}
-              lineHeight={prefs().size+7} lineNumbers={prefs().numbers} softWrap={prefs().wrap} highlighting={prefs().syntax}/>
+              language={current()?.path} onChange={e=>edit(e.value)} fontFamily={prefs().family} fontSize={prefs().size}
+              lineHeight={prefs().size+prefs().spacing} lineNumbers={prefs().numbers} softWrap={prefs().wrap} highlighting={prefs().syntax}/>
           </If>
           <Label text={note() || (dirty()?"Draft · kept in this repository session until closed":"⌘S · Save without staging")} tone="muted" size="meta"/>
         </View>

@@ -50,3 +50,14 @@ test("three native editors share navigation and accept either side in memory",as
   await app.press("Inspect scroll");
   await app.waitUntil(()=>app.texts().includes("Linked · incoming"));
 });
+
+import { displayChange } from "./src/ui/diff/display";
+
+test("editor preferences migrate and reject unknown fonts or invalid metrics",()=>{
+  const old=parsePreferences('{"size":14,"wrap":true}');
+  expect(old.family).toBe("Menlo");
+  expect(old.spacing).toBe(7);
+  expect(parsePreferences('{"size":99,"family":"bad","spacing":-1}')).toEqual(defaults);
+  const prefs={...old,...displayChange("faceMonaco",old),...displayChange("gap5",old),...displayChange("size18",old)};
+  expect(parsePreferences(JSON.stringify(prefs))).toEqual({...old,family:"Monaco",spacing:5,size:18});
+});

@@ -1,6 +1,6 @@
 import type { DiffViewStyles, MenuButtonItem } from "nsh/base";
 import { colors } from "../../design/theme";
-import type { Preferences } from "./preferences";
+import { families, sizes, spacings, type Preferences } from "./preferences";
 
 export function diffStyles(): DiffViewStyles {
   const c = colors();
@@ -17,7 +17,9 @@ export function displayMenu(p: Preferences): MenuButtonItem[] {
     {id:"inline",label:"Inline differences",items:["word","char","none"].map((id,i)=>({
       id,label:["Word","Character","None"][i],checked:p.inline===id,
     }))},
-    {id:"font",label:"Font size",items:[11,12,13,14,16].map(size=>({
+    {id:"family",label:"Font family",items:families.map(label=>({id:"face"+label,label,checked:label===p.family}))},
+    {id:"spacing",label:"Line spacing",items:spacings.map(n=>({id:"gap"+n,label:"+"+n+" pt",checked:n===p.spacing}))},
+    {id:"font",label:"Font size",items:sizes.map(size=>({
       id:"size"+size,label:size+" pt",checked:size===p.size,
     }))},
     {id:"syntax",label:"Syntax highlighting",checked:p.syntax},
@@ -29,6 +31,8 @@ export function displayMenu(p: Preferences): MenuButtonItem[] {
 export function displayChange(id:string, p:Preferences):Partial<Preferences> | undefined {
   if (id==="word" || id==="char" || id==="none") return {inline:id};
   if (id==="wrap" || id==="numbers" || id==="syntax") return {[id]:!p[id]};
-  if (id.startsWith("size") && [11,12,13,14,16].includes(Number(id.slice(4))))
+  if (id.startsWith("face") && families.includes(id.slice(4))) return {family:id.slice(4)};
+  if (id.startsWith("gap") && spacings.includes(Number(id.slice(3)))) return {spacing:Number(id.slice(3))};
+  if (id.startsWith("size") && sizes.includes(Number(id.slice(4))))
     return {size:Number(id.slice(4))};
 }

@@ -27,7 +27,7 @@ export function ConflictViewer(p:{w:Workbench; conflict:Conflict}) {
     return <View class="flex-1 gap-2 p-2">
       <Label text={title+(id?" · "+id.slice(0,8):"")} bold/>
       <Scroll class="flex-1"><Selectable>
-        <Text style={{fontFamily:"Menlo",fontSize:type.meta,color:colors().ink}}>{version?version.text ?? version.message:"Deleted"}</Text>
+        <Text style={{fontFamily:w.diffOptions().family,fontSize:w.diffOptions().size,color:colors().ink}}>{version?version.text ?? version.message:"Deleted"}</Text>
       </Selectable></Scroll>
       <If when={!manual}><Button label={label} disabled={busy() || !!choice()} action={()=>choice.set(label)}/></If>
     </View>;
