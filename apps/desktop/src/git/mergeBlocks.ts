@@ -7,7 +7,7 @@ export type Block={start:number; end:number; left:string; right:string; line:num
 export type MergeSource={text:string; pathHeader:string; blocks:Block[]};
 
 // 从 Git 对空文件的新增补丁还原工作区正文。保留原始行尾和 Git 已转义的路径。
-export function mergeSource(patch:string):MergeSource|undefined {
+export function addedText(patch:string) {
   if (patch.includes("\uFFFD") || patch.includes("\0") || previewLimit(patch)) return;
   const lines=patch.split("\n");
   const header=lines.findIndex(row=>row==="--- /dev/null");
@@ -17,13 +17,19 @@ export function mergeSource(patch:string):MergeSource|undefined {
   const ending=lines.at(-1)?.startsWith("\\ ")?"":"\n";
   if (!ending) lines.pop();
   const body=lines.slice(header+3);
-  if (lines[header+2]!=="@@ -0,0 +1,"+body.length+" @@") return;
+  if (lines[header+2]!=="@@ -0,0 +1"+(body.length===1?"":","+body.length)+" @@") return;
   if (body.some(row=>!row.startsWith("+"))) return;
   const text=body.map(row=>row.slice(1)).join("\n")+ending;
+  return {pathHeader,text};
+}
+
+export function mergeSource(patch:string):MergeSource|undefined {
+  const data=addedText(patch);
+  if (!data) return;
+  const {pathHeader,text}=data;
   const blocks:Block[]=[];
   let start=-1, left=-1, base=-1, middle=-1, right=-1, line=0, offset=0;
-  for (const [index,row] of body.entries()) {
-    const raw=row.slice(1);
+  for (const [index,raw] of text.split("\n").entries()) {
     const mark=raw.endsWith("\r")?raw.slice(0,-1):raw;
     const next=Math.min(text.length,offset+raw.length+1);
     // 仅接受行首的标准七字符标记。嵌套或缺失标记时交给手动解决。

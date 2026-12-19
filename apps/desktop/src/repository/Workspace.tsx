@@ -1,3 +1,4 @@
+import { FileEditor } from "./FileEditor";
 import { StashManager } from "./StashManager";
 import { RewriteDialog, RestoreDialog } from "./RewriteDialog";
 import { LinePicker } from "./LinePicker";
@@ -33,7 +34,7 @@ export function Workspace(p: { repo: Repository; switcher: () => void; onWriting
   const refresh = () => { if (!refreshing()) w.refresh(); };
   keymap.bind("mod+r", refresh);
   keymap.bind("escape", () => {
-    if (w.stashOpen()) w.stashOpen.set(false); else if (activity()) activity.set(false);
+    if (w.editorPath()!==null) w.editorPath.set(null); else if (w.stashOpen()) w.stashOpen.set(false); else if (activity()) activity.set(false);
     else if (w.lines()) w.lines.set(false);
     else if (w.restoring()) w.restoring.set(false);
     else if (w.rewrite()) w.rewrite.set(null);
@@ -73,6 +74,7 @@ export function Workspace(p: { repo: Repository; switcher: () => void; onWriting
         <If when={w.headSha()}>{sha => <Sha value={sha()} label="Copy HEAD SHA" />}</If>
         <If when={narrow()?undefined:w.current()?.tracking}>{tracking => <Label text={tracking()} tone="muted" size="small"/>}</If>
       </View>
+      <Button label="Open file editor" compact icon="FileCode" action={()=>w.editorPath.set(w.active()?.source==="commit"?"":w.active()?.path ?? "")}/>
       <SyncMenu w={w}/>
       <Button label={refreshing() ? "Refreshing…" : "Refresh"} icon="RefreshCw" compact={narrow()} disabled={refreshing() || !!w.writing()} action={refresh}/>
       <Button label={failed() ? "View errors" : "Activity"} icon={failed() ? "CircleAlert" : "RotateCcwClock"}
@@ -100,6 +102,7 @@ export function Workspace(p: { repo: Repository; switcher: () => void; onWriting
       <Viewer w={w} />
     </View>
     <StatusBar w={w} open={() => activity.set(true)} />
+    <If when={w.editorPath()!==null}><FileEditor w={w}/></If>
     <If when={w.stashOpen()}><StashManager w={w} /></If>
     <SyncDialog w={w}/>
     <BranchDialog w={w}/>

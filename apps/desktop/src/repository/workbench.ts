@@ -1,3 +1,4 @@
+import type { DraftFile } from "../git/editor";
 import { stashHistory } from "../git/stashHistory";
 import type { MergeDraft } from "../git/mergeBlocks";
 import { type Stash } from "../git/stash";
@@ -89,9 +90,12 @@ export class Workbench extends Session {
     }
   }
   // 写入完成回调可能继续持有工作台。关窗或切库时先断开大对象引用，不等待子进程退出。
+  fileDrafts=new Map<string,DraftFile>();
+  editorPath=signal<string|null>(null);
   mergeDrafts=new Map<string,MergeDraft>();
   override dispose() {
     this.mergeDrafts.clear();
+    this.fileDrafts.clear();
     super.dispose();
     this.pages=[];
     this.history.set([]);

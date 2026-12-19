@@ -72,7 +72,7 @@ export function MergeViewer(p:{w:Workbench; conflict:Conflict; source:MergeSourc
     }
     return <View class="flex-1 gap-1" style={{backgroundColor:colors().sidebar}}>
       <View class="px-2 py-1"><Label text={title} bold size="meta"/></View>
-      <Editor class="flex-1" readOnly={!center || busy() || confirm() || (complete() && !!remaining())}
+      <Editor class="flex-1" accessibilityLabel={title} readOnly={!center || busy() || confirm() || (complete() && !!remaining())}
         placeholder="Empty" value={get()} onChange={e=>{if(center) edit(e.value);}} decorations={marks()}
         language={path} softWrap={false} lineNumbers fontFamily="Menlo" fontSize={12} lineHeight={18}/>
     </View>;
