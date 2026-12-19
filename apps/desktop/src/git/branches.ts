@@ -1,3 +1,4 @@
+import { withStash } from "./stash";
 import { pending } from "./operation";
 import { changes } from "./changes";
 import type { Commit } from "./parse";
@@ -19,11 +20,15 @@ export async function verify(git:Git, request:Base) {
   return now;
 }
 
-export async function branchAction(git:Git, request:Request, name:string, autoStash=false) {
+export async function branchAction(git:Git, request:Request, name:string, autoStash=false):Promise<unknown> {
   const now = await verify(git,request);
   const {target,action} = request;
   if (target.kind!=="Commit" && !now.refs.some(r => r.full===target.full && r.sha===target.sha))
     throw Error("Target moved. Refresh and retry.");
+  if (autoStash && ["Switch","Track","Create","Detach","Cherry-pick"].includes(action)) {
+    if (action==="Track" || action==="Create") await checkName(git,name);
+    return withStash(git,action,()=>branchAction(git,request,name,false));
+  }
   if (action==="Cherry-pick") {
     const commits=request.commits ?? [];
     if (!commits.length || !request.ref || target.kind!=="Commit") throw Error("Select commits and a local branch first");

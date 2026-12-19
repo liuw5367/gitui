@@ -1,3 +1,4 @@
+import { StashActions } from "./StashActions";
 import { FileActions, ConfirmDiscard } from "./FileActions";
 import { ListManager } from "./ListManager";
 import { Draft } from "./Draft";
@@ -22,6 +23,7 @@ export function Panel(p: { w: Workbench; width:number }) {
     <If when={!w.discard().length}>
     <View class="flex-row items-center">
       <Label text={w.lists().staging ? "Git Staging Area" : "Changelists"} bold grow />
+      <StashActions w={w} />
       <FileActions w={w} />
       <Button compact icon={manage() ? "X" : "Settings2"} label="Manage lists" disabled={!!w.writing()} action={() => manage.set(!manage())} />
       <Button icon="Layers" label={w.lists().staging ? "Changelists" : "Staging"}

@@ -77,6 +77,8 @@ function Confirm(p:{w:Workbench;request:Request}) {
     </If>
     <If when={req.action==="Merge" || req.action==="Rebase"}>
       <Label text={req.action==="Merge" ? "Merge selected revision into "+req.head : "Replay "+req.head+" onto selected revision"} tone="modified"/>
+    </If>
+    <If when={!["Rename","Delete"].includes(req.action)}>
       <Button label="Auto stash" icon={stash()?"SquareCheck":"Square"} action={()=>stash.set(!stash())}/>
     </If>
     <If when={req.action==="Detach"}><Label text="Detached HEAD · create a branch to keep new commits." tone="modified" size="meta"/></If>
