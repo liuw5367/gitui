@@ -1,0 +1,53 @@
+import { Scroll, signal, View } from "nsh";
+import { Input } from "nsh/base";
+import { colors } from "../design/theme";
+import { Button, Label } from "../ui/Controls";
+import type { Workbench } from "./workbench";
+
+export function ListManager(p: { w: Workbench; close: () => void }) {
+  const w = p.w;
+  const name = signal("");
+  const id = signal(w.lists().active);
+  const valid = () => name().trim() && !["Conflicts","Unversioned Files",...w.lists().lists.map(l => l.title)]
+    .some(t => t.toLowerCase() === name().trim().toLowerCase());
+  const paths = () => w.active() ? [w.active()!.path] : [];
+  function change(action: string) {
+    const state = w.lists();
+    const title = name().trim();
+    if (action === "Create" || action === "Rename") {
+      if (!valid()) return;
+      if (action === "Create") {
+        id.set(String(Date.now()));
+        w.updateLists({...state, lists:[...state.lists,{id:id(),title}]});
+      } else w.updateLists({...state, lists:state.lists.map(l => l.id === id() ? {...l,title} : l)});
+      name.set("");
+      return;
+    }
+    // 改变活动组时固定所有已有路径，只有新改动自动进入活动组。
+    const owners = new Map(state.assignments);
+    for (const f of w.files()) if (f.source !== "untracked" && !owners.has(f.path)) owners.set(f.path,"default");
+    if (action === "Move") for (const path of paths()) owners.set(path,id());
+    if (action === "Delete" && id() !== "default") {
+      for (const [path,owner] of owners) if (owner === id()) owners.set(path,"default");
+      w.updateLists({...state, assignments:[...owners], lists:state.lists.filter(l => l.id !== id()),
+        active:state.active === id() ? "default" : state.active});
+    } else w.updateLists({...state, assignments:[...owners], active:action === "Activate" ? id() : state.active});
+    p.close();
+  }
+  return <Scroll class="flex-1">
+    <Each of={w.lists().lists}>{item => <View role="button" onPress={() => id.set(item().id)}
+      class="flex-row items-center p-2" style={{backgroundColor:item().id === id() ? colors().selected : undefined}}>
+      <Label grow text={item().title} /><If when={w.lists().active === item().id}><Label text="Active" tone="accent" /></If>
+    </View>}</Each>
+    <Input accessibilityLabel="List name" placeholder="New name" value={name()} onChange={e => name.set(e.value)}
+      style={{height:32,color:colors().ink,backgroundColor:colors().canvas,paddingHorizontal:6}} />
+    <View class="flex-row">
+      <Button label="Create" disabled={!valid()} action={() => change("Create")} />
+      <Button label="Rename" disabled={!valid()} action={() => change("Rename")} />
+      <Button label="Delete" disabled={id()==="default"} action={() => change("Delete")} />
+    </View>
+    <Button label="Set active" action={() => change("Activate")} />
+    <Button label="Move selected here" disabled={!paths().length || w.active()?.source==="conflict"} action={() => change("Move")} />
+    <Label text="Deleting a list returns files to Default." size="small" tone="muted" />
+  </Scroll>;
+}

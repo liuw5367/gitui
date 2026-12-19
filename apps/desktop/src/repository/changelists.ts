@@ -17,13 +17,14 @@ export function reconcile(state: Lists, files: Change[]): Lists {
   const next = new Map<string,string>();
   const ids = new Set(state.lists.map(item => item.id));
   for (const file of files) {
+    if (file.source === "untracked" && previous.has(file.path)) { next.set(file.path,previous.get(file.path)!); continue; }
     if (file.source !== "work" && file.source !== "index") continue;
     const owner = next.get(file.path) ?? previous.get(file.path) ?? (file.status === "R" && file.oldPath ? previous.get(file.oldPath) : undefined)
       ?? state.active;
     next.set(file.path, ids.has(owner) ? owner : "default");
   }
-  // 默认分组不必为每个文件持久化一条记录，切换活动组时再固化已有归属。
-  return {...state, assignments:[...next].filter(([,owner]) => owner !== "default" || state.active !== "default")};
+
+  return {...state, assignments:[...next]};
 }
 
 export async function loadLists(root: string) {

@@ -72,6 +72,10 @@ export class Workbench extends Session {
     this.showFile(null);
   }
   lists = signal(defaults());
+  updateLists(state: ReturnType<typeof defaults>) {
+    this.lists.set(reconcile(state,this.files()));
+    this.persist();
+  }
   setMode(staging: boolean) {
     this.lists.set({...this.lists(), staging});
     this.persist();
@@ -85,11 +89,11 @@ export class Workbench extends Session {
     const state = this.lists();
     if (!state.staging) {
       const owners = new Map(state.assignments);
-      const tracked = this.files().filter(f => f.source === "work" || f.source === "index");
+      const tracked = this.files().filter(f => f.source === "work" || f.source === "index" || (f.source === "untracked" && owners.has(f.path)));
       return [
         { title:names.conflict, files:this.files().filter(f => f.source === "conflict") },
         ...state.lists.map(list => ({title:list.title, files:tracked.filter(f => (owners.get(f.path) ?? "default") === list.id)})),
-        { title:names.untracked, files:this.files().filter(f => f.source === "untracked") },
+        { title:names.untracked, files:this.files().filter(f => f.source === "untracked" && !owners.has(f.path)) },
       ];
     }
     return Object.entries(names).map(([source,title]) =>
