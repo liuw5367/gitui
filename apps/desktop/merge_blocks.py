@@ -26,11 +26,11 @@ await app.wait(300)
     subprocess.run(["/opt/homebrew/bin/nsh","test","--target","macos","App.tsx"],
                    text=True,input=start+actions,env=env,check=True)
 
-for style in sys.argv[1:] or ["merge","diff3","zdiff3"]:
+for style in sys.argv[1:] or ["merge","diff3","zdiff3","rebase","cherry-pick","stash"]:
     with tempfile.TemporaryDirectory(dir="/private/tmp",prefix="gitui-blocks-") as folder:
         repo=Path(folder)
         git("init","-qb","main")
-        git("config","merge.conflictStyle",style)
+        git("config","merge.conflictStyle",style if style in ["diff3","zdiff3"] else "merge")
         file=repo/"例 test.txt"
         def content(a,b):
             return ("prefix\n"+a+"\n"+"".join(f"line {i}\n" for i in range(15))+b+"\nend").encode()
@@ -39,11 +39,15 @@ for style in sys.argv[1:] or ["merge","diff3","zdiff3"]:
         git("commit","-qm","Seed")
         git("switch","-qc","topic")
         file.write_bytes(content("topic one","topic two"))
-        git("commit","-qam","Topic edit")
+        if style=="stash":
+            git("stash","push","-m","saved")
+        else:
+            git("commit","-qam","Topic edit")
         git("switch","-q","main")
         file.write_bytes(content("main one","main two"))
         git("commit","-qam","Main edit")
-        assert subprocess.run(["/usr/bin/git","merge","topic"],cwd=repo,env=env).returncode==1
+        args=["stash","apply"] if style=="stash" else [style if style in ["rebase","cherry-pick"] else "merge","topic"]
+        assert subprocess.run(["/usr/bin/git",*args],cwd=repo,env=env).returncode==1
         file.write_bytes(file.read_bytes().replace(b"prefix",b"manual"))
         Path("../../files.local/shots").mkdir(parents=True,exist_ok=True)
         drive("""
@@ -78,6 +82,10 @@ await app.press("Confirm result")
 await app.waitUntil(()=>app.texts().includes("Apply result succeeded"))
 ""","Conflicts")
         expected=content("main one\ntopic one","topic two").replace(b"prefix",b"manual")
+        if style=="rebase":
+            expected=content("topic one\nmain one","main two").replace(b"prefix",b"manual")
+        if style=="stash":
+            assert git("stash","list")
         assert file.read_bytes()==expected
         assert subprocess.check_output(["/usr/bin/git","show",":"+file.name],cwd=repo,env=env)==expected
         assert not git("ls-files","-u")
