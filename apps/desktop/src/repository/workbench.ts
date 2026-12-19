@@ -248,11 +248,13 @@ export class Workbench extends Session {
     return Object.entries(names).map(([source,title]) =>
       ({ title, files:this.files().filter(f => f.source === source) }));
   }
+  expandedDiff = signal(false);
   diffOptions = signal(diffDefaults);
   lines = signal(false);
   full = signal(false);
   preview = signal<{patch?:string;text?:string;message?:string}>({});
-  showFile(file: Change | null) {
+  showFile(file: Change | null, expanded=false) {
+    this.expandedDiff.set(expanded);
     // 切换文件或刷新同一补丁时保持面板静止。
     if (!!file !== !!this.active() && !this.holdDiff()) transition();
     if (file) this.holdDiff.set(false);
@@ -261,7 +263,7 @@ export class Workbench extends Session {
     this.preview.set({});
     if (!file) this.full.set(false);
     this.active.set(file);
-    if (file) void this.read<{patch?:string;text?:string;message?:string}>("Diff", git => file.object ? contents(git,file) : diff(git,file,file.revision ?? this.selected(),this.diffOptions().context,this.diffOptions().ignore), data => this.preview.set(data));
+    if (file) void this.read<{patch?:string;text?:string;message?:string}>("Diff", git => file.object ? contents(git,file) : diff(git,file,file.revision ?? this.selected(),expanded ? 2097152 : this.diffOptions().context,this.diffOptions().ignore), data => this.preview.set(data));
   }
   refresh() {
     if (this.writing()) return;

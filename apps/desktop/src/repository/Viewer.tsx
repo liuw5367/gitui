@@ -1,10 +1,13 @@
+import { shortSha } from "../git/parse";
 import { splitPreference } from "../ui/split";
 import { Sha } from "../ui/Sha";
 import { Icon } from "../ui/Icon";
 import { diffStyles, displayMenu, displayChange } from "../ui/diff/display";
 import { defaults, parsePreferences, storageKey, type Preferences } from "../ui/diff/preferences";
-import { cleanup, Storage, keymap, Scroll, Text, signal, View } from "nsh";
-import { DiffView, type DiffViewRef, MenuButton } from "nsh/base";
+import { ChangeStats } from "../ui/files/ChangeStats";
+import { navigation } from "../ui/diff/navigation";
+import { cleanup, effect, Storage, keymap, Scroll, Text, signal, View } from "nsh";
+import { DiffView, MenuButton } from "nsh/base";
 import { colors, transition, type } from "../design/theme";
 import { Button, Label, Segments } from "../ui/Controls";
 import { CopyButton, Selectable } from "../ui/Copy";
@@ -13,10 +16,10 @@ import type { Workbench } from "./workbench";
 
 export function Viewer(p: { w: Workbench }) {
   const w = p.w;
-  let view:DiffViewRef|undefined;
+  const nav = navigation(message => w.errors.update(errors => ({...errors,Diff:message})));
+  effect(()=>{ if (!w.preview().patch || w.filtering()) nav.reset(); });
   function jump(forward:boolean) {
-    if (!w.preview().patch || !view) return;
-    void (forward?view.nextHunk():view.previousHunk()).catch(e => w.errors.update(errors => ({...errors,Diff:String(e)})));
+    if (w.preview().patch && !w.filtering() && !w.lines()) void nav.jump(forward);
   }
   keymap.bind("mod+]",() => jump(true),{when:"notEditing"});
   keymap.bind("mod+[",() => jump(false),{when:"notEditing"});
@@ -29,11 +32,11 @@ export function Viewer(p: { w: Workbench }) {
     const reload = next.context!==options().context || next.ignore!==options().ignore;
     options.set(next);
     const file = w.active();
-    if (reload && file && !file.object) w.showFile(file);
+    if ((reload || (next===defaults && w.expandedDiff())) && file && !file.object) w.showFile(file);
   }
   function save(change: Partial<Preferences>) {
     touched = true;
-    update({...options(), ...change});
+    update(change===defaults ? defaults : {...options(), ...change});
     void Storage.setItem(storageKey,JSON.stringify(options())).catch(() => {
       if (alive) w.errors.update(e=>({...e,DiffSettings:"Could not save Diff settings"}));
     });
@@ -46,6 +49,16 @@ export function Viewer(p: { w: Workbench }) {
   const ratio = splitPreference("layout.historyRatio", 0.5, 0.15, 0.85);
   const top = () => Math.max(135,Math.min(height()-154,height()*ratio.value()));
   const pending = () => w.holdDiff() && !w.active() && w.busy().includes("Details");
+  function sides() {
+    const file=w.active();
+    const revision=file?.revision ?? w.selected();
+    if (file?.source==="commit" && revision) {
+      const parent=revision.parents[0];
+      return [parent?shortSha(parent):"Empty",shortSha(revision.sha)];
+    }
+    if (file?.source==="index") return [w.headSha()?"HEAD":"Empty","Index"];
+    return [file?.source==="untracked"?"Empty":"Index","Working Tree"];
+  }
   let start = 0;
   return <View class="flex-1" onLayout={e => { width.set(e.bounds.size.width); height.set(e.bounds.size.height); }}>
     <View class="overflow-hidden" style={{height:w.filtering() || (!w.active() && !pending())?height():w.full()?0:top()}}>
@@ -73,6 +86,15 @@ export function Viewer(p: { w: Workbench }) {
             <Button compact icon="RotateCcwClock" label="File history" action={() => w.follow(file())}/>
           </If>
           <CopyButton label="Copy path" text={file().path} />
+          <If when={w.preview().patch && nav.stats().hunks}>
+            <If when={wide()}><ChangeStats summary added={nav.stats().added} deleted={nav.stats().deleted}/></If>
+            <If when={width()>=600}>
+              <Button compact label="Previous change" icon="ArrowUp" action={()=>jump(false)} />
+              <Label text={(nav.current()===null?"–":String(nav.current()!+1))+" / "+nav.stats().hunks}
+                size="small" mono tone="muted" />
+              <Button compact label="Next change" icon="ArrowDown" action={()=>jump(true)} />
+            </If>
+          </If>
           <If when={!file().object}>
             <If when={wide()} else={
               <MenuButton accessibilityLabel="Diff layout" style={{width:28,height:28}} class="items-center justify-center"
@@ -88,23 +110,29 @@ export function Viewer(p: { w: Workbench }) {
             <MenuButton accessibilityLabel="Diff options" class="items-center justify-center" style={{width:24,height:28}}
               items={[
                 ...((file().source==="index" || file().source==="work") && file().status==="M" ?
-                  [{id:"lines",label:"Select changes…",disabled:!w.preview().patch || options().ignore || !!w.writing() || !!w.pending()}] : []),
+                  [{id:"lines",label:"Select changes…",disabled:w.expandedDiff() || !w.preview().patch || options().ignore || !!w.writing() || !!w.pending()}] : []),
                 {id:"next",label:"Next change  ⌘]"},
                 {id:"prev",label:"Previous change  ⌘["},
+                {id:"expand",label:w.expandedDiff()?"Collapse unchanged":"Expand unchanged",
+                  disabled:!w.preview().patch && !w.expandedDiff()},
                 ...displayMenu(options()),
                 {id:"ignore",label:"Ignore whitespace",checked:options().ignore},
-                ...[3,10,30].map(n => ({id:String(n),label:n+" context lines",checked:options().context===n})),
+                ...[3,10,30].map(n => ({id:String(n),label:n+" context lines",checked:!w.expandedDiff() && options().context===n})),
                 {id:"reset",label:"Reset Diff settings"},
               ]} onSelect={e => {
                 if (e.id==="lines") return w.lines.set(true);
                 if (e.id==="next" || e.id==="prev") return jump(e.id==="next");
+                if (e.id==="expand") return w.showFile(file(),!w.expandedDiff());
                 if (e.id==="reset") return save(defaults);
                 const change = displayChange(e.id,options());
                 if (change) return save(change);
                 if (e.id==="ignore") return save({ignore:!options().ignore});
-                if ([3,10,30].includes(Number(e.id))) save({context:Number(e.id)});
+                if ([3,10,30].includes(Number(e.id))) {
+                  if (w.expandedDiff() && options().context===Number(e.id)) w.showFile(file());
+                  else save({context:Number(e.id)});
+                }
               }}>
-              <Icon name="SlidersHorizontal" size={14} color={options().ignore || options().context!==3 ? colors().accent : colors().ink}/>
+              <Icon name="SlidersHorizontal" size={14} color={w.expandedDiff() || options().ignore || options().context!==3 ? colors().accent : colors().ink}/>
             </MenuButton>
           </If>
           <Button compact label={w.full()?"Restore":"Maximize"} icon={w.full()?"Minimize2":"Maximize2"}
@@ -120,11 +148,29 @@ export function Viewer(p: { w: Workbench }) {
         <If when={w.preview().patch} else={<View class="flex-1 items-center justify-center px-4">
           <Label text={w.errors().Diff || w.preview().message || "Loading diff…"} tone="muted" />
         </View>}>
-          <DiffView ref={node => {view=node;}} contextLines={options().context} class="flex-1" patch={w.preview().patch}
+          <If when={options().mode==="Split"}>
+            <View class="flex-row items-center px-2" style={{height:21,backgroundColor:colors().sidebar}}>
+              <Label text={sides()[0]} size="small" tone="muted" grow />
+              <Label text={sides()[1]} size="small" tone="muted" grow />
+            </View>
+          </If>
+          <View class="flex-1 flex-row">
+          <DiffView ref={node => nav.attach(node,JSON.stringify([file().source,file().path,
+              file().revision?.sha ?? w.selected()?.sha]))}
+            onScroll={e=>nav.scroll(e.offset.y,e.size.height,e.contentSize.height)} contextLines={options().context} class="flex-1" patch={w.preview().patch}
             styles={diffStyles()} language={file().path} inline={options().inline}
             lineNumbers={options().numbers} highlighting={options().syntax} softWrap={options().wrap}
             fontSize={options().size} lineHeight={options().size+7}
             layout={options().mode==="Split" ? "split" : "unified"}/>
+          <View style={{width:9,backgroundColor:colors().toolbar}}>
+            <Each of={nav.marks()}>{mark =>
+              <View role="button" accessibilityLabel={"Jump to change "+(mark().index+1)}
+                onPress={()=>nav.go(mark().index)} class="absolute"
+                style={{top:mark().top,width:9,height:mark().height,backgroundColor:colors()[mark().tone],
+                  opacity:nav.current()===mark().index?1:0.55}} />
+            }</Each>
+          </View>
+          </View>
         </If>
         </If>
       </View>

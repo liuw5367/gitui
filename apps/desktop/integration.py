@@ -23,6 +23,10 @@ with tempfile.TemporaryDirectory(prefix="gitui-", dir="/private/tmp") as folder:
     file.write_text("const value = 0;\n")
     (repo/"old.txt").write_text("rename me")
     (repo/"logo.bin").write_bytes(bytes(range(256)))
+    if "--shots" in sys.argv:
+        sample=repo/"scroll.ts"
+        rows=[f"const value{i} = {i};\n" for i in range(300)]
+        sample.write_text("".join(rows))
     git("add",".")
     git("commit","-qm","Initial commit")
     git("mv","old.txt","新名称.txt")
@@ -35,6 +39,10 @@ with tempfile.TemporaryDirectory(prefix="gitui-", dir="/private/tmp") as folder:
     (repo/"new-file.txt").write_text("untracked\n")
     (repo/"logo.bin").write_bytes(bytes(range(255)))
     (repo/"src/shell/Panel.tsx").write_text("export const Panel = true;")
+    if "--shots" in sys.argv:
+        for i in range(5,300,30):
+            rows[i]=f"const value{i} = 999;\n"
+        sample.write_text("".join(rows))
     huge = Path(folder) / "history"
     git("init","-q","-b","main",str(huge))
     def generate():
@@ -154,6 +162,27 @@ await app.waitUntil(() => app.value("Draft") === "draft one")
         return f'await app.screenshot("../../files.local/shots/{line[5:]}.png")' if shots else ""
     steps = "\n".join(map(capture, steps.splitlines())).replace("BIG",str(huge)).replace("EMPTY",str(empty))
     if shots:
+        navigation = """
+await app.setViewport(1140,740)
+await app.type("Repository path","ROOT")
+await app.press("Open")
+await app.waitUntil(() => app.texts().includes("scroll.ts"))
+await app.press("scroll.ts")
+await app.waitUntil(() => app.texts().some(t => t.endsWith(" / 10")))
+await app.press("Next change")
+await app.press("Diff options")
+await app.chooseMenuItem("Expand unchanged")
+await app.waitUntil(() => app.texts().includes("const value20 = 20;"))
+await app.wait(400)
+await app.press("Jump to change 6")
+await app.waitUntil(() => app.texts().includes("6 / 10"))
+await app.wait(250)
+await app.screenshot("../../files.local/shots/diff-navigation.png")
+await app.press("Diff options")
+await app.chooseMenuItem("Collapse unchanged")
+await app.waitUntil(() => app.texts().includes("6 / 10"))
+await app.press("Close diff")
+"""
         steps += '\nawait app.keyboard.press("mod+shift+d")\nawait app.wait(500)\nawait app.window("gallery").screenshot("../../files.local/shots/gallery.png")\n'
     command = ["/opt/homebrew/bin/nsh","test","--target","macos"]
     if "--history" in sys.argv:
@@ -379,6 +408,7 @@ test("repository stress", async () => {
         subprocess.run([*command,"App.tsx"],
                    text=True,input=steps.replace("ROOT",str(repo)),check=True)
     if shots:
+        subprocess.run([*command,"App.tsx"], text=True, input=navigation.replace("ROOT",str(repo)), check=True)
         subprocess.run([*command,"GalleryPreview.tsx"], text=True, check=True, input="""
 await app.setViewport(850,820)
 await app.press("Git details")
