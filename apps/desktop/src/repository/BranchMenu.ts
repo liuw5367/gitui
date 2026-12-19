@@ -31,6 +31,7 @@ export function context(w:Workbench,target:Target,e:ContextMenuEvent) {
     target.kind==="Commit" && {label:"Edit commit message…",onSelect:()=>rewrite("Edit message")},
     target.kind==="Commit" && multiple && {label:"Squash commits…",onSelect:()=>rewrite("Squash")},
     target.kind==="Commit" && {label:"Interactive rebase…",onSelect:()=>rewrite("Interactive rebase")},
+    target.kind==="Commit" && w.undo()?.sha===target.sha && {label:"Undo last rewrite…",onSelect:()=>w.restoring.set(true)},
     ...options(target).map(item => ({
     label:item.label,onSelect:()=>w.request(item.id,target)
   }))],e.pagePosition).catch(err => w.errors.update(old=>({...old,Menu:String(err)})));

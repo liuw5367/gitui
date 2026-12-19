@@ -1,4 +1,4 @@
-import type { Rewrite } from "../git/rewrite";
+import type { Rewrite, RestorePoint } from "../git/rewrite";
 import { pending, type Pending } from "../git/operation";
 import { remotes, type SyncRequest } from "../git/sync";
 import type { Action, Request, Target } from "../git/branches";
@@ -18,6 +18,8 @@ import { Session } from "./session";
 import { identity, rows, type Group } from "../ui/files/tree";
 
 export class Workbench extends Session {
+  undo = signal<RestorePoint|null>(null);
+  restoring = signal(false);
   rewrite = signal<Rewrite|null>(null);
   pending = signal<Pending|null>(null);
   remotes = signal<string[]>([]);
@@ -242,6 +244,11 @@ export class Workbench extends Session {
     void this.read("Operation",pending,state=>this.pending.set(state));
     void this.read("Remotes",remotes,value=>this.remotes.set(value));
     void this.read("Branches", references, value => {
+      const undo=this.undo();
+      if (undo && (undo.sha!==value.sha || undo.head!==value.head)) {
+        this.restoring.set(false);
+        this.undo.set(null);
+      }
       this.head.set(value.head);
       this.headSha.set(value.sha ?? "");
       this.refs.set(value.refs);

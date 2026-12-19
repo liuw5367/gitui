@@ -1,4 +1,4 @@
-import { RewriteDialog } from "./RewriteDialog";
+import { RewriteDialog, RestoreDialog } from "./RewriteDialog";
 import { Recovery } from "./Recovery";
 import { SyncMenu, SyncDialog } from "./Sync";
 import { BranchDialog } from "./BranchPicker";
@@ -24,7 +24,8 @@ export function Workspace(p: { repo: Repository; switcher: () => void; onWriting
   const refresh = () => { if (!refreshing()) w.refresh(); };
   keymap.bind("mod+r", refresh);
   keymap.bind("escape", () => {
-    if (w.rewrite()) w.rewrite.set(null);
+    if (w.restoring()) w.restoring.set(false);
+    else if (w.rewrite()) w.rewrite.set(null);
     else if (w.syncDialog()) w.syncDialog.set(null);
     else if (w.dialog()) w.dialog.set(null);
     else if (activity()) activity.set(false);
@@ -84,6 +85,7 @@ export function Workspace(p: { repo: Repository; switcher: () => void; onWriting
     </If>
     <SyncDialog w={w}/>
     <BranchDialog w={w}/>
+    <RestoreDialog w={w}/>
     <If when={w.rewrite()}>{req=><RewriteDialog w={w} request={req()}/>}</If>
     <If when={activity()}><Activity w={w} close={() => activity.set(false)}/></If>
   </View>;

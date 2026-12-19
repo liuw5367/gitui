@@ -3,7 +3,7 @@ import { cleanup, computed, signal, View } from "nsh";
 import { Input } from "nsh/base";
 import { colors, type } from "../design/theme";
 import { shortSha } from "../git/parse";
-import { prepare, applyPlan, todo, type Row, type Plan, type Rewrite } from "../git/rewrite";
+import { prepare, applyPlan, restore, todo, type Row, type Plan, type Rewrite } from "../git/rewrite";
 import { Label, Button } from "../ui/Controls";
 import type { Workbench } from "./workbench";
 
@@ -33,7 +33,7 @@ export function RewriteDialog(p:{w:Workbench;request:Rewrite}) {
     const text=message(), steps=rows();
     w.rewrite.set(null);
     void w.write(req.mode,async git=>{
-      await applyPlan(git,req,steps,text);
+      w.undo.set(await applyPlan(git,req,steps,text));
       w.resetNavigation();
     });
   }
@@ -61,4 +61,29 @@ export function RewriteDialog(p:{w:Workbench;request:Rewrite}) {
       </View>
     </View>
   </>;
+}
+
+export function RestoreDialog(p:{w:Workbench}) {
+  const w=p.w;
+  return <If when={w.restoring()?w.undo():null}>{point => <>
+    <View class="absolute inset-0 bg-black/10" onPress={()=>w.restoring.set(false)}/>
+    <View class="absolute self-center p-4 gap-3 rounded-xl shadow-lg"
+      style={{top:52,width:420,backgroundColor:colors().canvas,borderColor:colors().line,borderWidth:1}}>
+      <Label text={"Restore "+point().head+" before rewrite?"} size="title" bold/>
+      <Label text={shortSha(point().sha)+" → "+shortSha(point().original)} mono tone="accent"/>
+      <Label text="This changes local history and files. Remotes stay unchanged." tone="modified" size="meta"/>
+      <View class="flex-row justify-end">
+        <Button label="Cancel" action={()=>w.restoring.set(false)}/>
+        <Button label="Restore history" primary disabled={!!w.writing() || w.busy().includes("Changes")} action={()=>{
+          const saved=point();
+          w.restoring.set(false);
+          void w.write("Restore history",async git=>{
+            await restore(git,saved);
+            w.undo.set(null);
+            w.resetNavigation();
+          });
+        }}/>
+      </View>
+    </View>
+  </>}</If>;
 }

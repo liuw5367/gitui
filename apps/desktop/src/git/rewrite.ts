@@ -72,4 +72,16 @@ export async function applyPlan(git:Git,req:Rewrite,rows:Row[],message:string) {
   await git.run(["rebase","-i","--no-update-refs","--no-autosquash","--no-rebase-merges",
     "--no-autostash","--keep-empty","--empty=keep","--reapply-cherry-picks",original.upstream || "--root"],
     {rewrite:{plan,editor},timeout:180000});
+  const sha=(await git.run(["rev-parse","HEAD"])).trim();
+  const branch=(await git.run(["symbolic-ref","-q","HEAD"])).trim();
+  if (branch===req.ref?.full && sha!==req.sha) return {head:req.head,ref:req.ref,sha,original:req.sha};
+  return null;
+}
+
+export interface RestorePoint extends Base { original:string }
+
+// 仅撤回本次操作的提交范围。遇到之后的新提交、切换分支或已跟踪改动时不能覆盖。
+export async function restore(git:Git,point:RestorePoint) {
+  await ready(git,point);
+  await git.run(["reset","--keep",point.original]);
 }

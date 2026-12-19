@@ -140,7 +140,27 @@ await app.waitUntil(() => app.texts().includes("Interactive rebase succeeded"))
     assert (repo/"gamma").exists() and not (repo/"delta").exists()
 
 
-for case in [cherry,conflict,reword,squash,interactive]:
+def undo():
+    add("first","Original")
+    original=git("rev-parse","HEAD")
+    drive("""
+await app.rightClick("Seed")
+await app.chooseMenuItem("Edit commit message…")
+await app.waitUntil(() => app.value("New commit message")==="Seed")
+await app.clear("New commit message")
+await app.type("New commit message","Rewritten root")
+await app.press("Edit message")
+await app.waitUntil(() => app.texts().includes("Rewritten root"))
+await app.rightClick("Original")
+await app.chooseMenuItem("Undo last rewrite…")
+await app.wait(250)
+await app.press("Restore history")
+await app.waitUntil(() => app.texts().includes("Restore history succeeded"))
+""")
+    assert git("rev-parse","HEAD")==original
+
+
+for case in [cherry,conflict,reword,squash,interactive,undo]:
     if len(sys.argv)>1 and case.__name__ not in sys.argv[1:]:
         continue
     with tempfile.TemporaryDirectory(dir="/private/tmp",prefix="gitui-history-") as folder:
