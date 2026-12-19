@@ -1,0 +1,49 @@
+import type { Change } from "../../git/parse";
+export type Mode = "List" | "Tree" | "Compact";
+export interface Group { title: string; files: Change[] }
+export interface Row {
+  id: string; title: string; depth: number; parent?: string;
+  count?: number; open?: boolean; file?: Change; folder?: string;
+}
+interface Dir { path: string; dirs: Map<string, Dir>; files: Change[] }
+const dir = (path: string): Dir => ({path, dirs: new Map(), files: []});
+export const identity = (f: Change) => f.source + ":" + f.path;
+
+export function rows(groups: Group[], mode: Mode, search: string, closed: Set<string>) {
+  const out: Row[] = [];
+  const query = search.toLowerCase().trim();
+  const open = (key: string) => Boolean(query) || !closed.has(key);
+  for (const group of groups) {
+    const files = group.files.filter(f => f.path.toLowerCase().includes(query));
+    if (!files.length) continue;
+    const id = "group:" + group.title;
+    out.push({id, title: group.title, depth: 0, count: files.length, open: open(id)});
+    if (!open(id)) continue;
+    const root = dir("");
+    for (const file of files) {
+      const parts = file.path.split("/");
+      let node = root;
+      if (mode !== "List") for (const segment of parts.slice(0, -1)) {
+        if (!node.dirs.has(segment)) node.dirs.set(segment, dir(node.path + segment + "/"));
+        node = node.dirs.get(segment)!;
+      }
+      node.files.push(file);
+    }
+    function walk(node: Dir, parent: string, depth: number) {
+      for (let child of [...node.dirs.values()].sort((a,b) => a.path.localeCompare(b.path))) {
+        while (mode === "Compact" && !child.files.length && child.dirs.size === 1)
+          child = child.dirs.values().next().value!;
+        const key = id + "/" + child.path;
+        out.push({id: key, title: child.path.slice(node.path.length, -1), depth, parent, open: open(key)});
+        if (open(key)) walk(child, key, depth + 1);
+      }
+      for (const file of node.files.sort((a,b) => a.path.localeCompare(b.path))) {
+        const cut = file.path.lastIndexOf("/") + 1;
+        out.push({ id: identity(file), title: file.path.slice(cut), depth, parent, file,
+          folder: mode === "List" ? file.path.slice(0, cut) : "" });
+      }
+    }
+    walk(root, id, 1);
+  }
+  return out;
+}
