@@ -47,6 +47,8 @@ macOS 原生 TSX 应用，使用 Apple Silicon Homebrew NSH 0.10.1。进入本�
 
 ## 组件和验证
 
+[桌面组件设计与验收](DESIGN.md)
+
 ⌘⇧D 打开独立 Gallery。交互使用 nsh-ui-sdk 0.16.0，版本由 nsh.lock 固定。nsh-icon-lucide 0.2.5 的原生模块要求 Cargo，从其 tsx/index.ts 选取 Lucide 1.43.0 SVG 常量，通过 NSH Image 绘制。图标和许可位于 src/ui。
 
 在本目录运行以下命令。原生测试需要登录图形桌面，集成测试只在临时目录创建仓库。Preview.tsx 保留旧原型用于组件和窗口回归，正式入口 App.tsx 由 integration.py 直接驱动。
