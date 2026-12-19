@@ -45,11 +45,18 @@ for style in sys.argv[1:] or ["merge","diff3","zdiff3"]:
         git("commit","-qam","Main edit")
         assert subprocess.run(["/usr/bin/git","merge","topic"],cwd=repo,env=env).returncode==1
         file.write_bytes(file.read_bytes().replace(b"prefix",b"manual"))
+        Path("../../files.local/shots").mkdir(parents=True,exist_ok=True)
         drive("""
 await app.press("Review conflicts")
 await app.waitUntil(()=>app.texts().includes("Resolve blocks"))
 await app.press("Resolve blocks")
 await app.waitUntil(()=>app.texts().includes("2 unresolved"))
+await app.press("Maximize")
+await app.wait(300)
+await app.screenshot("../../files.local/shots/merge-blocks.png")
+await app.setViewport(900,620)
+await app.wait(300)
+await app.screenshot("../../files.local/shots/merge-narrow.png")
 await app.press("Take Left")
 await app.press("Reset block")
 await app.waitUntil(()=>app.texts().includes("2 unresolved"))

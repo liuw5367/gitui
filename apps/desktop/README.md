@@ -48,7 +48,8 @@ macOS 原生 TSX 应用，使用 Apple Silicon Homebrew NSH 0.10.1。进入本�
 - Pull 使用当前上游和合并策略，Pull with rebase 重放本地提交。拉取、合并和变基均可选 Auto stash。
 - 未配置上游时选择 Publish to 发布同名分支并设置上游。已配置时 Push 仅推送当前分支到指定目标。Force push with lease 要求输入远程分支名，使用确认时本地远程跟踪引用的完整对象 ID 作为显式租约。若远端已变化，先 Fetch 并核对历史。应用不会自动降级为无条件强推。
 - Changes 的 Conflicts 分组优先显示。Review conflicts 打开第一个冲突，也可以点击文件逐个审阅。Accept Yours 或 Accept Theirs 会在确认后覆盖整个文件并暂存，选择 Deleted 会删除文件。变基时左侧是当前基线，右侧是正在重放的提交。
-- 需要保留双方部分修改时，在外部编辑后 Refresh，再点 Mark resolved 确认暂存。解决全部冲突后 Continue 沿用 Git 默认提交信息。Abort 会丢弃本次解决编辑。变基与 Cherry-pick 还可 Skip。恢复栏未覆盖交互式变基的所有暂停状态。详见[冲突解决设计](CONFLICT_DESIGN.md)。
+- Resolve blocks 可逐块选择 Take Left、Take Right 或 Take Both（左后右）。用上下箭头导航，Reset block 清除本块选择，Full result 查看全文。全部选好后 Apply result → Confirm result 写入并暂存。刷新、换文件或返回 Whole file 会清空未应用的选择。
+- 需要手动编辑时，在外部编辑后 Refresh，再点 Mark resolved 确认暂存。解决全部冲突后 Continue 沿用 Git 默认提交信息。Abort 会丢弃本次解决编辑。变基与 Cherry-pick 还可 Skip。恢复栏未覆盖交互式变基的所有暂停状态。详见[冲突解决设计](CONFLICT_DESIGN.md)。
 - 写入前复查 HEAD 和目标，执行期间保留进度和写入锁。网络操作超时为 120 秒，身份验证使用启动环境中 Git 的现有凭据和 SSH 配置。若取消或超时，请核对远端实际状态后再操作。
 
 ## 历史操作
@@ -76,6 +77,7 @@ python3 integration.py --write
 python3 branches.py
 python3 rewrite.py
 python3 conflicts.py
+python3 merge_blocks.py
 python3 stash.py
 python3 media.py
 python3 diff_stress.py
