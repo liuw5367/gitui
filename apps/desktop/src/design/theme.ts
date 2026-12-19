@@ -17,7 +17,7 @@ export const colors = () => colorScheme() === "dark" ? dark : light;
 export type Tone = keyof typeof light;
 export const type = { small: 11, meta: 12, body: 13, title: 15, heading: 22 };
 export const layout = {
-  sidebar: 278, toolbar: 46, status: 26, radius: 6,
+  sidebar: 278, toolbar: 46, status: 30, radius: 6,
   button: 30, segment: 25, search: 28, field: 32, fileRow: 22, historyRow: 28,
 };
 export const glyph = { file: 13, small: 14, normal: 16, repository: 18 };

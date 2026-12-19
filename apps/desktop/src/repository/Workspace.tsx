@@ -4,7 +4,7 @@ import { Recovery } from "./Recovery";
 import { SyncMenu, SyncDialog } from "./Sync";
 import { BranchDialog } from "./BranchPicker";
 import { Sha } from "../ui/Sha";
-import { Activity } from "./Activity";
+import { Activity, StatusBar } from "./Activity";
 import { Viewer } from "./Viewer";
 import { cleanup, effect, keymap, lifecycle, signal, View } from "nsh";
 import { colors, glyph, layout, transition } from "../design/theme";
@@ -31,12 +31,12 @@ export function Workspace(p: { repo: Repository; switcher: () => void; onWriting
   const refresh = () => { if (!refreshing()) w.refresh(); };
   keymap.bind("mod+r", refresh);
   keymap.bind("escape", () => {
-    if (w.lines()) w.lines.set(false);
+    if (activity()) activity.set(false);
+    else if (w.lines()) w.lines.set(false);
     else if (w.restoring()) w.restoring.set(false);
     else if (w.rewrite()) w.rewrite.set(null);
     else if (w.syncDialog()) w.syncDialog.set(null);
     else if (w.dialog()) w.dialog.set(null);
-    else if (activity()) activity.set(false);
     else if (w.filtering()) { transition(); w.filtering.set(false); }
     else if (w.full()) { transition(); w.full.set(false); }
   }, {passThrough:true});
@@ -74,7 +74,7 @@ export function Workspace(p: { repo: Repository; switcher: () => void; onWriting
       <SyncMenu w={w}/>
       <Button label={refreshing() ? "Refreshing…" : "Refresh"} icon="RefreshCw" compact={narrow()} disabled={refreshing() || !!w.writing()} action={refresh}/>
       <Button label={failed() ? "View errors" : "Activity"} icon={failed() ? "CircleAlert" : "RotateCcwClock"}
-        compact={!failed()} action={() => activity.set(!activity())} />
+        compact={narrow() || !failed()} action={() => activity.set(!activity())} />
       <Button label="Gallery" icon="Layers" compact action={openGallery} />
     </View>
     <Recovery w={w}/>
@@ -91,16 +91,7 @@ export function Workspace(p: { repo: Repository; switcher: () => void; onWriting
       </If>
       <Viewer w={w} />
     </View>
-    <If when={w.writing() || w.errors().Write || w.notice()}>
-      <View class="flex-row items-center px-3" style={{height:layout.status,backgroundColor:colors().chip}}
-        onPress={() => activity.set(true)}>
-        <Label grow bold tone={w.errors().Write ? "negative" : "accent"}
-          text={w.writing() ? w.writing()+"…" : w.errors().Write || w.notice()} />
-        <If when={w.pushing()}>
-          <Button label="Cancel push" action={() => w.pushing()?.cancel()} />
-        </If>
-      </View>
-    </If>
+    <StatusBar w={w} open={() => activity.set(true)} />
     <SyncDialog w={w}/>
     <BranchDialog w={w}/>
     <RestoreDialog w={w}/>
