@@ -1,5 +1,7 @@
 # 原生 Git 客户端
 
+> 重写分支的 TSX 入口见 [GitUI Desktop](apps/desktop/README.md)。以下说明保留作原 Rust 客户端的功能参考。
+
 跨平台的原生 Git 客户端，用 Rust 与 NSH 0.9.0 编写。界面由 NSH 的 Rust API 在当前平台的原生后端渲染，仓库中没有 TSX、JS 运行时或 HTML 界面。当前实现 macOS 端（AppKit 后端），其他平台的细节暂不展开。
 
 应用显示名称由 `apps/client/nsh.json` 统一定义。配置方式见[客户端 README 的「改名」](apps/client/README.md#改名)。

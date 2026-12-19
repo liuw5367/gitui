@@ -1,0 +1,8 @@
+{
+  "name": "GitUI",
+  "id": "dev.gitui.desktop",
+  "version": "1.0.0",
+  "build": 1,
+  "appearance": "system",
+  "icon": "icon.png"
+}
