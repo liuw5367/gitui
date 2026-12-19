@@ -41,7 +41,7 @@ export class Git {
         // 继续合并或变基时保留原提交消息，避免在无终端的 GUI 内等待编辑器。
         ...(args[1]==="--continue" && (operation==="merge" || operation==="rebase" || operation==="cherry-pick") ? ["-c","core.editor=true"] : []),
         ...(opts.rewrite ? ["-c","sequence.editor="+editor(opts.rewrite.plan),"-c",
-          "core.editor="+(opts.rewrite.editor?editor(opts.rewrite.editor):"true"),"-c","commit.cleanup=verbatim"] : []),
+          "core.editor="+(opts.rewrite.editor?editor(opts.rewrite.editor):"true"),"-c",opts.rewrite.editor?"commit.cleanup=verbatim":"commit.cleanup=strip"] : []),
         ...(this.path ? ["-C", this.path] : []), ...args],
         { timeoutMs: opts.timeout ?? 30000, stdin: opts.input === undefined ? "null" : "pipe" });
       const stop = () => child.kill();

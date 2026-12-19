@@ -119,7 +119,28 @@ await app.waitUntil(() => app.texts().includes("Squash succeeded"))
     assert git("log","--format=%s").splitlines()==["Last change","Joined","Seed"]
 
 
-for case in [cherry,conflict,reword,squash]:
+def interactive():
+    for title in ["Alpha","Beta","Gamma","Delta"]:
+        add(title.lower(),title)
+    drive("""
+await app.rightClick("Alpha")
+await app.chooseMenuItem("Interactive rebase…")
+await app.waitUntil(() => app.texts().includes("Replay order · oldest first"))
+await app.press("Earlier Beta")
+await app.press("Action Gamma")
+await app.chooseMenuItem("fixup")
+await app.wait(300)
+await app.press("Action Delta")
+await app.chooseMenuItem("drop")
+await app.wait(300)
+await app.press("Interactive rebase")
+await app.waitUntil(() => app.texts().includes("Interactive rebase succeeded"))
+""")
+    assert git("log","--format=%s").splitlines()==["Alpha","Beta","Seed"]
+    assert (repo/"gamma").exists() and not (repo/"delta").exists()
+
+
+for case in [cherry,conflict,reword,squash,interactive]:
     if len(sys.argv)>1 and case.__name__ not in sys.argv[1:]:
         continue
     with tempfile.TemporaryDirectory(dir="/private/tmp",prefix="gitui-history-") as folder:
