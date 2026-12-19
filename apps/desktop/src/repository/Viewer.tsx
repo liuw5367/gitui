@@ -1,3 +1,4 @@
+import { splitPreference } from "../ui/split";
 import { Sha } from "../ui/Sha";
 import { Icon } from "../ui/Icon";
 import { keymap, Scroll, Text, signal, View } from "nsh";
@@ -19,8 +20,8 @@ export function Viewer(p: { w: Workbench }) {
   keymap.bind("mod+[",() => jump(false),{when:"notEditing"});
   const mode = signal("Unified");
   const height = signal(600);
-  const ratio = signal(0.5);
-  const top = () => Math.max(135,Math.min(height()-154,height()*ratio()));
+  const ratio = splitPreference("layout.historyRatio", 0.5, 0.15, 0.85);
+  const top = () => Math.max(135,Math.min(height()-154,height()*ratio.value()));
   let start = 0;
   return <View class="flex-1" onLayout={e => height.set(e.bounds.size.height)}>
     <View class="overflow-hidden" style={{height:!w.active() || w.filtering()?height():w.full()?0:top()}}>
@@ -29,13 +30,14 @@ export function Viewer(p: { w: Workbench }) {
     <If when={w.filtering() ? null : w.active()}>{file =>
       <View class="flex-1">
         <If when={!w.full()}>
-          <View style={{height:7,cursor:"row-resize",justifyContent:"center"}}
-            onTouchStart={e => {start=top()-e.pageY;}}
-            onTouchMove={e => ratio.set(Math.max(0.15,Math.min(0.85,(start+e.pageY)/height())))}>
+          <View accessibilityLabel="Resize history" class="hover:bg-black/5 dark:hover:bg-white/10" style={{height:7,cursor:"row-resize",justifyContent:"center"}}
+            onTouchStart={e => {ratio.begin(); start=top()-e.pageY;}}
+            onTouchMove={e => ratio.move((start+e.pageY)/height())}
+            onTouchEnd={() => ratio.save()}>
             <View style={{height:1,backgroundColor:colors().line}} />
           </View>
         </If>
-        <View class="flex-row items-center pl-3 pr-1 gap-1 h-10">
+        <View class="flex-row items-center pl-3 pr-1 gap-1 h-10" style={{backgroundColor:colors().toolbar,borderBottomWidth:1,borderColor:colors().line}}>
           <If when={file().source==="commit"} else={<Label text={file().source === "index" ? "Index" : "Local"} size="small" tone="accent" />}>
             <Sha value={file().revision?.sha ?? w.selected()!.sha} label="Copy diff SHA" />
           </If>

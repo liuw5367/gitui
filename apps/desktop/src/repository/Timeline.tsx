@@ -50,7 +50,7 @@ export function Timeline(p: {w: Workbench}) {
     }
   }
   return <View class="flex-1" onLayout={e => wide.set(e.bounds.size.width > 670)}>
-    <View class="flex-row items-center px-4 gap-2 h-12">
+    <View class="flex-row items-center px-3 gap-2 h-11">
       <If when={w.fileScope()} else={<Label text="History" size="title" bold />}>{scope =>
         <View class="flex-row items-center" style={{maxWidth:wide()?240:145}}>
           <Label text={scope().path} size="meta" bold tone="accent"/>

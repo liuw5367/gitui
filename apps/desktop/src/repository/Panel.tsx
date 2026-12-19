@@ -4,16 +4,15 @@ import { Draft } from "./Draft";
 import { Details } from "./Details";
 import { Branches } from "./Branches";
 import { signal, View } from "nsh";
-import { colors, layout } from "../design/theme";
+import { colors } from "../design/theme";
 import { Label, Button, Segments } from "../ui/Controls";
 import { FileTree } from "../ui/files/FileTree";
 import type { Workbench } from "./workbench";
 
-export function Panel(p: { w: Workbench }) {
+export function Panel(p: { w: Workbench; width:number }) {
   const manage = signal(false);
   const w = p.w;
-  return <View class="px-3 py-3 gap-2" style={{ width: layout.sidebar, backgroundColor: colors().sidebar,
-    borderRightWidth: 1, borderColor: colors().line }}>
+  return <View class="px-3 py-2 gap-2" style={{ width: p.width, backgroundColor: colors().sidebar }}>
     <Segments label="Workspace" options={["Changes","Branches","Commit"]} value={w.tab()}
       change={v => w.showTab(v)} disabled={w.selected() ? undefined : "Commit"} />
     <If when={w.tab() === "Commit"}><Details w={w} /></If>

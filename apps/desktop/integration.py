@@ -81,6 +81,11 @@ await app.waitUntil(() => app.texts().includes("Changed files"))
 await app.waitUntil(() => app.texts().includes("const value = 0;"))
 await app.wait(300)
 SHOT commit
+await app.drag("Resize sidebar",{x:48})
+await app.waitUntil(() => Number(app.storage()["layout.sidebar"]) > 300)
+await app.drag("Resize history",{y:45})
+await app.waitUntil(() => Number(app.storage()["layout.historyRatio"]) > 0.53)
+SHOT resized
 await app.press("新名称.txt")
 await app.waitUntil(() => app.texts().includes("Renamed without text changes"))
 await app.press("App.tsx")
