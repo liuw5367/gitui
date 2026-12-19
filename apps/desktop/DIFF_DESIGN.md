@@ -16,3 +16,7 @@ GitUI 使用 NSH 0.10.1 的 DiffView。⌘⇧D → Diff Viewer 可以在固定�
 正式页面以 Git 输出的单文件补丁为准。DiffView 的 line、oldStart 和 newStart 是从零开始的内部索引。通过 lineInfo 取到的 number 才是含补丁偏移的文件行号。映射写入时还要同时核对侧别、文件、补丁内容和换行标记。原生差异与 Git 的 @@ 分块不保证一一对应。
 
 完整文本适合在内存中展开上下文，普通 Patch 缺失的原文需要重新向 Git 请求。禁止把选中文本、语法高亮内容或内存接受结果直接当作写入补丁。现有局部操作保留真实补丁重新读取、git apply --check 和丢弃确认。历史版本保持只读。
+
+## 工具栏偏好
+
+以 Diff 实际宽度为准。达到 740 点显示 Unified / Split 分段选择，更窄时使用单图标菜单。默认单栏，3 行上下文，保留空白变化。显示设置存入本机 diff.preferences.v1，跨仓库共用。只在上下文或忽略空白发生变化时重新读取 Git 补丁，切换布局复用已加载内容。Reset Diff settings 恢复默认值。

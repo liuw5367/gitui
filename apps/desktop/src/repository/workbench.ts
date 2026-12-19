@@ -4,6 +4,7 @@ import { remotes, type SyncRequest } from "../git/sync";
 import type { Action, Request, Target } from "../git/branches";
 import { snapshot, contents } from "../git/snapshot";
 import { Git } from "../git/executor";
+import { defaults as diffDefaults } from "../ui/diff/preferences";
 import { diff } from "../git/diff";
 import { combined, details } from "../git/details";
 import { transition } from "../design/theme";
@@ -247,8 +248,7 @@ export class Workbench extends Session {
     return Object.entries(names).map(([source,title]) =>
       ({ title, files:this.files().filter(f => f.source === source) }));
   }
-  context = signal(3);
-  ignoreSpace = signal(false);
+  diffOptions = signal(diffDefaults);
   lines = signal(false);
   full = signal(false);
   preview = signal<{patch?:string;text?:string;message?:string}>({});
@@ -261,7 +261,7 @@ export class Workbench extends Session {
     this.preview.set({});
     if (!file) this.full.set(false);
     this.active.set(file);
-    if (file) void this.read<{patch?:string;text?:string;message?:string}>("Diff", git => file.object ? contents(git,file) : diff(git,file,file.revision ?? this.selected(),this.context(),this.ignoreSpace()), data => this.preview.set(data));
+    if (file) void this.read<{patch?:string;text?:string;message?:string}>("Diff", git => file.object ? contents(git,file) : diff(git,file,file.revision ?? this.selected(),this.diffOptions().context,this.diffOptions().ignore), data => this.preview.set(data));
   }
   refresh() {
     if (this.writing()) return;

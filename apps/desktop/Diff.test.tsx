@@ -28,3 +28,10 @@ test("full text navigation and in-memory hunk actions",async()=>{
   await app.press("Accept first");
   await app.waitUntil(()=>app.texts().includes("Accepted in memory"));
 });
+
+import { defaults, parsePreferences } from "./src/ui/diff/preferences";
+test("invalid or stale preferences cannot change Git context",()=>{
+  expect(parsePreferences("bad")).toEqual(defaults);
+  expect(parsePreferences('{"mode":"split","context":99999,"ignore":"false"}')).toEqual(defaults);
+  expect(parsePreferences('{"context":10,"mode":"Split"}').context).toBe(10);
+});
