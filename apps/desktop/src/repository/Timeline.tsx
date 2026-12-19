@@ -1,3 +1,5 @@
+import { graph } from "../git/graph";
+import { Graph } from "../ui/Graph";
 import { Sha } from "../ui/Sha";
 import { cleanup, computed, effect, List, signal, View } from "nsh";
 import { Input } from "nsh/base";
@@ -19,6 +21,8 @@ export function Timeline(p: {w: Workbench}) {
   let ref: ListRef | undefined;
   let delay: number | undefined;
   cleanup(() => clearTimeout(delay));
+  const lanes = computed(() => graph(w.history()));
+  const graphWidth = computed(() => Math.min(wide()?100:48,16+12*Math.max(0,...Array.from(lanes().values(),l => l.column))));
   const badges = computed(() => {
     const map = new Map<string,string>();
     for (const r of w.refs()) if (r.current || !map.has(r.sha)) map.set(r.sha,r.name);
@@ -64,19 +68,22 @@ export function Timeline(p: {w: Workbench}) {
     <If when={!w.history().length && !w.busy().includes("History")}>
       <View class="items-center py-8"><Label text={w.errors().History || "No matching commits"} tone="muted"/></View>
     </If>
-    <List class="flex-1" each={w.history()} estimatedItemSize={35} keyExtractor={item => item.sha}
+    <List class="flex-1" each={w.history()} estimatedItemSize={32} keyExtractor={item => item.sha}
       ref={node => {ref=node;}} onLoadMore={() => w.loadHistory(true)} loadMoreThreshold={1}
       onKeyDown={e => { if(e.key === "ArrowUp") move(-1); if(e.key === "ArrowDown") move(1); }}>
       {c => <View class="flex-row items-center px-4 gap-3 hover:bg-black/5 dark:hover:bg-white/10"
-        style={{height:35,backgroundColor:w.selected()?.sha === c().sha ? colors().selected : undefined}}
+        style={{height:32,backgroundColor:w.selected()?.sha === c().sha ? colors().selected : undefined}}
         role="button" focusable onPress={() => w.select(c())}>
-        <Icon name={c().parents.length > 1 ? "GitMerge":"GitCommitHorizontal"} color={colors().accent} />
+        <If when={!w.search() && lanes().get(c().sha) && lanes().get(c().sha)!.column*12+12 <= graphWidth()}
+          else={<Icon name={c().parents.length > 1 ? "GitMerge":"GitCommitHorizontal"} color={colors().accent} />}>
+          <Graph row={lanes().get(c().sha)!} width={graphWidth()} />
+        </If>
         <If when={wide() && badges().has(c().sha)}>
           <View class="rounded px-1 py-0.5" style={{maxWidth:120,backgroundColor:colors().selected}}>
             <Label text={badges().get(c().sha)!} tone="accent" size="small" bold />
           </View>
         </If>
-        <Label text={c().title} grow />
+        <Label text={c().title || "(no subject)"} size="meta" grow />
         <If when={wide()}><View style={{width:105}}><Label text={c().author} size="meta" tone="muted"/></View></If>
         <View style={{width:85}}><Label text={date(c().time)} size="meta" tone="muted"/></View>
         <View style={{width:88}}><Sha value={c().sha} label={"Copy "+c().sha}/></View>
