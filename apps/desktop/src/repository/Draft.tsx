@@ -1,9 +1,12 @@
-import { cleanup, signal, Storage } from "nsh";
+import { MenuButton } from "nsh/base";
+import { Label } from "../ui/Controls";
+import { Icon } from "../ui/Icon";
+import { cleanup, View, signal, Storage } from "nsh";
 import { Input } from "nsh/base";
 import { colors, type } from "../design/theme";
 import type { Workbench } from "./workbench";
 
-// 仅保存应用草稿，不执行提交。目录、分组组成稳定键，快速切换时不能把迟到结果写给其他分组。
+// 目录、分组组成稳定键，快速切换时不能把迟到结果写给其他分组。
 export function Draft(p: { w: Workbench; group: string }) {
   const key = "draft.v1:" + JSON.stringify([p.w.repo.root, p.group]);
   const text = signal("");
@@ -25,14 +28,29 @@ export function Draft(p: { w: Workbench; group: string }) {
     if (!closed && !edited && value) text.set(value);
   }).catch(failed);
   cleanup(() => { flush(); closed = true; });
-  return <Input multiline accessibilityLabel="Draft" placeholder="Commit message" value={text()}
-    onBlur={flush} onChange={e => {
-      text.set(e.value);
-      edited = true;
-      dirty = true;
-      clearTimeout(timer);
-      timer = setTimeout(flush,300);
-    }}
+  const recent = signal<string[]>([]);
+  void p.w.read("Messages", async git => {
+    if (!(await git.run(["rev-list","--all","--max-count=1"])).trim()) return [];
+    return (await git.run(["log","--all","-20","-z","--format=%B"])).split("\0").map(t => t.trim()).filter(Boolean);
+  }, values => { if (!closed) recent.set(values); });
+  function edit(value: string) {
+    text.set(value);
+    edited = dirty = true;
+    clearTimeout(timer);
+    timer = setTimeout(flush,300);
+  }
+  return <View class="gap-1">
+    <View class="flex-row items-center">
+      <Label grow size="meta" text={(p.w.lists().lists.find(l => l.id === p.group)?.title ?? "")+" · "+p.w.checked().size+" checked"} />
+      <MenuButton accessibilityLabel="Recent messages" disabled={!recent().length}
+        items={recent().map((m,i) => ({id:String(i),label:m.split("\n")[0].slice(0,72)}))}
+        onSelect={e => edit(recent()[Number(e.id)])} style={{width:24,height:22}} class="items-center justify-center">
+        <Icon name="RotateCcwClock" color={colors().muted} />
+      </MenuButton>
+    </View>
+    <Input multiline accessibilityLabel="Draft" placeholder="Commit message" value={text()}
+    onBlur={flush} onChange={e => edit(e.value)}
     style={{height:64,padding:8,borderRadius:6,backgroundColor:colors().canvas,
-      borderWidth:1,borderColor:colors().line,color:colors().ink,fontSize:type.body}} />;
+      borderWidth:1,borderColor:colors().line,color:colors().ink,fontSize:type.body}} />
+  </View>;
 }
