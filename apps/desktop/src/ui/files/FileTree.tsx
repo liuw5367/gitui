@@ -1,0 +1,100 @@
+import { computed, List, signal, View } from "nsh";
+import { Input } from "nsh/base";
+import type { ListRef, Modifiers } from "nsh/types";
+import { colors, type } from "../../design/theme";
+import { Button, Label, Segments } from "../Controls";
+import { Icon } from "../Icon";
+import { CopyButton } from "../Copy";
+import { identity, rows, type Group, type Mode, type Row } from "./tree";
+import type { Change } from "../../git/parse";
+
+export function FileTree(p: { groups: Group[]; select: (file: Change) => void; current?: Change | null;
+  empty?: string; root?: string }) {
+  const mode = signal<Mode>("Compact");
+  const query = signal("");
+  const closed = signal(new Set<string>());
+  const selected = signal(new Set<string>());
+  const cursor = signal("");
+  const anchor = signal("");
+  const stats = signal(true);
+  const visible = computed(() => rows(p.groups, mode(), query(), closed()));
+  let list: ListRef | undefined;
+  function collapse() {
+    closed.set(new Set(rows(p.groups, mode(), "", new Set()).filter(r => !r.file).map(r => r.id)));
+  }
+  function choose(row: Row, mods: Pick<Modifiers,"platform"|"shift">) {
+    cursor.set(row.id);
+    if (!row.file) {
+      const hidden = new Set(closed());
+      if (row.open) hidden.add(row.id); else hidden.delete(row.id);
+      closed.set(hidden);
+      return;
+    }
+    let next = new Set<string>();
+    const from = visible().findIndex(r => r.id === anchor());
+    const to = visible().indexOf(row);
+    if (mods.shift && from >= 0) {
+      for (const r of visible().slice(Math.min(from,to), Math.max(from,to)+1))
+        if (r.file) next.add(r.id);
+    } else {
+      if (mods.platform) next = new Set(selected());
+      if (next.has(row.id)) next.delete(row.id); else next.add(row.id);
+      anchor.set(row.id);
+    }
+    selected.set(next);
+    if (next.has(row.id)) p.select(row.file);
+  }
+  function move(row: Row, key: string, mods: Modifiers) {
+    const items = visible();
+    let i = items.indexOf(row);
+    if (key === "ArrowLeft" && !row.open) i = items.findIndex(r => r.id === row.parent);
+    else if (key === "ArrowDown" || (key === "ArrowRight" && row.open)) i++;
+    else if (key === "ArrowUp") i--;
+    else if (!row.file && (key === "ArrowRight" || key === "ArrowLeft")) return choose(row, mods);
+    else return;
+    if (!items[i]) return;
+    cursor.set(items[i].id);
+    if (items[i].file) choose(items[i], mods);
+    list?.scrollToIndex({ index: i, animated: false, viewPosition: 0.5 });
+  }
+  const paths = () => visible().filter(r => r.file && selected().has(r.id)).map(r => r.file!.path);
+  return <View class="flex-1 gap-1">
+    <Segments label="File view" options={["List","Tree","Compact"]} value={mode()} change={v => mode.set(v as Mode)} />
+    <View class="flex-row items-center">
+      <Input accessibilityLabel="Filter files" placeholder="Filter files" class="flex-1" value={query()}
+        onChange={e => query.set(e.value)} style={{height:28,fontSize:type.meta,color:colors().ink,paddingHorizontal:5}} />
+      <Button label="Expand all" icon="Plus" compact action={() => { query.set(""); closed.set(new Set()); }} />
+      <Button label="Collapse all" icon="Minus" compact action={() => { query.set(""); collapse(); }} />
+      <Button label="Toggle statistics" icon="SlidersHorizontal" compact action={() => stats.set(!stats())} />
+    </View>
+    <If when={!visible().length}><Label text={query() ? "No matching files" : p.empty ?? "No changes"} tone="muted" /></If>
+    <List class="flex-1" each={visible()} estimatedItemSize={27} ref={ref => {list = ref;}} keyExtractor={r => r.id}>
+      {row => <View role="button" focusable accessibilityLabel={row().file?.path ?? row().title}
+        class="flex-row items-center gap-1 rounded-md hover:bg-black/5 dark:hover:bg-white/10"
+        style={{ height:27, paddingLeft: Math.min(row().depth, 4)*10+3, paddingRight: 4,
+          backgroundColor: (row().file && (selected().size ? selected().has(row().id) :
+            p.current && identity(p.current) === row().id)) || (!row().file && cursor() === row().id) ? colors().selected : undefined }}
+        onKeyDown={e => move(visible().find(i => i.id === cursor()) ?? row(),e.key,e.modifiers)}
+        onPress={e => choose(row(),e.modifiers)}>
+        <Icon name={row().file ? "FileCode" : row().open ? "ChevronDown" : "ChevronRight"} size={14} color={colors().muted} />
+        <Label text={row().title} bold={!row().depth} grow />
+        <If when={row().folder}><View style={{maxWidth:60}}><Label text={row().folder!} tone="muted" size="small" /></View></If>
+        <If when={row().count}><Label text={String(row().count)} size="small" tone="muted" /></If>
+        <If when={row().file}>{file => <>
+          <If when={stats() && file().added}><Label text={"+"+file().added} tone="positive" size="small" mono /></If>
+          <If when={stats() && file().deleted}><Label text={"−"+file().deleted} tone="negative" size="small" mono /></If>
+          <Label text={file().status} size="small" bold tone={file().status==="A" ? "positive" :
+            file().status==="D" || file().status==="U" ? "negative" : file().status==="M" ? "modified" : "accent"} />
+        </>}</If>
+      </View>}
+    </List>
+    <If when={paths().length}>
+      <View class="flex-row items-center">
+        <Label text={paths().length + " selected"} size="meta" tone="muted" grow />
+        <CopyButton label="Copy names" text={paths().map(path => path.split("/").pop()).join("\n")} />
+        <CopyButton label="Copy relative paths" text={paths().join("\n")} />
+        <If when={p.root}><CopyButton label="Copy absolute paths" text={paths().map(path => p.root+"/"+path).join("\n")} /></If>
+      </View>
+    </If>
+  </View>;
+}

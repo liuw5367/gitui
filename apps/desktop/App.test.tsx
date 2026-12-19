@@ -70,3 +70,14 @@ test("Welcome and invalid path", async () => {
   await app.waitUntil(() => app.texts().some(t => t.includes("Error")));
   expect(app.texts()).toContain("Open Repository…");
 });
+
+test("Gallery file statistics and tree controls", async () => {
+  const app = await open("./GalleryPreview.tsx", { platform:"macos", width:850, height:640 });
+  await app.press("File Tree");
+  await app.waitUntil(() => app.texts().includes("+36"));
+  await app.press("Collapse all");
+  expect(app.texts().includes("Sidebar.tsx")).toBe(false);
+  await app.press("Expand all");
+  await app.press("List");
+  await app.waitUntil(() => app.texts().includes("Sidebar.tsx"));
+});

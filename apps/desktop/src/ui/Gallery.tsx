@@ -1,3 +1,4 @@
+import { FileTree } from "./files/FileTree";
 import { Feedback, FeedbackExamples } from "./Feedback";
 import { Selectable } from "./Copy";
 import { colorScheme, signal, Scroll, Text, View } from "nsh";
@@ -11,6 +12,7 @@ const pages = [
   { name: "Typography", icon: "FileText", hint: "System text and selectable code" },
   { name: "Colors", icon: "Palette", hint: "Semantic roles in the current system appearance" },
   { name: "Icons", icon: "Layers", hint: "Lucide · 16 pt" },
+  { name: "File Tree", icon: "ListTree", hint: "Sidebar width · ⌘ / Shift to select multiple files" },
 ] as const;
 const glyphs: IconName[][] = [
   ["GitBranch", "GitCommitHorizontal", "GitMerge", "FolderGit2"],
@@ -97,6 +99,17 @@ export function Gallery() {
               <Label text={tone()} grow /><Label text={colors()[tone()]} mono size="meta" tone="muted" />
             </View>
           }</Each>
+        </If>
+        <If when={page() === 4}>
+          <View class="p-3 rounded-lg" style={{width:278,height:430,backgroundColor:colors().sidebar}}>
+            <FileTree select={() => {}} groups={[{ title:"Default Changelist", files:[
+              {path:"src/shell/App.tsx",source:"work",status:"M",added:12,deleted:3},
+              {path:"src/shell/Sidebar.tsx",source:"work",status:"M",added:36,deleted:8},
+              {path:"src/git/parsers/status.ts",source:"index",status:"A",added:84},
+              {path:"src/git/parsers/legacy.ts",source:"index",status:"D",deleted:42},
+              {path:"assets/头像.png",source:"work",status:"M",binary:true},
+            ]}]} />
+          </View>
         </If>
         <If when={page() === 3}>
           <Each of={glyphs}>{(group, i) =>
