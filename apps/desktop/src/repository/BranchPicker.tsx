@@ -41,19 +41,24 @@ export function BranchPicker(p:{w:Workbench}) {
 function Confirm(p:{w:Workbench;request:Request}) {
   const w = p.w;
   const req = p.request;
+  const stash = signal(false);
   const input = ["Track","Create","Rename"].includes(req.action);
   const name = signal(req.action==="Track"?req.target.name.split("/").slice(1).join("/"):"");
   function execute() {
     if (w.writing() || w.busy().includes("Changes")) return;
     w.dialog.set(null);
     void w.write(req.action,async git => {
-      await branchAction(git,req,name().trim());
+      await branchAction(git,req,name().trim(),stash());
       w.resetNavigation();
     });
   }
   return <View class="gap-3">
     <Label text={req.action+" · "+req.head} bold size="title"/>
     <Label text={req.target.name+"  "+shortSha(req.target.sha)} tone="accent" />
+    <If when={req.action==="Merge" || req.action==="Rebase"}>
+      <Label text={req.action==="Merge" ? "Merge selected revision into "+req.head : "Replay "+req.head+" onto selected revision"} tone="modified"/>
+      <Button label="Auto stash" icon={stash()?"SquareCheck":"Square"} action={()=>stash.set(!stash())}/>
+    </If>
     <If when={req.action==="Detach"}><Label text="Detached HEAD · create a branch to keep new commits." tone="modified" size="meta"/></If>
     <If when={req.action==="Delete"}><Label text="Delete this merged local branch?" tone="negative"/></If>
     <If when={req.action==="Create"}><Label text="Create and switch to a new local branch." tone="muted"/></If>

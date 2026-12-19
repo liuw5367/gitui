@@ -16,12 +16,12 @@ with tempfile.TemporaryDirectory(dir="/private/tmp",prefix="gitui-sync-") as fol
     def git(*args, cwd=None):
         return subprocess.check_output(["/usr/bin/git",*args],cwd=cwd or repo,env=env,text=True).strip()
 
-    def drive(actions):
+    def drive(actions,ready="Working tree clean"):
         start = f"""
 await app.setViewport(1100,720)
 await app.type("Repository path","{repo}")
 await app.press("Open")
-await app.waitUntil(() => app.texts().includes("Seed") && app.texts().includes("Working tree clean"))
+await app.waitUntil(() => app.texts().includes("Seed") && app.texts().includes("{ready}"))
 await app.wait(300)
 """
         subprocess.run(["/opt/homebrew/bin/nsh","test","--target","macos","App.tsx"],
@@ -156,3 +156,36 @@ await app.waitUntil(() => app.texts().some(t => t.includes("{result}")))
         git("commit","--amend","-qm","Stale replacement")
         force("View errors")
         assert git("rev-parse","lease-demo",cwd=remote)==base
+
+    def integrate(branch, action, dirty=False):
+        title = "Merge into current…" if action=="Merge" else "Rebase current onto…"
+        toggle = 'await app.press("Auto stash")' if dirty else ""
+        return f"""
+await app.press("Switch branch")
+await app.press("Actions {branch}")
+await app.chooseMenuItem("{title}")
+await app.wait(250)
+{toggle}
+await app.press("{action}")
+"""
+    if suite("integrate"):
+        git("switch","-qc","source")
+        advance("source","First source",repo)
+        git("switch","-qc","destination","HEAD^")
+        advance("local","First local",repo)
+        (repo/"readme").write_text("keep edits\n")
+        drive(integrate("source","Merge",True)+"""
+await app.waitUntil(() => app.texts().includes("Merge succeeded"))
+""","Default Changelist")
+        assert (repo/"readme").read_text()=="keep edits\n"
+        assert git("rev-parse","HEAD^2")==git("rev-parse","source")
+        git("switch","-q","source")
+        advance("another","Second source",repo)
+        git("switch","-q","destination")
+        drive(integrate("source","Rebase",True)+"""
+await app.waitUntil(() => app.texts().includes("Rebase succeeded"))
+""","Default Changelist")
+        assert (repo/"readme").read_text()=="keep edits\n"
+        assert git("rev-parse","HEAD^")==git("rev-parse","source")
+        assert not git("stash","list")
+        git("restore","readme")

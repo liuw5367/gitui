@@ -13,6 +13,8 @@ export function options(target:Target) {
     items.push({id:"Rename",label:"Rename branch…"});
     if (!target.current) items.push({id:"Delete",label:"Delete branch…"});
   }
+  if (!target.current) items.push({id:"Merge",label:"Merge into current…"},
+    {id:"Rebase",label:"Rebase current onto…"});
   return items;
 }
 

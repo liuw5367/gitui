@@ -1,5 +1,5 @@
 import type { Git } from "./executor";
-import { verify, type Base } from "./branches";
+import { checkRestore, verify, type Base } from "./branches";
 
 export type SyncAction = "Fetch" | "Fetch all" | "Fetch & prune" | "Pull" | "Pull with rebase" | "Push" | "Publish" | "Force push";
 export interface SyncRequest extends Base {
@@ -40,8 +40,9 @@ export async function sync(git:Git,req:SyncRequest) {
   if (action==="Push") return git.run(["push","--no-follow-tags","--recurse-submodules=no","--",
     remote,req.sha+":"+current.destination],network);
   if (action==="Pull" || action==="Pull with rebase") {
-    return git.run(["pull",action==="Pull"?"--no-rebase":"--rebase","--no-edit",
+    await git.run(["pull",action==="Pull"?"--no-rebase":"--rebase","--no-edit",
       req.autoStash?"--autostash":"--no-autostash","--",remote,current.destination],network);
+    return checkRestore(git);
   }
   throw Error("Invalid synchronization request");
 }
