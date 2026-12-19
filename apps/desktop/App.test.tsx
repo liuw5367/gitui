@@ -1,14 +1,14 @@
 import { expect, open, test } from "nsh/test";
 
 test("desktop entry", async () => {
-  const app = await open("./App.tsx", {platform: "macos", width: 1160, height: 740});
+  const app = await open("./Preview.tsx", {platform: "macos", width: 1160, height: 740});
   await app.press("Switch repository");
   await app.press("reader-web");
   expect(app.texts()).toContain("main");
 });
 
 test("Gallery opens independently", async () => {
-  const app = await open("./App.tsx", {platform: "macos", width: 1100, height: 720});
+  const app = await open("./Preview.tsx", {platform: "macos", width: 1100, height: 720});
   await app.keyboard.press("mod+shift+d");
   await app.wait(240);
   expect(app.window("gallery").state()?.visible).toBe(true);
@@ -16,7 +16,7 @@ test("Gallery opens independently", async () => {
 });
 
 test("branch navigation preserves the branch tab", async () => {
-  const app = await open("./App.tsx", {platform: "macos", width: 820, height: 540});
+  const app = await open("./Preview.tsx", {platform: "macos", width: 820, height: 540});
   expect(app.texts()).toContain("Unstaged");
   await app.press("Branches");
   await app.press("feature/search");
@@ -28,7 +28,7 @@ test("branch navigation preserves the branch tab", async () => {
 });
 
 test("history opens the first diff and restores the workspace", async () => {
-  const app = await open("./App.tsx", {platform: "macos", width: 1100, height: 720});
+  const app = await open("./Preview.tsx", {platform: "macos", width: 1100, height: 720});
   await app.press("Restore workspace state on launch");
   expect(app.texts()).toContain("Changed files");
   expect(app.texts()).toContain("src/workspace.ts");
@@ -42,7 +42,7 @@ test("history opens the first diff and restores the workspace", async () => {
 });
 
 test("copy the selected SHA and file path", async () => {
-  const app = await open("./App.tsx", {platform: "macos", width: 1100, height: 720});
+  const app = await open("./Preview.tsx", {platform: "macos", width: 1100, height: 720});
   await app.press("Keep search results in sync");
   await app.press("Copy SHA");
   expect(app.clipboard()).toBe("ea9c26e");
@@ -53,7 +53,7 @@ test("copy the selected SHA and file path", async () => {
 });
 
 test("repository switches keep only independent input drafts", async () => {
-  const app = await open("./App.tsx", {platform: "macos", width: 940, height: 600});
+  const app = await open("./Preview.tsx", {platform: "macos", width: 940, height: 600});
   await app.type("Draft", "draft one");
   await app.press("Switch repository");
   await app.press("Mirage");
@@ -61,4 +61,12 @@ test("repository switches keep only independent input drafts", async () => {
   await app.press("Switch repository");
   await app.press("GitUI");
   expect(app.value("Draft")).toBe("draft one");
+});
+
+test("Welcome and invalid path", async () => {
+  const app = await open("./App.tsx", { platform: "macos", width: 920, height: 600, storage: {} });
+  await app.type("Repository path", "/missing-gitui-test");
+  await app.press("Open");
+  await app.waitUntil(() => app.texts().some(t => t.includes("Error")));
+  expect(app.texts()).toContain("Open Repository…");
 });

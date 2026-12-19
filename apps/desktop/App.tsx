@@ -2,7 +2,7 @@ import { Feedback } from "./src/ui/Feedback";
 import { cleanup, keymap, mount, signal } from "nsh";
 import { Application, Window } from "nsh/desktop";
 import { openGallery } from "./src/ui/Gallery";
-import { Shell } from "./src/shell/Shell";
+import { Browser } from "./src/repository/Browser";
 
 function App() {
   const visible = signal(true);
@@ -14,7 +14,7 @@ function App() {
   return <Window id="main" title="GitUI" open={visible()}
     onOpenChange={event => visible.set(event.open)}
     defaultSize={{ width: 1160, height: 740 }} minSize={{ width: 760, height: 480 }}>
-    <If when={visible()}><Feedback render={Shell} /></If>
+    <If when={visible()}><Feedback render={Browser} /></If>
   </Window>;
 }
 

@@ -15,3 +15,5 @@ macOS 原生 TSX 入口，使用 Apple Silicon Homebrew NSH 0.10.1。进入本�
 内容选区和复制按钮使用系统剪贴板。临时提示可悬停暂停或点击关闭。打包使用 `nsh package --target macos --sign - -o .nsh/package`，仅供本地验证。
 
 Git 读取使用 PATH 中的 git，参数数组传递 -C 工作目录，关闭可选锁与 fsmonitor。日志仅记录子命令、耗时与退出码。读取任务随会话取消，默认超时 30 秒。
+
+正式入口支持 ⌘O 调用固定的 macOS choose folder 脚本，也可直接粘贴绝对路径。最近 20 个工作树根目录存在应用 Storage 中。Preview.tsx 仅供旧示例回归。
