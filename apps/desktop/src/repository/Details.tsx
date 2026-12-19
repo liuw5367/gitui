@@ -1,0 +1,39 @@
+import { Scroll, Text, View } from "nsh";
+import { colors, type } from "../design/theme";
+import { CopyButton, Selectable } from "../ui/Copy";
+import { Label } from "../ui/Controls";
+import { FileTree } from "../ui/files/FileTree";
+import type { Workbench } from "./workbench";
+
+export function Details(p: { w: Workbench }) {
+  const w = p.w;
+  const sum = (key:"added"|"deleted") => w.detail().files.reduce((n,f) => n + (f[key] ?? 0), 0);
+  return <If when={w.selected()}>{commit =>
+    <View class="flex-1 gap-2">
+      <Scroll style={{maxHeight:"34%",flexShrink:1}}>
+        <Selectable>
+          <Text style={{fontSize:type.body,fontWeight:600,color:colors().ink}}>{commit().title}</Text>
+          <If when={w.detail().body}><Text style={{fontSize:type.meta,color:colors().ink}}>{w.detail().body}</Text></If>
+          <Text style={{fontSize:type.meta,color:colors().muted}}>{commit().author+" <"+commit().email+">"}</Text>
+          <Label text={new Date(commit().authored * 1000).toLocaleString()} tone="muted" size="small" />
+          <If when={commit().author !== commit().committer || commit().authored !== commit().time}>
+            <Label text={commit().committer+" · "+new Date(commit().time*1000).toLocaleString()} size="small" />
+          </If>
+          <If when={commit().parents.length}>
+            <Label text={(commit().parents.length > 1 ? "First parent diff · " : "Parent · ")+commit().parents.map(id => id.slice(0,7)).join(", ")} size="small" />
+          </If>
+          <Each of={w.refs().filter(r => r.sha === commit().sha)}>{r => <Label text={r().name} size="small" tone="accent"/>}</Each>
+        </Selectable>
+      </Scroll>
+      <View class="flex-row items-center gap-1">
+        <Label text={commit().sha.slice(0,10)} mono size="meta" tone="accent" grow />
+        <CopyButton label="Copy full SHA" text={commit().sha} />
+        <Label text={"+"+sum("added")} tone="positive" size="small" />
+        <Label text={"−"+sum("deleted")} tone="negative" size="small" />
+      </View>
+      <Each of={[commit().sha]}>{() => <FileTree groups={[{title:"Changed files",files:w.detail().files}]}
+        empty={w.busy().includes("Details") ? "Loading…" : w.errors().Details || "Empty commit"}
+        current={w.active()} select={f => w.showFile(f)} />}</Each>
+    </View>
+  }</If>;
+}

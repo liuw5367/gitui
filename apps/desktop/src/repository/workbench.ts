@@ -1,3 +1,5 @@
+import { details } from "../git/details";
+import { transition } from "../design/theme";
 import { history, commitById, pageSize } from "../git/history";
 import type { Commit } from "../git/parse";
 import { references, type Ref } from "../git/refs";
@@ -36,9 +38,24 @@ export class Workbench extends Session {
       this.more.set(page.more);
     });
   }
+  detail = signal<{ body:string; files:Change[] }>({ body:"", files:[] });
+  showTab(tab: string) {
+    transition();
+    this.tab.set(tab);
+    this.cancel("Details");
+    this.showFile(null);
+    this.detail.set({body:"",files:[]});
+    const c = this.selected();
+    if (tab === "Commit" && c) void this.read("Details", git => details(git,c), value => {
+      this.detail.set(value);
+      this.showFile(value.files.find(f => !f.binary) ?? value.files[0] ?? null);
+    });
+  }
   select(c: Commit) {
     this.cancel("Locate");
     this.selected.set(c);
+    this.sidebar.set(true);
+    this.showTab("Commit");
   }
   locate(ref: Ref) {
     this.target.set(ref);

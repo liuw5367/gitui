@@ -1,3 +1,4 @@
+import { Details } from "./Details";
 import { Branches } from "./Branches";
 import { View } from "nsh";
 import { colors, layout } from "../design/theme";
@@ -10,7 +11,8 @@ export function Panel(p: { w: Workbench }) {
   return <View class="px-3 py-3 gap-2" style={{ width: layout.sidebar, backgroundColor: colors().sidebar,
     borderRightWidth: 1, borderColor: colors().line }}>
     <Segments label="Workspace" options={["Changes","Branches","Commit"]} value={w.tab()}
-      change={v => w.tab.set(v)} disabled="Commit" />
+      change={v => w.showTab(v)} disabled={w.selected() ? undefined : "Commit"} />
+    <If when={w.tab() === "Commit"}><Details w={w} /></If>
     <If when={w.tab() === "Branches"}><Branches w={w} /></If>
     <If when={w.tab() === "Changes"}>
     <View class="flex-row items-center">

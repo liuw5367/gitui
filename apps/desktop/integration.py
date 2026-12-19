@@ -46,6 +46,11 @@ await app.press("feature/test >> nth=0")
 await app.waitUntil(() => app.texts().includes("Local · 2"))
 await app.waitUntil(() => app.texts().includes("Initial commit"))
 await app.press("Update workspace")
+await app.waitUntil(() => app.texts().includes("Changed files"))
+await app.press("Copy full SHA")
+if (app.clipboard()?.length !== 40) throw Error("full SHA missing")
+await app.press("Initial commit")
+await app.waitUntil(() => app.texts().includes("Changed files"))
 '''
     subprocess.run(["/opt/homebrew/bin/nsh","test","--target","macos","App.tsx"],
                    text=True,input=steps.replace("ROOT",str(repo)),check=True)
