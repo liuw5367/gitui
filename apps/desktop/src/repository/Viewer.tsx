@@ -1,6 +1,7 @@
 import { splitPreference } from "../ui/split";
 import { Sha } from "../ui/Sha";
 import { Icon } from "../ui/Icon";
+import { diffStyles, displayMenu, displayChange } from "../ui/diff/display";
 import { defaults, parsePreferences, storageKey, type Preferences } from "../ui/diff/preferences";
 import { cleanup, Storage, keymap, Scroll, Text, signal, View } from "nsh";
 import { DiffView, type DiffViewRef, MenuButton } from "nsh/base";
@@ -90,6 +91,7 @@ export function Viewer(p: { w: Workbench }) {
                   [{id:"lines",label:"Select changes…",disabled:!w.preview().patch || options().ignore || !!w.writing() || !!w.pending()}] : []),
                 {id:"next",label:"Next change  ⌘]"},
                 {id:"prev",label:"Previous change  ⌘["},
+                ...displayMenu(options()),
                 {id:"ignore",label:"Ignore whitespace",checked:options().ignore},
                 ...[3,10,30].map(n => ({id:String(n),label:n+" context lines",checked:options().context===n})),
                 {id:"reset",label:"Reset Diff settings"},
@@ -97,6 +99,8 @@ export function Viewer(p: { w: Workbench }) {
                 if (e.id==="lines") return w.lines.set(true);
                 if (e.id==="next" || e.id==="prev") return jump(e.id==="next");
                 if (e.id==="reset") return save(defaults);
+                const change = displayChange(e.id,options());
+                if (change) return save(change);
                 if (e.id==="ignore") return save({ignore:!options().ignore});
                 if ([3,10,30].includes(Number(e.id))) save({context:Number(e.id)});
               }}>
@@ -116,7 +120,10 @@ export function Viewer(p: { w: Workbench }) {
         <If when={w.preview().patch} else={<View class="flex-1 items-center justify-center px-4">
           <Label text={w.errors().Diff || w.preview().message || "Loading diff…"} tone="muted" />
         </View>}>
-          <DiffView ref={node => {view=node;}} contextLines={options().context} class="flex-1" patch={w.preview().patch} lineNumbers fontSize={type.meta}
+          <DiffView ref={node => {view=node;}} contextLines={options().context} class="flex-1" patch={w.preview().patch}
+            styles={diffStyles()} language={file().path} inline={options().inline}
+            lineNumbers={options().numbers} highlighting={options().syntax} softWrap={options().wrap}
+            fontSize={options().size} lineHeight={options().size+7}
             layout={options().mode==="Split" ? "split" : "unified"}/>
         </If>
         </If>

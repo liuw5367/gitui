@@ -4,12 +4,14 @@ const light = {
   canvas: "#FFFFFF", sidebar: "#F2F3F5", toolbar: "#F9F9FA", line: "#DDE0E5",
   ink: "#202329", muted: "#626A75", accent: "#0767D7", selected: "#DCEBFF",
   positive: "#19744C", negative: "#C33642", modified: "#A05D07",
+  inlineAddition:"#ABE6BF", inlineRemoval:"#FFC1C8",
   addition: "#E0F6E9", removal: "#FDE7EA", chip: "#E6E8ED", contrast: "#FFFFFF",
 };
 const dark: typeof light = {
   canvas: "#1D1E21", sidebar: "#242529", toolbar: "#292B2F", line: "#393D43",
   ink: "#ECEEF2", muted: "#ABB1BD", accent: "#73B4FF", selected: "#213E64",
   positive: "#69D8A2", negative: "#FF929D", modified: "#FFBD66",
+  inlineAddition:"#265E43", inlineRemoval:"#763942",
   addition: "#16392C", removal: "#46262F", chip: "#35373E", contrast: "#101B29",
 };
 

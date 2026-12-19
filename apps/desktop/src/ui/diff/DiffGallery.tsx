@@ -1,3 +1,4 @@
+import { diffStyles } from "./display";
 import { signal, View } from "nsh";
 import { DiffView, type DiffViewRef } from "nsh/base";
 import { Button, Label, Segments } from "../Controls";
@@ -21,6 +22,7 @@ const patch = `diff --git a/theme.ts b/theme.ts
 export function DiffGallery() {
   let view: DiffViewRef | undefined;
   const layout = signal("Split");
+  const inline = signal("Word");
   const source = signal("Patch");
   const note = signal("Select line numbers or inspect the changes");
   const rows = Array.from({length:80},(_,i) => "const item"+i+" = "+i+";").join("\n");
@@ -61,6 +63,8 @@ export function DiffGallery() {
       <View style={{width:144}}><Segments label="Layout" options={["Unified","Split"]} value={layout()} change={v=>layout.set(v)} /></View>
       <Button label="Inspect" action={()=>void inspect()} />
     </View>
+    <View style={{width:235}}><Segments label="Inline differences" options={["Word","Character","None"]}
+      value={inline()} change={v=>inline.set(v)} /></View>
     <If when={source()==="Texts"}>
       <View class="flex-row gap-2">
         <Button label="Expand and navigate" action={()=>void scroll().catch(e=>note.set(String(e)))} />
@@ -74,7 +78,7 @@ export function DiffGallery() {
       patch={source()==="Patch"?patch:undefined} language="theme.ts"
       oldValue={source()==="Texts"?rows:undefined}
       newValue={source()==="Texts"?rows.replace("= 1;","= 10;").replace("= 72;","= 14;"):undefined}
-      selectLineOnPress lineNumbers inline="word" contextLines={3}
+      selectLineOnPress lineNumbers styles={diffStyles()} inline={inline()==="Word"?"word":inline()==="Character"?"char":"none"} contextLines={3}
       onChange={e=>note.set(e.change.oldValue.includes("item1 = 10;")?"Accepted in memory":
         e.change.newValue.includes("item1 = 1;")?"Reverted in memory":"Unexpected result")}
       onLineNumberPress={e=>note.set(e.line.side+" · L"+e.line.number)}
