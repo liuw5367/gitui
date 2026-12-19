@@ -23,6 +23,14 @@ macOS 原生 TSX 应用，使用 Apple Silicon Homebrew NSH 0.10.1。进入本�
 - ⌘R 或重新激活应用后刷新。Activity 保留最近 60 条命令类型、耗时和退出码，错误详情可复制。关闭主窗口或切换工作树会取消读取任务。Dock 重开恢复最近仓库。
 - 最近仓库、工作树分组及草稿使用 NSH Storage，独立于旧客户端。Git 使用环境 PATH 中的 git，按参数数组传递 -C，关闭可选锁、fsmonitor、外部 diff 和 textconv。请只打开可信本地仓库。
 
+## 储藏与还原
+
+- Changes 顶部文件夹图标打开 Stash actions。Stash tracked changes 储藏整个工作树的已跟踪修改，包含已暂存项，与文件勾选和 Changelist 无关。未跟踪文件和忽略文件保留原位。
+- Pop stash 仅还原最近一条，菜单显示其说明。需要没有待处理 Git 操作、未解决冲突或已跟踪修改。还原尝试保留原先的暂存状态，成功后才移除对应储藏。
+- 切换、新建并切换、跟踪、分离检出、Cherry-pick、Merge、Rebase、Pull、Pull with rebase、修改提交信息、Squash 和交互变基均提供 Auto stash，默认关闭。
+- 自动还原发生冲突时请先检查当前分支、冲突文件和储藏。主操作可能已完成，不要直接重复执行。操作暂停且 GitUI 已单独储藏时，完成或中止操作后再手动 Pop。若还原已部分生效，先核对文件，避免重复应用。
+- Gallery 的 Merge Preview 是固定样例，不会读写仓库。实现边界和后续规划见[冲突解决设计](CONFLICT_DESIGN.md)。
+
 ## 工作区与提交
 
 - 点击文件预览差异，勾选框决定提交和文件菜单的操作范围。目录和分组支持半选，筛选时只批量勾选匹配项。底部显示勾选行数，切换分组后仍需核对勾选范围。
@@ -37,7 +45,7 @@ macOS 原生 TSX 应用，使用 Apple Silicon Homebrew NSH 0.10.1。进入本�
 - 顶部分支列表的省略号和右键、Branches 侧栏的右键提供分支菜单。支持从所选引用创建分支、重命名本地分支、用 git branch -d 删除非当前本地分支。左键点击侧栏仍然只定位历史。
 - History 右键可从提交建分支或检出 Detached HEAD。也可将所选提交、分支或标签合并到当前分支，或把当前分支变基到该版本。变基会改写当前分支的提交历史。
 - 工具栏双向箭头打开 Sync。支持指定远程 Fetch、Fetch all，以及确认后 Fetch & prune。普通抓取不清理过期引用。Prune 依据远程的 fetch refspec 工作，使用自定义映射时先核对范围。
-- Pull 使用当前上游和合并策略，Pull with rebase 重放本地提交。拉取、合并和变基可以勾选 Auto stash，使用 Git 自身的临时储藏与恢复。未跟踪文件不包含在自动储藏中。恢复发生冲突时请同时检查 Git stash。
+- Pull 使用当前上游和合并策略，Pull with rebase 重放本地提交。拉取、合并和变基均可选 Auto stash。
 - 未配置上游时选择 Publish to 发布同名分支并设置上游。已配置时 Push 仅推送当前分支到指定目标。Force push with lease 要求输入远程分支名，使用确认时本地远程跟踪引用的完整对象 ID 作为显式租约。若远端已变化，先 Fetch 并核对历史。应用不会自动降级为无条件强推。
 - Changes 的 Conflicts 分组优先显示。Review conflicts 打开第一个冲突，也可以点击文件逐个审阅。Accept Yours 或 Accept Theirs 会在确认后覆盖整个文件并暂存，选择 Deleted 会删除文件。变基时左侧是当前基线，右侧是正在重放的提交。
 - 需要保留双方部分修改时，在外部编辑后 Refresh，再点 Mark resolved 确认暂存。解决全部冲突后 Continue 沿用 Git 默认提交信息。Abort 会丢弃本次解决编辑。变基与 Cherry-pick 还可 Skip。恢复栏未覆盖交互式变基的所有暂停状态。详见[冲突解决设计](CONFLICT_DESIGN.md)。
@@ -48,7 +56,7 @@ macOS 原生 TSX 应用，使用 Apple Silicon Homebrew NSH 0.10.1。进入本�
 - 在 History 右键选择 Cherry-pick，单条应用或按祖先优先顺序应用多选提交。合并提交需单独选择主线父提交。冲突后可手动编辑文件并标记解决、继续、中止或跳过当前提交。
 - Edit commit message 允许修改当前本地分支线性历史中的消息，包括根提交。连续多选后，右键 Squash 合并提交并编辑最终消息。若选区有缺口、不是第一父链，或改写范围含合并节点，应用会停止，避免丢失其他提交。
 - Interactive rebase 从右键所选提交开始，按从旧到新显示到当前 HEAD 的重放顺序。箭头调整顺序，pick 保留、squash 合并消息、fixup 仅保留上一条消息、drop 移除提交。不能全部移除。执行前请核对分支、提交范围与动作，改写已发布历史会改变提交 ID。
-- 以上操作要求已检出本地分支、已跟踪文件无待提交变动。改写通过 Git 交互变基实现，消息和操作清单通过标准输入写入 Git 对象，编辑器只接收完整对象 ID。未引用的临时对象由 Git 日常清理机制回收。
+- 以上操作要求已检出本地分支。存在已跟踪修改时，先提交或勾选 Auto stash。改写通过 Git 交互变基实现，消息和操作清单通过标准输入写入 Git 对象，编辑器只接收完整对象 ID。未引用的临时对象由 Git 日常清理机制回收。
 - 直接改写成功后可在新 HEAD 右键 Undo last rewrite。本次会话仅保留最近一个撤销点，分支或 HEAD 改变后失效，撤回前重新检查工作树，使用 reset --keep 恢复。远端保持不变。冲突后分步继续完成的操作请结合 reflog 核对。
 
 ## 组件和验证
@@ -68,6 +76,7 @@ python3 integration.py --write
 python3 branches.py
 python3 rewrite.py
 python3 conflicts.py
+python3 stash.py
 python3 media.py
 python3 diff_stress.py
 # 大仓库和关窗释放专项验证

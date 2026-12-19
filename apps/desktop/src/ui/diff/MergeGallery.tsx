@@ -28,7 +28,7 @@ export function MergeGallery() {
   }
   function jump(i:number) {
     current.set(i);
-    for (const editor of refs) editor.scrollToLine(i?72:3);
+    refs[1].scrollToLine(i?72:3);
   }
   function take(i:number) {
     const rows=result().split("\n");
