@@ -1,3 +1,4 @@
+import { MergeViewer } from "./MergeViewer";
 import { Scroll, signal, Text, View } from "nsh";
 import { colors, type } from "../design/theme";
 import { Button, Label } from "../ui/Controls";
@@ -7,6 +8,7 @@ import type { Workbench } from "./workbench";
 
 export function ConflictViewer(p:{w:Workbench; conflict:Conflict}) {
   const c=p.conflict, w=p.w;
+  const blocks=signal(false);
   const choice=signal<Choice|null>(null);
   const rebase=c.operation?.kind==="Rebase";
   const manual=!c.operation || [c.ours,c.theirs].some(v=>v && !v.mode.startsWith("100"));
@@ -30,7 +32,7 @@ export function ConflictViewer(p:{w:Workbench; conflict:Conflict}) {
       <If when={!manual}><Button label={label} disabled={busy() || !!choice()} action={()=>choice.set(label)}/></If>
     </View>;
   }
-  return <View class="flex-1">
+  return <If when={blocks()?c.merge:undefined} else={<View class="flex-1">
     <View class="flex-row flex-1">
       {side(true)}
       <View style={{width:1,backgroundColor:colors().line}}/>
@@ -39,6 +41,7 @@ export function ConflictViewer(p:{w:Workbench; conflict:Conflict}) {
     <View class="p-2 gap-1" style={{backgroundColor:colors().toolbar}}>
       <If when={choice()} else={<View class="flex-row items-center gap-2">
         <Label grow size="small" tone="muted" text="Edited externally? Refresh before staging."/>
+        <If when={c.merge}><Button label="Resolve blocks" disabled={busy()} action={()=>blocks.set(true)}/></If>
         <Button label="Mark resolved" disabled={busy()} action={()=>choice.set("Mark resolved")}/>
       </View>}>{action=>
         <View class="gap-1">
@@ -51,5 +54,5 @@ export function ConflictViewer(p:{w:Workbench; conflict:Conflict}) {
         </View>
       }</If>
     </View>
-  </View>;
+  </View>}>{source=><MergeViewer w={w} conflict={c} source={source()} close={()=>blocks.set(false)}/>}</If>;
 }

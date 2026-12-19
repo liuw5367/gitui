@@ -1,3 +1,4 @@
+import { mergeSource, mergePatch, type MergeSource, type PickSide } from "./mergeBlocks";
 import type { Git } from "./executor";
 import type { Change } from "./parse";
 import { pending, type Pending } from "./operation";
@@ -6,7 +7,7 @@ import { contents } from "./snapshot";
 
 export type Choice="Accept Yours"|"Accept Theirs"|"Mark resolved";
 type Version={mode:string; oid:string; text?:string; message?:string};
-export type Conflict={file:Change; operation:Pending|null; stages:string; working:string; ours?:Version; theirs?:Version};
+export type Conflict={merge?:MergeSource; file:Change; operation:Pending|null; stages:string; working:string; ours?:Version; theirs?:Version};
 
 function stage(data:string,n:number):Version|undefined {
   for (const row of data.split("\0")) {
@@ -31,6 +32,13 @@ async function inspect(git:Git,file:Change):Promise<Conflict> {
   return {file,operation,stages,working,ours,theirs};
 }
 
+async function readMerge(git:Git,path:string) {
+  const patch=await git.run(["diff","--no-index","--no-color","--no-textconv","--no-ext-diff",
+    "--src-prefix=a/","--dst-prefix=b/","--","/dev/null",path],{limit:2097152});
+  if (!patch.includes("\nnew file mode 100")) return;
+  return mergeSource(patch);
+}
+
 export async function conflictPreview(git:Git,file:Change) {
   const conflict=await inspect(git,file);
   for (const version of [conflict.ours,conflict.theirs]) {
@@ -42,14 +50,39 @@ export async function conflictPreview(git:Git,file:Change) {
     version.text=data.text;
     version.message=data.message;
   }
+  if (file.path!=="-" && conflict.ours?.mode.startsWith("100") && conflict.theirs?.mode.startsWith("100"))
+    conflict.merge=await readMerge(git,file.path).catch(()=>undefined);
   return {conflict};
 }
 
-export async function resolveFile(git:Git,preview:Conflict,action:Choice) {
+async function validateConflict(git:Git,preview:Conflict) {
   const current=await inspect(git,preview.file);
-  const {operation,stages,working,file}=current;
+  const {operation,stages,working}=current;
   if (JSON.stringify(operation)!==JSON.stringify(preview.operation) || stages!==preview.stages || working!==preview.working)
     throw Error("Conflict changed. Refresh and retry.");
+  return current;
+}
+
+export async function applyBlocks(git:Git,preview:Conflict,picks:(PickSide|undefined)[]) {
+  const {file}=await validateConflict(git,preview);
+  const current=await readMerge(git,file.path);
+  if (!current || current.text!==preview.merge?.text || current.pathHeader!==preview.merge.pathHeader)
+    throw Error("Conflict changed. Refresh and retry.");
+  const input=mergePatch(current,picks);
+  const args=["apply","--whitespace=nowarn"];
+  await git.run([...args,"--check"],{input});
+  await git.run(args,{input});
+  try {
+    await git.run(["diff","--check","--",file.path]);
+    await git.run(["add","--",file.path]);
+  } catch (error) {
+    throw Error("Result written but not staged. Review the working file. "+String(error));
+  }
+}
+
+export async function resolveFile(git:Git,preview:Conflict,action:Choice) {
+  const current=await validateConflict(git,preview);
+  const {operation,file}=current;
   if (action==="Mark resolved") {
     await git.run(["diff","--check","--",file.path]);
     await git.run(["add","--",file.path]);
