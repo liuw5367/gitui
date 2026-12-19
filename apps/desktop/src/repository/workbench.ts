@@ -170,7 +170,7 @@ export class Workbench extends Session {
     if (tab === "Commit" && c) void this.read("Details", git => selected.length>1 ?
       combined(git,selected,this.comparing()) : details(git,c), value => {
       this.detail.set(value);
-      const first = rows([{title:"Changed files",files:value.files}],"Compact","",new Set()).find(r => r.file && !r.file.binary);
+      const first = rows([{title:"Changed files",files:value.files}],"Compact","",new Set(),false).find(r => r.file && !r.file.binary);
       this.showFile(value.files.find(f => f.path===c.historicalPath) ?? first?.file ?? value.files[0] ?? null);
     });
   }

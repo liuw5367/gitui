@@ -27,3 +27,10 @@ test("file types and status colors are independent", () => {
   expect(files.map(fileIcon).join()).toBe("FileCode,FileImage,FileText,FileBraces");
   expect(files.map(f => statusTone(f.status)).join()).toBe("modified,modified,negative,positive");
 });
+
+test("read-only trees skip all checkbox membership lists", () => {
+  const group = [{title:"Snapshot",files:status(" M src/nested/file.ts\0")}];
+  const tree = rows(group,"Compact","",new Set(),false);
+  expect(tree.length).toBe(3);
+  expect(tree.some(r=>r.members!==undefined)).toBe(false);
+});

@@ -18,10 +18,10 @@ export function FileTree(p: { groups: Group[]; select: (file: Change) => void; c
   const cursor = signal("");
   const anchor = signal("");
   const stats = signal(true);
-  const visible = computed(() => rows(p.groups, mode(), query(), closed()));
+  const visible = computed(() => rows(p.groups, mode(), query(), closed(), !!p.check));
   let list: ListRef | undefined;
   function collapse() {
-    closed.set(new Set(rows(p.groups, mode(), "", new Set()).filter(r => !r.file).map(r => r.id)));
+    closed.set(new Set(rows(p.groups, mode(), "", new Set(),false).filter(r => !r.file).map(r => r.id)));
   }
   function choose(row: Row, mods: Pick<Modifiers,"platform"|"shift">) {
     cursor.set(row.id);
@@ -69,7 +69,10 @@ export function FileTree(p: { groups: Group[]; select: (file: Change) => void; c
     for (const id of row.members ?? []) if (clear) next.delete(id); else next.add(id);
     p.check?.(next);
   }
-  const paths = () => visible().filter(r => r.file && selected().has(r.id)).map(r => r.file!.path);
+  const paths = computed(() => {
+    const ids=selected();
+    return ids.size ? visible().filter(r=>r.file && ids.has(r.id)).map(r=>r.file!.path) : [];
+  });
   return <View class="flex-1 gap-1">
     <View class="flex-row items-center">
       <Input accessibilityLabel="Filter files" placeholder="Filter files" class="flex-1" value={query()}
