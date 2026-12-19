@@ -1,3 +1,4 @@
+import { CopyButton } from "../ui/Copy";
 import { effect, Scroll, signal, View } from "nsh";
 import type { ScrollRef } from "nsh/types";
 import { DiffView, Input } from "nsh/base";
@@ -82,6 +83,7 @@ export function History(p: { model: Workspace }) {
         <View class="flex-row items-center pl-4 pr-2 gap-2 h-10">
           <Icon name="FileCode" color={colors().muted} />
           <Label text={file().path} bold grow />
+          <CopyButton label="Copy path" text={file().path} />
           <View style={{ width: 146 }}>
             <Segments label="Diff layout" options={["Unified", "Split"]} value={mode()} change={v => mode.set(v)} />
           </View>

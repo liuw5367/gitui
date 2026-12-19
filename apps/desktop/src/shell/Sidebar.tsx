@@ -1,4 +1,5 @@
-import { Scroll, View } from "nsh";
+import { CopyButton, Selectable } from "../ui/Copy";
+import { Scroll, Text, View } from "nsh";
 import { Input } from "nsh/base";
 import { colors, layout, type } from "../design/theme";
 import { Button, Label, Segments } from "../ui/Controls";
@@ -61,10 +62,15 @@ export function Sidebar(p: { model: Workspace }) {
     </If>
     <If when={w.tab() === "Commit"}>
       <Scroll class="flex-1">
-        <View selectable class="gap-2 px-2 pb-4">
-          <Label text={w.commit().title} bold />
+        <View class="px-2 pb-3">
+          <Selectable>
+          <Text style={{ color: colors().ink, fontSize: type.body, fontWeight: 600 }}>{w.commit().title}</Text>
           <Label text={w.commit().author + " · " + w.commit().date} size="meta" tone="muted" />
-          <Label text={w.commit().sha} mono size="meta" tone="accent" />
+          </Selectable>
+          <View class="flex-row items-center">
+            <Label text={w.commit().sha} mono size="meta" tone="accent" grow />
+            <CopyButton label="Copy SHA" text={w.commit().sha} />
+          </View>
         </View>
         <Files title="Changed files" model={w} files={w.commit().files} />
       </Scroll>

@@ -4,6 +4,7 @@
   "version": "1.0.0",
   "build": 1,
   "appearance": "system",
+  "capabilities": { "clipboard": true, "windows": true },
   "icon": "icon.png",
   "dependencies": {
     "nsh-ui-sdk": {

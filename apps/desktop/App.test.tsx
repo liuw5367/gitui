@@ -40,3 +40,12 @@ test("history opens the first diff and restores the workspace", async () => {
   await app.press("App.tsx");
   expect(app.texts()).toContain("src/App.tsx");
 });
+
+test("copy the selected SHA and file path", async () => {
+  const app = await open("./App.tsx", {platform: "macos", width: 1100, height: 720});
+  await app.press("Keep search results in sync");
+  await app.press("Copy SHA");
+  expect(app.clipboard()).toBe("ea9c26e");
+  await app.press("Copy path");
+  expect(app.clipboard()).toBe("src/workspace.ts");
+});

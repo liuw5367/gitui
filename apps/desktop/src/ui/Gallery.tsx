@@ -1,3 +1,4 @@
+import { Selectable } from "./Copy";
 import { colorScheme, signal, Scroll, Text, View } from "nsh";
 import { Window } from "nsh/desktop";
 import { colors, transition, type, type Tone } from "../design/theme";
@@ -78,14 +79,14 @@ export function Gallery() {
         <View class="pt-1 pb-5"><Label text={pages[page()].hint} tone="muted" /></View>
         <If when={page() === 0}><Examples /></If>
         <If when={page() === 1}>
-          <View selectable>
+          <Selectable>
             <Each of={Object.keys(type) as (keyof typeof type)[]}>{size =>
               <Section name={size() + " · " + type[size()] + " pt"}>
                 <Label text="GitUI · 仓库与变更" size={size()} />
               </Section>
             }</Each>
             <Text style={{ fontFamily: "Menlo", color: colors().ink }}>d00b036</Text>
-          </View>
+          </Selectable>
         </If>
         <If when={page() === 2}>
           <Each of={tones}>{tone =>
