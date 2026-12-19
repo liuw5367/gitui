@@ -1,3 +1,4 @@
+import { references, type Ref } from "../git/refs";
 import { defaults, loadLists, reconcile, saveLists } from "./changelists";
 import { signal } from "nsh";
 import { changes, statistics } from "../git/changes";
@@ -11,6 +12,12 @@ export class Workbench extends Session {
   tab = signal("Changes");
   sidebar = signal(true);
   head = signal("");
+  refs = signal<Ref[]>([]);
+  target = signal<Ref | null>(null);
+  locate(ref: Ref) {
+    this.target.set(ref);
+    this.showFile(null);
+  }
   lists = signal(defaults());
   setMode(staging: boolean) {
     this.lists.set({...this.lists(), staging});
@@ -46,6 +53,9 @@ export class Workbench extends Session {
       this.files.set(rows);
       void this.read("Statistics", git => statistics(git,rows), files => this.files.set(files));
     });
-    void this.read("Head", git => git.run(["rev-parse","--abbrev-ref","HEAD"]), value => this.head.set(value.trim()));
+    void this.read("Branches", references, value => {
+      this.head.set(value.head);
+      this.refs.set(value.refs);
+    });
   }
 }

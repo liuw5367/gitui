@@ -26,7 +26,7 @@ export function Workspace(p: { repo: Repository; switcher: () => void }) {
     </View>
     <View class="flex-row flex-1">
       <If when={w.sidebar()}><Panel w={w} /></If>
-      <View class="flex-1 items-center justify-center"><Label text={w.active()?.path ?? p.repo.version} tone="muted" /></View>
+      <View class="flex-1 items-center justify-center"><Label text={w.active()?.path ?? w.target()?.sha ?? p.repo.version} tone="muted" /></View>
     </View>
   </View>;
 }

@@ -1,6 +1,7 @@
+import { Branches } from "./Branches";
 import { View } from "nsh";
 import { colors, layout } from "../design/theme";
-import { Label, Button } from "../ui/Controls";
+import { Label, Button, Segments } from "../ui/Controls";
 import { FileTree } from "../ui/files/FileTree";
 import type { Workbench } from "./workbench";
 
@@ -8,6 +9,10 @@ export function Panel(p: { w: Workbench }) {
   const w = p.w;
   return <View class="px-3 py-3 gap-2" style={{ width: layout.sidebar, backgroundColor: colors().sidebar,
     borderRightWidth: 1, borderColor: colors().line }}>
+    <Segments label="Workspace" options={["Changes","Branches","Commit"]} value={w.tab()}
+      change={v => w.tab.set(v)} disabled="Commit" />
+    <If when={w.tab() === "Branches"}><Branches w={w} /></If>
+    <If when={w.tab() === "Changes"}>
     <View class="flex-row items-center">
       <Label text={w.lists().staging ? "Git Staging Area" : "Changelists"} bold grow />
       <Button icon="Layers" label={w.lists().staging ? "Changelists" : "Staging"}
@@ -15,5 +20,6 @@ export function Panel(p: { w: Workbench }) {
     </View>
     <FileTree groups={w.groups()} root={w.repo.root} current={w.active()} select={f => w.showFile(f)}
       empty={w.busy().includes("Changes") ? "Loading changes…" : w.errors().Changes || "Working tree clean"} />
+    </If>
   </View>;
 }
