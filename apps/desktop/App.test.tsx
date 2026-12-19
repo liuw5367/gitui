@@ -48,4 +48,6 @@ test("copy the selected SHA and file path", async () => {
   expect(app.clipboard()).toBe("ea9c26e");
   await app.press("Copy path");
   expect(app.clipboard()).toBe("src/workspace.ts");
+  await app.waitUntil(() => app.texts().some(t => t === "Copied to clipboard" || t === "Copy requested"));
+  await app.press("Dismiss");
 });

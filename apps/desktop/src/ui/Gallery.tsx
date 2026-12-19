@@ -1,3 +1,4 @@
+import { Feedback, FeedbackExamples } from "./Feedback";
 import { Selectable } from "./Copy";
 import { colorScheme, signal, Scroll, Text, View } from "nsh";
 import { Window } from "nsh/desktop";
@@ -45,6 +46,7 @@ function Examples() {
       </View>
       <Label text={"Selected · " + tab()} size="meta" tone="muted" />
     </Section>
+    <Section name="Feedback"><FeedbackExamples /></Section>
     <Section name="File status">
       <Each of={["Modified", "Added", "Deleted"]}>{(name, index) =>
         <View class="flex-row items-center gap-3">
@@ -117,6 +119,6 @@ export function Gallery() {
 export function openGallery() {
   const gallery = Window.get("gallery");
   if (gallery) gallery.focus();
-  else Window.open(Gallery, { id: "gallery", title: "GitUI · Gallery",
+  else Window.open(() => <Feedback render={Gallery} />, { id: "gallery", title: "GitUI · Gallery",
     defaultSize: { width: 850, height: 620 }, minSize: { width: 650, height: 440 } });
 }
