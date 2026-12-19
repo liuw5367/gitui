@@ -1,5 +1,7 @@
 # docs
 
+> 本目录保留旧客户端的设计、页面与功能资料。原始路径对应 develop 的 d00b036。当前开发与验证入口见 [Desktop](../apps/desktop/README.md)。
+
 应用显示名称的配置见[客户端改名说明](../apps/client/README.md#改名)。
 
 macOS 应用包、欢迎页和设置页共用客户端图标，素材和 NSH 配置见[客户端运行说明](../apps/client/README.md#运行)。

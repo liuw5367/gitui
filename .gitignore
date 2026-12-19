@@ -1,9 +1,6 @@
-# Rust / NSH 构建产物
-# workspace 共用根 target/；根 Cargo.lock 入库，不再有每个 crate 的 lock。
+# NSH 与历史构建缓存
 target/
-
-# nsh 生成的脚手架与本地构建目录
-apps/client/.nsh/
+.nsh/
 
 # 本地工具缓存、测试与截图；统一放在 .tmp/ 下
 .tmp/
