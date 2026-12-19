@@ -220,6 +220,21 @@ await app.waitUntil(() => app.texts().includes("{result} succeeded"))
             action("untracked:"+name,"Add to .gitignore","Ignore")
             git("check-ignore",name)
         git("check-ignore","scratch.txt")
+        # 本地远程拒绝更新时，本地提交必须保留，不能自动重试或强推。
+        previous = git("rev-parse","HEAD")
+        reject = remote/"hooks/pre-receive"
+        reject.parent.mkdir(exist_ok=True)
+        reject.write_text("#!/bin/sh\nexit 1\n")
+        reject.chmod(0o755)
+        git("--git-dir="+str(remote),"config","core.hooksPath",str(reject.parent))
+        drive("""
+await app.press("Include work:src/shell/App.tsx")
+await app.type("Draft","Local only")
+await app.press("Commit & Push")
+await app.waitUntil(() => app.texts().some(t => t.includes("Committed locally. Push failed")))
+""")
+        assert git("rev-parse","HEAD^") == previous
+        assert git("--git-dir="+str(remote),"rev-parse","main") == previous
         sys.exit(0)
     if "--stress" in sys.argv:
         command += ["--fps", "-v"]

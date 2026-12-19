@@ -58,6 +58,9 @@ export function Workspace(p: { repo: Repository; switcher: () => void; onWriting
         onPress={() => activity.set(true)}>
         <Label grow bold tone={w.errors().Write ? "negative" : "accent"}
           text={w.writing() ? w.writing()+"…" : w.errors().Write || w.notice()} />
+        <If when={w.pushing()}>
+          <Button label="Cancel push" action={() => w.pushing()?.cancel()} />
+        </If>
       </View>
     </If>
     <If when={activity()}><Activity w={w} close={() => activity.set(false)}/></If>

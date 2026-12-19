@@ -14,6 +14,7 @@ import { identity, rows, type Group } from "../ui/files/tree";
 
 export class Workbench extends Session {
   discard = signal<Change[]>([]);
+  pushing = signal<Git | null>(null);
   writing = signal("");
   notice = signal("");
   async write(label: string, run: (git: Git) => Promise<void>) {
@@ -30,6 +31,7 @@ export class Workbench extends Session {
     } catch (e) {
       this.errors.update(old => ({...old,Write:String(e)}));
     } finally {
+      this.pushing.set(null);
       this.writing.set("");
       this.refresh();
     }

@@ -76,8 +76,12 @@ export function Draft(p: { w: Workbench; group: string }) {
       if (destination) {
         w.checked.set(new Set());
         w.writing.set("Committed · pushing to "+destination.remote);
+        w.pushing.set(git);
         try { await push(git,destination); }
-        catch (e) { throw Error("Committed locally. Push failed: "+String(e)); }
+        catch (e) {
+          throw Error(String(e).includes("Cancelled") ? "Committed locally. Push stopped. Verify remote status." :
+            "Committed locally. Push failed: "+String(e));
+        }
       }
     });
   }
