@@ -1,4 +1,4 @@
-import { commit } from "../git/write";
+import { commit, push, upstream } from "../git/write";
 import { MenuButton } from "nsh/base";
 import { Button, Label } from "../ui/Controls";
 import { Icon } from "../ui/Icon";
@@ -57,19 +57,26 @@ export function Draft(p: { w: Workbench; group: string }) {
     });
   }
   const disabled = () => !!w.writing() || w.busy().includes("Changes") || !text().trim() || w.busy().includes("Amend") || (!amend() && !w.checked().size);
-  function submit() {
+  function submit(sync = false) {
     if (disabled()) return;
     const message = text();
     const files = w.included();
     flush();
     const target = amend(), bypass = skip();
-    void w.write(target ? "Amend" : "Commit",async git => {
+    void w.write(sync ? "Commit & Push" : target ? "Amend" : "Commit",async git => {
+      const destination = sync ? await upstream(git) : null;
       await commit(git,files,message,target,bypass);
       amend.set(""); skip.set(false);
       if (!closed && text() === message) { edit(""); flush(); }
+      if (destination) {
+        w.checked.set(new Set());
+        w.writing.set("Committed · pushing to "+destination.remote);
+        try { await push(git,destination); }
+        catch (e) { throw Error("Committed locally. Push failed: "+String(e)); }
+      }
     });
   }
-  keymap.bind("mod+enter",submit);
+  keymap.bind("mod+enter",() => submit());
   return <View class="gap-1">
     <View class="flex-row items-center">
       <Label grow size="meta" text={(p.w.lists().lists.find(l => l.id === p.group)?.title ?? "")+" · "+p.w.checked().size+" checked"} />
@@ -87,6 +94,9 @@ export function Draft(p: { w: Workbench; group: string }) {
       <Button icon={amend() ? "SquareCheck" : "Square"} label="Amend" disabled={!!w.writing()} action={toggleAmend} />
       <Button icon={skip() ? "SquareCheck" : "Square"} label="No-verify" disabled={!!w.writing()} action={() => skip.set(!skip())} />
     </View>
-    <Button primary label={amend() ? "Amend commit" : "Commit checked"} disabled={disabled()} action={submit} />
+    <View class="flex-row items-center gap-1">
+      <Button primary label={amend() ? "Amend commit" : "Commit checked"} disabled={disabled()} action={() => submit()} />
+      <Button label="Commit & Push" disabled={disabled() || !!amend()} action={() => submit(true)} />
+    </View>
   </View>;
 }

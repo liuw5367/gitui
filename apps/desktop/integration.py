@@ -173,6 +173,20 @@ await app.waitUntil(() => app.texts().includes("Amend succeeded"))
         assert b"edited" in git("log","-1","--format=%s")
         assert git("show",":src/shell/App.tsx") == b"const value = 2;\n"
         assert git("show","HEAD:src/shell/App.tsx") == b"const value = 1;\n"
+        git("config","core.hooksPath","/dev/null")
+        remote = Path(folder)/"local.git"
+        git("init","--bare","-q",str(remote))
+        git("remote","add","origin",str(remote))
+        git("push","-q","-u","origin","main")
+        drive("""
+await app.press("Include index:src/shell/App.tsx")
+await app.type("Draft","Push staged only")
+await app.press("Commit & Push")
+await app.waitUntil(() => app.texts().includes("Commit & Push succeeded"))
+""")
+        assert git("--git-dir="+str(remote),"rev-parse","main") == git("rev-parse","HEAD")
+        assert git("show","HEAD:src/shell/App.tsx") == b"const value = 2;\n"
+        assert "extra" in file.read_text()
         sys.exit(0)
     if "--stress" in sys.argv:
         command += ["--fps", "-v"]

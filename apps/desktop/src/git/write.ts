@@ -60,3 +60,21 @@ export async function commit(git: Git, files: Change[], message: string, amend =
     throw error;
   }
 }
+
+// 只向当前分支显式配置的上游推送一个引用。避免 push.default 或 remote.push 带上其他分支。
+export async function upstream(git: Git) {
+  const branch = (await git.run(["symbolic-ref","-q","HEAD"])).trim();
+  const data = await git.run(["for-each-ref","--format=%(refname)%00%(upstream:remotename)%00%(upstream:remoteref)",branch]);
+  const [ref,remote,to] = data.trim().split("\0");
+  if (ref !== branch || !remote || remote === "." || !to?.startsWith("refs/heads/"))
+    throw Error("Configure an upstream branch before Commit & Push");
+  return {branch,remote,to};
+}
+
+export async function push(git: Git, target: Awaited<ReturnType<typeof upstream>>) {
+  const current = await upstream(git);
+  if (current.branch !== target.branch || current.remote !== target.remote || current.to !== target.to)
+    throw Error("Upstream changed. Push cancelled.");
+  const sha = (await git.run(["rev-parse","HEAD"])).trim();
+  await git.run(["push","--no-follow-tags","--recurse-submodules=no","--",target.remote,sha+":"+target.to],{timeout:120000});
+}
