@@ -35,3 +35,18 @@ test("invalid or stale preferences cannot change Git context",()=>{
   expect(parsePreferences('{"mode":"split","context":99999,"ignore":"false"}')).toEqual(defaults);
   expect(parsePreferences('{"context":10,"mode":"Split"}').context).toBe(10);
 });
+
+test("three native editors share navigation and accept either side in memory",async()=>{
+  const app=await open("./GalleryPreview.tsx",{platform:"macos",width:1100,height:620});
+  await app.press("Merge Preview");
+  await app.press("Take left");
+  await app.press("Last");
+  await app.wait(400);
+  await app.press("Inspect scroll");
+  await app.waitUntil(()=>app.texts().includes("Linked · current"));
+  await app.press("Take right");
+  await app.press("Last");
+  await app.wait(400);
+  await app.press("Inspect scroll");
+  await app.waitUntil(()=>app.texts().includes("Linked · incoming"));
+});

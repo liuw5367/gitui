@@ -1,0 +1,68 @@
+import { signal, View } from "nsh";
+import { Editor, type EditorRef } from "nsh/base";
+import { Button, Label } from "../Controls";
+import { colors } from "../../design/theme";
+
+// 只用固定且等高的样本测量原生编辑器行为。不会读取或写入仓库。
+export function MergeGallery() {
+  const sample=(value:string)=>Array.from({length:90},(_,i)=>
+    i===3 || i===72 ? "const title"+i+" = '"+value+"';" : "const n"+i+" = "+i+";").join("\n");
+  const values=[sample("current"),sample("base"),sample("incoming")];
+  const refs:EditorRef[]=[];
+  const status=signal("Two sample changes · in memory");
+  const current=signal(0);
+  const result=signal(values[1]);
+  let moving=false;
+  function sync(index:number,y:number) {
+    if (moving) return;
+    moving=true;
+    for (const [i,editor] of refs.entries()) if (editor && i!==index) editor.setScrollOffset({x:0,y});
+    setTimeout(()=>{moving=false;},32);
+  }
+  async function inspect() {
+    const offsets=await Promise.all(refs.map(editor=>editor.scrollOffset()));
+    const text=await refs[1].value();
+    const aligned=offsets.length===3 && offsets.every(offset=>Math.abs(offset.y-offsets[0].y)<1);
+    status.set((aligned && offsets[0].y>0?"Linked":"Offsets "+offsets.map(o=>o.y).join("/"))+
+      " · "+(text.includes("'incoming'")?"incoming":text.includes("'current'")?"current":"edited"));
+  }
+  function jump(i:number) {
+    current.set(i);
+    for (const editor of refs) editor.scrollToLine(i?72:3);
+  }
+  function take(i:number) {
+    const rows=result().split("\n");
+    const line=current()?72:3;
+    if (rows.length!==90) return status.set("Reset after changing line count");
+    rows[line]=values[i].split("\n")[line];
+    result.set(rows.join("\n"));
+    status.set("Updated sample "+(current()+1));
+  }
+  return <View class="flex-1 p-3 gap-2">
+    <Label text="Merge Preview" size="heading" bold/>
+    <View class="flex-row items-center gap-2">
+      <Button label="First" action={()=>jump(0)}/>
+      <Label text={(current()+1)+" / 2"} mono/>
+      <Button label="Last" action={()=>jump(1)}/>
+      <Button label="Reset sample" action={()=>{result.set(values[1]);jump(0);status.set("Reset");}}/>
+      <Button label="Inspect scroll" action={()=>void inspect().catch(e=>status.set(String(e)))}/>
+    </View>
+    <Label text={status()} tone="accent" size="meta"/>
+    <View class="flex-row flex-1 gap-1">
+      <Each of={["Yours","Result","Theirs"]}>{(title,index)=>
+        <View class="flex-1 gap-1" style={{backgroundColor:colors().sidebar}}>
+          <View class="flex-row items-center px-2 h-8">
+            <Label text={title()} grow bold/>
+            <If when={index()!==1} else={<Label text="Editable" size="meta" tone="muted"/>}>
+              <Button label={index()===0?"Take left":"Take right"} action={()=>take(index())}/>
+            </If>
+          </View>
+          <Editor class="flex-1" ref={ref=>{refs[index()]=ref;}} language="sample.ts" lineNumbers
+            fontFamily="Menlo" fontSize={12} lineHeight={18} softWrap={false} readOnly={index()!==1}
+            value={index()===1?result():values[index()]} onChange={e=>{if(index()===1) result.set(e.value);}}
+            onScroll={e=>sync(index(),e.offset.y)}/>
+        </View>
+      }</Each>
+    </View>
+  </View>;
+}

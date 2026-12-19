@@ -19,3 +19,9 @@ Changelists 和 Staging 均将 Conflicts 放在首组，冲突文件不参与勾
 - 手动解决先外部编辑并刷新，再用 Mark resolved。git diff --check 会拒绝遗留冲突标记，也可能拒绝空白错误。通过后仅暂存所选路径。顶部菜单仍可直接选择外部编辑的文件。
 - 解决文件不会自动继续操作。重新打开仓库后读取 Git 状态恢复操作栏。Continue 要求没有冲突，Skip 仅用于变基或 Cherry-pick。Abort 和 Skip 均需要再次确认。
 - 运行 python3 conflicts.py 验证双方取舍、删除、二进制、手动解决、无操作遗留冲突和取消确认。运行 python3 branches.py conflict 与 python3 rewrite.py conflict 验证原有恢复流程。所有写操作使用独立临时仓库。
+
+## 三栏技术验证
+
+Gallery 的 Merge Preview 使用三个 NSH Editor。左右只读，中间可编辑，支持原生行号、等宽字体、跳转与按样例行取舍。固定等行数样例只在内存中操作。原生测试核对三栏跳转位置和中栏实际内容。滚动联动仅按纵向偏移尝试同步，不保证增删行、折叠、自动换行后的块对齐。
+
+后续优先实现真实冲突块导航、接受左右或双方、结果校验与保存。普通 Diff 继续使用 DiffView。复杂跨栏连接线、变长冲突块精确对齐、逐块撤销和自定义编辑器装饰后置，优先采用原生行为。

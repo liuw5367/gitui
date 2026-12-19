@@ -1,3 +1,4 @@
+import { MergeGallery } from "./diff/MergeGallery";
 import { DiffGallery } from "./diff/DiffGallery";
 import { Input } from "nsh/base";
 import { StatusLine } from "./StatusLine";
@@ -22,6 +23,7 @@ const pages = [
   { name: "File Tree", icon: "ListTree", hint: "Sidebar width · ⌘ / Shift to select multiple files" },
   { name: "Git details", icon: "GitCommitHorizontal", hint: "Versions, file types and line counts" },
   { name: "Diff Viewer", icon: "Columns2", hint: "Compare a patch and complete texts" },
+  { name: "Merge Preview", icon: "GitMerge", hint: "Native three-pane editor" },
 ] as const;
 const glyphs: IconName[][] = [
   ["GitBranch", "GitCommitHorizontal", "GitMerge", "FolderGit2"],
@@ -130,7 +132,7 @@ export function Gallery() {
       <View class="flex-1" />
       <Label text={"System · " + colorScheme()} size="meta" tone="muted" />
     </View>
-    <If when={page() === 6} else={<Scroll class="flex-1">
+    <If when={page() >= 6} else={<Scroll class="flex-1">
       <View class="p-6" style={{ maxWidth: 760 }}>
         <Label text={pages[page()].name} size="heading" bold />
         <View class="pt-1 pb-5"><Label text={pages[page()].hint} tone="muted" /></View>
@@ -181,7 +183,7 @@ export function Gallery() {
           }</Each>
         </If>
       </View>
-    </Scroll>}><DiffGallery /></If>
+    </Scroll>}><If when={page()===6} else={<MergeGallery/>}><DiffGallery /></If></If>
   </View>;
 }
 
