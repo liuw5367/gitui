@@ -2,8 +2,9 @@ import type { Git } from "./executor";
 import { references, type Ref } from "./refs";
 
 export interface Base { head:string; sha:string; ref?:Ref }
-export type Action = "Switch" | "Track";
-export interface Request extends Base { action:Action; target:Ref }
+export type Target = Ref | {kind:"Commit";name:string;sha:string;current:false};
+export type Action = "Switch" | "Track" | "Create" | "Rename" | "Delete";
+export interface Request extends Base { action:Action; target:Target }
 
 export async function verify(git:Git, request:Base) {
   const now = await references(git);
@@ -16,8 +17,18 @@ export async function verify(git:Git, request:Base) {
 export async function branchAction(git:Git, request:Request, name:string) {
   const now = await verify(git,request);
   const {target,action} = request;
-  if (!now.refs.some(r => r.full===target.full && r.sha===target.sha))
+  if (target.kind!=="Commit" && !now.refs.some(r => r.full===target.full && r.sha===target.sha))
     throw Error("Target moved. Refresh and retry.");
+  if (action==="Create") {
+    await checkName(git,name);
+    return git.run(["switch","-c",name,"--",target.sha]);
+  }
+  if (action==="Rename" && target.kind==="Local") {
+    await checkName(git,name);
+    return git.run(["branch","-m","--",target.name,name]);
+  }
+  if (action==="Delete" && target.kind==="Local" && !target.current)
+    return git.run(["branch","-d","--",target.name]);
   if (action==="Switch" && target.kind==="Local")
     return git.run(["switch","--no-guess","--",target.name]);
   if (action==="Track" && target.kind==="Remotes") {

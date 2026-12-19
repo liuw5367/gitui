@@ -1,4 +1,5 @@
 import { Sha } from "../ui/Sha";
+import { context } from "./BranchMenu";
 import { signal, Scroll, View } from "nsh";
 import { Input } from "nsh/base";
 import { colors, type } from "../design/theme";
@@ -24,7 +25,7 @@ export function Branches(p: { w: Workbench }) {
           </View>
           <If when={query() || !closed().includes(group())}>
             <Each of={refs(group())}>{r =>
-              <View class="flex-row items-center px-1 rounded-md hover:bg-black/5"
+              <View onContextMenu={e=>context(p.w,r(),e)} class="flex-row items-center px-1 rounded-md hover:bg-black/5"
                 style={{backgroundColor:p.w.target()?.full === r().full ? colors().selected : undefined}}>
                 <View class="flex-row items-center flex-1 gap-2 py-1" role="button" onPress={() => p.w.locate(r())}>
                   <Icon name={r().current ? "Check" : "GitBranch"} color={colors().accent} size={14}/>

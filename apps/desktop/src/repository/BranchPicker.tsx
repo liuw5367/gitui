@@ -1,10 +1,11 @@
 import { List, signal, View } from "nsh";
-import { Input } from "nsh/base";
+import { options, context } from "./BranchMenu";
+import { Input, MenuButton } from "nsh/base";
 import { colors, type } from "../design/theme";
 import { Button, Label } from "../ui/Controls";
 import { Icon } from "../ui/Icon";
 import { shortSha } from "../git/parse";
-import { branchAction, type Request } from "../git/branches";
+import { branchAction, type Action, type Request } from "../git/branches";
 import type { Workbench } from "./workbench";
 
 export function BranchPicker(p:{w:Workbench}) {
@@ -16,8 +17,9 @@ export function BranchPicker(p:{w:Workbench}) {
       style={{height:30,color:colors().ink,fontSize:type.body}}/>
     <List class="flex-1" estimatedItemSize={32} keyExtractor={r=>r.full}
       each={w.refs().filter(r=>r.kind!=="Tags" && r.name.toLowerCase().includes(query().toLowerCase()))}>
-      {r => <View role="button" accessibilityLabel={"Switch to "+r().name}
-        class="flex-row items-center gap-2 px-2 rounded-md hover:bg-black/5 dark:hover:bg-white/10"
+      {r => <View class="flex-row items-center" onContextMenu={e=>context(w,r(),e)}>
+        <View role="button" accessibilityLabel={"Switch to "+r().name}
+        class="flex-1 flex-row items-center gap-2 px-2 rounded-md hover:bg-black/5 dark:hover:bg-white/10"
         style={{height:32}} onPress={() => {
           if (r().current) return w.dialog.set(null);
           w.request(r().kind==="Local"?"Switch":"Track",r());
@@ -26,6 +28,11 @@ export function BranchPicker(p:{w:Workbench}) {
         <Label text={r().name} grow bold={r().current}/>
         <Label text={r().kind} tone="muted" size="small"/>
         <Label text={shortSha(r().sha)} mono size="small" tone="accent"/>
+        </View>
+        <MenuButton accessibilityLabel={"Actions "+r().name} items={options(r())}
+          style={{width:30,height:30}} class="items-center justify-center" onSelect={e=>w.request(e.id as Action,r())}>
+          <Icon name="Ellipsis" color={colors().muted}/>
+        </MenuButton>
       </View>}
     </List>
   </View>;
@@ -34,6 +41,7 @@ export function BranchPicker(p:{w:Workbench}) {
 function Confirm(p:{w:Workbench;request:Request}) {
   const w = p.w;
   const req = p.request;
+  const input = ["Track","Create","Rename"].includes(req.action);
   const name = signal(req.action==="Track"?req.target.name.split("/").slice(1).join("/"):"");
   function execute() {
     if (w.writing() || w.busy().includes("Changes")) return;
@@ -46,13 +54,15 @@ function Confirm(p:{w:Workbench;request:Request}) {
   return <View class="gap-3">
     <Label text={req.action+" · "+req.head} bold size="title"/>
     <Label text={req.target.name+"  "+shortSha(req.target.sha)} tone="accent" />
-    <If when={req.action==="Track"}>
-      <Input accessibilityLabel="Branch name" value={name()} onChange={e=>name.set(e.value)}
+    <If when={req.action==="Delete"}><Label text="Delete this merged local branch?" tone="negative"/></If>
+    <If when={req.action==="Create"}><Label text="Create and switch to a new local branch." tone="muted"/></If>
+    <If when={input}>
+      <Input accessibilityLabel="Branch name" placeholder="New branch name" value={name()} onChange={e=>name.set(e.value)}
         style={{height:32,color:colors().ink,backgroundColor:colors().sidebar,paddingHorizontal:6}} />
     </If>
     <View class="flex-row justify-end">
       <Button label="Cancel" action={() => w.dialog.set(null)}/>
-      <Button primary label={req.action} disabled={!!w.writing() || w.busy().includes("Changes")} action={execute}/>
+      <Button primary label={req.action} disabled={(input && !name().trim()) || !!w.writing() || w.busy().includes("Changes")} action={execute}/>
     </View>
   </View>;
 }

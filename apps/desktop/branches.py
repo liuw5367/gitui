@@ -47,3 +47,20 @@ await app.waitUntil(() => app.texts().includes("Track succeeded"))
 """)
     assert git("branch","--show-current")=="topic"
     assert git("rev-parse","--abbrev-ref","@{u}")=="origin/topic"
+    def menu(branch, title, action, name=""):
+        enter = f'await app.type("Branch name","{name}")' if name else ""
+        return f"""
+await app.press("Switch branch")
+await app.press("Actions {branch}")
+await app.chooseMenuItem("{title}…")
+await app.wait(240)
+{enter}
+await app.press("{action}")
+await app.waitUntil(() => app.texts().includes("{action} succeeded"))
+await app.wait(350)
+"""
+    drive(menu("topic","New branch from here","Create","feature/ui")+
+          menu("feature/ui","Rename branch","Rename","feature/new")+
+          menu("local","Delete branch","Delete"))
+    assert git("branch","--show-current")=="feature/new"
+    assert not git("branch","--list","local","feature/ui")

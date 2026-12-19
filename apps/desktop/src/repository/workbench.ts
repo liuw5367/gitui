@@ -1,4 +1,4 @@
-import type { Action, Request } from "../git/branches";
+import type { Action, Request, Target } from "../git/branches";
 import { snapshot, contents } from "../git/snapshot";
 import { Git } from "../git/executor";
 import { diff } from "../git/diff";
@@ -17,7 +17,7 @@ import { identity, rows, type Group } from "../ui/files/tree";
 export class Workbench extends Session {
   dialog = signal<"picker"|Request|null>(null);
   current() { return this.refs().find(r=>r.current); }
-  request(action:Action,target:Ref) {
+  request(action:Action,target:Target) {
     if (!this.writing()) this.dialog.set({action,target,head:this.head(),sha:this.headSha(),ref:this.current()});
   }
   resetNavigation() {
