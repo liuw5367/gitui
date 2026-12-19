@@ -10,7 +10,7 @@ import { identity, rows, type Group, type Mode, type Row } from "./tree";
 import type { Change } from "../../git/parse";
 
 export function FileTree(p: { groups: Group[]; select: (file: Change) => void; current?: Change | null;
-  empty?: string; root?: string }) {
+  checked?: Set<string>; check?: (ids:Set<string>) => void; empty?: string; root?: string }) {
   const mode = signal<Mode>("Compact");
   const query = signal("");
   const closed = signal(new Set<string>());
@@ -58,6 +58,17 @@ export function FileTree(p: { groups: Group[]; select: (file: Change) => void; c
     if (items[i].file) choose(items[i], mods);
     list?.scrollToIndex({ index: i, animated: false, viewPosition: 0.5 });
   }
+  function mark(row: Row) {
+    const ids = row.members ?? [];
+    const n = ids.filter(id => p.checked?.has(id)).length;
+    return !n ? "Square" : n === ids.length ? "SquareCheck" : "SquareMinus";
+  }
+  function toggle(row: Row) {
+    const next = new Set(p.checked);
+    const clear = mark(row) === "SquareCheck";
+    for (const id of row.members ?? []) if (clear) next.delete(id); else next.add(id);
+    p.check?.(next);
+  }
   const paths = () => visible().filter(r => r.file && selected().has(r.id)).map(r => r.file!.path);
   return <View class="flex-1 gap-1">
     <View class="flex-row items-center">
@@ -74,8 +85,15 @@ export function FileTree(p: { groups: Group[]; select: (file: Change) => void; c
     </View>
     <If when={!visible().length}><Label text={query() ? "No matching files" : p.empty ?? "No changes"} tone="muted" /></If>
     <List class="flex-1" each={visible()} estimatedItemSize={27} ref={ref => {list = ref;}} keyExtractor={r => r.id}>
-      {row => <View role="button" focusable accessibilityLabel={row().file?.path ?? row().title}
-        class="flex-row items-center gap-1 rounded-md hover:bg-black/5 dark:hover:bg-white/10"
+      {row => <View class="flex-row items-center">
+        <If when={p.check && row().members?.length}>
+          <View role="button" focusable accessibilityLabel={"Include "+row().id}
+            class="items-center justify-center" style={{width:20,height:27}} onPress={() => toggle(row())}>
+            <Icon name={mark(row())} color={mark(row())==="Square" ? colors().muted : colors().accent} />
+          </View>
+        </If>
+        <View role="button" focusable accessibilityLabel={row().file?.path ?? row().title}
+        class="flex-1 flex-row items-center gap-1 rounded-md hover:bg-black/5 dark:hover:bg-white/10"
         style={{ height:27, paddingLeft: Math.min(row().depth, 4)*10+3, paddingRight: 4,
           backgroundColor: (row().file && (selected().size ? selected().has(row().id) :
             p.current && identity(p.current) === row().id)) || (!row().file && cursor() === row().id) ? colors().selected : undefined }}
@@ -91,7 +109,7 @@ export function FileTree(p: { groups: Group[]; select: (file: Change) => void; c
           <If when={stats() && file().deleted}><Label text={"−"+file().deleted} tone="negative" size="small" mono /></If>
           <Label text={file().status} size="small" bold tone={statusTone(file().status)} />
         </>}</If>
-      </View>}
+      </View></View>}
     </List>
     <If when={paths().length}>
       <View class="flex-row items-center">

@@ -26,7 +26,7 @@ export function Panel(p: { w: Workbench }) {
     </View>
     <If when={manage()}><ListManager w={w} close={() => manage.set(false)} /></If>
     <If when={!manage()}>
-    <FileTree groups={w.groups()} root={w.repo.root} current={w.active()} select={f => w.showFile(f)}
+    <FileTree checked={w.checked()} check={ids => w.checked.set(ids)} groups={w.groups()} root={w.repo.root} current={w.active()} select={f => w.showFile(f)}
       empty={w.busy().includes("Changes") ? "Loading changes…" : w.errors().Changes || "Working tree clean"} />
     <Each of={[w.lists().active]}>{id => <Draft w={w} group={id()} />}</Each>
     </If>

@@ -9,9 +9,11 @@ import { signal } from "nsh";
 import { changes, statistics } from "../git/changes";
 import type { Change } from "../git/parse";
 import { Session } from "./session";
-import { rows, type Group } from "../ui/files/tree";
+import { identity, rows, type Group } from "../ui/files/tree";
 
 export class Workbench extends Session {
+  checked = signal(new Set<string>());
+  included() { return this.files().filter(f => this.checked().has(identity(f))); }
   files = signal<Change[]>([]);
   active = signal<Change | null>(null);
   tab = signal("Changes");
@@ -115,6 +117,7 @@ export class Workbench extends Session {
       this.lists.set(reconcile(lists, rows));
       this.persist();
       this.files.set(rows);
+      this.checked.set(new Set(this.included().map(identity)));
       const active = this.active();
       if (active && active.source !== "commit")
         this.showFile(rows.find(f => f.source === active.source && f.path === active.path) ?? null);

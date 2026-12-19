@@ -3,10 +3,10 @@ export type Mode = "List" | "Tree" | "Compact";
 export interface Group { title: string; files: Change[] }
 export interface Row {
   id: string; title: string; depth: number; parent?: string;
-  count?: number; open?: boolean; file?: Change; folder?: string;
+  members?: string[]; count?: number; open?: boolean; file?: Change; folder?: string;
 }
-interface Dir { path: string; dirs: Map<string, Dir>; files: Change[] }
-const dir = (path: string): Dir => ({path, dirs: new Map(), files: []});
+interface Dir { members:string[]; path: string; dirs: Map<string, Dir>; files: Change[] }
+const dir = (path: string): Dir => ({path, members:[], dirs: new Map(), files: []});
 export const identity = (f: Change) => f.source + ":" + f.path;
 
 export function rows(groups: Group[], mode: Mode, search: string, closed: Set<string>) {
@@ -17,7 +17,7 @@ export function rows(groups: Group[], mode: Mode, search: string, closed: Set<st
     const files = group.files.filter(f => f.path.toLowerCase().includes(query));
     if (!files.length) continue;
     const id = "group:" + group.title;
-    out.push({id, title: group.title, depth: 0, count: files.length, open: open(id)});
+    out.push({id, title: group.title, depth: 0, members: files.filter(f => f.source !== "conflict").map(identity), count: files.length, open: open(id)});
     if (!open(id)) continue;
     const root = dir("");
     for (const file of files) {
@@ -26,6 +26,7 @@ export function rows(groups: Group[], mode: Mode, search: string, closed: Set<st
       if (mode !== "List") for (const segment of parts.slice(0, -1)) {
         if (!node.dirs.has(segment)) node.dirs.set(segment, dir(node.path + segment + "/"));
         node = node.dirs.get(segment)!;
+        if (file.source !== "conflict") node.members.push(identity(file));
       }
       node.files.push(file);
     }
@@ -34,12 +35,12 @@ export function rows(groups: Group[], mode: Mode, search: string, closed: Set<st
         while (mode === "Compact" && !child.files.length && child.dirs.size === 1)
           child = child.dirs.values().next().value!;
         const key = id + "/" + child.path;
-        out.push({id: key, title: child.path.slice(node.path.length, -1), depth, parent, open: open(key)});
+        out.push({id: key, members:child.members, title: child.path.slice(node.path.length, -1), depth, parent, open: open(key)});
         if (open(key)) walk(child, key, depth + 1);
       }
       for (const file of node.files.sort((a,b) => a.path.localeCompare(b.path))) {
         const cut = file.path.lastIndexOf("/") + 1;
-        out.push({ id: identity(file), title: file.path.slice(cut), depth, parent, file,
+        out.push({ id: identity(file), members:file.source === "conflict" ? [] : [identity(file)], title: file.path.slice(cut), depth, parent, file,
           folder: mode === "List" ? file.path.slice(0, cut) : "" });
       }
     }

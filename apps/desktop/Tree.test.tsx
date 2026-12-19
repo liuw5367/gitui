@@ -13,3 +13,10 @@ test("compact chains stop at files and search preserves collapsed IDs", () => {
   expect(rows(group,"List","",hidden).length).toBe(4);
   expect(rows(group,"Tree","",new Set()).length).toBe(7);
 });
+
+test("collapsed selection respects search and excludes conflicts", () => {
+  const files = status("MM a/b.ts\0 M a/c.ts\0UU a/d.ts\0");
+  const tree = rows([{title:"Changes",files}],"Tree","b.ts",new Set());
+  expect(tree[1].members?.join(",")).toBe("index:a/b.ts,work:a/b.ts");
+  expect(rows([{title:"Changes",files}],"Tree","",new Set(["group:Changes"]))[0].members?.length).toBe(3);
+});

@@ -10,7 +10,7 @@ export function ListManager(p: { w: Workbench; close: () => void }) {
   const id = signal(w.lists().active);
   const valid = () => name().trim() && !["Conflicts","Unversioned Files",...w.lists().lists.map(l => l.title)]
     .some(t => t.toLowerCase() === name().trim().toLowerCase());
-  const paths = () => w.active() ? [w.active()!.path] : [];
+  const paths = () => w.checked().size ? w.included().map(f => f.path) : w.active() ? [w.active()!.path] : [];
   function change(action: string) {
     const state = w.lists();
     const title = name().trim();
@@ -47,7 +47,7 @@ export function ListManager(p: { w: Workbench; close: () => void }) {
       <Button label="Delete" disabled={id()==="default"} action={() => change("Delete")} />
     </View>
     <Button label="Set active" action={() => change("Activate")} />
-    <Button label="Move selected here" disabled={!paths().length || w.active()?.source==="conflict"} action={() => change("Move")} />
+    <Button label={w.checked().size ? "Move checked here" : "Move selected here"} disabled={!paths().length || w.active()?.source==="conflict"} action={() => change("Move")} />
     <Label text="Deleting a list returns files to Default." size="small" tone="muted" />
   </Scroll>;
 }
