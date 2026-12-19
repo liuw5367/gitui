@@ -1,0 +1,73 @@
+import { previewLimit } from "./previewLimit";
+
+export type PickSide="Left"|"Right"|"Both";
+export type Block={start:number; end:number; left:string; right:string; line:number};
+export type MergeSource={text:string; pathHeader:string; blocks:Block[]};
+
+// 从 Git 对空文件的新增补丁还原工作区正文。保留原始行尾和 Git 已转义的路径。
+export function mergeSource(patch:string):MergeSource|undefined {
+  if (patch.includes("\uFFFD") || patch.includes("\0") || previewLimit(patch)) return;
+  const lines=patch.split("\n");
+  const header=lines.findIndex(row=>row==="--- /dev/null");
+  if (header<0 || !lines[header+1]?.startsWith("+++ ") || !lines[header+2]?.startsWith("@@ -0,0 +1")) return;
+  const pathHeader=lines[header+1].slice(4);
+  if (lines.pop()!=="") return;
+  const ending=lines.at(-1)?.startsWith("\\ ")?"":"\n";
+  if (!ending) lines.pop();
+  const body=lines.slice(header+3);
+  if (lines[header+2]!=="@@ -0,0 +1,"+body.length+" @@") return;
+  if (body.some(row=>!row.startsWith("+"))) return;
+  const text=body.map(row=>row.slice(1)).join("\n")+ending;
+  const blocks:Block[]=[];
+  let start=-1, left=-1, base=-1, middle=-1, right=-1, line=0, offset=0;
+  for (const [index,row] of body.entries()) {
+    const raw=row.slice(1);
+    const mark=raw.endsWith("\r")?raw.slice(0,-1):raw;
+    const next=Math.min(text.length,offset+raw.length+1);
+    // 仅接受行首的标准七字符标记。嵌套或缺失标记时交给手动解决。
+    if (mark.startsWith("<<<<<<< ")) {
+      if (start!==-1) return;
+      start=offset; left=next; line=index+1;
+    } else if (mark.startsWith("||||||| ")) {
+      if (start<0 || base>=0 || middle>=0) return;
+      base=offset;
+    } else if (mark==="=======") {
+      if (start<0 || middle>=0) return;
+      middle=offset; right=next;
+    } else if (mark.startsWith(">>>>>>> ")) {
+      if (right<0) return;
+      blocks.push({start,end:next,left:text.slice(left,base<0?middle:base),right:text.slice(right,offset),line});
+      start=left=base=middle=right=-1;
+    } else if (["<<<<<<<","|||||||","=======",">>>>>>>"].some(prefix=>mark.startsWith(prefix))) return;
+    offset=next;
+  }
+  if (start===-1 && blocks.length) return {text,pathHeader,blocks};
+}
+
+export function assemble(source:MergeSource,picks:(PickSide|undefined)[]) {
+  let offset=0;
+  const parts:string[]=[];
+  source.blocks.forEach((block,i)=>{
+    const pick=picks[i];
+    parts.push(source.text.slice(offset,block.start),pick==="Left"?block.left:pick==="Right"?block.right:
+      pick==="Both"?block.left+block.right:source.text.slice(block.start,block.end));
+    offset=block.end;
+  });
+  return parts.join("")+source.text.slice(offset);
+}
+
+function patchLines(text:string,prefix:string) {
+  if (!text) return {count:0,body:""};
+  const rows=text.split("\n");
+  const ending=text.endsWith("\n");
+  if (ending) rows.pop();
+  const body=rows.map(row=>prefix+row+"\n").join("")+(ending?"":"\\ No newline at end of file\n");
+  return {count:rows.length,body};
+}
+
+export function mergePatch(source:MergeSource,picks:(PickSide|undefined)[]) {
+  if (source.blocks.some((_,i)=>!picks[i])) throw Error("Resolve every conflict first.");
+  const old=patchLines(source.text,"-"), next=patchLines(assemble(source,picks),"+");
+  return "--- "+source.pathHeader+"\n+++ "+source.pathHeader+"\n@@ -1,"+old.count+" +"+
+    (next.count?1:0)+","+next.count+" @@\n"+old.body+next.body;
+}
