@@ -1,5 +1,6 @@
-import { View } from "nsh";
-import { MenuButton } from "nsh/base";
+import { shortSha } from "../git/parse";
+import { View, signal, effect } from "nsh";
+import { Input, MenuButton } from "nsh/base";
 import { colors } from "../design/theme";
 import { Button, Label } from "../ui/Controls";
 import { Icon } from "../ui/Icon";
@@ -23,6 +24,8 @@ export function SyncMenu(p:{w:Workbench}) {
         {label:"Fetch & prune "+remote+"…",action:"Fetch & prune",remote});
     }
     choices.push({label:"Fetch all",action:"Fetch all",remote:""});
+    if (tracking && w.remotes().includes(tracking) && w.refs().some(r=>r.kind==="Remotes" && r.full===w.current()?.trackingRef))
+      choices.push({label:"Force push with lease…",action:"Force push",remote:tracking});
     return choices.map(item=>({...item,id:JSON.stringify([item.action,item.remote])}));
   }
   return <MenuButton accessibilityLabel="Sync" disabled={!!w.writing() || !w.remotes().length}
@@ -30,7 +33,7 @@ export function SyncMenu(p:{w:Workbench}) {
     style={{width:28,height:30,opacity:w.remotes().length?1:0.4}} onSelect={e=>{
       const option=items().find(i=>i.id===e.id);
       if (!option) return;
-      const req={...option,ref:w.current(),head:w.head(),sha:w.headSha()};
+      const req={...option,lease:w.refs().find(r=>r.full===w.current()?.trackingRef)?.sha,ref:w.current(),head:w.head(),sha:w.headSha()};
       if (req.action==="Fetch" || req.action==="Fetch all") run(w,req);
       else w.syncDialog.set(req);
     }}>
@@ -43,7 +46,7 @@ function run(w:Workbench,req:SyncRequest) {
   w.syncDialog.set(null);
   const pull=req.action.startsWith("Pull");
   void w.write(req.action,async git => {
-    if (req.action==="Push" || req.action==="Publish") w.pushing.set(git);
+    if (req.action==="Force push" || req.action==="Push" || req.action==="Publish") w.pushing.set(git);
     await sync(git,req);
     if (pull) w.resetNavigation();
   },!pull);
@@ -51,12 +54,22 @@ function run(w:Workbench,req:SyncRequest) {
 
 export function SyncDialog(p:{w:Workbench}) {
   const w=p.w;
+  const typed=signal("");
+  effect(()=>{ if (!w.syncDialog()) typed.set(""); });
+  const target=()=>w.syncDialog()?.ref?.destination?.slice("refs/heads/".length) ?? "";
   return <If when={w.syncDialog()}>{req => <>
     <View class="absolute inset-0 bg-black/10" onPress={()=>w.syncDialog.set(null)}/>
     <View class="absolute self-center p-4 gap-3 rounded-xl shadow-lg"
       style={{top:52,width:420,backgroundColor:colors().canvas,borderColor:colors().line,borderWidth:1}}>
       <Label text={req().action+" · "+req().remote} bold size="title"/>
       <If when={req().action==="Fetch & prune"}><Label text="Remove stale remote-tracking references." tone="modified"/></If>
+      <If when={req().action==="Force push"}>
+        <Label text={"Replace "+req().ref?.upstream+" with "+req().head} tone="negative" bold/>
+        <Label text={shortSha(req().lease ?? "")+" → "+shortSha(req().sha)+" · Force with lease"} mono/>
+        <Label text={"Type the remote branch name: "+target()} size="meta"/>
+        <Input accessibilityLabel="Confirm remote branch" value={typed()} onChange={e=>typed.set(e.value)}
+          style={{height:32,color:colors().ink,backgroundColor:colors().sidebar,paddingHorizontal:6}}/>
+      </If>
       <If when={req().action==="Publish"}>
         <Label text={req().head+" → "+req().remote+"/"+req().head} tone="accent"/>
         <Label text="Set this remote branch as upstream." tone="muted"/>
@@ -71,7 +84,8 @@ export function SyncDialog(p:{w:Workbench}) {
       </If>
       <View class="flex-row justify-end">
         <Button label="Cancel" action={()=>w.syncDialog.set(null)}/>
-        <Button label={req().action} primary action={()=>run(w,req())}/>
+        <Button label={req().action} primary disabled={req().action==="Force push" && (!target() || typed()!==target())}
+          action={()=>{ typed.set(""); run(w,req()); }}/>
       </View>
     </View>
   </>}</If>;

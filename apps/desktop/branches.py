@@ -134,3 +134,25 @@ await app.waitUntil(() => app.texts().includes("Create succeeded"))
         advance("published","Published",repo)
         drive(sync_action("Push…","Push"))
         assert git("rev-parse","HEAD")==git("rev-parse","publish-me",cwd=remote)
+
+    if suite("lease"):
+        git("switch","-qc","lease-demo")
+        base = git("rev-parse","HEAD")
+        advance("original","Original",repo)
+        git("push","-qu","origin","lease-demo")
+        git("commit","--amend","-qm","Replacement")
+        def force(result):
+            drive(f"""
+await app.press("Sync")
+await app.chooseMenuItem("Force push with lease…")
+await app.wait(250)
+await app.type("Confirm remote branch","lease-demo")
+await app.press("Force push")
+await app.waitUntil(() => app.texts().some(t => t.includes("{result}")))
+""")
+        force("Force push succeeded")
+        assert git("rev-parse","HEAD")==git("rev-parse","lease-demo",cwd=remote)
+        git("update-ref","refs/heads/lease-demo",base,cwd=remote)
+        git("commit","--amend","-qm","Stale replacement")
+        force("View errors")
+        assert git("rev-parse","lease-demo",cwd=remote)==base

@@ -1,9 +1,10 @@
 import type { Git } from "./executor";
 import { verify, type Base } from "./branches";
 
-export type SyncAction = "Fetch" | "Fetch all" | "Fetch & prune" | "Pull" | "Pull with rebase" | "Push" | "Publish";
+export type SyncAction = "Fetch" | "Fetch all" | "Fetch & prune" | "Pull" | "Pull with rebase" | "Push" | "Publish" | "Force push";
 export interface SyncRequest extends Base {
   action:SyncAction;
+  lease?:string;
   remote:string; autoStash?:boolean;
 }
 
@@ -28,6 +29,14 @@ export async function sync(git:Git,req:SyncRequest) {
   }
   if (!current || current.remote!==remote || !current.destination?.startsWith("refs/heads/") ||
       current.destination!==req.ref?.destination) throw Error("Upstream changed. Review and retry.");
+  if (action==="Force push") {
+    // 明确绑定用户确认过的远端提交。后台 fetch 不能悄悄改变租约，也不回退到 --force。
+    const expected=now.refs.find(r=>r.full===current.trackingRef && r.kind==="Remotes");
+    if (!req.lease || expected?.sha!==req.lease || current.trackingRef!==req.ref?.trackingRef)
+      throw Error("Remote tracking reference changed. Fetch and review.");
+    return git.run(["push","--no-follow-tags","--recurse-submodules=no",
+      "--force-with-lease="+current.destination+":"+req.lease,"--",remote,req.sha+":"+current.destination],network);
+  }
   if (action==="Push") return git.run(["push","--no-follow-tags","--recurse-submodules=no","--",
     remote,req.sha+":"+current.destination],network);
   if (action==="Pull" || action==="Pull with rebase") {
