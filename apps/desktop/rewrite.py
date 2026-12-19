@@ -197,7 +197,56 @@ await app.waitUntil(() => app.texts().some(t=>t.includes("stash tracked changes"
     git("restore","tracked")
 
 
-for case in [cherry,conflict,reword,squash,interactive,undo,merge_pick,blocked]:
+def partial_lines():
+    file=repo/"part.txt"
+    before="".join(str(i)+"\n" for i in range(20))
+    file.write_text(before)
+    git("add",file.name)
+    git("commit","-qm","Twenty lines")
+    after="inserted\n"+before.replace("18\n","updated\n")
+    file.write_text(after)
+    def select(action,selector,finish=""):
+        drive(f"""
+await app.press("part.txt")
+await app.wait(500)
+await app.press("Diff options")
+await app.chooseMenuItem("Select changes…")
+await app.waitUntil(() => app.texts().includes("0 lines selected"))
+await app.press("{selector}")
+await app.press("{action}")
+{finish}
+await app.waitUntil(() => app.texts().includes("{action} succeeded"))
+""","Default Changelist")
+    select("Stage lines","Line 6")
+    assert git("show",":part.txt")=="inserted\n"+before.strip()
+    assert file.read_text()==after
+    git("add","part.txt")
+    select("Unstage lines","Block 2")
+    assert git("show",":part.txt")=="inserted\n"+before.strip()
+    assert file.read_text()==after
+    git("reset","-q","--","part.txt")
+    select("Discard lines","Block 2",'await app.press("Confirm discard")')
+    assert file.read_text()=="inserted\n"+before
+    assert git("show",":part.txt")==before.strip()
+    file.write_text(after)
+    select("Stage lines","Line 6")
+    drive("""
+await app.press("Include index:part.txt")
+await app.type("Draft","Partial commit")
+await app.press("Commit checked")
+await app.waitUntil(() => app.texts().includes("Commit succeeded"))
+""","Default Changelist")
+    assert git("show","HEAD:part.txt")=="inserted\n"+before.strip()
+    assert file.read_text()==after
+    file.write_text("")
+    select("Stage lines","Block 1")
+    assert git("show",":part.txt")==""
+    select("Unstage lines","Block 1")
+    assert git("show",":part.txt")=="inserted\n"+before.strip()
+    git("restore","part.txt")
+
+
+for case in [cherry,conflict,reword,squash,interactive,undo,merge_pick,blocked,partial_lines]:
     if len(sys.argv)>1 and case.__name__ not in sys.argv[1:]:
         continue
     with tempfile.TemporaryDirectory(dir="/private/tmp",prefix="gitui-history-") as folder:

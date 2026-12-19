@@ -245,9 +245,11 @@ export class Workbench extends Session {
   }
   context = signal(3);
   ignoreSpace = signal(false);
+  lines = signal(false);
   full = signal(false);
   preview = signal<{patch?:string;text?:string;message?:string}>({});
   showFile(file: Change | null) {
+    this.lines.set(false);
     this.cancel("Diff");
     this.preview.set({});
     if (!file) this.full.set(false);

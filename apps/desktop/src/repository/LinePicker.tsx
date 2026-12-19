@@ -1,0 +1,75 @@
+import { List, signal, View } from "nsh";
+import { colors } from "../design/theme";
+import { Icon } from "../ui/Icon";
+import { Label, Button } from "../ui/Controls";
+import { changed, parsePatch, partial, type PartialAction } from "../git/partial";
+import type { Workbench } from "./workbench";
+
+export function LinePicker(p:{w:Workbench}) {
+  const w=p.w;
+  const file=w.active()!;
+  const patch=w.preview().patch!;
+  const context=w.context();
+  const checked=signal(new Set<number>());
+  const discard=signal(false);
+  const close=()=>w.lines.set(false);
+  const index=file.source==="index";
+  const items:{key:string;label:string;ids:number[];title:boolean;added?:boolean}[]=[];
+  let error="";
+  try {
+    for (const [i,block] of parsePatch(patch).blocks.entries()) {
+      items.push({key:"Block "+(i+1),label:block.header,ids:block.lines.filter(changed).map(l=>l.id),title:true});
+      for (const line of block.lines) items.push({key:"Line "+line.id,
+        label:String(line.before??"").padStart(5)+" "+String(line.after??"").padStart(5)+"  "+line.raw,
+        title:false,added:line.raw[0]==="+",ids:changed(line)?[line.id]:[]});
+    }
+  } catch (e) { error=String(e); }
+  function toggle(ids:number[]) {
+    const next=new Set(checked());
+    const remove=ids.every(id=>next.has(id));
+    for (const id of ids) if (remove) next.delete(id); else next.add(id);
+    checked.set(next);
+    discard.set(false);
+  }
+  function mark(ids:number[]) {
+    const n=ids.filter(id=>checked().has(id)).length;
+    return n===0?"Square":n===ids.length?"SquareCheck":"SquareMinus";
+  }
+  function apply(action:PartialAction) {
+    if (!checked().size || w.busy().includes("Changes") || w.writing()) return;
+    const ids=checked();
+    close();
+    void w.write(action,git=>partial(git,file,patch,context,ids,action),true);
+  }
+  return <>
+    <View class="absolute inset-0 bg-black/10" onPress={close}/>
+    <View class="absolute inset-0 p-4 gap-2 rounded-xl shadow-lg" style={{margin:40,backgroundColor:colors().canvas}}>
+      <View class="flex-row items-center">
+        <Label text={file.path} grow bold/>
+        <Label text={checked().size+" lines selected"} tone="accent"/>
+      </View>
+      <Label text={error || (discard()?"Discard selected working tree edits? This cannot be undone.":
+        "Select a block or individual additions and deletions.")} tone={error || discard()?"negative":"muted"} size="meta"/>
+      <List class="flex-1" each={items} estimatedItemSize={24} keyExtractor={r=>r.key}>
+        {r=><View role="button" accessibilityLabel={r().key} class="flex-row items-center px-2 gap-2"
+          style={{height:24,backgroundColor:r().title?colors().chip:r().ids.length?
+            (r().added?colors().addition:colors().removal):undefined}}
+          onPress={()=>{if (r().ids.length) toggle(r().ids);}}>
+          <View style={{width:16}}>
+            <If when={r().ids.length}><Icon size={14} name={mark(r().ids)} color={colors().accent}/></If>
+          </View>
+          <Label mono size="meta" text={r().label} grow tone={r().title?"accent":"ink"}/>
+        </View>}
+      </List>
+      <View class="flex-row items-center justify-end gap-2">
+        <Button label="Cancel" action={close}/>
+        <If when={!index}>
+          <Button label={discard()?"Confirm discard":"Discard lines"} disabled={!checked().size || !!error}
+            action={()=>discard()?apply("Discard lines"):discard.set(true)}/>
+        </If>
+        <Button label={index?"Unstage lines":"Stage lines"} primary disabled={!checked().size || !!error}
+          action={()=>apply(index?"Unstage lines":"Stage lines")}/>
+      </View>
+    </View>
+  </>;
+}

@@ -14,6 +14,7 @@ macOS 原生 TSX 应用，使用 Apple Silicon Homebrew NSH 0.10.1。进入本�
 - 详情中的目录图标切换完整提交快照。按需读取文件正文，不执行 checkout。子模块显示对象 ID。快照一次读取文件目录，打开单个文件时再加载正文。
 - 预览工具栏的时钟图标沿所选版本追溯文件历史，使用 Git --follow 追踪改名。文件历史暂时独立于全局筛选，点击文件名旁的关闭按钮恢复原条件。
 - Diff 使用原生 DiffView，支持 Unified / Split、拖动分隔线、最大化和关闭。选项菜单可忽略空白或选择 3、10、30 行上下文。⌘[ 和 ⌘] 跳转上一个和下一个差异块。二进制、冲突和无法安全解码的文本不展开。补丁和文件正文预览限制为 2,097,152 个 JS 字符单元。
+- 对已跟踪的普通文本修改，关闭忽略空白后可从 Diff options → Select changes… 勾选差异块或单行。工作区可暂存或二次确认后丢弃，Index 可取消暂存。只提交选中行时，先暂存这些行，再仅勾选 Index 中的文件。包含末尾换行标记的块需要整块操作。写入前会重新读取并核对补丁，再运行 Git 应用检查。
 - ⌘R 或重新激活应用后刷新。Activity 保留最近 60 条命令类型、耗时和退出码，错误详情可复制。关闭主窗口或切换工作树会取消读取任务。Dock 重开恢复最近仓库。
 - 最近仓库、工作树分组及草稿使用 NSH Storage，独立于旧客户端。Git 使用环境 PATH 中的 git，按参数数组传递 -C，关闭可选锁、fsmonitor、外部 diff 和 textconv。请只打开可信本地仓库。
 
@@ -58,9 +59,14 @@ python3 integration.py --history
 python3 integration.py --write
 python3 branches.py
 python3 rewrite.py
+# 大仓库和关窗释放专项验证
+python3 large.py 1000000 50000
+python3 memory.py
 python3 integration.py --stress
 ../../tools/shots.sh
 nsh package --target macos --sign - -o .nsh/package
 ```
 
 无头验证包含旧原型 10 次关窗重开。原生集成检查工作区、暂存区、历史、跨页搜索、切换和 Index 不变。写入模式只操作临时工作树与本地裸仓库，验证勾选提交、拒绝钩子、修订、推送和文件菜单。branches.py 使用临时工作树和本地裸仓库，限制为 file 协议，覆盖分支切换、同步、过期租约、冲突中止与继续。压力模式额外切换提交 100 次和仓库 20 次，输出 NSH 性能采样。截图在 files.local/shots。打包使用本地签名。
+
+large.py 在临时仓库检查历史搜索与快照末尾的文件读取。memory.py 在独立应用副本中记录十次关窗重开时的会话数、历史记录数和进程常驻内存。关窗释放仓库会话，保留 Dock 时原生进程仍占用内存。

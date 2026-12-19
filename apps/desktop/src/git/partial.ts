@@ -60,8 +60,10 @@ export function selectedPatch(patch:PartialPatch,ids:Set<number>,reverse:boolean
     }
     const minus=output.filter(l=>l[0]!=="+").length;
     const plus=output.filter(l=>l[0]!=="-").length;
-    const old=reverse?block.next-offset:block.old;
-    const next=reverse?block.next:block.old+offset;
+    // 空区间使用前一行的行号，例如空文件开头是 0,0。
+    const shift=offset+Number(minus===0)-Number(plus===0);
+    const old=reverse?block.next-shift:block.old;
+    const next=reverse?block.next:block.old+shift;
     result+="@@ -"+old+","+minus+" +"+next+","+plus+" @@\n"+output.join("\n")+"\n";
     offset+=plus-minus;
   }

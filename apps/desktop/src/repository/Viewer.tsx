@@ -48,11 +48,14 @@ export function Viewer(p: { w: Workbench }) {
           <If when={!file().object}>
             <MenuButton accessibilityLabel="Diff options" class="items-center justify-center" style={{width:24,height:28}}
               items={[
+                ...((file().source==="index" || file().source==="work") && file().status==="M" ?
+                  [{id:"lines",label:"Select changes…",disabled:!w.preview().patch || w.ignoreSpace() || !!w.writing() || !!w.pending()}] : []),
                 {id:"next",label:"Next change  ⌘]"},
                 {id:"prev",label:"Previous change  ⌘["},
                 {id:"ignore",label:"Ignore whitespace",checked:w.ignoreSpace()},
                 ...[3,10,30].map(n => ({id:String(n),label:n+" context lines",checked:w.context()===n})),
               ]} onSelect={e => {
+                if (e.id==="lines") return w.lines.set(true);
                 if (e.id==="next" || e.id==="prev") return jump(e.id==="next");
                 if (e.id==="ignore") w.ignoreSpace.set(!w.ignoreSpace());
                 else w.context.set(Number(e.id));
