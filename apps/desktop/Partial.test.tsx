@@ -18,3 +18,19 @@ test("empty sides use the preceding line number in either direction",()=>{
     for (const reverse of [true,false]) expect(selectedPatch(patch,ids,reverse)).toBe(header+body);
   }
 });
+
+import { ranges, selectedIds } from "./src/ui/diff/selection";
+
+test("native ranges map both sides, skip context and check offsets after gaps",async()=>{
+  const patch=parsePatch("diff --git a/a b/a\nindex 123..456 100644\n--- a/a\n+++ b/a\n@@ -4,3 +4,3 @@\n-a\n+b\n keep\n-c\n+d\n@@ -30 +30 @@\n-e\n+f\n");
+  const view={lineInfo:async(side:"new"|"old",line:number)=>({file:0,side,line,number:[4,5,6,30][line]})};
+  const changes=async(selection:ReturnType<typeof ranges>)=>{
+    const ids=await selectedIds(view,patch,selection);
+    return patch.blocks.flatMap(b=>b.lines).filter(l=>ids.has(l.id)).map(l=>l.raw);
+  };
+  expect(await changes(ranges({file:0,index:1,oldStart:2,newStart:2,oldLines:1,newLines:1}))).toEqual(["-c","+d"]);
+  expect(await changes([{side:"new",start:0,end:3}])).toEqual(["+b","+d","+f"]);
+  expect(await changes([{side:"old",start:3,end:3}])).toEqual(["-e"]);
+  await expect(changes([{side:"old",start:1,end:1}])).rejects.toThrow();
+  await expect(changes([{side:"new",start:3,end:4}])).rejects.toThrow();
+});
