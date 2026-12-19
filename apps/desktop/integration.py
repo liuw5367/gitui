@@ -178,6 +178,18 @@ await app.press("logo.bin")
 await app.waitUntil(() => app.texts().includes("Binary file"))
 await app.press("Show changes")
 await app.waitUntil(() => app.texts().includes("Changed files"))
+await app.wait(350)
+await app.press("Diff options")
+await app.wait(150)
+await app.chooseMenuItem("10 context lines")
+await app.waitUntil(() => app.texts().includes("const value = 0;"))
+await app.wait(350)
+await app.press("Diff options")
+await app.wait(150)
+await app.chooseMenuItem("Ignore whitespace")
+await app.waitUntil(() => app.texts().includes("const value = 1;"))
+await app.keyboard.press("mod+]")
+await app.keyboard.press("mod+[")
 """
     if "--write" in sys.argv:
         def drive(actions):

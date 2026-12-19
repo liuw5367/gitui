@@ -1,6 +1,7 @@
 import { Sha } from "../ui/Sha";
-import { Scroll, Text, signal, View } from "nsh";
-import { DiffView } from "nsh/base";
+import { Icon } from "../ui/Icon";
+import { keymap, Scroll, Text, signal, View } from "nsh";
+import { DiffView, type DiffViewRef, MenuButton } from "nsh/base";
 import { colors, transition, type } from "../design/theme";
 import { Button, Label, Segments } from "../ui/Controls";
 import { CopyButton, Selectable } from "../ui/Copy";
@@ -9,6 +10,13 @@ import type { Workbench } from "./workbench";
 
 export function Viewer(p: { w: Workbench }) {
   const w = p.w;
+  let view:DiffViewRef|undefined;
+  function jump(forward:boolean) {
+    if (!w.preview().patch || !view) return;
+    void (forward?view.nextHunk():view.previousHunk()).catch(e => w.errors.update(errors => ({...errors,Diff:String(e)})));
+  }
+  keymap.bind("mod+]",() => jump(true),{when:"notEditing"});
+  keymap.bind("mod+[",() => jump(false),{when:"notEditing"});
   const mode = signal("Unified");
   const height = signal(600);
   const ratio = signal(0.5);
@@ -37,6 +45,22 @@ export function Viewer(p: { w: Workbench }) {
           </If>
           <CopyButton label="Copy path" text={file().path} />
           <If when={!file().object}><View style={{width:138}}><Segments label="Diff layout" options={["Unified","Split"]} value={mode()} change={v => mode.set(v)} /></View></If>
+          <If when={!file().object}>
+            <MenuButton accessibilityLabel="Diff options" class="items-center justify-center" style={{width:24,height:28}}
+              items={[
+                {id:"next",label:"Next change  ⌘]"},
+                {id:"prev",label:"Previous change  ⌘["},
+                {id:"ignore",label:"Ignore whitespace",checked:w.ignoreSpace()},
+                ...[3,10,30].map(n => ({id:String(n),label:n+" context lines",checked:w.context()===n})),
+              ]} onSelect={e => {
+                if (e.id==="next" || e.id==="prev") return jump(e.id==="next");
+                if (e.id==="ignore") w.ignoreSpace.set(!w.ignoreSpace());
+                else w.context.set(Number(e.id));
+                w.showFile(file());
+              }}>
+              <Icon name="SlidersHorizontal" size={14} color={w.ignoreSpace() || w.context()!==3 ? colors().accent : colors().ink}/>
+            </MenuButton>
+          </If>
           <Button compact label={w.full()?"Restore":"Maximize"} icon={w.full()?"Minimize2":"Maximize2"}
             action={() => {transition(); w.full.set(!w.full());}} />
           <Button compact label="Close diff" icon="X" action={() => w.showFile(null)} />
@@ -50,7 +74,7 @@ export function Viewer(p: { w: Workbench }) {
         <If when={w.preview().patch} else={<View class="flex-1 items-center justify-center px-4">
           <Label text={w.errors().Diff || w.preview().message || "Loading diff…"} tone="muted" />
         </View>}>
-          <DiffView class="flex-1" patch={w.preview().patch} lineNumbers fontSize={type.meta}
+          <DiffView ref={node => {view=node;}} contextLines={w.context()} class="flex-1" patch={w.preview().patch} lineNumbers fontSize={type.meta}
             layout={mode()==="Split" ? "split" : "unified"}/>
         </If>
         </If>

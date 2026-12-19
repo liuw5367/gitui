@@ -3,7 +3,7 @@ import type { Change, Commit } from "./parse";
 import { comparison } from "./details";
 import { diffFlags } from "./changes";
 
-export async function diff(git: Git, f: Change, commit: Commit | null) {
+export async function diff(git: Git, f: Change, commit: Commit | null, lines=3, ignore=false) {
   if (f.binary) return { message:"Binary file" };
   if (f.source === "conflict") return { message:"Unresolved conflict" };
   if (f.path.includes("\uFFFD") || f.oldPath?.includes("\uFFFD"))
@@ -11,9 +11,10 @@ export async function diff(git: Git, f: Change, commit: Commit | null) {
   const base = f.source === "commit" ? comparison(commit!) :
     f.source === "index" ? ["diff","--cached"] : ["diff"];
   const paths = f.oldPath ? [f.oldPath, f.path] : [f.path];
+  const options = ["--unified="+lines,...(ignore?["--ignore-all-space"]:[])];
   const args = f.source === "untracked"
-    ? ["diff","--no-index","--no-ext-diff","--no-textconv","--no-color","--","/dev/null",f.path]
-    : [...base,...diffFlags,"--patch","--",...paths];
+    ? ["diff","--no-index","--no-ext-diff","--no-textconv","--no-color",...options,"--","/dev/null",f.path]
+    : [...base,...diffFlags,"--patch",...options,"--",...paths];
   const patch = await git.run(args,{limit:2*1024*1024});
   if (patch.includes("\uFFFD")) return { message:"Non-UTF-8 content · preview unavailable" };
   if (!patch.includes("\n@@ ")) return {
