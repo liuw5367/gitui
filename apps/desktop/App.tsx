@@ -1,13 +1,20 @@
+import { cleanup, keymap, mount, signal } from "nsh";
+import { Application, Window } from "nsh/desktop";
 import { openGallery } from "./src/ui/Gallery";
-import { keymap } from "nsh";
-import { mount, View } from "nsh";
-import { colors } from "./src/design/theme";
-import { Label } from "./src/ui/Controls";
+import { Shell } from "./src/shell/Shell";
 
 function App() {
+  const visible = signal(true);
   keymap.bind("mod+shift+d", openGallery);
-  return <View class="flex-1 items-center justify-center" style={{ backgroundColor: colors().canvas }}>
-    <Label text="GitUI" size="heading" bold />
-  </View>;
+  cleanup(Application.on("reopen", () => {
+    visible.set(true);
+    Window.get("main")?.focus();
+  }));
+  return <Window id="main" title="GitUI" open={visible()}
+    onOpenChange={event => visible.set(event.open)}
+    defaultSize={{ width: 1160, height: 740 }} minSize={{ width: 760, height: 480 }}>
+    <If when={visible()}><Shell /></If>
+  </Window>;
 }
+
 mount(App);
