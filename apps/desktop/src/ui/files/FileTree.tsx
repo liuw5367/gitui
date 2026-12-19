@@ -84,23 +84,23 @@ export function FileTree(p: { groups: Group[]; select: (file: Change) => void; c
       <Button label="Toggle statistics" icon="SlidersHorizontal" compact action={() => stats.set(!stats())} />
     </View>
     <If when={!visible().length}><Label text={query() ? "No matching files" : p.empty ?? "No changes"} tone="muted" /></If>
-    <List class="flex-1" each={visible()} estimatedItemSize={27} ref={ref => {list = ref;}} keyExtractor={r => r.id}>
+    <List class="flex-1" each={visible()} estimatedItemSize={24} ref={ref => {list = ref;}} keyExtractor={r => r.id}>
       {row => <View class="flex-row items-center">
         <If when={p.check && row().members?.length}>
           <View role="button" focusable accessibilityLabel={"Include "+row().id}
-            class="items-center justify-center" style={{width:20,height:27}} onPress={() => toggle(row())}>
-            <Icon name={mark(row())} color={mark(row())==="Square" ? colors().muted : colors().accent} />
+            class="items-center justify-center" style={{width:20,height:24}} onPress={() => toggle(row())}>
+            <Icon size={13} name={mark(row())} color={mark(row())==="Square" ? colors().muted : colors().accent} />
           </View>
         </If>
         <View role="button" focusable accessibilityLabel={row().file?.path ?? row().title}
         class="flex-1 flex-row items-center gap-1 rounded-md hover:bg-black/5 dark:hover:bg-white/10"
-        style={{ height:27, paddingLeft: Math.min(row().depth, 4)*10+3, paddingRight: 4,
+        style={{ height:24, paddingLeft: Math.min(row().depth, 4)*10+3, paddingRight: 4,
           backgroundColor: (row().file && (selected().size ? selected().has(row().id) :
             p.current && identity(p.current) === row().id)) || (!row().file && cursor() === row().id) ? colors().selected : undefined }}
         onKeyDown={e => move(visible().find(i => i.id === cursor()) ?? row(),e.key,e.modifiers)}
         onPress={e => choose(row(),e.modifiers)}>
-        <Icon name={row().file ? fileIcon(row().file!) : row().open ? "ChevronDown" : "ChevronRight"} size={14} color={colors().muted} />
-        <Label text={row().title} tone={statusTone(row().file?.status)} bold={!row().depth} grow />
+        <Icon name={row().file ? fileIcon(row().file!) : row().open ? "ChevronDown" : "ChevronRight"} size={13} color={colors().muted} />
+        <Label text={row().title} size="meta" tone={statusTone(row().file?.status)} bold={!row().depth} grow />
         <If when={row().folder}><View style={{maxWidth:60}}><Label text={row().folder!} tone="muted" size="small" /></View></If>
         <If when={row().count}><Label text={String(row().count)} size="small" tone="muted" /></If>
         <If when={row().file}>{file => <>

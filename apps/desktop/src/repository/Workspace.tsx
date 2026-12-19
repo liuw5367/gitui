@@ -1,3 +1,4 @@
+import { Sha } from "../ui/Sha";
 import { Activity } from "./Activity";
 import { Viewer } from "./Viewer";
 import { cleanup, effect, keymap, lifecycle, signal, View } from "nsh";
@@ -43,7 +44,10 @@ export function Workspace(p: { repo: Repository; switcher: () => void; onWriting
         <Label text={p.repo.name} bold /><Icon name="ChevronDown" size={13} color={colors().muted} />
       </View>
       <Icon name="GitBranch" color={colors().muted} />
-      <Label text={w.head()} grow />
+      <View class="flex-row items-center gap-1 flex-1">
+        <Label text={w.head()} />
+        <If when={w.refs().find(r => r.current)}>{r => <Sha value={r().sha} label="Copy HEAD SHA" />}</If>
+      </View>
       <Button label={refreshing() ? "Refreshing…" : "Refresh"} icon="RefreshCw" disabled={refreshing() || !!w.writing()} action={refresh}/>
       <Button label={failed() ? "View errors" : "Activity"} icon={failed() ? "CircleAlert" : "RotateCcwClock"}
         compact={!failed()} action={() => activity.set(!activity())} />

@@ -1,6 +1,8 @@
+import { Sha } from "../ui/Sha";
 import { Scroll, Text, View } from "nsh";
 import { colors, type } from "../design/theme";
-import { CopyButton, Selectable } from "../ui/Copy";
+import { shortSha } from "../git/parse";
+import { Selectable } from "../ui/Copy";
 import { Label } from "../ui/Controls";
 import { FileTree } from "../ui/files/FileTree";
 import type { Workbench } from "./workbench";
@@ -20,14 +22,14 @@ export function Details(p: { w: Workbench }) {
             <Label text={commit().committer+" · "+new Date(commit().time*1000).toLocaleString()} size="small" />
           </If>
           <If when={commit().parents.length}>
-            <Label text={(commit().parents.length > 1 ? "First parent diff · " : "Parent · ")+commit().parents.map(id => id.slice(0,7)).join(", ")} size="small" />
+            <Label text={(commit().parents.length > 1 ? "First parent diff · " : "Parent · ")+commit().parents.map(shortSha).join(", ")} size="small" />
           </If>
-          <Each of={w.refs().filter(r => r.sha === commit().sha)}>{r => <Label text={r().name} size="small" tone="accent"/>}</Each>
+
         </Selectable>
       </Scroll>
       <View class="flex-row items-center gap-1">
-        <Label text={commit().sha.slice(0,10)} mono size="meta" tone="accent" grow />
-        <CopyButton label="Copy full SHA" text={commit().sha} />
+        <Label text={w.refs().filter(r => r.sha === commit().sha).map(r => r.name).join(", ")} size="meta" tone="accent" grow />
+        <Sha value={commit().sha} />
         <Label text={"+"+sum("added")} tone="positive" size="small" />
         <Label text={"−"+sum("deleted")} tone="negative" size="small" />
       </View>

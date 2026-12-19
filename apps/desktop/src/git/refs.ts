@@ -1,3 +1,4 @@
+import { shortSha } from "./parse";
 import { GitFailure, type Git } from "./executor";
 export interface Ref {
   name: string; full: string; sha: string; current: boolean; upstream: string; tracking: string;
@@ -22,6 +23,6 @@ export async function references(git: Git) {
     return { refs, head:branch.trim() + " · no commits" };
   } catch (e) {
     if (!(e instanceof GitFailure) || e.code !== 1) throw e;
-    return { refs, head:"Detached · " + (await git.run(["rev-parse","--short","HEAD"])).trim() };
+    return { refs, head:"Detached · " + shortSha((await git.run(["rev-parse","HEAD"])).trim()) };
   }
 }

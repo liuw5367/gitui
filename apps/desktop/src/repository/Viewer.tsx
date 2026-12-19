@@ -1,3 +1,4 @@
+import { Sha } from "../ui/Sha";
 import { signal, View } from "nsh";
 import { DiffView } from "nsh/base";
 import { colors, transition, type } from "../design/theme";
@@ -27,8 +28,9 @@ export function Viewer(p: { w: Workbench }) {
           </View>
         </If>
         <View class="flex-row items-center pl-3 pr-1 gap-1 h-10">
-          <Label text={file().source === "index" ? "Index" : file().source === "commit" ? w.selected()!.sha.slice(0,7) : "Local"}
-            size="small" tone="accent" />
+          <If when={file().source==="commit"} else={<Label text={file().source === "index" ? "Index" : "Local"} size="small" tone="accent" />}>
+            <Sha value={w.selected()!.sha} label="Copy diff SHA" />
+          </If>
           <Label text={file().oldPath ? file().oldPath+" → "+file().path : file().path} bold grow />
           <CopyButton label="Copy path" text={file().path} />
           <View style={{width:138}}><Segments label="Diff layout" options={["Unified","Split"]} value={mode()} change={v => mode.set(v)} /></View>

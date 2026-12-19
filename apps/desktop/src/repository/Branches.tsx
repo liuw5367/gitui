@@ -1,3 +1,4 @@
+import { Sha } from "../ui/Sha";
 import { signal, Scroll, View } from "nsh";
 import { Input } from "nsh/base";
 import { colors, type } from "../design/theme";
@@ -32,6 +33,7 @@ export function Branches(p: { w: Workbench }) {
                     <If when={r().upstream}><Label text={r().upstream+"  "+r().tracking} tone="muted" size="small"/></If>
                   </View>
                 </View>
+                <Sha value={r().sha} label={"Copy SHA "+r().name} />
                 <CopyButton label={"Copy "+r().name} text={r().name} />
               </View>
             }</Each>

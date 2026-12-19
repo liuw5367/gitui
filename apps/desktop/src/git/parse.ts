@@ -61,3 +61,5 @@ export function withStats(files: Change[], data: string) {
   }
   return files.map(f => ({ ...f, ...stats.get(f.path) }));
 }
+
+export const shortSha = (id:string) => id.slice(0,8);
