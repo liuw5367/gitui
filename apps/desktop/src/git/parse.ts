@@ -5,6 +5,7 @@ export interface Change {
   added?: number; deleted?: number; binary?: boolean;
 }
 export interface Commit {
+  historicalPath?:string;
   sha: string; parents: string[]; title: string; author: string; email: string;
   committer: string; authored: number; time: number;
 }

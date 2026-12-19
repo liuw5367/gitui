@@ -49,12 +49,19 @@ export function Timeline(p: {w: Workbench}) {
   }
   return <View class="flex-1" onLayout={e => wide.set(e.bounds.size.width > 670)}>
     <View class="flex-row items-center px-4 gap-2 h-12">
-      <Label text="History" size="title" bold />
+      <If when={w.fileScope()} else={<Label text="History" size="title" bold />}>{scope =>
+        <View class="flex-row items-center" style={{maxWidth:wide()?240:145}}>
+          <Label text={scope().path} size="meta" bold tone="accent"/>
+          <Button label="Exit file history" compact icon="X" action={() => w.follow(null)}/>
+        </View>
+      }</If>
       <Label text={w.busy().includes("History") ? "Loading…" : w.history().length + (w.more() ? "+" : "")} tone="muted" size="meta" grow />
       <Button label="Select commits" compact icon="SquareCheck" primary={multi()} action={() => multi.set(!multi())}/>
+      <If when={!w.fileScope()}>
       <Button label="History filters" compact icon="SlidersHorizontal" primary={filtering() || !!w.filtered()} action={() => filtering.set(!filtering())}/>
       <If when={w.filtered()}><Label text={String(w.filtered())} tone="accent" size="meta"/></If>
-      <View class="flex-row items-center px-2 gap-1 rounded-md" style={{backgroundColor:colors().sidebar}}>
+      </If>
+      <If when={!w.fileScope()}><View class="flex-row items-center px-2 gap-1 rounded-md" style={{backgroundColor:colors().sidebar}}>
         <Icon name="Search" color={colors().muted} size={14}/>
         <Input accessibilityLabel="Search commits" value={w.search()} placeholder="Message or SHA"
           onChange={e => {
@@ -63,7 +70,7 @@ export function Timeline(p: {w: Workbench}) {
             clearTimeout(delay);
             delay = setTimeout(() => w.loadHistory(),240);
           }} style={{width:wide()?190:140,height:28,fontSize:type.meta,color:colors().ink}} />
-      </View>
+      </View></If>
     </View>
     <If when={filtering()}><Filters w={w} close={() => filtering.set(false)} /></If>
     <If when={!filtering()}>
@@ -82,7 +89,7 @@ export function Timeline(p: {w: Workbench}) {
       {c => <View class="flex-row items-center px-4 gap-3 hover:bg-black/5 dark:hover:bg-white/10"
         style={{height:32,backgroundColor:(w.picked().length ? w.picked().some(item => item.sha===c().sha) : w.selected()?.sha === c().sha) ? colors().selected : undefined}}
         role="button" focusable onPress={e => w.select(c(),{platform:multi() || e.modifiers.platform,shift:e.modifiers.shift})}>
-        <If when={!w.search() && !w.authors().length && lanes().get(c().sha) && lanes().get(c().sha)!.column*12+12 <= graphWidth()}
+        <If when={!w.fileScope() && !w.search() && !w.authors().length && lanes().get(c().sha) && lanes().get(c().sha)!.column*12+12 <= graphWidth()}
           else={<Icon name={c().parents.length > 1 ? "GitMerge":"GitCommitHorizontal"} color={colors().accent} />}>
           <Graph row={lanes().get(c().sha)!} width={graphWidth()} />
         </If>

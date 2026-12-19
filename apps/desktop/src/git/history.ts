@@ -2,12 +2,24 @@ import { commits, format } from "./parse";
 import type { Git } from "./executor";
 
 export const pageSize = 200;
-export interface HistoryQuery { text: string; branches?: string[]; authors?: string[] }
+export interface HistoryQuery { file?:{path:string;revision:string} | null; text: string; branches?: string[]; authors?: string[] }
 
 export async function history(git: Git, query: HistoryQuery, offset: number) {
   const text = query.text.trim();
   const args = ["log","--no-show-signature","--topo-order","-z","--format="+format,
     "--skip="+offset,"--max-count="+(pageSize+1),"--fixed-strings","--regexp-ignore-case"];
+  if (query.file) {
+    // --follow 每个提交只跟踪一条路径。Git 在首个文件名前插入换行，文件名本身的换行必须保留。
+    const parts = (await git.run([...args,"--follow","--name-only",query.file.revision,"--",query.file.path])).split("\0");
+    const rows = [];
+    for (let i=0;i+7<parts.length;) {
+      const c = commits(parts.slice(i,i+8).join("\0"))[0];
+      i+=8;
+      if (parts[i]?.startsWith("\n")) c.historicalPath=parts[i++].slice(1);
+      rows.push(c);
+    }
+    return {rows:rows.slice(0,pageSize),more:rows.length>pageSize};
+  }
   for (const author of query.authors ?? []) args.push("--author="+author);
   if (text) args.push("--grep="+text);
   args.push(...(query.branches?.length ? query.branches : ["--all"]), "--");

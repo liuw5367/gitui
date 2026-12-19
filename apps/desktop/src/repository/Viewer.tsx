@@ -32,6 +32,9 @@ export function Viewer(p: { w: Workbench }) {
             <Sha value={file().revision?.sha ?? w.selected()!.sha} label="Copy diff SHA" />
           </If>
           <Label text={file().oldPath ? file().oldPath+" → "+file().path : file().path} bold grow />
+          <If when={file().source!=="untracked" && !file().submodule}>
+            <Button compact icon="RotateCcwClock" label="File history" action={() => w.follow(file())}/>
+          </If>
           <CopyButton label="Copy path" text={file().path} />
           <If when={!file().object}><View style={{width:138}}><Segments label="Diff layout" options={["Unified","Split"]} value={mode()} change={v => mode.set(v)} /></View></If>
           <Button compact label={w.full()?"Restore":"Maximize"} icon={w.full()?"Minimize2":"Maximize2"}
