@@ -31,7 +31,7 @@ export function StashManager(p:{w:Workbench}) {
       if (data.length) show(data[0].files[0]);
     });
   }
-  void w.read("Stashes",stashHistory,data=>{rows.set(data);if(data.length) select(data[0]);});
+  void w.read("Stashes",stashHistory,data=>{rows.set(data);if(data.length) select(data.find(row=>row.oid===w.recoveryStash()?.oid) ?? data[0]);});
   cleanup(()=>{for(const key of ["Stashes","Saved files","Saved diff"]) w.cancel(key);});
   function execute() {
     const action=confirm(), row=selected(), message=name().trim(), extra=include();

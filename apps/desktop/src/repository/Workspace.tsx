@@ -80,6 +80,12 @@ export function Workspace(p: { repo: Repository; switcher: () => void; onWriting
       <Button label="Gallery" icon="Layers" compact action={openGallery} />
     </View>
     <Recovery w={w}/>
+    <If when={!w.pending() && !w.files().some(f=>f.source==="conflict") ? w.recoveryStash() : null}>{entry=>
+      <View class="flex-row items-center gap-2 px-3 py-1" style={{backgroundColor:colors().chip}}>
+        <Label text={"Saved edits · "+entry().title} tone="modified" grow/>
+        <Button label="Review stash" disabled={!!w.writing()} action={()=>w.stashOpen.set(true)}/>
+      </View>
+    }</If>
     <View class="flex-row flex-1">
       <If when={w.sidebar()}>
         <Panel w={w} width={panelWidth()} />

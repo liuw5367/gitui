@@ -1,5 +1,6 @@
+import { stashHistory } from "../git/stashHistory";
 import type { MergeDraft } from "../git/mergeBlocks";
-import { latestStash, type Stash } from "../git/stash";
+import { type Stash } from "../git/stash";
 import { conflictPreview } from "../git/conflicts";
 import { binaryDetails, imagePreview, type Preview } from "../git/media";
 import type { Rewrite, RestorePoint } from "../git/rewrite";
@@ -28,6 +29,7 @@ export function pendingWrite(root:string) { return writes.get(root); }
 
 export class Workbench extends Session {
   stashOpen=signal(false);
+  recoveryStash=signal<Stash|null>(null);
   autoStash=signal(false);
   stash = signal<Stash|null>(null);
   undo = signal<RestorePoint|null>(null);
@@ -300,7 +302,10 @@ export class Workbench extends Session {
         this.showFile(rows.find(f => f.source === active.source && f.path === active.path) ?? null);
       void this.read("Statistics", git => statistics(git,rows), files => this.files.set(files));
     });
-    void this.read("Stash",latestStash,value=>this.stash.set(value));
+    void this.read("Stash",stashHistory,rows=>{
+      this.stash.set(rows[0] ?? null);
+      this.recoveryStash.set(rows.find(row=>row.title.includes(": GitUI · Auto · ")) ?? null);
+    });
     void this.read("Operation",pending,state=>this.pending.set(state));
     void this.read("Remotes",remotes,value=>this.remotes.set(value));
     void this.read("Branches", references, value => {

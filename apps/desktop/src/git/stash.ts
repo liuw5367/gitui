@@ -43,7 +43,8 @@ export async function hasStaged(git:Git) {
 
 export async function withStash<T>(git:Git,action:string,run:()=>Promise<T>):Promise<T> {
   if (!await tracked(git)) return run();
-  const saved=await saveStash(git,action);
+  const head=(await git.run(["rev-parse","HEAD"])).trim();
+  const saved=await saveStash(git,"Auto · "+action+" · "+head.slice(0,8));
   let failure="";
   let result!:T;
   try { result=await run(); }

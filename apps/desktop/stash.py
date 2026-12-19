@@ -105,3 +105,11 @@ await app.waitUntil(()=>app.texts().some(t=>t.includes("Check stash")))
     assert git("branch","--show-current")=="conflicting"
     assert git("show","refs/stash:base")=="preserve me"
     assert git("ls-files","-u")
+    git("restore","--source=HEAD","--staged","--worktree","base")
+    drive("""
+await app.waitUntil(()=>app.texts().includes("Review stash"))
+await app.press("Review stash")
+await app.waitUntil(()=>app.texts().includes("Stashes"))
+await app.press("Close stashes")
+""","untracked")
+    assert git("show","refs/stash:base")=="preserve me"
