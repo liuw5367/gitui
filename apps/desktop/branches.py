@@ -1,5 +1,6 @@
 """分支与同步原生集成测试，全部仓库、远程和用户配置均限定在临时目录。"""
 from pathlib import Path
+import sys
 import os
 import subprocess
 import tempfile
@@ -8,7 +9,7 @@ os.chdir(Path(__file__).resolve().parent)
 with tempfile.TemporaryDirectory(dir="/private/tmp",prefix="gitui-sync-") as folder:
     root = Path(folder)
     repo, remote, peer = (root/name for name in ["work","remote.git","peer"])
-    env = dict(os.environ,GIT_CONFIG_GLOBAL="/dev/null",GIT_CONFIG_NOSYSTEM="1",
+    env = dict(os.environ,GIT_ALLOW_PROTOCOL="file",GIT_CONFIG_GLOBAL="/dev/null",GIT_CONFIG_NOSYSTEM="1",
                GIT_AUTHOR_NAME="Fixture",GIT_COMMITTER_NAME="Fixture",
                GIT_AUTHOR_EMAIL="user@example.invalid",GIT_COMMITTER_EMAIL="user@example.invalid")
 
@@ -34,7 +35,32 @@ await app.wait(300)
     git("remote","add","origin",str(remote))
     git("push","-qu","origin","main","main:topic")
     git("branch","local")
-    drive("""
+    def suite(name):
+        return len(sys.argv)==1 or name in sys.argv[1:]
+
+    def sync_action(label, action, confirm=True):
+        button = f'await app.press("{action}")' if confirm else ""
+        return f"""
+await app.press("Sync")
+await app.chooseMenuItem("{label}")
+await app.wait(250)
+{button}
+await app.waitUntil(() => app.texts().includes("{action} succeeded"))
+await app.wait(350)
+"""
+
+    if suite("fetch"):
+        git("branch","incoming",cwd=remote)
+        git("branch","-d","topic",cwd=remote)
+        drive(sync_action("Fetch origin","Fetch",False)+sync_action("Fetch all","Fetch all",False))
+        assert git("branch","-r","--list","origin/topic")
+        assert git("branch","-r","--list","origin/incoming")
+        drive(sync_action("Fetch & prune origin…","Fetch & prune"))
+        assert not git("branch","-r","--list","origin/topic")
+        git("push","-q","origin","main:topic")
+
+    if suite("branches"):
+        drive("""
 await app.press("Switch branch")
 await app.press("Switch to local")
 await app.press("Switch")
@@ -45,11 +71,11 @@ await app.press("Switch to origin/topic")
 await app.press("Track")
 await app.waitUntil(() => app.texts().includes("Track succeeded"))
 """)
-    assert git("branch","--show-current")=="topic"
-    assert git("rev-parse","--abbrev-ref","@{u}")=="origin/topic"
-    def menu(branch, title, action, name=""):
-        enter = f'await app.type("Branch name","{name}")' if name else ""
-        return f"""
+        assert git("branch","--show-current")=="topic"
+        assert git("rev-parse","--abbrev-ref","@{u}")=="origin/topic"
+        def menu(branch, title, action, name=""):
+            enter = f'await app.type("Branch name","{name}")' if name else ""
+            return f"""
 await app.press("Switch branch")
 await app.press("Actions {branch}")
 await app.chooseMenuItem("{title}…")
@@ -59,12 +85,12 @@ await app.press("{action}")
 await app.waitUntil(() => app.texts().includes("{action} succeeded"))
 await app.wait(350)
 """
-    drive(menu("topic","New branch from here","Create","feature/ui")+
-          menu("feature/ui","Rename branch","Rename","feature/new")+
-          menu("local","Delete branch","Delete"))
-    assert git("branch","--show-current")=="feature/new"
-    assert not git("branch","--list","local","feature/ui")
-    drive("""
+        drive(menu("topic","New branch from here","Create","feature/ui")+
+              menu("feature/ui","Rename branch","Rename","feature/new")+
+              menu("local","Delete branch","Delete"))
+        assert git("branch","--show-current")=="feature/new"
+        assert not git("branch","--list","local","feature/ui")
+        drive("""
 await app.rightClick("Seed")
 await app.chooseMenuItem("Checkout commit…")
 await app.wait(250)
@@ -77,4 +103,4 @@ await app.type("Branch name","from-history")
 await app.press("Create")
 await app.waitUntil(() => app.texts().includes("Create succeeded"))
 """)
-    assert git("branch","--show-current")=="from-history"
+        assert git("branch","--show-current")=="from-history"

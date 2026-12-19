@@ -1,3 +1,4 @@
+import { SyncMenu, SyncDialog } from "./Sync";
 import { BranchDialog } from "./BranchPicker";
 import { Sha } from "../ui/Sha";
 import { Activity } from "./Activity";
@@ -21,7 +22,8 @@ export function Workspace(p: { repo: Repository; switcher: () => void; onWriting
   const refresh = () => { if (!refreshing()) w.refresh(); };
   keymap.bind("mod+r", refresh);
   keymap.bind("escape", () => {
-    if (w.dialog()) w.dialog.set(null);
+    if (w.syncDialog()) w.syncDialog.set(null);
+    else if (w.dialog()) w.dialog.set(null);
     else if (activity()) activity.set(false);
     else if (w.filtering()) w.filtering.set(false);
     else if (w.full()) w.full.set(false);
@@ -56,6 +58,7 @@ export function Workspace(p: { repo: Repository; switcher: () => void; onWriting
         <If when={w.headSha()}>{sha => <Sha value={sha()} label="Copy HEAD SHA" />}</If>
         <If when={w.current()?.tracking}>{tracking => <Label text={tracking()} tone="muted" size="small"/>}</If>
       </View>
+      <SyncMenu w={w}/>
       <Button label={refreshing() ? "Refreshing…" : "Refresh"} icon="RefreshCw" disabled={refreshing() || !!w.writing()} action={refresh}/>
       <Button label={failed() ? "View errors" : "Activity"} icon={failed() ? "CircleAlert" : "RotateCcwClock"}
         compact={!failed()} action={() => activity.set(!activity())} />
@@ -75,6 +78,7 @@ export function Workspace(p: { repo: Repository; switcher: () => void; onWriting
         </If>
       </View>
     </If>
+    <SyncDialog w={w}/>
     <BranchDialog w={w}/>
     <If when={activity()}><Activity w={w} close={() => activity.set(false)}/></If>
   </View>;

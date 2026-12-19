@@ -1,3 +1,4 @@
+import { remotes, type SyncRequest } from "../git/sync";
 import type { Action, Request, Target } from "../git/branches";
 import { snapshot, contents } from "../git/snapshot";
 import { Git } from "../git/executor";
@@ -15,6 +16,8 @@ import { Session } from "./session";
 import { identity, rows, type Group } from "../ui/files/tree";
 
 export class Workbench extends Session {
+  remotes = signal<string[]>([]);
+  syncDialog = signal<SyncRequest|null>(null);
   dialog = signal<"picker"|Request|null>(null);
   current() { return this.refs().find(r=>r.current); }
   request(action:Action,target:Target) {
@@ -36,7 +39,7 @@ export class Workbench extends Session {
   pushing = signal<Git | null>(null);
   writing = signal("");
   notice = signal("");
-  async write(label: string, run: (git: Git) => Promise<void>) {
+  async write(label: string, run: (git: Git) => Promise<void>, preserveChecks=false) {
     if (this.writing() || this.busy().includes("Changes")) return;
     this.writing.set(label);
     this.notice.set("");
@@ -46,7 +49,7 @@ export class Workbench extends Session {
     try {
       await run(git);
       this.notice.set(label+" succeeded");
-      this.checked.set(new Set());
+      if (!preserveChecks) this.checked.set(new Set());
     } catch (e) {
       this.errors.update(old => ({...old,Write:String(e)}));
     } finally {
@@ -226,6 +229,7 @@ export class Workbench extends Session {
         this.showFile(rows.find(f => f.source === active.source && f.path === active.path) ?? null);
       void this.read("Statistics", git => statistics(git,rows), files => this.files.set(files));
     });
+    void this.read("Remotes",remotes,value=>this.remotes.set(value));
     void this.read("Branches", references, value => {
       this.head.set(value.head);
       this.headSha.set(value.sha ?? "");
