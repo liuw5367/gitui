@@ -1,3 +1,4 @@
+import { Timeline } from "./Timeline";
 import { cleanup, View } from "nsh";
 import { colors, layout } from "../design/theme";
 import { Button, Label } from "../ui/Controls";
@@ -26,7 +27,7 @@ export function Workspace(p: { repo: Repository; switcher: () => void }) {
     </View>
     <View class="flex-row flex-1">
       <If when={w.sidebar()}><Panel w={w} /></If>
-      <View class="flex-1 items-center justify-center"><Label text={w.active()?.path ?? w.target()?.sha ?? p.repo.version} tone="muted" /></View>
+      <Timeline w={w} />
     </View>
   </View>;
 }

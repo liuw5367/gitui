@@ -42,8 +42,10 @@ await app.waitUntil(() => app.texts().includes("Staged"))
 await app.press("Changelists")
 await app.waitUntil(() => app.texts().includes("Default Changelist"))
 await app.press("Branches")
-await app.press("feature/test")
+await app.press("feature/test >> nth=0")
 await app.waitUntil(() => app.texts().includes("Local · 2"))
+await app.waitUntil(() => app.texts().includes("Initial commit"))
+await app.press("Update workspace")
 '''
     subprocess.run(["/opt/homebrew/bin/nsh","test","--target","macos","App.tsx"],
                    text=True,input=steps.replace("ROOT",str(repo)),check=True)

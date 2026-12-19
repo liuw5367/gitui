@@ -1,0 +1,86 @@
+import { cleanup, computed, effect, List, signal, View } from "nsh";
+import { Input } from "nsh/base";
+import type { ListRef } from "nsh/types";
+import { colors, type } from "../design/theme";
+import { Label, Button } from "../ui/Controls";
+import { Icon } from "../ui/Icon";
+import type { Workbench } from "./workbench";
+
+function date(seconds: number) {
+  const value = new Date(seconds * 1000);
+  const two = (n: number) => String(n).padStart(2,"0");
+  return two(value.getMonth()+1)+"/"+two(value.getDate())+" "+two(value.getHours())+":"+two(value.getMinutes());
+}
+
+export function Timeline(p: {w: Workbench}) {
+  const w = p.w;
+  const wide = signal(true);
+  let ref: ListRef | undefined;
+  let delay: number | undefined;
+  cleanup(() => clearTimeout(delay));
+  const badges = computed(() => {
+    const map = new Map<string,string>();
+    for (const r of w.refs()) if (r.current || !map.has(r.sha)) map.set(r.sha,r.name);
+    return map;
+  });
+  effect(() => {
+    const target = w.target();
+    if (!target || w.tab() !== "Branches") return;
+    const index = w.history().findIndex(c => c.sha === target.sha);
+    if (index >= 0) {
+      const timer = setTimeout(() => ref?.scrollToIndex({index,viewPosition:0.35,animated:false}),40);
+      return () => clearTimeout(timer);
+    }
+  });
+  function move(delta: number) {
+    const i = w.history().findIndex(c => c.sha === w.selected()?.sha) + delta;
+    if (w.history()[i]) {
+      w.select(w.history()[i]);
+      ref?.scrollToIndex({index:i,viewPosition:0.5,animated:false});
+    }
+  }
+  return <View class="flex-1" onLayout={e => wide.set(e.bounds.size.width > 670)}>
+    <View class="flex-row items-center px-4 gap-2 h-12">
+      <Label text="History" size="title" bold />
+      <Label text={w.busy().includes("History") ? "Loading…" : w.history().length + (w.more() ? "+" : "")} tone="muted" size="meta" grow />
+      <View class="flex-row items-center px-2 gap-1 rounded-md" style={{backgroundColor:colors().sidebar}}>
+        <Icon name="Search" color={colors().muted} size={14}/>
+        <Input accessibilityLabel="Search commits" value={w.search()} placeholder="Message or SHA"
+          onChange={e => {
+            w.search.set(e.value);
+            w.cancel("History");
+            clearTimeout(delay);
+            delay = setTimeout(() => w.loadHistory(),240);
+          }} style={{width:wide()?190:140,height:28,fontSize:type.meta,color:colors().ink}} />
+      </View>
+    </View>
+    <View class="flex-row items-center h-7 px-4 gap-3" style={{backgroundColor:colors().toolbar,borderTopWidth:1,borderBottomWidth:1,borderColor:colors().line}}>
+      <Label text="Commit" tone="muted" size="meta" grow />
+      <If when={wide()}><View style={{ width:105 }}><Label text="Author" size="meta" tone="muted"/></View></If>
+      <View style={{width:85}}><Label text="Date" size="meta" tone="muted"/></View>
+      <View style={{width:66}}><Label text="SHA" size="meta" tone="muted"/></View>
+    </View>
+    <If when={!w.history().length && !w.busy().includes("History")}>
+      <View class="items-center py-8"><Label text={w.errors().History || "No matching commits"} tone="muted"/></View>
+    </If>
+    <List class="flex-1" each={w.history()} estimatedItemSize={35} keyExtractor={item => item.sha}
+      ref={node => {ref=node;}} onLoadMore={() => w.loadHistory(true)} loadMoreThreshold={8}
+      onKeyDown={e => { if(e.key === "ArrowUp") move(-1); if(e.key === "ArrowDown") move(1); }}>
+      {c => <View class="flex-row items-center px-4 gap-3 hover:bg-black/5 dark:hover:bg-white/10"
+        style={{height:35,backgroundColor:w.selected()?.sha === c().sha ? colors().selected : undefined}}
+        role="button" focusable onPress={() => w.select(c())}>
+        <Icon name={c().parents.length > 1 ? "GitMerge":"GitCommitHorizontal"} color={colors().accent} />
+        <If when={wide() && badges().has(c().sha)}>
+          <View class="rounded px-1 py-0.5" style={{maxWidth:120,backgroundColor:colors().selected}}>
+            <Label text={badges().get(c().sha)!} tone="accent" size="small" bold />
+          </View>
+        </If>
+        <Label text={c().title} grow />
+        <If when={wide()}><View style={{width:105}}><Label text={c().author} size="meta" tone="muted"/></View></If>
+        <View style={{width:85}}><Label text={date(c().time)} size="meta" tone="muted"/></View>
+        <View style={{width:66}}><Label text={c().sha.slice(0,7)} mono size="small" tone="muted"/></View>
+      </View>}
+    </List>
+    <If when={w.more()}><Button label="Load more" action={() => w.loadHistory(true)} /></If>
+  </View>;
+}

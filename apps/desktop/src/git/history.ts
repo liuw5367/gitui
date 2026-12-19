@@ -1,0 +1,25 @@
+import { commits, format } from "./parse";
+import type { Git } from "./executor";
+
+export const pageSize = 200;
+export interface HistoryQuery { text: string; branches?: string[]; authors?: string[] }
+
+export async function history(git: Git, query: HistoryQuery, offset: number) {
+  const text = query.text.trim();
+  const args = ["log","--no-show-signature","--topo-order","-z","--format="+format,
+    "--skip="+offset,"--max-count="+(pageSize+1),"--fixed-strings","--regexp-ignore-case"];
+  for (const author of query.authors ?? []) args.push("--author="+author);
+  if (text) args.push("--grep="+text);
+  args.push(...(query.branches?.length ? query.branches : ["--all"]), "--");
+  const result = commits(await git.run(args));
+  const page = result.slice(0,pageSize);
+  // 至少四位十六进制字符才额外尝试用 Git 解析短提交号。
+  if (!offset && /^[0-9a-f]{4,64}$/i.test(text)) {
+    const hit = await commitById(git,text).catch(() => undefined);
+    if (hit && !page.some(c => c.sha === hit.sha)) page.unshift(hit);
+  }
+  return { rows:page, more:result.length > pageSize };
+}
+export async function commitById(git: Git, id: string) {
+  return commits(await git.run(["log","--no-show-signature","-1","-z","--format="+format,id,"--"]))[0];
+}

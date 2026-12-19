@@ -1,3 +1,5 @@
+import { history, commitById, pageSize } from "../git/history";
+import type { Commit } from "../git/parse";
 import { references, type Ref } from "../git/refs";
 import { defaults, loadLists, reconcile, saveLists } from "./changelists";
 import { signal } from "nsh";
@@ -14,8 +16,40 @@ export class Workbench extends Session {
   head = signal("");
   refs = signal<Ref[]>([]);
   target = signal<Ref | null>(null);
+  selected = signal<Commit | null>(null);
+  search = signal("");
+  history = signal<Commit[]>([]);
+  more = signal(false);
+  private offset = 0;
+  loadHistory(append = false) {
+    if (append && (!this.more() || this.busy().includes("History"))) return;
+    const offset = append ? this.offset : 0;
+    void this.read("History", git => history(git,{text:this.search()},offset), page => {
+      const items = new Map((append ? this.history() : []).map(row => [row.sha,row]));
+      for (const row of page.rows) items.set(row.sha,row);
+      const pin = this.selected();
+      if (this.tab() === "Branches" && !this.search() && pin && !items.has(pin.sha)) {
+        this.history.set([pin, ...items.values()]);
+      } else
+        this.history.set([...items.values()]);
+      this.offset = offset + pageSize;
+      this.more.set(page.more);
+    });
+  }
+  select(c: Commit) {
+    this.cancel("Locate");
+    this.selected.set(c);
+  }
   locate(ref: Ref) {
     this.target.set(ref);
+    this.cancel("Locate");
+    if (this.search()) { this.search.set(""); this.loadHistory(); }
+    this.selected.set(this.history().find(c => c.sha === ref.sha) ?? null);
+    if (!this.selected()) void this.read("Locate", git => commitById(git,ref.sha), row => {
+      if (!row) return;
+      this.selected.set(row);
+      this.history.update(old => [row,...old.filter(c => c.sha !== row.sha)]);
+    });
     this.showFile(null);
   }
   lists = signal(defaults());
@@ -46,6 +80,7 @@ export class Workbench extends Session {
     this.active.set(file);
   }
   refresh() {
+    this.loadHistory();
     this.cancel("Statistics");
     void this.read("Changes", async git => Promise.all([changes(git), loadLists(this.repo.root)]), ([rows, lists]) => {
       this.lists.set(reconcile(lists, rows));
