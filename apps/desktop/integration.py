@@ -153,6 +153,26 @@ await app.waitUntil(() => app.texts().includes("Commit succeeded"))
         assert git("show",":src/shell/App.tsx") == b"const value = 2;\n"
         assert "extra" in file.read_text()
         assert git("diff","--name-only").splitlines() == [b"logo.bin",b"src/shell/App.tsx"]
+        hook = repo/".git/hooks/pre-commit"
+        hook.parent.mkdir(exist_ok=True)
+        hook.write_text("#!/bin/sh\necho rejected >&2\nexit 1\n")
+        hook.chmod(0o755)
+        git("config","core.hooksPath",str(hook.parent))
+        parent = git("rev-parse","HEAD^")
+        drive("""
+await app.press("Amend")
+await app.waitUntil(() => app.value("Draft") === "Only new file")
+await app.type("Draft"," (edited)")
+await app.press("Amend commit")
+await app.waitUntil(() => app.texts().some(t => t.includes("rejected")))
+await app.press("No-verify")
+await app.press("Amend commit")
+await app.waitUntil(() => app.texts().includes("Amend succeeded"))
+""")
+        assert git("rev-parse","HEAD^") == parent
+        assert b"edited" in git("log","-1","--format=%s")
+        assert git("show",":src/shell/App.tsx") == b"const value = 2;\n"
+        assert git("show","HEAD:src/shell/App.tsx") == b"const value = 1;\n"
         sys.exit(0)
     if "--stress" in sys.argv:
         command += ["--fps", "-v"]

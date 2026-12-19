@@ -41,14 +41,31 @@ export function Draft(p: { w: Workbench; group: string }) {
     timer = setTimeout(flush,300);
   }
   const w = p.w;
-  const disabled = () => !!w.writing() || w.busy().includes("Changes") || !text().trim() || !w.checked().size;
+  const amend = signal("");
+  const skip = signal(false);
+  let previous = "";
+  function toggleAmend() {
+    if (w.writing() || w.busy().includes("Amend")) return;
+    if (amend()) { amend.set(""); edit(previous); return; }
+    const before = text();
+    void w.read("Amend",git => git.run(["log","-1","--format=%H%x00%B","HEAD"]),raw => {
+      if (closed || text() !== before) return;
+      const [sha,body] = raw.split("\0");
+      previous = before;
+      amend.set(sha);
+      edit(body.trimEnd());
+    });
+  }
+  const disabled = () => !!w.writing() || w.busy().includes("Changes") || !text().trim() || w.busy().includes("Amend") || (!amend() && !w.checked().size);
   function submit() {
     if (disabled()) return;
     const message = text();
     const files = w.included();
     flush();
-    void w.write("Commit",async git => {
-      await commit(git,files,message);
+    const target = amend(), bypass = skip();
+    void w.write(target ? "Amend" : "Commit",async git => {
+      await commit(git,files,message,target,bypass);
+      amend.set(""); skip.set(false);
       if (!closed && text() === message) { edit(""); flush(); }
     });
   }
@@ -66,6 +83,10 @@ export function Draft(p: { w: Workbench; group: string }) {
     onBlur={flush} onChange={e => edit(e.value)}
     style={{height:64,padding:8,borderRadius:6,backgroundColor:colors().canvas,
       borderWidth:1,borderColor:colors().line,color:colors().ink,fontSize:type.body}} />
-    <Button primary label="Commit checked" disabled={disabled()} action={submit} />
+    <View class="flex-row items-center">
+      <Button icon={amend() ? "SquareCheck" : "Square"} label="Amend" disabled={!!w.writing()} action={toggleAmend} />
+      <Button icon={skip() ? "SquareCheck" : "Square"} label="No-verify" disabled={!!w.writing()} action={() => skip.set(!skip())} />
+    </View>
+    <Button primary label={amend() ? "Amend commit" : "Commit checked"} disabled={disabled()} action={submit} />
   </View>;
 }

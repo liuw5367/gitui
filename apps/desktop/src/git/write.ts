@@ -40,14 +40,16 @@ export function selection(all: Change[], files: Change[]) {
   return {index:false,names};
 }
 
-export async function commit(git: Git, files: Change[], message: string) {
-  if (!message.trim() || !files.length) throw Error("Check files and enter a message");
+export async function commit(git: Git, files: Change[], message: string, amend = "", skip = false) {
+  if (!message.trim() || (!files.length && !amend)) throw Error("Check files and enter a message");
+  if (amend && (await git.run(["rev-parse","HEAD"])).trim() !== amend)
+    throw Error("HEAD changed. Toggle Amend again.");
   const plan = selection(await changes(git),files);
   const fresh = paths(files.filter(f => f.source === "untracked"));
   // --only 跳过未选择的暂存项。新文件先标为 intent-to-add，失败仅撤回本次标记。
   if (fresh.length) await git.run(["add","-N","--",...fresh]);
   try {
-    await git.run(["commit","-F","-",...(plan.index ? [] : ["--only","--",...plan.names])],
+    await git.run(["commit","-F","-",...(amend ? ["--amend"] : []),...(skip ? ["--no-verify"] : []),...(plan.index ? [] : ["--only","--",...plan.names])],
       {input:message,timeout:120000});
   } catch (error) {
     if (fresh.length) {
