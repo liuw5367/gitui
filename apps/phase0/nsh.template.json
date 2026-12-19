@@ -1,0 +1,12 @@
+{
+  "name": "GitUIProbe",
+  "id": "dev.gitui.phase0probe",
+  "version": "1.0.0",
+  "build": 1,
+  "dependencies": {
+    "nsh-ui-sdk": {
+      "github": "realmorrisliu/nsh-ui-sdk",
+      "version": "^0.16.0"
+    }
+  }
+}
