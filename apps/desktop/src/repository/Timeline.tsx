@@ -6,7 +6,7 @@ import { shortSha } from "../git/parse";
 import { cleanup, computed, effect, List, signal, View } from "nsh";
 import { Input } from "nsh/base";
 import type { ListRef } from "nsh/types";
-import { colors, type } from "../design/theme";
+import { colors, glyph, layout, type } from "../design/theme";
 import { Label, Button } from "../ui/Controls";
 import { Icon } from "../ui/Icon";
 import type { Workbench } from "./workbench";
@@ -64,7 +64,7 @@ export function Timeline(p: {w: Workbench}) {
       <If when={w.filtered()}><Label text={String(w.filtered())} tone="accent" size="meta"/></If>
       </If>
       <If when={!w.fileScope()}><View class="flex-row items-center px-2 gap-1 rounded-md" style={{backgroundColor:colors().sidebar}}>
-        <Icon name="Search" color={colors().muted} size={14}/>
+        <Icon name="Search" color={colors().muted} size={glyph.small}/>
         <Input accessibilityLabel="Search commits" value={w.search()} placeholder="Message or SHA"
           onChange={e => {
             w.search.set(e.value);
@@ -92,11 +92,11 @@ export function Timeline(p: {w: Workbench}) {
         <Button label="Load newer" action={() => w.loadHistory(false,true)} />
       </View>
     </If>
-    <List class="flex-1" maintainVisibleContentPosition={{}} each={w.history()} estimatedItemSize={32} keyExtractor={item => item.sha}
+    <List class="flex-1" maintainVisibleContentPosition={{}} each={w.history()} estimatedItemSize={layout.historyRow} keyExtractor={item => item.sha}
       ref={node => {ref=node;}} onLoadMore={() => w.loadHistory(true)} loadMoreThreshold={1}
       onKeyDown={e => { if(e.key === "ArrowUp") move(-1,e.modifiers.shift); if(e.key === "ArrowDown") move(1,e.modifiers.shift); }}>
       {c => <View class="flex-row items-center px-4 gap-3 hover:bg-black/5 dark:hover:bg-white/10"
-        style={{height:32,backgroundColor:(w.picked().length ? w.picked().some(item => item.sha===c().sha) : w.selected()?.sha === c().sha) ? colors().selected : undefined}}
+        style={{height:layout.historyRow,backgroundColor:(w.picked().length ? w.picked().some(item => item.sha===c().sha) : w.selected()?.sha === c().sha) ? colors().selected : undefined}}
         onContextMenu={e=>context(w,{kind:"Commit",name:c().title,sha:c().sha,current:false},e)}
         role="button" focusable onPress={e => w.select(c(),{platform:multi() || e.modifiers.platform,shift:e.modifiers.shift})}>
         <If when={showGraph() && lanes().get(c().sha) && lanes().get(c().sha)!.column*12+12 <= graphWidth()}

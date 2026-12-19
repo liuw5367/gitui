@@ -7,7 +7,7 @@ import { Sha } from "../ui/Sha";
 import { Activity } from "./Activity";
 import { Viewer } from "./Viewer";
 import { cleanup, effect, keymap, lifecycle, signal, View } from "nsh";
-import { colors, layout, transition } from "../design/theme";
+import { colors, glyph, layout, transition } from "../design/theme";
 import { Button, Label } from "../ui/Controls";
 import { Icon } from "../ui/Icon";
 import { Workbench } from "./workbench";
@@ -51,13 +51,13 @@ export function Workspace(p: { repo: Repository; switcher: () => void; onWriting
       <Button label="Toggle sidebar" icon="PanelLeft" compact action={() => { transition(); w.sidebar.set(!w.sidebar()); }} />
       <View role="button" accessibilityLabel="Switch repository" onPress={p.switcher}
         class="flex-row items-center gap-2 rounded-md h-8 px-2 hover:bg-black/5">
-        <Icon name="FolderGit2" color={colors().accent} size={18} />
+        <Icon name="FolderGit2" color={colors().accent} size={glyph.repository} />
         <Label text={p.repo.name} bold /><Icon name="ChevronDown" size={13} color={colors().muted} />
       </View>
       <View class="flex-row items-center gap-1 flex-1">
         <View role="button" accessibilityLabel="Switch branch" class="flex-row items-center gap-1 px-1 h-8 rounded-md hover:bg-black/5 dark:hover:bg-white/10"
           style={{flexShrink:1}} onPress={() => { if (!w.writing() && !w.pending()) w.dialog.set("picker"); }}>
-          <Icon name="GitBranch" color={colors().muted} size={14}/>
+          <Icon name="GitBranch" color={colors().muted} size={glyph.small}/>
           <Label text={w.head()} />
           <Icon name="ChevronDown" size={12} color={colors().muted}/>
         </View>
@@ -76,7 +76,7 @@ export function Workspace(p: { repo: Repository; switcher: () => void; onWriting
       <Viewer w={w} />
     </View>
     <If when={w.writing() || w.errors().Write || w.notice()}>
-      <View class="flex-row items-center px-3" style={{height:26,backgroundColor:colors().chip}}
+      <View class="flex-row items-center px-3" style={{height:layout.status,backgroundColor:colors().chip}}
         onPress={() => activity.set(true)}>
         <Label grow bold tone={w.errors().Write ? "negative" : "accent"}
           text={w.writing() ? w.writing()+"…" : w.errors().Write || w.notice()} />

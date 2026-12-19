@@ -17,7 +17,7 @@ export function Button(p: {
 }) {
   return <View role="button" accessibilityLabel={p.label} disabled={p.disabled}
     class="flex-row items-center justify-center gap-1.5 hover:bg-black/5 dark:hover:bg-white/10 active:opacity-60"
-    style={{ height: layout.row, paddingHorizontal: 8, borderRadius: layout.radius,
+    style={{ height: layout.button, paddingHorizontal: 8, borderRadius: layout.radius,
       opacity: p.disabled ? 0.48 : 1, backgroundColor: p.primary ? colors().accent : undefined }}
     onPress={() => { if (!p.disabled) p.action(); }}>
     <If when={p.icon}>{icon => <Icon name={icon()} color={p.primary ? colors().contrast : colors().ink} />}</If>
@@ -33,7 +33,7 @@ export function Segments(p: {
     <Tabs.List class="flex-row p-0.5 gap-0.5" style={{ borderRadius: 8, backgroundColor: colors().chip }}>
       <Each of={p.options}>{item =>
         <Tabs.Tab value={item()} label={item()} disabled={item() === p.disabled} class="flex-1">
-          <View class="items-center justify-center" style={{ height: 25, borderRadius: layout.radius,
+          <View class="items-center justify-center" style={{ height: layout.segment, borderRadius: layout.radius,
             opacity: item() === p.disabled ? 0.45 : 1,
             backgroundColor: p.value === item() ? colors().canvas : undefined }}>
             <Label text={item()} size="meta" bold={p.value === item()} />
