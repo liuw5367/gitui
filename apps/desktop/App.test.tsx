@@ -78,6 +78,7 @@ test("Gallery file statistics and tree controls", async () => {
   await app.press("Collapse all");
   expect(app.texts().includes("Sidebar.tsx")).toBe(false);
   await app.press("Expand all");
-  await app.press("List");
+  await app.press("File view");
+  await app.chooseMenuItem("List");
   await app.waitUntil(() => app.texts().includes("Sidebar.tsx"));
 });
