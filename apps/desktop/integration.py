@@ -55,6 +55,7 @@ await app.waitUntil(() => app.texts().includes("+2") && app.texts().includes("+1
 await app.waitUntil(() => app.texts().includes("new-file.txt"))
 await app.wait(250)
 SHOT workspace
+await app.type("Draft","draft one")
 await app.press("logo.bin")
 await app.waitUntil(() => app.texts().includes("Binary file"))
 await app.press("new-file.txt")
@@ -105,6 +106,7 @@ await app.press("Switch repository")
 await app.type("Repository path","BIG")
 await app.press("Open")
 await app.waitUntil(() => app.texts().includes("200+"))
+if (app.value("Draft")) throw Error("draft crossed repositories")
 await app.press("Load more")
 await app.waitUntil(() => app.texts().includes("400+"))
 await app.type("Search commits","Change 123")
@@ -118,6 +120,7 @@ await app.waitUntil(() => app.texts().includes("main · no commits"))
 await app.press("Switch repository")
 await app.press("中文 repo")
 await app.waitUntil(() => app.texts().includes("Default Changelist"))
+await app.waitUntil(() => app.value("Draft") === "draft one")
 '''
     shots = "--shots" in sys.argv
     def capture(line):

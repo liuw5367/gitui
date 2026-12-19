@@ -48,6 +48,7 @@ export function Browser() {
     if (items.length) void activate(items[0]);
   }).catch(() => error.set("Unable to read recent repositories"));
   async function browse() {
+    if (current()) picker.set(true);
     const token = ++generation;
     pending?.cancel();
     busy.set(false);
@@ -56,7 +57,14 @@ export function Browser() {
       if (token === generation) await activate(path);
     } catch (e) { if (token === generation) error.set(String(e)); }
   }
-  function toggle() { query.set(""); error.set(""); picker.set(!picker()); }
+  function toggle() {
+    generation++;
+    pending?.cancel();
+    busy.set(false);
+    query.set("");
+    error.set("");
+    picker.set(!picker());
+  }
   keymap.bind("mod+o", browse);
   keymap.bind("mod+k", toggle);
   keymap.bind("escape", () => { if (picker()) toggle(); });

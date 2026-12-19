@@ -1,3 +1,4 @@
+import { Draft } from "./Draft";
 import { Details } from "./Details";
 import { Branches } from "./Branches";
 import { View } from "nsh";
@@ -22,6 +23,7 @@ export function Panel(p: { w: Workbench }) {
     </View>
     <FileTree groups={w.groups()} root={w.repo.root} current={w.active()} select={f => w.showFile(f)}
       empty={w.busy().includes("Changes") ? "Loading changes…" : w.errors().Changes || "Working tree clean"} />
+    <Each of={[w.lists().active]}>{id => <Draft w={w} group={id()} />}</Each>
     </If>
   </View>;
 }
