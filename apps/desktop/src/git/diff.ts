@@ -1,3 +1,4 @@
+import { previewLimit } from "./previewLimit";
 import type { Git } from "./executor";
 import type { Change, Commit } from "./parse";
 import { comparison } from "./details";
@@ -35,5 +36,7 @@ export async function diff(git: Git, f: Change, commit: Commit | null, lines=3, 
     : [...base,...diffFlags,"--patch",...options,"--",...paths];
   const patch = await git.run(args,{limit:2*1024*1024});
   if (patch.includes("\uFFFD")) return { message:"Non-UTF-8 content · preview unavailable" };
+  const message=previewLimit(patch);
+  if (message) return {message};
   return describePatch(patch,f.status);
 }

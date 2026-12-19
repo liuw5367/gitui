@@ -45,3 +45,13 @@ test("image comparisons use the right side of the index and preserve old paths",
     {label:"HEAD",path:"b.png",ref:"HEAD"},{label:"Index",path:"a.png",ref:":"}]);
   expect(targets({source:"untracked",status:"?",path:"x.png"},null)).toEqual([{label:"Working Tree",path:"x.png"}]);
 });
+
+import { previewLimit } from "./src/git/previewLimit";
+
+test("preview bounds include unterminated lines without counting a trailing newline twice",()=>{
+  expect(!previewLimit("")).toBe(true);
+  expect(!previewLimit("x".repeat(32768)+"\n")).toBe(true);
+  expect(previewLimit("x".repeat(32769))).toBe("Line too long to preview");
+  expect(!previewLimit("\n".repeat(50000))).toBe(true);
+  expect(previewLimit("\n".repeat(50000)+"x")).toBe("Too many lines to preview");
+});
