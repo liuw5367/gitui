@@ -1,3 +1,4 @@
+import { BranchDialog } from "./BranchPicker";
 import { Sha } from "../ui/Sha";
 import { Activity } from "./Activity";
 import { Viewer } from "./Viewer";
@@ -20,7 +21,8 @@ export function Workspace(p: { repo: Repository; switcher: () => void; onWriting
   const refresh = () => { if (!refreshing()) w.refresh(); };
   keymap.bind("mod+r", refresh);
   keymap.bind("escape", () => {
-    if (activity()) activity.set(false);
+    if (w.dialog()) w.dialog.set(null);
+    else if (activity()) activity.set(false);
     else if (w.filtering()) w.filtering.set(false);
     else if (w.full()) w.full.set(false);
   }, {passThrough:true});
@@ -44,10 +46,15 @@ export function Workspace(p: { repo: Repository; switcher: () => void; onWriting
         <Icon name="FolderGit2" color={colors().accent} size={18} />
         <Label text={p.repo.name} bold /><Icon name="ChevronDown" size={13} color={colors().muted} />
       </View>
-      <Icon name="GitBranch" color={colors().muted} />
       <View class="flex-row items-center gap-1 flex-1">
-        <Label text={w.head()} />
+        <View role="button" accessibilityLabel="Switch branch" class="flex-row items-center gap-1 px-1 h-8 rounded-md hover:bg-black/5 dark:hover:bg-white/10"
+          style={{flexShrink:1}} onPress={() => { if (!w.writing()) w.dialog.set("picker"); }}>
+          <Icon name="GitBranch" color={colors().muted} size={14}/>
+          <Label text={w.head()} />
+          <Icon name="ChevronDown" size={12} color={colors().muted}/>
+        </View>
         <If when={w.headSha()}>{sha => <Sha value={sha()} label="Copy HEAD SHA" />}</If>
+        <If when={w.current()?.tracking}>{tracking => <Label text={tracking()} tone="muted" size="small"/>}</If>
       </View>
       <Button label={refreshing() ? "Refreshing…" : "Refresh"} icon="RefreshCw" disabled={refreshing() || !!w.writing()} action={refresh}/>
       <Button label={failed() ? "View errors" : "Activity"} icon={failed() ? "CircleAlert" : "RotateCcwClock"}
@@ -68,6 +75,7 @@ export function Workspace(p: { repo: Repository; switcher: () => void; onWriting
         </If>
       </View>
     </If>
+    <BranchDialog w={w}/>
     <If when={activity()}><Activity w={w} close={() => activity.set(false)}/></If>
   </View>;
 }

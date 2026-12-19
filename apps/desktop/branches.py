@@ -1,0 +1,49 @@
+"""分支与同步原生集成测试，全部仓库、远程和用户配置均限定在临时目录。"""
+from pathlib import Path
+import os
+import subprocess
+import tempfile
+
+os.chdir(Path(__file__).resolve().parent)
+with tempfile.TemporaryDirectory(dir="/private/tmp",prefix="gitui-sync-") as folder:
+    root = Path(folder)
+    repo, remote, peer = (root/name for name in ["work","remote.git","peer"])
+    env = dict(os.environ,GIT_CONFIG_GLOBAL="/dev/null",GIT_CONFIG_NOSYSTEM="1",
+               GIT_AUTHOR_NAME="Fixture",GIT_COMMITTER_NAME="Fixture",
+               GIT_AUTHOR_EMAIL="user@example.invalid",GIT_COMMITTER_EMAIL="user@example.invalid")
+
+    def git(*args, cwd=None):
+        return subprocess.check_output(["/usr/bin/git",*args],cwd=cwd or repo,env=env,text=True).strip()
+
+    def drive(actions):
+        start = f"""
+await app.setViewport(1100,720)
+await app.type("Repository path","{repo}")
+await app.press("Open")
+await app.waitUntil(() => app.texts().includes("Seed") && app.texts().includes("Working tree clean"))
+await app.wait(300)
+"""
+        subprocess.run(["/opt/homebrew/bin/nsh","test","--target","macos","App.tsx"],
+                       text=True,input=start+actions,env=env,check=True)
+
+    git("init","-q","-b","main",str(repo),cwd=root)
+    git("init","-q","--bare","-b","main",str(remote),cwd=root)
+    (repo/"readme").write_text("base\n")
+    git("add","readme")
+    git("commit","-qm","Seed")
+    git("remote","add","origin",str(remote))
+    git("push","-qu","origin","main","main:topic")
+    git("branch","local")
+    drive("""
+await app.press("Switch branch")
+await app.press("Switch to local")
+await app.press("Switch")
+await app.waitUntil(() => app.texts().includes("Switch succeeded") && app.texts().includes("local"))
+await app.press("Switch branch")
+await app.type("Find branch","topic")
+await app.press("Switch to origin/topic")
+await app.press("Track")
+await app.waitUntil(() => app.texts().includes("Track succeeded"))
+""")
+    assert git("branch","--show-current")=="topic"
+    assert git("rev-parse","--abbrev-ref","@{u}")=="origin/topic"

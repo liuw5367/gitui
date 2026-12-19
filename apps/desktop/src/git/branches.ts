@@ -1,0 +1,34 @@
+import type { Git } from "./executor";
+import { references, type Ref } from "./refs";
+
+export interface Base { head:string; sha:string; ref?:Ref }
+export type Action = "Switch" | "Track";
+export interface Request extends Base { action:Action; target:Ref }
+
+export async function verify(git:Git, request:Base) {
+  const now = await references(git);
+  const branch = now.refs.find(r => r.current);
+  if (now.head!==request.head || (now.sha ?? "")!==request.sha || branch?.full!==request.ref?.full)
+    throw Error("Current branch changed. Review and retry.");
+  return now;
+}
+
+export async function branchAction(git:Git, request:Request, name:string) {
+  const now = await verify(git,request);
+  const {target,action} = request;
+  if (!now.refs.some(r => r.full===target.full && r.sha===target.sha))
+    throw Error("Target moved. Refresh and retry.");
+  if (action==="Switch" && target.kind==="Local")
+    return git.run(["switch","--no-guess","--",target.name]);
+  if (action==="Track" && target.kind==="Remotes") {
+    await checkName(git,name);
+    return git.run(["switch","--track","-c",name,"--",target.full]);
+  }
+  throw Error("Invalid branch action");
+}
+
+async function checkName(git:Git,name:string) {
+  if (!name || name.startsWith("-") || name==="HEAD" || name.includes("\uFFFD"))
+    throw Error("Invalid branch name");
+  await git.run(["check-ref-format","refs/heads/"+name]);
+}
