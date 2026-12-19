@@ -60,20 +60,29 @@ export class Workbench extends Session {
   search = signal("");
   history = signal<Commit[]>([]);
   more = signal(false);
-  private offset = 0;
-  loadHistory(append = false) {
+  start = signal(0);
+  private pages:Commit[][] = [];
+  range() {
+    const first = this.start();
+    return (first ? (first+1)+"–" : "")+(first+this.history().length)+(this.more()?"+":"");
+  }
+  loadHistory(append = false, newer = false) {
     if (append && (!this.more() || this.busy().includes("History"))) return;
-    const offset = append ? this.offset : 0;
+    if (newer && (!this.start() || this.busy().includes("History"))) return;
+    const offset = newer ? this.start()-pageSize : append ? this.start()+this.pages.length*pageSize : 0;
     void this.read("History", git => history(git,{file:this.fileScope(),text:this.search(),branches:this.branches(),authors:this.authors()},offset), page => {
-      const items = new Map((append ? this.history() : []).map(row => [row.sha,row]));
-      for (const row of page.rows) items.set(row.sha,row);
+      // 只保留三页。按页偏移，避免最后一页不足 200 条时向前翻页出现缺口。
+      const pages = newer ? [page.rows,...this.pages] : append ? [...this.pages,page.rows] : [page.rows];
+      const trimmed = pages.length>3;
+      this.pages = newer ? pages.slice(0,3) : pages.slice(-3);
+      this.start.set(newer ? offset : append ? this.start()+(trimmed?pageSize:0) : 0);
+      const items = new Map(this.pages.flat().map(row => [row.sha,row]));
       const pin = this.selected();
       if (this.tab() === "Branches" && !this.search() && !this.filtered() && !this.fileScope() && pin && !items.has(pin.sha)) {
         this.history.set([pin, ...items.values()]);
       } else
         this.history.set([...items.values()]);
-      this.offset = offset + pageSize;
-      this.more.set(page.more);
+      this.more.set(newer ? trimmed || this.more() : page.more);
     });
   }
   picked = signal<Commit[]>([]);

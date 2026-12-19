@@ -190,7 +190,19 @@ await app.chooseMenuItem("Ignore whitespace")
 await app.waitUntil(() => app.texts().includes("const value = 1;"))
 await app.keyboard.press("mod+]")
 await app.keyboard.press("mod+[")
-"""
+await app.press("Switch repository")
+await app.type("Repository path","LARGE")
+await app.press("Open")
+await app.waitUntil(() => app.texts().includes("200+"))
+for (const range of ["400+","600+","201–800+","401–1000+","601–1200"]) {
+  await app.press("Load more")
+  await app.waitUntil(() => app.texts().includes(range))
+}
+await app.press("Load newer")
+await app.waitUntil(() => app.texts().includes("401–1000+"))
+await app.press("Latest")
+await app.waitUntil(() => app.texts().includes("200+"))
+""".replace("LARGE",str(huge))
     if "--write" in sys.argv:
         def drive(actions):
             start = f"""

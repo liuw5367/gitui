@@ -24,7 +24,8 @@ export function Timeline(p: {w: Workbench}) {
   let ref: ListRef | undefined;
   let delay: number | undefined;
   cleanup(() => clearTimeout(delay));
-  const lanes = computed(() => graph(w.history()));
+  const showGraph = () => !w.fileScope() && !w.search() && !w.authors().length && w.tab()!=="Branches";
+  const lanes = computed(() => graph(showGraph()?w.history():[]));
   const graphWidth = computed(() => Math.min(wide()?100:48,16+12*Math.max(0,...Array.from(lanes().values(),l => l.column))));
   const badges = computed(() => {
     const map = new Map<string,string>();
@@ -55,7 +56,7 @@ export function Timeline(p: {w: Workbench}) {
           <Button label="Exit file history" compact icon="X" action={() => w.follow(null)}/>
         </View>
       }</If>
-      <Label text={w.busy().includes("History") ? "Loading…" : w.history().length + (w.more() ? "+" : "")} tone="muted" size="meta" grow />
+      <Label text={w.busy().includes("History") ? "Loading…" : w.range()} tone="muted" size="meta" grow />
       <Button label="Select commits" compact icon="SquareCheck" primary={multi()} action={() => multi.set(!multi())}/>
       <If when={!w.fileScope()}>
       <Button label="History filters" compact icon="SlidersHorizontal" primary={filtering() || !!w.filtered()} action={() => filtering.set(!filtering())}/>
@@ -83,13 +84,19 @@ export function Timeline(p: {w: Workbench}) {
     <If when={!w.history().length && !w.busy().includes("History")}>
       <View class="items-center py-8"><Label text={w.errors().History || "No matching commits"} tone="muted"/></View>
     </If>
-    <List class="flex-1" each={w.history()} estimatedItemSize={32} keyExtractor={item => item.sha}
+    <If when={w.start()}>
+      <View class="flex-row justify-center">
+        <Button label="Latest" action={() => w.loadHistory()} />
+        <Button label="Load newer" action={() => w.loadHistory(false,true)} />
+      </View>
+    </If>
+    <List class="flex-1" maintainVisibleContentPosition={{}} each={w.history()} estimatedItemSize={32} keyExtractor={item => item.sha}
       ref={node => {ref=node;}} onLoadMore={() => w.loadHistory(true)} loadMoreThreshold={1}
       onKeyDown={e => { if(e.key === "ArrowUp") move(-1,e.modifiers.shift); if(e.key === "ArrowDown") move(1,e.modifiers.shift); }}>
       {c => <View class="flex-row items-center px-4 gap-3 hover:bg-black/5 dark:hover:bg-white/10"
         style={{height:32,backgroundColor:(w.picked().length ? w.picked().some(item => item.sha===c().sha) : w.selected()?.sha === c().sha) ? colors().selected : undefined}}
         role="button" focusable onPress={e => w.select(c(),{platform:multi() || e.modifiers.platform,shift:e.modifiers.shift})}>
-        <If when={!w.fileScope() && !w.search() && !w.authors().length && lanes().get(c().sha) && lanes().get(c().sha)!.column*12+12 <= graphWidth()}
+        <If when={showGraph() && lanes().get(c().sha) && lanes().get(c().sha)!.column*12+12 <= graphWidth()}
           else={<Icon name={c().parents.length > 1 ? "GitMerge":"GitCommitHorizontal"} color={colors().accent} />}>
           <Graph row={lanes().get(c().sha)!} width={graphWidth()} />
         </If>
