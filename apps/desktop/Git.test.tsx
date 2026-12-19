@@ -24,3 +24,14 @@ test("changelists preserve renames without duplicating staged paths", () => {
   expect(updated.assignments.length).toBe(1);
   expect(updated.assignments[0].join()).toBe("new,custom");
 });
+
+import { describePatch } from "./src/git/diff";
+
+test("metadata distinguishes empty files, links, mode changes and patch content",()=>{
+  expect(describePatch("new file mode 100644\n","A").message).toBe("Empty file · added");
+  expect(describePatch("deleted file mode 100644\n","D").message).toBe("Empty file · deleted");
+  expect(describePatch("old mode 100644\nnew mode 100755\n","M").message).toBe("Mode · 100644 → 100755");
+  expect(describePatch("index abc..def 120000\n@@ -1 +1 @@\n-a\n+b\n","M").info).toBe("Symbolic link · target");
+  expect(describePatch("index abc..def 160000\n@@ -1 +1 @@\n-a\n+b\n","M").info).toBe("Submodule · revision");
+  expect(describePatch("diff --git a/b b/b\n@@ -1 +1 @@\n-a\n+old mode 100755\n","M").info).toBe(undefined);
+});

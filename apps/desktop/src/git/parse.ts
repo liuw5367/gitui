@@ -1,6 +1,6 @@
 export type Source = "index" | "work" | "untracked" | "conflict" | "commit";
 export interface Change {
-  revision?: Commit; object?: string; submodule?: boolean;
+  revision?: Commit; object?: string; mode?: string; submodule?: boolean;
   path: string; oldPath?: string; status: string; source: Source;
   added?: number; deleted?: number; binary?: boolean;
 }

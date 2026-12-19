@@ -142,6 +142,11 @@ export function Viewer(p: { w: Workbench }) {
             action={() => {transition(); w.full.set(!w.full());}} />
           <Button compact label="Close diff" icon="X" action={() => w.showFile(null)} />
         </View>
+        <If when={w.preview().info}>{info=>
+          <View class="px-3 py-1" style={{backgroundColor:colors().sidebar}}>
+            <Label text={info()} tone="muted" mono size="meta" />
+          </View>
+        }</If>
         <If when={w.preview().text}>
           <Scroll class="flex-1 px-3 py-2"><Selectable>
             <Text style={{fontFamily:"Menlo",fontSize:type.meta,color:colors().ink}}>{w.preview().text}</Text>

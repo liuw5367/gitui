@@ -7,9 +7,9 @@ export function treeEntries(data:string, revision:Commit) {
   for (const line of data.split("\0")) {
     if (!line) continue;
     const split = line.indexOf("\t");
-    const [,kind,object] = line.slice(0,split).split(" ");
+    const [mode,kind,object] = line.slice(0,split).split(" ");
     if (split<0 || !object) throw Error("Invalid tree entry");
-    files.push({path:line.slice(split+1),source:"commit",status:"",revision,object,submodule:kind==="commit"});
+    files.push({path:line.slice(split+1),source:"commit",status:"",revision,object,mode,submodule:kind==="commit"});
   }
   return files;
 }
@@ -30,6 +30,7 @@ export async function snapshot(git:Git, revision:Commit) {
 export async function contents(git:Git, file:Change) {
   if (file.submodule) return {message:"Submodule · "+file.object};
   const text = await git.run(["cat-file","blob",file.object!],{limit:2*1024*1024});
+  if (file.mode==="120000") return {text,info:"Symbolic link · target"};
   if (text.includes("\0")) return {message:"Binary file"};
   if (text.includes("\uFFFD")) return {message:"Non-UTF-8 content · preview unavailable"};
   return text ? {text} : {message:"Empty file"};

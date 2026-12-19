@@ -3,6 +3,24 @@ import type { Change, Commit } from "./parse";
 import { comparison } from "./details";
 import { diffFlags } from "./changes";
 
+// 仅看第一个差异块之前的 Git 元数据，避免正文中的相同文字被当成文件状态。
+export function describePatch(patch:string, status:string) {
+  const split=patch.indexOf("\n@@ ");
+  const header=(split<0?patch:patch.slice(0,split)).split("\n");
+  const value=(prefix:string)=>header.find(line=>line.startsWith(prefix))?.slice(prefix.length);
+  const old=value("old mode "), next=value("new mode ");
+  const mode=next ?? value("new file mode ") ?? value("deleted file mode ") ?? value("index ")?.split(" ")[1];
+  const info=old && next ? "Mode · "+old+" → "+next :
+    mode==="120000" ? "Symbolic link · target" : mode==="160000" ? "Submodule · revision" : undefined;
+  if (split>=0) return {patch,info};
+  if (header.some(line=>line.startsWith("Binary files "))) return {message:"Binary file",info};
+  if (status==="R") return {message:"Renamed without text changes",info};
+  if (info) return {message:info};
+  if (value("new file mode ")) return {message:"Empty file · added"};
+  if (value("deleted file mode ")) return {message:"Empty file · deleted"};
+  return {message:"No text changes"};
+}
+
 export async function diff(git: Git, f: Change, commit: Commit | null, lines=3, ignore=false) {
   if (f.binary) return { message:"Binary file" };
   if (f.source === "conflict") return { message:"Unresolved conflict" };
@@ -17,8 +35,5 @@ export async function diff(git: Git, f: Change, commit: Commit | null, lines=3, 
     : [...base,...diffFlags,"--patch",...options,"--",...paths];
   const patch = await git.run(args,{limit:2*1024*1024});
   if (patch.includes("\uFFFD")) return { message:"Non-UTF-8 content · preview unavailable" };
-  if (!patch.includes("\n@@ ")) return {
-    message:patch.includes("Binary files ") ? "Binary file" : f.status === "R" ? "Renamed without text changes" : "No text changes",
-  };
-  return { patch };
+  return describePatch(patch,f.status);
 }
