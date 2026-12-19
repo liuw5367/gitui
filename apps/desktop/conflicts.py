@@ -1,0 +1,71 @@
+"""历史改写仅在自动清理的临时仓库里运行，任何远程访问均禁用。"""
+from pathlib import Path
+import os
+import subprocess
+import sys
+import tempfile
+
+os.chdir(Path(__file__).resolve().parent)
+env = dict(os.environ, GIT_ALLOW_PROTOCOL="", GIT_CONFIG_GLOBAL="/dev/null",
+           GIT_CONFIG_NOSYSTEM="1", GIT_AUTHOR_NAME="Test", GIT_COMMITTER_NAME="Test",
+           GIT_AUTHOR_EMAIL="a@example.invalid", GIT_COMMITTER_EMAIL="a@example.invalid")
+
+
+def git(*args):
+    return subprocess.check_output(["/usr/bin/git", *args], cwd=repo, env=env, text=True).strip()
+
+
+def drive(actions, ready="Working tree clean"):
+    start = f"""
+await app.setViewport(1100,720)
+await app.type("Repository path","{repo}")
+await app.press("Open")
+await app.waitUntil(() => app.texts().includes("Seed") && app.texts().includes("{ready}"))
+await app.wait(300)
+"""
+    subprocess.run(["/opt/homebrew/bin/nsh","test","--target","macos","App.tsx"],
+                   text=True,input=start+actions,env=env,check=True)
+
+for case in sys.argv[1:] or ["merge","rebase","binary","delete","manual","orphan","cherry-pick"]:
+    print(case,flush=True)
+    with tempfile.TemporaryDirectory(dir="/private/tmp",prefix="gitui-resolution-") as folder:
+        repo=Path(folder)
+        git("init","-qb","main")
+        file=repo/"例 test.txt"
+        prefix=b"\x00" if case=="binary" else b""
+        file.write_bytes(prefix+b"base\n")
+        git("add",".")
+        git("commit","-qm","Seed")
+        git("switch","-qc","topic")
+        if case=="delete":
+            file.unlink()
+        else:
+            file.write_bytes(prefix+b"topic\n")
+        git("commit","-qam","Topic edit")
+        git("switch","-q","main")
+        file.write_bytes(prefix+b"main\n")
+        git("commit","-qam","Main edit")
+        command=case if case in ["rebase","cherry-pick"] else "merge"
+        assert subprocess.run(["/usr/bin/git",command,"topic"],cwd=repo,env=env).returncode==1
+        if case=="orphan":
+            git("merge","--quit")
+        if case in ["manual","orphan"]:
+            file.write_text("edited\n")
+        action="Mark resolved" if case in ["manual","orphan"] else "Accept Yours" if case=="rebase" else "Accept Theirs"
+        check={"binary":"Binary file","delete":"Deleted","rebase":"Rebase base"}.get(case,"Yours")
+        drive(f"""
+await app.press("Review conflicts")
+await app.waitUntil(()=>app.texts().some(t=>t.startsWith("{check}")))
+await app.press("{action}")
+await app.press("Cancel")
+await app.press("{action}")
+await app.press("Confirm {action}")
+await app.waitUntil(()=>app.texts().includes("{action} succeeded"))
+""","Conflicts")
+        assert not git("ls-files","-u")
+        if case=="delete":
+            assert not file.exists() and not git("ls-files")
+        else:
+            expected=b"edited\n" if case in ["manual","orphan"] else prefix+b"topic\n"
+            assert file.read_bytes()==expected
+            assert subprocess.check_output(["/usr/bin/git","show",":"+file.name],cwd=repo,env=env)==expected

@@ -1,3 +1,4 @@
+import { conflictPreview } from "../git/conflicts";
 import { binaryDetails, imagePreview, type Preview } from "../git/media";
 import type { Rewrite, RestorePoint } from "../git/rewrite";
 import { pending, type Pending } from "../git/operation";
@@ -268,6 +269,7 @@ export class Workbench extends Session {
       const revision=file.revision ?? this.selected();
       const {context,ignore}=this.diffOptions();
       void this.read<Preview>("Diff", async git => {
+        if (file.source==="conflict") return conflictPreview(git,file);
         const image=await imagePreview(git,file,revision,zoom);
         if (image) return image;
         const result=file.object ? await contents(git,file) : await diff(git,file,revision,expanded?2097152:context,ignore);

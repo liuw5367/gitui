@@ -31,7 +31,7 @@ export class Git {
   async run(args: string[], opts: Options = {}): Promise<string> {
     const operation = args[0];
     const inspectRebase = operation==="rebase" && args.length===2 && args[1]==="--show-current-patch";
-    if (this.closed || (!inspectRebase && !reads.includes(operation) && !(this.path && this.writable && ["commit","add","reset","push","restore","apply","switch","branch","fetch","pull","merge","rebase","cherry-pick","hash-object"].includes(operation)))) throw Error("Unavailable Git operation");
+    if (this.closed || (!inspectRebase && !reads.includes(operation) && !(this.path && this.writable && ["commit","add","reset","push","rm","restore","apply","switch","branch","fetch","pull","merge","rebase","cherry-pick","hash-object"].includes(operation)))) throw Error("Unavailable Git operation");
     if (opts.rewrite && (!this.writable || operation!=="rebase" || args[1]!=="-i"))
       throw Error("Unexpected editor request");
 

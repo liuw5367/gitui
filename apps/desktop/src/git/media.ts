@@ -1,3 +1,4 @@
+import type { Conflict } from "./conflicts";
 import type { Git } from "./executor";
 import type { Change, Commit } from "./parse";
 import { shortSha } from "./parse";
@@ -5,7 +6,7 @@ import { shortSha } from "./parse";
 export interface MediaSide {
   label:string; reduced?:boolean; size?:number; width?:number; height?:number; format?:string; src?:string; message?:string;
 }
-export interface Preview { patch?:string; text?:string; message?:string; info?:string; media?:MediaSide[]; zoom?:number }
+export interface Preview { conflict?:Conflict; patch?:string; text?:string; message?:string; info?:string; media?:MediaSide[]; zoom?:number }
 
 export function imagePath(path:string) {
   return ["png","jpeg","jpg","gif","webp"].includes(path.split(".").pop()!.toLowerCase()) && path.includes(".");

@@ -1,3 +1,4 @@
+import { ConflictViewer } from "./ConflictViewer";
 import { ImagePreview } from "../ui/diff/ImagePreview";
 import { diffActions } from "./DiffActions";
 import { shortSha } from "../git/parse";
@@ -99,7 +100,7 @@ export function Viewer(p: { w: Workbench }) {
               <Button compact label="Next change" icon="ArrowDown" action={()=>jump(true)} />
             </If>
           </If>
-          <If when={!file().object && !w.preview().media}>
+          <If when={file().source!=="conflict" && !file().object && !w.preview().media}>
             <If when={wide()} else={
               <MenuButton accessibilityLabel="Diff layout" style={{width:28,height:28}} class="items-center justify-center"
                 items={["Unified","Split"].map(id=>({id,label:id,checked:options().mode===id}))}
@@ -110,7 +111,7 @@ export function Viewer(p: { w: Workbench }) {
                 value={options().mode} change={mode} /></View>
             </If>
           </If>
-          <If when={!file().object && !w.preview().media}>
+          <If when={file().source!=="conflict" && !file().object && !w.preview().media}>
             <MenuButton accessibilityLabel="Diff options" class="items-center justify-center" style={{width:24,height:28}}
               items={[
                 ...((file().source==="index" || file().source==="work") && file().status==="M" ?
@@ -153,8 +154,9 @@ export function Viewer(p: { w: Workbench }) {
             <Text style={{fontFamily:"Menlo",fontSize:type.meta,color:colors().ink}}>{w.preview().text}</Text>
           </Selectable></Scroll>
         </If>
+        <If when={w.preview().conflict}>{conflict=><ConflictViewer w={w} conflict={conflict()}/>}</If>
         <If when={w.preview().media}>{files=><ImagePreview files={files()} initial={w.preview().zoom ?? -1} reload={zoom=>w.showFile(file(),false,zoom)} />}</If>
-        <If when={!w.preview().text && !w.preview().media}>
+        <If when={!w.preview().conflict && !w.preview().text && !w.preview().media}>
         <If when={w.preview().patch} else={<View class="flex-1 items-center justify-center px-4">
           <Label text={w.errors().Diff || w.preview().message || "Loading diff…"} tone="muted" />
         </View>}>
