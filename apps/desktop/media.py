@@ -43,3 +43,51 @@ await app.waitUntil(()=>app.texts().includes("Empty file · added"))
 await app.press("shortcut.png")
 await app.waitUntil(()=>app.texts().includes("Symbolic link · target"))
 """)
+
+    # 直接构造测试 PNG 的二进制块，使用三种尺寸区分 HEAD、Index 和工作区。
+    import struct
+    import zlib
+    def png(width,height,color):
+        def chunk(kind,data):
+            return struct.pack(">I",len(data))+kind+data+struct.pack(">I",zlib.crc32(kind+data))
+        rows=b"".join(b"\0"+b"".join(bytes(color if (x//24+y//24)%2 else (225,230,239)) for x in range(width)) for y in range(height))
+        return (b"\x89PNG\r\n\x1a\n"+chunk(b"IHDR",struct.pack(">2I5B",width,height,8,2,0,0,0))+
+                chunk(b"IDAT",zlib.compress(rows))+chunk(b"IEND",b""))
+    Path("../../files.local/shots").mkdir(parents=True,exist_ok=True)
+    image=repo/"图 sample.png"
+    image.write_bytes(png(240,144,(81,108,176)))
+    git("add",image.name)
+    git("commit","-qm","Illustration")
+    image.write_bytes(png(288,192,(64,158,126)))
+    git("add",image.name)
+    image.write_bytes(png(384,240,(213,116,72)))
+    (repo/"invalid.png").write_bytes(b"not an image")
+    with (repo/"huge.png").open("wb") as oversized:
+        oversized.truncate(4194305)
+    before=(repo/".git/index").read_bytes()
+    drive("""
+await app.waitUntil(()=>app.texts().includes("图 sample.png"))
+await app.press("图 sample.png >> nth=0")
+await app.waitUntil(()=>app.texts().includes("288 × 192") && app.texts().includes("240 × 144"))
+await app.wait(400)
+await app.screenshot("../../files.local/shots/image-staged.png")
+await app.press("Actual size")
+await app.press("Zoom in")
+await app.waitUntil(()=>app.texts().includes("150%"))
+await app.press("Fit")
+await app.press("图 sample.png >> nth=1")
+await app.waitUntil(()=>app.texts().includes("288 × 192") && app.texts().includes("384 × 240"))
+await app.wait(400)
+await app.screenshot("../../files.local/shots/image-work.png")
+await app.press("invalid.png")
+await app.waitUntil(()=>app.texts().includes("Invalid image"))
+await app.press("huge.png")
+await app.waitUntil(()=>app.texts().includes("Image exceeds 4 MiB"))
+await app.press("Illustration")
+await app.waitUntil(()=>app.texts().includes("240 × 144"))
+await app.press("Repository tree")
+await app.waitUntil(()=>app.texts().includes("Repository files"))
+await app.press("图 sample.png")
+await app.waitUntil(()=>app.texts().includes("240 × 144"))
+""")
+    assert before==(repo/".git/index").read_bytes()

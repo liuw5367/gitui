@@ -1,3 +1,4 @@
+import { imagePreview, type Preview } from "../git/media";
 import type { Rewrite, RestorePoint } from "../git/rewrite";
 import { pending, type Pending } from "../git/operation";
 import { remotes, type SyncRequest } from "../git/sync";
@@ -252,7 +253,7 @@ export class Workbench extends Session {
   diffOptions = signal(diffDefaults);
   lines = signal(false);
   full = signal(false);
-  preview = signal<{patch?:string;text?:string;message?:string;info?:string}>({});
+  preview = signal<Preview>({});
   showFile(file: Change | null, expanded=false) {
     this.expandedDiff.set(expanded);
     // 切换文件或刷新同一补丁时保持面板静止。
@@ -263,7 +264,15 @@ export class Workbench extends Session {
     this.preview.set({});
     if (!file) this.full.set(false);
     this.active.set(file);
-    if (file) void this.read<{patch?:string;text?:string;message?:string;info?:string}>("Diff", git => file.object ? contents(git,file) : diff(git,file,file.revision ?? this.selected(),expanded ? 2097152 : this.diffOptions().context,this.diffOptions().ignore), data => this.preview.set(data));
+    if (file) {
+      const revision=file.revision ?? this.selected();
+      const {context,ignore}=this.diffOptions();
+      void this.read<Preview>("Diff", async git => {
+        const image=await imagePreview(git,file,revision);
+        if (image) return image;
+        return file.object ? contents(git,file) : diff(git,file,revision,expanded?2097152:context,ignore);
+      }, data => this.preview.set(data));
+    }
   }
   refresh() {
     if (this.writing()) return;
