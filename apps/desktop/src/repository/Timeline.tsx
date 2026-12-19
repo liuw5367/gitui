@@ -6,7 +6,7 @@ import { ShortSha } from "../ui/Sha";
 import { cleanup, computed, effect, List, signal, View } from "nsh";
 import { Input } from "nsh/base";
 import type { ListRef } from "nsh/types";
-import { colors, glyph, layout } from "../design/theme";
+import { colors, glyph, layout, transition } from "../design/theme";
 import { searchStyle, Label, Button } from "../ui/Controls";
 import { Icon } from "../ui/Icon";
 import type { Workbench } from "./workbench";
@@ -60,7 +60,7 @@ export function Timeline(p: {w: Workbench}) {
       <Label text={w.busy().includes("History") ? "Loading…" : w.range()} tone="muted" size="meta" grow />
       <Button label="Select commits" compact icon="SquareCheck" primary={multi()} action={() => multi.set(!multi())}/>
       <If when={!w.fileScope()}>
-      <Button label="History filters" compact icon="SlidersHorizontal" primary={filtering() || !!w.filtered()} action={() => filtering.set(!filtering())}/>
+      <Button label="History filters" compact icon="SlidersHorizontal" primary={filtering() || !!w.filtered()} action={() => { transition(); filtering.set(!filtering()); }}/>
       <If when={w.filtered()}><Label text={String(w.filtered())} tone="accent" size="meta"/></If>
       </If>
       <If when={!w.fileScope()}><View class="flex-row items-center px-2 gap-1 rounded-md" style={{backgroundColor:colors().sidebar}}>
@@ -75,7 +75,7 @@ export function Timeline(p: {w: Workbench}) {
           }} style={searchStyle(wide()?190:140)} />
       </View></If>
     </View>
-    <If when={filtering()}><Filters w={w} close={() => filtering.set(false)} /></If>
+    <If when={filtering()}><Filters w={w} close={() => { transition(); filtering.set(false); }} /></If>
     <If when={!filtering()}>
     <View class="flex-row items-center h-7 px-4 gap-3" style={{backgroundColor:colors().toolbar,borderTopWidth:1,borderBottomWidth:1,borderColor:colors().line}}>
       <Label text="Commit" tone="muted" size="meta" grow />

@@ -22,11 +22,15 @@ export function Viewer(p: { w: Workbench }) {
   const height = signal(600);
   const ratio = splitPreference("layout.historyRatio", 0.5, 0.15, 0.85);
   const top = () => Math.max(135,Math.min(height()-154,height()*ratio.value()));
+  const pending = () => w.holdDiff() && !w.active() && w.busy().includes("Details");
   let start = 0;
   return <View class="flex-1" onLayout={e => height.set(e.bounds.size.height)}>
-    <View class="overflow-hidden" style={{height:!w.active() || w.filtering()?height():w.full()?0:top()}}>
+    <View class="overflow-hidden" style={{height:w.filtering() || (!w.active() && !pending())?height():w.full()?0:top()}}>
       <Timeline w={w} />
     </View>
+    <If when={pending() && !w.filtering()}>
+      <View class="flex-1 items-center justify-center"><Label text="Loading changes…" tone="muted" /></View>
+    </If>
     <If when={w.filtering() ? null : w.active()}>{file =>
       <View class="flex-1">
         <If when={!w.full()}>

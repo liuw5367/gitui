@@ -21,7 +21,7 @@ export const layout = {
   button: 30, segment: 25, search: 28, field: 32, fileRow: 22, historyRow: 28,
 };
 export const glyph = { file: 13, small: 14, normal: 16, repository: 18 };
-const transitionMs = 160;
-export function transition() {
-  if (!reduceMotion()) LayoutAnimation.configureNext(LayoutAnimation.create(transitionMs, "easeInEaseOut", "opacity"));
+const motion = { panel: 160, control: 110 };
+export function transition(kind: keyof typeof motion = "panel") {
+  if (!reduceMotion()) LayoutAnimation.configureNext(LayoutAnimation.create(motion[kind], "easeInEaseOut", "opacity"));
 }

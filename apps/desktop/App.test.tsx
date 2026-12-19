@@ -72,7 +72,7 @@ test("Welcome and invalid path", async () => {
 });
 
 test("Gallery file statistics and tree controls", async () => {
-  const app = await open("./GalleryPreview.tsx", { platform:"macos", width:850, height:640 });
+  const app = await open("./GalleryPreview.tsx", { platform:"macos", reducedMotion:true, width:850, height:640 });
   await app.press("File Tree");
   await app.waitUntil(() => app.texts().includes("+36"));
   await app.press("Include group:Default Changelist");

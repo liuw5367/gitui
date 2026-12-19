@@ -37,8 +37,8 @@ export function Workspace(p: { repo: Repository; switcher: () => void; onWriting
     else if (w.syncDialog()) w.syncDialog.set(null);
     else if (w.dialog()) w.dialog.set(null);
     else if (activity()) activity.set(false);
-    else if (w.filtering()) w.filtering.set(false);
-    else if (w.full()) w.full.set(false);
+    else if (w.filtering()) { transition(); w.filtering.set(false); }
+    else if (w.full()) { transition(); w.full.set(false); }
   }, {passThrough:true});
   let active = lifecycle() === "active";
   effect(() => {

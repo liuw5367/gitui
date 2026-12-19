@@ -155,8 +155,12 @@ export class Workbench extends Session {
   comparing = signal(false);
   private anchor = "";
   detail = signal<{ body:string; files:Change[]; groups?:Group[] }>({ body:"", files:[] });
+  // 只在已有 Diff 的连续提交切换期间保留面板位置。
+  holdDiff = signal(false);
   showTab(tab: string) {
-    transition();
+    this.holdDiff.set(tab==="Commit" && !this.tree() && (!!this.active() ||
+      (this.holdDiff() && this.busy().includes("Details"))));
+    if (tab !== this.tab()) transition();
     this.tab.set(tab);
     this.cancel("Details");
     this.showFile(null);
@@ -249,6 +253,9 @@ export class Workbench extends Session {
   full = signal(false);
   preview = signal<{patch?:string;text?:string;message?:string}>({});
   showFile(file: Change | null) {
+    // 切换文件或刷新同一补丁时保持面板静止。
+    if (!!file !== !!this.active() && !this.holdDiff()) transition();
+    if (file) this.holdDiff.set(false);
     this.lines.set(false);
     this.cancel("Diff");
     this.preview.set({});

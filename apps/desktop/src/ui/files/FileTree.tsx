@@ -3,7 +3,7 @@ import { fileIcon, statusTone } from "./appearance";
 import { computed, List, signal, View } from "nsh";
 import { Input, MenuButton } from "nsh/base";
 import type { ListRef, Modifiers } from "nsh/types";
-import { colors, glyph, layout } from "../../design/theme";
+import { colors, glyph, layout, transition } from "../../design/theme";
 import { searchStyle, Button, Label } from "../Controls";
 import { Icon } from "../Icon";
 import { CopyButton } from "../Copy";
@@ -29,6 +29,7 @@ export function FileTree(p: { groups: Group[]; select: (file: Change) => void; c
     if (!row.file) {
       const hidden = new Set(closed());
       if (row.open) hidden.add(row.id); else hidden.delete(row.id);
+      transition("control");
       closed.set(hidden);
       return;
     }
@@ -80,7 +81,7 @@ export function FileTree(p: { groups: Group[]; select: (file: Change) => void; c
         onChange={e => query.set(e.value)} style={searchStyle()} />
       <MenuButton accessibilityLabel="File view" class="items-center justify-center rounded-md hover:bg-black/5 dark:hover:bg-white/10"
         style={{width:layout.button,height:layout.button}} items={["List","Tree","Compact"].map(id => ({id,label:id,checked:mode()===id}))}
-        onSelect={e => mode.set(e.id as Mode)}>
+        onSelect={e => { transition("control"); mode.set(e.id as Mode); }}>
         <Icon name={mode()==="List" ? "List" : mode()==="Tree" ? "FolderTree" : "ListTree"} color={colors().ink} />
       </MenuButton>
       <Button label="Expand all" icon="Plus" compact action={() => { query.set(""); closed.set(new Set()); }} />
