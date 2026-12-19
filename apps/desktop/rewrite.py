@@ -120,6 +120,7 @@ await app.waitUntil(() => app.texts().includes("Squash succeeded"))
 
 
 def interactive():
+    Path("../../files.local/shots").mkdir(parents=True,exist_ok=True)
     for title in ["Alpha","Beta","Gamma","Delta"]:
         add(title.lower(),title)
     drive("""
@@ -127,6 +128,8 @@ await app.rightClick("Alpha")
 await app.chooseMenuItem("Interactive rebase…")
 await app.waitUntil(() => app.texts().includes("Replay order · oldest first"))
 await app.press("Earlier Beta")
+await app.wait(200)
+await app.screenshot("../../files.local/shots/interactive-rebase.png")
 await app.press("Action Gamma")
 await app.chooseMenuItem("fixup")
 await app.wait(300)
@@ -160,7 +163,41 @@ await app.waitUntil(() => app.texts().includes("Restore history succeeded"))
     assert git("rev-parse","HEAD")==original
 
 
-for case in [cherry,conflict,reword,squash,interactive,undo]:
+def merge_pick():
+    git("switch","-qc","topic")
+    add("topic","Feature addition")
+    git("switch","-q","main")
+    add("baseline","Baseline")
+    git("merge","--no-ff","-qm","Join topic","topic")
+    git("switch","-qc","destination","HEAD~2")
+    drive("""
+await app.rightClick("Join topic")
+await app.chooseMenuItem("Cherry-pick…")
+await app.wait(250)
+await app.press("Choose mainline")
+await app.chooseMenuItem("Parent 1 · PARENT")
+await app.wait(250)
+await app.press("Cherry-pick")
+await app.waitUntil(() => app.texts().includes("Cherry-pick succeeded"))
+""".replace("PARENT",git("rev-parse","main^1")[:8]))
+    assert (repo/"topic").exists() and not (repo/"baseline").exists()
+
+
+def blocked():
+    add("tracked","Dirty check")
+    (repo/"tracked").write_text("unsaved")
+    original=git("rev-parse","HEAD")
+    drive("""
+await app.rightClick("Seed")
+await app.chooseMenuItem("Edit commit message…")
+await app.waitUntil(() => app.texts().some(t=>t.includes("stash tracked changes")))
+""","Default Changelist")
+    assert git("rev-parse","HEAD")==original
+    assert (repo/"tracked").read_text()=="unsaved"
+    git("restore","tracked")
+
+
+for case in [cherry,conflict,reword,squash,interactive,undo,merge_pick,blocked]:
     if len(sys.argv)>1 and case.__name__ not in sys.argv[1:]:
         continue
     with tempfile.TemporaryDirectory(dir="/private/tmp",prefix="gitui-history-") as folder:

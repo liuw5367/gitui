@@ -36,6 +36,14 @@ macOS 原生 TSX 应用，使用 Apple Silicon Homebrew NSH 0.10.1。进入本�
 - 出现合并或变基冲突后，使用外部编辑器处理文件，返回应用后在 Mark resolved 菜单逐个选择并确认暂存。解决所有冲突后可 Continue，沿用 Git 默认提交信息。Abort 会丢弃本次冲突解决编辑，需要确认。恢复栏通过 MERGE_HEAD 或 REBASE_HEAD 识别操作，未覆盖交互式变基的所有暂停状态。
 - 写入前复查 HEAD 和目标，执行期间保留进度和写入锁。网络操作超时为 120 秒，身份验证使用启动环境中 Git 的现有凭据和 SSH 配置。若取消或超时，请核对远端实际状态后再操作。
 
+## 历史操作
+
+- 在 History 右键选择 Cherry-pick，单条应用或按祖先优先顺序应用多选提交。合并提交需单独选择主线父提交。冲突后可手动编辑文件并标记解决、继续、中止或跳过当前提交。
+- Edit commit message 允许修改当前本地分支线性历史中的消息，包括根提交。连续多选后，右键 Squash 合并提交并编辑最终消息。若选区有缺口、不是第一父链，或改写范围含合并节点，应用会停止，避免丢失其他提交。
+- Interactive rebase 从右键所选提交开始，按从旧到新显示到当前 HEAD 的重放顺序。箭头调整顺序，pick 保留、squash 合并消息、fixup 仅保留上一条消息、drop 移除提交。不能全部移除。执行前请核对分支、提交范围与动作，改写已发布历史会改变提交 ID。
+- 以上操作要求已检出本地分支、已跟踪文件无待提交变动。改写通过 Git 交互变基实现，消息和操作清单通过标准输入写入 Git 对象，编辑器只接收完整对象 ID。未引用的临时对象由 Git 日常清理机制回收。
+- 直接改写成功后可在新 HEAD 右键 Undo last rewrite。本次会话仅保留最近一个撤销点，分支或 HEAD 改变后失效，撤回前重新检查工作树，使用 reset --keep 恢复。远端保持不变。冲突后分步继续完成的操作请结合 reflog 核对。
+
 ## 组件和验证
 
 ⌘⇧D 打开独立 Gallery。交互使用 nsh-ui-sdk 0.16.0，版本由 nsh.lock 固定。nsh-icon-lucide 0.2.5 的原生模块要求 Cargo，从其 tsx/index.ts 选取 Lucide 1.43.0 SVG 常量，通过 NSH Image 绘制。图标和许可位于 src/ui。
@@ -49,6 +57,7 @@ python3 integration.py
 python3 integration.py --history
 python3 integration.py --write
 python3 branches.py
+python3 rewrite.py
 python3 integration.py --stress
 ../../tools/shots.sh
 nsh package --target macos --sign - -o .nsh/package

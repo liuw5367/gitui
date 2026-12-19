@@ -14,7 +14,7 @@ export async function pending(git:Git):Promise<Pending|null> {
       if (kind==="Rebase") {
         try { await git.run(["rebase","--show-current-patch"],{chunk:()=>{}}); }
         catch (error) {
-          if (error instanceof GitFailure && error.code===128) return null;
+          if (error instanceof GitFailure && error.code===128) continue;
           throw error;
         }
       }
