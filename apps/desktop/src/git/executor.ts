@@ -1,3 +1,4 @@
+import { imageScript } from "./imageScript";
 import { spawn } from "process";
 
 export class GitFailure extends Error {
@@ -15,7 +16,7 @@ function editor(id:string) {
 
 type Options = { rewrite?:{plan:string;editor?:string}; input?: string; timeout?: number; limit?: number; chunk?: (data: string) => void };
 const reads = ["--version", "rev-parse", "status", "diff", "diff-tree", "log", "show",
-  "for-each-ref", "rev-list", "symbolic-ref", "ls-tree","cat-file","check-ref-format","remote"];
+  "for-each-ref", "rev-list", "symbolic-ref", "ls-tree","ls-files","cat-file","check-ref-format","remote"];
 
 export class Git {
   private tasks = new Set<() => void>();
@@ -27,22 +28,42 @@ export class Git {
     for (const stop of this.tasks) stop();
   }
 
-  run(args: string[], opts: Options = {}): Promise<string> {
-    return new Promise((resolve, reject) => {
-      const operation = args[0];
-      const inspectRebase = operation==="rebase" && args.length===2 && args[1]==="--show-current-patch";
-      if (this.closed || (!inspectRebase && !reads.includes(operation) && !(this.path && this.writable && ["commit","add","reset","push","restore","apply","switch","branch","fetch","pull","merge","rebase","cherry-pick","hash-object"].includes(operation)))) throw Error("Unavailable Git operation");
-      if (opts.rewrite && (!this.writable || operation!=="rebase" || args[1]!=="-i"))
-        throw Error("Unexpected editor request");
-      const started = Date.now();
-      // 目录只作为 Git 参数传递。不开启宿主对整个文件系统的写权限。
-      const child = spawn("git", ["--no-optional-locks", "--no-pager", "--literal-pathspecs",
+  async run(args: string[], opts: Options = {}): Promise<string> {
+    const operation = args[0];
+    const inspectRebase = operation==="rebase" && args.length===2 && args[1]==="--show-current-patch";
+    if (this.closed || (!inspectRebase && !reads.includes(operation) && !(this.path && this.writable && ["commit","add","reset","push","restore","apply","switch","branch","fetch","pull","merge","rebase","cherry-pick","hash-object"].includes(operation)))) throw Error("Unavailable Git operation");
+    if (opts.rewrite && (!this.writable || operation!=="rebase" || args[1]!=="-i"))
+      throw Error("Unexpected editor request");
+
+    // 目录只作为 Git 参数传递。不开启宿主对整个文件系统的写权限。
+    return this.execute(operation,"git",["--no-optional-locks", "--no-pager", "--literal-pathspecs",
         "-c", "core.fsmonitor=false", "-c", "color.ui=false", "-c", "core.quotePath=false",
         // 继续合并或变基时保留原提交消息，避免在无终端的 GUI 内等待编辑器。
         ...(args[1]==="--continue" && (operation==="merge" || operation==="rebase" || operation==="cherry-pick") ? ["-c","core.editor=true"] : []),
         ...(opts.rewrite ? ["-c","sequence.editor="+editor(opts.rewrite.plan),"-c",
           "core.editor="+(opts.rewrite.editor?editor(opts.rewrite.editor):"true"),"-c",opts.rewrite.editor?"commit.cleanup=verbatim":"commit.cleanup=strip"] : []),
-        ...(this.path ? ["-C", this.path] : []), ...args],
+        ...(this.path ? ["-C", this.path] : []), ...args],opts);
+  }
+
+  async image(path:string, oid:string) {
+    if (!this.path || path.split("/").some(part=>!part || part==="." || part==="..") || path.includes("\0"))
+      throw Error("Invalid image path");
+    if (oid) {
+      // 只允许完整的 Git 对象名，不传引用、路径或选项给子进程。
+      if (!/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(oid)) throw Error("Invalid blob");
+      const size=Number(await this.execute("cat-file","git",["--no-replace-objects","-C",this.path,"cat-file","-s",oid],{}));
+      if (!Number.isSafeInteger(size) || size<0) throw Error("Invalid object size");
+      if (size>4*1024*1024) return JSON.stringify({size,message:"Image exceeds 4 MiB"});
+    }
+    return this.execute("image","osascript",["-l","JavaScript","-e",imageScript,this.path,path,oid],
+      {timeout:15000,limit:12*1024*1024});
+  }
+
+  private execute(operation:string, executable:"git"|"osascript", args:string[], opts:Options) {
+    return new Promise<string>((resolve,reject)=>{
+      if (this.closed) return reject(Error("Cancelled"));
+      const started = Date.now();
+      const child=spawn(executable,args,
         { timeoutMs: opts.timeout ?? 30000, stdin: opts.input === undefined ? "null" : "pipe" });
       const stop = () => child.kill();
       this.tasks.add(stop);

@@ -35,3 +35,13 @@ test("metadata distinguishes empty files, links, mode changes and patch content"
   expect(describePatch("index abc..def 160000\n@@ -1 +1 @@\n-a\n+b\n","M").info).toBe("Submodule · revision");
   expect(describePatch("diff --git a/b b/b\n@@ -1 +1 @@\n-a\n+old mode 100755\n","M").info).toBe(undefined);
 });
+
+import { targets, imagePath } from "./src/git/media";
+test("image comparisons use the right side of the index and preserve old paths",()=>{
+  expect(imagePath("old/头像.JPEG")).toBe(true);
+  expect(imagePath("logo.svg")).toBe(false);
+  expect(targets({source:"work",status:"M",path:"x.png"},null).map(t=>t.label)).toEqual(["Index","Working Tree"]);
+  expect(targets({source:"index",status:"R",path:"a.png",oldPath:"b.png"},null)).toEqual([
+    {label:"HEAD",path:"b.png",ref:"HEAD"},{label:"Index",path:"a.png",ref:":"}]);
+  expect(targets({source:"untracked",status:"?",path:"x.png"},null)).toEqual([{label:"Working Tree",path:"x.png"}]);
+});
