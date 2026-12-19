@@ -3,7 +3,7 @@ import { Scroll, Text, View } from "nsh";
 import { colors, type } from "../design/theme";
 import { shortSha } from "../git/parse";
 import { Selectable } from "../ui/Copy";
-import { Label } from "../ui/Controls";
+import { Button, Label } from "../ui/Controls";
 import { FileTree } from "../ui/files/FileTree";
 import type { Workbench } from "./workbench";
 
@@ -12,6 +12,15 @@ export function Details(p: { w: Workbench }) {
   const sum = (key:"added"|"deleted") => w.detail().files.reduce((n,f) => n + (f[key] ?? 0), 0);
   return <If when={w.selected()}>{commit =>
     <View class="flex-1 gap-2">
+      <If when={w.picked().length>1}>
+        <View class="flex-row items-center">
+          <Label grow bold text={w.comparing() ? shortSha(w.picked()[1].sha)+" → "+shortSha(w.picked()[0].sha) : w.picked().length+" commits"} />
+          <If when={w.picked().length===2}><Button label={w.comparing()?"Separate":"Compare"} action={() => {
+            w.comparing.set(!w.comparing()); w.showTab("Commit");
+          }} /></If>
+        </View>
+      </If>
+      <If when={w.picked().length<2}>
       <Scroll style={{maxHeight:"34%",flexShrink:1}}>
         <Selectable>
           <Text style={{fontSize:type.body,fontWeight:600,color:colors().ink}}>{commit().title}</Text>
@@ -33,7 +42,8 @@ export function Details(p: { w: Workbench }) {
         <Label text={"+"+sum("added")} tone="positive" size="small" />
         <Label text={"−"+sum("deleted")} tone="negative" size="small" />
       </View>
-      <Each of={[commit().sha]}>{() => <FileTree groups={[{title:"Changed files",files:w.detail().files}]}
+      </If>
+      <Each of={[commit().sha]}>{() => <FileTree groups={w.detail().groups ?? [{title:"Changed files",files:w.detail().files}]}
         empty={w.busy().includes("Details") ? "Loading…" : w.errors().Details || "Empty commit"}
         current={w.active()} select={f => w.showFile(f)} />}</Each>
     </View>

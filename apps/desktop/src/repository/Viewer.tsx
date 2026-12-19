@@ -29,7 +29,7 @@ export function Viewer(p: { w: Workbench }) {
         </If>
         <View class="flex-row items-center pl-3 pr-1 gap-1 h-10">
           <If when={file().source==="commit"} else={<Label text={file().source === "index" ? "Index" : "Local"} size="small" tone="accent" />}>
-            <Sha value={w.selected()!.sha} label="Copy diff SHA" />
+            <Sha value={file().revision?.sha ?? w.selected()!.sha} label="Copy diff SHA" />
           </If>
           <Label text={file().oldPath ? file().oldPath+" → "+file().path : file().path} bold grow />
           <CopyButton label="Copy path" text={file().path} />

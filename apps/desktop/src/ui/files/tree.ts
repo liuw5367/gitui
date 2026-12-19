@@ -7,7 +7,7 @@ export interface Row {
 }
 interface Dir { members:string[]; path: string; dirs: Map<string, Dir>; files: Change[] }
 const dir = (path: string): Dir => ({path, members:[], dirs: new Map(), files: []});
-export const identity = (f: Change) => f.source + ":" + f.path;
+export const identity = (f: Change) => (f.revision ? f.revision.sha+":" : "") + f.source + ":" + f.path;
 
 export function rows(groups: Group[], mode: Mode, search: string, closed: Set<string>) {
   const out: Row[] = [];

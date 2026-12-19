@@ -1,6 +1,6 @@
 import { Git } from "../git/executor";
 import { diff } from "../git/diff";
-import { details } from "../git/details";
+import { combined, details } from "../git/details";
 import { transition } from "../design/theme";
 import { history, commitById, pageSize } from "../git/history";
 import type { Commit } from "../git/parse";
@@ -68,7 +68,10 @@ export class Workbench extends Session {
       this.more.set(page.more);
     });
   }
-  detail = signal<{ body:string; files:Change[] }>({ body:"", files:[] });
+  picked = signal<Commit[]>([]);
+  comparing = signal(false);
+  private anchor = "";
+  detail = signal<{ body:string; files:Change[]; groups?:Group[] }>({ body:"", files:[] });
   showTab(tab: string) {
     transition();
     this.tab.set(tab);
@@ -76,19 +79,41 @@ export class Workbench extends Session {
     this.showFile(null);
     this.detail.set({body:"",files:[]});
     const c = this.selected();
-    if (tab === "Commit" && c) void this.read("Details", git => details(git,c), value => {
+    const selected = this.picked();
+    if (tab === "Commit" && c) void this.read("Details", git => selected.length>1 ?
+      combined(git,selected,this.comparing()) : details(git,c), value => {
       this.detail.set(value);
       const first = rows([{title:"Changed files",files:value.files}],"Compact","",new Set()).find(r => r.file && !r.file.binary);
       this.showFile(first?.file ?? value.files[0] ?? null);
     });
   }
-  select(c: Commit) {
+  select(c: Commit, mods?:{platform:boolean;shift:boolean}) {
     this.cancel("Locate");
-    this.selected.set(c);
+    const all = this.history();
+    const start = all.findIndex(row => row.sha===this.anchor);
+    const end = all.findIndex(row => row.sha===c.sha);
+    let selected = [c];
+    if (mods?.shift && start>=0 && end>=0) {
+      selected = all.slice(Math.min(start,end),Math.max(start,end)+1);
+    } else {
+      this.anchor = c.sha;
+      if (mods?.platform) {
+        const ids = new Set(this.picked().map(row => row.sha));
+        if (ids.has(c.sha)) ids.delete(c.sha); else ids.add(c.sha);
+        selected = all.filter(row => ids.has(row.sha));
+      }
+    }
+    this.comparing.set(false);
+    this.picked.set(selected);
+    this.selected.set(selected.find(row => row.sha===c.sha) ?? selected[0] ?? null);
+    if (!selected.length) return this.showTab("Changes");
     this.sidebar.set(true);
     this.showTab("Commit");
   }
   locate(ref: Ref) {
+    this.anchor = "";
+    this.picked.set([]);
+    this.comparing.set(false);
     this.target.set(ref);
     this.cancel("Locate");
     if (this.search() || this.filtered()) { this.branches.set([]); this.authors.set([]); this.search.set(""); this.loadHistory(); }
@@ -135,7 +160,7 @@ export class Workbench extends Session {
     this.preview.set({});
     if (!file) this.full.set(false);
     this.active.set(file);
-    if (file) void this.read("Diff", git => diff(git,file,this.selected()), data => this.preview.set(data));
+    if (file) void this.read("Diff", git => diff(git,file,file.revision ?? this.selected()), data => this.preview.set(data));
   }
   refresh() {
     if (this.writing()) return;

@@ -153,6 +153,14 @@ await app.press("History filters")
 await app.press("Clear")
 await app.press("Apply")
 await app.waitUntil(() => app.texts().includes("Update workspace"))
+await app.press("Update workspace")
+await app.waitUntil(() => app.texts().includes("Changed files"))
+await app.press("Select commits")
+await app.press("Initial commit")
+await app.press("Select commits")
+await app.waitUntil(() => app.texts().includes("2 commits"))
+await app.press("Compare")
+await app.waitUntil(() => app.texts().includes("Separate") && app.texts().includes("新名称.txt"))
 """
     if "--write" in sys.argv:
         def drive(actions):

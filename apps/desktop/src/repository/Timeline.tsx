@@ -18,6 +18,7 @@ function date(seconds: number) {
 
 export function Timeline(p: {w: Workbench}) {
   const w = p.w;
+  const multi = signal(false);
   const filtering = signal(false);
   const wide = signal(true);
   let ref: ListRef | undefined;
@@ -39,10 +40,10 @@ export function Timeline(p: {w: Workbench}) {
       return () => clearTimeout(timer);
     }
   });
-  function move(delta: number) {
+  function move(delta: number, shift:boolean) {
     const i = w.history().findIndex(c => c.sha === w.selected()?.sha) + delta;
     if (w.history()[i]) {
-      w.select(w.history()[i]);
+      w.select(w.history()[i],{platform:false,shift});
       ref?.scrollToIndex({index:i,viewPosition:0.5,animated:false});
     }
   }
@@ -50,6 +51,7 @@ export function Timeline(p: {w: Workbench}) {
     <View class="flex-row items-center px-4 gap-2 h-12">
       <Label text="History" size="title" bold />
       <Label text={w.busy().includes("History") ? "Loading…" : w.history().length + (w.more() ? "+" : "")} tone="muted" size="meta" grow />
+      <Button label="Select commits" compact icon="SquareCheck" primary={multi()} action={() => multi.set(!multi())}/>
       <Button label="History filters" compact icon="SlidersHorizontal" primary={filtering() || !!w.filtered()} action={() => filtering.set(!filtering())}/>
       <If when={w.filtered()}><Label text={String(w.filtered())} tone="accent" size="meta"/></If>
       <View class="flex-row items-center px-2 gap-1 rounded-md" style={{backgroundColor:colors().sidebar}}>
@@ -76,10 +78,10 @@ export function Timeline(p: {w: Workbench}) {
     </If>
     <List class="flex-1" each={w.history()} estimatedItemSize={32} keyExtractor={item => item.sha}
       ref={node => {ref=node;}} onLoadMore={() => w.loadHistory(true)} loadMoreThreshold={1}
-      onKeyDown={e => { if(e.key === "ArrowUp") move(-1); if(e.key === "ArrowDown") move(1); }}>
+      onKeyDown={e => { if(e.key === "ArrowUp") move(-1,e.modifiers.shift); if(e.key === "ArrowDown") move(1,e.modifiers.shift); }}>
       {c => <View class="flex-row items-center px-4 gap-3 hover:bg-black/5 dark:hover:bg-white/10"
-        style={{height:32,backgroundColor:w.selected()?.sha === c().sha ? colors().selected : undefined}}
-        role="button" focusable onPress={() => w.select(c())}>
+        style={{height:32,backgroundColor:(w.picked().length ? w.picked().some(item => item.sha===c().sha) : w.selected()?.sha === c().sha) ? colors().selected : undefined}}
+        role="button" focusable onPress={e => w.select(c(),{platform:multi() || e.modifiers.platform,shift:e.modifiers.shift})}>
         <If when={!w.search() && !w.authors().length && lanes().get(c().sha) && lanes().get(c().sha)!.column*12+12 <= graphWidth()}
           else={<Icon name={c().parents.length > 1 ? "GitMerge":"GitCommitHorizontal"} color={colors().accent} />}>
           <Graph row={lanes().get(c().sha)!} width={graphWidth()} />
