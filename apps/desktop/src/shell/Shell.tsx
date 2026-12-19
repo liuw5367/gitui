@@ -5,15 +5,12 @@ import { Button, Label } from "../ui/Controls";
 import { Icon } from "../ui/Icon";
 import { openGallery } from "../ui/Gallery";
 
-const repositories = [
-  { name: "GitUI", branch: "develop" },
-  { name: "reader-web", branch: "main" },
-  { name: "Mirage", branch: "feature/audio" },
-];
+import { Sidebar } from "./Sidebar";
+import { repositories, workspace } from "./model";
 
 export function Shell() {
   const repo = signal(repositories[0]);
-  const sidebar = signal(true);
+  const model = signal(workspace(repo()));
   const picker = signal(false);
   const query = signal("");
   const narrow = () => windowSize().width < 920;
@@ -27,7 +24,7 @@ export function Shell() {
     <View class="flex-row items-center gap-2 px-3" style={{ height: layout.toolbar,
       backgroundColor: colors().toolbar, borderBottomWidth: 1, borderColor: colors().line }}>
       <Button label="Toggle sidebar" icon="PanelLeft" compact
-        action={() => { transition(); sidebar.set(!sidebar()); }} />
+        action={() => { transition(); model().sidebar.set(!model().sidebar()); }} />
       <View role="button" accessibilityLabel="Switch repository" onPress={switcher}
         class="flex-row items-center gap-2 rounded-md h-8 px-2 hover:bg-black/5">
         <Icon name="FolderGit2" color={colors().accent} size={18} />
@@ -44,11 +41,9 @@ export function Shell() {
       <Button label="Gallery" icon="Layers" compact action={openGallery} />
     </View>
     <View class="flex-row flex-1">
-      <If when={sidebar()}>
-        <View class="p-3" style={{ width: layout.sidebar, backgroundColor: colors().sidebar }}>
-          <Label text="Changes" bold />
-        </View>
-      </If>
+      <Each of={[model()]}>{current =>
+        <If when={current().sidebar()}><Sidebar model={current()} /></If>
+      }</Each>
       <View class="flex-1 items-center justify-center"><Label text={repo().name} /></View>
     </View>
     <If when={picker()}>
@@ -60,7 +55,7 @@ export function Shell() {
         <Each of={repositories.filter(r => r.name.toLowerCase().includes(query().trim().toLowerCase()))}>{item =>
           <View role="button" class="flex-row items-center gap-2 px-2 h-9 rounded-md hover:bg-black/5"
             style={{ backgroundColor: repo() === item() ? colors().selected : undefined }}
-            onPress={() => { repo.set(item()); picker.set(false); }}>
+            onPress={() => { if (repo() !== item()) { repo.set(item()); model.set(workspace(item())); } picker.set(false); }}>
             <Icon name={repo() === item() ? "Check" : "Folder"} color={colors().accent} />
             <Label text={item().name} grow /><Label text={item().branch} tone="muted" size="meta" />
           </View>

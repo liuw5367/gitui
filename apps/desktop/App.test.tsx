@@ -14,3 +14,15 @@ test("Gallery opens independently", async () => {
   expect(app.window("gallery").state()?.visible).toBe(true);
   await app.window("gallery").pressClose();
 });
+
+test("branch navigation preserves the branch tab", async () => {
+  const app = await open("./App.tsx", {platform: "macos", width: 820, height: 540});
+  expect(app.texts()).toContain("Unstaged");
+  await app.press("Branches");
+  await app.press("feature/search");
+  expect(app.texts()).toContain("Remotes");
+  await app.press("Commit");
+  expect(app.texts()).toContain("Changed files");
+  await app.press("Changes");
+  expect(app.texts()).toContain("Staged");
+});
