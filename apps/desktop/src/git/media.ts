@@ -3,9 +3,9 @@ import type { Change, Commit } from "./parse";
 import { shortSha } from "./parse";
 
 export interface MediaSide {
-  label:string; size?:number; width?:number; height?:number; format?:string; src?:string; message?:string;
+  label:string; reduced?:boolean; size?:number; width?:number; height?:number; format?:string; src?:string; message?:string;
 }
-export interface Preview { patch?:string; text?:string; message?:string; info?:string; media?:MediaSide[] }
+export interface Preview { patch?:string; text?:string; message?:string; info?:string; media?:MediaSide[]; zoom?:number }
 
 export function imagePath(path:string) {
   return ["png","jpeg","jpg","gif","webp"].includes(path.split(".").pop()!.toLowerCase()) && path.includes(".");
@@ -27,7 +27,7 @@ export function targets(f:Change, revision:Commit|null):Target[] {
   return result;
 }
 
-async function side(git:Git,t:Target,sizeOnly:boolean):Promise<MediaSide> {
+async function side(git:Git,t:Target,mode:"size"|"fit"|"image"):Promise<MediaSide> {
   const {label,path,ref}=t;
   let oid=t.oid ?? "";
   if (ref) {
@@ -40,28 +40,28 @@ async function side(git:Git,t:Target,sizeOnly:boolean):Promise<MediaSide> {
     if (!fields[0].startsWith("100")) return {label,message:"Not a regular file"};
     oid=fields[index?1:2];
   }
-  const {size,width,height,format,base64,message}=JSON.parse(await git.mediaInfo(path,oid,sizeOnly));
-  return {label,size,width,height,format,message,src:base64?"data:image/png;base64,"+base64:undefined};
+  const {size,width,height,format,reduced,base64,message}=JSON.parse(await git.mediaInfo(path,oid,mode));
+  return {label,size,width,height,format,reduced,message,src:base64?"data:image/png;base64,"+base64:undefined};
 }
 
-export async function imagePreview(git:Git,f:Change,revision:Commit|null):Promise<Preview|undefined> {
+export async function imagePreview(git:Git,f:Change,revision:Commit|null,zoom=-1):Promise<Preview|undefined> {
   if (f.submodule || f.mode==="120000" || f.source==="conflict" || f.path.includes("\uFFFD") ||
       f.oldPath?.includes("\uFFFD") || !imagePath(f.path)) return;
   const media:MediaSide[]=[];
   // 顺序读取两侧以限制解码峰值。链接交还给普通 Git 补丁展示，不解析目标文件。
   for (const target of targets(f,revision)) {
-    const item=await side(git,target,false);
+    const item=await side(git,target,zoom<0?"fit":"image");
     if (item.message==="Not a regular file") return;
     media.push(item);
   }
-  return {media};
+  return {media,zoom};
 }
 
 // 二进制只查询长度，不把对象内容传给文本控件。
 export async function binaryDetails(git:Git,f:Change,revision:Commit|null):Promise<Preview> {
   const parts:string[]=[];
   for (const target of targets(f,revision)) {
-    const {label,size}=await side(git,target,true);
+    const {label,size}=await side(git,target,"size");
     if (size!==undefined) parts.push(label+" · "+size+" B");
   }
   return {message:"Binary file",info:parts.join(" → ")};

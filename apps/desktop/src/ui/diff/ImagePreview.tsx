@@ -33,8 +33,13 @@ function Pane(p:{file:MediaSide; scale:number}) {
   </View>;
 }
 
-export function ImagePreview(p:{files:MediaSide[]}) {
-  const zoom=signal(-1);
+export function ImagePreview(p:{files:MediaSide[]; initial:number; reload:(zoom:number)=>void}) {
+  const zoom=signal(p.initial);
+  function change(next:number) {
+    // 只有离开缩略图模式时才需要原图。返回 Fit 时释放大图引用。
+    if ((next>=0 && p.files.some(f=>f.reduced)) || (next<0 && p.initial>=0)) p.reload(next);
+    else zoom.set(next);
+  }
   const scale=()=>scales[zoom()] ?? 0;
   return <View class="flex-1">
     <View class="flex-row gap-1 flex-1" style={{backgroundColor:colors().line}}>
@@ -42,11 +47,11 @@ export function ImagePreview(p:{files:MediaSide[]}) {
     </View>
     <View class="flex-row px-2 items-center gap-1" style={{backgroundColor:colors().toolbar}}>
       <Label text={p.files.map(f=>f.format).filter(Boolean).join(" → ") || "Image"} size="meta" grow tone="muted" />
-      <Button label="Fit" primary={!scale()} action={()=>zoom.set(-1)} />
-      <Button label="Actual size" action={()=>zoom.set(4)} />
-      <Button compact icon="Minus" label="Zoom out" disabled={zoom()===0} action={()=>zoom.set((zoom()<0?4:zoom())-1)} />
+      <Button label="Fit" primary={!scale()} action={()=>change(-1)} />
+      <Button label="Actual size" action={()=>change(4)} />
+      <Button compact icon="Minus" label="Zoom out" disabled={zoom()===0} action={()=>change((zoom()<0?4:zoom())-1)} />
       <Label text={scale()?scale()*100+"%":"Auto"} mono size="small" />
-      <Button compact icon="Plus" label="Zoom in" disabled={zoom()===scales.length-1} action={()=>zoom.set((zoom()<0?4:zoom())+1)} />
+      <Button compact icon="Plus" label="Zoom in" disabled={zoom()===scales.length-1} action={()=>change((zoom()<0?4:zoom())+1)} />
     </View>
   </View>;
 }

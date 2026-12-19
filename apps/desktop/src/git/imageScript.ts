@@ -45,8 +45,18 @@ function run(args) {
     return JSON.stringify({size,message:"Image dimensions exceed preview limit"});
   const png=$.NSMutableData.data;
   const output=$.CGImageDestinationCreateWithData(png,$("public.png"),1,null);
-  $.CGImageDestinationAddImageFromSource(output,source,0,null);
+  const reduced=args[3]==="fit" && Math.max(width,height)>1024;
+  if (reduced) {
+    const options=$.NSMutableDictionary.dictionary;
+    options.setObjectForKey($(true),ObjC.castRefToObject($.kCGImageSourceCreateThumbnailFromImageAlways));
+    options.setObjectForKey($(1024),ObjC.castRefToObject($.kCGImageSourceThumbnailMaxPixelSize));
+    const thumb=$.CGImageSourceCreateThumbnailAtIndex(source,0,options);
+    if (!thumb) return JSON.stringify({size,message:"Cannot generate preview"});
+    $.CGImageDestinationAddImage(output,thumb,null);
+  } else {
+    $.CGImageDestinationAddImageFromSource(output,source,0,null);
+  }
   if (!$.CGImageDestinationFinalize(output) || Number(png.length)>8*1024*1024)
     return JSON.stringify({size,message:"Cannot render within preview limit"});
-  return JSON.stringify({size,width,height,format,base64:ObjC.unwrap(png.base64EncodedStringWithOptions(0))});
+  return JSON.stringify({size,width,height,format,reduced,base64:ObjC.unwrap(png.base64EncodedStringWithOptions(0))});
 }`;

@@ -153,7 +153,7 @@ export function Viewer(p: { w: Workbench }) {
             <Text style={{fontFamily:"Menlo",fontSize:type.meta,color:colors().ink}}>{w.preview().text}</Text>
           </Selectable></Scroll>
         </If>
-        <If when={w.preview().media}>{files=><ImagePreview files={files()} />}</If>
+        <If when={w.preview().media}>{files=><ImagePreview files={files()} initial={w.preview().zoom ?? -1} reload={zoom=>w.showFile(file(),false,zoom)} />}</If>
         <If when={!w.preview().text && !w.preview().media}>
         <If when={w.preview().patch} else={<View class="flex-1 items-center justify-center px-4">
           <Label text={w.errors().Diff || w.preview().message || "Loading diff…"} tone="muted" />

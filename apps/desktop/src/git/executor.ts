@@ -45,7 +45,7 @@ export class Git {
         ...(this.path ? ["-C", this.path] : []), ...args],opts,operation==="diff" && args[1]==="--no-index");
   }
 
-  async mediaInfo(path:string, oid:string, sizeOnly:boolean) {
+  async mediaInfo(path:string, oid:string, mode:"size"|"fit"|"image") {
     if (!this.path || path.split("/").some(part=>!part || part==="." || part==="..") || path.includes("\0"))
       throw Error("Invalid image path");
     if (oid) {
@@ -53,10 +53,10 @@ export class Git {
       if (!/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(oid)) throw Error("Invalid blob");
       const size=Number(await this.execute("cat-file","git",["--no-replace-objects","-C",this.path,"cat-file","-s",oid],{}));
       if (!Number.isSafeInteger(size) || size<0) throw Error("Invalid object size");
-      if (sizeOnly) return JSON.stringify({size});
+      if (mode==="size") return JSON.stringify({size});
       if (size>4*1024*1024) return JSON.stringify({size,message:"Image exceeds 4 MiB"});
     }
-    return this.execute("image","osascript",["-l","JavaScript","-e",imageScript,this.path,path,oid,sizeOnly?"size":"image"],
+    return this.execute("image","osascript",["-l","JavaScript","-e",imageScript,this.path,path,oid,mode],
       {timeout:15000,limit:12*1024*1024});
   }
 

@@ -254,7 +254,7 @@ export class Workbench extends Session {
   lines = signal(false);
   full = signal(false);
   preview = signal<Preview>({});
-  showFile(file: Change | null, expanded=false) {
+  showFile(file: Change | null, expanded=false, zoom=-1) {
     this.expandedDiff.set(expanded);
     // 切换文件或刷新同一补丁时保持面板静止。
     if (!!file !== !!this.active() && !this.holdDiff()) transition();
@@ -268,7 +268,7 @@ export class Workbench extends Session {
       const revision=file.revision ?? this.selected();
       const {context,ignore}=this.diffOptions();
       void this.read<Preview>("Diff", async git => {
-        const image=await imagePreview(git,file,revision);
+        const image=await imagePreview(git,file,revision,zoom);
         if (image) return image;
         const result=file.object ? await contents(git,file) : await diff(git,file,revision,expanded?2097152:context,ignore);
         if (result.message!=="Binary file") return result;
