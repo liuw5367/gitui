@@ -126,3 +126,11 @@ await app.waitUntil(() => app.texts().includes("Create succeeded"))
         assert git("rev-parse","HEAD^")==git("rev-parse","origin/main")
         assert git("log","-1","--format=%s")=="Local work"
         git("switch","-q","main")
+
+    if suite("push"):
+        git("switch","-qc","publish-me")
+        drive(sync_action("Publish to origin…","Publish"))
+        assert git("rev-parse","--abbrev-ref","@{u}")=="origin/publish-me"
+        advance("published","Published",repo)
+        drive(sync_action("Push…","Push"))
+        assert git("rev-parse","HEAD")==git("rev-parse","publish-me",cwd=remote)

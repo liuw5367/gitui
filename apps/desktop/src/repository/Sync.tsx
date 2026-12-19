@@ -12,10 +12,13 @@ export function SyncMenu(p:{w:Workbench}) {
     const tracking=w.current()?.remote;
     const choices:{label:string;action:SyncAction;remote:string}[] = [];
     if (tracking && w.remotes().includes(tracking)) {
+      choices.push({label:"Push…",action:"Push",remote:tracking});
       choices.push({label:"Pull…",action:"Pull",remote:tracking},
         {label:"Pull with rebase…",action:"Pull with rebase",remote:tracking});
     }
     for (const remote of w.remotes()) {
+      if (w.current() && !tracking && !w.current()?.trackingRef)
+        choices.push({label:"Publish to "+remote+"…",action:"Publish",remote});
       choices.push({label:"Fetch "+remote,action:"Fetch",remote},
         {label:"Fetch & prune "+remote+"…",action:"Fetch & prune",remote});
     }
@@ -38,7 +41,12 @@ export function SyncMenu(p:{w:Workbench}) {
 function run(w:Workbench,req:SyncRequest) {
   if (w.writing() || w.busy().includes("Changes")) return;
   w.syncDialog.set(null);
-  void w.write(req.action,async git => { await sync(git,req); if (req.action.startsWith("Pull")) w.resetNavigation(); },!req.action.startsWith("Pull"));
+  const pull=req.action.startsWith("Pull");
+  void w.write(req.action,async git => {
+    if (req.action==="Push" || req.action==="Publish") w.pushing.set(git);
+    await sync(git,req);
+    if (pull) w.resetNavigation();
+  },!pull);
 }
 
 export function SyncDialog(p:{w:Workbench}) {
@@ -49,6 +57,13 @@ export function SyncDialog(p:{w:Workbench}) {
       style={{top:52,width:420,backgroundColor:colors().canvas,borderColor:colors().line,borderWidth:1}}>
       <Label text={req().action+" · "+req().remote} bold size="title"/>
       <If when={req().action==="Fetch & prune"}><Label text="Remove stale remote-tracking references." tone="modified"/></If>
+      <If when={req().action==="Publish"}>
+        <Label text={req().head+" → "+req().remote+"/"+req().head} tone="accent"/>
+        <Label text="Set this remote branch as upstream." tone="muted"/>
+      </If>
+      <If when={req().action==="Push"}>
+        <Label text={req().head+" → "+req().ref?.upstream} tone="accent"/>
+      </If>
       <If when={req().action.startsWith("Pull")}>
         <Label text={req().ref?.upstream+" → "+req().head} tone="accent"/>
         <Button label="Auto stash" icon={req().autoStash?"SquareCheck":"Square"}
