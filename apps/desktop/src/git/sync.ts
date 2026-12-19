@@ -1,5 +1,6 @@
 import type { Git } from "./executor";
-import { checkRestore, verify, type Base } from "./branches";
+import { checkRestore } from "./recovery";
+import { verify, type Base } from "./branches";
 
 export type SyncAction = "Fetch" | "Fetch all" | "Fetch & prune" | "Pull" | "Pull with rebase" | "Push" | "Publish" | "Force push";
 export interface SyncRequest extends Base {

@@ -19,7 +19,7 @@ export function options(target:Target) {
 }
 
 export function context(w:Workbench,target:Target,e:ContextMenuEvent) {
-  if (w.writing()) return;
+  if (w.writing() || w.pending()) return;
   void Menu.popup(options(target).map(item => ({
     label:item.label,onSelect:()=>w.request(item.id,target)
   })),e.pagePosition).catch(err => w.errors.update(old=>({...old,Menu:String(err)})));

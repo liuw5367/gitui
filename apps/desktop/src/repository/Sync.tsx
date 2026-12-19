@@ -28,7 +28,7 @@ export function SyncMenu(p:{w:Workbench}) {
       choices.push({label:"Force push with lease…",action:"Force push",remote:tracking});
     return choices.map(item=>({...item,id:JSON.stringify([item.action,item.remote])}));
   }
-  return <MenuButton accessibilityLabel="Sync" disabled={!!w.writing() || !w.remotes().length}
+  return <MenuButton accessibilityLabel="Sync" disabled={!!w.writing() || !!w.pending() || w.busy().includes("Changes") || !w.remotes().length}
     items={items().map(({id,label})=>({id,label}))} class="items-center justify-center rounded-md hover:bg-black/5 dark:hover:bg-white/10"
     style={{width:28,height:30,opacity:w.remotes().length?1:0.4}} onSelect={e=>{
       const option=items().find(i=>i.id===e.id);
@@ -37,7 +37,7 @@ export function SyncMenu(p:{w:Workbench}) {
       if (req.action==="Fetch" || req.action==="Fetch all") run(w,req);
       else w.syncDialog.set(req);
     }}>
-    <Icon name="ArrowDown" color={colors().ink}/>
+    <Icon name="ArrowDownUp" color={colors().ink}/>
   </MenuButton>;
 }
 
@@ -46,8 +46,13 @@ function run(w:Workbench,req:SyncRequest) {
   w.syncDialog.set(null);
   const pull=req.action.startsWith("Pull");
   void w.write(req.action,async git => {
-    if (req.action==="Force push" || req.action==="Push" || req.action==="Publish") w.pushing.set(git);
-    await sync(git,req);
+    const pushing=req.action==="Force push" || req.action==="Push" || req.action==="Publish";
+    if (pushing) w.pushing.set(git);
+    try { await sync(git,req); }
+    catch (e) {
+      if (pushing && String(e).includes("Cancelled")) throw Error("Push stopped. Verify remote status.");
+      throw e;
+    }
     if (pull) w.resetNavigation();
   },!pull);
 }

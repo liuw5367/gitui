@@ -223,3 +223,45 @@ await app.waitUntil(() => app.texts().includes("Continue succeeded"))
 ""","Conflicts")
         assert git("rev-parse","HEAD^2")==git("rev-parse","left")
         assert git("show","HEAD:readme")=="Resolved"
+        git("switch","-qc","replay",before)
+        drive(integrate("left","Rebase")+"""
+await app.waitUntil(() => app.texts().includes("Rebase in progress · 1 conflicts"))
+""")
+        (repo/"readme").write_text("Replayed\n")
+        drive("""
+await app.waitUntil(() => app.texts().includes("Rebase in progress · 1 conflicts"))
+await app.press("Resolved files")
+await app.chooseMenuItem("readme")
+await app.wait(250)
+await app.press("Confirm Mark resolved")
+await app.waitUntil(() => app.texts().includes("Rebase in progress · 0 conflicts"))
+await app.press("Continue")
+await app.press("Confirm Continue")
+await app.waitUntil(() => app.texts().includes("Continue succeeded"))
+""","Conflicts")
+        assert git("rev-parse","HEAD^")==git("rev-parse","left")
+        assert git("show","HEAD:readme")=="Replayed"
+        # 继续变基后重新打开仓库，即使仍残留 REBASE_HEAD，也必须可以切换分支。
+        drive("""
+await app.press("Switch branch")
+await app.waitUntil(() => app.texts().includes("New branch"))
+""")
+
+    if suite("sidebar"):
+        Path("../../files.local/shots").mkdir(parents=True,exist_ok=True)
+        drive("""
+await app.press("Switch branch")
+await app.wait(300)
+await app.screenshot("../../files.local/shots/branch-picker.png")
+await app.press("New branch")
+await app.type("Branch name","quick-start")
+await app.press("Create")
+await app.waitUntil(() => app.texts().includes("quick-start") && app.texts().includes("Create succeeded"))
+await app.press("Branches")
+await app.rightClick("main >> nth=0")
+await app.chooseMenuItem("Switch")
+await app.wait(250)
+await app.press("Switch")
+await app.waitUntil(() => app.texts().includes("Switch succeeded"))
+""")
+        assert git("branch","--show-current")=="main"

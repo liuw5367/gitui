@@ -2,7 +2,8 @@ import { signal, View } from "nsh";
 import { MenuButton } from "nsh/base";
 import { colors } from "../design/theme";
 import { Label, Button } from "../ui/Controls";
-import { recover, type Pending, type Resolution } from "../git/recovery";
+import type { Pending } from "../git/operation";
+import { recover, type Resolution } from "../git/recovery";
 import type { Workbench } from "./workbench";
 
 export function Recovery(p:{w:Workbench}) {

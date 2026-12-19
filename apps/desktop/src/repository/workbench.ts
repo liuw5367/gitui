@@ -1,4 +1,4 @@
-import { pending, type Pending } from "../git/recovery";
+import { pending, type Pending } from "../git/operation";
 import { remotes, type SyncRequest } from "../git/sync";
 import type { Action, Request, Target } from "../git/branches";
 import { snapshot, contents } from "../git/snapshot";
@@ -23,11 +23,12 @@ export class Workbench extends Session {
   dialog = signal<"picker"|Request|null>(null);
   current() { return this.refs().find(r=>r.current); }
   request(action:Action,target:Target) {
-    if (!this.writing()) this.dialog.set({action,target,head:this.head(),sha:this.headSha(),ref:this.current()});
+    if (!this.pending() && !this.writing()) this.dialog.set({action,target,head:this.head(),sha:this.headSha(),ref:this.current()});
   }
   resetNavigation() {
     this.cancel("Locate");
     this.target.set(null);
+    this.anchor = "";
     this.selected.set(null);
     this.picked.set([]);
     this.search.set("");

@@ -51,7 +51,7 @@ export function Workspace(p: { repo: Repository; switcher: () => void; onWriting
       </View>
       <View class="flex-row items-center gap-1 flex-1">
         <View role="button" accessibilityLabel="Switch branch" class="flex-row items-center gap-1 px-1 h-8 rounded-md hover:bg-black/5 dark:hover:bg-white/10"
-          style={{flexShrink:1}} onPress={() => { if (!w.writing()) w.dialog.set("picker"); }}>
+          style={{flexShrink:1}} onPress={() => { if (!w.writing() && !w.pending()) w.dialog.set("picker"); }}>
           <Icon name="GitBranch" color={colors().muted} size={14}/>
           <Label text={w.head()} />
           <Icon name="ChevronDown" size={12} color={colors().muted}/>

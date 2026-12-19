@@ -12,7 +12,11 @@ export function BranchPicker(p:{w:Workbench}) {
   const w = p.w;
   const query = signal("");
   return <View class="flex-1 gap-2">
-    <Label text="Switch branch" bold size="title" />
+    <View class="flex-row items-center">
+      <Label text="Switch branch" bold size="title" grow/>
+      <Button label="New branch" icon="Plus" disabled={!w.headSha()} action={()=>w.request("Create",
+        {kind:"Commit",name:w.head(),sha:w.headSha(),current:false})}/>
+    </View>
     <Input accessibilityLabel="Find branch" placeholder="Local and remote branches" value={query()} onChange={e=>query.set(e.value)}
       style={{height:30,color:colors().ink,fontSize:type.body}}/>
     <List class="flex-1" estimatedItemSize={32} keyExtractor={r=>r.full}

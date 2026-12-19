@@ -1,4 +1,5 @@
-import { changes } from "./changes";
+import { pending } from "./operation";
+import { checkRestore } from "./recovery";
 import type { Git } from "./executor";
 import { references, type Ref } from "./refs";
 
@@ -8,6 +9,7 @@ export type Action = "Switch" | "Track" | "Create" | "Rename" | "Delete" | "Deta
 export interface Request extends Base { action:Action; target:Target }
 
 export async function verify(git:Git, request:Base) {
+  if (await pending(git)) throw Error("Finish or abort the current operation first.");
   const now = await references(git);
   const branch = now.refs.find(r => r.current);
   if (now.head!==request.head || (now.sha ?? "")!==request.sha || branch?.full!==request.ref?.full)
@@ -53,10 +55,4 @@ async function checkName(git:Git,name:string) {
   if (!name || name.startsWith("-") || name==="HEAD" || name.includes("\uFFFD"))
     throw Error("Invalid branch name");
   await git.run(["check-ref-format","refs/heads/"+name]);
-}
-
-// Git 的自动 stash 恢复冲突时主操作仍可能返回 0，需要再检查工作树。
-export async function checkRestore(git:Git) {
-  if ((await changes(git)).some(f=>f.source==="conflict"))
-    throw Error("Integration finished with conflicts. Review files and stash before continuing.");
 }

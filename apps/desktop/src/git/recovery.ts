@@ -1,26 +1,7 @@
 import { changes } from "./changes";
-import { checkRestore } from "./branches";
-import { GitFailure, type Git } from "./executor";
+import { pending, type Pending } from "./operation";
+import type { Git } from "./executor";
 import { paths } from "./write";
-
-export interface Pending {
-  kind:"Merge"|"Rebase";
-  target:string;
-  head:string;
-}
-
-export async function pending(git:Git):Promise<Pending|null> {
-  for (const kind of ["Merge","Rebase"] as const) {
-    try {
-      const target = (await git.run(["rev-parse","--verify","--quiet",kind.toUpperCase()+"_HEAD"])).trim();
-      const head = (await git.run(["rev-parse","HEAD"])).trim();
-      return {kind,target,head};
-    } catch (e) {
-      if (!(e instanceof GitFailure) || e.code!==1) throw e;
-    }
-  }
-  return null;
-}
 
 export type Resolution = "Continue" | "Abort" | "Mark resolved";
 
@@ -40,4 +21,10 @@ export async function recover(git:Git,state:Pending,action:Resolution,path?:stri
   if (action==="Continue" && conflicts.length) throw Error("Resolve all conflicts first.");
   await git.run([now.kind.toLowerCase(),action==="Abort"?"--abort":"--continue"],{timeout:120000});
   await checkRestore(git);
+}
+
+// Git 的自动 stash 恢复冲突时主操作仍可能返回 0，需要再检查工作树。
+export async function checkRestore(git:Git) {
+  if ((await changes(git)).some(f=>f.source==="conflict"))
+    throw Error("Integration finished with conflicts. Review files and stash before continuing.");
 }
