@@ -29,6 +29,8 @@ export class Git {
       // 目录只作为 Git 参数传递。不开启宿主对整个文件系统的写权限。
       const child = spawn("git", ["--no-optional-locks", "--no-pager", "--literal-pathspecs",
         "-c", "core.fsmonitor=false", "-c", "color.ui=false", "-c", "core.quotePath=false",
+        // 继续合并或变基时保留原提交消息，避免在无终端的 GUI 内等待编辑器。
+        ...(args[1]==="--continue" && (operation==="merge" || operation==="rebase") ? ["-c","core.editor=true"] : []),
         ...(this.path ? ["-C", this.path] : []), ...args],
         { timeoutMs: opts.timeout ?? 30000, stdin: opts.input === undefined ? "null" : "pipe" });
       const stop = () => child.kill();

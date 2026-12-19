@@ -1,3 +1,4 @@
+import { pending, type Pending } from "../git/recovery";
 import { remotes, type SyncRequest } from "../git/sync";
 import type { Action, Request, Target } from "../git/branches";
 import { snapshot, contents } from "../git/snapshot";
@@ -16,6 +17,7 @@ import { Session } from "./session";
 import { identity, rows, type Group } from "../ui/files/tree";
 
 export class Workbench extends Session {
+  pending = signal<Pending|null>(null);
   remotes = signal<string[]>([]);
   syncDialog = signal<SyncRequest|null>(null);
   dialog = signal<"picker"|Request|null>(null);
@@ -229,6 +231,7 @@ export class Workbench extends Session {
         this.showFile(rows.find(f => f.source === active.source && f.path === active.path) ?? null);
       void this.read("Statistics", git => statistics(git,rows), files => this.files.set(files));
     });
+    void this.read("Operation",pending,state=>this.pending.set(state));
     void this.read("Remotes",remotes,value=>this.remotes.set(value));
     void this.read("Branches", references, value => {
       this.head.set(value.head);

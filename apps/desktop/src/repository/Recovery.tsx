@@ -1,0 +1,44 @@
+import { signal, View } from "nsh";
+import { MenuButton } from "nsh/base";
+import { colors } from "../design/theme";
+import { Label, Button } from "../ui/Controls";
+import { recover, type Pending, type Resolution } from "../git/recovery";
+import type { Workbench } from "./workbench";
+
+export function Recovery(p:{w:Workbench}) {
+  const w=p.w;
+  const confirm=signal<{state:Pending;action:Resolution;path?:string}|null>(null);
+  const conflicts=()=>w.files().filter(f=>f.source==="conflict");
+  function execute() {
+    const choice=confirm();
+    if (!choice || w.writing() || w.busy().includes("Changes")) return;
+    confirm.set(null);
+    void w.write(choice.action,async git=>{
+      await recover(git,choice.state,choice.action,choice.path);
+      w.resetNavigation();
+    });
+  }
+  return <If when={w.pending()}>{state =>
+    <View class="px-3 py-1 gap-1" style={{backgroundColor:colors().chip}}>
+      <View class="flex-row items-center gap-2">
+        <Label text={state().kind+" in progress · "+conflicts().length+" conflicts"} grow tone="modified" bold/>
+        <If when={conflicts().length}>
+          <MenuButton accessibilityLabel="Resolved files" items={conflicts().map(f=>({id:f.path,label:f.path}))}
+            onSelect={e=>confirm.set({state:state(),action:"Mark resolved",path:e.id})}>
+            <Label text="Mark resolved…" tone="accent"/>
+          </MenuButton>
+        </If>
+        <Button label="Continue" disabled={!!conflicts().length || !!w.writing()} action={()=>confirm.set({state:state(),action:"Continue"})}/>
+        <Button label="Abort" disabled={!!w.writing()} action={()=>confirm.set({state:state(),action:"Abort"})}/>
+      </View>
+      <If when={confirm()}>{choice =>
+        <View class="flex-row items-center">
+          <Label grow size="meta" tone="negative" text={choice().path ? "Stage edited file: "+choice().path :
+            choice().action==="Abort" ? "Discard resolution edits and abort?" : "Continue with the staged resolution?"}/>
+          <Button label="Cancel" action={()=>confirm.set(null)}/>
+          <Button primary label={"Confirm "+choice().action} action={execute}/>
+        </View>
+      }</If>
+    </View>
+  }</If>;
+}

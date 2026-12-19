@@ -1,3 +1,4 @@
+import { Recovery } from "./Recovery";
 import { SyncMenu, SyncDialog } from "./Sync";
 import { BranchDialog } from "./BranchPicker";
 import { Sha } from "../ui/Sha";
@@ -64,6 +65,7 @@ export function Workspace(p: { repo: Repository; switcher: () => void; onWriting
         compact={!failed()} action={() => activity.set(!activity())} />
       <Button label="Gallery" icon="Layers" compact action={openGallery} />
     </View>
+    <Recovery w={w}/>
     <View class="flex-row flex-1">
       <If when={w.sidebar()}><Panel w={w} /></If>
       <Viewer w={w} />

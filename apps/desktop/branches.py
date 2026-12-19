@@ -189,3 +189,37 @@ await app.waitUntil(() => app.texts().includes("Rebase succeeded"))
         assert git("rev-parse","HEAD^")==git("rev-parse","source")
         assert not git("stash","list")
         git("restore","readme")
+
+    if suite("conflict"):
+        git("switch","-qc","left")
+        advance("readme","Left edit",repo)
+        git("switch","-qc","right","HEAD^")
+        advance("readme","Right edit",repo)
+        before=git("rev-parse","HEAD")
+        for action in ["Merge","Rebase"]:
+            drive(integrate("left",action)+f"""
+await app.waitUntil(() => app.texts().includes("{action} in progress · 1 conflicts"))
+await app.press("Abort")
+await app.press("Confirm Abort")
+await app.waitUntil(() => app.texts().includes("Abort succeeded"))
+""")
+            assert git("rev-parse","HEAD")==before
+            assert not git("status","--porcelain")
+            assert git("branch","--show-current")=="right"
+        drive(integrate("left","Merge")+"""
+await app.waitUntil(() => app.texts().includes("Merge in progress · 1 conflicts"))
+""")
+        (repo/"readme").write_text("Resolved\n")
+        drive("""
+await app.waitUntil(() => app.texts().includes("Merge in progress · 1 conflicts"))
+await app.press("Resolved files")
+await app.chooseMenuItem("readme")
+await app.wait(250)
+await app.press("Confirm Mark resolved")
+await app.waitUntil(() => app.texts().includes("Merge in progress · 0 conflicts"))
+await app.press("Continue")
+await app.press("Confirm Continue")
+await app.waitUntil(() => app.texts().includes("Continue succeeded"))
+""","Conflicts")
+        assert git("rev-parse","HEAD^2")==git("rev-parse","left")
+        assert git("show","HEAD:readme")=="Resolved"
