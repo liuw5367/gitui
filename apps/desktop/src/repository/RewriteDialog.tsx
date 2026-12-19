@@ -32,6 +32,9 @@ export function RewriteDialog(p:{w:Workbench;request:Rewrite}) {
       <Label text={req.mode+" · "+req.head} bold size="title"/>
       <If when={plan()} else={<Label text={w.errors().Plan || "Checking history…"} tone="muted"/>}>{data => <>
         <Label text={shortSha(data().rows[0].commit.sha)+" → "+shortSha(req.sha)+" · "+data().rows.length+" commits in range"} mono size="meta"/>
+        <If when={req.mode==="Squash"}>
+          <Label text={"Combine "+req.selected.length+" commits · "+req.selected.map(c=>shortSha(c.sha)).join(" + ")} size="meta" tone="accent"/>
+        </If>
         <Input multiline accessibilityLabel="New commit message" value={message()} onChange={e=>message.set(e.value)}
           style={{height:140,padding:8,fontSize:type.body,color:colors().ink,backgroundColor:colors().sidebar,borderRadius:6}}/>
         <Label text="This rewrites local history. Published commits may require a force push." size="meta" tone="modified"/>

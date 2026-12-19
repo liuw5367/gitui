@@ -19,6 +19,7 @@ async function ready(git:Git, req:Base) {
 export async function prepare(git:Git,req:Rewrite):Promise<Plan> {
   await ready(git,req);
   const first=req.selected[0];
+  if (req.mode==="Squash" && req.selected.length<2) throw Error("Select at least two commits.");
   if (!first) throw Error("Select a commit first.");
   const tail=commits(await git.run(["log","--first-parent","--reverse","-z","--no-show-signature",
     "--format="+format, first.sha+".."+req.sha,"--"]));

@@ -22,9 +22,14 @@ export function options(target:Target) {
 export function context(w:Workbench,target:Target,e:ContextMenuEvent) {
   if (w.writing() || w.pending()) return;
   const commits = w.history().filter(c=>c.sha===target.sha);
-  const edit = () => w.rewrite.set({mode:"Edit message",head:w.head(),sha:w.headSha(),ref:w.current(),selected:commits});
+  const picked=w.picked();
+  const multiple=picked.length>1 && picked.some(c=>c.sha===target.sha);
+  const rewrite=(mode:"Edit message"|"Squash") => w.rewrite.set({
+    mode,head:w.head(),sha:w.headSha(),ref:w.current(),selected:mode==="Squash"?[...picked].reverse():commits
+  });
   void Menu.popup([
-    target.kind==="Commit" && {label:"Edit commit message…",onSelect:edit},
+    target.kind==="Commit" && {label:"Edit commit message…",onSelect:()=>rewrite("Edit message")},
+    target.kind==="Commit" && multiple && {label:"Squash commits…",onSelect:()=>rewrite("Squash")},
     ...options(target).map(item => ({
     label:item.label,onSelect:()=>w.request(item.id,target)
   }))],e.pagePosition).catch(err => w.errors.update(old=>({...old,Menu:String(err)})));

@@ -92,7 +92,34 @@ await app.waitUntil(() => app.texts().includes("Edit message succeeded"))
     assert git("rev-parse","HEAD^{tree}")==old_tree
 
 
-for case in [cherry,conflict,reword]:
+def squash():
+    add("first","Early change")
+    add("second","Next change")
+    add("third","Last change")
+    tree=git("rev-parse","HEAD^{tree}")
+    drive("""
+await app.press("Last change")
+await app.press("Select commits")
+await app.press("Early change")
+await app.rightClick("Early change")
+await app.chooseMenuItem("Squash commits…")
+await app.waitUntil(() => app.texts().some(t=>t.includes("without gaps")))
+await app.press("Cancel")
+await app.press("Last change")
+await app.press("Next change")
+await app.rightClick("Next change")
+await app.chooseMenuItem("Squash commits…")
+await app.waitUntil(() => !!app.value("New commit message")?.includes("Next change"))
+await app.clear("New commit message")
+await app.type("New commit message","Joined")
+await app.press("Squash")
+await app.waitUntil(() => app.texts().includes("Squash succeeded"))
+""")
+    assert git("rev-parse","HEAD^{tree}")==tree
+    assert git("log","--format=%s").splitlines()==["Last change","Joined","Seed"]
+
+
+for case in [cherry,conflict,reword,squash]:
     if len(sys.argv)>1 and case.__name__ not in sys.argv[1:]:
         continue
     with tempfile.TemporaryDirectory(dir="/private/tmp",prefix="gitui-history-") as folder:
