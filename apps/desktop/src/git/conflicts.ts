@@ -1,4 +1,4 @@
-import { mergeSource, mergePatch, type MergeSource, type PickSide } from "./mergeBlocks";
+import { mergeSource, mergePatch, type MergeSource, type Selection } from "./mergeBlocks";
 import type { Git } from "./executor";
 import type { Change } from "./parse";
 import { pending, type Pending } from "./operation";
@@ -63,12 +63,12 @@ async function validateConflict(git:Git,preview:Conflict) {
   return current;
 }
 
-export async function applyBlocks(git:Git,preview:Conflict,picks:(PickSide|undefined)[]) {
+export async function applyBlocks(git:Git,preview:Conflict,picks:Selection[],full?:string) {
   const {file}=await validateConflict(git,preview);
   const current=await readMerge(git,file.path);
   if (!current || current.text!==preview.merge?.text || current.pathHeader!==preview.merge.pathHeader)
     throw Error("Conflict changed. Refresh and retry.");
-  const input=mergePatch(current,picks);
+  const input=mergePatch(current,picks,full);
   const args=["apply","--whitespace=nowarn"];
   await git.run([...args,"--check"],{input});
   await git.run(args,{input});

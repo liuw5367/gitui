@@ -21,3 +21,10 @@ test("malformed, nested and nonstandard markers cannot create a resolution",()=>
     expect(!!source(raw)).toBe(false);
   }
 });
+
+test("custom text supports empty choices, full overrides and marker checks",()=>{
+  const data=source("prefix\n"+first+second+"tail")!;
+  expect(assemble(data,[{text:""},{text:"custom\n"}])).toBe("prefix\ncustom\ntail");
+  expect(mergePatch(data,["Left","Right"],"hand edited").includes("+hand edited")).toBe(true);
+  expect(()=>mergePatch(data,["Left","Right"],"<<<<<<< HEAD")).toThrow();
+});

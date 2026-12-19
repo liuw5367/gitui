@@ -1,6 +1,8 @@
 import { previewLimit } from "./previewLimit";
 
 export type PickSide="Left"|"Right"|"Both";
+export type Selection=PickSide|{text:string}|undefined;
+export type MergeDraft={text:string; stages:string; index:number; picks:Selection[]; full?:string};
 export type Block={start:number; end:number; left:string; right:string; line:number};
 export type MergeSource={text:string; pathHeader:string; blocks:Block[]};
 
@@ -44,12 +46,12 @@ export function mergeSource(patch:string):MergeSource|undefined {
   if (start===-1 && blocks.length) return {text,pathHeader,blocks};
 }
 
-export function assemble(source:MergeSource,picks:(PickSide|undefined)[]) {
+export function assemble(source:MergeSource,picks:Selection[]) {
   let offset=0;
   const parts:string[]=[];
   source.blocks.forEach((block,i)=>{
     const pick=picks[i];
-    parts.push(source.text.slice(offset,block.start),pick==="Left"?block.left:pick==="Right"?block.right:
+    parts.push(source.text.slice(offset,block.start),typeof pick==="object"?pick.text:pick==="Left"?block.left:pick==="Right"?block.right:
       pick==="Both"?block.left+block.right:source.text.slice(block.start,block.end));
     offset=block.end;
   });
@@ -65,9 +67,18 @@ function patchLines(text:string,prefix:string) {
   return {count:rows.length,body};
 }
 
-export function mergePatch(source:MergeSource,picks:(PickSide|undefined)[]) {
+export function mergePatch(source:MergeSource,picks:Selection[],full?:string) {
   if (source.blocks.some((_,i)=>!picks[i])) throw Error("Resolve every conflict first.");
-  const old=patchLines(source.text,"-"), next=patchLines(assemble(source,picks),"+");
-  return "--- "+source.pathHeader+"\n+++ "+source.pathHeader+"\n@@ -1,"+old.count+" +"+
+  const result=full ?? assemble(source,picks);
+  if (result.split("\n").some(line=>["<<<<<<<","|||||||","=======",">>>>>>>"].some(prefix=>line.startsWith(prefix))))
+    throw Error("Remove conflict markers first.");
+  return replacementPatch(source,result);
+}
+
+export function replacementPatch(source:{text:string;pathHeader:string},result:string) {
+  if (result.includes("\0") || result.includes("\uFFFD") || result.length>2097152 || previewLimit(result))
+    throw Error("Cannot safely write this text.");
+  const old=patchLines(source.text,"-"), next=patchLines(result,"+");
+  return "--- "+source.pathHeader+"\n+++ "+source.pathHeader+"\n@@ -"+(old.count?1:0)+","+old.count+" +"+
     (next.count?1:0)+","+next.count+" @@\n"+old.body+next.body;
 }

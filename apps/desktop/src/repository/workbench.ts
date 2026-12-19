@@ -1,3 +1,4 @@
+import type { MergeDraft } from "../git/mergeBlocks";
 import { latestStash, type Stash } from "../git/stash";
 import { conflictPreview } from "../git/conflicts";
 import { binaryDetails, imagePreview, type Preview } from "../git/media";
@@ -84,7 +85,9 @@ export class Workbench extends Session {
     }
   }
   // 写入完成回调可能继续持有工作台。关窗或切库时先断开大对象引用，不等待子进程退出。
+  mergeDrafts=new Map<string,MergeDraft>();
   override dispose() {
+    this.mergeDrafts.clear();
     super.dispose();
     this.pages=[];
     this.history.set([]);
