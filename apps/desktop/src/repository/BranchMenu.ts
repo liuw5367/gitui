@@ -21,7 +21,11 @@ export function options(target:Target) {
 
 export function context(w:Workbench,target:Target,e:ContextMenuEvent) {
   if (w.writing() || w.pending()) return;
-  void Menu.popup(options(target).map(item => ({
+  const commits = w.history().filter(c=>c.sha===target.sha);
+  const edit = () => w.rewrite.set({mode:"Edit message",head:w.head(),sha:w.headSha(),ref:w.current(),selected:commits});
+  void Menu.popup([
+    target.kind==="Commit" && {label:"Edit commit message…",onSelect:edit},
+    ...options(target).map(item => ({
     label:item.label,onSelect:()=>w.request(item.id,target)
-  })),e.pagePosition).catch(err => w.errors.update(old=>({...old,Menu:String(err)})));
+  }))],e.pagePosition).catch(err => w.errors.update(old=>({...old,Menu:String(err)})));
 }

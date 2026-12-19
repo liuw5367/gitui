@@ -7,7 +7,13 @@ export class GitFailure extends Error {
 }
 
 export interface Entry { operation: string; ms: number; code: number | null }
-type Options = { input?: string; timeout?: number; limit?: number; chunk?: (data: string) => void };
+function editor(id:string) {
+  // 仅允许完整的 SHA-1 或 SHA-256 对象名，拒绝额外字符或命令。
+  if (!/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(id)) throw Error("Invalid editor object");
+  return 'gitui_edit() { git cat-file blob '+id+' > "$1"; }; gitui_edit';
+}
+
+type Options = { rewrite?:{plan:string;editor?:string}; input?: string; timeout?: number; limit?: number; chunk?: (data: string) => void };
 const reads = ["--version", "rev-parse", "status", "diff", "diff-tree", "log", "show",
   "for-each-ref", "rev-list", "symbolic-ref", "ls-tree","cat-file","check-ref-format","remote"];
 
@@ -25,13 +31,17 @@ export class Git {
     return new Promise((resolve, reject) => {
       const operation = args[0];
       const inspectRebase = operation==="rebase" && args.length===2 && args[1]==="--show-current-patch";
-      if (this.closed || (!inspectRebase && !reads.includes(operation) && !(this.path && this.writable && ["commit","add","reset","push","restore","apply","switch","branch","fetch","pull","merge","rebase","cherry-pick"].includes(operation)))) throw Error("Unavailable Git operation");
+      if (this.closed || (!inspectRebase && !reads.includes(operation) && !(this.path && this.writable && ["commit","add","reset","push","restore","apply","switch","branch","fetch","pull","merge","rebase","cherry-pick","hash-object"].includes(operation)))) throw Error("Unavailable Git operation");
+      if (opts.rewrite && (!this.writable || operation!=="rebase" || args[1]!=="-i"))
+        throw Error("Unexpected editor request");
       const started = Date.now();
       // 目录只作为 Git 参数传递。不开启宿主对整个文件系统的写权限。
       const child = spawn("git", ["--no-optional-locks", "--no-pager", "--literal-pathspecs",
         "-c", "core.fsmonitor=false", "-c", "color.ui=false", "-c", "core.quotePath=false",
         // 继续合并或变基时保留原提交消息，避免在无终端的 GUI 内等待编辑器。
         ...(args[1]==="--continue" && (operation==="merge" || operation==="rebase" || operation==="cherry-pick") ? ["-c","core.editor=true"] : []),
+        ...(opts.rewrite ? ["-c","sequence.editor="+editor(opts.rewrite.plan),"-c",
+          "core.editor="+(opts.rewrite.editor?editor(opts.rewrite.editor):"true"),"-c","commit.cleanup=verbatim"] : []),
         ...(this.path ? ["-C", this.path] : []), ...args],
         { timeoutMs: opts.timeout ?? 30000, stdin: opts.input === undefined ? "null" : "pipe" });
       const stop = () => child.kill();

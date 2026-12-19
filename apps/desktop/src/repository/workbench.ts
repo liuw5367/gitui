@@ -1,3 +1,4 @@
+import type { Rewrite } from "../git/rewrite";
 import { pending, type Pending } from "../git/operation";
 import { remotes, type SyncRequest } from "../git/sync";
 import type { Action, Request, Target } from "../git/branches";
@@ -17,6 +18,7 @@ import { Session } from "./session";
 import { identity, rows, type Group } from "../ui/files/tree";
 
 export class Workbench extends Session {
+  rewrite = signal<Rewrite|null>(null);
   pending = signal<Pending|null>(null);
   remotes = signal<string[]>([]);
   syncDialog = signal<SyncRequest|null>(null);

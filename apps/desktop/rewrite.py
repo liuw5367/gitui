@@ -74,7 +74,25 @@ await app.waitUntil(() => app.texts().includes("{action} succeeded"))
         assert not git("status","--porcelain")
 
 
-for case in [cherry,conflict]:
+def reword():
+    add("first","Early change")
+    add("second","Later change")
+    old_tree=git("rev-parse","HEAD^{tree}")
+    drive("""
+await app.rightClick("Early change")
+await app.chooseMenuItem("Edit commit message…")
+await app.waitUntil(() => app.value("New commit message")==="Early change")
+await app.clear("New commit message")
+await app.type("New commit message","中文 $(echo literal) & update")
+await app.press("Edit message")
+await app.waitUntil(() => app.texts().includes("Edit message succeeded"))
+""")
+    assert git("show","-s","--format=%B","HEAD^")=="中文 $(echo literal) & update"
+    assert git("show","-s","--format=%B")=="Later change"
+    assert git("rev-parse","HEAD^{tree}")==old_tree
+
+
+for case in [cherry,conflict,reword]:
     if len(sys.argv)>1 and case.__name__ not in sys.argv[1:]:
         continue
     with tempfile.TemporaryDirectory(dir="/private/tmp",prefix="gitui-history-") as folder:
