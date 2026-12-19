@@ -64,3 +64,17 @@ await app.wait(350)
           menu("local","Delete branch","Delete"))
     assert git("branch","--show-current")=="feature/new"
     assert not git("branch","--list","local","feature/ui")
+    drive("""
+await app.rightClick("Seed")
+await app.chooseMenuItem("Checkout commit…")
+await app.wait(250)
+await app.press("Detach")
+await app.waitUntil(() => app.texts().includes("Detached"))
+await app.rightClick("Seed")
+await app.chooseMenuItem("New branch from here…")
+await app.wait(250)
+await app.type("Branch name","from-history")
+await app.press("Create")
+await app.waitUntil(() => app.texts().includes("Create succeeded"))
+""")
+    assert git("branch","--show-current")=="from-history"

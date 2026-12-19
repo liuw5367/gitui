@@ -8,6 +8,7 @@ export function options(target:Target) {
   if (target.kind==="Local" && !target.current) items.push({id:"Switch",label:"Switch"});
   if (target.kind==="Remotes") items.push({id:"Track",label:"Checkout tracking branch…"});
   items.push({id:"Create",label:"New branch from here…"});
+  if (target.kind==="Commit" || target.kind==="Tags") items.push({id:"Detach",label:"Checkout commit…"});
   if (target.kind==="Local") {
     items.push({id:"Rename",label:"Rename branch…"});
     if (!target.current) items.push({id:"Delete",label:"Delete branch…"});

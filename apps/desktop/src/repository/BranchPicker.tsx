@@ -54,6 +54,7 @@ function Confirm(p:{w:Workbench;request:Request}) {
   return <View class="gap-3">
     <Label text={req.action+" · "+req.head} bold size="title"/>
     <Label text={req.target.name+"  "+shortSha(req.target.sha)} tone="accent" />
+    <If when={req.action==="Detach"}><Label text="Detached HEAD · create a branch to keep new commits." tone="modified" size="meta"/></If>
     <If when={req.action==="Delete"}><Label text="Delete this merged local branch?" tone="negative"/></If>
     <If when={req.action==="Create"}><Label text="Create and switch to a new local branch." tone="muted"/></If>
     <If when={input}>

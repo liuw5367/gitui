@@ -3,7 +3,7 @@ import { references, type Ref } from "./refs";
 
 export interface Base { head:string; sha:string; ref?:Ref }
 export type Target = Ref | {kind:"Commit";name:string;sha:string;current:false};
-export type Action = "Switch" | "Track" | "Create" | "Rename" | "Delete";
+export type Action = "Switch" | "Track" | "Create" | "Rename" | "Delete" | "Detach";
 export interface Request extends Base { action:Action; target:Target }
 
 export async function verify(git:Git, request:Base) {
@@ -19,6 +19,8 @@ export async function branchAction(git:Git, request:Request, name:string) {
   const {target,action} = request;
   if (target.kind!=="Commit" && !now.refs.some(r => r.full===target.full && r.sha===target.sha))
     throw Error("Target moved. Refresh and retry.");
+  if (action==="Detach" && (target.kind==="Commit" || target.kind==="Tags"))
+    return git.run(["switch","--detach","--",target.sha]);
   if (action==="Create") {
     await checkName(git,name);
     return git.run(["switch","-c",name,"--",target.sha]);

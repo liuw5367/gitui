@@ -1,3 +1,4 @@
+import { context } from "./BranchMenu";
 import { Filters } from "./Filters";
 import { graph } from "../git/graph";
 import { Graph } from "../ui/Graph";
@@ -96,6 +97,7 @@ export function Timeline(p: {w: Workbench}) {
       onKeyDown={e => { if(e.key === "ArrowUp") move(-1,e.modifiers.shift); if(e.key === "ArrowDown") move(1,e.modifiers.shift); }}>
       {c => <View class="flex-row items-center px-4 gap-3 hover:bg-black/5 dark:hover:bg-white/10"
         style={{height:32,backgroundColor:(w.picked().length ? w.picked().some(item => item.sha===c().sha) : w.selected()?.sha === c().sha) ? colors().selected : undefined}}
+        onContextMenu={e=>context(w,{kind:"Commit",name:c().title,sha:c().sha,current:false},e)}
         role="button" focusable onPress={e => w.select(c(),{platform:multi() || e.modifiers.platform,shift:e.modifiers.shift})}>
         <If when={showGraph() && lanes().get(c().sha) && lanes().get(c().sha)!.column*12+12 <= graphWidth()}
           else={<Icon name={c().parents.length > 1 ? "GitMerge":"GitCommitHorizontal"} color={colors().accent} />}>
