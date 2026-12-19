@@ -27,6 +27,8 @@ const writes = new Map<string,Promise<void>>();
 export function pendingWrite(root:string) { return writes.get(root); }
 
 export class Workbench extends Session {
+  stashOpen=signal(false);
+  autoStash=signal(false);
   stash = signal<Stash|null>(null);
   undo = signal<RestorePoint|null>(null);
   restoring = signal(false);

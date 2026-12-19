@@ -48,7 +48,7 @@ function Confirm(p:{w:Workbench;request:Request}) {
   const req = p.request;
   const parent = signal(0);
   const merge = req.commits?.find(c=>c.parents.length>1);
-  const stash = signal(false);
+  const stash = signal(w.autoStash());
   const input = ["Track","Create","Rename"].includes(req.action);
   const name = signal(req.action==="Track"?req.target.name.split("/").slice(1).join("/"):"");
   function execute() {

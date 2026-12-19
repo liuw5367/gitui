@@ -2,7 +2,7 @@ import { changes } from "./changes";
 import type { Git } from "./executor";
 import { pending } from "./operation";
 
-export interface Stash { oid:string; title:string }
+export interface Stash { oid:string; title:string; index?:number }
 export const listArgs=["stash","list","-1","--format=%H%x00%gs"];
 export async function latestStash(git:Git):Promise<Stash|null> {
   const [oid,title]=(await git.run(listArgs)).trimEnd().split("\0");
@@ -16,10 +16,10 @@ async function tracked(git:Git) {
   return files.some(f=>f.source!=="untracked");
 }
 
-export async function saveStash(git:Git,action:string) {
-  if (!await tracked(git)) throw Error("No tracked changes to stash.");
+export async function saveStash(git:Git,action:string,include=false) {
+  if (!await tracked(git) && !(include && (await changes(git)).length)) throw Error("No tracked changes to stash.");
   const message="GitUI · "+action+" · "+Date.now();
-  await git.run(["stash","push","-m",message],{timeout:120000});
+  await git.run(["stash","push",...(include?["--include-untracked"]:[]),"-m",message],{timeout:120000});
   const saved=await latestStash(git);
   if (!saved?.title.endsWith(message) || await tracked(git))
     throw Error("Cannot verify saved edits. Inspect the stash list before continuing.");

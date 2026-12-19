@@ -1,3 +1,4 @@
+import { StashManager } from "./StashManager";
 import { RewriteDialog, RestoreDialog } from "./RewriteDialog";
 import { LinePicker } from "./LinePicker";
 import { Recovery } from "./Recovery";
@@ -6,7 +7,7 @@ import { BranchDialog } from "./BranchPicker";
 import { Sha } from "../ui/Sha";
 import { Activity, StatusBar } from "./Activity";
 import { Viewer } from "./Viewer";
-import { cleanup, effect, keymap, lifecycle, signal, View } from "nsh";
+import { Storage, cleanup, effect, keymap, lifecycle, signal, View } from "nsh";
 import { colors, glyph, layout, transition } from "../design/theme";
 import { Button, Label } from "../ui/Controls";
 import { Icon } from "../ui/Icon";
@@ -18,6 +19,7 @@ import { openGallery } from "../ui/Gallery";
 
 export function Workspace(p: { repo: Repository; switcher: () => void; onWriting:(value:boolean) => void }) {
   const w = new Workbench(p.repo);
+  void Storage.getItem("stash.auto").then(value=>w.autoStash.set(value==="true")).catch(()=>{});
   effect(() => { p.onWriting(!!w.writing()); });
   cleanup(() => w.dispose());
   const width = signal(1160);
@@ -31,7 +33,7 @@ export function Workspace(p: { repo: Repository; switcher: () => void; onWriting
   const refresh = () => { if (!refreshing()) w.refresh(); };
   keymap.bind("mod+r", refresh);
   keymap.bind("escape", () => {
-    if (activity()) activity.set(false);
+    if (w.stashOpen()) w.stashOpen.set(false); else if (activity()) activity.set(false);
     else if (w.lines()) w.lines.set(false);
     else if (w.restoring()) w.restoring.set(false);
     else if (w.rewrite()) w.rewrite.set(null);
@@ -92,6 +94,7 @@ export function Workspace(p: { repo: Repository; switcher: () => void; onWriting
       <Viewer w={w} />
     </View>
     <StatusBar w={w} open={() => activity.set(true)} />
+    <If when={w.stashOpen()}><StashManager w={w} /></If>
     <SyncDialog w={w}/>
     <BranchDialog w={w}/>
     <RestoreDialog w={w}/>

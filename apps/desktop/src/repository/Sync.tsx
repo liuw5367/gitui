@@ -35,7 +35,7 @@ export function SyncMenu(p:{w:Workbench}) {
       if (!option) return;
       const req={...option,lease:w.refs().find(r=>r.full===w.current()?.trackingRef)?.sha,ref:w.current(),head:w.head(),sha:w.headSha()};
       if (req.action==="Fetch" || req.action==="Fetch all") run(w,req);
-      else w.syncDialog.set(req);
+      else w.syncDialog.set({...req,autoStash:w.autoStash()});
     }}>
     <Icon name="ArrowDownUp" color={colors().ink}/>
   </MenuButton>;

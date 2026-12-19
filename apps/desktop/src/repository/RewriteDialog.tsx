@@ -11,7 +11,7 @@ export function RewriteDialog(p:{w:Workbench;request:Rewrite}) {
   const w=p.w, req=p.request;
   const plan=signal<Plan|null>(null);
   const message=signal("");
-  const stash=signal(false);
+  const stash=signal(w.autoStash());
   const dirty=()=>w.files().some(f=>f.source!=="untracked");
   const interactive=req.mode==="Interactive rebase";
   const rows=signal<Row[]>([]);

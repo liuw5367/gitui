@@ -31,7 +31,7 @@ export class Git {
   async run(args: string[], opts: Options = {}): Promise<string> {
     const operation = args[0];
     const inspectRebase = operation==="rebase" && args.length===2 && args[1]==="--show-current-patch";
-    const inspectStash=operation==="stash" && args.length===4 && args[1]==="list" && args[2]==="-1" && args[3]==="--format=%H%x00%gs";
+    const inspectStash=operation==="stash" && args.length===4 && args[1]==="list" && (args[2]==="-1" || args[2]==="-z") && args[3]==="--format=%H%x00%gs";
     if (operation==="stash" && !inspectStash && !["push","apply","drop"].includes(args[1]))
       throw Error("Unavailable stash operation");
     if (this.closed || (!inspectStash && !inspectRebase && !reads.includes(operation) && !(this.path && this.writable && ["stash","commit","add","reset","push","rm","restore","apply","switch","branch","fetch","pull","merge","rebase","cherry-pick","hash-object"].includes(operation)))) throw Error("Unavailable Git operation");
@@ -39,7 +39,9 @@ export class Git {
       throw Error("Unexpected editor request");
 
     // 目录只作为 Git 参数传递。不开启宿主对整个文件系统的写权限。
-    return this.execute(operation,"git",["--no-optional-locks", "--no-pager", "--literal-pathspecs",
+    return this.execute(operation,"git",["--no-optional-locks", "--no-pager",
+        // stash push -u 内部清理未跟踪文件会使用 Git 自己的路径表达式。此调用没有用户路径参数。
+        ...(operation==="stash" && args.length===5 && args[1]==="push" && args[2]==="--include-untracked" && args[3]==="-m"?[]:["--literal-pathspecs"]),
         "-c", "core.fsmonitor=false", "-c", "color.ui=false", "-c", "core.quotePath=false",
         // 继续合并或变基时保留原提交消息，避免在无终端的 GUI 内等待编辑器。
         ...(args[1]==="--continue" && (operation==="merge" || operation==="rebase" || operation==="cherry-pick") ? ["-c","core.editor=true"] : []),
