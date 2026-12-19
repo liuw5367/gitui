@@ -64,3 +64,7 @@ Gallery 的 Controls 页用于核对图标按钮、禁用状态、分段选择�
 - 从分支切到提交，切换 Unified / Split，最大化后用按钮和 Esc 恢复。减少动态效果模式下检查树形折叠与展开。
 - Gallery → Git details 使用同一个 StatusLine 展示读取、成功和错误状态。工作区点击底栏打开 Activity，确认最近命令与复制错误可用。拒绝提交后检查草稿仍在。
 - 通过 tools/shots.sh 生成 resized.png、activity.png、narrow-dark.png 和 gallery-git.png。进程内截图可核对内容和布局，无法据此判定窗口合成或动画帧率。
+
+## 差异浏览
+
+[Diff 设计、原生能力验证和数据边界](DIFF_DESIGN.md)

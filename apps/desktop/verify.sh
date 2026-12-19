@@ -13,5 +13,6 @@ if [ "$#" -eq 0 ]; then
   done
 else
   "$nsh" test App.test.tsx "$@"
+  "$nsh" test Diff.test.tsx "$@"
 fi
 "$nsh" build --release -o .nsh/release

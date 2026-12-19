@@ -1,3 +1,4 @@
+import { DiffGallery } from "./diff/DiffGallery";
 import { Input } from "nsh/base";
 import { StatusLine } from "./StatusLine";
 import { Sha, ShortSha } from "./Sha";
@@ -20,6 +21,7 @@ const pages = [
   { name: "Icons", icon: "Layers", hint: "Lucide · 16 pt" },
   { name: "File Tree", icon: "ListTree", hint: "Sidebar width · ⌘ / Shift to select multiple files" },
   { name: "Git details", icon: "GitCommitHorizontal", hint: "Versions, file types and line counts" },
+  { name: "Diff Viewer", icon: "Columns2", hint: "Compare a patch and complete texts" },
 ] as const;
 const glyphs: IconName[][] = [
   ["GitBranch", "GitCommitHorizontal", "GitMerge", "FolderGit2"],
@@ -128,7 +130,7 @@ export function Gallery() {
       <View class="flex-1" />
       <Label text={"System · " + colorScheme()} size="meta" tone="muted" />
     </View>
-    <Scroll class="flex-1">
+    <If when={page() === 6} else={<Scroll class="flex-1">
       <View class="p-6" style={{ maxWidth: 760 }}>
         <Label text={pages[page()].name} size="heading" bold />
         <View class="pt-1 pb-5"><Label text={pages[page()].hint} tone="muted" /></View>
@@ -179,7 +181,7 @@ export function Gallery() {
           }</Each>
         </If>
       </View>
-    </Scroll>
+    </Scroll>}><DiffGallery /></If>
   </View>;
 }
 
