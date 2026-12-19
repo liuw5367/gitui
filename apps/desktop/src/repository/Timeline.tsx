@@ -1,7 +1,7 @@
 import { Filters } from "./Filters";
 import { graph } from "../git/graph";
 import { Graph } from "../ui/Graph";
-import { Sha } from "../ui/Sha";
+import { shortSha } from "../git/parse";
 import { cleanup, computed, effect, List, signal, View } from "nsh";
 import { Input } from "nsh/base";
 import type { ListRef } from "nsh/types";
@@ -80,7 +80,7 @@ export function Timeline(p: {w: Workbench}) {
       <Label text="Commit" tone="muted" size="meta" grow />
       <If when={wide()}><View style={{ width:105 }}><Label text="Author" size="meta" tone="muted"/></View></If>
       <View style={{width:85}}><Label text="Date" size="meta" tone="muted"/></View>
-      <View style={{width:88}}><Label text="SHA" size="meta" tone="muted"/></View>
+      <View style={{width:58}}><Label text="SHA" size="meta" tone="muted"/></View>
     </View>
     <If when={!w.history().length && !w.busy().includes("History")}>
       <View class="items-center py-8"><Label text={w.errors().History || "No matching commits"} tone="muted"/></View>
@@ -109,7 +109,7 @@ export function Timeline(p: {w: Workbench}) {
         <Label text={c().title || "(no subject)"} size="meta" grow />
         <If when={wide()}><View style={{width:105}}><Label text={c().author} size="meta" tone="muted"/></View></If>
         <View style={{width:85}}><Label text={date(c().time)} size="meta" tone="muted"/></View>
-        <View style={{width:88}}><Sha value={c().sha} label={"Copy "+c().sha}/></View>
+        <View style={{width:58}}><Label text={shortSha(c().sha)} mono size="small" tone="accent" /></View>
       </View>}
     </List>
     <If when={w.more()}><Button label="Load more" action={() => w.loadHistory(true)} /></If>
