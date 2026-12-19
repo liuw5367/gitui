@@ -21,6 +21,7 @@ export function Workspace(p: { repo: Repository; switcher: () => void; onWriting
   keymap.bind("mod+r", refresh);
   keymap.bind("escape", () => {
     if (activity()) activity.set(false);
+    else if (w.filtering()) w.filtering.set(false);
     else if (w.full()) w.full.set(false);
   }, {passThrough:true});
   let active = lifecycle() === "active";

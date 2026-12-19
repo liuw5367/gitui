@@ -1,4 +1,4 @@
-import { computed, List, signal, View } from "nsh";
+import { cleanup, computed, List, signal, View } from "nsh";
 import { Input } from "nsh/base";
 import { Button, Label, Segments } from "../ui/Controls";
 import { colors, type } from "../design/theme";
@@ -7,6 +7,7 @@ import type { Workbench } from "./workbench";
 
 export function Filters(p:{w:Workbench;close:()=>void}) {
   const w = p.w;
+  cleanup(() => w.cancel("Authors"));
   const tab = signal("Branches");
   const query = signal("");
   const names = signal<string[]>([]);

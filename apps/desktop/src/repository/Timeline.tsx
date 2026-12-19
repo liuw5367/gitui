@@ -19,7 +19,7 @@ function date(seconds: number) {
 export function Timeline(p: {w: Workbench}) {
   const w = p.w;
   const multi = signal(false);
-  const filtering = signal(false);
+  const filtering = w.filtering;
   const wide = signal(true);
   let ref: ListRef | undefined;
   let delay: number | undefined;
@@ -68,6 +68,7 @@ export function Timeline(p: {w: Workbench}) {
           onChange={e => {
             w.search.set(e.value);
             w.cancel("History");
+            w.more.set(false);
             clearTimeout(delay);
             delay = setTimeout(() => w.loadHistory(),240);
           }} style={{width:wide()?190:140,height:28,fontSize:type.meta,color:colors().ink}} />

@@ -23,10 +23,10 @@ export function Viewer(p: { w: Workbench }) {
   const top = () => Math.max(135,Math.min(height()-154,height()*ratio()));
   let start = 0;
   return <View class="flex-1" onLayout={e => height.set(e.bounds.size.height)}>
-    <View class="overflow-hidden" style={{height:!w.active()?height():w.full()?0:top()}}>
+    <View class="overflow-hidden" style={{height:!w.active() || w.filtering()?height():w.full()?0:top()}}>
       <Timeline w={w} />
     </View>
-    <If when={w.active()}>{file =>
+    <If when={w.filtering() ? null : w.active()}>{file =>
       <View class="flex-1">
         <If when={!w.full()}>
           <View style={{height:7,cursor:"row-resize",justifyContent:"center"}}

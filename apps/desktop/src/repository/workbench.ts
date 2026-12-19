@@ -48,8 +48,10 @@ export class Workbench extends Session {
   refs = signal<Ref[]>([]);
   target = signal<Ref | null>(null);
   selected = signal<Commit | null>(null);
+  filtering = signal(false);
   fileScope = signal<{path:string;revision:string}|null>(null);
   follow(file:Change|null) {
+    this.filtering.set(false);
     const revision = file?.source==="commit" ? (file.revision ?? this.selected())?.sha : "HEAD";
     this.fileScope.set(file && revision ? {path:file.path,revision} : null);
     this.full.set(false);
@@ -70,6 +72,7 @@ export class Workbench extends Session {
   loadHistory(append = false, newer = false) {
     if (append && (!this.more() || this.busy().includes("History"))) return;
     if (newer && (!this.start() || this.busy().includes("History"))) return;
+    if (!newer && !append) this.more.set(false);
     const offset = newer ? this.start()-pageSize : append ? this.start()+this.pages.length*pageSize : 0;
     void this.read("History", git => history(git,{file:this.fileScope(),text:this.search(),branches:this.branches(),authors:this.authors()},offset), page => {
       // 只保留三页。按页偏移，避免最后一页不足 200 条时向前翻页出现缺口。
@@ -135,6 +138,7 @@ export class Workbench extends Session {
     this.showTab("Commit");
   }
   locate(ref: Ref) {
+    this.filtering.set(false);
     this.anchor = "";
     this.picked.set([]);
     this.tree.set(false);
