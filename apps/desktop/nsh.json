@@ -4,5 +4,11 @@
   "version": "1.0.0",
   "build": 1,
   "appearance": "system",
-  "icon": "icon.png"
+  "icon": "icon.png",
+  "dependencies": {
+    "nsh-ui-sdk": {
+      "github": "realmorrisliu/nsh-ui-sdk",
+      "version": "^0.16.0"
+    }
+  }
 }

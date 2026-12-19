@@ -1,0 +1,20 @@
+{
+  "version": 2,
+  "packages": [
+    {
+      "name": "nsh-ui-sdk",
+      "version": "0.16.0",
+      "source": "git+https://github.com/realmorrisliu/nsh-ui-sdk",
+      "commit": "86140174be90200be014f6ab86870eced6b27ae0",
+      "dir": "github.com/realmorrisliu/nsh-ui-sdk/0.16.0",
+      "exports": {
+        "nsh-ui-sdk": "src/index.tsx",
+        "nsh-ui-sdk/agent": "src/agent/index.tsx",
+        "nsh-ui-sdk/behaviors": "src/behaviors/index.ts",
+        "nsh-ui-sdk/observe": "src/observe/index.ts",
+        "nsh-ui-sdk/primitives": "src/primitives/index.ts",
+        "nsh-ui-sdk/testing": "src/testing/index.ts"
+      }
+    }
+  ]
+}
