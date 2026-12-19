@@ -4,6 +4,7 @@ import { colors, type } from "../design/theme";
 import { shortSha } from "../git/parse";
 import { Selectable } from "../ui/Copy";
 import { Button, Label } from "../ui/Controls";
+import { ChangeStats } from "../ui/files/ChangeStats";
 import { FileTree } from "../ui/files/FileTree";
 import type { Workbench } from "./workbench";
 
@@ -45,8 +46,7 @@ export function Details(p: { w: Workbench }) {
           w.tree.set(!w.tree()); w.showTab("Commit");
         }} />
         <If when={!w.tree()}>
-        <Label text={"+"+sum("added")} tone="positive" size="small" />
-        <Label text={"−"+sum("deleted")} tone="negative" size="small" />
+        <ChangeStats summary added={sum("added")} deleted={sum("deleted")} />
         </If>
       </View>
       <If when={expanded()===commit().sha}>

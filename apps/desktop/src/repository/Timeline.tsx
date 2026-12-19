@@ -2,7 +2,7 @@ import { context } from "./BranchMenu";
 import { Filters } from "./Filters";
 import { graph } from "../git/graph";
 import { Graph } from "../ui/Graph";
-import { shortSha } from "../git/parse";
+import { ShortSha } from "../ui/Sha";
 import { cleanup, computed, effect, List, signal, View } from "nsh";
 import { Input } from "nsh/base";
 import type { ListRef } from "nsh/types";
@@ -111,7 +111,7 @@ export function Timeline(p: {w: Workbench}) {
         <Label text={c().title || "(no subject)"} size="meta" grow />
         <If when={wide()}><View style={{width:105}}><Label text={c().author} size="meta" tone="muted"/></View></If>
         <View style={{width:85}}><Label text={date(c().time)} size="meta" tone="muted"/></View>
-        <View style={{width:58}}><Label text={shortSha(c().sha)} mono size="small" tone="accent" /></View>
+        <View style={{width:58}}><ShortSha value={c().sha} /></View>
       </View>}
     </List>
     <If when={w.more()}><Button label="Load more" action={() => w.loadHistory(true)} /></If>

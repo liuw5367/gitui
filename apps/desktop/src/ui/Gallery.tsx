@@ -1,10 +1,15 @@
+import { Input } from "nsh/base";
+import { Sha, ShortSha } from "./Sha";
+import { ChangeStats } from "./files/ChangeStats";
+import { fileIcon, statusTone } from "./files/appearance";
+import type { Change } from "../git/parse";
 import { FileTree } from "./files/FileTree";
 import { Feedback, FeedbackExamples } from "./Feedback";
 import { Selectable } from "./Copy";
 import { colorScheme, signal, Scroll, Text, View } from "nsh";
 import { Window } from "nsh/desktop";
-import { colors, transition, type, type Tone } from "../design/theme";
-import { Button, Label, Segments } from "./Controls";
+import { colors, glyph, layout, transition, type, type Tone } from "../design/theme";
+import { Button, fieldStyle, Label, searchStyle, Segments } from "./Controls";
 import { Icon, type IconName } from "./Icon";
 
 const pages = [
@@ -13,6 +18,7 @@ const pages = [
   { name: "Colors", icon: "Palette", hint: "Semantic roles in the current system appearance" },
   { name: "Icons", icon: "Layers", hint: "Lucide · 16 pt" },
   { name: "File Tree", icon: "ListTree", hint: "Sidebar width · ⌘ / Shift to select multiple files" },
+  { name: "Git details", icon: "GitCommitHorizontal", hint: "Versions, file types and line counts" },
 ] as const;
 const glyphs: IconName[][] = [
   ["GitBranch", "GitCommitHorizontal", "GitMerge", "FolderGit2"],
@@ -31,12 +37,15 @@ function Section(p: { name: string; children?: import("nsh/types").JSX.Element }
 
 function Examples() {
   const tab = signal("Changes");
+  const query = signal("");
+  const name = signal("");
   const feedback = signal("Ready");
   return <View>
     <Section name="Buttons">
       <View class="flex-row items-center gap-3">
         <Button label="Commit" primary icon="Check" action={() => feedback.set("Commit pressed")} />
         <Button label="Fetch" icon="RefreshCw" action={() => feedback.set("Fetch pressed")} />
+        <Button label="Refresh" compact icon="RefreshCw" action={() => feedback.set("Refreshed")} />
         <Button label="Push" icon="ArrowUp" disabled action={() => {}} />
       </View>
       <Label text={feedback()} tone="muted" size="meta" />
@@ -49,12 +58,45 @@ function Examples() {
       <Label text={"Selected · " + tab()} size="meta" tone="muted" />
     </Section>
     <Section name="Feedback"><FeedbackExamples /></Section>
+    <Section name="Inputs">
+      <View class="flex-row items-center gap-3">
+        <View class="flex-1 rounded-md" style={{backgroundColor:colors().sidebar}}>
+          <Input accessibilityLabel="Gallery search" placeholder="Filter files" value={query()}
+            onChange={e => query.set(e.value)} style={searchStyle()} />
+        </View>
+        <Input class="flex-1" accessibilityLabel="Gallery branch" placeholder="New branch name"
+          value={name()} onChange={e => name.set(e.value)} style={fieldStyle()} />
+      </View>
+    </Section>
+  </View>;
+}
+
+const samples: Change[] = [
+  { path:"App.tsx", source:"work", status:"M", added:12, deleted:3 },
+  { path:"package.json", source:"index", status:"A", added:18 },
+  { path:"legacy.md", source:"work", status:"D", deleted:42 },
+  { path:"头像.png", source:"work", status:"R", binary:true },
+];
+
+function GitExamples() {
+  const sha = "1a527a90123456789abcdef0123456789abcdef0";
+  return <View>
+    <Section name="Commit">
+      <View class="flex-row items-center gap-2">
+        <Label text="History" grow /><ShortSha value={sha} />
+      </View>
+      <View class="flex-row items-center gap-2">
+        <Label text="main" tone="accent" /><Sha value={sha} />
+        <View class="flex-1" /><ChangeStats summary added={30} deleted={45} />
+      </View>
+    </Section>
     <Section name="File status">
-      <Each of={["Modified", "Added", "Deleted"]}>{(name, index) =>
-        <View class="flex-row items-center gap-3">
-          <Icon name="FileCode" color={colors().muted} />
-          <Label text={["App.tsx", "Toolbar.tsx", "legacy.ts"][index()]} grow />
-          <Label text={name()} tone={index() === 0 ? "modified" : index() === 1 ? "positive" : "negative"} />
+      <Each of={samples}>{file =>
+        <View class="flex-row items-center gap-2" style={{height:layout.fileRow}}>
+          <Icon name={fileIcon(file())} size={glyph.file} color={colors().muted} />
+          <Label text={file().path} size="meta" tone={statusTone(file().status)} grow />
+          <ChangeStats added={file().added} deleted={file().deleted} />
+          <Label text={file().status} size="small" bold tone={statusTone(file().status)} />
         </View>
       }</Each>
     </Section>
@@ -90,7 +132,7 @@ export function Gallery() {
                 <Label text="GitUI · 仓库与变更" size={size()} />
               </Section>
             }</Each>
-            <Text style={{ fontFamily: "Menlo", color: colors().ink }}>d00b036</Text>
+            <Text style={{ fontFamily: "Menlo", color: colors().ink }}>d00b0360</Text>
           </Selectable>
         </If>
         <If when={page() === 2}>
@@ -101,8 +143,9 @@ export function Gallery() {
             </View>
           }</Each>
         </If>
+        <If when={page() === 5}><GitExamples /></If>
         <If when={page() === 4}>
-          <View class="p-3 rounded-lg" style={{width:278,height:430,backgroundColor:colors().sidebar}}>
+          <View class="p-3 rounded-lg" style={{width:layout.sidebar,height:430,backgroundColor:colors().sidebar}}>
             <FileTree checked={checked()} check={ids => checked.set(ids)} select={() => {}} groups={[{ title:"Default Changelist", files:[
               {path:"src/shell/App.tsx",source:"work",status:"M",added:12,deleted:3},
               {path:"src/shell/Sidebar.tsx",source:"work",status:"M",added:36,deleted:8},

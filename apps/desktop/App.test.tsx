@@ -83,3 +83,16 @@ test("Gallery file statistics and tree controls", async () => {
   await app.chooseMenuItem("List");
   await app.waitUntil(() => app.texts().includes("Sidebar.tsx"));
 });
+
+test("Gallery controls and Git details share desktop components", async () => {
+  const app = await open("./GalleryPreview.tsx", { platform:"macos", width:850, height:640 });
+  await app.press("Refresh");
+  expect(app.texts()).toContain("Refreshed");
+  await app.type("Gallery search", "App.tsx");
+  expect(app.value("Gallery search")).toBe("App.tsx");
+  await app.press("Git details");
+  await app.waitUntil(() => app.texts().includes("1a527a90"));
+  expect(app.texts()).toContain("+30");
+  expect(app.texts()).toContain("−45");
+  expect(app.texts()).toContain("头像.png");
+});

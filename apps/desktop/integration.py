@@ -354,5 +354,16 @@ test("repository stress", async () => {
     else:
         subprocess.run([*command,"App.tsx"],
                    text=True,input=steps.replace("ROOT",str(repo)),check=True)
+    if shots:
+        subprocess.run([*command,"GalleryPreview.tsx"], text=True, check=True, input="""
+await app.setViewport(850,620)
+await app.press("Git details")
+await app.waitUntil(() => app.texts().includes("1a527a90"))
+await app.screenshot("../../files.local/shots/gallery-git.png")
+await app.setColorScheme("dark")
+await app.press("File Tree")
+await app.waitUntil(() => app.texts().includes("+36"))
+await app.screenshot("../../files.local/shots/gallery-files-dark.png")
+""")
     assert index == (repo/".git/index").read_bytes()
     assert before == git("--no-optional-locks","status","--porcelain","-z")

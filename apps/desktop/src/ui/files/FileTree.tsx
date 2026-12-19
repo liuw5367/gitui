@@ -1,3 +1,4 @@
+import { ChangeStats } from "./ChangeStats";
 import { fileIcon, statusTone } from "./appearance";
 import { computed, List, signal, View } from "nsh";
 import { Input, MenuButton } from "nsh/base";
@@ -108,8 +109,7 @@ export function FileTree(p: { groups: Group[]; select: (file: Change) => void; c
         <If when={row().count}><Label text={String(row().count)} size="small" tone="muted" /></If>
         <If when={row().file}>{file => <>
           <If when={file().source === "index"}><Label text="Index" size="small" tone="muted" /></If>
-          <If when={stats() && file().added}><Label text={"+"+file().added} tone="positive" size="small" mono /></If>
-          <If when={stats() && file().deleted}><Label text={"−"+file().deleted} tone="negative" size="small" mono /></If>
+          <If when={stats()}><ChangeStats added={file().added} deleted={file().deleted} /></If>
           <Label text={file().status} size="small" bold tone={statusTone(file().status)} />
         </>}</If>
       </View></View>}

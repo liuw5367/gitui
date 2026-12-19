@@ -39,3 +39,9 @@
 - 图标操作用 Button 的 compact 模式。按钮保留 30 点方形点击区域和完整操作名称，图标为 14 点。普通按钮可同时显示图标与文字，主操作使用强调色。
 - 搜索与过滤输入使用 searchStyle，28 点高，12 点文字。业务组件控制宽度、搜索节流和选项列表。
 - 路径、分支名和确认输入使用 fieldStyle，32 点高，13 点文字。背景根据承载面选择 sidebar 或 canvas。多行提交消息保留独立的高度和提交行为。
+
+## 业务组件与示例
+
+列表用 ShortSha，详情和工具栏用 Sha。两者共享缩写格式，避免在历史行内增加独立点击区域。ChangeStats 在文件行省略零值，在汇总模式显示两侧计数。行高和虚拟列表估计值分别使用 layout.fileRow 和 layout.historyRow。
+
+Gallery 的 Controls 页用于核对图标按钮、禁用状态、分段选择和输入框。Git details 页对照列表与详情的版本展示、文件类型图标、状态色和统计。File Tree 页验证实际的多选、展开收起与模式切换。自动截图额外生成 gallery-git.png 和 gallery-files-dark.png。

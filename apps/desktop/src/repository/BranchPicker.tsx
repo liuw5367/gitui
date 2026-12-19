@@ -4,6 +4,7 @@ import { Input, MenuButton } from "nsh/base";
 import { colors } from "../design/theme";
 import { fieldStyle, searchStyle, Button, Label } from "../ui/Controls";
 import { Icon } from "../ui/Icon";
+import { ShortSha } from "../ui/Sha";
 import { shortSha } from "../git/parse";
 import { branchAction, type Action, type Request } from "../git/branches";
 import type { Workbench } from "./workbench";
@@ -31,7 +32,7 @@ export function BranchPicker(p:{w:Workbench}) {
         <Icon name={r().current?"Check":"GitBranch"} size={14} color={colors().accent}/>
         <Label text={r().name} grow bold={r().current}/>
         <Label text={r().kind} tone="muted" size="small"/>
-        <Label text={shortSha(r().sha)} mono size="small" tone="accent"/>
+        <ShortSha value={r().sha}/>
         </View>
         <MenuButton accessibilityLabel={"Actions "+r().name} items={options(r())}
           style={{width:30,height:30}} class="items-center justify-center" onSelect={e=>w.request(e.id as Action,r())}>
