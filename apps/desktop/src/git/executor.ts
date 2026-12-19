@@ -24,7 +24,7 @@ export class Git {
   run(args: string[], opts: Options = {}): Promise<string> {
     return new Promise((resolve, reject) => {
       const operation = args[0];
-      if (this.closed || (!reads.includes(operation) && !(this.path && this.writable && ["commit","add","reset","push","restore","apply","switch","branch","fetch"].includes(operation)))) throw Error("Unavailable Git operation");
+      if (this.closed || (!reads.includes(operation) && !(this.path && this.writable && ["commit","add","reset","push","restore","apply","switch","branch","fetch","pull"].includes(operation)))) throw Error("Unavailable Git operation");
       const started = Date.now();
       // 目录只作为 Git 参数传递。不开启宿主对整个文件系统的写权限。
       const child = spawn("git", ["--no-optional-locks", "--no-pager", "--literal-pathspecs",

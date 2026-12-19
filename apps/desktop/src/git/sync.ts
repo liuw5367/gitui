@@ -1,10 +1,10 @@
 import type { Git } from "./executor";
 import { verify, type Base } from "./branches";
 
-export type SyncAction = "Fetch" | "Fetch all" | "Fetch & prune";
+export type SyncAction = "Fetch" | "Fetch all" | "Fetch & prune" | "Pull" | "Pull with rebase";
 export interface SyncRequest extends Base {
   action:SyncAction;
-  remote:string;
+  remote:string; autoStash?:boolean;
 }
 
 export async function remotes(git:Git) {
@@ -12,7 +12,7 @@ export async function remotes(git:Git) {
 }
 
 export async function sync(git:Git,req:SyncRequest) {
-  await verify(git,req);
+  const now = await verify(git,req);
   const {action,remote} = req;
   const available = await remotes(git);
   if (action!=="Fetch all" && !available.includes(remote)) throw Error("Remote changed. Refresh and retry.");
@@ -20,5 +20,12 @@ export async function sync(git:Git,req:SyncRequest) {
   if (action==="Fetch all") return git.run(["fetch","--all","--no-prune","--no-prune-tags"],network);
   if (action==="Fetch" || action==="Fetch & prune")
     return git.run(["fetch",action==="Fetch"?"--no-prune":"--prune","--no-prune-tags","--",remote],network);
+  const current = now.refs.find(r=>r.current);
+  if (!current || current.remote!==remote || !current.destination?.startsWith("refs/heads/") ||
+      current.destination!==req.ref?.destination) throw Error("Upstream changed. Review and retry.");
+  if (action==="Pull" || action==="Pull with rebase") {
+    return git.run(["pull",action==="Pull"?"--no-rebase":"--rebase","--no-edit",
+      req.autoStash?"--autostash":"--no-autostash","--",remote,current.destination],network);
+  }
   throw Error("Invalid synchronization request");
 }

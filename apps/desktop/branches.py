@@ -33,7 +33,9 @@ await app.wait(300)
     git("add","readme")
     git("commit","-qm","Seed")
     git("remote","add","origin",str(remote))
-    git("push","-qu","origin","main","main:topic")
+    git("push","-qu","origin","main")
+    git("push","-q","origin","main:topic")
+    assert git("rev-parse","--abbrev-ref","@{u}")=="origin/main"
     git("branch","local")
     def suite(name):
         return len(sys.argv)==1 or name in sys.argv[1:]
@@ -104,3 +106,23 @@ await app.press("Create")
 await app.waitUntil(() => app.texts().includes("Create succeeded"))
 """)
         assert git("branch","--show-current")=="from-history"
+
+    def advance(path, title, cwd):
+        (cwd/path).write_text(title+"\n")
+        git("add",path,cwd=cwd)
+        git("commit","-qm",title,cwd=cwd)
+
+    if suite("pull"):
+        git("switch","-q","main")
+        git("clone","-q",str(remote),str(peer))
+        advance("upstream","First update",peer)
+        git("push","-q",cwd=peer)
+        drive(sync_action("Pull…","Pull"))
+        assert (repo/"upstream").read_text()=="First update\n"
+        advance("upstream","Second update",peer)
+        git("push","-q",cwd=peer)
+        advance("mine","Local work",repo)
+        drive(sync_action("Pull with rebase…","Pull with rebase"))
+        assert git("rev-parse","HEAD^")==git("rev-parse","origin/main")
+        assert git("log","-1","--format=%s")=="Local work"
+        git("switch","-q","main")

@@ -9,7 +9,12 @@ import type { Workbench } from "./workbench";
 export function SyncMenu(p:{w:Workbench}) {
   const w=p.w;
   function items() {
+    const tracking=w.current()?.remote;
     const choices:{label:string;action:SyncAction;remote:string}[] = [];
+    if (tracking && w.remotes().includes(tracking)) {
+      choices.push({label:"Pull…",action:"Pull",remote:tracking},
+        {label:"Pull with rebase…",action:"Pull with rebase",remote:tracking});
+    }
     for (const remote of w.remotes()) {
       choices.push({label:"Fetch "+remote,action:"Fetch",remote},
         {label:"Fetch & prune "+remote+"…",action:"Fetch & prune",remote});
@@ -33,7 +38,7 @@ export function SyncMenu(p:{w:Workbench}) {
 function run(w:Workbench,req:SyncRequest) {
   if (w.writing() || w.busy().includes("Changes")) return;
   w.syncDialog.set(null);
-  void w.write(req.action,async git => { await sync(git,req); },true);
+  void w.write(req.action,async git => { await sync(git,req); if (req.action.startsWith("Pull")) w.resetNavigation(); },!req.action.startsWith("Pull"));
 }
 
 export function SyncDialog(p:{w:Workbench}) {
@@ -43,7 +48,12 @@ export function SyncDialog(p:{w:Workbench}) {
     <View class="absolute self-center p-4 gap-3 rounded-xl shadow-lg"
       style={{top:52,width:420,backgroundColor:colors().canvas,borderColor:colors().line,borderWidth:1}}>
       <Label text={req().action+" · "+req().remote} bold size="title"/>
-      <Label text="Remove stale remote-tracking references." tone="modified"/>
+      <If when={req().action==="Fetch & prune"}><Label text="Remove stale remote-tracking references." tone="modified"/></If>
+      <If when={req().action.startsWith("Pull")}>
+        <Label text={req().ref?.upstream+" → "+req().head} tone="accent"/>
+        <Button label="Auto stash" icon={req().autoStash?"SquareCheck":"Square"}
+          action={()=>w.syncDialog.set({...req(),autoStash:!req().autoStash})}/>
+      </If>
       <View class="flex-row justify-end">
         <Button label="Cancel" action={()=>w.syncDialog.set(null)}/>
         <Button label={req().action} primary action={()=>run(w,req())}/>
