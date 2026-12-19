@@ -1,0 +1,22 @@
+import { colorScheme, LayoutAnimation, reduceMotion } from "nsh";
+
+const light = {
+  canvas: "#FFFFFF", sidebar: "#F2F3F5", toolbar: "#F9F9FA", line: "#DDE0E5",
+  ink: "#202329", muted: "#626A75", accent: "#0767D7", selected: "#DCEBFF",
+  positive: "#19744C", negative: "#C33642", modified: "#A05D07",
+  addition: "#E0F6E9", removal: "#FDE7EA", chip: "#E6E8ED", contrast: "#FFFFFF",
+};
+const dark: typeof light = {
+  canvas: "#1D1E21", sidebar: "#242529", toolbar: "#292B2F", line: "#393D43",
+  ink: "#ECEEF2", muted: "#ABB1BD", accent: "#73B4FF", selected: "#213E64",
+  positive: "#69D8A2", negative: "#FF929D", modified: "#FFBD66",
+  addition: "#16392C", removal: "#46262F", chip: "#35373E", contrast: "#101B29",
+};
+
+export const colors = () => colorScheme() === "dark" ? dark : light;
+export type Tone = keyof typeof light;
+export const type = { small: 11, meta: 12, body: 13, title: 15, heading: 22 };
+export const layout = { sidebar: 278, toolbar: 46, row: 30, radius: 6 };
+export function transition() {
+  if (!reduceMotion()) LayoutAnimation.configureNext(LayoutAnimation.create(160, "easeInEaseOut", "opacity"));
+}

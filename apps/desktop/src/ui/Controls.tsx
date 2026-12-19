@@ -1,0 +1,45 @@
+import { Text, View } from "nsh";
+import { colors, layout, type, type Tone } from "../design/theme";
+import { Icon, type IconName } from "./Icon";
+import { Tabs } from "./Tabs";
+
+export function Label(p: {
+  text: string; tone?: Tone; size?: keyof typeof type; bold?: boolean; mono?: boolean; grow?: boolean;
+}) {
+  return <Text style={{ color: colors()[p.tone ?? "ink"], fontSize: type[p.size ?? "body"],
+    fontFamily: p.mono ? "Menlo" : undefined, fontWeight: p.bold ? 600 : 400,
+    flex: p.grow ? 1 : undefined, flexShrink: 1, numberOfLines: 1, textOverflow: "ellipsis" }}>{p.text}</Text>;
+}
+
+export function Button(p: {
+  label: string; icon?: IconName; compact?: boolean; primary?: boolean;
+  disabled?: boolean; action: () => void;
+}) {
+  return <View role="button" accessibilityLabel={p.label} disabled={p.disabled}
+    class="flex-row items-center justify-center gap-1.5 hover:bg-black/5 dark:hover:bg-white/10 active:opacity-60"
+    style={{ height: layout.row, paddingHorizontal: 8, borderRadius: layout.radius,
+      opacity: p.disabled ? 0.48 : 1, backgroundColor: p.primary ? colors().accent : undefined }}
+    onPress={() => { if (!p.disabled) p.action(); }}>
+    <If when={p.icon}>{icon => <Icon name={icon()} color={p.primary ? colors().contrast : colors().ink} />}</If>
+    <If when={!p.compact}><Label text={p.label} bold={p.primary} tone={p.primary ? "contrast" : "ink"} /></If>
+  </View>;
+}
+
+export function Segments(p: {
+  label: string; options: string[]; value: string; change: (v: string) => void; disabled?: string;
+}) {
+  return <Tabs.Root accessibilityLabel={p.label} value={p.value}
+    onValueChange={v => { if (v && v !== p.disabled) p.change(v); }}>
+    <Tabs.List class="flex-row p-0.5 gap-0.5" style={{ borderRadius: 8, backgroundColor: colors().chip }}>
+      <Each of={p.options}>{item =>
+        <Tabs.Tab value={item()} label={item()} disabled={item() === p.disabled} class="flex-1">
+          <View class="items-center justify-center" style={{ height: 25, borderRadius: layout.radius,
+            opacity: item() === p.disabled ? 0.45 : 1,
+            backgroundColor: p.value === item() ? colors().canvas : undefined }}>
+            <Label text={item()} size="meta" bold={p.value === item()} />
+          </View>
+        </Tabs.Tab>
+      }</Each>
+    </Tabs.List>
+  </Tabs.Root>;
+}

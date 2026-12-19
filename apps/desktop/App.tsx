@@ -1,12 +1,10 @@
-import { Icon } from "./src/ui/Icon";
-import { Tabs } from "./src/ui/Tabs";
-import { mount, Text, View } from "nsh";
+import { mount, View } from "nsh";
+import { colors } from "./src/design/theme";
+import { Label } from "./src/ui/Controls";
 
 function App() {
-  return <View class="flex-1 items-center justify-center bg-background">
-    <Icon name="GitBranch" />
-    <Tabs.Root value="git"><Tabs.List><Tabs.Tab label="GitUI" value="git"><Text>GitUI</Text></Tabs.Tab></Tabs.List></Tabs.Root>
+  return <View class="flex-1 items-center justify-center" style={{ backgroundColor: colors().canvas }}>
+    <Label text="GitUI" size="heading" bold />
   </View>;
 }
-
 mount(App);
