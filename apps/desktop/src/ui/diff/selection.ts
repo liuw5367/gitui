@@ -19,13 +19,13 @@ export async function selectedIds(view: Pick<DiffViewRef,"lineInfo">, patch: Par
         first.line!==start || last.line!==end || start<0 || end<start) throw Error(mismatch);
     // 内部索引按侧连续，文件行号在两个 @@ 块间可能跳跃。逐侧核对选区两端。
     let index=0;
-    for (const block of patch.blocks) {
+    scan: for (const block of patch.blocks) {
       for (const line of block.lines) {
         const number=side==="old"?line.before:line.after;
         if (number===undefined) continue;
         if ((index===start && number!==first.number) || (index===end && number!==last.number)) throw Error(mismatch);
         if (index>=start && index<=end && changed(line)) ids.add(line.id);
-        index++;
+        if (++index>end) break scan;
       }
     }
     if (index<=end) throw Error(mismatch);

@@ -1,6 +1,6 @@
 import { ChangeStats } from "./ChangeStats";
 import { fileIcon, statusTone } from "./appearance";
-import { computed, List, signal, View } from "nsh";
+import { cleanup, computed, List, signal, View } from "nsh";
 import { Input, MenuButton } from "nsh/base";
 import type { ListRef, Modifiers } from "nsh/types";
 import { colors, glyph, layout, transition } from "../../design/theme";
@@ -14,12 +14,22 @@ export function FileTree(p: { groups: Group[]; select: (file: Change) => void; c
   checked?: Set<string>; check?: (ids:Set<string>) => void; empty?: string; root?: string }) {
   const mode = signal<Mode>("Compact");
   const query = signal("");
+  const filter=signal("");
+  let timer:number|undefined;
+  cleanup(()=>clearTimeout(timer));
+  function search(text:string) {
+    query.set(text);
+    clearTimeout(timer);
+    // 只在大型文件树合并连续输入，小列表保持即时反馈。
+    if (text && p.groups.some(g=>g.files.length>2000)) timer=setTimeout(()=>filter.set(text),120);
+    else filter.set(text);
+  }
   const closed = signal(new Set<string>());
   const selected = signal(new Set<string>());
   const cursor = signal("");
   const anchor = signal("");
   const stats = signal(true);
-  const visible = computed(() => rows(p.groups, mode(), query(), closed(), !!p.check));
+  const visible = computed(() => rows(p.groups, mode(), filter(), closed(), !!p.check));
   let list: ListRef | undefined;
   function collapse() {
     closed.set(new Set(rows(p.groups, mode(), "", new Set(),false).filter(r => !r.file).map(r => r.id)));
@@ -78,14 +88,14 @@ export function FileTree(p: { groups: Group[]; select: (file: Change) => void; c
   return <View class="flex-1 gap-1">
     <View class="flex-row items-center">
       <Input accessibilityLabel="Filter files" placeholder="Filter files" class="flex-1" value={query()}
-        onChange={e => query.set(e.value)} style={searchStyle()} />
+        onChange={e => search(e.value)} style={searchStyle()} />
       <MenuButton accessibilityLabel="File view" class="items-center justify-center rounded-md hover:bg-black/5 dark:hover:bg-white/10"
         style={{width:layout.button,height:layout.button}} items={["List","Tree","Compact"].map(id => ({id,label:id,checked:mode()===id}))}
         onSelect={e => { transition("control"); mode.set(e.id as Mode); }}>
         <Icon name={mode()==="List" ? "List" : mode()==="Tree" ? "FolderTree" : "ListTree"} color={colors().ink} />
       </MenuButton>
-      <Button label="Expand all" icon="Plus" compact action={() => { query.set(""); closed.set(new Set()); }} />
-      <Button label="Collapse all" icon="Minus" compact action={() => { query.set(""); collapse(); }} />
+      <Button label="Expand all" icon="Plus" compact action={() => { search(""); closed.set(new Set()); }} />
+      <Button label="Collapse all" icon="Minus" compact action={() => { search(""); collapse(); }} />
       <Button label="Toggle statistics" icon="SlidersHorizontal" compact action={() => stats.set(!stats())} />
     </View>
     <If when={!visible().length}><Label text={query() ? "No matching files" : p.empty ?? "No changes"} tone="muted" /></If>

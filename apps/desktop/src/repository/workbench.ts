@@ -101,6 +101,12 @@ export class Workbench extends Session {
     this.history.set([]);
     this.files.set([]);
     this.refs.set([]);
+    this.stash.set(null);
+    this.recoveryStash.set(null);
+    this.target.set(null);
+    this.undo.set(null);
+    this.fileScope.set(null);
+    this.syncDialog.set(null);
     this.selected.set(null);
     this.picked.set([]);
     this.active.set(null);
@@ -157,7 +163,8 @@ export class Workbench extends Session {
       const trimmed = pages.length>3;
       this.pages = newer ? pages.slice(0,3) : pages.slice(-3);
       this.start.set(newer ? offset : append ? this.start()+(trimmed?pageSize:0) : 0);
-      const items = new Map(this.pages.flat().map(row => [row.sha,row]));
+      const items = new Map<string,Commit>();
+      for (const page of this.pages) for (const row of page) items.set(row.sha,row);
       const pin = this.selected();
       if (this.tab() === "Branches" && !this.search() && !this.filtered() && !this.fileScope() && pin && !items.has(pin.sha)) {
         this.history.set([pin, ...items.values()]);
@@ -300,6 +307,10 @@ export class Workbench extends Session {
       this.lists.set(reconcile(lists, rows));
       this.persist();
       this.files.set(rows);
+      if (this.mergeDrafts.size) {
+        const unresolved=new Set(rows.filter(f=>f.source==="conflict").map(f=>f.path));
+        for (const key of this.mergeDrafts.keys()) if (!unresolved.has(key)) this.mergeDrafts.delete(key);
+      }
       this.checked.set(new Set(this.included().map(identity)));
       const active = this.active();
       if (active && active.source !== "commit")

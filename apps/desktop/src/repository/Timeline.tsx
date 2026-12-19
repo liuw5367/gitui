@@ -26,6 +26,7 @@ export function Timeline(p: {w: Workbench}) {
   let delay: number | undefined;
   cleanup(() => clearTimeout(delay));
   const showGraph = () => !w.fileScope() && !w.search() && !w.authors().length && w.tab()!=="Branches";
+  const picked = computed(()=>new Set(w.picked().map(item=>item.sha)));
   const lanes = computed(() => graph(showGraph()?w.history():[]));
   const graphWidth = computed(() => Math.min(wide()?100:48,16+12*Math.max(0,...Array.from(lanes().values(),l => l.column))));
   const badges = computed(() => {
@@ -96,7 +97,7 @@ export function Timeline(p: {w: Workbench}) {
       ref={node => {ref=node;}} onLoadMore={() => w.loadHistory(true)} loadMoreThreshold={1}
       onKeyDown={e => { if(e.key === "ArrowUp") move(-1,e.modifiers.shift); if(e.key === "ArrowDown") move(1,e.modifiers.shift); }}>
       {c => <View class="flex-row items-center px-4 gap-3 hover:bg-black/5 dark:hover:bg-white/10"
-        style={{height:layout.historyRow,backgroundColor:(w.picked().length ? w.picked().some(item => item.sha===c().sha) : w.selected()?.sha === c().sha) ? colors().selected : undefined}}
+        style={{height:layout.historyRow,backgroundColor:(picked().size ? picked().has(c().sha) : w.selected()?.sha === c().sha) ? colors().selected : undefined}}
         onContextMenu={e=>context(w,{kind:"Commit",name:c().title,sha:c().sha,current:false},e)}
         role="button" focusable onPress={e => w.select(c(),{platform:multi() || e.modifiers.platform,shift:e.modifiers.shift})}>
         <If when={showGraph() && lanes().get(c().sha) && lanes().get(c().sha)!.column*12+12 <= graphWidth()}

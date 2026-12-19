@@ -20,11 +20,17 @@ test("closing drops page data but lets an in-flight write finish once", async ()
   const w=new Workbench({root:"/tmp/isolated", name:"test",version:""});
   w.files.set([{path:"example",source:"work",status:"M"}]);
   w.preview.set({patch:"large preview"});
+  w.mergeDrafts.set("f",{stages:"index",text:"conflict",picks:[],index:0});
+  w.fileDrafts.set("g",{original:{path:"g",text:"source",pathHeader:"b/g",mode:"100644"},text:"unsaved"});
+  w.recoveryStash.set({oid:"stash",title:"saved"});
   let release!:()=>void;
   const writing=w.write("Save",async()=>new Promise<void>(resolve=>{release=resolve;}));
   w.dispose();
   expect(w.files().length).toBe(0);
   expect(w.preview().patch).toBe(undefined);
+  expect(w.mergeDrafts.size).toBe(0);
+  expect(w.fileDrafts.size).toBe(0);
+  expect(w.recoveryStash()).toBe(null);
   const lock=pendingWrite(w.repo.root);
   expect(!!lock).toBe(true);
   release();

@@ -23,3 +23,11 @@ test("tree paths preserve whitespace and full object IDs", () => {
   expect(shortSha(c.sha)).toBe("aaaaaaaa");
   expect(files[1].submodule).toBe(true);
 });
+
+test("graph bounds incoming paths without losing off-screen parents",()=>{
+  const items=Array.from({length:600},(_,i)=>({sha:"s"+i,parents:["p"+i]}));
+  const data=graph([...items,{sha:"p599",parents:[]},{sha:"p0",parents:["next"]},{sha:"next",parents:[]}]);
+  expect(data.get("p599")!.column).toBe(599);
+  expect(data.get("next")!.column).toBe(0);
+  expect(Math.max(...Array.from(data.values(),row=>row.incoming.length))).toBe(9);
+});

@@ -21,9 +21,10 @@ export function rows(groups: Group[], mode: Mode, search: string, closed: Set<st
     if (!open(id)) continue;
     const root = dir("");
     for (const file of files) {
+      if (mode==="List") { root.files.push(file); continue; }
       const parts = file.path.split("/");
       let node = root;
-      if (mode !== "List") for (const segment of parts.slice(0, -1)) {
+      for (const segment of parts.slice(0, -1)) {
         if (!node.dirs.has(segment)) node.dirs.set(segment, dir(node.path + segment + "/"));
         node = node.dirs.get(segment)!;
         if (selectable && file.source !== "conflict") node.members.push(identity(file));
