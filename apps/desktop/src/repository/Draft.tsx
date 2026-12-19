@@ -1,7 +1,8 @@
+import { commit } from "../git/write";
 import { MenuButton } from "nsh/base";
-import { Label } from "../ui/Controls";
+import { Button, Label } from "../ui/Controls";
 import { Icon } from "../ui/Icon";
-import { cleanup, View, signal, Storage } from "nsh";
+import { keymap, cleanup, View, signal, Storage } from "nsh";
 import { Input } from "nsh/base";
 import { colors, type } from "../design/theme";
 import type { Workbench } from "./workbench";
@@ -39,6 +40,19 @@ export function Draft(p: { w: Workbench; group: string }) {
     clearTimeout(timer);
     timer = setTimeout(flush,300);
   }
+  const w = p.w;
+  const disabled = () => !!w.writing() || w.busy().includes("Changes") || !text().trim() || !w.checked().size;
+  function submit() {
+    if (disabled()) return;
+    const message = text();
+    const files = w.included();
+    flush();
+    void w.write("Commit",async git => {
+      await commit(git,files,message);
+      if (!closed && text() === message) { edit(""); flush(); }
+    });
+  }
+  keymap.bind("mod+enter",submit);
   return <View class="gap-1">
     <View class="flex-row items-center">
       <Label grow size="meta" text={(p.w.lists().lists.find(l => l.id === p.group)?.title ?? "")+" · "+p.w.checked().size+" checked"} />
@@ -52,5 +66,6 @@ export function Draft(p: { w: Workbench; group: string }) {
     onBlur={flush} onChange={e => edit(e.value)}
     style={{height:64,padding:8,borderRadius:6,backgroundColor:colors().canvas,
       borderWidth:1,borderColor:colors().line,color:colors().ink,fontSize:type.body}} />
+    <Button primary label="Commit checked" disabled={disabled()} action={submit} />
   </View>;
 }

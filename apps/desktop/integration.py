@@ -134,6 +134,26 @@ await app.waitUntil(() => app.value("Draft") === "draft one")
     if shots:
         steps += '\nawait app.keyboard.press("mod+shift+d")\nawait app.wait(500)\nawait app.window("gallery").screenshot("../../files.local/shots/gallery.png")\n'
     command = ["/opt/homebrew/bin/nsh","test","--target","macos"]
+    if "--write" in sys.argv:
+        def drive(actions):
+            start = f"""
+await app.setViewport(1140,740)
+await app.type("Repository path","{repo}")
+await app.press("Open")
+await app.waitUntil(() => app.texts().includes("Default Changelist"))
+"""
+            subprocess.run([*command,"App.tsx"], text=True, input=start+actions,check=True)
+        drive("""
+await app.press("Include untracked:new-file.txt")
+await app.type("Draft","Only new file")
+await app.press("Commit checked")
+await app.waitUntil(() => app.texts().includes("Commit succeeded"))
+""")
+        assert git("show","--pretty=","--name-only","HEAD").strip() == b"new-file.txt"
+        assert git("show",":src/shell/App.tsx") == b"const value = 2;\n"
+        assert "extra" in file.read_text()
+        assert git("diff","--name-only").splitlines() == [b"logo.bin",b"src/shell/App.tsx"]
+        sys.exit(0)
     if "--stress" in sys.argv:
         command += ["--fps", "-v"]
         steps = """

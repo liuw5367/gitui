@@ -52,6 +52,13 @@ export function Workspace(p: { repo: Repository; switcher: () => void }) {
       <If when={w.sidebar()}><Panel w={w} /></If>
       <Viewer w={w} />
     </View>
+    <If when={w.writing() || w.errors().Write || w.notice()}>
+      <View class="flex-row items-center px-3" style={{height:26,backgroundColor:colors().chip}}
+        onPress={() => activity.set(true)}>
+        <Label grow bold tone={w.errors().Write ? "negative" : "accent"}
+          text={w.writing() ? w.writing()+"…" : w.errors().Write || w.notice()} />
+      </View>
+    </If>
     <If when={activity()}><Activity w={w} close={() => activity.set(false)}/></If>
   </View>;
 }

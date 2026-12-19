@@ -1,3 +1,4 @@
+import { Git } from "../git/executor";
 import { diff } from "../git/diff";
 import { details } from "../git/details";
 import { transition } from "../design/theme";
@@ -12,6 +13,26 @@ import { Session } from "./session";
 import { identity, rows, type Group } from "../ui/files/tree";
 
 export class Workbench extends Session {
+  writing = signal("");
+  notice = signal("");
+  async write(label: string, run: (git: Git) => Promise<void>) {
+    if (this.writing() || this.busy().includes("Changes")) return;
+    this.writing.set(label);
+    this.notice.set("");
+    this.errors.update(old => ({...old,Write:""}));
+    // 读取可随视图销毁。写入必须等待 Git 退出，避免取消时留下不确定的索引状态。
+    const git = new Git(this.repo.root, entry => this.entries.update(old => [entry,...old.slice(0,59)]),true);
+    try {
+      await run(git);
+      this.notice.set(label+" succeeded");
+      this.checked.set(new Set());
+    } catch (e) {
+      this.errors.update(old => ({...old,Write:String(e)}));
+    } finally {
+      this.writing.set("");
+      this.refresh();
+    }
+  }
   checked = signal(new Set<string>());
   included() { return this.files().filter(f => this.checked().has(identity(f))); }
   files = signal<Change[]>([]);
@@ -111,6 +132,7 @@ export class Workbench extends Session {
     if (file) void this.read("Diff", git => diff(git,file,this.selected()), data => this.preview.set(data));
   }
   refresh() {
+    if (this.writing()) return;
     this.loadHistory();
     this.cancel("Statistics");
     void this.read("Changes", async git => Promise.all([changes(git), loadLists(this.repo.root)]), ([rows, lists]) => {
