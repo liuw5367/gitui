@@ -42,7 +42,7 @@ export class Git {
         ...(args[1]==="--continue" && (operation==="merge" || operation==="rebase" || operation==="cherry-pick") ? ["-c","core.editor=true"] : []),
         ...(opts.rewrite ? ["-c","sequence.editor="+editor(opts.rewrite.plan),"-c",
           "core.editor="+(opts.rewrite.editor?editor(opts.rewrite.editor):"true"),"-c",opts.rewrite.editor?"commit.cleanup=verbatim":"commit.cleanup=strip"] : []),
-        ...(this.path ? ["-C", this.path] : []), ...args],opts);
+        ...(this.path ? ["-C", this.path] : []), ...args],opts,operation==="diff" && args[1]==="--no-index");
   }
 
   async image(path:string, oid:string) {
@@ -59,7 +59,7 @@ export class Git {
       {timeout:15000,limit:12*1024*1024});
   }
 
-  private execute(operation:string, executable:"git"|"osascript", args:string[], opts:Options) {
+  private execute(operation:string, executable:"git"|"osascript", args:string[], opts:Options, noIndex=false) {
     return new Promise<string>((resolve,reject)=>{
       if (this.closed) return reject(Error("Cancelled"));
       const started = Date.now();
@@ -84,7 +84,7 @@ export class Git {
         this.log({ operation, ms: Date.now() - started, code });
         if (this.closed) reject(Error("Cancelled"));
         // --no-index 以 1 表示发现差异。
-        else if ((code !== 0 && !(code === 1 && args[1] === "--no-index" && output)) || failure || e.error) reject(new GitFailure(operation, code,
+        else if ((code !== 0 && !(code === 1 && noIndex && output)) || failure || e.error) reject(new GitFailure(operation, code,
           failure || e.error || error.trim() || e.signal || "Command failed"));
         else resolve(output);
       });
