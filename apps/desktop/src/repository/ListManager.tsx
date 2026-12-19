@@ -1,7 +1,7 @@
 import { Scroll, signal, View } from "nsh";
 import { Input } from "nsh/base";
 import { colors } from "../design/theme";
-import { Button, Label } from "../ui/Controls";
+import { fieldStyle, Button, Label } from "../ui/Controls";
 import type { Workbench } from "./workbench";
 
 export function ListManager(p: { w: Workbench; close: () => void }) {
@@ -40,7 +40,7 @@ export function ListManager(p: { w: Workbench; close: () => void }) {
       <Label grow text={item().title} /><If when={w.lists().active === item().id}><Label text="Active" tone="accent" /></If>
     </View>}</Each>
     <Input accessibilityLabel="List name" placeholder="New name" value={name()} onChange={e => name.set(e.value)}
-      style={{height:32,color:colors().ink,backgroundColor:colors().canvas,paddingHorizontal:6}} />
+      style={fieldStyle("canvas")} />
     <View class="flex-row">
       <Button label="Create" disabled={!valid()} action={() => change("Create")} />
       <Button label="Rename" disabled={!valid()} action={() => change("Rename")} />

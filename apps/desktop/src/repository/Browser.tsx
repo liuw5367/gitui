@@ -4,7 +4,7 @@ import { cleanup, keymap, Scroll, signal, Text, View } from "nsh";
 import { Input } from "nsh/base";
 import { colors, type } from "../design/theme";
 import { Git } from "../git/executor";
-import { Button, Label } from "../ui/Controls";
+import { fieldStyle, Button, Label } from "../ui/Controls";
 import { Icon } from "../ui/Icon";
 import { chooseFolder, discover, recent, remember, type Repository } from "./open";
 
@@ -90,8 +90,7 @@ export function Browser() {
           <Input accessibilityLabel="Repository path" class="flex-1" placeholder="Search or paste an absolute path"
             value={query()} onChange={e => query.set(e.value)}
             onSubmit={() => activate(query().startsWith("/") ? query() : matches()[0])}
-            style={{ height: 32, paddingHorizontal: 8, borderRadius: 6, backgroundColor: colors().sidebar,
-              color: colors().ink, fontSize: type.body }} />
+            style={fieldStyle()} />
           <Button label="Open" disabled={!query().startsWith("/") || busy()} action={() => activate(query())} />
         </View>
         <If when={busy()}><Label text="Opening repository…" tone="muted" /></If>

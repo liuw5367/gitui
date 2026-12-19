@@ -1,8 +1,8 @@
 import { Scroll, List, signal, View } from "nsh";
 import { options, context } from "./BranchMenu";
 import { Input, MenuButton } from "nsh/base";
-import { colors, type } from "../design/theme";
-import { Button, Label } from "../ui/Controls";
+import { colors } from "../design/theme";
+import { fieldStyle, searchStyle, Button, Label } from "../ui/Controls";
 import { Icon } from "../ui/Icon";
 import { shortSha } from "../git/parse";
 import { branchAction, type Action, type Request } from "../git/branches";
@@ -18,7 +18,7 @@ export function BranchPicker(p:{w:Workbench}) {
         {kind:"Commit",name:w.head(),sha:w.headSha(),current:false})}/>
     </View>
     <Input accessibilityLabel="Find branch" placeholder="Local and remote branches" value={query()} onChange={e=>query.set(e.value)}
-      style={{height:30,color:colors().ink,fontSize:type.body}}/>
+      style={searchStyle()}/>
     <List class="flex-1" estimatedItemSize={32} keyExtractor={r=>r.full}
       each={w.refs().filter(r=>r.kind!=="Tags" && r.name.toLowerCase().includes(query().toLowerCase()))}>
       {r => <View class="flex-row items-center" onContextMenu={e=>context(w,r(),e)}>
@@ -83,7 +83,7 @@ function Confirm(p:{w:Workbench;request:Request}) {
     <If when={req.action==="Create"}><Label text="Create and switch to a new local branch." tone="muted"/></If>
     <If when={input}>
       <Input accessibilityLabel="Branch name" placeholder="New branch name" value={name()} onChange={e=>name.set(e.value)}
-        style={{height:32,color:colors().ink,backgroundColor:colors().sidebar,paddingHorizontal:6}} />
+        style={fieldStyle()} />
     </If>
     <View class="flex-row justify-end">
       <Button label="Cancel" action={() => w.dialog.set(null)}/>

@@ -6,8 +6,8 @@ import { shortSha } from "../git/parse";
 import { cleanup, computed, effect, List, signal, View } from "nsh";
 import { Input } from "nsh/base";
 import type { ListRef } from "nsh/types";
-import { colors, glyph, layout, type } from "../design/theme";
-import { Label, Button } from "../ui/Controls";
+import { colors, glyph, layout } from "../design/theme";
+import { searchStyle, Label, Button } from "../ui/Controls";
 import { Icon } from "../ui/Icon";
 import type { Workbench } from "./workbench";
 
@@ -72,7 +72,7 @@ export function Timeline(p: {w: Workbench}) {
             w.more.set(false);
             clearTimeout(delay);
             delay = setTimeout(() => w.loadHistory(),240);
-          }} style={{width:wide()?190:140,height:28,fontSize:type.meta,color:colors().ink}} />
+          }} style={searchStyle(wide()?190:140)} />
       </View></If>
     </View>
     <If when={filtering()}><Filters w={w} close={() => filtering.set(false)} /></If>

@@ -1,7 +1,7 @@
 import { cleanup, computed, List, signal, View } from "nsh";
 import { Input } from "nsh/base";
-import { Button, Label, Segments } from "../ui/Controls";
-import { colors, type } from "../design/theme";
+import { searchStyle, Button, Label, Segments } from "../ui/Controls";
+import { colors } from "../design/theme";
 import { Icon } from "../ui/Icon";
 import type { Workbench } from "./workbench";
 
@@ -47,7 +47,7 @@ export function Filters(p:{w:Workbench;close:()=>void}) {
       }} />
     </View>
     <Input accessibilityLabel="Filter options" value={query()} onChange={e => query.set(e.value)}
-      placeholder={branch()?"Find branch":"Find author or email"} style={{height:27,color:colors().ink,fontSize:type.meta}}/>
+      placeholder={branch()?"Find branch":"Find author or email"} style={searchStyle()}/>
     <Label tone="muted" size="small" text={!branch() && w.busy().includes("Authors") ? "Loading authors…" :
       (!branch() && w.errors().Authors) || branches().length+" branches · "+authors().length+" authors"} />
     <List class="flex-1" each={options()} keyExtractor={v=>v} estimatedItemSize={26}>

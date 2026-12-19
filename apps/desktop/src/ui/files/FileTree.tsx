@@ -2,8 +2,8 @@ import { fileIcon, statusTone } from "./appearance";
 import { computed, List, signal, View } from "nsh";
 import { Input, MenuButton } from "nsh/base";
 import type { ListRef, Modifiers } from "nsh/types";
-import { colors, glyph, layout, type } from "../../design/theme";
-import { Button, Label } from "../Controls";
+import { colors, glyph, layout } from "../../design/theme";
+import { searchStyle, Button, Label } from "../Controls";
 import { Icon } from "../Icon";
 import { CopyButton } from "../Copy";
 import { identity, rows, type Group, type Mode, type Row } from "./tree";
@@ -76,9 +76,9 @@ export function FileTree(p: { groups: Group[]; select: (file: Change) => void; c
   return <View class="flex-1 gap-1">
     <View class="flex-row items-center">
       <Input accessibilityLabel="Filter files" placeholder="Filter files" class="flex-1" value={query()}
-        onChange={e => query.set(e.value)} style={{height:28,fontSize:type.meta,color:colors().ink,paddingHorizontal:5}} />
+        onChange={e => query.set(e.value)} style={searchStyle()} />
       <MenuButton accessibilityLabel="File view" class="items-center justify-center rounded-md hover:bg-black/5 dark:hover:bg-white/10"
-        style={{width:28,height:28}} items={["List","Tree","Compact"].map(id => ({id,label:id,checked:mode()===id}))}
+        style={{width:layout.button,height:layout.button}} items={["List","Tree","Compact"].map(id => ({id,label:id,checked:mode()===id}))}
         onSelect={e => mode.set(e.id as Mode)}>
         <Icon name={mode()==="List" ? "List" : mode()==="Tree" ? "FolderTree" : "ListTree"} color={colors().ink} />
       </MenuButton>

@@ -1,5 +1,5 @@
 import { Text, View } from "nsh";
-import { colors, layout, type, type Tone } from "../design/theme";
+import { colors, glyph, layout, type, type Tone } from "../design/theme";
 import { Icon, type IconName } from "./Icon";
 import { Tabs } from "./Tabs";
 
@@ -11,16 +11,27 @@ export function Label(p: {
     flex: p.grow ? 1 : undefined, flexShrink: 1, numberOfLines: 1, textOverflow: "ellipsis" }}>{p.text}</Text>;
 }
 
+// 保留原生 Input 的焦点、编辑和提交行为，外层负责分配宽度。
+export function searchStyle(width?: number) {
+  return { width, height: layout.search, fontSize: type.meta, color: colors().ink, paddingHorizontal: 4 };
+}
+
+export function fieldStyle(surface: "sidebar" | "canvas" = "sidebar") {
+  return { height: layout.field, fontSize: type.body, color: colors().ink, paddingHorizontal: 8,
+    backgroundColor: colors()[surface], borderRadius: layout.radius };
+}
+
 export function Button(p: {
   label: string; icon?: IconName; compact?: boolean; primary?: boolean;
   disabled?: boolean; action: () => void;
 }) {
   return <View role="button" accessibilityLabel={p.label} disabled={p.disabled}
     class="flex-row items-center justify-center gap-1.5 hover:bg-black/5 dark:hover:bg-white/10 active:opacity-60"
-    style={{ height: layout.button, paddingHorizontal: 8, borderRadius: layout.radius,
+    style={{ height: layout.button, width: p.compact ? layout.button : undefined,
+      paddingHorizontal: p.compact ? 0 : 8, borderRadius: layout.radius,
       opacity: p.disabled ? 0.48 : 1, backgroundColor: p.primary ? colors().accent : undefined }}
     onPress={() => { if (!p.disabled) p.action(); }}>
-    <If when={p.icon}>{icon => <Icon name={icon()} color={p.primary ? colors().contrast : colors().ink} />}</If>
+    <If when={p.icon}>{icon => <Icon name={icon()} size={p.compact ? glyph.small : glyph.normal} color={p.primary ? colors().contrast : colors().ink} />}</If>
     <If when={!p.compact}><Label text={p.label} bold={p.primary} tone={p.primary ? "contrast" : "ink"} /></If>
   </View>;
 }

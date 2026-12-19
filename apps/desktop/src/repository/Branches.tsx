@@ -2,8 +2,8 @@ import { Sha } from "../ui/Sha";
 import { context } from "./BranchMenu";
 import { signal, Scroll, View } from "nsh";
 import { Input } from "nsh/base";
-import { colors, type } from "../design/theme";
-import { Label } from "../ui/Controls";
+import { colors } from "../design/theme";
+import { searchStyle, Label } from "../ui/Controls";
 import { Icon } from "../ui/Icon";
 import { CopyButton } from "../ui/Copy";
 import type { Workbench } from "./workbench";
@@ -13,8 +13,8 @@ export function Branches(p: { w: Workbench }) {
   const closed = signal<string[]>([]);
   const refs = (group: string) => p.w.refs().filter(r => r.kind === group && r.name.toLowerCase().includes(query().toLowerCase()));
   return <View class="flex-1 gap-2">
-    <Input placeholder="Search branches and tags" value={query()} onChange={e => query.set(e.value)}
-      style={{ height:28, fontSize:type.body, color:colors().ink }} />
+    <Input accessibilityLabel="Search branches and tags" placeholder="Search branches and tags" value={query()} onChange={e => query.set(e.value)}
+      style={searchStyle()} />
     <Scroll class="flex-1">
       <Each of={["Local","Remotes","Tags"]}>{group =>
         <If when={refs(group()).length}>

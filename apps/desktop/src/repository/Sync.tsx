@@ -2,7 +2,7 @@ import { shortSha } from "../git/parse";
 import { View, signal, effect } from "nsh";
 import { Input, MenuButton } from "nsh/base";
 import { colors } from "../design/theme";
-import { Button, Label } from "../ui/Controls";
+import { fieldStyle, Button, Label } from "../ui/Controls";
 import { Icon } from "../ui/Icon";
 import { sync, type SyncAction, type SyncRequest } from "../git/sync";
 import type { Workbench } from "./workbench";
@@ -73,7 +73,7 @@ export function SyncDialog(p:{w:Workbench}) {
         <Label text={shortSha(req().lease ?? "")+" → "+shortSha(req().sha)+" · Force with lease"} mono/>
         <Label text={"Type the remote branch name: "+target()} size="meta"/>
         <Input accessibilityLabel="Confirm remote branch" value={typed()} onChange={e=>typed.set(e.value)}
-          style={{height:32,color:colors().ink,backgroundColor:colors().sidebar,paddingHorizontal:6}}/>
+          style={fieldStyle()}/>
       </If>
       <If when={req().action==="Publish"}>
         <Label text={req().head+" → "+req().remote+"/"+req().head} tone="accent"/>
