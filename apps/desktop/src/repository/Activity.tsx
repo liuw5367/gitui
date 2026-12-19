@@ -1,6 +1,7 @@
 import { effect, Scroll, Text, View } from "nsh";
 import { Icon } from "../ui/Icon";
-import { colors, layout, type } from "../design/theme";
+import { StatusLine } from "../ui/StatusLine";
+import { colors, type } from "../design/theme";
 import { Button, Label } from "../ui/Controls";
 import { CopyButton, Selectable } from "../ui/Copy";
 import type { Workbench } from "./workbench";
@@ -14,28 +15,14 @@ export function StatusBar(p: { w: Workbench; open: () => void }) {
   const error = () => w.errors().Write || Object.values(w.errors()).find(Boolean);
   const message = () => w.writing() ? w.writing()+"…" : error() || w.notice() ||
     (w.busy().length ? w.busy().join(" · ")+"…" : "Ready");
-  const failed = () => !w.writing() && !!error();
-  const tone = () => failed() ? "negative" : w.writing() ? "accent" :
-    w.notice() ? "positive" : "muted";
   effect(() => {
     if (!w.notice()) return;
     const timer = setTimeout(() => w.notice.set(""), 4000);
     return () => clearTimeout(timer);
   });
-  return <View class="flex-row items-center px-2 gap-2" style={{height:layout.status,
-    backgroundColor:failed()?colors().removal:colors().toolbar,borderTopWidth:1,borderColor:colors().line}}>
-    <View role="button" accessibilityLabel="Operation details" onPress={p.open}
-      class="flex-1 flex-row items-center gap-2 px-1 rounded-md hover:bg-black/5 dark:hover:bg-white/10">
-      <Icon name={failed()?"CircleAlert":w.writing()?"RefreshCw":w.notice()?"CircleCheck":
-        w.busy().length?"RefreshCw":"GitBranch"} size={14} color={colors()[tone()]} />
-      <Label grow bold={failed() || !!w.writing()} size="meta" tone={tone()} text={message()} />
-      <If when={running(w).length}><Label text={running(w).length+" active"} tone="accent" size="small" /></If>
-      <If when={failed()}><Label text="Details" tone="negative" size="meta" bold /></If>
-    </View>
-    <If when={w.pushing()}>
-      <Button label="Cancel push" action={() => w.pushing()?.cancel()} />
-    </If>
-  </View>;
+  return <StatusLine message={message()} count={running(w).length} open={p.open}
+    state={w.writing()?"writing":error()?"error":w.notice()?"success":w.busy().length?"reading":"idle"}
+    cancelPush={w.pushing()?() => w.pushing()?.cancel():undefined} />;
 }
 
 export function Activity(p: { w: Workbench; close: () => void }) {

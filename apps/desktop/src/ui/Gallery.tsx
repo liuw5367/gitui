@@ -1,4 +1,5 @@
 import { Input } from "nsh/base";
+import { StatusLine } from "./StatusLine";
 import { Sha, ShortSha } from "./Sha";
 import { ChangeStats } from "./files/ChangeStats";
 import { fileIcon, statusTone } from "./files/appearance";
@@ -79,6 +80,7 @@ const samples: Change[] = [
 ];
 
 function GitExamples() {
+  const feedback = signal("Select a status for details");
   const sha = "1a527a90123456789abcdef0123456789abcdef0";
   return <View>
     <Section name="Commit">
@@ -89,6 +91,12 @@ function GitExamples() {
         <Label text="main" tone="accent" /><Sha value={sha} />
         <View class="flex-1" /><ChangeStats summary added={30} deleted={45} />
       </View>
+    </Section>
+    <Section name="Operations">
+      <StatusLine state="reading" message="History · Branches…" count={2} open={() => feedback.set("Reading repository")} />
+      <StatusLine state="success" message="Commit succeeded" count={0} open={() => feedback.set("Commit complete")} />
+      <StatusLine state="error" message="Push rejected" count={0} open={() => feedback.set("Remote branch changed")} />
+      <Label text={feedback()} size="meta" tone="muted" />
     </Section>
     <Section name="File status">
       <Each of={samples}>{file =>
