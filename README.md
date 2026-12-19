@@ -1,6 +1,8 @@
 # GitUI
 
-macOS 原生 Git 客户端重写分支。正式入口在 [apps/desktop](apps/desktop/README.md)，采用 NSH 0.10.1 和纯 TSX。支持浏览分支图和提交快照、筛选与比较历史、管理 Changelists、按文件提交、Amend、分支管理、远程同步、合并、Cherry-pick、Squash 和交互变基。
+macOS 原生 Git 客户端重写分支。正式入口在 [apps/desktop](apps/desktop/README.md)，采用 NSH 0.10.1 和纯 TSX。支持浏览分支图和提交快照、筛选与比较历史、管理 Changelists、按文件提交、Amend、分支管理、远程同步、合并、Cherry-pick、Squash、交互变基、逐块解决冲突、管理储藏和编辑工作区文件。
+
+[冲突与储藏](apps/desktop/CONFLICT_DESIGN.md) · [原生编辑与显示设置](apps/desktop/EDITOR_DESIGN.md) · [差异与预览限制](apps/desktop/DIFF_DESIGN.md) · [性能回归](apps/desktop/PERFORMANCE.md)
 
 ```sh
 cd apps/desktop

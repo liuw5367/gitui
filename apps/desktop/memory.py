@@ -6,11 +6,19 @@ import shutil
 import subprocess
 import tempfile
 import time
-import sys
+import argparse
 import struct
 import zlib
 
-images="--images" in sys.argv
+parser=argparse.ArgumentParser()
+mode=parser.add_mutually_exclusive_group()
+mode.add_argument("--images",action="store_true")
+mode.add_argument("--cycles",type=int,default=10)
+args=parser.parse_args()
+if args.cycles<1:
+    parser.error("--cycles must be positive")
+images=args.images
+cycles=1 if images else args.cycles
 
 os.chdir(Path(__file__).resolve().parent)
 with tempfile.TemporaryDirectory(dir="/private/tmp", prefix="gitui-perf-") as directory:
@@ -69,13 +77,13 @@ with tempfile.TemporaryDirectory(dir="/private/tmp", prefix="gitui-perf-") as di
   const wait=(ms:number)=>new Promise<void>(done=>setTimeout(done,ms));
   async function cycle() {
     await wait(1800);
-    for (round=0;round<10;round++) {
+    for (round=0;round<CYCLES;round++) {
       await writeFile("ROOT/open"+round,JSON.stringify(live));
       await wait(600);
       Window.get("main")?.close();
       await wait(1700);
       await writeFile("ROOT/closed"+round,JSON.stringify({...live,open:visible()}));
-      if (round<9) {
+      if (round+1<CYCLES) {
         for (let i=0;i<100 && !visible();i++) await wait(100);
         await wait(1500);
       }
@@ -84,7 +92,7 @@ with tempfile.TemporaryDirectory(dir="/private/tmp", prefix="gitui-perf-") as di
     Application.quit();
   }
   void cycle();
-  keymap.bind("mod+shift+d"'''.replace('ROOT',directory))
+  keymap.bind("mod+shift+d"'''.replace('ROOT',directory).replace('CYCLES',str(cycles)))
     if images:
         inject("probe.ts","sessions:0","loaded:0,sessions:0")
         inject("src/ui/diff/ImagePreview.tsx","import { Image,", 'import { live } from "../../../probe";\nimport { Image,')
@@ -112,16 +120,14 @@ with tempfile.TemporaryDirectory(dir="/private/tmp", prefix="gitui-perf-") as di
   void compare();
 """.replace("ROOT",directory))
         inject("src/repository/Workspace.tsx","import { live }",'import { writeFile } from "fs/promises";\nimport { Window } from "nsh/desktop";\nimport { live }')
-        inject("App.tsx","round<10","round<1")
         inject("App.tsx","await wait(600);","while(visible()) await wait(100);")
-        inject("App.tsx","if (round<9)","if (false)")
     subprocess.run(["/opt/homebrew/bin/nsh","package","--target","macos","--sign","-","-o","dist"],
                    cwd=app,env=env,check=True)
     bundle=app/"dist/GitUIMemory.app"
     child=subprocess.Popen([str(bundle/"Contents/MacOS/GitUIMemory")],env=env)
     try:
         peak=0
-        for i in range(1 if images else 10):
+        for i in range(cycles):
             phases=["open"]+(["image"+str(n) for n in range(10)]+["released"] if images else [])+["closed"]
             for phase in phases:
                 marker=root/(phase+str(i) if phase in ("open","closed") else phase)
@@ -143,7 +149,7 @@ with tempfile.TemporaryDirectory(dir="/private/tmp", prefix="gitui-perf-") as di
                 else:
                     assert not state["open"] and not state["sessions"] and not state["commits"]
                     if images: print("sampled peak",max(peak,rss),"KiB")
-                    elif i<9: subprocess.run(["open",str(bundle)],check=True)
+                    elif i+1<cycles: subprocess.run(["open",str(bundle)],check=True)
         child.wait(timeout=5)
     finally:
         if child.poll() is None:
