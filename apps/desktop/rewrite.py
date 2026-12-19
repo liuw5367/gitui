@@ -1,0 +1,64 @@
+"""历史改写仅在自动清理的临时仓库里运行，任何远程访问均禁用。"""
+from pathlib import Path
+import os
+import subprocess
+import sys
+import tempfile
+
+os.chdir(Path(__file__).resolve().parent)
+env = dict(os.environ, GIT_ALLOW_PROTOCOL="", GIT_CONFIG_GLOBAL="/dev/null",
+           GIT_CONFIG_NOSYSTEM="1", GIT_AUTHOR_NAME="Test", GIT_COMMITTER_NAME="Test",
+           GIT_AUTHOR_EMAIL="a@example.invalid", GIT_COMMITTER_EMAIL="a@example.invalid")
+
+
+def git(*args):
+    return subprocess.check_output(["/usr/bin/git", *args], cwd=repo, env=env, text=True).strip()
+
+
+def add(name, subject):
+    (repo/name).write_text(name+" content "+subject.lower()+"\n")
+    git("add",name)
+    git("commit","-qm",subject)
+
+
+def drive(actions, ready="Working tree clean"):
+    start = f"""
+await app.setViewport(1100,720)
+await app.type("Repository path","{repo}")
+await app.press("Open")
+await app.waitUntil(() => app.texts().includes("Seed") && app.texts().includes("{ready}"))
+await app.wait(300)
+"""
+    subprocess.run(["/opt/homebrew/bin/nsh","test","--target","macos","App.tsx"],
+                   text=True,input=start+actions,env=env,check=True)
+
+
+def cherry():
+    git("switch","-qc","source")
+    add("one","First patch")
+    add("two","Second patch")
+    git("switch","-q","main")
+    add("mine","Local only")
+    drive("""
+await app.press("Second patch")
+await app.press("Select commits")
+await app.press("First patch")
+await app.rightClick("First patch")
+await app.chooseMenuItem("Cherry-pick…")
+await app.wait(250)
+await app.press("Cherry-pick")
+await app.waitUntil(() => app.texts().includes("Cherry-pick succeeded"))
+""")
+    assert git("log","-3","--format=%s").splitlines()==["Second patch","First patch","Local only"]
+    assert (repo/"one").exists() and (repo/"two").exists()
+
+
+for case in [cherry]:
+    if len(sys.argv)>1 and case.__name__ not in sys.argv[1:]:
+        continue
+    with tempfile.TemporaryDirectory(dir="/private/tmp",prefix="gitui-history-") as folder:
+        repo=Path(folder)
+        git("init","-qb","main")
+        add("base","Seed")
+        case()
+        assert not git("status","--porcelain")

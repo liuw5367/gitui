@@ -1,4 +1,4 @@
-import { List, signal, View } from "nsh";
+import { Scroll, List, signal, View } from "nsh";
 import { options, context } from "./BranchMenu";
 import { Input, MenuButton } from "nsh/base";
 import { colors, type } from "../design/theme";
@@ -58,7 +58,12 @@ function Confirm(p:{w:Workbench;request:Request}) {
   }
   return <View class="gap-3">
     <Label text={req.action+" · "+req.head} bold size="title"/>
-    <Label text={req.target.name+"  "+shortSha(req.target.sha)} tone="accent" />
+    <If when={req.action==="Cherry-pick"} else={<Label text={req.target.name+"  "+shortSha(req.target.sha)} tone="accent" />}>
+      <Label text={"Apply "+req.commits?.length+" commits in this order"} tone="muted"/>
+      <Scroll style={{maxHeight:160}}>
+        <Each of={req.commits ?? []}>{c => <Label text={shortSha(c().sha)+"  "+c().title} size="meta"/>}</Each>
+      </Scroll>
+    </If>
     <If when={req.action==="Merge" || req.action==="Rebase"}>
       <Label text={req.action==="Merge" ? "Merge selected revision into "+req.head : "Replay "+req.head+" onto selected revision"} tone="modified"/>
       <Button label="Auto stash" icon={stash()?"SquareCheck":"Square"} action={()=>stash.set(!stash())}/>

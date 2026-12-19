@@ -1,12 +1,14 @@
 import { pending } from "./operation";
+import { changes } from "./changes";
+import type { Commit } from "./parse";
 import { checkRestore } from "./recovery";
 import type { Git } from "./executor";
 import { references, type Ref } from "./refs";
 
 export interface Base { head:string; sha:string; ref?:Ref }
 export type Target = Ref | {kind:"Commit";name:string;sha:string;current:false};
-export type Action = "Switch" | "Track" | "Create" | "Rename" | "Delete" | "Detach" | "Merge" | "Rebase";
-export interface Request extends Base { action:Action; target:Target }
+export type Action = "Switch" | "Track" | "Create" | "Rename" | "Delete" | "Detach" | "Merge" | "Rebase" | "Cherry-pick";
+export interface Request extends Base { action:Action; target:Target; commits?:Commit[] }
 
 export async function verify(git:Git, request:Base) {
   if (await pending(git)) throw Error("Finish or abort the current operation first.");
@@ -22,6 +24,13 @@ export async function branchAction(git:Git, request:Request, name:string, autoSt
   const {target,action} = request;
   if (target.kind!=="Commit" && !now.refs.some(r => r.full===target.full && r.sha===target.sha))
     throw Error("Target moved. Refresh and retry.");
+  if (action==="Cherry-pick") {
+    const commits=request.commits ?? [];
+    if (!commits.length || !request.ref || target.kind!=="Commit") throw Error("Select commits and a local branch first");
+    if (commits.some(c=>c.parents.length>1)) throw Error("Select non-merge commits or choose a mainline parent first");
+    if ((await changes(git)).some(f=>f.source!=="untracked")) throw Error("Commit or stash tracked edits first");
+    return git.run(["cherry-pick","--",...commits.map(c=>c.sha)],{timeout:120000});
+  }
   if (action==="Merge" || action==="Rebase") {
     if (!request.ref || target.current) throw Error("Choose another branch and attach HEAD first");
     const strategy = autoStash?"--autostash":"--no-autostash";

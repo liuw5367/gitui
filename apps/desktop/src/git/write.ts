@@ -48,7 +48,7 @@ export async function commit(git: Git, files: Change[], message: string, amend =
   // Git 在合并或拣选中会把普通提交解释为继续操作，不能复用这里的提交按钮。
   const operation = await pending(git);
   if (operation) throw Error("Finish the current "+operation.kind+" first");
-  for (const ref of ["CHERRY_PICK_HEAD","REVERT_HEAD"]) {
+  for (const ref of ["REVERT_HEAD"]) {
     try { await git.run(["rev-parse","--quiet","--verify",ref]); }
     catch (e) { if (e instanceof GitFailure && e.code === 1) continue; throw e; }
     throw Error("Finish the current Git operation first: "+ref);
