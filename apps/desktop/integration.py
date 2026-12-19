@@ -1,5 +1,6 @@
 """仅在临时仓库准备数据。原生驱动打开真实入口，结束后清理目录。"""
 import os
+import sys
 from pathlib import Path
 import subprocess
 import tempfile
@@ -20,8 +21,11 @@ with tempfile.TemporaryDirectory(prefix="gitui-", dir="/private/tmp") as folder:
     file = repo / "src/shell/App.tsx"
     file.parent.mkdir(parents=True)
     file.write_text("const value = 0;\n")
+    (repo/"old.txt").write_text("rename me")
+    (repo/"logo.bin").write_bytes(bytes(range(256)))
     git("add",".")
     git("commit","-qm","Initial commit")
+    git("mv","old.txt","新名称.txt")
     git("branch","feature/test")
     file.write_text("const value = 1;\n")
     git("commit","-qam","Update workspace")
@@ -29,6 +33,18 @@ with tempfile.TemporaryDirectory(prefix="gitui-", dir="/private/tmp") as folder:
     git("add",".")
     file.write_text("const value = 3;\nconst extra = true;\n")
     (repo/"new-file.txt").write_text("untracked\n")
+    (repo/"logo.bin").write_bytes(bytes(range(255)))
+    (repo/"src/shell/Panel.tsx").write_text("export const Panel = true;")
+    huge = Path(folder) / "history"
+    git("init","-q","-b","main",str(huge))
+    def generate():
+        for i in range(1200):
+            title = f"Change {i}"
+            yield f"commit refs/heads/main\ncommitter User <user@example.invalid> {1650000000+i} +0000\ndata {len(title)}\n{title}\n\n"
+        yield "done\n"
+    subprocess.run(["/usr/bin/git","fast-import","--quiet"],cwd=huge,input="".join(generate()),text=True,check=True)
+    empty = Path(folder)/"empty"
+    git("init","-q","-b","main",str(empty))
     before = git("--no-optional-locks","status","--porcelain","-z")
     index = (repo/".git/index").read_bytes()
     steps = '''
@@ -37,6 +53,10 @@ await app.type("Repository path","ROOT/src")
 await app.press("Open")
 await app.waitUntil(() => app.texts().includes("+2") && app.texts().includes("+1"))
 await app.waitUntil(() => app.texts().includes("new-file.txt"))
+await app.wait(250)
+SHOT workspace
+await app.press("logo.bin")
+await app.waitUntil(() => app.texts().includes("Binary file"))
 await app.press("new-file.txt")
 await app.waitUntil(() => app.texts().includes("untracked"))
 await app.press("Close diff")
@@ -56,19 +76,57 @@ await app.waitUntil(() => app.texts().includes("Initial commit"))
 await app.press("Update workspace")
 await app.waitUntil(() => app.texts().includes("Changed files"))
 await app.waitUntil(() => app.texts().includes("const value = 0;"))
+await app.wait(300)
+SHOT commit
+await app.press("新名称.txt")
+await app.waitUntil(() => app.texts().includes("Renamed without text changes"))
+await app.press("App.tsx")
 await app.press("Split")
 await app.press("Maximize")
 await app.press("Restore")
 await app.press("Copy full SHA")
 if (app.clipboard()?.length !== 40) throw Error("full SHA missing")
+SHOT feedback
+await app.press("Dismiss")
 await app.keyboard.press("mod+r")
 await app.wait(350)
 await app.press("Activity")
 await app.waitUntil(() => app.texts().includes("Git operations"))
 await app.press("Close activity")
 await app.press("Initial commit")
-await app.waitUntil(() => app.texts().includes("Changed files"))
+await app.waitUntil(() => app.texts().includes("const value = 0;"))
+await app.setViewport(780,510)
+await app.setColorScheme("dark")
+await app.wait(400)
+SHOT narrow-dark
+await app.setViewport(1140,740)
+await app.setColorScheme("light")
+await app.press("Switch repository")
+await app.type("Repository path","BIG")
+await app.press("Open")
+await app.waitUntil(() => app.texts().includes("200+"))
+await app.press("Load more")
+await app.waitUntil(() => app.texts().includes("400+"))
+await app.type("Search commits","Change 123")
+await app.waitUntil(() => app.texts().includes("Change 123"))
+await app.press("Change 123")
+await app.waitUntil(() => app.texts().includes("Empty commit"))
+await app.press("Switch repository")
+await app.type("Repository path","EMPTY")
+await app.press("Open")
+await app.waitUntil(() => app.texts().includes("main · no commits"))
+await app.press("Switch repository")
+await app.press("中文 repo")
+await app.waitUntil(() => app.texts().includes("Default Changelist"))
 '''
+    shots = "--shots" in sys.argv
+    def capture(line):
+        if not line.startswith("SHOT "):
+            return line
+        return f'await app.screenshot("../../files.local/shots/{line[5:]}.png")' if shots else ""
+    steps = "\n".join(map(capture, steps.splitlines())).replace("BIG",str(huge)).replace("EMPTY",str(empty))
+    if shots:
+        steps += '\nawait app.keyboard.press("mod+shift+d")\nawait app.wait(500)\nawait app.window("gallery").screenshot("../../files.local/shots/gallery.png")\n'
     subprocess.run(["/opt/homebrew/bin/nsh","test","--target","macos","App.tsx"],
                    text=True,input=steps.replace("ROOT",str(repo)),check=True)
     assert index == (repo/".git/index").read_bytes()

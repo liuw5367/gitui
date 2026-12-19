@@ -9,7 +9,7 @@ import { signal } from "nsh";
 import { changes, statistics } from "../git/changes";
 import type { Change } from "../git/parse";
 import { Session } from "./session";
-import type { Group } from "../ui/files/tree";
+import { rows, type Group } from "../ui/files/tree";
 
 export class Workbench extends Session {
   files = signal<Change[]>([]);
@@ -49,7 +49,8 @@ export class Workbench extends Session {
     const c = this.selected();
     if (tab === "Commit" && c) void this.read("Details", git => details(git,c), value => {
       this.detail.set(value);
-      this.showFile(value.files.find(f => !f.binary) ?? value.files[0] ?? null);
+      const first = rows([{title:"Changed files",files:value.files}],"Compact","",new Set()).find(r => r.file && !r.file.binary);
+      this.showFile(first?.file ?? value.files[0] ?? null);
     });
   }
   select(c: Commit) {
