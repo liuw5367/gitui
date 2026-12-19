@@ -81,6 +81,7 @@ export function FileTree(p: { groups: Group[]; select: (file: Change) => void; c
         <If when={row().folder}><View style={{maxWidth:60}}><Label text={row().folder!} tone="muted" size="small" /></View></If>
         <If when={row().count}><Label text={String(row().count)} size="small" tone="muted" /></If>
         <If when={row().file}>{file => <>
+          <If when={file().source === "index"}><Label text="Index" size="small" tone="muted" /></If>
           <If when={stats() && file().added}><Label text={"+"+file().added} tone="positive" size="small" mono /></If>
           <If when={stats() && file().deleted}><Label text={"−"+file().deleted} tone="negative" size="small" mono /></If>
           <Label text={file().status} size="small" bold tone={file().status==="A" ? "positive" :

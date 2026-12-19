@@ -14,3 +14,13 @@ test("numstat, binary, rename and merge parents", () => {
   expect(rows[1].binary).toBe(true);
   expect(commits(["hash","a b","name","email","user","1","2","title",""].join("\0"))[0].parents.length).toBe(2);
 });
+
+import { defaults, reconcile } from "./src/repository/changelists";
+test("changelists preserve renames without duplicating staged paths", () => {
+  const state = defaults();
+  state.lists.push({id:"custom",title:"Work"});
+  state.assignments = [["old","custom"]];
+  const updated = reconcile(state,status("RM new\0old\0?? tmp\0"));
+  expect(updated.assignments.length).toBe(1);
+  expect(updated.assignments[0].join()).toBe("new,custom");
+});

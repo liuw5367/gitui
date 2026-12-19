@@ -37,6 +37,10 @@ await app.type("Repository path","ROOT/src")
 await app.press("Open")
 await app.waitUntil(() => app.texts().includes("+2") && app.texts().includes("+1"))
 await app.waitUntil(() => app.texts().includes("new-file.txt"))
+await app.press("Staging")
+await app.waitUntil(() => app.texts().includes("Staged"))
+await app.press("Changelists")
+await app.waitUntil(() => app.texts().includes("Default Changelist"))
 '''
     subprocess.run(["/opt/homebrew/bin/nsh","test","--target","macos","App.tsx"],
                    text=True,input=steps.replace("ROOT",str(repo)),check=True)

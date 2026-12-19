@@ -1,3 +1,4 @@
+import { defaults, loadLists, reconcile, saveLists } from "./changelists";
 import { signal } from "nsh";
 import { changes, statistics } from "../git/changes";
 import type { Change } from "../git/parse";
@@ -10,8 +11,27 @@ export class Workbench extends Session {
   tab = signal("Changes");
   sidebar = signal(true);
   head = signal("");
+  lists = signal(defaults());
+  setMode(staging: boolean) {
+    this.lists.set({...this.lists(), staging});
+    this.persist();
+  }
+  private persist() {
+    void saveLists(this.repo.root, this.lists()).catch(() =>
+      this.errors.update(old => ({...old, Storage:"Could not save changelists"})));
+  }
   groups(): Group[] {
     const names = {work:"Unstaged",index:"Staged",conflict:"Conflicts",untracked:"Unversioned Files"};
+    const state = this.lists();
+    if (!state.staging) {
+      const owners = new Map(state.assignments);
+      const tracked = this.files().filter(f => f.source === "work" || f.source === "index");
+      return [
+        { title:names.conflict, files:this.files().filter(f => f.source === "conflict") },
+        ...state.lists.map(list => ({title:list.title, files:tracked.filter(f => (owners.get(f.path) ?? "default") === list.id)})),
+        { title:names.untracked, files:this.files().filter(f => f.source === "untracked") },
+      ];
+    }
     return Object.entries(names).map(([source,title]) =>
       ({ title, files:this.files().filter(f => f.source === source) }));
   }
@@ -20,7 +40,9 @@ export class Workbench extends Session {
   }
   refresh() {
     this.cancel("Statistics");
-    void this.read("Changes", changes, rows => {
+    void this.read("Changes", async git => Promise.all([changes(git), loadLists(this.repo.root)]), ([rows, lists]) => {
+      this.lists.set(reconcile(lists, rows));
+      this.persist();
       this.files.set(rows);
       void this.read("Statistics", git => statistics(git,rows), files => this.files.set(files));
     });
