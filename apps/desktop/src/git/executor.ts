@@ -49,7 +49,8 @@ export class Git {
         // 日志只记录命令种类、时长与退出码，绝不保留参数和文件内容。
         this.log({ operation, ms: Date.now() - started, code });
         if (this.closed) reject(Error("Cancelled"));
-        else if (code !== 0 || failure || e.error) reject(new GitFailure(operation, code,
+        // --no-index 以 1 表示发现差异。
+        else if ((code !== 0 && !(code === 1 && args[1] === "--no-index" && output)) || failure || e.error) reject(new GitFailure(operation, code,
           failure || e.error || error.trim() || e.signal || "Command failed"));
         else resolve(output);
       });

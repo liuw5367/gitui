@@ -1,3 +1,4 @@
+import { diff } from "../git/diff";
 import { details } from "../git/details";
 import { transition } from "../design/theme";
 import { history, commitById, pageSize } from "../git/history";
@@ -93,8 +94,14 @@ export class Workbench extends Session {
     return Object.entries(names).map(([source,title]) =>
       ({ title, files:this.files().filter(f => f.source === source) }));
   }
+  full = signal(false);
+  preview = signal<{patch?:string;message?:string}>({});
   showFile(file: Change | null) {
+    this.cancel("Diff");
+    this.preview.set({});
+    if (!file) this.full.set(false);
     this.active.set(file);
+    if (file) void this.read("Diff", git => diff(git,file,this.selected()), data => this.preview.set(data));
   }
   refresh() {
     this.loadHistory();

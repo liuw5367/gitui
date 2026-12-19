@@ -1,0 +1,23 @@
+import type { Git } from "./executor";
+import type { Change, Commit } from "./parse";
+import { comparison } from "./details";
+import { diffFlags } from "./changes";
+
+export async function diff(git: Git, f: Change, commit: Commit | null) {
+  if (f.binary) return { message:"Binary file" };
+  if (f.source === "conflict") return { message:"Unresolved conflict" };
+  if (f.path.includes("\uFFFD") || f.oldPath?.includes("\uFFFD"))
+    return { message:"Cannot safely decode this path" };
+  const base = f.source === "commit" ? comparison(commit!) :
+    f.source === "index" ? ["diff","--cached"] : ["diff"];
+  const paths = f.oldPath ? [f.oldPath, f.path] : [f.path];
+  const args = f.source === "untracked"
+    ? ["diff","--no-index","--no-ext-diff","--no-textconv","--no-color","--","/dev/null",f.path]
+    : [...base,...diffFlags,"--patch","--",...paths];
+  const patch = await git.run(args,{limit:2*1024*1024});
+  if (patch.includes("\uFFFD")) return { message:"Non-UTF-8 content · preview unavailable" };
+  if (!patch.includes("\n@@ ")) return {
+    message:patch.includes("Binary files ") ? "Binary file" : f.status === "R" ? "Renamed without text changes" : "No text changes",
+  };
+  return { patch };
+}

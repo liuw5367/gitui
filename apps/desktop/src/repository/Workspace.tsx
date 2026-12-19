@@ -1,4 +1,4 @@
-import { Timeline } from "./Timeline";
+import { Viewer } from "./Viewer";
 import { cleanup, View } from "nsh";
 import { colors, layout } from "../design/theme";
 import { Button, Label } from "../ui/Controls";
@@ -27,7 +27,7 @@ export function Workspace(p: { repo: Repository; switcher: () => void }) {
     </View>
     <View class="flex-row flex-1">
       <If when={w.sidebar()}><Panel w={w} /></If>
-      <Timeline w={w} />
+      <Viewer w={w} />
     </View>
   </View>;
 }
