@@ -1,3 +1,4 @@
+import { pendingWrite } from "./workbench";
 import { Workspace } from "./Workspace";
 import { cleanup, keymap, Scroll, signal, Text, View } from "nsh";
 import { Input } from "nsh/base";
@@ -32,7 +33,9 @@ export function Browser() {
     error.set("");
     try {
       const repo = await discover(path, pending);
-      if (writing() || token !== generation) return;
+      const previous=pendingWrite(repo.root);
+      if (previous) await previous;
+      if (writing() || token !== generation || !alive) return;
       current.set(repo);
       save([repo.root, ...paths().filter(p => p !== repo.root)].slice(0, 20));
       picker.set(false);

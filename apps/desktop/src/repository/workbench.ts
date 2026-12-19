@@ -17,6 +17,10 @@ import type { Change } from "../git/parse";
 import { Session } from "./session";
 import { identity, rows, type Group } from "../ui/files/tree";
 
+// 同一工作树关闭后立即重开时，等上一笔 Git 写操作结束再加载，避免两次写入并发。
+const writes = new Map<string,Promise<void>>();
+export function pendingWrite(root:string) { return writes.get(root); }
+
 export class Workbench extends Session {
   undo = signal<RestorePoint|null>(null);
   restoring = signal(false);
@@ -52,7 +56,9 @@ export class Workbench extends Session {
   writing = signal("");
   notice = signal("");
   async write(label: string, run: (git: Git) => Promise<void>, preserveChecks=false) {
-    if (this.writing() || this.busy().includes("Changes")) return;
+    if (this.writing() || this.busy().includes("Changes") || writes.has(this.repo.root)) return;
+    let done!:()=>void;
+    writes.set(this.repo.root,new Promise<void>(resolve=>{done=resolve;}));
     this.writing.set(label);
     this.notice.set("");
     this.errors.update(old => ({...old,Write:""}));
@@ -65,10 +71,32 @@ export class Workbench extends Session {
     } catch (e) {
       this.errors.update(old => ({...old,Write:String(e)}));
     } finally {
+      writes.delete(this.repo.root);
+      done();
       this.pushing.set(null);
       this.writing.set("");
       this.refresh();
     }
+  }
+  // 写入完成回调可能继续持有工作台。关窗或切库时先断开大对象引用，不等待子进程退出。
+  override dispose() {
+    super.dispose();
+    this.pages=[];
+    this.history.set([]);
+    this.files.set([]);
+    this.refs.set([]);
+    this.selected.set(null);
+    this.picked.set([]);
+    this.active.set(null);
+    this.detail.set({body:"",files:[]});
+    this.preview.set({});
+    this.checked.set(new Set());
+    this.discard.set([]);
+    this.dialog.set(null);
+    this.rewrite.set(null);
+    this.lists.set(defaults());
+    this.authors.set([]);
+    this.branches.set([]);
   }
   checked = signal(new Set<string>());
   included() { return this.files().filter(f => this.checked().has(identity(f))); }
