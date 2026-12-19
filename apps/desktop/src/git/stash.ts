@@ -36,15 +36,22 @@ export async function popStash(git:Git,saved:Stash) {
   await git.run(["stash","drop","stash@{0}"]);
 }
 
-export async function withStash(git:Git,action:string,run:()=>Promise<unknown>) {
+// Git 原生 --autostash 默认不按原索引恢复。已有暂存项时单独保存并按对象恢复。
+export async function hasStaged(git:Git) {
+  return (await changes(git)).some(f=>f.source==="index");
+}
+
+export async function withStash<T>(git:Git,action:string,run:()=>Promise<T>):Promise<T> {
   if (!await tracked(git)) return run();
   const saved=await saveStash(git,action);
   let failure="";
-  try { await run(); }
+  let result!:T;
+  try { result=await run(); }
   catch (error) { failure=String(error); }
   try { await popStash(git,saved); }
   catch (error) {
     throw Error([failure || action+" completed.", "Check stash "+saved.oid.slice(0,8)+" before retrying.", String(error)].join(" "));
   }
   if (failure) throw Error(failure);
+  return result;
 }

@@ -1,3 +1,4 @@
+import { hasStaged, withStash } from "./stash";
 import { checkRestore } from "./recovery";
 import { verify, type Base } from "./branches";
 import { changes } from "./changes";
@@ -62,11 +63,12 @@ async function blob(git:Git,text:string) {
   return (await git.run(["hash-object","-w","--stdin"],{input:text})).trim();
 }
 
-export async function applyPlan(git:Git,req:Rewrite,rows:Row[],message:string,autoStash=false) {
+export async function applyPlan(git:Git,req:Rewrite,rows:Row[],message:string,autoStash=false):Promise<RestorePoint|null> {
   const original=await prepare(git,req);
   const sequence=todo(rows,original.rows);
   if (req.mode!=="Interactive rebase" && (!message.trim() || message.includes("\0")))
     throw Error("Enter a commit message.");
+  if (autoStash && await hasStaged(git)) return withStash(git,req.mode,()=>applyPlan(git,req,rows,message));
   const editor= req.mode==="Interactive rebase"?undefined:await blob(git,message.trimEnd()+"\n");
   const plan=await blob(git,sequence);
   await ready(git,req,autoStash);

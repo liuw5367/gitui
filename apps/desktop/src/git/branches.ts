@@ -1,4 +1,4 @@
-import { withStash } from "./stash";
+import { hasStaged, withStash } from "./stash";
 import { pending } from "./operation";
 import { changes } from "./changes";
 import type { Commit } from "./parse";
@@ -41,6 +41,7 @@ export async function branchAction(git:Git, request:Request, name:string, autoSt
   }
   if (action==="Merge" || action==="Rebase") {
     if (!request.ref || target.current) throw Error("Choose another branch and attach HEAD first");
+    if (autoStash && await hasStaged(git)) return withStash(git,action,()=>branchAction(git,request,name));
     const strategy = autoStash?"--autostash":"--no-autostash";
     await git.run(action==="Merge" ? ["merge","--no-edit",strategy,"--",target.sha] :
       ["rebase",strategy,target.sha],{timeout:120000});

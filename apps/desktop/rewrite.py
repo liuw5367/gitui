@@ -185,6 +185,8 @@ await app.waitUntil(() => app.texts().includes("Cherry-pick succeeded"))
 
 def blocked():
     add("tracked","Dirty check")
+    (repo/"tracked").write_text("only staged")
+    git("add","tracked")
     (repo/"tracked").write_text("unsaved")
     original=git("rev-parse","HEAD")
     drive("""
@@ -207,7 +209,8 @@ await app.waitUntil(()=>app.texts().includes("Edit message succeeded"))
     assert git("log","-1","--format=%s","HEAD^")=="New seed"
     assert not git("stash","list")
     assert (repo/"tracked").read_text()=="unsaved"
-    git("restore","tracked")
+    assert git("show",":tracked")=="only staged"
+    git("restore","--staged","--worktree","tracked")
 
 
 def direct_line():

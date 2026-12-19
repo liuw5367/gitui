@@ -1,3 +1,4 @@
+import { hasStaged, withStash } from "./stash";
 import type { Git } from "./executor";
 import { checkRestore } from "./recovery";
 import { verify, type Base } from "./branches";
@@ -13,7 +14,7 @@ export async function remotes(git:Git) {
   return (await git.run(["remote"])).split("\n").filter(name=>name && !name.startsWith("-") && !name.includes("\uFFFD"));
 }
 
-export async function sync(git:Git,req:SyncRequest) {
+export async function sync(git:Git,req:SyncRequest):Promise<string|void> {
   const now = await verify(git,req);
   const {action,remote} = req;
   const available = await remotes(git);
@@ -41,6 +42,7 @@ export async function sync(git:Git,req:SyncRequest) {
   if (action==="Push") return git.run(["push","--no-follow-tags","--recurse-submodules=no","--",
     remote,req.sha+":"+current.destination],network);
   if (action==="Pull" || action==="Pull with rebase") {
+    if (req.autoStash && await hasStaged(git)) return withStash(git,action,()=>sync(git,{...req,autoStash:false}));
     await git.run(["pull",action==="Pull"?"--no-rebase":"--rebase","--no-edit",
       req.autoStash?"--autostash":"--no-autostash","--",remote,current.destination],network);
     return checkRestore(git);

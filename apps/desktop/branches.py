@@ -117,12 +117,23 @@ await app.waitUntil(() => app.texts().includes("Create succeeded"))
         git("clone","-q",str(remote),str(peer))
         advance("upstream","First update",peer)
         git("push","-q",cwd=peer)
-        drive(sync_action("Pull…","Pull"))
+        def pull_with_stash(action):
+            (repo/"readme").write_text("index edit")
+            git("add","readme")
+            (repo/"readme").write_text("local edit")
+            steps=sync_action(action+"…",action)
+            button=f'await app.press("{action}")'
+            drive(steps.replace(button,'await app.press("Auto stash")\n'+button),"Default Changelist")
+            assert git("show",":readme")=="index edit"
+            assert (repo/"readme").read_text()=="local edit"
+            assert not git("stash","list")
+            git("restore","--staged","--worktree","readme")
+        pull_with_stash("Pull")
         assert (repo/"upstream").read_text()=="First update\n"
         advance("upstream","Second update",peer)
         git("push","-q",cwd=peer)
         advance("mine","Local work",repo)
-        drive(sync_action("Pull with rebase…","Pull with rebase"))
+        pull_with_stash("Pull with rebase")
         assert git("rev-parse","HEAD^")==git("rev-parse","origin/main")
         assert git("log","-1","--format=%s")=="Local work"
         git("switch","-q","main")
@@ -173,22 +184,28 @@ await app.press("{action}")
         advance("source","First source",repo)
         git("switch","-qc","destination","HEAD^")
         advance("local","First local",repo)
+        (repo/"readme").write_text("index only\n")
+        git("add","readme")
         (repo/"readme").write_text("keep edits\n")
         drive(integrate("source","Merge",True)+"""
 await app.waitUntil(() => app.texts().includes("Merge succeeded"))
 ""","Default Changelist")
         assert (repo/"readme").read_text()=="keep edits\n"
+        assert git("show",":readme")=="index only"
         assert git("rev-parse","HEAD^2")==git("rev-parse","source")
         git("switch","-q","source")
-        advance("another","Second source",repo)
+        (repo/"another").write_text("Second source\n")
+        git("add","another")
+        git("commit","-qm","Second source","--","another")
         git("switch","-q","destination")
         drive(integrate("source","Rebase",True)+"""
 await app.waitUntil(() => app.texts().includes("Rebase succeeded"))
 ""","Default Changelist")
         assert (repo/"readme").read_text()=="keep edits\n"
+        assert git("show",":readme")=="index only"
         assert git("rev-parse","HEAD^")==git("rev-parse","source")
         assert not git("stash","list")
-        git("restore","readme")
+        git("restore","--staged","--worktree","readme")
 
     if suite("conflict"):
         git("switch","-qc","left")
