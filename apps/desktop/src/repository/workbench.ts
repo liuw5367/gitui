@@ -13,6 +13,7 @@ import { Session } from "./session";
 import { identity, rows, type Group } from "../ui/files/tree";
 
 export class Workbench extends Session {
+  discard = signal<Change[]>([]);
   writing = signal("");
   notice = signal("");
   async write(label: string, run: (git: Git) => Promise<void>) {
@@ -133,6 +134,7 @@ export class Workbench extends Session {
   }
   refresh() {
     if (this.writing()) return;
+    this.discard.set([]);
     this.loadHistory();
     this.cancel("Statistics");
     void this.read("Changes", async git => Promise.all([changes(git), loadLists(this.repo.root)]), ([rows, lists]) => {

@@ -78,3 +78,34 @@ export async function push(git: Git, target: Awaited<ReturnType<typeof upstream>
   const sha = (await git.run(["rev-parse","HEAD"])).trim();
   await git.run(["push","--no-follow-tags","--recurse-submodules=no","--",target.remote,sha+":"+target.to],{timeout:120000});
 }
+
+export function ignoreRule(path: string) {
+  if (path.includes("\n") || path.includes("\r") || path === ".gitignore")
+    throw Error("Cannot safely ignore this path");
+  return "/" + [...path].map(c => "\\*?[] ".includes(c) ? "\\"+c : c).join("");
+}
+
+export async function changeFiles(git: Git, files: Change[], action: string) {
+  if (!files.length) throw Error("Check files first");
+  const names = validate(await changes(git),files);
+  if (action === "Stage" && files.every(f => f.source === "work" || f.source === "untracked"))
+    return git.run(["add","--",...names]);
+  if (action === "Unstage" && files.every(f => f.source === "index"))
+    return git.run(["reset","-q","--",...names]);
+  if (action === "Discard" && files.every(f => f.source === "work" && ["M","D","T"].includes(f.status)))
+    return git.run(["restore","--worktree","--",...names]);
+  if (action === "Ignore" && files.every(f => f.source === "untracked")) {
+    // 使用 Git 自己的补丁检查和路径保护，只写工作树根目录的 .gitignore。
+    const lines = names.map(name => "+"+ignoreRule(name)+"\n").join("");
+    const patch = "@@ -0,0 +1,"+names.length+" @@\n"+lines;
+    const existing = "--- a/.gitignore\n+++ b/.gitignore\n"+patch;
+    const create = "--- /dev/null\n+++ b/.gitignore\n"+patch;
+    const args = ["apply","--unidiff-zero","--whitespace=nowarn"];
+    let input = existing;
+    try { await git.run([...args,"--check"],{input}); }
+    catch { input = create; }
+    await git.run(args,{input});
+    return "";
+  }
+  throw Error("Action unavailable for these files");
+}

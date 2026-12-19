@@ -187,6 +187,25 @@ await app.waitUntil(() => app.texts().includes("Commit & Push succeeded"))
         assert git("--git-dir="+str(remote),"rev-parse","main") == git("rev-parse","HEAD")
         assert git("show","HEAD:src/shell/App.tsx") == b"const value = 2;\n"
         assert "extra" in file.read_text()
+        def action(row, label, result, extra=""):
+            drive(f"""
+await app.press("Include {row}")
+await app.press("Checked file actions")
+await app.chooseMenuItem("{label}")
+{extra}
+await app.waitUntil(() => app.texts().includes("{result} succeeded"))
+""")
+        action("work:logo.bin","Stage","Stage")
+        assert git("diff","--cached","--name-only").strip() == b"logo.bin"
+        action("index:logo.bin","Unstage","Unstage")
+        assert not git("diff","--cached","--name-only")
+        action("work:logo.bin","Discard unstaged changes…","Discard",'await app.waitUntil(() => app.texts().includes("Discard changes")); await app.press("Discard changes")')
+        assert (repo/"logo.bin").read_bytes() == bytes(range(256))
+        for name in ["scratch.txt","temp[1].txt"]:
+            (repo/name).write_text("local")
+            action("untracked:"+name,"Add to .gitignore","Ignore")
+            git("check-ignore",name)
+        git("check-ignore","scratch.txt")
         sys.exit(0)
     if "--stress" in sys.argv:
         command += ["--fps", "-v"]
