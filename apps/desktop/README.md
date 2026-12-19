@@ -1,6 +1,6 @@
 # GitUI Desktop
 
-macOS 原生 TSX 应用，使用 Apple Silicon Homebrew NSH 0.10.1。进入本目录运行 `nsh run`。不依赖应用层 Rust 或 Node。支持本地仓库浏览、工作区操作、提交及提交后推送。
+macOS 原生 TSX 应用，使用 Apple Silicon Homebrew NSH 0.10.1。进入本目录运行 `nsh run`。不依赖应用层 Rust 或 Node。支持本地仓库浏览、工作区操作、提交、分支管理及远程同步。
 
 ## 浏览仓库
 
@@ -25,6 +25,17 @@ macOS 原生 TSX 应用，使用 Apple Silicon Homebrew NSH 0.10.1。进入本�
 - Amend 载入当前 HEAD 消息，取消时恢复原草稿。可不勾选文件只修订消息。No-verify 默认关闭，开启时传递 --no-verify，成功后重置。遇到冲突请先解决。
 - Commit & Push 仅适用于有上游的普通提交，不自动强推。推送失败会保留成功的本地提交。可以在底栏取消推送，取消后请核对远端是否已经收到更新。写入期间禁止重复操作及仓库切换，请等待 Git 完成。失败详情可通过底部提示或 Activity 查看。
 
+## 分支与同步
+
+- 顶部点击分支名可搜索本地和远程分支，显示当前分支、八位哈希和 Git 提供的上游跟踪状态。选择本地分支切换，选择远程分支创建本地跟踪分支，可修改本地名称。New branch 从当前 HEAD 创建并切换。不会强制覆盖工作区或已存在的分支。
+- 顶部分支列表的省略号和右键、Branches 侧栏的右键提供分支菜单。支持从所选引用创建分支、重命名本地分支、用 git branch -d 删除非当前本地分支。左键点击侧栏仍然只定位历史。
+- History 右键可从提交建分支或检出 Detached HEAD。也可将所选提交、分支或标签合并到当前分支，或把当前分支变基到该版本。变基会改写当前分支的提交历史。
+- 工具栏双向箭头打开 Sync。支持指定远程 Fetch、Fetch all，以及确认后 Fetch & prune。普通抓取不清理过期引用。Prune 依据远程的 fetch refspec 工作，使用自定义映射时先核对范围。
+- Pull 使用当前上游和合并策略，Pull with rebase 重放本地提交。拉取、合并和变基可以勾选 Auto stash，使用 Git 自身的临时储藏与恢复。未跟踪文件不包含在自动储藏中。恢复发生冲突时请同时检查 Git stash。
+- 未配置上游时选择 Publish to 发布同名分支并设置上游。已配置时 Push 仅推送当前分支到指定目标。Force push with lease 要求输入远程分支名，使用确认时本地远程跟踪引用的完整对象 ID 作为显式租约。若远端已变化，先 Fetch 并核对历史。应用不会自动降级为无条件强推。
+- 出现合并或变基冲突后，使用外部编辑器处理文件，返回应用后在 Mark resolved 菜单逐个选择并确认暂存。解决所有冲突后可 Continue，沿用 Git 默认提交信息。Abort 会丢弃本次冲突解决编辑，需要确认。恢复栏通过 MERGE_HEAD 或 REBASE_HEAD 识别操作，未覆盖交互式变基的所有暂停状态。
+- 写入前复查 HEAD 和目标，执行期间保留进度和写入锁。网络操作超时为 120 秒，身份验证使用启动环境中 Git 的现有凭据和 SSH 配置。若取消或超时，请核对远端实际状态后再操作。
+
 ## 组件和验证
 
 ⌘⇧D 打开独立 Gallery。交互使用 nsh-ui-sdk 0.16.0，版本由 nsh.lock 固定。nsh-icon-lucide 0.2.5 的原生模块要求 Cargo，从其 tsx/index.ts 选取 Lucide 1.43.0 SVG 常量，通过 NSH Image 绘制。图标和许可位于 src/ui。
@@ -37,9 +48,10 @@ sh verify.sh --target macos
 python3 integration.py
 python3 integration.py --history
 python3 integration.py --write
+python3 branches.py
 python3 integration.py --stress
 ../../tools/shots.sh
 nsh package --target macos --sign - -o .nsh/package
 ```
 
-无头验证包含旧原型 10 次关窗重开。原生集成检查工作区、暂存区、历史、跨页搜索、切换和 Index 不变。写入模式只操作临时工作树与本地裸仓库，验证勾选提交、拒绝钩子、修订、推送和文件菜单。压力模式额外切换提交 100 次和仓库 20 次，输出 NSH 性能采样。截图在 files.local/shots。打包使用本地签名。
+无头验证包含旧原型 10 次关窗重开。原生集成检查工作区、暂存区、历史、跨页搜索、切换和 Index 不变。写入模式只操作临时工作树与本地裸仓库，验证勾选提交、拒绝钩子、修订、推送和文件菜单。branches.py 使用临时工作树和本地裸仓库，限制为 file 协议，覆盖分支切换、同步、过期租约、冲突中止与继续。压力模式额外切换提交 100 次和仓库 20 次，输出 NSH 性能采样。截图在 files.local/shots。打包使用本地签名。
