@@ -27,7 +27,7 @@ export function targets(f:Change, revision:Commit|null):Target[] {
   return result;
 }
 
-async function side(git:Git,t:Target):Promise<MediaSide> {
+async function side(git:Git,t:Target,sizeOnly:boolean):Promise<MediaSide> {
   const {label,path,ref}=t;
   let oid=t.oid ?? "";
   if (ref) {
@@ -40,7 +40,7 @@ async function side(git:Git,t:Target):Promise<MediaSide> {
     if (!fields[0].startsWith("100")) return {label,message:"Not a regular file"};
     oid=fields[index?1:2];
   }
-  const {size,width,height,format,base64,message}=JSON.parse(await git.image(path,oid));
+  const {size,width,height,format,base64,message}=JSON.parse(await git.mediaInfo(path,oid,sizeOnly));
   return {label,size,width,height,format,message,src:base64?"data:image/png;base64,"+base64:undefined};
 }
 
@@ -50,9 +50,19 @@ export async function imagePreview(git:Git,f:Change,revision:Commit|null):Promis
   const media:MediaSide[]=[];
   // 顺序读取两侧以限制解码峰值。链接交还给普通 Git 补丁展示，不解析目标文件。
   for (const target of targets(f,revision)) {
-    const item=await side(git,target);
+    const item=await side(git,target,false);
     if (item.message==="Not a regular file") return;
     media.push(item);
   }
   return {media};
+}
+
+// 二进制只查询长度，不把对象内容传给文本控件。
+export async function binaryDetails(git:Git,f:Change,revision:Commit|null):Promise<Preview> {
+  const parts:string[]=[];
+  for (const target of targets(f,revision)) {
+    const {label,size}=await side(git,target,true);
+    if (size!==undefined) parts.push(label+" · "+size+" B");
+  }
+  return {message:"Binary file",info:parts.join(" → ")};
 }

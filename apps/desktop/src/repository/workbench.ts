@@ -1,4 +1,4 @@
-import { imagePreview, type Preview } from "../git/media";
+import { binaryDetails, imagePreview, type Preview } from "../git/media";
 import type { Rewrite, RestorePoint } from "../git/rewrite";
 import { pending, type Pending } from "../git/operation";
 import { remotes, type SyncRequest } from "../git/sync";
@@ -270,7 +270,9 @@ export class Workbench extends Session {
       void this.read<Preview>("Diff", async git => {
         const image=await imagePreview(git,file,revision);
         if (image) return image;
-        return file.object ? contents(git,file) : diff(git,file,revision,expanded?2097152:context,ignore);
+        const result=file.object ? await contents(git,file) : await diff(git,file,revision,expanded?2097152:context,ignore);
+        if (result.message!=="Binary file") return result;
+        return binaryDetails(git,file,revision).catch(()=>result);
       }, data => this.preview.set(data));
     }
   }
