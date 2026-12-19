@@ -56,6 +56,7 @@ await app.waitUntil(() => app.texts().includes("new-file.txt"))
 await app.wait(250)
 SHOT workspace
 await app.type("Draft","draft one")
+await app.wait(300)
 await app.press("logo.bin")
 await app.waitUntil(() => app.texts().includes("Binary file"))
 await app.press("new-file.txt")
@@ -70,6 +71,7 @@ await app.press("Close diff")
 await app.waitUntil(() => app.texts().includes("Staged"))
 await app.press("Changelists")
 await app.waitUntil(() => app.texts().includes("Default Changelist"))
+await app.wait(250)
 await app.press("Branches")
 await app.press("feature/test >> nth=0")
 await app.waitUntil(() => app.texts().includes("Local · 2"))
@@ -88,6 +90,7 @@ await app.press("Restore")
 await app.press("Copy full SHA")
 if (app.clipboard()?.length !== 40) throw Error("full SHA missing")
 SHOT feedback
+await app.waitUntil(() => app.texts().includes("Copied to clipboard"))
 await app.press("Dismiss")
 await app.keyboard.press("mod+r")
 await app.wait(350)
@@ -130,7 +133,46 @@ await app.waitUntil(() => app.value("Draft") === "draft one")
     steps = "\n".join(map(capture, steps.splitlines())).replace("BIG",str(huge)).replace("EMPTY",str(empty))
     if shots:
         steps += '\nawait app.keyboard.press("mod+shift+d")\nawait app.wait(500)\nawait app.window("gallery").screenshot("../../files.local/shots/gallery.png")\n'
-    subprocess.run(["/opt/homebrew/bin/nsh","test","--target","macos","App.tsx"],
+    command = ["/opt/homebrew/bin/nsh","test","--target","macos"]
+    if "--stress" in sys.argv:
+        command += ["--fps", "-v"]
+        steps = """
+await app.setViewport(1140,740)
+await app.type("Repository path","SMALL")
+await app.press("Open")
+await app.waitUntil(() => app.texts().includes("Update workspace"))
+await app.press("Switch repository")
+await app.type("Repository path","LARGE")
+await app.press("Open")
+await app.waitUntil(() => app.texts().includes("200+"))
+await app.press("Switch repository")
+await app.press("中文 repo")
+await app.waitUntil(() => app.texts().includes("Default Changelist"))
+for (let round = 0; round < 10; round++) {
+  for (let i = 0; i < 10; i++) {
+    await app.waitUntil(() => app.texts().includes("Update workspace"))
+    await app.press(i % 2 ? "Update workspace" : "Initial commit")
+    await app.waitUntil(() => app.texts().includes(i % 2 ? "const value = 1;" : "old.txt") && app.texts().includes("const value = 0;"))
+  }
+  await app.press("Switch repository")
+  await app.press("history")
+  await app.waitUntil(() => app.texts().includes("200+"))
+  await app.press("Switch repository")
+  await app.press("中文 repo")
+  await app.waitUntil(() => app.texts().includes("Default Changelist"))
+}
+await app.window("main").pressClose()
+await app.wait(2500)
+""".replace("SMALL",str(repo)).replace("LARGE",str(huge))
+        with tempfile.NamedTemporaryFile(mode="w", dir=".", suffix=".test.tsx") as script:
+            script.write('''import { open, test } from "nsh/test";
+test("repository stress", async () => {
+  const app = await open("./App.tsx", { platform: "macos", width: 1140, height: 740, storage: {} });
+''' + steps + "\n}, 180000);\n")
+            script.flush()
+            subprocess.run([*command, Path(script.name).name], check=True)
+    else:
+        subprocess.run([*command,"App.tsx"],
                    text=True,input=steps.replace("ROOT",str(repo)),check=True)
     assert index == (repo/".git/index").read_bytes()
     assert before == git("--no-optional-locks","status","--porcelain","-z")
