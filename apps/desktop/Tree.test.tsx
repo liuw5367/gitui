@@ -20,3 +20,10 @@ test("collapsed selection respects search and excludes conflicts", () => {
   expect(tree[1].members?.join(",")).toBe("index:a/b.ts,work:a/b.ts");
   expect(rows([{title:"Changes",files}],"Tree","",new Set(["group:Changes"]))[0].members?.length).toBe(3);
 });
+
+import { fileIcon, statusTone } from "./src/ui/files/appearance";
+test("file types and status colors are independent", () => {
+  const files = status(" M lib/App.tsx\0 M test.PNG\0D  README.md\0A  package.json\0");
+  expect(files.map(fileIcon).join()).toBe("FileCode,FileImage,FileText,FileBraces");
+  expect(files.map(f => statusTone(f.status)).join()).toBe("modified,modified,negative,positive");
+});

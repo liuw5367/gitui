@@ -62,6 +62,7 @@ function Examples() {
 }
 
 export function Gallery() {
+  const checked = signal(new Set(["work:src/shell/App.tsx"]));
   const page = signal(0);
   return <View class="flex-1 flex-row" style={{ backgroundColor: colors().canvas }}>
     <View class="px-3 py-5 gap-1" style={{ width: 174, backgroundColor: colors().sidebar,
@@ -102,11 +103,13 @@ export function Gallery() {
         </If>
         <If when={page() === 4}>
           <View class="p-3 rounded-lg" style={{width:278,height:430,backgroundColor:colors().sidebar}}>
-            <FileTree select={() => {}} groups={[{ title:"Default Changelist", files:[
+            <FileTree checked={checked()} check={ids => checked.set(ids)} select={() => {}} groups={[{ title:"Default Changelist", files:[
               {path:"src/shell/App.tsx",source:"work",status:"M",added:12,deleted:3},
               {path:"src/shell/Sidebar.tsx",source:"work",status:"M",added:36,deleted:8},
               {path:"src/git/parsers/status.ts",source:"index",status:"A",added:84},
               {path:"src/git/parsers/legacy.ts",source:"index",status:"D",deleted:42},
+              {path:"package.json",source:"work",status:"M",added:2,deleted:1},
+              {path:"README.md",source:"index",status:"A",added:15},
               {path:"assets/头像.png",source:"work",status:"M",binary:true},
             ]}]} />
           </View>
