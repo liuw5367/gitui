@@ -67,7 +67,12 @@ export function Draft(p: { w: Workbench; group: string }) {
       const destination = sync ? await upstream(git) : null;
       await commit(git,files,message,target,bypass);
       amend.set(""); skip.set(false);
-      if (!closed && text() === message) { edit(""); flush(); }
+      if (!closed && text() === message) {
+        edit(""); flush();
+        recent.update(old => [message,...old.filter(m => m !== message)].slice(0,20));
+      } else if (closed && await Storage.getItem(key).catch(() => null) === message) {
+        await Storage.removeItem(key).catch(failed);
+      }
       if (destination) {
         w.checked.set(new Set());
         w.writing.set("Committed · pushing to "+destination.remote);

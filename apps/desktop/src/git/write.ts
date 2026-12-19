@@ -1,5 +1,5 @@
 import { changes } from "./changes";
-import type { Git } from "./executor";
+import { GitFailure, type Git } from "./executor";
 import type { Change } from "./parse";
 
 export function paths(files: Change[]) {
@@ -44,6 +44,12 @@ export async function commit(git: Git, files: Change[], message: string, amend =
   if (!message.trim() || (!files.length && !amend)) throw Error("Check files and enter a message");
   if (amend && (await git.run(["rev-parse","HEAD"])).trim() !== amend)
     throw Error("HEAD changed. Toggle Amend again.");
+  // Git 在合并或拣选中会把普通提交解释为继续操作，不能复用这里的提交按钮。
+  for (const ref of ["MERGE_HEAD","CHERRY_PICK_HEAD","REVERT_HEAD","REBASE_HEAD"]) {
+    try { await git.run(["rev-parse","--quiet","--verify",ref]); }
+    catch (e) { if (e instanceof GitFailure && e.code === 1) continue; throw e; }
+    throw Error("Finish the current Git operation first: "+ref);
+  }
   const plan = selection(await changes(git),files);
   const fresh = paths(files.filter(f => f.source === "untracked"));
   // --only 跳过未选择的暂存项。新文件先标为 intent-to-add，失败仅撤回本次标记。

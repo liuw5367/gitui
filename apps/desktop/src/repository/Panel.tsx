@@ -24,13 +24,13 @@ export function Panel(p: { w: Workbench }) {
     <View class="flex-row items-center">
       <Label text={w.lists().staging ? "Git Staging Area" : "Changelists"} bold grow />
       <FileActions w={w} />
-      <Button compact icon={manage() ? "X" : "Settings2"} label="Manage lists" action={() => manage.set(!manage())} />
+      <Button compact icon={manage() ? "X" : "Settings2"} label="Manage lists" disabled={!!w.writing()} action={() => manage.set(!manage())} />
       <Button icon="Layers" label={w.lists().staging ? "Changelists" : "Staging"}
         action={() => w.setMode(!w.lists().staging)} />
     </View>
     <If when={manage()}><ListManager w={w} close={() => manage.set(false)} /></If>
     <If when={!manage()}>
-    <FileTree checked={w.checked()} check={ids => w.checked.set(ids)} groups={w.groups()} root={w.repo.root} current={w.active()} select={f => w.showFile(f)}
+    <FileTree checked={w.checked()} check={ids => { if (!w.writing()) w.checked.set(ids); }} groups={w.groups()} root={w.repo.root} current={w.active()} select={f => w.showFile(f)}
       empty={w.busy().includes("Changes") ? "Loading changes…" : w.errors().Changes || "Working tree clean"} />
     <Each of={[w.lists().active]}>{id => <Draft w={w} group={id()} />}</Each>
     </If>

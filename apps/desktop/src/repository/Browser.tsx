@@ -13,6 +13,7 @@ export function Browser() {
   const picker = signal(false);
   const query = signal("");
   const error = signal("");
+  const writing = signal(false);
   const busy = signal(false);
   let pending: Git | undefined;
   let alive = true;
@@ -23,7 +24,7 @@ export function Browser() {
     remember(next).catch(() => error.set("Could not save recent repositories"));
   }
   async function activate(path: string) {
-    if (!path || !alive) return;
+    if (writing() || !path || !alive) return;
     const token = ++generation;
     pending?.cancel();
     pending = new Git(path);
@@ -31,7 +32,7 @@ export function Browser() {
     error.set("");
     try {
       const repo = await discover(path, pending);
-      if (token !== generation) return;
+      if (writing() || token !== generation) return;
       current.set(repo);
       save([repo.root, ...paths().filter(p => p !== repo.root)].slice(0, 20));
       picker.set(false);
@@ -48,6 +49,7 @@ export function Browser() {
     if (items.length) void activate(items[0]);
   }).catch(() => error.set("Unable to read recent repositories"));
   async function browse() {
+    if (writing()) return;
     if (current()) picker.set(true);
     const token = ++generation;
     pending?.cancel();
@@ -58,6 +60,7 @@ export function Browser() {
     } catch (e) { if (token === generation) error.set(String(e)); }
   }
   function toggle() {
+    if (writing() && !picker()) return;
     generation++;
     pending?.cancel();
     busy.set(false);
@@ -70,7 +73,7 @@ export function Browser() {
   keymap.bind("escape", () => { if (picker()) toggle(); });
   const matches = () => paths().filter(p => p.toLowerCase().includes(query().toLowerCase()));
   return <View class="flex-1" style={{ backgroundColor: colors().sidebar }}>
-    <Each of={current() ? [current()!] : []}>{repo => <Workspace repo={repo()} switcher={toggle} />}</Each>
+    <Each of={current() ? [current()!] : []}>{repo => <Workspace repo={repo()} switcher={toggle} onWriting={v => writing.set(v)} />}</Each>
     <If when={picker() && current()}><View class="absolute inset-0 bg-black/10" onPress={toggle} /></If>
     <If when={!current() || picker()}>
       <View class="absolute self-center p-5 gap-3 rounded-xl shadow-md"

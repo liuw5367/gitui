@@ -9,8 +9,9 @@ import { Panel } from "./Panel";
 import type { Repository } from "./open";
 import { openGallery } from "../ui/Gallery";
 
-export function Workspace(p: { repo: Repository; switcher: () => void }) {
+export function Workspace(p: { repo: Repository; switcher: () => void; onWriting:(value:boolean) => void }) {
   const w = new Workbench(p.repo);
+  effect(() => { p.onWriting(!!w.writing()); });
   cleanup(() => w.dispose());
   const activity = signal(false);
   const failed = () => Object.values(w.errors()).some(Boolean);
@@ -43,7 +44,7 @@ export function Workspace(p: { repo: Repository; switcher: () => void }) {
       </View>
       <Icon name="GitBranch" color={colors().muted} />
       <Label text={w.head()} grow />
-      <Button label={refreshing() ? "Refreshing…" : "Refresh"} icon="RefreshCw" disabled={refreshing()} action={refresh}/>
+      <Button label={refreshing() ? "Refreshing…" : "Refresh"} icon="RefreshCw" disabled={refreshing() || !!w.writing()} action={refresh}/>
       <Button label={failed() ? "View errors" : "Activity"} icon={failed() ? "CircleAlert" : "RotateCcwClock"}
         compact={!failed()} action={() => activity.set(!activity())} />
       <Button label="Gallery" icon="Layers" compact action={openGallery} />
