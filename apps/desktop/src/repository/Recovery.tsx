@@ -19,11 +19,18 @@ export function Recovery(p:{w:Workbench}) {
       w.resetNavigation();
     });
   }
-  return <If when={w.pending()}>{state =>
+  return <If when={w.pending()} else={
+    <If when={conflicts().length && !w.busy().includes("Operation")}>
+      <View class="flex-row items-center px-3 py-1 gap-2" style={{backgroundColor:colors().chip}}>
+        <Label grow bold tone="modified" text={"Unresolved files · "+conflicts().length}/>
+        <Button label="Review conflicts" action={()=>{ w.showTab("Changes"); w.showFile(conflicts()[0]); }}/>
+      </View>
+    </If>}>{state =>
     <View class="px-3 py-1 gap-1" style={{backgroundColor:colors().chip}}>
       <View class="flex-row items-center gap-2">
         <Label text={state().kind+" in progress · "+conflicts().length+" conflicts"} grow tone="modified" bold/>
         <If when={conflicts().length}>
+          <Button label="Review conflicts" action={()=>{ w.showTab("Changes"); w.showFile(conflicts()[0]); }}/>
           <MenuButton accessibilityLabel="Resolved files" items={conflicts().map(f=>({id:f.path,label:f.path}))}
             onSelect={e=>confirm.set({state:state(),action:"Mark resolved",path:e.id})}>
             <Label text="Mark resolved…" tone="accent"/>

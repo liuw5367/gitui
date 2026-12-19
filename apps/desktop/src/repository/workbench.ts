@@ -235,7 +235,7 @@ export class Workbench extends Session {
       this.errors.update(old => ({...old, Storage:"Could not save changelists"})));
   }
   groups(): Group[] {
-    const names = {work:"Unstaged",index:"Staged",conflict:"Conflicts",untracked:"Unversioned Files"};
+    const names = {conflict:"Conflicts",work:"Unstaged",index:"Staged",untracked:"Unversioned Files"};
     const state = this.lists();
     if (!state.staging) {
       const owners = new Map(state.assignments);

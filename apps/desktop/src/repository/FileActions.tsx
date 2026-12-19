@@ -15,7 +15,7 @@ export function FileActions(p: { w: Workbench }) {
     void w.write(action, async git => { await changeFiles(git,files,action); });
   }
   return <>
-    <MenuButton accessibilityLabel="Checked file actions" disabled={!w.checked().size || !!w.writing()}
+    <MenuButton accessibilityLabel="Checked file actions" disabled={w.files().some(f=>f.source==="conflict") || !w.checked().size || !!w.writing()}
       style={{width:26,height:28}} class="items-center justify-center"
       items={[
         {id:"Stage",label:"Stage",disabled:w.included().some(f => f.source==="index")},
