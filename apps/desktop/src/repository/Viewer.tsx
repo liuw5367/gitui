@@ -1,3 +1,4 @@
+import { diffActions } from "./DiffActions";
 import { shortSha } from "../git/parse";
 import { splitPreference } from "../ui/split";
 import { Sha } from "../ui/Sha";
@@ -7,7 +8,7 @@ import { defaults, parsePreferences, storageKey, type Preferences } from "../ui/
 import { ChangeStats } from "../ui/files/ChangeStats";
 import { navigation } from "../ui/diff/navigation";
 import { cleanup, effect, Storage, keymap, Scroll, Text, signal, View } from "nsh";
-import { DiffView, MenuButton } from "nsh/base";
+import { DiffView, MenuButton, Tooltip } from "nsh/base";
 import { colors, transition, type } from "../design/theme";
 import { Button, Label, Segments } from "../ui/Controls";
 import { CopyButton, Selectable } from "../ui/Copy";
@@ -16,8 +17,10 @@ import type { Workbench } from "./workbench";
 
 export function Viewer(p: { w: Workbench }) {
   const w = p.w;
+  const actions=diffActions(w);
+  const ActionBar=actions.Bar;
   const nav = navigation(message => w.errors.update(errors => ({...errors,Diff:message})));
-  effect(()=>{ if (!w.preview().patch || w.filtering()) nav.reset(); });
+  effect(()=>{ if (!w.preview().patch || w.filtering()) { nav.reset(); actions.reset(); } });
   function jump(forward:boolean) {
     if (w.preview().patch && !w.filtering() && !w.lines()) void nav.jump(forward);
   }
@@ -155,8 +158,16 @@ export function Viewer(p: { w: Workbench }) {
             </View>
           </If>
           <View class="flex-1 flex-row">
-          <DiffView ref={node => nav.attach(node,JSON.stringify([file().source,file().path,
-              file().revision?.sha ?? w.selected()?.sha]))}
+          <DiffView accessibilityLabel="Code diff" selectLineOnPress onLineSelectionChange={e=>actions.line(e.range)}
+            renderHunkActions={h=><If when={actions.regular()}>
+              <View role="button" accessibilityLabel={"Select change "+(h.index+1)}
+                class="items-center justify-center rounded-md hover:bg-black/5 dark:hover:bg-white/10"
+                tooltip={<Tooltip><Label text="Change actions" size="meta" /></Tooltip>} style={{width:21,height:18}} onPress={()=>actions.hunk(h)}>
+                <Icon name="Ellipsis" size={14} color={colors().accent}/>
+              </View>
+            </If>}
+            ref={node => {actions.attach(node); nav.attach(node,JSON.stringify([file().source,file().path,
+              file().revision?.sha ?? w.selected()?.sha]));}}
             onScroll={e=>nav.scroll(e.offset.y,e.size.height,e.contentSize.height)} contextLines={options().context} class="flex-1" patch={w.preview().patch}
             styles={diffStyles()} language={file().path} inline={options().inline}
             lineNumbers={options().numbers} highlighting={options().syntax} softWrap={options().wrap}
@@ -171,6 +182,7 @@ export function Viewer(p: { w: Workbench }) {
             }</Each>
           </View>
           </View>
+          <ActionBar />
         </If>
         </If>
       </View>

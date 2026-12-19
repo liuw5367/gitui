@@ -3,7 +3,7 @@ import { Clipboard, effect, keymap, signal, View } from "nsh";
 import type { JSX } from "nsh/types";
 import { Button } from "./Controls";
 
-function useCopy() {
+export function useCopy() {
   const notify = FeedbackContext();
   return async (text: string) => {
     try {

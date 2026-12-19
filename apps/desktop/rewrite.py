@@ -197,6 +197,78 @@ await app.waitUntil(() => app.texts().some(t=>t.includes("stash tracked changes"
     git("restore","tracked")
 
 
+def direct_line():
+    Path("../../files.local/shots").mkdir(parents=True,exist_ok=True)
+    file=repo/"selected.txt"
+    file.write_text("base\n")
+    git("add",file.name)
+    git("commit","-qm","Line selection")
+    file.write_text("first\nbase\nsecond\n")
+    drive("""
+await app.press("selected.txt")
+await app.wait(600)
+await app.press("Select change 1")
+await app.press("Select additions")
+await app.wait(250)
+await app.screenshot("../../files.local/shots/diff-line.png")
+await app.press("Copy text")
+await app.waitUntil(()=>app.clipboard()==="first")
+await app.press("Dismiss")
+await app.press("Stage")
+await app.waitUntil(()=>app.texts().includes("Stage lines succeeded"))
+""","Default Changelist")
+    assert git("show",":selected.txt")=="first\nbase"
+    assert file.read_text()=="first\nbase\nsecond\n"
+    git("restore","--staged","--worktree",file.name)
+
+
+def direct():
+    Path("../../files.local/shots").mkdir(parents=True,exist_ok=True)
+    file=repo/"part.txt"
+    before="".join(str(i)+"\n" for i in range(20))
+    file.write_text(before)
+    git("add",file.name)
+    git("commit","-qm","Twenty lines")
+    after="inserted\n"+before.replace("18\n","updated\n")
+    file.write_text(after)
+    def show(actions):
+        drive("""
+await app.press("part.txt")
+await app.wait(600)
+"""+actions,"Default Changelist")
+    show("""
+await app.press("Select change 2")
+await app.press("Copy patch")
+await app.waitUntil(()=>app.clipboard().includes("+updated"))
+if (app.clipboard().includes("+inserted")) throw Error("unrelated change")
+await app.press("Dismiss")
+await app.screenshot("../../files.local/shots/diff-direct.png")
+await app.press("Stage")
+await app.waitUntil(()=>app.texts().includes("Stage lines succeeded"))
+""")
+    assert git("show",":part.txt")==before.replace("18\n","updated\n").strip()
+    assert file.read_text()==after
+    git("add",file.name)
+    show("""
+await app.press("Select change 2")
+await app.press("Unstage")
+await app.waitUntil(()=>app.texts().includes("Unstage lines succeeded"))
+""")
+    assert git("show",":part.txt")=="inserted\n"+before.strip()
+    git("reset","-q","--",file.name)
+    show("""
+await app.press("Select change 2")
+await app.press("Discard…")
+await app.press("Clear selection")
+await app.press("Select change 2")
+await app.press("Discard…")
+await app.press("Confirm discard")
+await app.waitUntil(()=>app.texts().includes("Discard lines succeeded"))
+""")
+    assert file.read_text()=="inserted\n"+before
+    git("restore",file.name)
+
+
 def partial_lines():
     file=repo/"part.txt"
     before="".join(str(i)+"\n" for i in range(20))
@@ -246,7 +318,7 @@ await app.waitUntil(() => app.texts().includes("Commit succeeded"))
     git("restore","part.txt")
 
 
-for case in [cherry,conflict,reword,squash,interactive,undo,merge_pick,blocked,partial_lines]:
+for case in [cherry,conflict,reword,squash,interactive,undo,merge_pick,blocked,partial_lines,direct,direct_line]:
     if len(sys.argv)>1 and case.__name__ not in sys.argv[1:]:
         continue
     with tempfile.TemporaryDirectory(dir="/private/tmp",prefix="gitui-history-") as folder:
