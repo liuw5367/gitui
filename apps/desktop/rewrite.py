@@ -194,6 +194,19 @@ await app.waitUntil(() => app.texts().some(t=>t.includes("stash tracked changes"
 ""","Default Changelist")
     assert git("rev-parse","HEAD")==original
     assert (repo/"tracked").read_text()=="unsaved"
+    drive("""
+await app.rightClick("Seed")
+await app.chooseMenuItem("Edit commit message…")
+await app.waitUntil(()=>app.texts().includes("Auto stash"))
+await app.press("Auto stash")
+await app.clear("New commit message")
+await app.type("New commit message","New seed")
+await app.press("Edit message")
+await app.waitUntil(()=>app.texts().includes("Edit message succeeded"))
+""","Default Changelist")
+    assert git("log","-1","--format=%s","HEAD^")=="New seed"
+    assert not git("stash","list")
+    assert (repo/"tracked").read_text()=="unsaved"
     git("restore","tracked")
 
 

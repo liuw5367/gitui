@@ -11,6 +11,8 @@ export function RewriteDialog(p:{w:Workbench;request:Rewrite}) {
   const w=p.w, req=p.request;
   const plan=signal<Plan|null>(null);
   const message=signal("");
+  const stash=signal(false);
+  const dirty=()=>w.files().some(f=>f.source!=="untracked");
   const interactive=req.mode==="Interactive rebase";
   const rows=signal<Row[]>([]);
   const warning=computed(()=>{
@@ -33,7 +35,7 @@ export function RewriteDialog(p:{w:Workbench;request:Rewrite}) {
     const text=message(), steps=rows();
     w.rewrite.set(null);
     void w.write(req.mode,async git=>{
-      w.undo.set(await applyPlan(git,req,steps,text));
+      w.undo.set(await applyPlan(git,req,steps,text,stash()));
       w.resetNavigation();
     });
   }
@@ -53,11 +55,15 @@ export function RewriteDialog(p:{w:Workbench;request:Rewrite}) {
         </If>
         <If when={!interactive}><Input multiline accessibilityLabel="New commit message" value={message()} onChange={e=>message.set(e.value)}
           style={{height:140,padding:8,fontSize:type.body,color:colors().ink,backgroundColor:colors().sidebar,borderRadius:6}}/></If>
+        <View class="flex-row items-center gap-2">
+          <Button label="Auto stash" icon={stash()?"SquareCheck":"Square"} action={()=>stash.set(!stash())}/>
+          <If when={dirty() && !stash()}><Label grow text="Commit or stash tracked changes first." tone="modified" size="meta"/></If>
+        </View>
         <Label text="This rewrites local history. Published commits may require a force push." size="meta" tone="modified"/>
       </>}</If>
       <View class="flex-row justify-end gap-2">
         <Button label="Cancel" action={()=>w.rewrite.set(null)}/>
-        <Button label={req.mode} primary disabled={!plan() || !!warning() || (!interactive && !message().trim()) || !!w.writing()} action={submit}/>
+        <Button label={req.mode} primary disabled={(dirty() && !stash()) || !plan() || !!warning() || (!interactive && !message().trim()) || !!w.writing()} action={submit}/>
       </View>
     </View>
   </>;

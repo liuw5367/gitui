@@ -1,3 +1,4 @@
+import { checkRestore } from "./recovery";
 import { verify, type Base } from "./branches";
 import { changes } from "./changes";
 import type { Git } from "./executor";
@@ -9,15 +10,15 @@ export interface Row { commit:Commit; step:Step }
 export interface Rewrite extends Base { mode:Mode; selected:Commit[] }
 export interface Plan { rows:Row[]; message:string; upstream:string }
 
-async function ready(git:Git, req:Base) {
+async function ready(git:Git, req:Base,allowDirty=false) {
   const now=await verify(git,req);
   if (!req.ref || !req.sha) throw Error("Switch to a local branch first.");
-  if ((await changes(git)).some(f=>f.source!=="untracked")) throw Error("Commit or stash tracked changes first.");
+  if (!allowDirty && (await changes(git)).some(f=>f.source!=="untracked")) throw Error("Commit or stash tracked changes first.");
   return now;
 }
 
 export async function prepare(git:Git,req:Rewrite):Promise<Plan> {
-  await ready(git,req);
+  await ready(git,req,true);
   const first=req.selected[0];
   if (req.mode==="Squash" && req.selected.length<2) throw Error("Select at least two commits.");
   if (!first) throw Error("Select a commit first.");
@@ -61,17 +62,18 @@ async function blob(git:Git,text:string) {
   return (await git.run(["hash-object","-w","--stdin"],{input:text})).trim();
 }
 
-export async function applyPlan(git:Git,req:Rewrite,rows:Row[],message:string) {
+export async function applyPlan(git:Git,req:Rewrite,rows:Row[],message:string,autoStash=false) {
   const original=await prepare(git,req);
   const sequence=todo(rows,original.rows);
   if (req.mode!=="Interactive rebase" && (!message.trim() || message.includes("\0")))
     throw Error("Enter a commit message.");
   const editor= req.mode==="Interactive rebase"?undefined:await blob(git,message.trimEnd()+"\n");
   const plan=await blob(git,sequence);
-  await verify(git,req);
+  await ready(git,req,autoStash);
   await git.run(["rebase","-i","--no-update-refs","--no-autosquash","--no-rebase-merges",
-    "--no-autostash","--keep-empty","--empty=keep","--reapply-cherry-picks",original.upstream || "--root"],
+    autoStash?"--autostash":"--no-autostash","--keep-empty","--empty=keep","--reapply-cherry-picks",original.upstream || "--root"],
     {rewrite:{plan,editor},timeout:180000});
+  await checkRestore(git);
   const sha=(await git.run(["rev-parse","HEAD"])).trim();
   const branch=(await git.run(["symbolic-ref","-q","HEAD"])).trim();
   if (branch===req.ref?.full && sha!==req.sha) return {head:req.head,ref:req.ref,sha,original:req.sha};
