@@ -1,5 +1,6 @@
+import { Activity } from "./Activity";
 import { Viewer } from "./Viewer";
-import { cleanup, View } from "nsh";
+import { cleanup, effect, keymap, lifecycle, signal, View } from "nsh";
 import { colors, layout } from "../design/theme";
 import { Button, Label } from "../ui/Controls";
 import { Icon } from "../ui/Icon";
@@ -11,6 +12,25 @@ import { openGallery } from "../ui/Gallery";
 export function Workspace(p: { repo: Repository; switcher: () => void }) {
   const w = new Workbench(p.repo);
   cleanup(() => w.dispose());
+  const activity = signal(false);
+  const failed = () => Object.values(w.errors()).some(Boolean);
+  const refreshing = () => w.busy().some(key => ["Changes","Branches","History"].includes(key));
+  const refresh = () => { if (!refreshing()) w.refresh(); };
+  keymap.bind("mod+r", refresh);
+  keymap.bind("escape", () => {
+    if (activity()) activity.set(false);
+    else if (w.full()) w.full.set(false);
+  }, {passThrough:true});
+  let active = lifecycle() === "active";
+  effect(() => {
+    const next = lifecycle() === "active";
+    if (!active && next) {
+      const timer = setTimeout(refresh, 200);
+      active = next;
+      return () => clearTimeout(timer);
+    }
+    active = next;
+  });
   w.refresh();
   return <View class="flex-1" style={{ backgroundColor: colors().canvas }}>
     <View class="flex-row items-center gap-2 px-3" style={{ height: layout.toolbar,
@@ -23,11 +43,15 @@ export function Workspace(p: { repo: Repository; switcher: () => void }) {
       </View>
       <Icon name="GitBranch" color={colors().muted} />
       <Label text={w.head()} grow />
+      <Button label={refreshing() ? "Refreshing…" : "Refresh"} icon="RefreshCw" disabled={refreshing()} action={refresh}/>
+      <Button label={failed() ? "View errors" : "Activity"} icon={failed() ? "CircleAlert" : "RotateCcwClock"}
+        compact={!failed()} action={() => activity.set(!activity())} />
       <Button label="Gallery" icon="Layers" compact action={openGallery} />
     </View>
     <View class="flex-row flex-1">
       <If when={w.sidebar()}><Panel w={w} /></If>
       <Viewer w={w} />
     </View>
+    <If when={activity()}><Activity w={w} close={() => activity.set(false)}/></If>
   </View>;
 }

@@ -64,7 +64,7 @@ export function Timeline(p: {w: Workbench}) {
       <View class="items-center py-8"><Label text={w.errors().History || "No matching commits"} tone="muted"/></View>
     </If>
     <List class="flex-1" each={w.history()} estimatedItemSize={35} keyExtractor={item => item.sha}
-      ref={node => {ref=node;}} onLoadMore={() => w.loadHistory(true)} loadMoreThreshold={8}
+      ref={node => {ref=node;}} onLoadMore={() => w.loadHistory(true)} loadMoreThreshold={1}
       onKeyDown={e => { if(e.key === "ArrowUp") move(-1); if(e.key === "ArrowDown") move(1); }}>
       {c => <View class="flex-row items-center px-4 gap-3 hover:bg-black/5 dark:hover:bg-white/10"
         style={{height:35,backgroundColor:w.selected()?.sha === c().sha ? colors().selected : undefined}}

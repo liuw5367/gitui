@@ -110,6 +110,9 @@ export class Workbench extends Session {
       this.lists.set(reconcile(lists, rows));
       this.persist();
       this.files.set(rows);
+      const active = this.active();
+      if (active && active.source !== "commit")
+        this.showFile(rows.find(f => f.source === active.source && f.path === active.path) ?? null);
       void this.read("Statistics", git => statistics(git,rows), files => this.files.set(files));
     });
     void this.read("Branches", references, value => {
