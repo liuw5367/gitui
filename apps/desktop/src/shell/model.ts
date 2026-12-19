@@ -39,6 +39,7 @@ export function workspace(repo: Repository) {
   }));
   const branches = [{ name: repo.branch, index: 0 }, { name: "feature/search", index: 2 },
     { name: "release", index: 5 }, { name: "origin/" + repo.branch, index: 1 }];
+  const search = signal("");
   const tab = signal("Changes");
   const selected = signal<number | null>(null);
   const file = signal<Change | null>(null);
@@ -47,7 +48,7 @@ export function workspace(repo: Repository) {
   const sidebar = signal(true);
   const commit = () => commits[selected() ?? 0];
   function showFile(value: Change | null) {
-    if (!file() !== !value) transition();
+    if (Boolean(file()) !== Boolean(value)) transition();
     if (!value) full.set(false);
     file.set(value);
   }
@@ -60,13 +61,13 @@ export function workspace(repo: Repository) {
   }
   function select(index: number, fromBranch = false) {
     selected.set(index);
-    if (fromBranch) showFile(null);
+    if (fromBranch) { search.set(""); showFile(null); }
     else {
       sidebar.set(true);
       showTab("Commit");
     }
   }
-  return { repo, changes, commits, branches, tab, selected, file, draft, full, sidebar,
+  return { repo, search, changes, commits, branches, tab, selected, file, draft, full, sidebar,
     commit, showFile, showTab, select };
 }
 export type Workspace = ReturnType<typeof workspace>;

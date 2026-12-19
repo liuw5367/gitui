@@ -1,3 +1,4 @@
+import { History } from "./History";
 import { keymap, signal, View, windowSize } from "nsh";
 import { Input } from "nsh/base";
 import { colors, layout, transition, type } from "../design/theme";
@@ -44,7 +45,7 @@ export function Shell() {
       <Each of={[model()]}>{current =>
         <If when={current().sidebar()}><Sidebar model={current()} /></If>
       }</Each>
-      <View class="flex-1 items-center justify-center"><Label text={repo().name} /></View>
+      <Each of={[model()]}>{current => <History model={current()} />}</Each>
     </View>
     <If when={picker()}>
       <View class="absolute inset-0" onPress={switcher} />

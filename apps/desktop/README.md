@@ -7,3 +7,5 @@ macOS 原生 TSX 入口，使用 Apple Silicon Homebrew NSH 0.10.1。进入本�
 按 ⌘⇧D 打开独立 Gallery，左侧按控件、文字、颜色与图标分类，右侧滚动查看示例。仓库根执行 `tools/shots.sh` 截取原生窗口到 files.local/shots/。
 
 窗口原型使用内置示例仓库。顶部仓库切换器支持 ⌘K 搜索与 Esc 关闭。Git 写入和远程按钮禁用，原型不读写用户仓库。
+
+左栏默认 Changes。Branches 定位提交并保持在分支列表，点击历史行打开 Commit 和首个文件的 Diff。下方使用原生 DiffView，可拖动水平分隔条、切换 Unified / Split、最大化和关闭。历史图仅表示示例线性记录。

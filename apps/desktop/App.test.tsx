@@ -26,3 +26,17 @@ test("branch navigation preserves the branch tab", async () => {
   await app.press("Changes");
   expect(app.texts()).toContain("Staged");
 });
+
+test("history opens the first diff and restores the workspace", async () => {
+  const app = await open("./App.tsx", {platform: "macos", width: 1100, height: 720});
+  await app.press("Restore workspace state on launch");
+  expect(app.texts()).toContain("Changed files");
+  expect(app.texts()).toContain("src/workspace.ts");
+  await app.press("Split");
+  await app.press("Maximize");
+  await app.press("Restore");
+  await app.press("Close diff");
+  await app.press("Changes");
+  await app.press("App.tsx");
+  expect(app.texts()).toContain("src/App.tsx");
+});
