@@ -28,7 +28,7 @@ export function workspace(repo: Repository) {
     "Preserve scroll position", "Refine the status indicator", "Update dependencies", "Initialize " + repo.name];
   const hashes = ["8fe64aa","ea9c26e","c610b45","a39fcd2","824e1e2","f139be7","cb87a25","ac017e8","647ac09","cb18e82","dae494a","b4d92ee"];
   const commits = topics.map((title, i) => ({
-    title, sha: hashes[i], author: ["Liu Wei", "Mia Chen", "Noah Wu"][i % 3],
+    title, sha: hashes[i].padEnd(40,"0"), author: ["Liu Wei", "Mia Chen", "Noah Wu"][i % 3],
     date: ["2 min", "18 min", "42 min", "1 hr", "3 hr", "5 hr", "Yesterday", "Yesterday", "Mon", "Sun", "Sat", "Fri"][i],
     files: [
       change("src/" + topic + ".ts",

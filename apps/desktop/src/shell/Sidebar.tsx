@@ -68,7 +68,7 @@ export function Sidebar(p: { model: Workspace }) {
           <Label text={w.commit().author + " · " + w.commit().date} size="meta" tone="muted" />
           </Selectable>
           <View class="flex-row items-center">
-            <Label text={w.commit().sha} mono size="meta" tone="accent" grow />
+            <Label text={w.commit().sha.slice(0,8)} mono size="meta" tone="accent" />
             <CopyButton label="Copy SHA" text={w.commit().sha} />
           </View>
         </View>

@@ -1,4 +1,3 @@
-import { shortSha } from "./parse";
 import { GitFailure, type Git } from "./executor";
 export interface Ref {
   name: string; full: string; sha: string; current: boolean; upstream: string; tracking: string;
@@ -17,12 +16,12 @@ export async function references(git: Git) {
       current:head === "*", upstream, tracking });
   }
   const active = refs.find(r => r.current);
-  if (active) return { refs, head:active.name };
+  if (active) return { refs, head:active.name, sha:active.sha };
   try {
     const branch = await git.run(["symbolic-ref","--short","-q","HEAD"]);
     return { refs, head:branch.trim() + " · no commits" };
   } catch (e) {
     if (!(e instanceof GitFailure) || e.code !== 1) throw e;
-    return { refs, head:"Detached · " + shortSha((await git.run(["rev-parse","HEAD"])).trim()) };
+    return { refs, head:"Detached", sha:(await git.run(["rev-parse","HEAD"])).trim() };
   }
 }

@@ -1,5 +1,5 @@
 import { Sha } from "../ui/Sha";
-import { Scroll, Text, View } from "nsh";
+import { signal, Scroll, Text, View } from "nsh";
 import { colors, type } from "../design/theme";
 import { shortSha } from "../git/parse";
 import { Selectable } from "../ui/Copy";
@@ -8,6 +8,7 @@ import { FileTree } from "../ui/files/FileTree";
 import type { Workbench } from "./workbench";
 
 export function Details(p: { w: Workbench }) {
+  const expanded = signal("");
   const w = p.w;
   const sum = (key:"added"|"deleted") => w.detail().files.reduce((n,f) => n + (f[key] ?? 0), 0);
   return <If when={w.selected()}>{commit =>
@@ -37,8 +38,9 @@ export function Details(p: { w: Workbench }) {
         </Selectable>
       </Scroll>
       <View class="flex-row items-center gap-1">
-        <Label text={w.refs().filter(r => r.sha === commit().sha).map(r => r.name).join(", ")} size="meta" tone="accent" grow />
-        <Sha value={commit().sha} />
+        <Label text={w.refs().filter(r => r.sha === commit().sha).map(r => r.name).join(", ")} size="meta" tone="accent" />
+        <Sha value={commit().sha} toggle={() => expanded.set(expanded()===commit().sha ? "" : commit().sha)} />
+        <View class="flex-1" />
         <Button compact icon={w.tree()?"ListTree":"FolderTree"} label={w.tree()?"Show changes":"Repository tree"} action={() => {
           w.tree.set(!w.tree()); w.showTab("Commit");
         }} />
@@ -47,6 +49,9 @@ export function Details(p: { w: Workbench }) {
         <Label text={"−"+sum("deleted")} tone="negative" size="small" />
         </If>
       </View>
+      <If when={expanded()===commit().sha}>
+        <Selectable><Text style={{fontSize:type.small,fontFamily:"Menlo",color:colors().ink}}>{commit().sha}</Text></Selectable>
+      </If>
       </If>
       <Each of={[commit().sha+String(w.tree())]}>{() => <FileTree groups={w.detail().groups ?? [{title:w.tree()?"Repository files":"Changed files",files:w.detail().files}]}
         empty={w.busy().includes("Details") ? "Loading…" : w.errors().Details || "Empty commit"}

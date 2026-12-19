@@ -33,8 +33,8 @@ export function Branches(p: { w: Workbench }) {
                     <If when={r().upstream}><Label text={r().upstream+"  "+r().tracking} tone="muted" size="small"/></If>
                   </View>
                 </View>
-                <Sha value={r().sha} label={"Copy SHA "+r().name} />
                 <CopyButton label={"Copy "+r().name} text={r().name} />
+                <Sha value={r().sha} label={"Copy SHA "+r().name} />
               </View>
             }</Each>
           </If>

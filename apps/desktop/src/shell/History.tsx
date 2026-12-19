@@ -61,7 +61,7 @@ export function History(p: { model: Workspace }) {
               <Label text={commit().title} grow />
               <If when={!compact()}><View style={{ width: 104 }}><Label text={commit().author} size="meta" tone="muted" /></View></If>
               <View style={{ width: 72 }}><Label text={commit().date} size="meta" tone="muted" /></View>
-              <View style={{ width: 65 }}><Label text={commit().sha} size="small" mono tone="muted" /></View>
+              <View style={{ width: 65 }}><Label text={commit().sha.slice(0,8)} size="small" mono tone="muted" /></View>
             </View>
           }</Each>
           <If when={!matches().length}><View class="items-center py-8"><Label text="No matching commits" tone="muted" /></View></If>

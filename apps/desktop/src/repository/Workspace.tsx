@@ -46,7 +46,7 @@ export function Workspace(p: { repo: Repository; switcher: () => void; onWriting
       <Icon name="GitBranch" color={colors().muted} />
       <View class="flex-row items-center gap-1 flex-1">
         <Label text={w.head()} />
-        <If when={w.refs().find(r => r.current)}>{r => <Sha value={r().sha} label="Copy HEAD SHA" />}</If>
+        <If when={w.headSha()}>{sha => <Sha value={sha()} label="Copy HEAD SHA" />}</If>
       </View>
       <Button label={refreshing() ? "Refreshing…" : "Refresh"} icon="RefreshCw" disabled={refreshing() || !!w.writing()} action={refresh}/>
       <Button label={failed() ? "View errors" : "Activity"} icon={failed() ? "CircleAlert" : "RotateCcwClock"}

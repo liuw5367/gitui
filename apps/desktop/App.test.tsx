@@ -45,7 +45,7 @@ test("copy the selected SHA and file path", async () => {
   const app = await open("./Preview.tsx", {platform: "macos", width: 1100, height: 720});
   await app.press("Keep search results in sync");
   await app.press("Copy SHA");
-  expect(app.clipboard()).toBe("ea9c26e");
+  expect(app.clipboard()).toBe("ea9c26e".padEnd(40,"0"));
   await app.press("Copy path");
   expect(app.clipboard()).toBe("src/workspace.ts");
   await app.waitUntil(() => app.texts().some(t => t === "Copied to clipboard" || t === "Copy requested"));

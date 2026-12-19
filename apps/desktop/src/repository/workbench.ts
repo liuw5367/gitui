@@ -44,6 +44,7 @@ export class Workbench extends Session {
   tab = signal("Changes");
   sidebar = signal(true);
   head = signal("");
+  headSha = signal("");
   refs = signal<Ref[]>([]);
   target = signal<Ref | null>(null);
   selected = signal<Commit | null>(null);
@@ -205,6 +206,7 @@ export class Workbench extends Session {
     });
     void this.read("Branches", references, value => {
       this.head.set(value.head);
+      this.headSha.set(value.sha ?? "");
       this.refs.set(value.refs);
     });
   }
