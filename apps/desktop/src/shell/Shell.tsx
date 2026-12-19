@@ -12,6 +12,22 @@ import { repositories, workspace } from "./model";
 export function Shell() {
   const repo = signal(repositories[0]);
   const model = signal(workspace(repo()));
+  // 离开仓库只保留用户输入，历史记录、选区和 Diff 由当前会话独占。
+  const inputs = new Map<string, { draft: string; search: string }>();
+  function activate(next: typeof repositories[number]) {
+    picker.set(false);
+    if (next === repo()) return;
+    inputs.set(repo().name, { draft: model().draft(), search: model().search() });
+    const restored = workspace(next);
+    const saved = inputs.get(next.name);
+    if (saved) {
+      restored.draft.set(saved.draft);
+      restored.search.set(saved.search);
+      inputs.delete(next.name);
+    }
+    repo.set(next);
+    model.set(restored);
+  }
   const picker = signal(false);
   const query = signal("");
   const narrow = () => windowSize().width < 920;
@@ -56,7 +72,7 @@ export function Shell() {
         <Each of={repositories.filter(r => r.name.toLowerCase().includes(query().trim().toLowerCase()))}>{item =>
           <View role="button" class="flex-row items-center gap-2 px-2 h-9 rounded-md hover:bg-black/5"
             style={{ backgroundColor: repo() === item() ? colors().selected : undefined }}
-            onPress={() => { if (repo() !== item()) { repo.set(item()); model.set(workspace(item())); } picker.set(false); }}>
+            onPress={() => activate(item())}>
             <Icon name={repo() === item() ? "Check" : "Folder"} color={colors().accent} />
             <Label text={item().name} grow /><Label text={item().branch} tone="muted" size="meta" />
           </View>

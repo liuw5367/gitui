@@ -36,7 +36,7 @@ export function Sidebar(p: { model: Workspace }) {
         <Files title="Staged" model={w} files={w.changes.filter(f => f.staged)} />
       </Scroll>
       <View class="gap-2">
-        <Input multiline placeholder="Commit message" value={w.draft()} onChange={e => w.draft.set(e.value)}
+        <Input accessibilityLabel="Draft" multiline placeholder="Commit message" value={w.draft()} onChange={e => w.draft.set(e.value)}
           style={{ height: 82, padding: 9, borderRadius: 7, backgroundColor: colors().canvas,
             borderWidth: 1, borderColor: colors().line, color: colors().ink, fontSize: type.body }} />
         <Button label={"Commit to " + w.repo.branch} primary disabled action={() => {}} />

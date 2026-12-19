@@ -9,3 +9,7 @@ macOS 原生 TSX 入口，使用 Apple Silicon Homebrew NSH 0.10.1。进入本�
 窗口原型使用内置示例仓库。顶部仓库切换器支持 ⌘K 搜索与 Esc 关闭。Git 写入和远程按钮禁用，原型不读写用户仓库。
 
 左栏默认 Changes。Branches 定位提交并保持在分支列表，点击历史行打开 Commit 和首个文件的 Diff。下方使用原生 DiffView，可拖动水平分隔条、切换 Unified / Split、最大化和关闭。历史图仅表示示例线性记录。
+
+切换仓库时仅在窗口内保存各仓库的搜索和提交草稿。关闭主窗口会丢弃示例会话和草稿，Dock 重开后回到默认 Changes。无头测试包含 10 次关闭重开；macOS 原生驱动不支持模拟 reopen，仅执行 App.test.tsx。窗口关闭不保证进程 RSS 立即下降。
+
+内容选区和复制按钮使用系统剪贴板。临时提示可悬停暂停或点击关闭。打包使用 `nsh package --target macos --sign - -o .nsh/package`，仅供本地验证。

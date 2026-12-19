@@ -51,3 +51,14 @@ test("copy the selected SHA and file path", async () => {
   await app.waitUntil(() => app.texts().some(t => t === "Copied to clipboard" || t === "Copy requested"));
   await app.press("Dismiss");
 });
+
+test("repository switches keep only independent input drafts", async () => {
+  const app = await open("./App.tsx", {platform: "macos", width: 940, height: 600});
+  await app.type("Draft", "draft one");
+  await app.press("Switch repository");
+  await app.press("Mirage");
+  expect(app.value("Draft")).toBe("");
+  await app.press("Switch repository");
+  await app.press("GitUI");
+  expect(app.value("Draft")).toBe("draft one");
+});
