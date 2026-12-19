@@ -3,7 +3,7 @@ import { pending, type Pending } from "./operation";
 import type { Git } from "./executor";
 import { paths } from "./write";
 
-export type Resolution = "Continue" | "Abort" | "Mark resolved";
+export type Resolution = "Continue" | "Abort" | "Mark resolved" | "Skip";
 
 export async function recover(git:Git,state:Pending,action:Resolution,path?:string) {
   const now = await pending(git);
@@ -19,7 +19,8 @@ export async function recover(git:Git,state:Pending,action:Resolution,path?:stri
     return;
   }
   if (action==="Continue" && conflicts.length) throw Error("Resolve all conflicts first.");
-  await git.run([now.kind.toLowerCase(),action==="Abort"?"--abort":"--continue"],{timeout:120000});
+  if (action==="Skip" && now.kind==="Merge") throw Error("Cannot skip a merge");
+  await git.run([now.kind.toLowerCase(),"--"+action.toLowerCase()],{timeout:120000});
   await checkRestore(git);
 }
 

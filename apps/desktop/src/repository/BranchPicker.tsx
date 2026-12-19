@@ -45,6 +45,8 @@ export function BranchPicker(p:{w:Workbench}) {
 function Confirm(p:{w:Workbench;request:Request}) {
   const w = p.w;
   const req = p.request;
+  const parent = signal(0);
+  const merge = req.commits?.find(c=>c.parents.length>1);
   const stash = signal(false);
   const input = ["Track","Create","Rename"].includes(req.action);
   const name = signal(req.action==="Track"?req.target.name.split("/").slice(1).join("/"):"");
@@ -52,7 +54,7 @@ function Confirm(p:{w:Workbench;request:Request}) {
     if (w.writing() || w.busy().includes("Changes")) return;
     w.dialog.set(null);
     void w.write(req.action,async git => {
-      await branchAction(git,req,name().trim(),stash());
+      await branchAction(git,{...req,mainline:parent()},name().trim(),stash());
       w.resetNavigation();
     });
   }
@@ -60,6 +62,14 @@ function Confirm(p:{w:Workbench;request:Request}) {
     <Label text={req.action+" · "+req.head} bold size="title"/>
     <If when={req.action==="Cherry-pick"} else={<Label text={req.target.name+"  "+shortSha(req.target.sha)} tone="accent" />}>
       <Label text={"Apply "+req.commits?.length+" commits in this order"} tone="muted"/>
+      <If when={merge}>{m =>
+        <If when={req.commits?.length===1} else={<Label text="Select merge commits separately." tone="negative"/>}>
+          <MenuButton accessibilityLabel="Choose mainline" items={m().parents.map((id,i)=>({id:String(i+1),label:"Parent "+(i+1)+" · "+shortSha(id),checked:parent()===i+1}))}
+            onSelect={e=>parent.set(Number(e.id))}>
+            <Label text={parent()?"Mainline · "+shortSha(m().parents[parent()-1]):"Choose mainline parent…"} tone="accent"/>
+          </MenuButton>
+        </If>
+      }</If>
       <Scroll style={{maxHeight:160}}>
         <Each of={req.commits ?? []}>{c => <Label text={shortSha(c().sha)+"  "+c().title} size="meta"/>}</Each>
       </Scroll>
@@ -77,7 +87,7 @@ function Confirm(p:{w:Workbench;request:Request}) {
     </If>
     <View class="flex-row justify-end">
       <Button label="Cancel" action={() => w.dialog.set(null)}/>
-      <Button primary label={req.action} disabled={(input && !name().trim()) || !!w.writing() || w.busy().includes("Changes")} action={execute}/>
+      <Button primary label={req.action} disabled={(req.action==="Cherry-pick" && !!merge && !parent()) || (input && !name().trim()) || !!w.writing() || w.busy().includes("Changes")} action={execute}/>
     </View>
   </View>;
 }

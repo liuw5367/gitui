@@ -53,7 +53,28 @@ await app.waitUntil(() => app.texts().includes("Cherry-pick succeeded"))
     assert (repo/"one").exists() and (repo/"two").exists()
 
 
-for case in [cherry]:
+def conflict():
+    git("switch","-qc","other")
+    add("base","Conflicting patch")
+    git("switch","-q","main")
+    add("base","Local update")
+    original=git("rev-parse","HEAD")
+    for action in ["Abort","Skip"]:
+        drive(f"""
+await app.rightClick("Conflicting patch")
+await app.chooseMenuItem("Cherry-pick…")
+await app.wait(250)
+await app.press("Cherry-pick")
+await app.waitUntil(() => app.texts().includes("Cherry-pick in progress · 1 conflicts"))
+await app.press("{action}")
+await app.press("Confirm {action}")
+await app.waitUntil(() => app.texts().includes("{action} succeeded"))
+""")
+        assert git("rev-parse","HEAD")==original
+        assert not git("status","--porcelain")
+
+
+for case in [cherry,conflict]:
     if len(sys.argv)>1 and case.__name__ not in sys.argv[1:]:
         continue
     with tempfile.TemporaryDirectory(dir="/private/tmp",prefix="gitui-history-") as folder:

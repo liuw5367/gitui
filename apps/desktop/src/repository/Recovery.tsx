@@ -30,11 +30,13 @@ export function Recovery(p:{w:Workbench}) {
           </MenuButton>
         </If>
         <Button label="Continue" disabled={!!conflicts().length || !!w.writing()} action={()=>confirm.set({state:state(),action:"Continue"})}/>
+        <If when={state().kind!=="Merge"}><Button label="Skip" disabled={!!w.writing()} action={()=>confirm.set({state:state(),action:"Skip"})}/></If>
         <Button label="Abort" disabled={!!w.writing()} action={()=>confirm.set({state:state(),action:"Abort"})}/>
       </View>
       <If when={confirm()}>{choice =>
         <View class="flex-row items-center">
           <Label grow size="meta" tone="negative" text={choice().path ? "Stage edited file: "+choice().path :
+            choice().action==="Skip" ? "Discard resolution edits and skip the current commit?" :
             choice().action==="Abort" ? "Discard resolution edits and abort?" : "Continue with the staged resolution?"}/>
           <Button label="Cancel" action={()=>confirm.set(null)}/>
           <Button primary label={"Confirm "+choice().action} action={execute}/>

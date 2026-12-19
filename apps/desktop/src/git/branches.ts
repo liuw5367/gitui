@@ -8,7 +8,7 @@ import { references, type Ref } from "./refs";
 export interface Base { head:string; sha:string; ref?:Ref }
 export type Target = Ref | {kind:"Commit";name:string;sha:string;current:false};
 export type Action = "Switch" | "Track" | "Create" | "Rename" | "Delete" | "Detach" | "Merge" | "Rebase" | "Cherry-pick";
-export interface Request extends Base { action:Action; target:Target; commits?:Commit[] }
+export interface Request extends Base { action:Action; target:Target; commits?:Commit[]; mainline?:number }
 
 export async function verify(git:Git, request:Base) {
   if (await pending(git)) throw Error("Finish or abort the current operation first.");
@@ -27,9 +27,12 @@ export async function branchAction(git:Git, request:Request, name:string, autoSt
   if (action==="Cherry-pick") {
     const commits=request.commits ?? [];
     if (!commits.length || !request.ref || target.kind!=="Commit") throw Error("Select commits and a local branch first");
-    if (commits.some(c=>c.parents.length>1)) throw Error("Select non-merge commits or choose a mainline parent first");
+    const mainline = request.mainline ?? 0;
+    const merge = commits.find(c=>c.parents.length>1);
+    if (merge && (commits.length!==1 || !merge.parents[mainline-1]))
+      throw Error("Pick merge commits separately and select a mainline parent");
     if ((await changes(git)).some(f=>f.source!=="untracked")) throw Error("Commit or stash tracked edits first");
-    return git.run(["cherry-pick","--",...commits.map(c=>c.sha)],{timeout:120000});
+    return git.run(["cherry-pick",...(merge?["-m",String(mainline)]:[]),"--",...commits.map(c=>c.sha)],{timeout:120000});
   }
   if (action==="Merge" || action==="Rebase") {
     if (!request.ref || target.current) throw Error("Choose another branch and attach HEAD first");
