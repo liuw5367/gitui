@@ -1,0 +1,62 @@
+import { spawn } from "process";
+
+export class GitFailure extends Error {
+  constructor(public operation: string, public code: number | null, message: string) {
+    super(message || operation + " failed");
+  }
+}
+
+export interface Entry { operation: string; ms: number; code: number | null }
+type Options = { input?: string; timeout?: number; limit?: number; chunk?: (data: string) => void };
+const reads = ["--version", "rev-parse", "status", "diff", "diff-tree", "log", "show",
+  "for-each-ref", "rev-list", "symbolic-ref", "ls-tree"];
+
+export class Git {
+  private tasks = new Set<() => void>();
+  private closed = false;
+  constructor(readonly path: string, private log: (entry: Entry) => void = () => {}) {}
+  get pending() { return this.tasks.size; }
+  cancel() {
+    this.closed = true;
+    for (const stop of this.tasks) stop();
+  }
+
+  run(args: string[], opts: Options = {}): Promise<string> {
+    return new Promise((resolve, reject) => {
+      const operation = args[0];
+      if (this.closed || !reads.includes(operation)) throw Error("Unavailable Git operation");
+      const started = Date.now();
+      // 目录只作为 Git 参数传递。不开启宿主对整个文件系统的写权限。
+      const child = spawn("git", ["--no-optional-locks", "--no-pager", "--literal-pathspecs",
+        "-c", "core.fsmonitor=false", "-c", "color.ui=false", "-c", "core.quotePath=false",
+        ...(this.path ? ["-C", this.path] : []), ...args],
+        { timeoutMs: opts.timeout ?? 30000, stdin: opts.input === undefined ? "null" : "pipe" });
+      const stop = () => child.kill();
+      this.tasks.add(stop);
+      let output = "", error = "", failure = "";
+      child.on("stderr", text => { error = (error + text).slice(0, 1024); });
+      child.on("stdout", text => {
+        if (failure || this.closed) return;
+        try {
+          if (opts.chunk) opts.chunk(text);
+          else if (output.length + text.length <= (opts.limit ?? 16 * 1024 * 1024)) output += text;
+          else throw Error("Output exceeds preview limit");
+        } catch (e) { failure = String(e); stop(); }
+      });
+      child.on("exit", e => {
+        this.tasks.delete(stop);
+        const code = e.code ?? null;
+        // 日志只记录命令种类、时长与退出码，绝不保留参数和文件内容。
+        this.log({ operation, ms: Date.now() - started, code });
+        if (this.closed) reject(Error("Cancelled"));
+        else if (code !== 0 || failure || e.error) reject(new GitFailure(operation, code,
+          failure || e.error || error.trim() || e.signal || "Command failed"));
+        else resolve(output);
+      });
+      if (opts.input !== undefined) {
+        try { child.write(opts.input); child.end(); }
+        catch (e) { failure = String(e); stop(); }
+      }
+    });
+  }
+}

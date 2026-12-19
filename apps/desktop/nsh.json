@@ -4,7 +4,7 @@
   "version": "1.0.0",
   "build": 1,
   "appearance": "system",
-  "capabilities": { "clipboard": true, "windows": true },
+  "capabilities": { "clipboard": true, "windows": true, "process": { "execute": ["git"] } },
   "icon": "icon.png",
   "dependencies": {
     "nsh-ui-sdk": {

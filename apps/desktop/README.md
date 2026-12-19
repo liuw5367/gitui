@@ -13,3 +13,5 @@ macOS 原生 TSX 入口，使用 Apple Silicon Homebrew NSH 0.10.1。进入本�
 切换仓库时仅在窗口内保存各仓库的搜索和提交草稿。关闭主窗口会丢弃示例会话和草稿，Dock 重开后回到默认 Changes。无头测试包含 10 次关闭重开；macOS 原生驱动不支持模拟 reopen，仅执行 App.test.tsx。窗口关闭不保证进程 RSS 立即下降。
 
 内容选区和复制按钮使用系统剪贴板。临时提示可悬停暂停或点击关闭。打包使用 `nsh package --target macos --sign - -o .nsh/package`，仅供本地验证。
+
+Git 读取使用 PATH 中的 git，参数数组传递 -C 工作目录，关闭可选锁与 fsmonitor。日志仅记录子命令、耗时与退出码。读取任务随会话取消，默认超时 30 秒。
