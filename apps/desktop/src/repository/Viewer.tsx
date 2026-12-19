@@ -1,9 +1,9 @@
 import { Sha } from "../ui/Sha";
-import { signal, View } from "nsh";
+import { Scroll, Text, signal, View } from "nsh";
 import { DiffView } from "nsh/base";
 import { colors, transition, type } from "../design/theme";
 import { Button, Label, Segments } from "../ui/Controls";
-import { CopyButton } from "../ui/Copy";
+import { CopyButton, Selectable } from "../ui/Copy";
 import { Timeline } from "./Timeline";
 import type { Workbench } from "./workbench";
 
@@ -33,16 +33,23 @@ export function Viewer(p: { w: Workbench }) {
           </If>
           <Label text={file().oldPath ? file().oldPath+" → "+file().path : file().path} bold grow />
           <CopyButton label="Copy path" text={file().path} />
-          <View style={{width:138}}><Segments label="Diff layout" options={["Unified","Split"]} value={mode()} change={v => mode.set(v)} /></View>
+          <If when={!file().object}><View style={{width:138}}><Segments label="Diff layout" options={["Unified","Split"]} value={mode()} change={v => mode.set(v)} /></View></If>
           <Button compact label={w.full()?"Restore":"Maximize"} icon={w.full()?"Minimize2":"Maximize2"}
             action={() => {transition(); w.full.set(!w.full());}} />
           <Button compact label="Close diff" icon="X" action={() => w.showFile(null)} />
         </View>
+        <If when={w.preview().text}>
+          <Scroll class="flex-1 px-3 py-2"><Selectable>
+            <Text style={{fontFamily:"Menlo",fontSize:type.meta,color:colors().ink}}>{w.preview().text}</Text>
+          </Selectable></Scroll>
+        </If>
+        <If when={!w.preview().text}>
         <If when={w.preview().patch} else={<View class="flex-1 items-center justify-center px-4">
           <Label text={w.errors().Diff || w.preview().message || "Loading diff…"} tone="muted" />
         </View>}>
           <DiffView class="flex-1" patch={w.preview().patch} lineNumbers fontSize={type.meta}
             layout={mode()==="Split" ? "split" : "unified"}/>
+        </If>
         </If>
       </View>
     }</If>

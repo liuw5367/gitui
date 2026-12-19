@@ -161,6 +161,15 @@ await app.press("Select commits")
 await app.waitUntil(() => app.texts().includes("2 commits"))
 await app.press("Compare")
 await app.waitUntil(() => app.texts().includes("Separate") && app.texts().includes("新名称.txt"))
+await app.press("Update workspace")
+await app.press("Repository tree")
+await app.waitUntil(() => app.texts().includes("Repository files"))
+await app.press("新名称.txt")
+await app.waitUntil(() => app.texts().includes("rename me"))
+await app.press("logo.bin")
+await app.waitUntil(() => app.texts().includes("Binary file"))
+await app.press("Show changes")
+await app.waitUntil(() => app.texts().includes("Changed files"))
 """
     if "--write" in sys.argv:
         def drive(actions):

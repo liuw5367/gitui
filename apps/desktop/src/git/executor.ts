@@ -9,7 +9,7 @@ export class GitFailure extends Error {
 export interface Entry { operation: string; ms: number; code: number | null }
 type Options = { input?: string; timeout?: number; limit?: number; chunk?: (data: string) => void };
 const reads = ["--version", "rev-parse", "status", "diff", "diff-tree", "log", "show",
-  "for-each-ref", "rev-list", "symbolic-ref", "ls-tree"];
+  "for-each-ref", "rev-list", "symbolic-ref", "ls-tree","cat-file"];
 
 export class Git {
   private tasks = new Set<() => void>();

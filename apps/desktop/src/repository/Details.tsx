@@ -39,11 +39,16 @@ export function Details(p: { w: Workbench }) {
       <View class="flex-row items-center gap-1">
         <Label text={w.refs().filter(r => r.sha === commit().sha).map(r => r.name).join(", ")} size="meta" tone="accent" grow />
         <Sha value={commit().sha} />
+        <Button compact icon={w.tree()?"ListTree":"FolderTree"} label={w.tree()?"Show changes":"Repository tree"} action={() => {
+          w.tree.set(!w.tree()); w.showTab("Commit");
+        }} />
+        <If when={!w.tree()}>
         <Label text={"+"+sum("added")} tone="positive" size="small" />
         <Label text={"−"+sum("deleted")} tone="negative" size="small" />
+        </If>
       </View>
       </If>
-      <Each of={[commit().sha]}>{() => <FileTree groups={w.detail().groups ?? [{title:"Changed files",files:w.detail().files}]}
+      <Each of={[commit().sha+String(w.tree())]}>{() => <FileTree groups={w.detail().groups ?? [{title:w.tree()?"Repository files":"Changed files",files:w.detail().files}]}
         empty={w.busy().includes("Details") ? "Loading…" : w.errors().Details || "Empty commit"}
         current={w.active()} select={f => w.showFile(f)} />}</Each>
     </View>

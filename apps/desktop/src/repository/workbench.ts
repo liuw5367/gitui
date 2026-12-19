@@ -1,3 +1,4 @@
+import { snapshot, contents } from "../git/snapshot";
 import { Git } from "../git/executor";
 import { diff } from "../git/diff";
 import { combined, details } from "../git/details";
@@ -69,6 +70,7 @@ export class Workbench extends Session {
     });
   }
   picked = signal<Commit[]>([]);
+  tree = signal(false);
   comparing = signal(false);
   private anchor = "";
   detail = signal<{ body:string; files:Change[]; groups?:Group[] }>({ body:"", files:[] });
@@ -80,6 +82,10 @@ export class Workbench extends Session {
     this.detail.set({body:"",files:[]});
     const c = this.selected();
     const selected = this.picked();
+    if (tab === "Commit" && c && this.tree()) {
+      void this.read("Details",git => snapshot(git,c), value => this.detail.set(value));
+      return;
+    }
     if (tab === "Commit" && c) void this.read("Details", git => selected.length>1 ?
       combined(git,selected,this.comparing()) : details(git,c), value => {
       this.detail.set(value);
@@ -103,6 +109,7 @@ export class Workbench extends Session {
         selected = all.filter(row => ids.has(row.sha));
       }
     }
+    this.tree.set(false);
     this.comparing.set(false);
     this.picked.set(selected);
     this.selected.set(selected.find(row => row.sha===c.sha) ?? selected[0] ?? null);
@@ -113,6 +120,7 @@ export class Workbench extends Session {
   locate(ref: Ref) {
     this.anchor = "";
     this.picked.set([]);
+    this.tree.set(false);
     this.comparing.set(false);
     this.target.set(ref);
     this.cancel("Locate");
@@ -154,13 +162,13 @@ export class Workbench extends Session {
       ({ title, files:this.files().filter(f => f.source === source) }));
   }
   full = signal(false);
-  preview = signal<{patch?:string;message?:string}>({});
+  preview = signal<{patch?:string;text?:string;message?:string}>({});
   showFile(file: Change | null) {
     this.cancel("Diff");
     this.preview.set({});
     if (!file) this.full.set(false);
     this.active.set(file);
-    if (file) void this.read("Diff", git => diff(git,file,file.revision ?? this.selected()), data => this.preview.set(data));
+    if (file) void this.read<{patch?:string;text?:string;message?:string}>("Diff", git => file.object ? contents(git,file) : diff(git,file,file.revision ?? this.selected()), data => this.preview.set(data));
   }
   refresh() {
     if (this.writing()) return;

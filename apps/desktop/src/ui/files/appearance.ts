@@ -27,7 +27,7 @@ export function fileIcon(file: Change): IconName {
 
 export function statusTone(status?: string) {
   switch (status) {
-    case undefined: return "ink";
+    case "": case undefined: return "ink";
     case "A": return "positive";
     case "D": case "U": return "negative";
     case "M": return "modified";
