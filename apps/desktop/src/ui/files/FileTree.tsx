@@ -1,3 +1,4 @@
+import { fileIcon, statusTone } from "./appearance";
 import { computed, List, signal, View } from "nsh";
 import { Input } from "nsh/base";
 import type { ListRef, Modifiers } from "nsh/types";
@@ -76,16 +77,15 @@ export function FileTree(p: { groups: Group[]; select: (file: Change) => void; c
             p.current && identity(p.current) === row().id)) || (!row().file && cursor() === row().id) ? colors().selected : undefined }}
         onKeyDown={e => move(visible().find(i => i.id === cursor()) ?? row(),e.key,e.modifiers)}
         onPress={e => choose(row(),e.modifiers)}>
-        <Icon name={row().file ? "FileCode" : row().open ? "ChevronDown" : "ChevronRight"} size={14} color={colors().muted} />
-        <Label text={row().title} bold={!row().depth} grow />
+        <Icon name={row().file ? fileIcon(row().file!) : row().open ? "ChevronDown" : "ChevronRight"} size={14} color={colors().muted} />
+        <Label text={row().title} tone={statusTone(row().file?.status)} bold={!row().depth} grow />
         <If when={row().folder}><View style={{maxWidth:60}}><Label text={row().folder!} tone="muted" size="small" /></View></If>
         <If when={row().count}><Label text={String(row().count)} size="small" tone="muted" /></If>
         <If when={row().file}>{file => <>
           <If when={file().source === "index"}><Label text="Index" size="small" tone="muted" /></If>
           <If when={stats() && file().added}><Label text={"+"+file().added} tone="positive" size="small" mono /></If>
           <If when={stats() && file().deleted}><Label text={"−"+file().deleted} tone="negative" size="small" mono /></If>
-          <Label text={file().status} size="small" bold tone={file().status==="A" ? "positive" :
-            file().status==="D" || file().status==="U" ? "negative" : file().status==="M" ? "modified" : "accent"} />
+          <Label text={file().status} size="small" bold tone={statusTone(file().status)} />
         </>}</If>
       </View>}
     </List>
