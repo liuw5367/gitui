@@ -318,7 +318,27 @@ await app.waitUntil(() => app.texts().includes("Commit succeeded"))
     git("restore","part.txt")
 
 
-for case in [cherry,conflict,reword,squash,interactive,undo,merge_pick,blocked,partial_lines,direct,direct_line]:
+def edges():
+    file=repo/"示例 🐈.txt"
+    middle=b"same\r\n"*15
+    before=b"old\r\n"+middle+b"end"
+    after=b"new\r\n"+middle+b"changed\r\n"
+    file.write_bytes(before)
+    git("add",file.name)
+    git("commit","-qm","Mixed endings")
+    file.write_bytes(after)
+    drive("""
+await app.press("示例 🐈.txt")
+await app.waitUntil(()=>app.texts().some(t=>t.endsWith(" / 2")))
+await app.press("Select change 1")
+await app.press("Stage")
+await app.waitUntil(()=>app.texts().includes("Stage lines succeeded"))
+""","Default Changelist")
+    assert subprocess.check_output(["/usr/bin/git","show",":"+file.name],cwd=repo,env=env)==b"new\r\n"+middle+b"end"
+    assert file.read_bytes()==after
+    git("restore","--staged","--worktree","--",file.name)
+
+for case in [edges,cherry,conflict,reword,squash,interactive,undo,merge_pick,blocked,partial_lines,direct,direct_line]:
     if len(sys.argv)>1 and case.__name__ not in sys.argv[1:]:
         continue
     with tempfile.TemporaryDirectory(dir="/private/tmp",prefix="gitui-history-") as folder:

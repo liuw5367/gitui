@@ -1,5 +1,5 @@
 import { expect, test } from "nsh/test";
-import { parsePatch, selectedPatch } from "./src/git/partial";
+import { partial, parsePatch, selectedPatch } from "./src/git/partial";
 
 test("partially selected edits preserve the untouched source on each side",()=>{
   const patch=parsePatch("diff --git a/a b/a\nindex 123..456 100644\n--- a/a\n+++ b/a\n@@ -1,3 +1,3 @@\n keep\n-old\n+new\n end\n");
@@ -33,4 +33,19 @@ test("native ranges map both sides, skip context and check offsets after gaps",a
   expect(await changes([{side:"old",start:3,end:3}])).toEqual(["-e"]);
   await expect(changes([{side:"old",start:1,end:1}])).rejects.toThrow();
   await expect(changes([{side:"new",start:3,end:4}])).rejects.toThrow();
+});
+
+import { Git } from "./src/git/executor";
+
+test("stale preview stops before apply and final newline needs a whole block",async()=>{
+  const header="diff --git a/a b/a\nindex 123..456 100644\n--- a/a\n+++ b/a\n";
+  const preview=header+"@@ -1 +1 @@\n-old\n\\ No newline at end of file\n+new\n";
+  const block=parsePatch(preview).blocks[0];
+  const ids=new Set([block.lines[0].id]);
+  expect(()=>selectedPatch(parsePatch(preview),ids,false)).toThrow();
+  const git=new Git(".");
+  const calls:string[]=[];
+  git.run=async args=>{calls.push(args[0]);return preview.replace("+new","+later");};
+  await expect(partial(git,{path:"a",source:"work",status:"M"},preview,3,ids,"Stage lines")).rejects.toThrow();
+  expect(calls).toEqual(["diff"]);
 });
