@@ -1,3 +1,4 @@
+import { Workspace } from "./Workspace";
 import { cleanup, keymap, Scroll, signal, Text, View } from "nsh";
 import { Input } from "nsh/base";
 import { colors, type } from "../design/theme";
@@ -61,9 +62,7 @@ export function Browser() {
   keymap.bind("escape", () => { if (picker()) toggle(); });
   const matches = () => paths().filter(p => p.toLowerCase().includes(query().toLowerCase()));
   return <View class="flex-1" style={{ backgroundColor: colors().sidebar }}>
-    <If when={current()}>{repo =>
-      <Button icon="FolderGit2" label={repo().name} action={toggle}/>
-    }</If>
+    <Each of={current() ? [current()!] : []}>{repo => <Workspace repo={repo()} switcher={toggle} />}</Each>
     <If when={picker() && current()}><View class="absolute inset-0 bg-black/10" onPress={toggle} /></If>
     <If when={!current() || picker()}>
       <View class="absolute self-center p-5 gap-3 rounded-xl shadow-md"
