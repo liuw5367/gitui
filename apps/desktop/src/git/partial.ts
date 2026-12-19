@@ -1,0 +1,82 @@
+import type { Change } from "./parse";
+import { diff } from "./diff";
+import type { Git } from "./executor";
+
+export interface PatchLine { id:number; raw:string; before?:number; after?:number }
+export interface Block { header:string; old:number; next:number; lines:PatchLine[] }
+export interface PartialPatch { header:string; blocks:Block[] }
+export type PartialAction = "Stage lines" | "Unstage lines" | "Discard lines";
+
+// 仅解析预览中的单文件普通文本补丁。保留 CR 和未终止行标记，拒绝含模式变更等额外元数据的输入。
+export function parsePatch(patch:string):PartialPatch {
+  const lines=patch.split("\n");
+  if (lines.pop()!=="") throw Error("Incomplete patch");
+  let i=0;
+  while (i<lines.length && !lines[i].startsWith("@@ ")) i++;
+  const prefix=lines.slice(0,i);
+  if (prefix.length!==4 || !prefix[0].startsWith("diff --git ") || !prefix[1].startsWith("index ") ||
+      !prefix[2].startsWith("--- ") || !prefix[3].startsWith("+++ "))
+    throw Error("Use whole-file actions for this patch.");
+  const blocks:Block[]=[];
+  while (i<lines.length) {
+    const header=lines[i++];
+    // @@ -旧行号,旧行数 +新行号,新行数 @@ 的行数为 1 时 Git 会省略逗号和行数。
+    const match=/^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/.exec(header);
+    if (!match) throw Error("Unsupported patch header");
+    const old=Number(match[1]),next=Number(match[3]);
+    const block:Block={header,old,next,lines:[]};
+    let left=old,right=next;
+    while (i<lines.length && !lines[i].startsWith("@@ ")) {
+      const raw=lines[i++];
+      if (raw.startsWith("\\ ")) {
+        if (!block.lines.length) throw Error("Unexpected newline marker");
+        block.lines[block.lines.length-1].raw+="\n"+raw;
+        continue;
+      }
+      if (![" ","+","-"].includes(raw[0])) throw Error("Unsupported change");
+      block.lines.push({id:i,raw,before:raw[0]==="+"?undefined:left++,after:raw[0]==="-"?undefined:right++});
+    }
+    if (left-old!==Number(match[2]??1) || right-next!==Number(match[4]??1)) throw Error("Incomplete change");
+    blocks.push(block);
+  }
+  return {header:prefix.join("\n")+"\n",blocks};
+}
+
+export const changed = (line:PatchLine)=>line.raw[0]!==" ";
+
+export function selectedPatch(patch:PartialPatch,ids:Set<number>,reverse:boolean) {
+  let result=patch.header, offset=0;
+  for (const block of patch.blocks) {
+    const edits=block.lines.filter(changed);
+    const selected=edits.filter(line=>ids.has(line.id));
+    if (!selected.length) continue;
+    if (selected.length!==edits.length && block.lines.some(line=>line.raw.includes("\n")))
+      throw Error("Select the whole block when the final newline changes.");
+    const output:string[]=[];
+    for (const line of block.lines) {
+      if (!changed(line) || ids.has(line.id)) output.push(line.raw);
+      // 正向暂存以旧侧为准，反向撤销以新侧为准。未选源行保留为上下文。
+      else if (line.raw[0]===(reverse?"+":"-")) output.push(" "+line.raw.slice(1));
+    }
+    const minus=output.filter(l=>l[0]!=="+").length;
+    const plus=output.filter(l=>l[0]!=="-").length;
+    const old=reverse?block.next-offset:block.old;
+    const next=reverse?block.next:block.old+offset;
+    result+="@@ -"+old+","+minus+" +"+next+","+plus+" @@\n"+output.join("\n")+"\n";
+    offset+=plus-minus;
+  }
+  if (result===patch.header) throw Error("Select at least one change");
+  return result;
+}
+
+export async function partial(git:Git,file:Change,preview:string,context:number,ids:Set<number>,action:PartialAction) {
+  if (file.status!=="M" || file.source!==(action==="Unstage lines"?"index":"work"))
+    throw Error("Select a modified tracked file");
+  const current=await diff(git,file,null,context,false);
+  if (current.patch!==preview) throw Error("File changed. Refresh before applying a partial patch.");
+  const input=selectedPatch(parsePatch(preview),ids,action!=="Stage lines");
+  const args=["apply","--whitespace=nowarn",...(action!=="Discard lines"?["--cached"]:[]),
+    ...(action==="Stage lines"?[]:["--reverse"])];
+  await git.run([...args,"--check"],{input});
+  await git.run(args,{input});
+}

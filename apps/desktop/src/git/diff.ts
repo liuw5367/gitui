@@ -11,7 +11,7 @@ export async function diff(git: Git, f: Change, commit: Commit | null, lines=3, 
   const base = f.source === "commit" ? comparison(commit!) :
     f.source === "index" ? ["diff","--cached"] : ["diff"];
   const paths = f.oldPath ? [f.oldPath, f.path] : [f.path];
-  const options = ["--unified="+lines,...(ignore?["--ignore-all-space"]:[])];
+  const options = ["--src-prefix=a/","--dst-prefix=b/","--unified="+lines,...(ignore?["--ignore-all-space"]:[])];
   const args = f.source === "untracked"
     ? ["diff","--no-index","--no-ext-diff","--no-textconv","--no-color",...options,"--","/dev/null",f.path]
     : [...base,...diffFlags,"--patch",...options,"--",...paths];
