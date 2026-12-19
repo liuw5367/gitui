@@ -6,6 +6,11 @@ import shutil
 import subprocess
 import tempfile
 import time
+import sys
+import struct
+import zlib
+
+images="--images" in sys.argv
 
 os.chdir(Path(__file__).resolve().parent)
 with tempfile.TemporaryDirectory(dir="/private/tmp", prefix="gitui-perf-") as directory:
@@ -23,6 +28,19 @@ with tempfile.TemporaryDirectory(dir="/private/tmp", prefix="gitui-perf-") as di
             yield f"commit refs/heads/main\ncommitter Test <probe@example.invalid> {1650000000+i} +0000\ndata {len(message)}\n{message}\n\n"
         yield "done\n"
     git("fast-import","--quiet",data="".join(history()))
+    if images:
+        # 每侧使用不同颜色，防止解码缓存把全部测试样本视为同一张图。
+        def png(n):
+            def chunk(kind,data):
+                return struct.pack(">I",len(data))+kind+data+struct.pack(">I",zlib.crc32(kind+data))
+            rows=(b"\0"+bytes([10*n,100,150])*3200)*2000
+            return (b"\x89PNG\r\n\x1a\n"+chunk(b"IHDR",struct.pack(">2I5B",3200,2000,8,2,0,0,0))+
+                    chunk(b"IDAT",zlib.compress(rows))+chunk(b"IEND",b""))
+        for i in range(10):
+            (repo/f"sample{i}.png").write_bytes(png(i))
+        git("add",".")
+        for i in range(10):
+            (repo/f"sample{i}.png").write_bytes(png(i+10))
     app=root/"probe"
     shutil.copytree("src",app/"src")
     for name in ["App.tsx","nsh.lock","icon.png","tsconfig.json"]:
@@ -67,26 +85,65 @@ with tempfile.TemporaryDirectory(dir="/private/tmp", prefix="gitui-perf-") as di
   }
   void cycle();
   keymap.bind("mod+shift+d"'''.replace('ROOT',directory))
+    if images:
+        inject("probe.ts","sessions:0","loaded:0,sessions:0")
+        inject("src/ui/diff/ImagePreview.tsx","import { Image,", 'import { live } from "../../../probe";\nimport { Image,')
+        inject("src/ui/diff/ImagePreview.tsx",'<Image class="flex-1"', '<Image onLoad={()=>live.loaded++} class="flex-1"')
+        inject("src/repository/Workspace.tsx","  live.sessions++;", """
+  live.sessions++;
+  async function compare() {
+    const wait=(ms:number)=>new Promise<void>(done=>setTimeout(done,ms));
+    await wait(2100);
+    for (let i=0;i<10;i++) {
+      const file=w.files().find(f=>f.source==="work" && f.path==="sample"+i+".png");
+      if (!file) throw Error("Image missing");
+      w.showFile(file);
+      for (let j=0;j<100 && live.loaded<(i+1)*2;j++) await wait(100);
+      if (live.loaded<(i+1)*2) throw Error("Images did not load");
+      await wait(300);
+      await writeFile("ROOT/image"+i,JSON.stringify(live));
+    }
+    w.showFile(null);
+    await wait(2000);
+    await writeFile("ROOT/released",JSON.stringify({...live,preview:!!w.preview().media}));
+    await wait(500);
+    Window.get("main")?.close();
+  }
+  void compare();
+""".replace("ROOT",directory))
+        inject("src/repository/Workspace.tsx","import { live }",'import { writeFile } from "fs/promises";\nimport { Window } from "nsh/desktop";\nimport { live }')
+        inject("App.tsx","round<10","round<1")
+        inject("App.tsx","await wait(600);","while(visible()) await wait(100);")
+        inject("App.tsx","if (round<9)","if (false)")
     subprocess.run(["/opt/homebrew/bin/nsh","package","--target","macos","--sign","-","-o","dist"],
                    cwd=app,env=env,check=True)
     bundle=app/"dist/GitUIMemory.app"
     child=subprocess.Popen([str(bundle/"Contents/MacOS/GitUIMemory")],env=env)
     try:
-        for i in range(10):
-            for phase in ["open","closed"]:
-                marker=root/(phase+str(i))
+        peak=0
+        for i in range(1 if images else 10):
+            phases=["open"]+(["image"+str(n) for n in range(10)]+["released"] if images else [])+["closed"]
+            for phase in phases:
+                marker=root/(phase+str(i) if phase in ("open","closed") else phase)
                 for tick in range(150):
                     if marker.exists() and marker.stat().st_size: break
                     if child.poll() is not None: raise RuntimeError("Probe exited early")
+                    if images:
+                        peak=max(peak,int(subprocess.check_output(["ps","-o","rss=","-p",str(child.pid)])))
                     time.sleep(.1)
                 state=json.loads(marker.read_text())
                 rss=int(subprocess.check_output(["ps","-o","rss=","-p",str(child.pid)]))
                 print(i,phase,rss,"KiB",state,flush=True)
-                if phase=="open":
+                if phase.startswith("image"):
+                    assert state["loaded"]==2*(int(phase[5:])+1)
+                elif phase=="released":
+                    assert not state["preview"]
+                elif phase=="open":
                     assert state["sessions"]==1 and state["commits"]==200
                 else:
                     assert not state["open"] and not state["sessions"] and not state["commits"]
-                    if i<9: subprocess.run(["open",str(bundle)],check=True)
+                    if images: print("sampled peak",max(peak,rss),"KiB")
+                    elif i<9: subprocess.run(["open",str(bundle)],check=True)
         child.wait(timeout=5)
     finally:
         if child.poll() is None:
