@@ -46,6 +46,9 @@ export class Workbench extends Session {
   refs = signal<Ref[]>([]);
   target = signal<Ref | null>(null);
   selected = signal<Commit | null>(null);
+  branches = signal<string[]>([]);
+  authors = signal<string[]>([]);
+  filtered() { return this.branches().length + this.authors().length; }
   search = signal("");
   history = signal<Commit[]>([]);
   more = signal(false);
@@ -53,11 +56,11 @@ export class Workbench extends Session {
   loadHistory(append = false) {
     if (append && (!this.more() || this.busy().includes("History"))) return;
     const offset = append ? this.offset : 0;
-    void this.read("History", git => history(git,{text:this.search()},offset), page => {
+    void this.read("History", git => history(git,{text:this.search(),branches:this.branches(),authors:this.authors()},offset), page => {
       const items = new Map((append ? this.history() : []).map(row => [row.sha,row]));
       for (const row of page.rows) items.set(row.sha,row);
       const pin = this.selected();
-      if (this.tab() === "Branches" && !this.search() && pin && !items.has(pin.sha)) {
+      if (this.tab() === "Branches" && !this.search() && !this.filtered() && pin && !items.has(pin.sha)) {
         this.history.set([pin, ...items.values()]);
       } else
         this.history.set([...items.values()]);
@@ -88,7 +91,7 @@ export class Workbench extends Session {
   locate(ref: Ref) {
     this.target.set(ref);
     this.cancel("Locate");
-    if (this.search()) { this.search.set(""); this.loadHistory(); }
+    if (this.search() || this.filtered()) { this.branches.set([]); this.authors.set([]); this.search.set(""); this.loadHistory(); }
     this.selected.set(this.history().find(c => c.sha === ref.sha) ?? null);
     if (!this.selected()) void this.read("Locate", git => commitById(git,ref.sha), row => {
       if (!row) return;

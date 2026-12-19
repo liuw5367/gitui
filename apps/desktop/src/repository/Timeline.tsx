@@ -1,3 +1,4 @@
+import { Filters } from "./Filters";
 import { graph } from "../git/graph";
 import { Graph } from "../ui/Graph";
 import { Sha } from "../ui/Sha";
@@ -17,6 +18,7 @@ function date(seconds: number) {
 
 export function Timeline(p: {w: Workbench}) {
   const w = p.w;
+  const filtering = signal(false);
   const wide = signal(true);
   let ref: ListRef | undefined;
   let delay: number | undefined;
@@ -48,6 +50,8 @@ export function Timeline(p: {w: Workbench}) {
     <View class="flex-row items-center px-4 gap-2 h-12">
       <Label text="History" size="title" bold />
       <Label text={w.busy().includes("History") ? "Loading…" : w.history().length + (w.more() ? "+" : "")} tone="muted" size="meta" grow />
+      <Button label="History filters" compact icon="SlidersHorizontal" primary={filtering() || !!w.filtered()} action={() => filtering.set(!filtering())}/>
+      <If when={w.filtered()}><Label text={String(w.filtered())} tone="accent" size="meta"/></If>
       <View class="flex-row items-center px-2 gap-1 rounded-md" style={{backgroundColor:colors().sidebar}}>
         <Icon name="Search" color={colors().muted} size={14}/>
         <Input accessibilityLabel="Search commits" value={w.search()} placeholder="Message or SHA"
@@ -59,6 +63,8 @@ export function Timeline(p: {w: Workbench}) {
           }} style={{width:wide()?190:140,height:28,fontSize:type.meta,color:colors().ink}} />
       </View>
     </View>
+    <If when={filtering()}><Filters w={w} close={() => filtering.set(false)} /></If>
+    <If when={!filtering()}>
     <View class="flex-row items-center h-7 px-4 gap-3" style={{backgroundColor:colors().toolbar,borderTopWidth:1,borderBottomWidth:1,borderColor:colors().line}}>
       <Label text="Commit" tone="muted" size="meta" grow />
       <If when={wide()}><View style={{ width:105 }}><Label text="Author" size="meta" tone="muted"/></View></If>
@@ -74,7 +80,7 @@ export function Timeline(p: {w: Workbench}) {
       {c => <View class="flex-row items-center px-4 gap-3 hover:bg-black/5 dark:hover:bg-white/10"
         style={{height:32,backgroundColor:w.selected()?.sha === c().sha ? colors().selected : undefined}}
         role="button" focusable onPress={() => w.select(c())}>
-        <If when={!w.search() && lanes().get(c().sha) && lanes().get(c().sha)!.column*12+12 <= graphWidth()}
+        <If when={!w.search() && !w.authors().length && lanes().get(c().sha) && lanes().get(c().sha)!.column*12+12 <= graphWidth()}
           else={<Icon name={c().parents.length > 1 ? "GitMerge":"GitCommitHorizontal"} color={colors().accent} />}>
           <Graph row={lanes().get(c().sha)!} width={graphWidth()} />
         </If>
@@ -90,5 +96,6 @@ export function Timeline(p: {w: Workbench}) {
       </View>}
     </List>
     <If when={w.more()}><Button label="Load more" action={() => w.loadHistory(true)} /></If>
+    </If>
   </View>;
 }

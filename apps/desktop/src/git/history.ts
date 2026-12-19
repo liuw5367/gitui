@@ -16,6 +16,12 @@ export async function history(git: Git, query: HistoryQuery, offset: number) {
   // 至少四位十六进制字符才额外尝试用 Git 解析短提交号。
   if (!offset && /^[0-9a-f]{4,64}$/i.test(text)) {
     const hit = await commitById(git,text).catch(() => undefined);
+    if (hit && query.authors?.length && !query.authors.includes(hit.author+" <"+hit.email+">"))
+      return {rows:page,more:result.length>pageSize};
+    if (hit && query.branches?.length) {
+      const refs = await git.run(["for-each-ref","--contains="+hit.sha,"--format=%(refname)",...query.branches]);
+      if (!refs.split("\n").some(ref => query.branches!.includes(ref))) return {rows:page,more:result.length>pageSize};
+    }
     if (hit && !page.some(c => c.sha === hit.sha)) page.unshift(hit);
   }
   return { rows:page, more:result.length > pageSize };

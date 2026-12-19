@@ -134,6 +134,26 @@ await app.waitUntil(() => app.value("Draft") === "draft one")
     if shots:
         steps += '\nawait app.keyboard.press("mod+shift+d")\nawait app.wait(500)\nawait app.window("gallery").screenshot("../../files.local/shots/gallery.png")\n'
     command = ["/opt/homebrew/bin/nsh","test","--target","macos"]
+    if "--history" in sys.argv:
+        steps = """
+await app.setViewport(1140,740)
+await app.type("Repository path","ROOT")
+await app.press("Open")
+await app.waitUntil(() => app.texts().includes("Update workspace"))
+await app.press("History filters")
+await app.type("Filter options","feature")
+await app.press("Filter refs/heads/feature/test")
+await app.press("Authors")
+await app.type("Filter options","fixture")
+await app.waitUntil(() => app.texts().includes("Test User <fixture@example.invalid>"))
+await app.press("Filter Test User <fixture@example.invalid>")
+await app.press("Apply")
+await app.waitUntil(() => !app.texts().includes("Update workspace") && app.texts().includes("Initial commit"))
+await app.press("History filters")
+await app.press("Clear")
+await app.press("Apply")
+await app.waitUntil(() => app.texts().includes("Update workspace"))
+"""
     if "--write" in sys.argv:
         def drive(actions):
             start = f"""
