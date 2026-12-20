@@ -8,7 +8,7 @@ import { pendingWrite } from "./workbench";
 import { Workspace } from "./Workspace";
 import { cleanup, effect, keymap, Scroll, signal, Text, View } from "nsh";
 import { Input } from "nsh/base";
-import { colors, type } from "../design/theme";
+import { colors, layout, type } from "../design/theme";
 import { Git } from "../git/executor";
 import { fieldStyle, Button, Label } from "../ui/Controls";
 import { Icon } from "../ui/Icon";
@@ -97,13 +97,13 @@ export function Browser() {
   const matches = () => [...new Set([...paths(),...settings().repositories])].filter(p => p.toLowerCase().includes(query().toLowerCase()));
   return <View class="flex-1" style={{ backgroundColor: colors().sidebar }}>
     <Each of={current() ? [current()!] : []}>{repo => <Workspace repo={repo()} settings={()=>preferences.set(true)} switcher={toggle} onWriting={v => writing.set(v)} />}</Each>
-    <If when={picker() && current()}><View class="absolute inset-0 bg-black/10" onPress={toggle} /></If>
+    <If when={picker() && current()}><View class="absolute inset-0" onPress={toggle} /></If>
     <If when={!current() || picker()}>
-      <View class="absolute self-center p-5 gap-3 rounded-xl shadow-md"
-        style={{ top: 48, width: 470, maxHeight: "82%", backgroundColor: colors().canvas }}>
+      <View class="absolute self-center p-3 gap-2 rounded-xl shadow-lg"
+        style={{ top:current()?layout.toolbar:48,left:current()?layout.repositoryLeft:undefined, width: 470, maxHeight: "82%", borderWidth:1,borderColor:colors().line, backgroundColor: colors().canvas }}>
         <View class="flex-row items-center gap-2">
           <Icon name="FolderGit2" size={22} color={colors().accent} />
-          <Label text={current() ? t("Switch repository") : "GitUI"} size="heading" bold grow />
+          <Label text={current() ? t("Switch repository") : "GitUI"} size={current()?"title":"heading"} bold grow />
           <Button compact icon="Settings2" label="Settings" action={()=>preferences.set(true)}/>
           <Button primary icon="FolderOpen" label="Open Repository…" action={browse} />
         </View>
@@ -115,13 +115,13 @@ export function Browser() {
           <Button label="Open" disabled={!query().startsWith("/") || busy()} action={() => activate(query())} />
         </View>
         <If when={busy()}><Label text={t("Opening repository…")} tone="muted" /></If>
-        <If when={settingsError() || error()}><View selectable><Text style={{ color: colors().negative, fontFamily:uiFamily(),fontSize: type.meta }}>{settingsError() || error()}</Text></View></If>
+        <If when={settingsError() || error()}><View selectable><Text style={{ color: colors().negative, fontFamily:uiFamily(),fontSize: type.meta }}>{settingsError() || t(error())}</Text></View></If>
         <Label text={t(settings().repositories.length?"Recent & scanned repositories":"Recent repositories")} size="meta" bold tone="muted" />
         <If when={!matches().length}><Label text={t("No recent repositories")} tone="muted" /></If>
         <Scroll style={{ flexShrink: 1 }}>
           <Each of={matches().slice(0,60)}>{path =>
             <View class="flex-row items-center gap-2">
-              <View class="flex-1 py-2 px-2 rounded-md hover:bg-black/5" role="button" onPress={() => activate(path())}>
+              <View class="flex-1 py-2 px-2 rounded-md hover:bg-black/5 dark:hover:bg-white/10" style={{backgroundColor:path()===current()?.root?colors().selected:undefined}} role="button" onPress={() => activate(path())}>
                 <Label text={path().split("/").pop()!} bold />
                 <Label text={path()} size="meta" tone="muted"/>
               </View>

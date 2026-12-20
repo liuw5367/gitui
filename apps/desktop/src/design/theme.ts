@@ -30,6 +30,8 @@ export const type = {
   get heading(){return appearance().size+9;},
 };
 export const layout = {
+  // 工具栏内边距 8 点，侧栏按钮后留 4 点。弹层从工具栏下沿开始。
+  get repositoryLeft(){return 12+layout.button;},
   sidebar: 278, get toolbar(){return dimension(42,46,50);}, get status(){return dimension(27,30,34);}, radius: 6,
   get button(){return dimension(26,30,34);}, get segment(){return dimension(23,25,28);},
   get search(){return dimension(26,28,32);}, get field(){return dimension(28,32,36);},

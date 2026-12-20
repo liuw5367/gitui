@@ -23,6 +23,7 @@ export function Workspace(p: { repo: Repository; settings:()=>void; switcher: ()
   effect(() => { p.onWriting(!!w.writing()); });
   cleanup(() => w.dispose());
   const width = signal(1160);
+  const repositoryWidth=signal(150);
   const narrow = () => width() < 920;
   const sidebar = splitPreference("layout.sidebar", layout.sidebar, 264, 480);
   const panelWidth = () => Math.min(sidebar.value(), Math.max(264, width()-482));
@@ -58,7 +59,7 @@ export function Workspace(p: { repo: Repository; settings:()=>void; switcher: ()
     <View class="flex-row items-center gap-1 px-2" style={{ height: layout.toolbar,
       backgroundColor: colors().toolbar, borderBottomWidth: 1, borderColor: colors().line }}>
       <Button label="Toggle sidebar" icon="PanelLeft" compact action={() => { transition(); w.sidebar.set(!w.sidebar()); }} />
-      <View role="button" accessibilityLabel="Switch repository" onPress={p.switcher} style={{maxWidth:narrow()?150:260}}
+      <View role="button" accessibilityLabel="Switch repository" onLayout={e=>repositoryWidth.set(e.bounds.size.width)} onPress={p.switcher} style={{maxWidth:narrow()?150:260}}
         class="flex-row items-center gap-2 rounded-md h-8 px-2 hover:bg-black/5 dark:hover:bg-white/10">
         <Icon name="FolderGit2" color={colors().accent} size={glyph.repository} />
         <Label text={p.repo.name} bold /><Icon name="ChevronDown" size={13} color={colors().muted} />
@@ -105,7 +106,7 @@ export function Workspace(p: { repo: Repository; settings:()=>void; switcher: ()
     <If when={w.editorPath()!==null}><FileEditor w={w}/></If>
     <If when={w.stashOpen()}><StashManager w={w} /></If>
     <SyncDialog w={w}/>
-    <BranchDialog w={w}/>
+    <BranchDialog w={w} left={Math.min(width()-440,layout.repositoryLeft+repositoryWidth()+17)} />
     <RestoreDialog w={w}/>
     <If when={w.lines()}><LinePicker w={w}/></If>
     <If when={w.rewrite()}>{req=><RewriteDialog w={w} request={req()}/>}</If>
