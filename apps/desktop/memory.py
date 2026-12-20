@@ -31,7 +31,7 @@ parser.add_argument("--no-diff-view",action="store_true",help="read patches but 
 parser.add_argument("--simple-list",action="store_true")
 args=parser.parse_args()
 if (args.no_diff_view or args.no_details or args.timeline_only) and not args.commits: parser.error("panel controls require --commits")
-if (args.repositories or args.commits) and (args.images or args.no_history or args.welcome or args.no_timeline): parser.error("requires repository history")
+if (args.repositories or args.commits) and (args.images or args.no_history or args.welcome or (args.commits and args.no_timeline)): parser.error("requires repository history")
 if args.images and (args.idle or args.toggle_list or args.filters or args.welcome or args.no_history): parser.error("choose one scenario")
 if (args.toggle_list or args.filters) and (args.simple_list or args.welcome or args.no_history or args.no_timeline): parser.error("toggle requires history")
 same_window=args.repositories or args.commits or args.idle or args.toggle_list or args.filters
