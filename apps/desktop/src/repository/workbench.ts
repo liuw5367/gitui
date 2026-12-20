@@ -19,7 +19,7 @@ import { history, commitById } from "../git/history";
 import type { Commit } from "../git/parse";
 import { references, type Ref } from "../git/refs";
 import { defaults, loadLists, reconcile, saveLists } from "./changelists";
-import { signal } from "nsh";
+import { Storage, signal } from "nsh";
 import { changes, statistics } from "../git/changes";
 import type { Change } from "../git/parse";
 import { Session } from "./session";
@@ -30,6 +30,35 @@ const writes = new Map<string,Promise<void>>();
 export function pendingWrite(root:string) { return writes.get(root); }
 
 export class Workbench extends Session {
+  favorites=signal<string[]>([]);
+  recentBranches=signal<string[]>([]);
+  private branchStore(key:string) { return "branches."+key+":"+this.repo.root; }
+  private branchReady=Promise.all(["favorites","recent"].map(async key=>{
+    const raw=await Storage.getItem(this.branchStore(key));
+    const ids=JSON.parse(raw || "[]");
+    if(Array.isArray(ids)) (key==="favorites"?this.favorites:this.recentBranches).set(ids.filter(v=>typeof v==="string"));
+  })).catch(()=>{});
+  private saveBranches(key:string,ids:string[]) {
+    void Storage.setItem(this.branchStore(key),JSON.stringify(ids)).catch(()=>
+      this.errors.update(old=>({...old,Storage:"Could not save branch preferences"})));
+  }
+  async favorite(full:string) {
+    await this.branchReady;
+    const ids=this.favorites();
+    this.favorites.set(ids.includes(full)?ids.filter(id=>id!==full):[full,...ids]);
+    this.saveBranches("favorites",this.favorites());
+  }
+  async rememberBranch() {
+    await this.branchReady;
+    const full=this.current()?.full;
+    if(!full || this.recentBranches()[0]===full) return;
+    this.recentBranches.set([full,...this.recentBranches().filter(id=>id!==full)].slice(0,6));
+    this.saveBranches("recent",this.recentBranches());
+  }
+  branchRank(full:string) {
+    const i=[...this.favorites(),...this.recentBranches()].indexOf(full);
+    return i<0?Infinity:i;
+  }
   stashOpen=signal(false);
   recoveryStash=signal<Stash|null>(null);
   autoStash=()=>settings().git.autoStash;
@@ -339,6 +368,7 @@ export class Workbench extends Session {
       this.head.set(value.head);
       this.headSha.set(value.sha ?? "");
       this.refs.set(value.refs);
+      void this.rememberBranch();
     });
   }
 }

@@ -3,6 +3,7 @@ import { settings } from "./store";
 // 仅翻译界面文案。文件名、提交内容、分支名、用户输入和 Git 原始输出保持原样。
 const zh:Record<string,string>={
   "Loading diff\u2026":"正在加载差异…",
+  "Favorites":"收藏","Recent branches":"最近使用","Add favorite":"收藏分支","Remove favorite":"取消收藏",
   "Binary file":"二进制文件",
   "Too many lines to preview":"文件行数过多，无法预览",
   "Line too long to preview":"单行过长，无法预览",

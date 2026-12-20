@@ -1,3 +1,4 @@
+import { Favorite } from "./BranchPicker";
 import { t } from "../settings/i18n";
 import { Sha } from "../ui/Sha";
 import { context } from "./BranchMenu";
@@ -12,12 +13,12 @@ import type { Workbench } from "./workbench";
 export function Branches(p: { w: Workbench }) {
   const query = signal("");
   const closed = signal<string[]>([]);
-  const refs = (group: string) => p.w.refs().filter(r => r.kind === group && r.name.toLowerCase().includes(query().toLowerCase()));
+  const refs = (group: string) => p.w.refs().filter(r => (group==="Favorites"?p.w.favorites().includes(r.full):group==="Recent branches"?p.w.recentBranches().includes(r.full):r.kind === group) && r.name.toLowerCase().includes(query().toLowerCase())).sort((a,b)=>group==="Recent branches"?p.w.recentBranches().indexOf(a.full)-p.w.recentBranches().indexOf(b.full):0);
   return <View class="flex-1 gap-2">
     <Input accessibilityLabel="Search branches and tags" placeholder={t("Search branches and tags")} value={query()} onChange={e => query.set(e.value)}
       style={searchStyle()} />
     <Scroll class="flex-1">
-      <Each of={["Local","Remotes","Tags"]}>{group =>
+      <Each of={["Favorites","Recent branches","Local","Remotes","Tags"]}>{group =>
         <If when={refs(group()).length}>
           <View role="button" class="flex-row items-center gap-1 py-2" onPress={() => closed.update(old =>
             old.includes(group()) ? old.filter(g => g !== group()) : [...old,group()])}>
@@ -35,6 +36,7 @@ export function Branches(p: { w: Workbench }) {
                     <If when={r().upstream}><Label text={r().upstream+"  "+r().tracking} tone="muted" size="small"/></If>
                   </View>
                 </View>
+                <If when={r().kind!=="Tags"}><Favorite w={p.w} full={r().full}/></If>
                 <CopyButton label={"Copy "+r().name} text={r().name} />
                 <Sha value={r().sha} label={"Copy SHA "+r().name} />
               </View>

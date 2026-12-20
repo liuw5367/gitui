@@ -9,10 +9,19 @@ import { shortSha } from "../git/parse";
 import { branchAction, type Action, type Request } from "../git/branches";
 import type { Workbench } from "./workbench";
 
+export function Favorite(p:{w:Workbench;full:string}) {
+  const active=()=>p.w.favorites().includes(p.full);
+  const label=()=>active()?"Remove favorite":"Add favorite";
+  return <View role="button" accessibilityLabel={label()+" "+p.full} tooltip={<Hint label={label()}/>}
+    class="items-center justify-center" style={{width:24,height:layout.field}} onPress={()=>void p.w.favorite(p.full)}>
+    <Icon name="Star" size={14} color={active()?colors().modified:colors().muted}/>
+  </View>;
+}
+
 export function BranchPicker(p:{w:Workbench}) {
   const w = p.w;
   const query = signal("");
-  const matches=()=>w.refs().filter(r=>r.kind!=="Tags" && r.name.toLowerCase().includes(query().trim().toLowerCase()));
+  const matches=()=>w.refs().filter(r=>r.kind!=="Tags" && r.name.toLowerCase().includes(query().trim().toLowerCase())).sort((a,b)=>w.branchRank(a.full)-w.branchRank(b.full) || Number(a.kind==="Remotes")-Number(b.kind==="Remotes"));
   return <View class="flex-1 gap-2">
     <View class="flex-row items-center">
       <Label text={t("Switch branch")} bold size="title" grow/>
@@ -34,6 +43,7 @@ export function BranchPicker(p:{w:Workbench}) {
         <Icon name={r().current?"Check":r().kind==="Remotes"?"Cloud":"GitBranch"} size={14} color={colors().accent}/>
         <Label text={r().name} grow bold={r().current}/>
         </View>
+        <Favorite w={w} full={r().full}/>
         <MenuButton tooltip={<Hint label="Branch actions"/>} accessibilityLabel={"Actions "+r().name} items={options(r())}
           style={{width:30,height:30}} class="items-center justify-center" onSelect={e=>w.request(e.id as Action,r())}>
           <Icon name="Ellipsis" color={colors().muted}/>
