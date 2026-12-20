@@ -13,6 +13,7 @@ const zh:Record<string,string>={
   "Compare with Commit…":"与指定提交比较…","Enter a commit SHA":"输入提交 SHA","Unknown commit":"未知提交","File not found":"文件不存在",
   "Restore file…":"恢复文件…","Restore file":"恢复文件","Confirm overwrite":"确认覆盖","Unsaved file draft":"文件存在未保存的草稿","Overwrite local edits. Index unchanged.":"将覆盖本地修改，保留暂存区。",
   "Compare previous version":"比较上一版本","No earlier version":"没有更早的版本","Newer version":"较新版本","Older version":"较早版本",
+  "Blame":"逐行追溯","Previous page":"上一页","Next page":"下一页",
   "Binary file":"二进制文件",
   "Too many lines to preview":"文件行数过多，无法预览",
   "Line too long to preview":"单行过长，无法预览",

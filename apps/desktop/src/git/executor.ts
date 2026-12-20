@@ -16,7 +16,7 @@ function editor(id:string) {
 }
 
 type Options = { rewrite?:{plan:string;editor?:string}; input?: string; timeout?: number; limit?: number; inspect?: (data:string) => void; chunk?: (data: string) => void };
-const reads = ["--version", "rev-parse", "status", "diff", "diff-tree", "log", "show",
+const reads = ["blame", "--version", "rev-parse", "status", "diff", "diff-tree", "log", "show",
   "for-each-ref", "rev-list", "symbolic-ref", "ls-tree","ls-files","cat-file","check-ref-format","remote"];
 
 export class Git {

@@ -1,3 +1,4 @@
+import { Blame } from "./Blame";
 import { planRestore, restoreVersion } from "../git/restoreVersion";
 import { commitById, history } from "../git/history";
 import { treeEntries } from "../git/snapshot";
@@ -12,7 +13,7 @@ import { Button, Label } from "../ui/Controls";
 import { diffStyles } from "../ui/diff/display";
 import type { Workbench } from "./workbench";
 
-export const versionActions=["Compare with Local","Compare with Commit…","Compare previous version","Restore file…"];
+export const versionActions=["Compare with Local","Compare with Commit…","Compare previous version","Blame","Restore file…"];
 type Request=NonNullable<ReturnType<Workbench["version"]>>;
 export function VersionView(p:{w:Workbench;request:Request}) {
   const w=p.w;
@@ -68,6 +69,7 @@ export function VersionView(p:{w:Workbench;request:Request}) {
       if(w.version()===p.request) close();
     },true);
   }
+  if(mode==="Blame") return <Blame w={w} sha={revision.sha} path={file.path} close={close}/>;
   if(mode==="Compare previous version") {
     const rows=w.history();
     const i=rows.findIndex(c=>c.sha===revision.sha);
