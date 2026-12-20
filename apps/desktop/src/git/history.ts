@@ -1,10 +1,10 @@
 import { commits, format } from "./parse";
 import type { Git } from "./executor";
 
-export const pageSize = 200;
+import { historyDefaults } from "../settings/performance";
 export interface HistoryQuery { file?:{path:string;revision:string} | null; text: string; branches?: string[]; authors?: string[] }
 
-export async function history(git: Git, query: HistoryQuery, offset: number) {
+export async function history(git: Git, query: HistoryQuery, offset: number, pageSize=historyDefaults.pageSize) {
   const text = query.text.trim();
   const args = ["log","--no-show-signature","--topo-order","-z","--format="+format,
     "--skip="+offset,"--max-count="+(pageSize+1),"--fixed-strings","--regexp-ignore-case"];

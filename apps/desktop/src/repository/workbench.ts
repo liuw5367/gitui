@@ -15,7 +15,7 @@ import { codeStyle } from "../settings/code";
 import { diff } from "../git/diff";
 import { combined, details } from "../git/details";
 import { transition } from "../design/theme";
-import { history, commitById, pageSize } from "../git/history";
+import { history, commitById } from "../git/history";
 import type { Commit } from "../git/parse";
 import { references, type Ref } from "../git/refs";
 import { defaults, loadLists, reconcile, saveLists } from "./changelists";
@@ -149,6 +149,7 @@ export class Workbench extends Session {
   more = signal(false);
   start = signal(0);
   private pages:Commit[][] = [];
+  private windowOptions=settings().performance;
   range() {
     const first = this.start();
     return (first ? (first+1)+"–" : "")+(first+this.history().length)+(this.more()?"+":"");
@@ -157,12 +158,16 @@ export class Workbench extends Session {
     if (append && (!this.more() || this.busy().includes("History"))) return;
     if (newer && (!this.start() || this.busy().includes("History"))) return;
     if (!newer && !append) this.more.set(false);
+    // 同一次翻页序列沿用原来的页长；只有重新加载第一页才切换到新配置。
+    const options=append || newer ? this.windowOptions : settings().performance;
+    const {pageSize,pages:limit}=options;
     const offset = newer ? this.start()-pageSize : append ? this.start()+this.pages.length*pageSize : 0;
-    void this.read("History", git => history(git,{file:this.fileScope(),text:this.search(),branches:this.branches(),authors:this.authors()},offset), page => {
-      // 只保留三页。按页偏移，避免最后一页不足 200 条时向前翻页出现缺口。
+    void this.read("History", git => history(git,{file:this.fileScope(),text:this.search(),branches:this.branches(),authors:this.authors()},offset,pageSize), page => {
+      this.windowOptions=options;
+      // 按页偏移，避免最后一页不足整页时向前翻页出现缺口。
       const pages = newer ? [page.rows,...this.pages] : append ? [...this.pages,page.rows] : [page.rows];
-      const trimmed = pages.length>3;
-      this.pages = newer ? pages.slice(0,3) : pages.slice(-3);
+      const trimmed = pages.length>limit;
+      this.pages = newer ? pages.slice(0,limit) : pages.slice(-limit);
       this.start.set(newer ? offset : append ? this.start()+(trimmed?pageSize:0) : 0);
       const items = new Map<string,Commit>();
       for (const page of this.pages) for (const row of page) items.set(row.sha,row);
@@ -316,7 +321,7 @@ export class Workbench extends Session {
       const active = this.active();
       if (active && active.source !== "commit")
         this.showFile(rows.find(f => f.source === active.source && f.path === active.path) ?? null);
-      void this.read("Statistics", git => statistics(git,rows), files => this.files.set(files));
+      if (settings().performance.statistics) void this.read("Statistics", git => statistics(git,rows), files => this.files.set(files));
     });
     void this.read("Stash",stashHistory,rows=>{
       this.stash.set(rows[0] ?? null);

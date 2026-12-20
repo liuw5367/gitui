@@ -265,6 +265,22 @@ await app.press("Load newer")
 await app.waitUntil(() => app.texts().includes("401–1000+"))
 await app.press("Latest")
 await app.waitUntil(() => app.texts().includes("200+"))
+await app.press("Settings")
+await app.press("Performance")
+await app.press("100")
+await app.press("2")
+await app.press("Save settings")
+await app.waitUntil(()=>!app.texts().includes("Save settings"))
+await app.press("Load more")
+await app.waitUntil(()=>app.texts().includes("400+"))
+await app.press("Refresh")
+await app.waitUntil(()=>app.texts().includes("100+"))
+for (const range of ["200+","101–300+"]) {
+  await app.press("Load more")
+  await app.waitUntil(()=>app.texts().includes(range))
+}
+await app.press("Load newer")
+await app.waitUntil(()=>app.texts().includes("200+"))
 """.replace("LARGE",str(huge))
     if "--write" in sys.argv:
         def drive(actions):

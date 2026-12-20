@@ -34,6 +34,8 @@ export function Navigation(p:{page:string;change:(name:string)=>void}) {
             {item("Repositories","FolderGit2")}
             {item("Tools","SlidersHorizontal")}
             {item("Git defaults","GitBranch")}
+            <View class="px-2 pt-2 pb-1"><Label size="small" bold tone="muted" text={zh()?"高级":"Advanced"}/></View>
+            {item("Performance","Layers")}
           </Tabs.List>
         </Tabs.Root>
         </Scroll>
