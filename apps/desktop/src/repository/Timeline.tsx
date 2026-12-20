@@ -77,7 +77,7 @@ export function Timeline(p: {w: Workbench}) {
     </View>
     <If when={filtering()}><Filters w={w} close={() => { transition(); filtering.set(false); }} /></If>
     {/* 筛选期间保留虚拟列表，避免反复创建可见行和丢失滚动位置。 */}
-    <View class="flex-1" style={{display:filtering()?"none":"flex"}}>
+    <View class="flex-1" style={{flexDirection:"column",display:filtering()?"none":"flex"}}>
     <View class="flex-row items-center h-7 px-4 gap-3" style={{backgroundColor:colors().toolbar,borderTopWidth:1,borderBottomWidth:1,borderColor:colors().line}}>
       <Label text={t("Commit")} tone="muted" size="meta" grow />
       <If when={wide()}><View style={{ width:105 }}><Label text={t("Author")} size="meta" tone="muted"/></View></If>
