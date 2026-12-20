@@ -55,9 +55,9 @@ export function Details(p: { w: Workbench }) {
         <Selectable><Text style={{fontSize:type.small,fontFamily:"Menlo",color:colors().ink}}>{commit().sha}</Text></Selectable>
       </If>
       </If>
-      <Each of={[commit().sha+String(w.tree())]}>{() => <FileTree groups={w.detail().groups ?? [{title:w.tree()?"Repository files":"Changed files",files:w.detail().files}]}
+      <FileTree resetKey={commit().sha+String(w.tree())} groups={w.detail().groups ?? [{title:w.tree()?"Repository files":"Changed files",files:w.detail().files}]}
         empty={w.busy().includes("Details") ? "Loading…" : w.errors().Details || "Empty commit"}
-        current={w.active()} select={f => w.showFile(f)} />}</Each>
+        current={w.active()} select={f => w.showFile(f)} />
     </View>
   }</If>;
 }

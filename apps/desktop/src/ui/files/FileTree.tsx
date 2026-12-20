@@ -1,7 +1,7 @@
 import { t } from "../../settings/i18n";
 import { ChangeStats } from "./ChangeStats";
 import { fileIcon, statusTone } from "./appearance";
-import { cleanup, computed, List, signal, View } from "nsh";
+import { cleanup, computed, effect, List, signal, View } from "nsh";
 import { Input, MenuButton } from "nsh/base";
 import type { ListRef, Modifiers } from "nsh/types";
 import { colors, glyph, layout, transition } from "../../design/theme";
@@ -12,7 +12,7 @@ import { identity, rows, type Group, type Mode, type Row } from "./tree";
 import type { Change } from "../../git/parse";
 
 export function FileTree(p: { groups: Group[]; select: (file: Change) => void; current?: Change | null;
-  checked?: Set<string>; check?: (ids:Set<string>) => void; empty?: string; root?: string }) {
+  resetKey?: string; checked?: Set<string>; check?: (ids:Set<string>) => void; empty?: string; root?: string }) {
   const mode = signal<Mode>("Compact");
   const query = signal("");
   const filter=signal("");
@@ -32,6 +32,17 @@ export function FileTree(p: { groups: Group[]; select: (file: Change) => void; c
   const stats = signal(true);
   const visible = computed(() => rows(p.groups, mode(), filter(), closed(), !!p.check));
   let list: ListRef | undefined;
+  // 提交切换时复用虚拟列表和工具栏，清空上一版本的搜索、折叠和选择状态。
+  effect(() => {
+    if (p.resetKey===undefined) return;
+    search("");
+    mode.set("Compact");
+    stats.set(true);
+    closed.set(new Set());
+    selected.set(new Set());
+    cursor.set("");
+    anchor.set("");
+  });
   function collapse() {
     closed.set(new Set(rows(p.groups, mode(), "", new Set(),false).filter(r => !r.file).map(r => r.id)));
   }
