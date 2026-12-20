@@ -1,0 +1,82 @@
+import { cleanup, keymap, Scroll, signal, View } from "nsh";
+import { Input } from "nsh/base";
+import type { KeyEvent, ViewRef } from "nsh/types";
+import { actions, allowed, defaultKeys, ids, recorded, type Action, type Bindings } from "../actions";
+import { chinese as zh, t } from "../i18n";
+import { Button, Label, fieldStyle } from "../../ui/Controls";
+import { colors } from "../../design/theme";
+
+type Props={value:Bindings; change:(next:Bindings)=>void};
+const title=(id:Action)=>actions[id][zh()?2:1];
+const label=(key:string)=>key?keymap.label(key):zh()?"未设置":"Unassigned";
+
+function Recorder(p:Props & {id:Action;initial?:string;close:()=>void}) {
+  const candidate=signal(p.initial);
+  const error=signal(false);
+  const conflict=()=>ids.find(id=>id!==p.id && !!candidate() && p.value[id]===candidate());
+  keymap.bind("escape",p.close);
+  let field:ViewRef|undefined;
+  const timer=setTimeout(()=>field?.focus(),60);
+  cleanup(()=>clearTimeout(timer));
+  function capture(e:KeyEvent) {
+    if (e.repeat || ["Meta","Shift","Alt","Control"].includes(e.key)) return;
+    if (e.key==="Escape") return p.close();
+    const next=recorded(e);
+    error.set(!allowed(next));
+    candidate.set(allowed(next)?next:undefined);
+  }
+  function apply() {
+    const key=candidate(),other=conflict();
+    if (key===undefined) return;
+    const next={...p.value,[p.id]:key};
+    if (other) next[other]="";
+    p.change(next);p.close();
+  }
+  return <View class="p-4 gap-3 rounded-lg" style={{backgroundColor:colors().canvas}}>
+    <Label bold text={title(p.id)}/>
+    <View role="button" focusable accessibilityLabel="Record shortcut" captureKeys="all" onKeyDown={capture}
+      ref={node=>{field=node;}} onPress={()=>field?.focus()}
+      class="rounded-lg items-center justify-center" style={{height:68,backgroundColor:colors().sidebar,borderWidth:1,borderColor:colors().accent}}>
+      <Label size="title" text={candidate()===undefined?(zh()?"请按下新快捷键":"Press a shortcut"):label(candidate()!)}/>
+    </View>
+    <Label tone={error() || conflict()?"modified":"muted"} size="meta" text={error()
+      ?(zh()?"保留或无效组合，请使用 ⌘、⌃ 或功能键。":"Reserved or unsupported. Use ⌘, ⌃ or a function key.")
+      :conflict()?(zh()?"替换会移除原绑定 · ":"Replaces shortcut for · ")+title(conflict()!)
+      :(zh()?"Esc 取消，保存设置后生效。":"Escape to cancel. Save settings to apply.")}/>
+    <View class="flex-row items-center gap-2">
+      <Button label="Clear" action={()=>{candidate.set("");error.set(false);}}/>
+      <View class="flex-1"/>
+      <Button label="Cancel" action={p.close}/>
+      <Button label={conflict()?"Replace shortcut":"Assign"} primary disabled={candidate()===undefined} action={apply}/>
+    </View>
+  </View>;
+}
+
+export function Shortcuts(p:Props) {
+  const query=signal("");
+  const edit=signal<{id:Action;initial?:string}|null>(null);
+  const visible=()=>ids.filter(id=>[actions[id][1],actions[id][2],p.value[id],label(p.value[id]),t(actions[id][0])]
+    .join(" ").toLowerCase().includes(query().trim().toLowerCase()));
+  return <If when={edit()} else={<View class="flex-1 gap-2">
+    <Input accessibilityLabel="Search shortcuts" value={query()} onChange={e=>query.set(e.value)}
+      placeholder={zh()?"搜索操作或快捷键…":"Search actions or shortcuts…"} style={fieldStyle()}/>
+    <Scroll class="flex-1">
+      <If when={!visible().length}><Label text={zh()?"无匹配操作":"No matching actions"} tone="muted"/></If>
+      <Each of={visible()}>{(id,i)=><View>
+        <If when={!i() || actions[visible()[i()-1]]?.[0]!==actions[id()][0]}>
+          <View class="pt-3 pb-1"><Label text={t(actions[id()][0])} size="meta" bold tone="muted"/></View>
+        </If>
+        <View class="flex-row items-center gap-2" style={{height:38,borderBottomWidth:1,borderColor:colors().line}}>
+          <Label grow text={title(id())}/>
+          <If when={p.value[id()]!==defaultKeys[id()]}>
+            <Button label="Reset" action={()=>edit.set({id:id(),initial:defaultKeys[id()]})}/>
+          </If>
+          <View role="button" focusable accessibilityLabel={"Edit "+id()} class="px-3 py-1 items-center rounded-md"
+            style={{minWidth:94,backgroundColor:colors().chip}} onPress={()=>edit.set({id:id()})}>
+            <Label text={label(p.value[id()])} tone={p.value[id()]===defaultKeys[id()]?"ink":"accent"}/>
+          </View>
+        </View>
+      </View>}</Each>
+    </Scroll>
+  </View>}>{current=><Recorder id={current().id} initial={current().initial} value={p.value} change={p.change} close={()=>edit.set(null)}/>}</If>;
+}

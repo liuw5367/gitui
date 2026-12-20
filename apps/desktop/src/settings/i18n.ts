@@ -3,6 +3,7 @@ import { settings } from "./store";
 // 仅翻译界面文案。文件名、提交内容、分支名、用户输入和 Git 原始输出保持原样。
 const zh:Record<string,string>={
   "Diff viewer":"差异查看器",Word:"单词",Character:"字符",None:"关闭",Editor:"编辑器",
+  Shortcuts:"快捷键",Application:"应用",Assign:"分配","Replace shortcut":"替换快捷键",Reset:"重置",
   Appearance:"外观","Choose font":"选择字体","Restore defaults":"恢复默认",Default:"默认",Relaxed:"宽松",Off:"关",On:"开",
   Never:"不自动检查",Weekly:"每周检查","Every launch":"每次启动检查",
   Settings:"设置",General:"通用",Repositories:"仓库",Tools:"工具",Updates:"更新",Language:"语言",
