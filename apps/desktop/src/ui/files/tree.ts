@@ -3,7 +3,7 @@ export type Mode = "List" | "Tree" | "Compact";
 export interface Group { custom?: boolean; title: string; files: Change[] }
 export interface Row {
   custom?: boolean; id: string; title: string; depth: number; parent?: string;
-  members?: string[]; count?: number; open?: boolean; file?: Change; folder?: string;
+  members?: string[]; count?: number; open?: boolean; file?: Change; folder?: string; directory?:string;
 }
 interface Dir { members:string[]; path: string; dirs: Map<string, Dir>; files: Change[] }
 const dir = (path: string): Dir => ({path, members:[], dirs: new Map(), files: []});
@@ -67,7 +67,7 @@ export function rows(groups: Group[], mode: Mode, search: string, closed: Set<st
       for (let child of [...node.dirs.values()].sort((a,b) => a.path.localeCompare(b.path))) {
         child=displayDir(child,mode);
         const key = id + "/" + child.path;
-        out.push({id: key, members:selectable ? child.members : undefined, title: child.path.slice(node.path.length, -1), depth, parent, open: open(key)});
+        out.push({id: key, directory:child.path, members:selectable ? child.members : undefined, title: child.path.slice(node.path.length, -1), depth, parent, open: open(key)});
         if (open(key)) walk(child, key, depth + 1);
       }
       for (const file of node.files.sort((a,b) => a.path.localeCompare(b.path))) {

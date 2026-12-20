@@ -8,6 +8,7 @@ const zh:Record<string,string>={
   "Last fetched · up to 5 per side":"基于本地跟踪引用 · 每侧最多显示 5 条",
   "No tracking ref · latest local commits":"无跟踪引用 · 仅显示最近本地提交",
   "Local only":"仅本地","Remote only":"仅远端","Remote commits to replace":"将被替换的远端提交",
+  "Filter by directory":"按目录筛选",
   "Binary file":"二进制文件",
   "Too many lines to preview":"文件行数过多，无法预览",
   "Line too long to preview":"单行过长，无法预览",

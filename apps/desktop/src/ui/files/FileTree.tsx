@@ -1,3 +1,4 @@
+import { Menu } from "nsh/desktop";
 import type { ContextMenuEvent } from "nsh/types";
 import { Hint } from "../Controls";
 import { t } from "../../settings/i18n";
@@ -9,13 +10,14 @@ import type { ListRef, Modifiers } from "nsh/types";
 import { colors, glyph, layout, transition } from "../../design/theme";
 import { searchStyle, Button, Label } from "../Controls";
 import { Icon } from "../Icon";
-import { CopyButton } from "../Copy";
+import { CopyButton, useCopy } from "../Copy";
 import { collapsedIds, identity, rows, type Group, type Mode, type Row } from "./tree";
 import type { Change } from "../../git/parse";
 
 export function FileTree(p: { groups: Group[]; select: (file: Change) => void; current?: Change | null;
   context?: (file:Change,files:Change[],event:ContextMenuEvent)=>void;
   resetKey?: string; checked?: Set<string>; check?: (ids:Set<string>) => void; empty?: string; root?: string }) {
+  const copy=useCopy();
   const mode = signal<Mode>("Compact");
   const query = signal("");
   const filter=signal("");
@@ -103,7 +105,18 @@ export function FileTree(p: { groups: Group[]; select: (file: Change) => void; c
   return <View class="flex-1 gap-1">
     <View class="flex-row items-center">
       <Input accessibilityLabel="Filter files" placeholder={t("Filter files")} class="flex-1" value={query()}
-        onChange={e => search(e.value)} style={searchStyle()} />
+        onSubmit={()=>{
+          if(!query().trim()) return;
+          clearTimeout(timer);
+          filter.set(query());
+          const items=visible();
+          const name=query().trim().toLowerCase();
+          const hit=items.find(r=>r.file?.path.toLowerCase()===name) ??
+            items.find(r=>r.file?.path.split("/").pop()?.toLowerCase()===name) ?? items.find(r=>r.file);
+          if(!hit) return;
+          choose(hit,{platform:false,shift:false});
+          list?.scrollToIndex({index:items.indexOf(hit),animated:false,viewPosition:0.5});
+        }} onChange={e => search(e.value)} style={searchStyle()} />
       <MenuButton tooltip={<Hint label="File view"/>} accessibilityLabel="File view" class="items-center justify-center rounded-md hover:bg-black/5 dark:hover:bg-white/10"
         style={{width:layout.button,height:layout.button}} items={["List","Tree","Compact"].map(id => ({id,label:t(id),checked:mode()===id}))}
         onSelect={e => { transition("control"); mode.set(e.id as Mode); }}>
@@ -130,6 +143,15 @@ export function FileTree(p: { groups: Group[]; select: (file: Change) => void; c
         onKeyDown={e => move(visible().find(i => i.id === cursor()) ?? row(),e.key,e.modifiers)}
         onContextMenu={e=>{
           const file=row().file;
+          const path=file?.path ?? row().directory;
+          if(path && !p.check && !p.context) {
+            const directory=file?path.slice(0,path.lastIndexOf("/")+1):path;
+            void Menu.popup([
+              {label:t("Copy path"),onSelect:()=>void copy(path)},
+              !!directory && {label:t("Filter by directory"),onSelect:()=>search(directory)},
+            ],e.pagePosition).catch(()=>{});
+            return;
+          }
           if(!file || !p.context) return;
           const ids=selected();
           const files=ids.has(row().id)?visible().flatMap(r=>r.file && ids.has(r.id)?[r.file]:[]):[file];
