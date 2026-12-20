@@ -6,7 +6,7 @@ import { loadSettings, settings, settingsError } from "../settings/store";
 import { SettingsPanel } from "../settings/SettingsPanel";
 import { pendingWrite } from "./workbench";
 import { Workspace } from "./Workspace";
-import { cleanup, keymap, Scroll, signal, Text, View } from "nsh";
+import { cleanup, effect, keymap, Scroll, signal, Text, View } from "nsh";
 import { Input } from "nsh/base";
 import { colors, type } from "../design/theme";
 import { Git } from "../git/executor";
@@ -86,7 +86,11 @@ export function Browser() {
   }
   shortcut("open", browse);
   shortcut("switcher", toggle);
-  keymap.bind("escape", () => { if (preferences()) preferences.set(false); else if (picker()) toggle(); });
+  // 只在弹层可见时注册，确保 Esc 先关闭最上层，保留工作区当前状态。
+  effect(()=>{
+    if (preferences()) return keymap.bind("escape",()=>preferences.set(false));
+    if (picker()) return keymap.bind("escape",toggle);
+  });
   const matches = () => [...new Set([...paths(),...settings().repositories])].filter(p => p.toLowerCase().includes(query().toLowerCase()));
   return <View class="flex-1" style={{ backgroundColor: colors().sidebar }}>
     <Each of={current() ? [current()!] : []}>{repo => <Workspace repo={repo()} settings={()=>preferences.set(true)} switcher={toggle} onWriting={v => writing.set(v)} />}</Each>
