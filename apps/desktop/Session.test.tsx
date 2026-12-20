@@ -37,3 +37,19 @@ test("closing drops page data but lets an in-flight write finish once", async ()
   await Promise.all([writing,lock]);
   expect(!!pendingWrite(w.repo.root)).toBe(false);
 });
+
+test("late diff cannot restore a disposed workspace after switching repositories", async () => {
+  const previous=new Workbench({root:"/tmp/previous",name:"previous",version:""});
+  const current=new Workbench({root:"/tmp/current",name:"current",version:""});
+  let finish!:(patch:string)=>void;
+  const loading=previous.read("Diff",()=>new Promise<string>(resolve=>{finish=resolve;}),
+    patch=>previous.preview.set({patch}));
+  previous.dispose();
+  current.preview.set({patch:"current"});
+  finish("previous");
+  await loading;
+  expect(previous.preview().patch).toBe(undefined);
+  expect(current.preview().patch).toBe("current");
+  expect(previous.busy().length).toBe(0);
+  current.dispose();
+});
