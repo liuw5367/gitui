@@ -10,6 +10,6 @@
 
 ## 共享代码样式
 
-Diff options 和 Editor options 共用本机的代码显示设置。可选 Menlo、Monaco、Courier New，10–24 pt 预设字号，行距为字号之外的额外点数。行号、语法高亮和自动换行随设置同步。旧版配置缺少字段时回退到 Menlo 和 7 pt 额外行距。普通 Diff 和储藏差异使用 DiffView，快照、工作区文件和逐块解决使用 Editor。整文件冲突摘要只同步字体与字号。
+Diff options 和 Editor options 共用本机的代码显示设置。在设置中的编辑器页可以搜索本机字体，工具栏保留 Menlo、Monaco、Courier New 和当前选择。支持10–24 pt 预设字号，行距为字号之外的额外点数。行号、语法高亮和自动换行随设置同步。旧版配置缺少字段时回退到 Menlo 和 7 pt 额外行距。普通 Diff 和储藏差异使用 DiffView，快照、工作区文件和逐块解决使用 Editor。整文件冲突摘要只同步字体与字号。
 
 执行 python3 editor.py 检查草稿、空文件、符号链接与未暂存保存，Editor.test.tsx 检查外部变化。Diff.test.tsx 检查旧配置迁移和无效输入。
