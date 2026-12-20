@@ -19,6 +19,7 @@ parser.add_argument("--no-history",action="store_true")
 parser.add_argument("--no-graph",action="store_true")
 parser.add_argument("--no-timeline",action="store_true")
 scenario=parser.add_mutually_exclusive_group()
+scenario.add_argument("--sidebar",type=int,choices=[100,1000,10000],help="exercise sidebar tabs and file tree")
 scenario.add_argument("--repositories",action="store_true",help="alternate two repositories")
 scenario.add_argument("--commits",action="store_true",help="select successive commits and wait for each diff")
 scenario.add_argument("--filters",action="store_true",help="open and close the actual history filters")
@@ -34,7 +35,8 @@ if (args.no_diff_view or args.no_details or args.timeline_only) and not args.com
 if (args.repositories or args.commits) and (args.images or args.no_history or args.welcome or (args.commits and args.no_timeline)): parser.error("requires repository history")
 if args.images and (args.idle or args.toggle_list or args.filters or args.welcome or args.no_history): parser.error("choose one scenario")
 if (args.toggle_list or args.filters) and (args.simple_list or args.welcome or args.no_history or args.no_timeline): parser.error("toggle requires history")
-same_window=args.repositories or args.commits or args.idle or args.toggle_list or args.filters
+if args.sidebar and (args.images or args.no_history or args.welcome): parser.error("sidebar requires repository history")
+same_window=bool(args.sidebar) or args.repositories or args.commits or args.idle or args.toggle_list or args.filters
 if args.cycles<1:
     parser.error("--cycles must be positive")
 images=args.images
@@ -54,9 +56,13 @@ with tempfile.TemporaryDirectory(dir="/private/tmp", prefix="gitui-perf-") as di
         for i in range(3000):
             message=f"Revision {i}"
             change=f"M 100644 inline sample.txt\ndata {len(message)}\n{message}\n" if args.commits else ""
+            if args.sidebar and i==2999:
+                # 索引记录这些文件，工作区保持为空，同时得到等量已跟踪删除和提交变更。
+                change="".join(f"M 100644 inline src/group{n//100}/nested/sample{n}.ts\ndata 1\nx\n" for n in range(args.sidebar))
             yield f"commit refs/heads/main\ncommitter Test <probe@example.invalid> {1650000000+i} +0000\ndata {len(message)}\n{message}\n{change}\n"
         yield "done\n"
     git("fast-import","--quiet",data="".join(history()))
+    if args.sidebar: git("read-tree","HEAD")
     if images:
         # 每侧使用不同颜色，防止解码缓存把全部测试样本视为同一张图。
         def png(n):
@@ -197,6 +203,50 @@ with tempfile.TemporaryDirectory(dir="/private/tmp", prefix="gitui-perf-") as di
         inject("App.tsx","await wait(600);","if (round+1<"+str(cycles)+") continue; await wait(600);")
     if args.idle:
         inject("App.tsx","await wait(600);", "if (round+1<"+str(cycles)+") { await wait(4000); continue; } await wait(600);")
+    if args.sidebar:
+        inject("probe.ts","sessions:0","step:async()=>{},files:0,trees:0,visible:0,treeMs:0,sessions:0")
+        tree="src/ui/files/FileTree.tsx"
+        inject(tree,"import { Hint }",'import { live } from "../../../probe";\nimport { Hint }')
+        inject(tree,"  function choose(", """
+  live.trees++;
+  cleanup(()=>{live.trees--;});
+  if(p.check) {
+    const step=async()=>{
+      const wait=(ms:number)=>new Promise<void>(done=>setTimeout(done,ms));
+      const start=Date.now();
+      collapse(); await wait(150);
+      if(visible().length!==1) throw Error("Collapse failed");
+      closed.set(new Set()); await wait(150);
+      search("sample0.ts"); await wait(250);
+      if(visible().filter(r=>r.file).length!==1) throw Error("Search failed");
+      search("");
+      for(const next of ["List","Tree","Compact"] as const) {
+        mode.set(next); await wait(150);
+        if(visible().filter(r=>r.file).length!==COUNT) throw Error(next);
+      }
+      live.visible=visible().length;
+      live.treeMs=Date.now()-start;
+    };
+    live.step=step;
+    cleanup(()=>{if(live.step===step) live.step=async()=>{};});
+  }
+  function choose(""".replace("COUNT",str(args.sidebar)))
+        inject("probe.ts","sessions:0","tabs:async()=>{},sessions:0")
+        inject("src/repository/Workspace.tsx","  live.sessions++;","""
+  live.sessions++;
+  live.tabs=async()=>{
+    const wait=(ms:number)=>new Promise<void>(done=>setTimeout(done,ms));
+    w.showTab("Branches"); await wait(200);
+    w.select(w.history()[0]);
+    for(let i=0;i<100 && w.busy().includes("Details");i++) await wait(50);
+    await wait(200);
+    if(w.detail().files.length!==COUNT) throw Error("Commit size");
+    w.showTab("Changes"); await wait(250);
+    live.files=w.files().length;
+  };
+  cleanup(()=>{live.tabs=async()=>{};});""".replace("COUNT",str(args.sidebar)))
+        inject("App.tsx",'      await writeFile("'+directory+'/open','      await live.tabs(); await live.step();\n      await writeFile("'+directory+'/open')
+        inject("App.tsx","await wait(600);","if (round+1<"+str(cycles)+") continue; await wait(600);")
     if args.filters:
         inject("probe.ts","sessions:0","filter:(_value:boolean)=>{},sessions:0")
         inject("src/repository/Workspace.tsx","  live.sessions++;","  live.sessions++; live.filter=v=>w.filtering.set(v); cleanup(()=>{live.filter=()=>{};});")
@@ -278,6 +328,7 @@ with tempfile.TemporaryDirectory(dir="/private/tmp", prefix="gitui-perf-") as di
                 elif phase=="released":
                     assert not state["preview"]
                 elif phase=="open":
+                    if args.sidebar: assert state["files"]==args.sidebar and state["visible"]>args.sidebar and state["trees"]==1
                     if args.commits: assert state["loaded"]==i+1
                     if args.repositories:
                         assert state["root"]==str(other if i%2 else repo)
@@ -291,6 +342,7 @@ with tempfile.TemporaryDirectory(dir="/private/tmp", prefix="gitui-perf-") as di
                         assert initial_rows>0 and state["created"]<initial_rows*2, "History list rebuilt"
                     assert state["sessions"]==(0 if args.welcome else 1) and state["commits"]==(0 if args.welcome or args.no_history else 200)
                 else:
+                    assert not state.get("trees")
                     assert not state.get("rows") and not state["open"] and not state["sessions"] and not state["commits"]
                     if images: print("sampled peak",max(peak,rss),"KiB")
                     elif i+1<cycles: subprocess.run(["open",str(bundle)],check=True)
