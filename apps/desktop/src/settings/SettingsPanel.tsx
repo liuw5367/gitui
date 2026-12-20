@@ -1,3 +1,5 @@
+import { GitPage } from "./pages/Git";
+import { gitDefaults } from "./git";
 import { Shortcuts } from "./pages/Shortcuts";
 import { defaultKeys } from "./actions";
 import { EditorPage, DiffPage } from "./pages/Code";
@@ -95,6 +97,7 @@ export function SettingsPanel(p:{close:()=>void; open:(path:string)=>void}) {
           <If when={page()==="Editor"}><EditorPage value={code()} change={changeCode}/></If>
           <If when={page()==="Diff viewer"}><DiffPage value={code()} change={changeCode}/></If>
           <If when={page()==="Shortcuts"}><Shortcuts value={draft().keys} change={keys=>patch({keys})}/></If>
+          <If when={page()==="Git defaults"}><GitPage value={draft().git} change={git=>patch({git})}/></If>
           <If when={page()==="Tools"}>
             <Scroll class="flex-1"><View class="gap-3">
             <Label text={zh()?"路径留空时使用系统工具。请只指定可信程序。":"Leave paths blank for system tools. Choose trusted executables only."} tone="muted" size="meta"/>
@@ -168,7 +171,7 @@ export function SettingsPanel(p:{close:()=>void; open:(path:string)=>void}) {
           </If>
         </View>
         <View class="flex-row items-center px-4 py-3 gap-2" style={{borderTopWidth:1,borderColor:colors().line}}>
-          <If when={["Appearance","General","Editor","Diff viewer","Shortcuts"].includes(page())}>
+          <If when={["Appearance","General","Editor","Diff viewer","Shortcuts","Git defaults"].includes(page())}>
             <Button label="Restore defaults" disabled={busy()} action={()=>{
               if (page()==="Appearance") {appearance.set(standard);patch({appearance:standard});}
               else if (page()==="Editor") {
@@ -180,6 +183,7 @@ export function SettingsPanel(p:{close:()=>void; open:(path:string)=>void}) {
                 changeCode({mode,inline,context,ignore});
               }
               else if (page()==="Shortcuts") patch({keys:defaultKeys});
+              else if (page()==="Git defaults") patch({git:gitDefaults});
               else {setColorScheme("system");patch({scheme:"system",date:"Compact",language:"English"});}
             }}/>
           </If>

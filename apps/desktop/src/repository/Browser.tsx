@@ -61,7 +61,7 @@ export function Browser() {
       if (!alive || generation) return;
       paths.set(items);
       if (settingsError()) return;
-      if (items.length) void activate(items[0]);
+      if (items.length && settings().git.reopen) void activate(items[0]);
     }).catch(() => error.set("Unable to read recent repositories"));
   });
   async function browse() {

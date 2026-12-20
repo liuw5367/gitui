@@ -10,6 +10,7 @@ import { remotes, type SyncRequest } from "../git/sync";
 import type { Action, Request, Target } from "../git/branches";
 import { snapshot, contents } from "../git/snapshot";
 import { Git } from "../git/executor";
+import { settings } from "../settings/store";
 import { codeStyle } from "../settings/code";
 import { diff } from "../git/diff";
 import { combined, details } from "../git/details";
@@ -31,7 +32,7 @@ export function pendingWrite(root:string) { return writes.get(root); }
 export class Workbench extends Session {
   stashOpen=signal(false);
   recoveryStash=signal<Stash|null>(null);
-  autoStash=signal(false);
+  autoStash=()=>settings().git.autoStash;
   stash = signal<Stash|null>(null);
   undo = signal<RestorePoint|null>(null);
   restoring = signal(false);
@@ -303,7 +304,7 @@ export class Workbench extends Session {
     this.discard.set([]);
     this.loadHistory();
     this.cancel("Statistics");
-    void this.read("Changes", async git => Promise.all([changes(git), loadLists(this.repo.root)]), ([rows, lists]) => {
+    void this.read("Changes", async git => Promise.all([changes(git), loadLists(this.repo.root,settings().git.staging)]), ([rows, lists]) => {
       this.lists.set(reconcile(lists, rows));
       this.persist();
       this.files.set(rows);

@@ -33,6 +33,7 @@ export function Navigation(p:{page:string;change:(name:string)=>void}) {
             <View class="px-2 pt-2 pb-1"><Label size="small" bold tone="muted" text="Git"/></View>
             {item("Repositories","FolderGit2")}
             {item("Tools","SlidersHorizontal")}
+            {item("Git defaults","GitBranch")}
           </Tabs.List>
         </Tabs.Root>
         </Scroll>

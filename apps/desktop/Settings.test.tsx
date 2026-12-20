@@ -42,3 +42,11 @@ test("keyboard mapping rejects reserved and duplicate combinations and preserves
   expect(parseKeys({refresh:""}).refresh).toBe("");
   expect(recorded({code:"KeyR",key:"R",modifiers:{platform:true,control:false,alt:false,altGraph:false,shift:true}})).toBe("mod+shift+r");
 });
+
+import { gitDefaults, parseGit } from "./src/settings/git";
+test("git settings preserve legacy auto stash without silently changing new repositories",()=>{
+  expect(parseGit()).toEqual(gitDefaults);
+  expect(parseGit(undefined,true).autoStash).toBe(true);
+  expect(parseGit({autoStash:false},true).autoStash).toBe(false);
+  expect(parseGit({recent:-1}).recent).toBe(20);
+});

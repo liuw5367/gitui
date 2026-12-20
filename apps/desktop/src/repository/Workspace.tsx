@@ -8,7 +8,7 @@ import { SyncMenu, SyncDialog } from "./Sync";
 import { BranchDialog } from "./BranchPicker";
 import { Activity, StatusBar } from "./Activity";
 import { Viewer } from "./Viewer";
-import { Storage, cleanup, effect, keymap, lifecycle, signal, View } from "nsh";
+import { cleanup, effect, keymap, lifecycle, signal, View } from "nsh";
 import { colors, glyph, layout, transition } from "../design/theme";
 import { Button, Label } from "../ui/Controls";
 import { Icon } from "../ui/Icon";
@@ -20,7 +20,6 @@ import { openGallery } from "../ui/Gallery";
 
 export function Workspace(p: { repo: Repository; settings:()=>void; switcher: () => void; onWriting:(value:boolean) => void }) {
   const w = new Workbench(p.repo);
-  void Storage.getItem("stash.auto").then(value=>w.autoStash.set(value==="true")).catch(()=>{});
   effect(() => { p.onWriting(!!w.writing()); });
   cleanup(() => w.dispose());
   const width = signal(1160);

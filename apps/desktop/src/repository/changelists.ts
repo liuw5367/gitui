@@ -27,7 +27,7 @@ export function reconcile(state: Lists, files: Change[]): Lists {
   return {...state, assignments:[...next]};
 }
 
-export async function loadLists(root: string) {
+export async function loadLists(root: string,staging=false) {
   const raw = await Storage.getItem("lists.v1:" + root);
   if (raw) try {
     const data: Lists = JSON.parse(raw);
@@ -35,7 +35,7 @@ export async function loadLists(root: string) {
       data.assignments.every(a => Array.isArray(a) && a.length === 2) && typeof data.staging === "boolean")
       return data;
   } catch { /* 损坏的配置回退到默认分组。 */ }
-  return defaults();
+  return {...defaults(),staging};
 }
 export function saveLists(root: string, data: Lists) {
   return Storage.setItem("lists.v1:" + root, JSON.stringify(data));

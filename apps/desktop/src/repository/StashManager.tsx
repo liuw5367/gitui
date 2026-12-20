@@ -1,6 +1,7 @@
 import { t } from "../settings/i18n";
 import { EditorOptions } from "./EditorOptions";
-import { cleanup, List, signal, Storage, View } from "nsh";
+import { saveAutoStash } from "../settings/store";
+import { cleanup, List, signal, View } from "nsh";
 import { DiffView, Input } from "nsh/base";
 import { colors } from "../design/theme";
 import { Button, fieldStyle, Label } from "../ui/Controls";
@@ -45,8 +46,7 @@ export function StashManager(p:{w:Workbench}) {
     });
   }
   function toggle() {
-    w.autoStash.set(!w.autoStash());
-    void Storage.setItem("stash.auto",String(w.autoStash())).catch(()=>w.errors.update(e=>({...e,Storage:"Cannot save auto stash preference"})));
+    void saveAutoStash(!w.autoStash()).catch(()=>w.errors.update(e=>({...e,Storage:"Cannot save auto stash preference"})));
   }
   return <View class="absolute inset-0 p-4 bg-black/10">
     <View class="flex-1 rounded-xl shadow-lg gap-2 p-3" style={{backgroundColor:colors().canvas}}>

@@ -1,4 +1,5 @@
 import { shortcut } from "../settings/shortcuts";
+import { settings } from "../settings/store";
 import { uiFamily } from "../design/appearance";
 import { chinese, t } from "../settings/i18n";
 import { commit, push, upstream } from "../git/write";
@@ -35,7 +36,7 @@ export function Draft(p: { w: Workbench; group: string }) {
   const recent = signal<string[]>([]);
   void p.w.read("Messages", async git => {
     if (!(await git.run(["rev-list","--all","--max-count=1"])).trim()) return [];
-    return (await git.run(["log","--all","-20","-z","--format=%B"])).split("\0").map(t => t.trim()).filter(Boolean);
+    return (await git.run(["log","--all","-"+settings().git.recent,"-z","--format=%B"])).split("\0").map(t => t.trim()).filter(Boolean);
   }, values => { if (!closed) recent.set(values); });
   function edit(value: string) {
     text.set(value);
@@ -71,9 +72,9 @@ export function Draft(p: { w: Workbench; group: string }) {
       await commit(git,files,message,target,bypass);
       amend.set(""); skip.set(false);
       if (!closed && text() === message) {
-        edit(""); flush();
-        recent.update(old => [message,...old.filter(m => m !== message)].slice(0,20));
-      } else if (closed && await Storage.getItem(key).catch(() => null) === message) {
+        if (settings().git.clearMessage) { edit(""); flush(); }
+        recent.update(old => [message,...old.filter(m => m !== message)].slice(0,settings().git.recent));
+      } else if (closed && settings().git.clearMessage && await Storage.getItem(key).catch(() => null) === message) {
         await Storage.removeItem(key).catch(failed);
       }
       if (destination) {
