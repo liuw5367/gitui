@@ -15,7 +15,7 @@ export const defaults: Preferences = { mode:"Unified", context:3, ignore:false,
   inline:"word", size:12, family:"Menlo", spacing:7, wrap:false, numbers:true, syntax:true };
 export const storageKey = "diff.preferences.v1";
 
-export function parsePreferences(raw: string | null): Preferences {
+export function parsePreferences(raw: string | null,available:readonly string[]=families): Preferences {
   if (!raw) return defaults;
   try {
     const data = JSON.parse(raw);
@@ -24,7 +24,7 @@ export function parsePreferences(raw: string | null): Preferences {
       context:[3,10,30].includes(data.context) ? data.context : 3,
       ignore:data.ignore===true,
       inline:data.inline==="char" || data.inline==="none" ? data.inline : "word",
-      family:families.includes(data.family)?data.family:defaults.family,
+      family:available.includes(data.family)?data.family:defaults.family,
       spacing:spacings.includes(data.spacing)?data.spacing:defaults.spacing,
       size:sizes.includes(data.size) ? data.size : 12,
       wrap:data.wrap===true, numbers:data.numbers!==false, syntax:data.syntax!==false,

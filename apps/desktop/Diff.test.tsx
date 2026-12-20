@@ -61,3 +61,10 @@ test("editor preferences migrate and reject unknown fonts or invalid metrics",()
   const prefs={...old,...displayChange("faceMonaco",old),...displayChange("gap5",old),...displayChange("size18",old)};
   expect(parsePreferences(JSON.stringify(prefs))).toEqual({...old,family:"Monaco",spacing:5,size:18});
 });
+
+test("installed local fonts survive reload and missing fonts fall back without losing size",()=>{
+  const raw=JSON.stringify({family:"Local Code",size:16});
+  expect(parsePreferences(raw,["Local Code"]).family).toBe("Local Code");
+  expect(parsePreferences(raw,[]).family).toBe("Menlo");
+  expect(parsePreferences(raw,[]).size).toBe(16);
+});
