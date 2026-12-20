@@ -75,7 +75,7 @@ function SessionToolbar(p:Parameters<typeof Workspace>[0] & {narrow:boolean;meas
   function toggleActivity() { activity.set(!activity()); }
   function panel(tab:string) { w.sidebar.set(true); w.showTab(tab); }
   function ready() {
-    return !p.picking && !w.writing() && !w.dialog() && !w.syncDialog() && !w.stashOpen() &&
+    return !w.version() && !p.picking && !w.writing() && !w.dialog() && !w.syncDialog() && !w.stashOpen() &&
       !w.filtering() && !w.rewrite() && !w.restoring() && !w.lines() && !w.discard().length && w.editorPath()===null;
   }
   function bind(id:Parameters<typeof shortcut>[0],run:()=>void) {
@@ -94,7 +94,8 @@ function SessionToolbar(p:Parameters<typeof Workspace>[0] & {narrow:boolean;meas
   });
   cleanup(keymap.bind("escape", () => {
     if (settingsOpen()) return;
-    if (w.editorPath()!==null) w.editorPath.set(null); else if (w.stashOpen()) w.stashOpen.set(false); else if (activity()) activity.set(false);
+    if(w.version()) w.version.set(null);
+    else if (w.editorPath()!==null) w.editorPath.set(null); else if (w.stashOpen()) w.stashOpen.set(false); else if (activity()) activity.set(false);
     else if (w.lines()) w.lines.set(false);
     else if (w.restoring()) w.restoring.set(false);
     else if (w.rewrite()) w.rewrite.set(null);

@@ -1,3 +1,4 @@
+import { versionActions } from "./VersionView";
 import { Menu } from "nsh/desktop";
 import type { ContextMenuEvent } from "nsh/types";
 import type { Change } from "../git/parse";
@@ -63,7 +64,7 @@ export function Panel(p: { w: Workbench; width:number }) {
     </If>
     {/* 只复用当前仓库的虚拟列表；通过清空数据和重置键隔离工作区与只读历史。 */}
     <View class="flex-1" style={{display:changes() || commit()?"flex":"none",flexDirection:"column"}}>
-      <FileTree context={changes()?context:undefined} resetKey={commit()?w.selected()!.sha+String(w.tree()):changes()?"work":"hidden"}
+      <FileTree actions={commit()?versionActions:undefined} run={(file,id)=>w.inspectVersion(file,id)} context={changes()?context:undefined} resetKey={commit()?w.selected()!.sha+String(w.tree()):changes()?"work":"hidden"}
         checked={changes()?w.checked():undefined} check={changes()?check:undefined}
         groups={groups()} root={changes()?w.repo.root:undefined} current={w.active()}
         select={f=>w.showFile(f)} empty={changes()?

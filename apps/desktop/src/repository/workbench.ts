@@ -323,8 +323,14 @@ export class Workbench extends Session {
   diffOptions = codeStyle;
   lines = signal(false);
   full = signal(false);
+  version=signal<{file:Change;revision:Commit;mode:string}|null>(null);
+  inspectVersion(file:Change,mode:string) {
+    const revision=file.revision ?? this.selected();
+    if(revision && file.source==="commit" && !this.writing()) this.version.set({file,revision,mode});
+  }
   preview = signal<Preview>({});
   showFile(file: Change | null, expanded=false, zoom=-1) {
+    this.version.set(null);
     this.expandedDiff.set(expanded);
     // 切换文件或刷新同一补丁时保持面板静止。
     if (!!file !== !!this.active() && !this.holdDiff()) transition();

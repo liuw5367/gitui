@@ -1,3 +1,4 @@
+import { VersionView, versionActions } from "./VersionView";
 import { Filters } from "./Filters";
 import { Hint } from "../ui/Controls";
 import { shortcut, shortcutLabel } from "../settings/shortcuts";
@@ -34,6 +35,7 @@ export function Viewer(p: { w: Workbench }) {
       <Timeline w={p.w} />
     </View>
     <Each of={[p.w]}>{item=><Preview w={item()} width={width} height={height} ratio={ratio} top={top} />}</Each>
+    <Each of={p.w.version()?[p.w.version()!]:[]}>{item=><VersionView w={p.w} request={item()}/>}</Each>
   </View>;
 }
 
@@ -101,6 +103,13 @@ function Preview(p:{w:Workbench;width:()=>number;height:()=>number;top:()=>numbe
           <Label text={file().oldPath ? file().oldPath+" → "+file().path : file().path} bold grow />
           <If when={file().source!=="untracked" && !file().submodule}>
             <Button compact icon="RotateCcwClock" label="File history" action={() => w.follow(file())}/>
+          </If>
+          <If when={file().source==="commit" && !file().submodule}>
+            <MenuButton accessibilityLabel="File versions" tooltip={<Hint label="File versions"/>}
+              style={{width:26,height:28}} class="items-center justify-center"
+              items={versionActions.map(id=>({id,label:t(id)}))} onSelect={e=>w.inspectVersion(file(),e.id)}>
+              <Icon name="Ellipsis" color={colors().ink}/>
+            </MenuButton>
           </If>
           <CopyButton label="Copy path" text={file().path} />
           <If when={w.preview().patch && nav.stats().hunks}>

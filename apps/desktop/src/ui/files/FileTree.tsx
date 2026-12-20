@@ -15,6 +15,7 @@ import { collapsedIds, identity, rows, type Group, type Mode, type Row } from ".
 import type { Change } from "../../git/parse";
 
 export function FileTree(p: { groups: Group[]; select: (file: Change) => void; current?: Change | null;
+  actions?:string[]; run?:(file:Change,id:string)=>void;
   context?: (file:Change,files:Change[],event:ContextMenuEvent)=>void;
   resetKey?: string; checked?: Set<string>; check?: (ids:Set<string>) => void; empty?: string; root?: string }) {
   const copy=useCopy();
@@ -147,6 +148,7 @@ export function FileTree(p: { groups: Group[]; select: (file: Change) => void; c
           if(path && !p.check && !p.context) {
             const directory=file?path.slice(0,path.lastIndexOf("/")+1):path;
             void Menu.popup([
+              ...(file && !file.submodule?p.actions ?? []:[]).map(id=>({label:t(id),onSelect:()=>p.run?.(file!,id)})),
               {label:t("Copy path"),onSelect:()=>void copy(path)},
               !!directory && {label:t("Filter by directory"),onSelect:()=>search(directory)},
             ],e.pagePosition).catch(()=>{});
