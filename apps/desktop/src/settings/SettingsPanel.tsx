@@ -17,6 +17,7 @@ export function SettingsPanel(p:{close:()=>void; open:(path:string)=>void}) {
   const report=signal<string[]>([]);
   const busy=signal(false);
   const note=signal(settingsError());
+  const download=signal(false);
   const latest=signal("");
   const zh=()=>draft().language==="中文";
   function patch(data:Partial<Settings>) {draft.set({...draft(),...data});}
@@ -43,9 +44,9 @@ export function SettingsPanel(p:{close:()=>void; open:(path:string)=>void}) {
     note.set(reply.found.length+(zh()?" 个仓库":" repositories")+" · "+reply.skipped+(zh()?" 个目录无法访问":" inaccessible")+(reply.limited?" · Limit reached":""));
   }
   async function check() {
-    latest.set("");
+    latest.set(""); download.set(false);
     const info=await checkRelease();
-    latest.set(info.tag);
+    latest.set(info.tag); download.set(info.download);
     note.set(info.available?(zh()?"发现新版本 ":"Update available ")+info.tag:(zh()?"已是最新版本":"Up to date"));
   }
   return <View class="absolute inset-0 bg-black/10 items-center justify-center">
@@ -98,6 +99,7 @@ export function SettingsPanel(p:{close:()=>void; open:(path:string)=>void}) {
           <Label text={t("liuw5367/gitui · GitHub Releases")} tone="muted"/>
           <View class="flex-row gap-2">
             <Button label="Check for updates" primary disabled={busy()} action={()=>void task(check)}/>
+            <If when={download()}><Button label={zh()?"下载更新":"Download update"} disabled={busy()} action={()=>void task(()=>openRelease(latest(),true))}/></If>
             <Button label={latest()?"Open "+latest():"GitHub Releases"} disabled={busy()} action={()=>void task(()=>openRelease(latest()))}/>
           </View>
         </If>
