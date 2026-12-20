@@ -155,6 +155,7 @@ with tempfile.TemporaryDirectory(dir="/private/tmp", prefix="gitui-perf-") as di
           }""".replace("POINT",point).replace("SAMPLES",json.dumps(samples)).replace("ROOT",directory))
     if args.no_details or args.timeline_only:
         inject("src/repository/Panel.tsx","<Details w={w} />","<View />")
+        inject("src/repository/Panel.tsx",'const commit=()=>w.tab()','const commit=()=>false && w.tab()')
     if args.timeline_only:
         workspace="src/repository/Workspace.tsx"
         inject(workspace,'import { Viewer } from "./Viewer";','import { Timeline } from "./Timeline";')
@@ -204,11 +205,11 @@ with tempfile.TemporaryDirectory(dir="/private/tmp", prefix="gitui-perf-") as di
     if args.idle:
         inject("App.tsx","await wait(600);", "if (round+1<"+str(cycles)+") { await wait(4000); continue; } await wait(600);")
     if args.sidebar:
-        inject("probe.ts","sessions:0","step:async()=>{},files:0,trees:0,visible:0,treeMs:0,sessions:0")
+        inject("probe.ts","sessions:0","step:async()=>{},files:0,trees:0,mounts:0,visible:0,treeMs:0,sessions:0")
         tree="src/ui/files/FileTree.tsx"
         inject(tree,"import { Hint }",'import { live } from "../../../probe";\nimport { Hint }')
         inject(tree,"  function choose(", """
-  live.trees++;
+  live.trees++; live.mounts++;
   cleanup(()=>{live.trees--;});
   if(p.check) {
     const step=async()=>{
@@ -231,21 +232,33 @@ with tempfile.TemporaryDirectory(dir="/private/tmp", prefix="gitui-perf-") as di
     cleanup(()=>{if(live.step===step) live.step=async()=>{};});
   }
   function choose(""".replace("COUNT",str(args.sidebar)))
-        inject("probe.ts","sessions:0","tabs:async()=>{},sessions:0")
+        inject("probe.ts","sessions:0","tabs:async(_mark:(tab:string)=>Promise<void>)=>{},sessions:0")
         inject("src/repository/Workspace.tsx","  live.sessions++;","""
   live.sessions++;
-  live.tabs=async()=>{
+  live.tabs=async mark=>{
     const wait=(ms:number)=>new Promise<void>(done=>setTimeout(done,ms));
-    w.showTab("Branches"); await wait(200);
+    w.showTab("Branches"); await wait(200); await mark("branches");
     w.select(w.history()[0]);
     for(let i=0;i<100 && w.busy().includes("Details");i++) await wait(50);
     await wait(200);
     if(w.detail().files.length!==COUNT) throw Error("Commit size");
-    w.showTab("Changes"); await wait(250);
+    await mark("commit");
+    w.showTab("Changes"); await wait(250); await mark("changes");
     live.files=w.files().length;
   };
   cleanup(()=>{live.tabs=async()=>{};});""".replace("COUNT",str(args.sidebar)))
-        inject("App.tsx",'      await writeFile("'+directory+'/open','      await live.tabs(); await live.step();\n      await writeFile("'+directory+'/open')
+        mark="async()=>{}"
+        if samples:
+            mark="""async (tab:string)=>{
+              if(!SAMPLES.includes(round)) return;
+              await writeFile("ROOT/"+tab+round,JSON.stringify(live));
+              for(let n=0;n<300;n++){
+                try { await stat("ROOT/resume"+tab+round); return; }
+                catch { await wait(50); }
+              }
+              throw Error("Panel sampling timed out");
+            }""".replace("ROOT",directory).replace("SAMPLES",json.dumps(samples))
+        inject("App.tsx",'      await writeFile("'+directory+'/open','      await live.tabs('+mark+'); await live.step();\n      await writeFile("'+directory+'/open')
         inject("App.tsx","await wait(600);","if (round+1<"+str(cycles)+") continue; await wait(600);")
     if args.filters:
         inject("probe.ts","sessions:0","filter:(_value:boolean)=>{},sessions:0")
@@ -296,8 +309,9 @@ with tempfile.TemporaryDirectory(dir="/private/tmp", prefix="gitui-perf-") as di
         for i in range(cycles):
             phases=["open"]+(["image"+str(n) for n in range(10)]+["released"] if images else [])+["closed"]
             if same_window and i+1<cycles: phases=["open"]
-            for phase in phases:
-                marker=root/(phase+str(i) if phase in ("open","closed") else phase)
+            panels=["branches","commit","changes"] if args.sidebar and i in samples else []
+            for phase in panels+phases:
+                marker=root/(phase+str(i) if phase in ("open","closed") or phase in panels else phase)
                 for tick in range(150):
                     if marker.exists() and marker.stat().st_size: break
                     if child.poll() is not None: raise RuntimeError("Probe exited early")
@@ -308,6 +322,11 @@ with tempfile.TemporaryDirectory(dir="/private/tmp", prefix="gitui-perf-") as di
                 state=json.loads(marker.read_text())
                 rss=int(subprocess.check_output(["ps","-o","rss=","-p",str(child.pid)]))
                 print(i,phase,rss,"KiB",state,flush=True)
+                if phase in panels:
+                    report=subprocess.check_output(["vmmap","-summary",str(child.pid)],text=True,timeout=10)
+                    print(phase,next(line for line in report.splitlines() if line.startswith("Physical footprint:")),flush=True)
+                    (root/f"resume{phase}{i}").touch()
+                    continue
                 if i in samples and (phase=="closed" or (same_window and phase=="open")):
                     heap=subprocess.run(["heap","-s","--noContent",str(child.pid)],capture_output=True,text=True,timeout=10)
                     for line in heap.stdout.splitlines():
@@ -328,7 +347,7 @@ with tempfile.TemporaryDirectory(dir="/private/tmp", prefix="gitui-perf-") as di
                 elif phase=="released":
                     assert not state["preview"]
                 elif phase=="open":
-                    if args.sidebar: assert state["files"]==args.sidebar and state["visible"]>args.sidebar and state["trees"]==1
+                    if args.sidebar: assert state["files"]==args.sidebar and state["visible"]>args.sidebar and state["trees"]==state["mounts"]==1
                     if args.commits: assert state["loaded"]==i+1
                     if args.repositories:
                         assert state["root"]==str(other if i%2 else repo)

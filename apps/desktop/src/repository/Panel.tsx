@@ -14,6 +14,13 @@ import type { Workbench } from "./workbench";
 export function Panel(p: { w: Workbench; width:number }) {
   const manage = signal(false);
   const w = p.w;
+  const changes=()=>w.tab()==="Changes" && !manage() && !w.discard().length;
+  const commit=()=>w.tab()==="Commit" && w.selected();
+  const groups=()=>changes()?w.groups():commit()?
+    w.detail().groups ?? [{title:w.tree()?"Repository files":"Changed files",files:w.detail().files}]:[];
+  function check(ids:Set<string>) {
+    if(changes() && !w.writing()) w.checked.set(ids);
+  }
   return <View class="px-3 py-2 gap-2" style={{ width: p.width, backgroundColor: colors().sidebar }}>
     <Segments label="Workspace" options={["Changes","Branches","Commit"]} value={w.tab()}
       change={v => w.showTab(v)} disabled={w.selected() ? undefined : "Commit"} />
@@ -31,12 +38,19 @@ export function Panel(p: { w: Workbench; width:number }) {
         action={() => w.setMode(!w.lists().staging)} />
     </View>
     <If when={manage()}><ListManager w={w} close={() => manage.set(false)} /></If>
-    <If when={!manage()}>
-    <FileTree checked={w.checked()} check={ids => { if (!w.writing()) w.checked.set(ids); }} groups={w.groups()} root={w.repo.root} current={w.active()} select={f => w.showFile(f)}
-      empty={w.busy().includes("Changes") ? t("Loading changes…") : w.errors().Changes || t("Working tree clean")} />
-    <Each of={[w.lists().active]}>{id => <Draft w={w} group={id()} />}</Each>
     </If>
     </If>
+    {/* 只复用当前仓库的虚拟列表；通过清空数据和重置键隔离工作区与只读历史。 */}
+    <View class="flex-1" style={{display:changes() || commit()?"flex":"none",flexDirection:"column"}}>
+      <FileTree resetKey={commit()?w.selected()!.sha+String(w.tree()):changes()?"work":"hidden"}
+        checked={changes()?w.checked():undefined} check={changes()?check:undefined}
+        groups={groups()} root={changes()?w.repo.root:undefined} current={w.active()}
+        select={f=>w.showFile(f)} empty={changes()?
+          (w.busy().includes("Changes")?t("Loading…"):w.errors().Changes || t("Working tree clean")):
+          (w.busy().includes("Details")?t("Loading…"):w.errors().Details || t("Empty commit"))}/>
+    </View>
+    <If when={changes()}>
+      <Each of={[w.lists().active]}>{id => <Draft w={w} group={id()} />}</Each>
     </If>
   </View>;
 }

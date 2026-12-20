@@ -1,5 +1,5 @@
 import { uiFamily } from "../design/appearance";
-import { chinese, t } from "../settings/i18n";
+import { chinese } from "../settings/i18n";
 import { formatDate } from "../settings/format";
 import { Sha } from "../ui/Sha";
 import { signal, Scroll, Text, View } from "nsh";
@@ -8,7 +8,6 @@ import { shortSha } from "../git/parse";
 import { Selectable } from "../ui/Copy";
 import { Button, Label } from "../ui/Controls";
 import { ChangeStats } from "../ui/files/ChangeStats";
-import { FileTree } from "../ui/files/FileTree";
 import type { Workbench } from "./workbench";
 
 export function Details(p: { w: Workbench }) {
@@ -16,7 +15,7 @@ export function Details(p: { w: Workbench }) {
   const w = p.w;
   const sum = (key:"added"|"deleted") => w.detail().files.reduce((n,f) => n + (f[key] ?? 0), 0);
   return <If when={w.selected()}>{commit =>
-    <View class="flex-1 gap-2">
+    <>
       <If when={w.picked().length>1}>
         <View class="flex-row items-center">
           <Label grow bold text={w.comparing() ? shortSha(w.picked()[1].sha)+" → "+shortSha(w.picked()[0].sha) : w.picked().length+(chinese()?" 个提交":" commits")} />
@@ -56,9 +55,6 @@ export function Details(p: { w: Workbench }) {
         <Selectable><Text style={{fontSize:type.small,fontFamily:"Menlo",color:colors().ink}}>{commit().sha}</Text></Selectable>
       </If>
       </If>
-      <FileTree resetKey={commit().sha+String(w.tree())} groups={w.detail().groups ?? [{title:w.tree()?"Repository files":"Changed files",files:w.detail().files}]}
-        empty={w.busy().includes("Details") ? t("Loading…") : w.errors().Details || t("Empty commit")}
-        current={w.active()} select={f => w.showFile(f)} />
-    </View>
+    </>
   }</If>;
 }
