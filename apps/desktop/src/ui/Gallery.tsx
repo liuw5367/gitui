@@ -1,3 +1,4 @@
+import { CommitBar } from "./CommitBar";
 import { MergeGallery } from "./diff/MergeGallery";
 import { DiffGallery } from "./diff/DiffGallery";
 import { Input } from "nsh/base";
@@ -47,6 +48,7 @@ function Examples() {
   const feedback = signal("Ready");
   return <View>
     <Section name="Buttons">
+      <View style={{width:252}}><CommitBar amend={false} disabled={false} submit={push=>feedback.set(push?"Commit & Push":"Commit")}/></View>
       <View class="flex-row items-center gap-3">
         <Button label="Commit" primary icon="Check" action={() => feedback.set("Commit pressed")} />
         <Button label="Fetch" icon="RefreshCw" action={() => feedback.set("Fetch pressed")} />

@@ -1,3 +1,4 @@
+import { CommitBar } from "../ui/CommitBar";
 import { Hint } from "../ui/Controls";
 import { shortcut } from "../settings/shortcuts";
 import { settings } from "../settings/store";
@@ -108,9 +109,6 @@ export function Draft(p: { w: Workbench; group: string }) {
       <Button icon={amend() ? "SquareCheck" : "Square"} label="Amend" disabled={!!w.writing()} action={toggleAmend} />
       <Button icon={skip() ? "SquareCheck" : "Square"} label="No-verify" disabled={!!w.writing()} action={() => skip.set(!skip())} />
     </View>
-    <View class="flex-row items-center gap-1">
-      <Button primary caption={type.body >= 14 ? (amend() ? "Amend" : "Commit") : undefined} label={amend() ? "Amend commit" : "Commit checked"} disabled={disabled()} action={() => submit()} />
-      <Button label="Commit & Push" disabled={disabled() || !!amend()} action={() => submit(true)} />
-    </View>
+    <CommitBar amend={!!amend()} disabled={disabled()} submit={submit}/>
   </View>;
 }
