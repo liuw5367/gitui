@@ -1,3 +1,4 @@
+import { planRestore, restoreVersion } from "../git/restoreVersion";
 import { commitById } from "../git/history";
 import { treeEntries } from "../git/snapshot";
 import { fieldStyle } from "../ui/Controls";
@@ -11,7 +12,7 @@ import { Button, Label } from "../ui/Controls";
 import { diffStyles } from "../ui/diff/display";
 import type { Workbench } from "./workbench";
 
-export const versionActions=["Compare with Local","Compare with Commit…"];
+export const versionActions=["Compare with Local","Compare with Commit…","Restore file…"];
 type Request=NonNullable<ReturnType<Workbench["version"]>>;
 export function VersionView(p:{w:Workbench;request:Request}) {
   const w=p.w;
@@ -56,7 +57,25 @@ export function VersionView(p:{w:Workbench;request:Request}) {
       if(result.message) w.errors.update(e=>({...e,Version:t(result.message!)}));
     });
   }
-  if(choose) caption.set(t("Enter a commit SHA"));
+  const restore=signal<Awaited<ReturnType<typeof planRestore>>|null>(null);
+  const confirm=signal(false);
+  function apply() {
+    const plan=restore();
+    if(!plan || !plan.patch || !confirm() || w.version()!==p.request) return;
+    void w.write("Restore file",async git=>{
+      if(w.fileDrafts.has(file.path)) throw Error(t("Unsaved file draft"));
+      await restoreVersion(git,plan);
+      if(w.version()===p.request) close();
+    },true);
+  }
+  if(mode==="Restore file…") {
+    caption.set(t("Working Tree")+" → "+shortSha(revision.sha));
+    void w.read("Version",git=>planRestore(git,revision,file.path),plan=>{
+      restore.set(plan);
+      patch.set(plan.patch);
+    });
+  }
+  else if(choose) caption.set(t("Enter a commit SHA"));
   else compare([revision.sha,"--",file.path]);
   return <View class="absolute inset-0" style={{backgroundColor:colors().canvas}}>
     <View class="flex-row items-center px-3 gap-2 h-10" style={{backgroundColor:colors().toolbar}}>
@@ -64,6 +83,13 @@ export function VersionView(p:{w:Workbench;request:Request}) {
       <Label text={file.path} grow/>
       <Button label="Close versions" compact icon="X" action={close}/>
     </View>
+    <If when={restore()?.patch}>
+      <View class="flex-row items-center px-3 gap-2">
+        <Label text={t(w.fileDrafts.has(file.path)?"Unsaved file draft":"Overwrite local edits. Index unchanged.")} grow tone="negative" size="meta"/>
+        <Button label={confirm()?"Confirm overwrite":"Restore file"} disabled={!!w.writing() || !!w.pending() || w.busy().includes("Changes") || w.fileDrafts.has(file.path)}
+          action={()=>confirm()?apply():confirm.set(true)}/>
+      </View>
+    </If>
     <If when={choose}>
       <View class="flex-row items-center gap-2 px-3 py-1">
         <Input accessibilityLabel="Commit SHA" placeholder="SHA" style={{...fieldStyle(),width:126}}

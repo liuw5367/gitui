@@ -1,0 +1,55 @@
+"""历史文件操作只在临时工作树执行。"""
+from pathlib import Path
+import os
+import subprocess
+import tempfile
+
+os.chdir(Path(__file__).resolve().parent)
+with tempfile.TemporaryDirectory(dir="/private/tmp") as root:
+    def git(*args):
+        return subprocess.check_output(["/usr/bin/git",*args],cwd=root)
+    git("init","-qb","main")
+    git("config","user.name","Fixture")
+    git("config","user.email","fixture@example.invalid")
+    git("config","core.hooksPath","/dev/null")
+    f=Path(root)/"demo.ts"
+    f.write_text("const first = 1;\n")
+    git("add",".")
+    git("commit","-qm","Original")
+    sha=git("rev-parse","HEAD").decode().strip()
+    f.write_text("const second = 2;\n")
+    git("commit","-qam","Revision")
+    f.write_text("const staged = 3;\n")
+    git("add",".")
+    f.write_text("const local = 4;\n")
+    steps="""
+await app.setViewport(1140,740)
+await app.type("Repository path","ROOT")
+await app.press("Open")
+await app.waitUntil(()=>app.texts().includes("Revision"))
+await app.press("Revision")
+await app.waitUntil(()=>app.texts().includes("Changed files"))
+await app.press("Repository tree")
+await app.waitUntil(()=>app.texts().includes("Repository files"))
+await app.rightClick("demo.ts")
+await app.chooseMenuItem("Compare with Local")
+await app.waitUntil(()=>app.texts().includes("const local = 4;") && app.texts().includes("const second = 2;"))
+await app.press("Close versions")
+await app.press("demo.ts")
+await app.press("File versions")
+await app.chooseMenuItem("Compare with Commit…")
+await app.waitUntil(()=>app.texts().includes("Enter a commit SHA"))
+await app.type("Commit SHA","FIRST")
+await app.press("Compare")
+await app.waitUntil(()=>app.texts().includes("const first = 1;"))
+await app.press("Close versions")
+await app.press("File versions")
+await app.chooseMenuItem("Restore file…")
+await app.waitUntil(()=>app.texts().includes("const local = 4;"))
+await app.press("Restore file")
+await app.press("Confirm overwrite")
+await app.waitUntil(()=>app.texts().includes("Restore file succeeded"))
+"""
+    subprocess.run(["/opt/homebrew/bin/nsh","test","--target","macos","App.tsx"],input=steps.replace("ROOT",root).replace("FIRST",sha[:8]),text=True,check=True)
+    assert f.read_bytes()==b"const second = 2;\n"
+    assert git("show",":demo.ts")==b"const staged = 3;\n"
