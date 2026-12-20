@@ -1,12 +1,10 @@
-import { Hint } from "../ui/Controls";
 import { t } from "../settings/i18n";
 import { Scroll, List, signal, View } from "nsh";
 import { options, context } from "./BranchMenu";
 import { Input, MenuButton } from "nsh/base";
 import { colors, layout } from "../design/theme";
-import { fieldStyle, Button, Label } from "../ui/Controls";
+import { fieldStyle, Button, Hint, Label } from "../ui/Controls";
 import { Icon } from "../ui/Icon";
-import { ShortSha } from "../ui/Sha";
 import { shortSha } from "../git/parse";
 import { branchAction, type Action, type Request } from "../git/branches";
 import type { Workbench } from "./workbench";
@@ -21,7 +19,7 @@ export function BranchPicker(p:{w:Workbench}) {
       <Button label="New branch" icon="Plus" disabled={!w.headSha()} action={()=>w.request("Create",
         {kind:"Commit",name:w.head(),sha:w.headSha(),current:false})}/>
     </View>
-    <Input accessibilityLabel="Find branch" placeholder={t("Local and remote branches")} value={query()} onChange={e=>query.set(e.value)}
+    <Input accessibilityLabel="Find branch" placeholder={t("Find branch")} value={query()} onChange={e=>query.set(e.value)}
       style={fieldStyle()}/>
     <If when={!matches().length}><Label tone="muted" text={t("No results")}/></If>
     <List class="flex-1" estimatedItemSize={layout.field} keyExtractor={r=>r.full}
@@ -33,10 +31,8 @@ export function BranchPicker(p:{w:Workbench}) {
           if (r().current) return w.dialog.set(null);
           w.request(r().kind==="Local"?"Switch":"Track",r());
         }}>
-        <Icon name={r().current?"Check":"GitBranch"} size={14} color={colors().accent}/>
+        <Icon name={r().current?"Check":r().kind==="Remotes"?"Cloud":"GitBranch"} size={14} color={colors().accent}/>
         <Label text={r().name} grow bold={r().current}/>
-        <Label text={t(r().kind)} tone="muted" size="small"/>
-        <ShortSha value={r().sha}/>
         </View>
         <MenuButton tooltip={<Hint label="Branch actions"/>} accessibilityLabel={"Actions "+r().name} items={options(r())}
           style={{width:30,height:30}} class="items-center justify-center" onSelect={e=>w.request(e.id as Action,r())}>
@@ -101,10 +97,16 @@ function Confirm(p:{w:Workbench;request:Request}) {
 
 export function BranchDialog(p:{w:Workbench;left:number}) {
   const w = p.w;
+  const pickerHeight=()=>{
+    const rows=Math.max(2,w.refs().filter(r=>r.kind!=="Tags").length);
+    return Math.min(360,56+layout.button+layout.field*(1+rows));
+  };
   return <If when={w.dialog()}>{value => <>
     <View class="absolute inset-0" style={{backgroundColor:value()==="picker"?undefined:"#00000018"}} onPress={() => w.dialog.set(null)}/>
     <View class="absolute self-center p-4 rounded-xl shadow-lg"
-      style={{top:value()==="picker"?layout.toolbar:52,left:value()==="picker"?p.left:undefined,width:428,height:value()==="picker"?Math.min(360,56+layout.button+layout.field*(1+Math.max(2,w.refs().filter(r=>r.kind!=="Tags").length))):undefined,backgroundColor:colors().canvas,borderColor:colors().line,borderWidth:1}}>
+      style={{top:value()==="picker"?layout.toolbar:52,left:value()==="picker"?p.left:undefined,
+        width:value()==="picker"?324:428,height:value()==="picker"?pickerHeight():undefined,
+        backgroundColor:colors().canvas,borderColor:colors().line,borderWidth:1}}>
       <If when={value()==="picker"}><BranchPicker w={w}/></If>
       <If when={typeof value()==="object"}><Confirm w={w} request={value() as Request}/></If>
     </View>

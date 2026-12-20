@@ -64,6 +64,8 @@ await app.wait(350)
     if suite("branches"):
         drive("""
 await app.press("Switch branch")
+await app.waitUntil(()=>app.texts().includes("origin/topic"))
+if (app.texts().includes("Local") || app.texts().includes("Remotes")) throw Error("Unexpected branch kind label")
 await app.press("Switch to local")
 await app.press("Switch")
 await app.waitUntil(() => app.texts().includes("Switch succeeded") && app.texts().includes("local"))

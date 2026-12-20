@@ -109,7 +109,7 @@ const zh:Record<string,string>={
   "Commit message":"提交信息",Amend:"修订","No-verify":"跳过钩子","Amend commit":"修订提交","Commit checked":"提交所选",
   "Commit & Push":"提交并推送",Create:"新建",Delete:"删除",Rename:"重命名","New name":"新名称","Set active":"设为当前",
   Active:"当前","Move checked here":"移入勾选文件","Move selected here":"移入所选文件","Deleting a list returns files to Default.":"删除列表后文件将回到默认列表。",
-  "Switch branch":"切换分支","New branch":"新建分支","New branch name":"新分支名","Local and remote branches":"本地和远程分支",
+  "Switch branch":"切换分支","New branch":"新建分支","New branch name":"新分支名",
   "Search branches and tags":"搜索分支和标签",Local:"本地",Remotes:"远程",Tags:"标签",Switch:"切换",Track:"跟踪",
   "Checkout tracking branch…":"检出跟踪分支…","New branch from here…":"从此处新建分支…","Checkout commit…":"检出提交…",
   "Rename branch…":"重命名分支…","Delete branch…":"删除分支…","Merge into current…":"合并到当前分支…","Rebase current onto…":"将当前分支变基到…",

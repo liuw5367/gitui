@@ -72,8 +72,10 @@ export function Filters(p:{w:Workbench;width:number;height:number;close:()=>void
         style={{height:layout.button,backgroundColor:selected().has(value())?colors().selected:undefined}}
         onPress={()=>toggle(value())}>
         <Icon name={selected().has(value())?"SquareCheck":"Square"} size={14} color={selected().has(value())?colors().accent:colors().muted}/>
-        <Label text={branch()?value().slice(value().startsWith("refs/heads/")?11:13):value()} grow size="meta"/>
-        <If when={branch()}><Label text={t(value().startsWith("refs/heads/")?"Local":"Remotes")} tone="muted" size="small"/></If>
+        <If when={branch()}>
+          <Icon name={value().startsWith("refs/remotes/")?"Cloud":"GitBranch"} size={14} color={colors().muted}/>
+        </If>
+        <Label text={branch()?value().slice(value().indexOf("/",5)+1):value()} grow size="meta"/>
       </View>}
     </List>
     <View class="flex-row items-center gap-1 pt-2" style={{borderTopWidth:1,borderColor:colors().line}}>

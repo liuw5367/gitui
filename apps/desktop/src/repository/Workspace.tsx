@@ -106,7 +106,7 @@ export function Workspace(p: { repo: Repository; settings:()=>void; switcher: ()
     <If when={w.editorPath()!==null}><FileEditor w={w}/></If>
     <If when={w.stashOpen()}><StashManager w={w} /></If>
     <SyncDialog w={w}/>
-    <BranchDialog w={w} left={Math.min(width()-440,layout.repositoryLeft+repositoryWidth()+17)} />
+    <BranchDialog w={w} left={Math.min(width()-336,layout.repositoryLeft+repositoryWidth()+17)} />
     <RestoreDialog w={w}/>
     <If when={w.lines()}><LinePicker w={w}/></If>
     <If when={w.rewrite()}>{req=><RewriteDialog w={w} request={req()}/>}</If>
