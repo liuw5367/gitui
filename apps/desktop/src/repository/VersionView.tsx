@@ -2,14 +2,13 @@ import { Blame } from "./Blame";
 import { planRestore, restoreVersion } from "../git/restoreVersion";
 import { commitById, history } from "../git/history";
 import { treeEntries } from "../git/snapshot";
-import { fieldStyle } from "../ui/Controls";
 import { cleanup, signal, View } from "nsh";
 import { DiffView, Input } from "nsh/base";
 import { colors } from "../design/theme";
 import { shortSha } from "../git/parse";
 import { readPreview } from "../git/previewLimit";
 import { t } from "../settings/i18n";
-import { Button, Label } from "../ui/Controls";
+import { Button, Label, fieldStyle } from "../ui/Controls";
 import { diffStyles } from "../ui/diff/display";
 import type { Workbench } from "./workbench";
 
@@ -22,7 +21,13 @@ export function VersionView(p:{w:Workbench;request:Request}) {
   const patch=signal("");
   const caption=signal(shortSha(revision.sha)+" → "+t("Working Tree"));
   const close=()=>w.version.set(null);
-  cleanup(()=>w.cancel("Version"));
+  function resetResult() {
+    w.cancel("Version");
+    w.errors.update(errors=>({...errors,Version:""}));
+    patch.set("");
+    caption.set("");
+  }
+  cleanup(()=>{w.cancel("Version");w.errors.update(errors=>({...errors,Version:""}));});
   const flags=["--no-ext-diff","--no-textconv","--no-color","--no-renames","-U"+options().context];
   function compare(args:string[]) {
     patch.set("");
@@ -99,7 +104,7 @@ export function VersionView(p:{w:Workbench;request:Request}) {
       patch.set(plan.patch);
     });
   }
-  else if(choose) caption.set(t("Enter a commit SHA"));
+  else if(choose) resetResult();
   else compare([revision.sha,"--",file.path]);
   return <View class="absolute inset-0" style={{backgroundColor:colors().canvas}}>
     <View class="flex-row items-center px-3 gap-2 h-10" style={{backgroundColor:colors().toolbar}}>
@@ -117,15 +122,15 @@ export function VersionView(p:{w:Workbench;request:Request}) {
     <If when={choose}>
       <View class="flex-row items-center gap-2 px-3 py-1">
         <Input accessibilityLabel="Commit SHA" placeholder="SHA" style={{...fieldStyle(),width:126}}
-          value={target()} onChange={e=>target.set(e.value)} onSubmit={compareCommit}/>
+          value={target()} onChange={e=>{resetResult();target.set(e.value);}} onSubmit={compareCommit}/>
         <Input accessibilityLabel="Revision path" class="flex-1" style={fieldStyle()}
-          value={path()} onChange={e=>path.set(e.value)} onSubmit={compareCommit}/>
+          value={path()} onChange={e=>{resetResult();path.set(e.value);}} onSubmit={compareCommit}/>
         <Button label="Compare" action={compareCommit}/>
       </View>
     </If>
     <View class="px-3 py-2"><Label text={caption()} tone="accent" mono size="meta"/></View>
     <If when={patch()} else={<View class="flex-1 items-center justify-center">
-      <Label text={w.errors().Version || t(w.busy().includes("Version")?"Loading…":choose && !target()?"Enter a commit SHA":"No differences")} tone={w.errors().Version?"negative":"muted"}/>
+      <Label text={w.errors().Version || t(w.busy().includes("Version")?"Loading…":choose && !caption()?"Enter a commit SHA":"No differences")} tone={w.errors().Version?"negative":"muted"}/>
     </View>}>
       <DiffView class="flex-1" patch={patch()} styles={diffStyles()} language={file.path} inline={options().inline}
         lineNumbers={options().numbers} highlighting={options().syntax} softWrap={options().wrap}
