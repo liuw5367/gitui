@@ -97,7 +97,7 @@ export function Browser() {
   });
   const matches = () => [...new Set([...paths(),...settings().repositories])].filter(p => p.toLowerCase().includes(query().toLowerCase()));
   return <View class="flex-1" style={{ backgroundColor: colors().sidebar }}>
-    <If when={!!session()}><Workspace w={session()!} settings={()=>preferences.set(true)} switcher={toggle} onWriting={v => writing.set(v)} /></If>
+    <If when={!!session()}><Workspace picking={picker()} w={session()!} settings={()=>preferences.set(true)} switcher={toggle} onWriting={v => writing.set(v)} /></If>
     <If when={picker() && current()}><View class="absolute inset-0" onPress={toggle} /></If>
     <If when={!current() || picker()}>
       <View class="absolute self-center p-3 gap-2 rounded-xl shadow-lg"

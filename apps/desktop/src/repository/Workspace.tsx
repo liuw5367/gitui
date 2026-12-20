@@ -18,7 +18,7 @@ import { Panel } from "./Panel";
 
 import { openGallery } from "../ui/Gallery";
 
-export function Workspace(p: { w: Workbench; settings:()=>void; switcher: () => void; onWriting:(value:boolean) => void }) {
+export function Workspace(p: { w: Workbench; settings:()=>void; switcher: () => void; picking:boolean; onWriting:(value:boolean) => void }) {
   const width = signal(1160);
   const repositoryWidth=signal(150);
   const narrow = () => width() < 920;
@@ -28,7 +28,7 @@ export function Workspace(p: { w: Workbench; settings:()=>void; switcher: () => 
   const activity=signal(false);
   // 工作台会话独立销毁，只有历史列表跨仓库保持挂载。
   return <View class="flex-1" onLayout={e => width.set(e.bounds.size.width)} style={{ backgroundColor: colors().canvas }}>
-    <Each of={[p.w]}>{item=><SessionToolbar w={item()} settings={p.settings} switcher={p.switcher}
+    <Each of={[p.w]}>{item=><SessionToolbar w={item()} settings={p.settings} picking={p.picking} switcher={p.switcher}
       onWriting={p.onWriting} narrow={narrow()} measure={v=>repositoryWidth.set(v)}
       activity={activity} />}</Each>
     <View class="flex-row flex-1">
@@ -70,7 +70,28 @@ function SessionToolbar(p:Parameters<typeof Workspace>[0] & {narrow:boolean;meas
   const failed = () => Object.values(w.errors()).some(Boolean);
   const refreshing = () => w.busy().some(key => ["Changes","Branches","History"].includes(key));
   const refresh = () => { if (!refreshing()) w.refresh(); };
+  function sidebar() { transition(); w.sidebar.set(!w.sidebar()); }
+  function branch() { if (!w.writing() && !w.pending()) w.dialog.set("picker"); }
+  function toggleActivity() { activity.set(!activity()); }
+  function panel(tab:string) { w.sidebar.set(true); w.showTab(tab); }
+  function ready() {
+    return !p.picking && !w.writing() && !w.dialog() && !w.syncDialog() && !w.stashOpen() &&
+      !w.filtering() && !w.rewrite() && !w.restoring() && !w.lines() && !w.discard().length && w.editorPath()===null;
+  }
+  function bind(id:Parameters<typeof shortcut>[0],run:()=>void) {
+    shortcut(id,()=>{if(ready() && (!activity() || id==="activity")) run();},{when:"notEditing"});
+  }
   shortcut("refresh", refresh);
+  bind("sidebar",sidebar);
+  bind("switchBranch",branch);
+  bind("activity",toggleActivity);
+  bind("changes",()=>panel("Changes"));
+  bind("branches",()=>panel("Branches"));
+  bind("snapshot",()=>{
+    if(!w.selected() || w.picked().length>1) return;
+    w.tree.set(w.tab()!=="Commit" || !w.tree());
+    panel("Commit");
+  });
   cleanup(keymap.bind("escape", () => {
     if (settingsOpen()) return;
     if (w.editorPath()!==null) w.editorPath.set(null); else if (w.stashOpen()) w.stashOpen.set(false); else if (activity()) activity.set(false);
@@ -96,7 +117,7 @@ function SessionToolbar(p:Parameters<typeof Workspace>[0] & {narrow:boolean;meas
   return <>
     <View class="flex-row items-center gap-1 px-2" style={{ height: layout.toolbar,
       backgroundColor: colors().toolbar, borderBottomWidth: 1, borderColor: colors().line }}>
-      <Button label="Toggle sidebar" icon="PanelLeft" compact action={() => { transition(); w.sidebar.set(!w.sidebar()); }} />
+      <Button label="Toggle sidebar" icon="PanelLeft" compact action={sidebar} />
       <View role="button" accessibilityLabel="Switch repository" onLayout={e=>p.measure(e.bounds.size.width)} onPress={p.switcher} style={{maxWidth:p.narrow?150:260}}
         class="flex-row items-center gap-2 rounded-md h-8 px-2 hover:bg-black/5 dark:hover:bg-white/10">
         <Icon name="FolderGit2" color={colors().accent} size={glyph.repository} />
@@ -105,7 +126,7 @@ function SessionToolbar(p:Parameters<typeof Workspace>[0] & {narrow:boolean;meas
       <View class="mx-1" style={{height:16,width:1,backgroundColor:colors().line}} />
       <View class="flex-row items-center gap-1 flex-1">
         <View role="button" accessibilityLabel="Switch branch" class="flex-row items-center gap-1 px-1 h-8 rounded-md hover:bg-black/5 dark:hover:bg-white/10"
-          style={{flexShrink:1}} onPress={() => { if (!w.writing() && !w.pending()) w.dialog.set("picker"); }}>
+          style={{flexShrink:1}} onPress={branch}>
           <Icon name="GitBranch" color={colors().muted} size={glyph.small}/>
           <Label text={w.head()} />
           <Icon name="ChevronDown" size={12} color={colors().muted}/>
@@ -116,7 +137,7 @@ function SessionToolbar(p:Parameters<typeof Workspace>[0] & {narrow:boolean;meas
       <SyncMenu w={w}/>
       <Button label={refreshing() ? "Refreshing…" : "Refresh"} icon="RefreshCw" compact disabled={refreshing() || !!w.writing()} action={refresh}/>
       <Button label={failed() ? "View errors" : "Activity"} icon={failed() ? "CircleAlert" : "RotateCcwClock"}
-        compact action={() => activity.set(!activity())} />
+        compact action={toggleActivity} />
       <Button label="Settings" compact icon="Settings2" disabled={!!w.writing()} action={p.settings}/>
       <Button label="Gallery" icon="Layers" compact action={openGallery} />
     </View>

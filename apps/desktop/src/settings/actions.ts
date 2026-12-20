@@ -5,6 +5,12 @@ export const actions={
   open:["Application","Open repository","打开仓库","mod+o"],
   switcher:["Application","Switch repository","切换仓库","mod+k"],
   refresh:["Application","Refresh repository","刷新仓库","mod+r"],
+  sidebar:["Application","Toggle sidebar","切换侧栏","mod+1"],
+  switchBranch:["Application","Switch branch","切换分支","mod+shift+b"],
+  activity:["Application","Activity","活动记录","mod+shift+l"],
+  changes:["Application","Show changes panel","打开更改面板","mod+2"],
+  branches:["Application","Show branches panel","打开分支面板","mod+3"],
+  snapshot:["Application","Toggle repository tree","切换提交完整仓库","mod+4"],
   commit:["Commit","Commit checked files","提交所选文件","mod+enter"],
   save:["Editor","Save file","保存文件","mod+s"],
   previous:["Diff viewer","Previous change","上一处变更","mod+["],
@@ -39,6 +45,11 @@ export function recorded(e:Pick<KeyEvent,"key"|"code"|"modifiers">) {
 }
 export function parseKeys(value?:Partial<Bindings>):Bindings {
   const result={...defaultKeys,...Object.fromEntries(ids.filter(id=>typeof value?.[id]==="string").map(id=>[id,value![id]]))};
+  // 升级时保留已有的自定义绑定，冲突的新默认键留空。
+  const saved=new Set(ids.map(id=>value?.[id]).filter(Boolean));
+  for(const id of ["sidebar","switchBranch","activity","changes","branches","snapshot"] as const) {
+    if(value?.[id]===undefined && saved.has(result[id])) result[id]="";
+  }
   const assigned=ids.map(id=>result[id]).filter(Boolean);
   return assigned.every(allowed) && new Set(assigned).size===assigned.length?result:defaultKeys;
 }
