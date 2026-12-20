@@ -286,6 +286,16 @@ export class Workbench extends Session {
     this.showFile(null);
   }
   lists = signal(defaults());
+  moveFiles(paths:string[],id:string) {
+    const state=this.lists();
+    if(this.writing() || state.staging || !state.lists.some(list=>list.id===id)) return;
+    const owners=new Map(state.assignments);
+    const requested=new Set(paths);
+    for(const file of this.files()) {
+      if(file.source!=="conflict" && requested.has(file.path)) owners.set(file.path,id);
+    }
+    this.updateLists({...state,assignments:[...owners]});
+  }
   updateLists(state: ReturnType<typeof defaults>) {
     this.lists.set(reconcile(state,this.files()));
     this.persist();

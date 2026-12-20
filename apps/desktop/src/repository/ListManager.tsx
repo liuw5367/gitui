@@ -27,7 +27,7 @@ export function ListManager(p: { w: Workbench; close: () => void }) {
     // 改变活动组时固定所有已有路径，只有新改动自动进入活动组。
     const owners = new Map(state.assignments);
     for (const f of w.files()) if (f.source !== "untracked" && !owners.has(f.path)) owners.set(f.path,"default");
-    if (action === "Move") for (const path of paths()) owners.set(path,id());
+    if (action === "Move") { w.moveFiles(paths(),id()); p.close(); return; }
     if (action === "Delete" && id() !== "default") {
       for (const [path,owner] of owners) if (owner === id()) owners.set(path,"default");
       w.updateLists({...state, assignments:[...owners], lists:state.lists.filter(l => l.id !== id()),

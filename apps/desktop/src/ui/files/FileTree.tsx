@@ -1,3 +1,4 @@
+import type { ContextMenuEvent } from "nsh/types";
 import { Hint } from "../Controls";
 import { t } from "../../settings/i18n";
 import { ChangeStats } from "./ChangeStats";
@@ -13,6 +14,7 @@ import { collapsedIds, identity, rows, type Group, type Mode, type Row } from ".
 import type { Change } from "../../git/parse";
 
 export function FileTree(p: { groups: Group[]; select: (file: Change) => void; current?: Change | null;
+  context?: (file:Change,files:Change[],event:ContextMenuEvent)=>void;
   resetKey?: string; checked?: Set<string>; check?: (ids:Set<string>) => void; empty?: string; root?: string }) {
   const mode = signal<Mode>("Compact");
   const query = signal("");
@@ -126,6 +128,13 @@ export function FileTree(p: { groups: Group[]; select: (file: Change) => void; c
           backgroundColor: (row().file && (selected().size ? selected().has(row().id) :
             p.current && identity(p.current) === row().id)) || (!row().file && cursor() === row().id) ? colors().selected : undefined }}
         onKeyDown={e => move(visible().find(i => i.id === cursor()) ?? row(),e.key,e.modifiers)}
+        onContextMenu={e=>{
+          const file=row().file;
+          if(!file || !p.context) return;
+          const ids=selected();
+          const files=ids.has(row().id)?visible().flatMap(r=>r.file && ids.has(r.id)?[r.file]:[]):[file];
+          p.context(file,files,e);
+        }}
         onPress={e => choose(row(),e.modifiers)}>
         <Icon name={row().file ? fileIcon(row().file!) : row().open ? "ChevronDown" : "ChevronRight"} size={glyph.file} color={colors().muted} />
         <Label text={row().depth || row().custom?row().title:t(row().title)} size="meta" tone={statusTone(row().file?.status)} bold={!row().depth} grow />

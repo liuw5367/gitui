@@ -4,6 +4,7 @@ import { settings } from "./store";
 const zh:Record<string,string>={
   "Loading diff\u2026":"正在加载差异…",
   "Favorites":"收藏","Recent branches":"最近使用","Add favorite":"收藏分支","Remove favorite":"取消收藏",
+  "Move to":"移动到",
   "Binary file":"二进制文件",
   "Too many lines to preview":"文件行数过多，无法预览",
   "Line too long to preview":"单行过长，无法预览",
