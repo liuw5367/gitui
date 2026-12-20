@@ -34,8 +34,16 @@ export function Filters(p:{w:Workbench;width:number;height:number;close:()=>void
   if (!branch()) switchTab("Authors");
   const options = computed(() => {
     const values = branch()?w.refs().filter(r => r.kind!=="Tags").map(r => r.full):names();
-    return [...new Set([...values,...chosen()])].filter(value => value.toLowerCase().includes(query().toLowerCase()));
+    const search=query().trim().toLowerCase();
+    return [...new Set([...values,...chosen()])].filter(value => value.toLowerCase().includes(search));
   });
+  const selected=computed(()=>new Set(chosen()));
+  const canAdd=computed(()=>!branch() && options().some(value=>!selected().has(value)));
+  function selectMatches() {
+    if (!canAdd()) return;
+    // 只合并当前匹配的完整身份，保留此前其他搜索中选中的作者和邮箱。
+    authors.set([...new Set([...authors(),...options()])]);
+  }
   function toggle(value:string) {
     const next = chosen().includes(value) ? chosen().filter(v => v!==value) : [...chosen(),value];
     if (branch()) branches.set(next); else authors.set(next);
@@ -47,8 +55,13 @@ export function Filters(p:{w:Workbench;width:number;height:number;close:()=>void
     width:Math.min(382,p.width-24),height:Math.min(height(),p.height-52),
     backgroundColor:colors().canvas,borderColor:colors().line,borderWidth:1}}>
     <Segments label="Filter by" value={tab()} options={["Branches","Authors"]} change={switchTab}/>
-    <Input accessibilityLabel="Filter options" value={query()} onChange={e => query.set(e.value)}
-      placeholder={t(branch()?"Find branch":"Find author or email")} style={fieldStyle()}/>
+    <View class="flex-row items-center gap-1">
+      <Input class="flex-1" accessibilityLabel="Filter options" value={query()} onChange={e=>query.set(e.value)}
+        placeholder={t(branch()?"Find branch":"Find author or email")} style={fieldStyle()}/>
+      <If when={!branch()}>
+        <Button label="Select all" disabled={!canAdd() || w.busy().includes("Authors")} action={selectMatches}/>
+      </If>
+    </View>
     <If when={!branch() && !!w.errors().Authors}><Label text={w.errors().Authors} tone="negative"/></If>
     <If when={!options().length && (branch() || !w.errors().Authors)}>
       <Label text={t(!branch() && w.busy().includes("Authors")?"Loading authors…":"No results")} tone="muted"/>
@@ -56,9 +69,9 @@ export function Filters(p:{w:Workbench;width:number;height:number;close:()=>void
     <List class="flex-1" each={options()} keyExtractor={v=>v} estimatedItemSize={layout.button}>
       {value => <View role="button" focusable accessibilityLabel={"Filter "+value()}
         class="flex-row items-center px-2 gap-2 rounded-md hover:bg-black/5 dark:hover:bg-white/10"
-        style={{height:layout.button,backgroundColor:chosen().includes(value())?colors().selected:undefined}}
+        style={{height:layout.button,backgroundColor:selected().has(value())?colors().selected:undefined}}
         onPress={()=>toggle(value())}>
-        <Icon name={chosen().includes(value())?"SquareCheck":"Square"} size={14} color={chosen().includes(value())?colors().accent:colors().muted}/>
+        <Icon name={selected().has(value())?"SquareCheck":"Square"} size={14} color={selected().has(value())?colors().accent:colors().muted}/>
         <Label text={branch()?value().slice(value().startsWith("refs/heads/")?11:13):value()} grow size="meta"/>
         <If when={branch()}><Label text={t(value().startsWith("refs/heads/")?"Local":"Remotes")} tone="muted" size="small"/></If>
       </View>}

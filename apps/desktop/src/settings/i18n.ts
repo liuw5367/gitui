@@ -40,6 +40,7 @@ const zh:Record<string,string>={
   "Open file editor":"打开文件编辑器",
   "Close editor":"关闭编辑器",
   "Sync":"远程同步",
+  "Select all":"全选",
   "Search commits":"搜索提交",
   "Select commits":"多选提交",
   "Exit file history":"退出文件历史",

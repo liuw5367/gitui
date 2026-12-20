@@ -48,7 +48,8 @@ with tempfile.TemporaryDirectory(prefix="gitui-", dir="/private/tmp") as folder:
     def generate():
         for i in range(1200):
             title = f"Change {i}"
-            yield f"commit refs/heads/main\ncommitter User <user@example.invalid> {1650000000+i} +0000\ndata {len(title)}\n{title}\n\n"
+            author=["Ada <ada@team.invalid>","Ben <ben@team.invalid>","Ada <ada@other.invalid>","Lee <lee@other.invalid>"][i%4]
+            yield f"commit refs/heads/main\ncommitter {author} {1650000000+i} +0000\ndata {len(title)}\n{title}\n\n"
         yield "done\n"
     subprocess.run(["/usr/bin/git","fast-import","--quiet"],cwd=huge,input="".join(generate()),text=True,check=True)
     empty = Path(folder)/"empty"
@@ -282,6 +283,26 @@ for (const range of ["200+","101–300+"]) {
 }
 await app.press("Load newer")
 await app.waitUntil(()=>app.texts().includes("200+"))
+await app.press("Filter Authors")
+await app.type("Filter options","Ada")
+await app.waitUntil(()=>app.texts().includes("Ada <ada@other.invalid>"))
+await app.press("Select all")
+await app.waitUntil(()=>app.texts().includes("Branches 0 · Authors 2"))
+await app.clear("Filter options")
+await app.type("Filter options","@team.invalid")
+await app.waitUntil(()=>app.texts().includes("Ben <ben@team.invalid>"))
+await app.press("Select all")
+await app.waitUntil(()=>app.texts().includes("Branches 0 · Authors 3"))
+await app.press("Apply")
+await app.waitUntil(()=>app.texts().includes("Change 1198") && !app.texts().includes("Change 1199"))
+await app.press("Filter Authors")
+await app.waitUntil(()=>app.texts().includes("Branches 0 · Authors 3"))
+await app.press("Select all")
+await app.waitUntil(()=>app.texts().includes("Branches 0 · Authors 4"))
+await app.press("Cancel")
+await app.press("Filter Authors")
+await app.waitUntil(()=>app.texts().includes("Branches 0 · Authors 3"))
+await app.press("Cancel")
 """.replace("LARGE",str(huge))
     if "--write" in sys.argv:
         def drive(actions):
