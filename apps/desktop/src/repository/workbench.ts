@@ -55,10 +55,6 @@ export class Workbench extends Session {
     this.recentBranches.set([full,...this.recentBranches().filter(id=>id!==full)].slice(0,6));
     this.saveBranches("recent",this.recentBranches());
   }
-  branchRank(full:string) {
-    const i=[...this.favorites(),...this.recentBranches()].indexOf(full);
-    return i<0?Infinity:i;
-  }
   stashOpen=signal(false);
   recoveryStash=signal<Stash|null>(null);
   autoStash=()=>settings().git.autoStash;

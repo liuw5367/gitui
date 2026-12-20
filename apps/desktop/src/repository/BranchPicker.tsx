@@ -1,5 +1,5 @@
 import { t } from "../settings/i18n";
-import { Scroll, List, signal, View } from "nsh";
+import { computed, Scroll, List, signal, View } from "nsh";
 import { options, context } from "./BranchMenu";
 import { Input, MenuButton } from "nsh/base";
 import { colors, layout } from "../design/theme";
@@ -21,7 +21,14 @@ export function Favorite(p:{w:Workbench;full:string}) {
 export function BranchPicker(p:{w:Workbench}) {
   const w = p.w;
   const query = signal("");
-  const matches=()=>w.refs().filter(r=>r.kind!=="Tags" && r.name.toLowerCase().includes(query().trim().toLowerCase())).sort((a,b)=>w.branchRank(a.full)-w.branchRank(b.full) || Number(a.kind==="Remotes")-Number(b.kind==="Remotes"));
+  const matches=computed(()=>{
+    const term=query().trim().toLowerCase();
+    const rank=new Map<string,number>();
+    for(const id of [...w.favorites(),...w.recentBranches()]) if(!rank.has(id)) rank.set(id,rank.size);
+    const priority=(full:string)=>rank.get(full) ?? rank.size;
+    return w.refs().filter(r=>r.kind!=="Tags" && r.name.toLowerCase().includes(term))
+      .sort((a,b)=>priority(a.full)-priority(b.full) || Number(a.kind==="Remotes")-Number(b.kind==="Remotes"));
+  });
   return <View class="flex-1 gap-2">
     <View class="flex-row items-center">
       <Label text={t("Switch branch")} bold size="title" grow/>

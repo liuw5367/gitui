@@ -2,7 +2,7 @@ import { Favorite } from "./BranchPicker";
 import { t } from "../settings/i18n";
 import { Sha } from "../ui/Sha";
 import { context } from "./BranchMenu";
-import { signal, Scroll, View } from "nsh";
+import { computed, signal, Scroll, View } from "nsh";
 import { Input } from "nsh/base";
 import { colors } from "../design/theme";
 import { searchStyle, Label } from "../ui/Controls";
@@ -13,7 +13,18 @@ import type { Workbench } from "./workbench";
 export function Branches(p: { w: Workbench }) {
   const query = signal("");
   const closed = signal<string[]>([]);
-  const refs = (group: string) => p.w.refs().filter(r => (group==="Favorites"?p.w.favorites().includes(r.full):group==="Recent branches"?p.w.recentBranches().includes(r.full):r.kind === group) && r.name.toLowerCase().includes(query().toLowerCase())).sort((a,b)=>group==="Recent branches"?p.w.recentBranches().indexOf(a.full)-p.w.recentBranches().indexOf(b.full):0);
+  const groups=computed(()=>{
+    const term=query().trim().toLowerCase();
+    const matches=p.w.refs().filter(r=>r.name.toLowerCase().includes(term));
+    const byId=new Map(matches.map(r=>[r.full,r]));
+    const ordered=(ids:string[])=>ids.flatMap(id=>byId.get(id) ?? []);
+    return new Map([
+      ["Favorites",ordered(p.w.favorites())],
+      ["Recent branches",ordered(p.w.recentBranches())],
+      ...["Local","Remotes","Tags"].map(kind=>[kind,matches.filter(r=>r.kind===kind)] as const),
+    ]);
+  });
+  const refs=(group:string)=>groups().get(group) ?? [];
   return <View class="flex-1 gap-2">
     <Input accessibilityLabel="Search branches and tags" placeholder={t("Search branches and tags")} value={query()} onChange={e => query.set(e.value)}
       style={searchStyle()} />
