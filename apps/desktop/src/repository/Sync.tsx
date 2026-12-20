@@ -1,12 +1,12 @@
 import { Hint } from "../ui/Controls";
 import { t } from "../settings/i18n";
 import { shortSha } from "../git/parse";
-import { View, signal, effect } from "nsh";
+import { Scroll, View, signal, effect } from "nsh";
 import { Input, MenuButton } from "nsh/base";
 import { colors } from "../design/theme";
 import { fieldStyle, Button, Label } from "../ui/Controls";
 import { Icon } from "../ui/Icon";
-import { sync, type SyncAction, type SyncRequest } from "../git/sync";
+import { previewSync, sync, type SyncAction, type SyncRequest } from "../git/sync";
 import type { Workbench } from "./workbench";
 
 export function SyncMenu(p:{w:Workbench}) {
@@ -35,7 +35,7 @@ export function SyncMenu(p:{w:Workbench}) {
     style={{width:28,height:30,opacity:w.remotes().length?1:0.4}} onSelect={e=>{
       const option=items().find(i=>i.id===e.id);
       if (!option) return;
-      const req={...option,lease:w.refs().find(r=>r.full===w.current()?.trackingRef)?.sha,ref:w.current(),head:w.head(),sha:w.headSha()};
+      const req={...option,lease:w.refs().find(r=>r.full===(option.action==="Publish"?"refs/remotes/"+option.remote+"/"+w.head():w.current()?.trackingRef))?.sha,ref:w.current(),head:w.head(),sha:w.headSha()};
       if (req.action==="Fetch" || req.action==="Fetch all") run(w,req);
       else w.syncDialog.set({...req,autoStash:w.autoStash()});
     }}>
@@ -62,13 +62,35 @@ function run(w:Workbench,req:SyncRequest) {
 export function SyncDialog(p:{w:Workbench}) {
   const w=p.w;
   const typed=signal("");
-  effect(()=>{ if (!w.syncDialog()) typed.set(""); });
+  const preview=signal<Awaited<ReturnType<typeof previewSync>>|null>(null);
+  effect(()=>{
+    const req=w.syncDialog();
+    typed.set("");
+    preview.set(null);
+    if(!req || req.action.startsWith("Fetch")) return;
+    void w.read("Sync preview",git=>previewSync(git,req.sha,req.lease),result=>preview.set(result));
+    return ()=>w.cancel("Sync preview");
+  });
   const target=()=>w.syncDialog()?.ref?.destination?.slice("refs/heads/".length) ?? "";
   return <If when={w.syncDialog()}>{req => <>
     <View class="absolute inset-0 bg-black/10" onPress={()=>w.syncDialog.set(null)}/>
     <View class="absolute self-center p-4 gap-3 rounded-xl shadow-lg"
       style={{top:52,width:420,backgroundColor:colors().canvas,borderColor:colors().line,borderWidth:1}}>
       <Label text={req().action+" · "+req().remote} bold size="title"/>
+      <If when={!req().action.startsWith("Fetch")}>
+        <If when={preview()} else={<Label text={w.errors()["Sync preview"] || t("Loading…")} tone="muted"/>}>{data=>
+          <Scroll style={{maxHeight:118,flexShrink:1}}>
+            <Label text={req().lease?t("Last fetched · up to 5 per side"):t("No tracking ref · latest local commits")} size="small" tone="muted"/>
+            <Label text={t("Local only")+" · "+(data().counts[0] || req().head)} tone="accent" bold size="meta"/>
+            <Each of={data().outgoing}>{line=><Label text={line()} size="meta"/>}</Each>
+            <If when={req().lease}>
+              <Label text={t(req().action==="Force push"?"Remote commits to replace":"Remote only")+" · "+data().counts[1]}
+                tone={req().action==="Force push"?"negative":"modified"} bold size="meta"/>
+              <Each of={data().incoming}>{line=><Label text={line()} size="meta"/>}</Each>
+            </If>
+          </Scroll>
+        }</If>
+      </If>
       <If when={req().action==="Fetch & prune"}><Label text={t("Remove stale remote-tracking references.")} tone="modified"/></If>
       <If when={req().action==="Force push"}>
         <Label text={"Replace "+req().ref?.upstream+" with "+req().head} tone="negative" bold/>
@@ -91,7 +113,7 @@ export function SyncDialog(p:{w:Workbench}) {
       </If>
       <View class="flex-row justify-end">
         <Button label="Cancel" action={()=>w.syncDialog.set(null)}/>
-        <Button label={req().action} primary disabled={req().action==="Force push" && (!target() || typed()!==target())}
+        <Button label={req().action} primary disabled={req().action==="Force push" && (!preview() || !target() || typed()!==target())}
           action={()=>{ typed.set(""); run(w,req()); }}/>
       </View>
     </View>

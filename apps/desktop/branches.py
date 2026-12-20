@@ -159,6 +159,7 @@ await app.waitUntil(() => app.texts().includes("Create succeeded"))
 await app.press("Sync")
 await app.chooseMenuItem("Force push with lease…")
 await app.wait(250)
+await app.waitUntil(()=>app.texts().includes("Remote commits to replace · 1") && app.texts().includes("Local only · 1"))
 await app.type("Confirm remote branch","lease-demo")
 await app.press("Force push")
 await app.waitUntil(() => app.texts().some(t => t.includes("{result}")))
@@ -167,7 +168,7 @@ await app.waitUntil(() => app.texts().some(t => t.includes("{result}")))
         assert git("rev-parse","HEAD")==git("rev-parse","lease-demo",cwd=remote)
         git("update-ref","refs/heads/lease-demo",base,cwd=remote)
         git("commit","--amend","-qm","Stale replacement")
-        force("View errors")
+        force("stale info")
         assert git("rev-parse","lease-demo",cwd=remote)==base
 
     def integrate(branch, action, dirty=False):

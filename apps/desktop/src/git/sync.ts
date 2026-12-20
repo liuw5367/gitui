@@ -49,3 +49,13 @@ export async function sync(git:Git,req:SyncRequest):Promise<string|void> {
   }
   throw Error("Invalid synchronization request");
 }
+
+// 固定比较弹窗打开时的对象，不在预览期间更新远端引用或租约。
+export async function previewSync(git:Git,local:string,remote?:string) {
+  const subjects=async (range:string)=>(await git.run(["log","--no-show-signature","-5","--format=%H %s",range,"--"]))
+    .trimEnd().split("\n").filter(Boolean).map(line=>line.slice(0,8)+line.slice(line.indexOf(" ")));
+  const counts=remote?(await git.run(["rev-list","--left-right","--count",local+"..."+remote,"--"])).trim().split("\t"):["",""];
+  const outgoing=await subjects(remote?remote+".."+local:local);
+  const incoming=remote?await subjects(local+".."+remote):[];
+  return {counts,outgoing,incoming};
+}
