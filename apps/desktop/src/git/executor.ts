@@ -1,3 +1,4 @@
+import { runtime } from "../settings/tools";
 import { imageScript } from "./imageScript";
 import { spawn } from "process";
 
@@ -19,6 +20,7 @@ const reads = ["--version", "rev-parse", "status", "diff", "diff-tree", "log", "
   "for-each-ref", "rev-list", "symbolic-ref", "ls-tree","ls-files","cat-file","check-ref-format","remote"];
 
 export class Git {
+  private readonly tools=runtime;
   private tasks = new Set<() => void>();
   private closed = false;
   constructor(readonly path: string, private log: (entry: Entry) => void = () => {}, private writable = false) {}
@@ -61,7 +63,7 @@ export class Git {
       if (mode==="size") return JSON.stringify({size});
       if (size>4*1024*1024) return JSON.stringify({size,message:"Image exceeds 4 MiB"});
     }
-    return this.execute("image","osascript",["-l","JavaScript","-e",imageScript,this.path,path,oid,mode],
+    return this.execute("image","osascript",["-l","JavaScript","-e",imageScript,this.path,path,oid,mode,this.tools?.paths.git ?? "/usr/bin/git"],
       {timeout:15000,limit:12*1024*1024});
   }
 
@@ -69,7 +71,8 @@ export class Git {
     return new Promise<string>((resolve,reject)=>{
       if (this.closed) return reject(Error("Cancelled"));
       const started = Date.now();
-      const child=spawn(executable,args,
+      const tools=executable==="git"?this.tools:undefined;
+      const child=spawn(tools?"env":executable,tools?["PATH="+tools.path,tools.paths.git,...args]:args,
         { timeoutMs: opts.timeout ?? 30000, stdin: opts.input === undefined ? "null" : "pipe" });
       const stop = () => child.kill();
       this.tasks.add(stop);

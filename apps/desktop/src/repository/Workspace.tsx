@@ -17,7 +17,7 @@ import { Panel } from "./Panel";
 import type { Repository } from "./open";
 import { openGallery } from "../ui/Gallery";
 
-export function Workspace(p: { repo: Repository; switcher: () => void; onWriting:(value:boolean) => void }) {
+export function Workspace(p: { repo: Repository; settings:()=>void; switcher: () => void; onWriting:(value:boolean) => void }) {
   const w = new Workbench(p.repo);
   void Storage.getItem("stash.auto").then(value=>w.autoStash.set(value==="true")).catch(()=>{});
   effect(() => { p.onWriting(!!w.writing()); });
@@ -77,6 +77,7 @@ export function Workspace(p: { repo: Repository; switcher: () => void; onWriting
       <Button label={refreshing() ? "Refreshing…" : "Refresh"} icon="RefreshCw" compact={narrow()} disabled={refreshing() || !!w.writing()} action={refresh}/>
       <Button label={failed() ? "View errors" : "Activity"} icon={failed() ? "CircleAlert" : "RotateCcwClock"}
         compact={narrow() || !failed()} action={() => activity.set(!activity())} />
+      <Button label="Settings" compact icon="Settings2" disabled={!!w.writing()} action={p.settings}/>
       <Button label="Gallery" icon="Layers" compact action={openGallery} />
     </View>
     <Recovery w={w}/>

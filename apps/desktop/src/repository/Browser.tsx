@@ -1,3 +1,5 @@
+import { loadSettings, settings, settingsError } from "../settings/store";
+import { SettingsPanel } from "../settings/SettingsPanel";
 import { pendingWrite } from "./workbench";
 import { Workspace } from "./Workspace";
 import { cleanup, keymap, Scroll, signal, Text, View } from "nsh";
@@ -9,6 +11,8 @@ import { Icon } from "../ui/Icon";
 import { chooseFolder, discover, recent, remember, type Repository } from "./open";
 
 export function Browser() {
+  const preferences=signal(false);
+  keymap.bind("mod+,",()=>{if(!writing()) preferences.set(true);});
   const current = signal<Repository | null>(null);
   const paths = signal<string[]>([]);
   const picker = signal(false);
@@ -46,11 +50,12 @@ export function Browser() {
       if (token === generation) busy.set(false);
     }
   }
-  recent().then(items => {
+  void loadSettings().then(()=>recent().then(items => {
+    if (settingsError()) { error.set(settingsError()); return; }
     if (!alive || generation) return;
     paths.set(items);
     if (items.length) void activate(items[0]);
-  }).catch(() => error.set("Unable to read recent repositories"));
+  }).catch(() => error.set("Unable to read recent repositories")));
   async function browse() {
     if (writing()) return;
     if (current()) picker.set(true);
@@ -73,10 +78,10 @@ export function Browser() {
   }
   keymap.bind("mod+o", browse);
   keymap.bind("mod+k", toggle);
-  keymap.bind("escape", () => { if (picker()) toggle(); });
-  const matches = () => paths().filter(p => p.toLowerCase().includes(query().toLowerCase()));
+  keymap.bind("escape", () => { if (preferences()) preferences.set(false); else if (picker()) toggle(); });
+  const matches = () => [...new Set([...paths(),...settings().repositories])].filter(p => p.toLowerCase().includes(query().toLowerCase()));
   return <View class="flex-1" style={{ backgroundColor: colors().sidebar }}>
-    <Each of={current() ? [current()!] : []}>{repo => <Workspace repo={repo()} switcher={toggle} onWriting={v => writing.set(v)} />}</Each>
+    <Each of={current() ? [current()!] : []}>{repo => <Workspace repo={repo()} settings={()=>preferences.set(true)} switcher={toggle} onWriting={v => writing.set(v)} />}</Each>
     <If when={picker() && current()}><View class="absolute inset-0 bg-black/10" onPress={toggle} /></If>
     <If when={!current() || picker()}>
       <View class="absolute self-center p-5 gap-3 rounded-xl shadow-md"
@@ -84,6 +89,7 @@ export function Browser() {
         <View class="flex-row items-center gap-2">
           <Icon name="FolderGit2" size={22} color={colors().accent} />
           <Label text={current() ? "Switch repository" : "GitUI"} size="heading" bold grow />
+          <Button compact icon="Settings2" label="Settings" action={()=>preferences.set(true)}/>
           <Button primary icon="FolderOpen" label="Open Repository…" action={browse} />
         </View>
         <View class="flex-row items-center gap-2">
@@ -95,20 +101,21 @@ export function Browser() {
         </View>
         <If when={busy()}><Label text="Opening repository…" tone="muted" /></If>
         <If when={error()}><View selectable><Text style={{ color: colors().negative, fontSize: type.meta }}>{error()}</Text></View></If>
-        <Label text="Recent repositories" size="meta" bold tone="muted" />
+        <Label text={settings().repositories.length?"Recent & scanned repositories":"Recent repositories"} size="meta" bold tone="muted" />
         <If when={!matches().length}><Label text="No recent repositories" tone="muted" /></If>
         <Scroll style={{ flexShrink: 1 }}>
-          <Each of={matches()}>{path =>
+          <Each of={matches().slice(0,60)}>{path =>
             <View class="flex-row items-center gap-2">
               <View class="flex-1 py-2 px-2 rounded-md hover:bg-black/5" role="button" onPress={() => activate(path())}>
                 <Label text={path().split("/").pop()!} bold />
                 <Label text={path()} size="meta" tone="muted"/>
               </View>
-              <Button compact icon="X" label="Forget repository" action={() => save(paths().filter(p => p !== path()))} />
+              <If when={!settings().repositories.includes(path())}><Button compact icon="X" label="Forget repository" action={() => save(paths().filter(p => p !== path()))} /></If>
             </View>
           }</Each>
         </Scroll>
       </View>
     </If>
+    <If when={preferences()}><SettingsPanel close={()=>preferences.set(false)} open={path=>void activate(path)}/></If>
   </View>;
 }

@@ -1,3 +1,4 @@
+import { formatDate } from "../settings/format";
 import { Sha } from "../ui/Sha";
 import { signal, Scroll, Text, View } from "nsh";
 import { colors, type } from "../design/theme";
@@ -28,9 +29,9 @@ export function Details(p: { w: Workbench }) {
           <Text style={{fontSize:type.body,fontWeight:600,color:colors().ink}}>{commit().title}</Text>
           <If when={w.detail().body}><Text style={{fontSize:type.meta,color:colors().ink}}>{w.detail().body}</Text></If>
           <Text style={{fontSize:type.meta,color:colors().muted}}>{commit().author+" <"+commit().email+">"}</Text>
-          <Label text={new Date(commit().authored * 1000).toLocaleString()} tone="muted" size="small" />
+          <Label text={formatDate(commit().authored,true)} tone="muted" size="small" />
           <If when={commit().author !== commit().committer || commit().authored !== commit().time}>
-            <Label text={commit().committer+" · "+new Date(commit().time*1000).toLocaleString()} size="small" />
+            <Label text={commit().committer+" · "+formatDate(commit().time,true)} size="small" />
           </If>
           <If when={commit().parents.length}>
             <Label text={(commit().parents.length > 1 ? "First parent diff · " : "Parent · ")+commit().parents.map(shortSha).join(", ")} size="small" />

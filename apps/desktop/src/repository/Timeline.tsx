@@ -1,3 +1,5 @@
+import { settings } from "../settings/store";
+import { formatDate } from "../settings/format";
 import { context } from "./BranchMenu";
 import { Filters } from "./Filters";
 import { graph } from "../git/graph";
@@ -10,12 +12,6 @@ import { colors, glyph, layout, transition } from "../design/theme";
 import { searchStyle, Label, Button } from "../ui/Controls";
 import { Icon } from "../ui/Icon";
 import type { Workbench } from "./workbench";
-
-function date(seconds: number) {
-  const value = new Date(seconds * 1000);
-  const two = (n: number) => String(n).padStart(2,"0");
-  return two(value.getMonth()+1)+"/"+two(value.getDate())+" "+two(value.getHours())+":"+two(value.getMinutes());
-}
 
 export function Timeline(p: {w: Workbench}) {
   const w = p.w;
@@ -81,7 +77,7 @@ export function Timeline(p: {w: Workbench}) {
     <View class="flex-row items-center h-7 px-4 gap-3" style={{backgroundColor:colors().toolbar,borderTopWidth:1,borderBottomWidth:1,borderColor:colors().line}}>
       <Label text="Commit" tone="muted" size="meta" grow />
       <If when={wide()}><View style={{ width:105 }}><Label text="Author" size="meta" tone="muted"/></View></If>
-      <View style={{width:85}}><Label text="Date" size="meta" tone="muted"/></View>
+      <View style={{width:settings().date==="Absolute"?116:85}}><Label text="Date" size="meta" tone="muted"/></View>
       <View style={{width:58}}><Label text="SHA" size="meta" tone="muted"/></View>
     </View>
     <If when={!w.history().length && !w.busy().includes("History")}>
@@ -111,7 +107,7 @@ export function Timeline(p: {w: Workbench}) {
         </If>
         <Label text={c().title || "(no subject)"} size="meta" grow />
         <If when={wide()}><View style={{width:105}}><Label text={c().author} size="meta" tone="muted"/></View></If>
-        <View style={{width:85}}><Label text={date(c().time)} size="meta" tone="muted"/></View>
+        <View style={{width:settings().date==="Absolute"?116:85}}><Label text={formatDate(c().time)} size="meta" tone="muted"/></View>
         <View style={{width:58}}><ShortSha value={c().sha} /></View>
       </View>}
     </List>

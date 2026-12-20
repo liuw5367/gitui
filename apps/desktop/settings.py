@@ -1,0 +1,60 @@
+"""工具设置仅在自动清理的临时仓库里运行，任何远程访问均禁用。"""
+from pathlib import Path
+import os
+import subprocess
+import tempfile
+
+os.chdir(Path(__file__).resolve().parent)
+env = dict(os.environ, GIT_ALLOW_PROTOCOL="", GIT_CONFIG_GLOBAL="/dev/null",
+           GIT_CONFIG_NOSYSTEM="1", GIT_AUTHOR_NAME="Test", GIT_COMMITTER_NAME="Test",
+           GIT_AUTHOR_EMAIL="a@example.invalid", GIT_COMMITTER_EMAIL="a@example.invalid")
+
+
+def git(*args):
+    return subprocess.check_output(["/usr/bin/git", *args], cwd=repo, env=env, text=True).strip()
+
+
+def add(name, subject):
+    (repo/name).write_text(name+" content "+subject.lower()+"\n")
+    git("add",name)
+    git("commit","-qm",subject)
+
+with tempfile.TemporaryDirectory(dir="/private/tmp",prefix="gitui-settings-") as folder:
+    root=Path(folder)
+    repo=root/"工作 repo"
+    repo.mkdir()
+    git("init","-qb","main")
+    add("base","Seed")
+    (repo/"base").write_text("edited")
+    tools=root/"custom tools"
+    tools.mkdir()
+    for name in ["git","node","npx"]:
+        target=tools/name
+        target.write_text("#!/bin/sh\n"+('echo invoked >> "'+str(root/'git-log')+'"\nexec /usr/bin/git "$@"\n' if name=="git" else 'echo fixture-'+name+'\n'))
+        target.chmod(0o755)
+    hook=repo/".git/hooks/pre-commit"
+    hook.write_text('#!/bin/sh\nset -e\ntest "$(node --version)" = fixture-node\ntest "$(npx --version)" = fixture-npx\n')
+    hook.chmod(0o755)
+    steps=f"""
+await app.setViewport(1100,720)
+await app.press("Settings")
+await app.press("Tools")
+await app.type("git path","{tools}/git")
+await app.type("node path","{tools}/node")
+await app.type("npx path","{tools}/npx")
+await app.press("Detect")
+await app.waitUntil(()=>app.texts().some(t=>t.includes("fixture-npx")))
+await app.press("Repositories")
+await app.type("Scan folder","{root}")
+await app.press("Scan")
+await app.waitUntil(()=>app.texts().includes("{repo}"))
+await app.press("Open >> nth=1")
+await app.waitUntil(()=>app.texts().includes("Seed"))
+await app.press("Include work:base")
+await app.type("Draft","Hook verification")
+await app.press("Commit checked")
+await app.waitUntil(()=>app.texts().includes("Commit succeeded"))
+"""
+    subprocess.run(["/opt/homebrew/bin/nsh","test","--target","macos","App.tsx"],input=steps,text=True,env=env,check=True)
+    assert git("log","-1","--format=%s")=="Hook verification"
+    assert len((root/"git-log").read_text().splitlines())>2

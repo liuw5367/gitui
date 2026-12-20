@@ -9,7 +9,7 @@ function run(args) {
   let data;
   if (oid) {
     const task=$.NSTask.alloc.init, pipe=$.NSPipe.pipe;
-    task.launchPath="/usr/bin/git";
+    task.launchPath=args[4];
     task.arguments=["--no-replace-objects","-C",root,"cat-file","blob",oid];
     task.standardOutput=pipe;
     task.launch;
