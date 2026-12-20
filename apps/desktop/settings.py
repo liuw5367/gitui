@@ -38,6 +38,10 @@ with tempfile.TemporaryDirectory(dir="/private/tmp",prefix="gitui-settings-") as
     steps=f"""
 await app.setViewport(1100,720)
 await app.press("Settings")
+await app.press("Updates")
+await app.press("Never")
+await app.press("Every launch")
+await app.press("Weekly")
 await app.press("Tools")
 await app.type("git path","{tools}/git")
 await app.type("node path","{tools}/node")

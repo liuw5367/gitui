@@ -12,3 +12,17 @@ test("absolute and relative formats use the selected timestamp",()=>{
   expect(formatDate(instant,false,"Compact")).toBe("01/02 03:04");
   expect(formatDate(instant,false,"Relative",instant*1000+7200000)).toBe("2h ago");
 });
+
+import { due,frequency } from "./src/settings/schedule";
+test("update preferences migrate and weekly checks wait seven full days",()=>{
+  const start=1700000000000, week=7*86400000;
+  expect(frequency(undefined)).toBe("Weekly");
+  expect(frequency("invalid")).toBe("Weekly");
+  expect(frequency("Never")).toBe("Never");
+  expect(due("Never",0,start)).toBe(false);
+  expect(due("Every launch",start,start)).toBe(true);
+  expect(due("Weekly",0,start)).toBe(true);
+  expect(due("Weekly",start,start+week-1)).toBe(false);
+  expect(due("Weekly",start,start+week)).toBe(true);
+  expect(due("Weekly",start,start-1)).toBe(true);
+});

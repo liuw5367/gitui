@@ -71,12 +71,15 @@ with tempfile.TemporaryDirectory(dir="/private/tmp", prefix="gitui-perf-") as di
     config["capabilities"]["application"]=True
     config["capabilities"]["fs"]={"write":[directory]}
     if args.regions: config["capabilities"]["fs"]["read"]=[directory]
-    (app/"nsh.json").write_text(json.dumps(config))
     def inject(name, old, new):
         file=app/name
         content=file.read_text()
         assert old in content
         file.write_text(content.replace(old,new,1))
+    # 性能测试不访问 GitHub。
+    inject("src/repository/Browser.tsx","if (alive) void checkOnLaunch","if (false) void checkOnLaunch")
+    config.pop("updater",None)
+    (app/"nsh.json").write_text(json.dumps(config))
     if args.simple_list:
         path="src/repository/Timeline.tsx"
         source=(app/path).read_text()

@@ -7,6 +7,7 @@ import { chooseFolder } from "../repository/open";
 import { saveSettings, settings, settingsError, type Settings } from "./store";
 import { detect, names, versions, system } from "./tools";
 import { scan } from "./scan";
+import { frequencies, type Frequency } from "./schedule";
 import { checkRelease, version } from "./release";
 
 export function SettingsPanel(p:{close:()=>void; open:(path:string)=>void}) {
@@ -88,7 +89,11 @@ export function SettingsPanel(p:{close:()=>void; open:(path:string)=>void}) {
         </If>
         <If when={page()==="Updates"}>
           <Label text={"GitUI  "+version} bold size="heading"/>
-          <Label text={t("liuw5367/gitui · GitHub Releases")} tone="muted"/>
+          <Label text="liuw5367/gitui · GitHub Releases" tone="muted"/>
+          <Label bold text={zh()?"自动检查更新":"Automatically check for updates"}/>
+          <Segments label="Update frequency" options={[...frequencies]} value={draft().updates}
+            change={value=>patch({updates:value as Frequency})}/>
+          <Label size="meta" tone="muted" text={zh()?"每周检查会在距上次检查满 7 天后的首次启动时执行。":"Weekly checks run on the first launch at least 7 days after the last check."}/>
           <View class="flex-row gap-2">
             <Button label="Check for updates" primary disabled={busy()} action={()=>void task(()=>checkRelease(zh()))}/>
           </View>

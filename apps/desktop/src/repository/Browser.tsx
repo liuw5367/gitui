@@ -1,3 +1,4 @@
+import { checkOnLaunch } from "../settings/release";
 import { t } from "../settings/i18n";
 import { loadSettings, settings, settingsError } from "../settings/store";
 import { SettingsPanel } from "../settings/SettingsPanel";
@@ -51,12 +52,15 @@ export function Browser() {
       if (token === generation) busy.set(false);
     }
   }
-  void loadSettings().then(()=>recent().then(items => {
-    if (!alive || generation) return;
-    paths.set(items);
-    if (settingsError()) return;
-    if (items.length) void activate(items[0]);
-  }).catch(() => error.set("Unable to read recent repositories")));
+  void loadSettings().then(()=>{
+    if (alive) void checkOnLaunch(settings().updates,settings().language==="中文");
+    return recent().then(items => {
+      if (!alive || generation) return;
+      paths.set(items);
+      if (settingsError()) return;
+      if (items.length) void activate(items[0]);
+    }).catch(() => error.set("Unable to read recent repositories"));
+  });
   async function browse() {
     if (writing()) return;
     if (current()) picker.set(true);
