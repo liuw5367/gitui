@@ -26,8 +26,8 @@ export function Timeline(p: {w: Workbench}) {
   const date = splitPreference("history.date.extra",0,0,75);
   let origin=0;
   function grip(pref:typeof author) {
-    return <View class="absolute items-center justify-center hover:bg-black/5 dark:hover:bg-white/10"
-      style={{left:-11,width:10,height:24}}
+    return <View accessibilityLabel={pref===author?"Resize author":"Resize date"} class="absolute items-center justify-center hover:bg-black/5 dark:hover:bg-white/10"
+      style={{cursor:"col-resize",left:-11,width:10,height:24}}
       onTouchStart={e=>{pref.begin();origin=e.pageX+pref.value();}}
       onTouchMove={e=>pref.move(Math.round(origin-e.pageX))} onTouchEnd={()=>pref.save()}>
       <View style={{width:1,height:14,backgroundColor:colors().line}}/>
