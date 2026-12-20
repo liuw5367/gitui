@@ -75,9 +75,9 @@ export function Workspace(p: { repo: Repository; settings:()=>void; switcher: ()
       </View>
       <Button label="Open file editor" compact icon="FileCode" action={()=>w.editorPath.set(w.active()?.source==="commit"?"":w.active()?.path ?? "")}/>
       <SyncMenu w={w}/>
-      <Button label={refreshing() ? "Refreshing…" : "Refresh"} icon="RefreshCw" compact={narrow()} disabled={refreshing() || !!w.writing()} action={refresh}/>
+      <Button label={refreshing() ? "Refreshing…" : "Refresh"} icon="RefreshCw" compact disabled={refreshing() || !!w.writing()} action={refresh}/>
       <Button label={failed() ? "View errors" : "Activity"} icon={failed() ? "CircleAlert" : "RotateCcwClock"}
-        compact={narrow() || !failed()} action={() => activity.set(!activity())} />
+        compact action={() => activity.set(!activity())} />
       <Button label="Settings" compact icon="Settings2" disabled={!!w.writing()} action={p.settings}/>
       <Button label="Gallery" icon="Layers" compact action={openGallery} />
     </View>

@@ -1,3 +1,4 @@
+import { Hint } from "../ui/Controls";
 import { shortcut, shortcutLabel } from "../settings/shortcuts";
 import { saveCodeStyle } from "../settings/code";
 import { t } from "../settings/i18n";
@@ -104,7 +105,7 @@ export function Viewer(p: { w: Workbench }) {
           </If>
           <If when={file().source!=="conflict" && !file().object && !w.preview().media}>
             <If when={wide()} else={
-              <MenuButton accessibilityLabel="Diff layout" style={{width:28,height:28}} class="items-center justify-center"
+              <MenuButton tooltip={<Hint label="Diff layout"/>} accessibilityLabel="Diff layout" style={{width:28,height:28}} class="items-center justify-center"
                 items={["Unified","Split"].map(id=>({id,label:id,checked:options().mode===id}))}
                 onSelect={e=>mode(e.id)}>
                 <Icon name={options().mode==="Split"?"Columns2":"List"} size={14} color={colors().ink}/>
@@ -114,7 +115,7 @@ export function Viewer(p: { w: Workbench }) {
             </If>
           </If>
           <If when={file().source!=="conflict" && !file().object && !w.preview().media}>
-            <MenuButton accessibilityLabel="Diff options" class="items-center justify-center" style={{width:24,height:28}}
+            <MenuButton tooltip={<Hint label="Diff options"/>} accessibilityLabel="Diff options" class="items-center justify-center" style={{width:24,height:28}}
               items={[
                 ...((file().source==="index" || file().source==="work") && file().status==="M" ?
                   [{id:"lines",label:t("Select changes…"),disabled:w.expandedDiff() || !w.preview().patch || options().ignore || !!w.writing() || !!w.pending()}] : []),
@@ -187,7 +188,7 @@ export function Viewer(p: { w: Workbench }) {
             layout={options().mode==="Split" ? "split" : "unified"}/>
           <View style={{width:9,backgroundColor:colors().toolbar}}>
             <Each of={nav.marks()}>{mark =>
-              <View role="button" accessibilityLabel={"Jump to change "+(mark().index+1)}
+              <View role="button" tooltip={<Hint label="Jump to change"/>} accessibilityLabel={"Jump to change "+(mark().index+1)}
                 onPress={()=>nav.go(mark().index)} class="absolute"
                 style={{top:mark().top,width:9,height:mark().height,backgroundColor:colors()[mark().tone],
                   opacity:nav.current()===mark().index?1:0.55}} />

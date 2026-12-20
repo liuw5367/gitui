@@ -1,3 +1,4 @@
+import { Tooltip } from "nsh/base";
 import { uiFamily } from "../design/appearance";
 import { t } from "../settings/i18n";
 import { Text, View } from "nsh";
@@ -23,11 +24,15 @@ export function fieldStyle(surface: "sidebar" | "canvas" = "sidebar") {
     backgroundColor: colors()[surface], borderRadius: layout.radius };
 }
 
+export function Hint(p:{label:string}) {
+  return <Tooltip><Label text={t(p.label)} size="meta"/></Tooltip>;
+}
+
 export function Button(p: {
   label: string; caption?: string; icon?: IconName; compact?: boolean; primary?: boolean;
   disabled?: boolean; action: () => void;
 }) {
-  return <View role="button" accessibilityLabel={p.label} disabled={p.disabled}
+  return <View role="button" accessibilityLabel={p.label} tooltip={p.compact?<Hint label={p.label}/>:undefined} disabled={p.disabled}
     class="flex-row items-center justify-center gap-1.5 hover:bg-black/5 dark:hover:bg-white/10 active:opacity-60"
     style={{ height: layout.button, width: p.compact ? layout.button : undefined,
       paddingHorizontal: p.compact ? 0 : 8, borderRadius: layout.radius,

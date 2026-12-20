@@ -1,3 +1,4 @@
+import { Hint } from "../ui/Controls";
 import { t } from "../settings/i18n";
 import { View } from "nsh";
 import { MenuButton } from "nsh/base";
@@ -16,7 +17,7 @@ export function FileActions(p: { w: Workbench }) {
     void w.write(action, async git => { await changeFiles(git,files,action); });
   }
   return <>
-    <MenuButton accessibilityLabel="Checked file actions" disabled={w.files().some(f=>f.source==="conflict") || !w.checked().size || !!w.writing()}
+    <MenuButton tooltip={<Hint label="Checked file actions"/>} accessibilityLabel="Checked file actions" disabled={w.files().some(f=>f.source==="conflict") || !w.checked().size || !!w.writing()}
       style={{width:26,height:28}} class="items-center justify-center"
       items={[
         {id:"Stage",label:t("Stage"),disabled:w.included().some(f => f.source==="index")},

@@ -1,3 +1,4 @@
+import { Hint } from "../ui/Controls";
 import { t } from "../settings/i18n";
 import { Scroll, List, signal, View } from "nsh";
 import { options, context } from "./BranchMenu";
@@ -35,7 +36,7 @@ export function BranchPicker(p:{w:Workbench}) {
         <Label text={r().kind} tone="muted" size="small"/>
         <ShortSha value={r().sha}/>
         </View>
-        <MenuButton accessibilityLabel={"Actions "+r().name} items={options(r())}
+        <MenuButton tooltip={<Hint label="Branch actions"/>} accessibilityLabel={"Actions "+r().name} items={options(r())}
           style={{width:30,height:30}} class="items-center justify-center" onSelect={e=>w.request(e.id as Action,r())}>
           <Icon name="Ellipsis" color={colors().muted}/>
         </MenuButton>

@@ -1,3 +1,4 @@
+import { Hint } from "../ui/Controls";
 import { t } from "../settings/i18n";
 import { signal, View } from "nsh";
 import { MenuButton } from "nsh/base";
@@ -24,7 +25,7 @@ export function StashActions(p:{w:Workbench}) {
     });
   }
   return <If when={choice()} else={
-    <MenuButton accessibilityLabel="Stash actions" disabled={blocked()} style={{width:26,height:28}}
+    <MenuButton tooltip={<Hint label="Stash actions"/>} accessibilityLabel="Stash actions" disabled={blocked()} style={{width:26,height:28}}
       class="items-center justify-center" items={[
         {id:"manage",label:t("Manage stashes…")},
         {id:"stash",label:t("Stash tracked changes…"),disabled:!dirty()},

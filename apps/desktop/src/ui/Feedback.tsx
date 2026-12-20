@@ -1,3 +1,5 @@
+import { t } from "../settings/i18n";
+import { Hint } from "./Controls";
 import { cleanup, context, signal, View } from "nsh";
 import type { JSX } from "nsh/types";
 import { colors } from "../design/theme";
@@ -31,8 +33,8 @@ export function Feedback(p: { render: () => JSX.Element }) {
         <View class="absolute self-center bottom-5 flex-row items-center gap-2 pl-3 pr-1 py-1 rounded-xl shadow-lg"
           style={{ backgroundColor: colors().ink }} onMouseEnter={() => clearTimeout(timer)} onMouseLeave={schedule}>
           <Icon name={message().error ? "CircleAlert" : "CircleCheck"} color={colors().canvas} />
-          <Label text={message().text} tone="canvas" bold />
-          <View role="button" accessibilityLabel="Dismiss" class="p-2" onPress={dismiss}>
+          <Label text={t(message().text)} tone="canvas" bold />
+          <View role="button" tooltip={<Hint label="Dismiss"/>} accessibilityLabel="Dismiss" class="p-2" onPress={dismiss}>
             <Icon name="X" size={14} color={colors().canvas} />
           </View>
         </View>

@@ -15,8 +15,8 @@ function running(w: Workbench) {
 export function StatusBar(p: { w: Workbench; open: () => void }) {
   const w = p.w;
   const error = () => w.errors().Write || Object.values(w.errors()).find(Boolean);
-  const message = () => w.writing() ? w.writing()+"…" : error() || w.notice() ||
-    (w.busy().length ? w.busy().join(" · ")+"…" : t("Ready"));
+  const message = () => w.writing() ? t(w.writing())+"…" : error() || t(w.notice()) ||
+    (w.busy().length ? w.busy().map(t).join(" · ")+"…" : t("Ready"));
   effect(() => {
     if (!w.notice()) return;
     const timer = setTimeout(() => w.notice.set(""), 4000);

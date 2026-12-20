@@ -1,3 +1,4 @@
+import { Hint } from "../ui/Controls";
 import { saveCodeStyle } from "../settings/code";
 import { MenuButton } from "nsh/base";
 import { Icon } from "../ui/Icon";
@@ -13,7 +14,7 @@ export function EditorOptions(p:{w:Workbench}) {
     void saveCodeStyle({...w.diffOptions(),...change}).catch(()=>
       w.errors.update(e=>({...e,DiffSettings:"Could not save editor settings"})));
   }
-  return <MenuButton accessibilityLabel="Editor options" class="items-center justify-center" style={{width:26,height:28}}
+  return <MenuButton tooltip={<Hint label="Editor options"/>} accessibilityLabel="Editor options" class="items-center justify-center" style={{width:26,height:28}}
     items={displayMenu(w.diffOptions()).filter(item=>item.id!=="inline")} onSelect={e=>update(e.id)}>
     <Icon name="SlidersHorizontal" color={colors().ink} size={14}/>
   </MenuButton>;

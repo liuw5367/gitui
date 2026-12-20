@@ -1,3 +1,4 @@
+import { Hint } from "../ui/Controls";
 import { t } from "../settings/i18n";
 import { shortSha } from "../git/parse";
 import { View, signal, effect } from "nsh";
@@ -29,7 +30,7 @@ export function SyncMenu(p:{w:Workbench}) {
       choices.push({label:t("Force push with lease…"),action:"Force push",remote:tracking});
     return choices.map(item=>({...item,id:JSON.stringify([item.action,item.remote])}));
   }
-  return <MenuButton accessibilityLabel="Sync" disabled={!!w.writing() || !!w.pending() || w.busy().includes("Changes") || !w.remotes().length}
+  return <MenuButton tooltip={<Hint label="Sync"/>} accessibilityLabel="Sync" disabled={!!w.writing() || !!w.pending() || w.busy().includes("Changes") || !w.remotes().length}
     items={items().map(({id,label})=>({id,label}))} class="items-center justify-center rounded-md hover:bg-black/5 dark:hover:bg-white/10"
     style={{width:28,height:30,opacity:w.remotes().length?1:0.4}} onSelect={e=>{
       const option=items().find(i=>i.id===e.id);

@@ -2,6 +2,58 @@ import { settings } from "./store";
 
 // 仅翻译界面文案。文件名、提交内容、分支名、用户输入和 Git 原始输出保持原样。
 const zh:Record<string,string>={
+  Include:"勾选",Uncheck:"取消勾选",
+  "Toggle sidebar":"切换侧栏",
+  "Open file editor":"打开文件编辑器",
+  "Close editor":"关闭编辑器",
+  "Sync":"远程同步",
+  "History filters":"按分支和作者筛选",
+  "Select commits":"多选提交",
+  "Exit file history":"退出文件历史",
+  "File history":"查看文件历史",
+  "File view":"文件显示方式",
+  "Stash actions":"储藏操作",
+  "Checked file actions":"勾选文件操作",
+  "Recent messages":"最近提交信息",
+  "Editor options":"编辑器选项",
+  "Diff layout":"差异布局",
+  "Diff options":"差异选项",
+  "Branch actions":"分支操作",
+  "Dismiss":"关闭提示",
+  "Jump to change":"跳转到变更",
+  "Forget repository":"移除最近仓库",
+  "Manage lists":"管理变更列表",
+  "Toggle statistics":"切换统计",
+  "Expand all":"全部展开",
+  "Collapse all":"全部折叠",
+  "Repository tree":"查看完整仓库",
+  "Show changes":"显示变更",
+  "Copy full SHA":"复制完整 SHA",
+  "Copy SHA":"复制 SHA",
+  "Copy path":"复制路径",
+  "Copy diff SHA":"复制差异 SHA",
+  "Close diff":"关闭差异",
+  "Previous conflict":"上一个冲突",
+  "Next conflict":"下一个冲突",
+  "Close activity":"关闭活动",
+  "Close stashes":"关闭储藏",
+  "Cancel stash":"取消储藏",
+  "Zoom in":"放大",
+  "Zoom out":"缩小",
+  "Maximize":"最大化",
+  "Restore":"恢复",
+  "Reset block":"重置块",
+  "Loading authors\u2026":"正在加载作者…",
+  "No results":"没有匹配项",
+  "Commit actions":"提交操作",
+  "Diff":"差异",
+  "Locate":"定位",
+  "Snapshot":"快照",
+  "Copied to clipboard":"已复制到剪贴板",
+  "Copy requested":"已请求复制",
+  "Could not copy":"复制失败",
+  "Could not save recent repositories":"无法保存最近仓库",
+  "Unable to read recent repositories":"无法读取最近仓库",
   "Diff viewer":"差异查看器",Word:"单词",Character:"字符",None:"关闭",Editor:"编辑器",
   Performance:"性能", "Git defaults":"提交与同步",Shortcuts:"快捷键",Application:"应用",Assign:"分配","Replace shortcut":"替换快捷键",Reset:"重置",
   Appearance:"外观","Choose font":"选择字体","Restore defaults":"恢复默认",Default:"默认",Relaxed:"宽松",Off:"关",On:"开",
@@ -59,6 +111,10 @@ const zh:Record<string,string>={
 export const chinese=()=>settings().language==="中文";
 export function t(label:string):string {
   if (!chinese()) return label;
+  if (Object.prototype.hasOwnProperty.call(zh,label)) return zh[label];
+  if (label.startsWith("Copy SHA ")) return "复制 SHA "+label.slice(9);
+  if (label.startsWith("Copy ")) return "复制 "+label.slice(5);
+  if (label.endsWith(" succeeded")) return t(label.slice(0,-10))+"成功";
   if (label.startsWith("Confirm ")) return "确认"+t(label.slice(8));
-  return Object.prototype.hasOwnProperty.call(zh,label)?zh[label]:label;
+  return label;
 }

@@ -1,3 +1,4 @@
+import { Hint } from "../Controls";
 import { t } from "../../settings/i18n";
 import { ChangeStats } from "./ChangeStats";
 import { fileIcon, statusTone } from "./appearance";
@@ -101,8 +102,8 @@ export function FileTree(p: { groups: Group[]; select: (file: Change) => void; c
     <View class="flex-row items-center">
       <Input accessibilityLabel="Filter files" placeholder={t("Filter files")} class="flex-1" value={query()}
         onChange={e => search(e.value)} style={searchStyle()} />
-      <MenuButton accessibilityLabel="File view" class="items-center justify-center rounded-md hover:bg-black/5 dark:hover:bg-white/10"
-        style={{width:layout.button,height:layout.button}} items={["List","Tree","Compact"].map(id => ({id,label:id,checked:mode()===id}))}
+      <MenuButton tooltip={<Hint label="File view"/>} accessibilityLabel="File view" class="items-center justify-center rounded-md hover:bg-black/5 dark:hover:bg-white/10"
+        style={{width:layout.button,height:layout.button}} items={["List","Tree","Compact"].map(id => ({id,label:t(id),checked:mode()===id}))}
         onSelect={e => { transition("control"); mode.set(e.id as Mode); }}>
         <Icon name={mode()==="List" ? "List" : mode()==="Tree" ? "FolderTree" : "ListTree"} color={colors().ink} />
       </MenuButton>
@@ -114,7 +115,7 @@ export function FileTree(p: { groups: Group[]; select: (file: Change) => void; c
     <List class="flex-1" each={visible()} estimatedItemSize={layout.fileRow} ref={ref => {list = ref;}} keyExtractor={r => r.id}>
       {row => <View class="flex-row items-center">
         <If when={p.check && row().members?.length}>
-          <View role="button" focusable accessibilityLabel={"Include "+row().id}
+          <View role="button" tooltip={<Hint label={mark(row())==="SquareCheck"?"Uncheck":"Include"}/>} focusable accessibilityLabel={"Include "+row().id}
             class="items-center justify-center" style={{width:20,height:layout.fileRow}} onPress={() => toggle(row())}>
             <Icon size={glyph.file} name={mark(row())} color={mark(row())==="Square" ? colors().muted : colors().accent} />
           </View>
