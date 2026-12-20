@@ -46,9 +46,16 @@ test("image comparisons use the right side of the index and preserve old paths",
   expect(targets({source:"untracked",status:"?",path:"x.png"},null)).toEqual([{label:"Working Tree",path:"x.png"}]);
 });
 
-import { previewLimit } from "./src/git/previewLimit";
+import { previewScanner, previewLimit } from "./src/git/previewLimit";
 
 test("preview bounds include unterminated lines without counting a trailing newline twice",()=>{
+  const scan=previewScanner();
+  expect(!scan("x".repeat(32768))).toBe(true);
+  expect(scan("x")).toBe("Line too long to preview");
+  const rows=previewScanner();
+  expect(!rows("\n".repeat(49999)+"last")).toBe(true);
+  expect(!rows(" line\n")).toBe(true);
+  expect(rows("next")).toBe("Too many lines to preview");
   expect(!previewLimit("")).toBe(true);
   expect(!previewLimit("x".repeat(32768)+"\n")).toBe(true);
   expect(previewLimit("x".repeat(32769))).toBe("Line too long to preview");

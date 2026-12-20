@@ -1,4 +1,4 @@
-import { previewLimit } from "./previewLimit";
+import { readPreview } from "./previewLimit";
 import type { Change, Commit } from "./parse";
 import type { Git } from "./executor";
 
@@ -30,11 +30,10 @@ export async function snapshot(git:Git, revision:Commit) {
 
 export async function contents(git:Git, file:Change) {
   if (file.submodule) return {message:"Submodule · "+file.object};
-  const text = await git.run(["cat-file","blob",file.object!],{limit:2*1024*1024});
+  const result=await readPreview(git,["cat-file","blob",file.object!]);
+  if (result.text===undefined) return {message:result.message};
+  const text=result.text;
   if (file.mode==="120000") return {text,info:"Symbolic link · target"};
-  if (text.includes("\0")) return {message:"Binary file"};
   if (text.includes("\uFFFD")) return {message:"Non-UTF-8 content · preview unavailable"};
-  const message=previewLimit(text);
-  if (message) return {message};
   return text ? {text} : {message:"Empty file"};
 }

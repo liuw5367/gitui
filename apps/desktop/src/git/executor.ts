@@ -15,7 +15,7 @@ function editor(id:string) {
   return 'gitui_edit() { git cat-file blob '+id+' > "$1"; }; gitui_edit';
 }
 
-type Options = { rewrite?:{plan:string;editor?:string}; input?: string; timeout?: number; limit?: number; chunk?: (data: string) => void };
+type Options = { rewrite?:{plan:string;editor?:string}; input?: string; timeout?: number; limit?: number; inspect?: (data:string) => void; chunk?: (data: string) => void };
 const reads = ["--version", "rev-parse", "status", "diff", "diff-tree", "log", "show",
   "for-each-ref", "rev-list", "symbolic-ref", "ls-tree","ls-files","cat-file","check-ref-format","remote"];
 
@@ -81,10 +81,11 @@ export class Git {
       child.on("stdout", text => {
         if (failure || this.closed) return;
         try {
+          opts.inspect?.(text);
           if (opts.chunk) opts.chunk(text);
           else if (output.length + text.length <= (opts.limit ?? 16 * 1024 * 1024)) output += text;
           else throw Error("Output exceeds preview limit");
-        } catch (e) { failure = String(e); stop(); }
+        } catch (e) { failure = String(e); output=""; stop(); }
       });
       child.on("exit", e => {
         this.tasks.delete(stop);
@@ -99,7 +100,7 @@ export class Git {
       });
       if (opts.input !== undefined) {
         try { child.write(opts.input); child.end(); }
-        catch (e) { failure = String(e); stop(); }
+        catch (e) { failure = String(e); output=""; stop(); }
       }
     });
   }
