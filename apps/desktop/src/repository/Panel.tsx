@@ -6,7 +6,7 @@ import { Draft } from "./Draft";
 import { Details } from "./Details";
 import { Branches } from "./Branches";
 import { signal, View } from "nsh";
-import { colors } from "../design/theme";
+import { colors, type } from "../design/theme";
 import { Label, Button, Segments } from "../ui/Controls";
 import { FileTree } from "../ui/files/FileTree";
 import type { Workbench } from "./workbench";
@@ -27,7 +27,7 @@ export function Panel(p: { w: Workbench; width:number }) {
       <StashActions w={w} />
       <FileActions w={w} />
       <Button compact icon={manage() ? "X" : "Settings2"} label="Manage lists" disabled={!!w.writing()} action={() => manage.set(!manage())} />
-      <Button icon="Layers" label={w.lists().staging ? "Changelists" : "Staging"}
+      <Button compact={p.width < 24 + 20*type.body} icon="Layers" label={w.lists().staging ? "Changelists" : "Staging"}
         action={() => w.setMode(!w.lists().staging)} />
     </View>
     <If when={manage()}><ListManager w={w} close={() => manage.set(false)} /></If>

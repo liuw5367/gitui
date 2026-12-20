@@ -24,7 +24,7 @@ export function fieldStyle(surface: "sidebar" | "canvas" = "sidebar") {
 }
 
 export function Button(p: {
-  label: string; icon?: IconName; compact?: boolean; primary?: boolean;
+  label: string; caption?: string; icon?: IconName; compact?: boolean; primary?: boolean;
   disabled?: boolean; action: () => void;
 }) {
   return <View role="button" accessibilityLabel={p.label} disabled={p.disabled}
@@ -34,7 +34,7 @@ export function Button(p: {
       opacity: p.disabled ? 0.48 : 1, backgroundColor: p.primary ? colors().accent : undefined }}
     onPress={() => { if (!p.disabled) p.action(); }}>
     <If when={p.icon}>{icon => <Icon name={icon()} size={p.compact ? glyph.small : glyph.normal} color={p.primary ? colors().contrast : colors().ink} />}</If>
-    <If when={!p.compact}><Label text={t(p.label)} bold={p.primary} tone={p.primary ? "contrast" : "ink"} /></If>
+    <If when={!p.compact}><Label text={t(p.caption ?? p.label)} bold={p.primary} tone={p.primary ? "contrast" : "ink"} /></If>
   </View>;
 }
 

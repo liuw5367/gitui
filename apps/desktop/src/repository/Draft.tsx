@@ -108,7 +108,7 @@ export function Draft(p: { w: Workbench; group: string }) {
       <Button icon={skip() ? "SquareCheck" : "Square"} label="No-verify" disabled={!!w.writing()} action={() => skip.set(!skip())} />
     </View>
     <View class="flex-row items-center gap-1">
-      <Button primary label={amend() ? "Amend commit" : "Commit checked"} disabled={disabled()} action={() => submit()} />
+      <Button primary caption={type.body >= 14 ? (amend() ? "Amend" : "Commit") : undefined} label={amend() ? "Amend commit" : "Commit checked"} disabled={disabled()} action={() => submit()} />
       <Button label="Commit & Push" disabled={disabled() || !!amend()} action={() => submit(true)} />
     </View>
   </View>;
