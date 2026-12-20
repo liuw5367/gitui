@@ -24,7 +24,7 @@ def probe(mode,root):
     subprocess.run(["/opt/homebrew/bin/nsh","package","--target","macos","--sign","-","-o","dist"],cwd=root,env=dict(os.environ,PATH="/usr/bin:/bin:/usr/sbin:/sbin"),check=True,timeout=60)
     child=subprocess.Popen([str(root/"dist/ListProbe.app/Contents/MacOS/ListProbe")],cwd=root)
     try:
-        for i in samples+[0]:
+        for i in samples+[0]+([-1] if mode in ("commit","switch","remount") else []):
             marker=root/f"sample{i}"
             for _ in range(400):
                 if marker.exists() and marker.stat().st_size: break
@@ -32,7 +32,7 @@ def probe(mode,root):
                 time.sleep(.05)
             else: raise TimeoutError((mode,i))
             state=json.loads(marker.read_text())
-            assert bool(state["live"])==bool(i and mode!="empty"),state
+            assert bool(state["live"])==bool(i>0 and mode!="empty"),state
             report=subprocess.check_output(["vmmap","-summary",str(child.pid)],text=True,timeout=15)
             footprint=next(line for line in report.splitlines() if line.startswith("Physical footprint:"))
             print(mode,i,state,footprint,flush=True)
@@ -42,10 +42,10 @@ def probe(mode,root):
         child.wait(timeout=5)
 
 if __name__=="__main__":
-    modes=["empty","text","icons","commit","reuse"]
+    modes=["remount","verify","switch","commit","same","clear","view","fixed","dynamic","reuse","empty","text","icons"]
     parser=argparse.ArgumentParser()
-    parser.add_argument("--mode",choices=modes)
+    parser.add_argument("--mode",choices=modes,action="append")
     selected=parser.parse_args().mode
-    for mode in ([selected] if selected else modes):
+    for mode in (selected or modes):
         with tempfile.TemporaryDirectory(dir="/private/tmp",prefix="gitui-list-") as folder:
             probe(mode,Path(folder))
