@@ -19,15 +19,22 @@ parser.add_argument("--no-history",action="store_true")
 parser.add_argument("--no-graph",action="store_true")
 parser.add_argument("--no-timeline",action="store_true")
 scenario=parser.add_mutually_exclusive_group()
+scenario.add_argument("--repositories",action="store_true",help="alternate two repositories")
+scenario.add_argument("--commits",action="store_true",help="select successive commits and wait for each diff")
 scenario.add_argument("--filters",action="store_true",help="open and close the actual history filters")
 scenario.add_argument("--toggle-list",action="store_true",help="remount only the history list in one window")
 scenario.add_argument("--idle",action="store_true",help="sample the same open window every four seconds")
 parser.add_argument("--regions",action="store_true",help="sample vmmap on first, middle and last rounds")
+parser.add_argument("--no-details",action="store_true",help="skip the commit sidebar while loading the same data")
+parser.add_argument("--timeline-only",action="store_true",help="omit both commit sidebar and preview panel")
+parser.add_argument("--no-diff-view",action="store_true",help="read patches but omit the native DiffView")
 parser.add_argument("--simple-list",action="store_true")
 args=parser.parse_args()
+if (args.no_diff_view or args.no_details or args.timeline_only) and not args.commits: parser.error("panel controls require --commits")
+if (args.repositories or args.commits) and (args.images or args.no_history or args.welcome or args.no_timeline): parser.error("requires repository history")
 if args.images and (args.idle or args.toggle_list or args.filters or args.welcome or args.no_history): parser.error("choose one scenario")
 if (args.toggle_list or args.filters) and (args.simple_list or args.welcome or args.no_history or args.no_timeline): parser.error("toggle requires history")
-same_window=args.idle or args.toggle_list or args.filters
+same_window=args.repositories or args.commits or args.idle or args.toggle_list or args.filters
 if args.cycles<1:
     parser.error("--cycles must be positive")
 images=args.images
@@ -46,7 +53,8 @@ with tempfile.TemporaryDirectory(dir="/private/tmp", prefix="gitui-perf-") as di
     def history():
         for i in range(3000):
             message=f"Revision {i}"
-            yield f"commit refs/heads/main\ncommitter Test <probe@example.invalid> {1650000000+i} +0000\ndata {len(message)}\n{message}\n\n"
+            change=f"M 100644 inline sample.txt\ndata {len(message)}\n{message}\n" if args.commits else ""
+            yield f"commit refs/heads/main\ncommitter Test <probe@example.invalid> {1650000000+i} +0000\ndata {len(message)}\n{message}\n{change}\n"
         yield "done\n"
     git("fast-import","--quiet",data="".join(history()))
     if images:
@@ -130,15 +138,60 @@ with tempfile.TemporaryDirectory(dir="/private/tmp", prefix="gitui-perf-") as di
     if samples:
         # 采样完成后再改变窗口状态，避免 heap 和 vmmap 读到不同场景或进程已退出。
         inject("App.tsx","import { writeFile }","import { writeFile, stat }")
-        point="open" if same_window else "closed"
-        marker=next(line for line in (app/"App.tsx").read_text().splitlines() if "await writeFile" in line and "/"+point in line)
-        inject("App.tsx",marker,marker+"""
-      if (SAMPLES.includes(round)) {
-        for (let n=0;n<300;n++) {
-          try { await stat("ROOT/resume"+round); break; }
-          catch { await wait(100); }
-        }
-      }""".replace("SAMPLES",json.dumps(samples)).replace("ROOT",directory))
+        for point in (["open","closed"] if same_window else ["closed"]):
+            marker=next(line for line in (app/"App.tsx").read_text().splitlines() if "await writeFile" in line and "/"+point in line)
+            inject("App.tsx",marker,marker+"""
+          if (SAMPLES.includes(round)) {
+            for (let n=0;n<300;n++) {
+              try { await stat("ROOT/resumePOINT"+round); break; }
+              catch { await wait(100); }
+            }
+          }""".replace("POINT",point).replace("SAMPLES",json.dumps(samples)).replace("ROOT",directory))
+    if args.no_details or args.timeline_only:
+        inject("src/repository/Panel.tsx","<Details w={w} />","<View />")
+    if args.timeline_only:
+        workspace="src/repository/Workspace.tsx"
+        inject(workspace,'import { Viewer } from "./Viewer";','import { Timeline } from "./Timeline";')
+        inject(workspace,"<Viewer w={w} />","<Timeline w={w} />")
+    if args.no_diff_view:
+        path="src/repository/Viewer.tsx"
+        source=(app/path).read_text()
+        start=source.index("<DiffView ")
+        end=source.index('<View style={{width:9',start)
+        inject(path,source[start:end],'<View class="flex-1"/>')
+    if args.repositories:
+        other=root/"other"
+        shutil.copytree(repo,other)
+        browser="src/repository/Browser.tsx"
+        inject("probe.ts","sessions:0","activate:async (_path:string)=>{},root:'',sessions:0")
+        inject(browser,"import { t }",'import { live } from "../../probe";\nimport { t }')
+        inject(browser,"  void loadSettings()", "  live.activate=activate; cleanup(()=>{live.activate=async()=>{};});\n  void loadSettings()")
+        inject("src/repository/Workspace.tsx","  live.sessions++;","  live.sessions++; live.root=p.repo.root;")
+        inject("App.tsx","await wait(600);","""if (round+1<COUNT) {
+        const path=round%2?"FIRST":"SECOND";
+        await live.activate(path);
+        for(let i=0;i<100 && (live.root!==path || live.commits!==200);i++) await wait(50);
+        await wait(300);
+        continue;
+      } await wait(600);""".replace("COUNT",str(cycles)).replace("FIRST",str(repo)).replace("SECOND",str(other)))
+    if args.commits:
+        inject("probe.ts","sessions:0","select:async (_index:number)=>{},loaded:0,sessions:0")
+        inject("src/repository/Workspace.tsx","  live.sessions++;","""  live.sessions++;
+  live.select=async index=>{
+    const commit=w.history()[index%200];
+    w.select(commit);
+    for(let n=0;n<100;n++){
+      await new Promise<void>(resolve=>setTimeout(resolve,50));
+      if(w.selected()?.sha===commit.sha && w.preview().patch && !w.busy().includes("Diff") && !w.busy().includes("Details")) {
+        live.loaded++;
+        return;
+      }
+    }
+    throw Error("Diff unavailable");
+  };
+  cleanup(()=>{live.select=async()=>{};});""")
+        inject("App.tsx",'      await writeFile("'+directory+'/open','      await live.select(round); await wait(200);\n      await writeFile("'+directory+'/open')
+        inject("App.tsx","await wait(600);","if (round+1<"+str(cycles)+") continue; await wait(600);")
     if args.idle:
         inject("App.tsx","await wait(600);", "if (round+1<"+str(cycles)+") { await wait(4000); continue; } await wait(600);")
     if args.filters:
@@ -202,14 +255,14 @@ with tempfile.TemporaryDirectory(dir="/private/tmp", prefix="gitui-perf-") as di
                 state=json.loads(marker.read_text())
                 rss=int(subprocess.check_output(["ps","-o","rss=","-p",str(child.pid)]))
                 print(i,phase,rss,"KiB",state,flush=True)
-                if i in samples and phase==("open" if same_window else "closed"):
+                if i in samples and (phase=="closed" or (same_window and phase=="open")):
                     heap=subprocess.run(["heap","-s","--noContent",str(child.pid)],capture_output=True,text=True,timeout=10)
                     for line in heap.stdout.splitlines():
                         if (line.startswith("All zones:") and line.endswith("bytes)")) or " non-object " in line: print(line.strip(),flush=True)
                     heap.check_returncode()
                     result=subprocess.run(["vmmap","-summary",str(child.pid)],capture_output=True,text=True,timeout=15)
                     result.check_returncode()
-                    (root/f"resume{i}").touch()
+                    (root/f"resume{phase}{i}").touch()
                     for line in result.stdout.splitlines():
                         if line.startswith(("Physical footprint","MALLOC","VM_ALLOCATE","IOSurface","TOTAL ")): print(line,flush=True)
                 if phase.startswith("image"):
@@ -217,6 +270,8 @@ with tempfile.TemporaryDirectory(dir="/private/tmp", prefix="gitui-perf-") as di
                 elif phase=="released":
                     assert not state["preview"]
                 elif phase=="open":
+                    if args.commits: assert state["loaded"]==i+1
+                    if args.repositories: assert state["root"]==str(other if i%2 else repo)
                     if args.filters:
                         # 允许初次布局调整可见行，但打开筛选不应每次重建整张列表。
                         if i==0: initial_rows=state["created"]
