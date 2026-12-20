@@ -1,3 +1,4 @@
+import { uiFamily } from "../design/appearance";
 import { chinese } from "../settings/i18n";
 import { formatDate } from "../settings/format";
 import { Sha } from "../ui/Sha";
@@ -27,9 +28,9 @@ export function Details(p: { w: Workbench }) {
       <If when={w.picked().length<2}>
       <Scroll style={{maxHeight:"34%",flexShrink:1}}>
         <Selectable>
-          <Text style={{fontSize:type.body,fontWeight:600,color:colors().ink}}>{commit().title}</Text>
-          <If when={w.detail().body}><Text style={{fontSize:type.meta,color:colors().ink}}>{w.detail().body}</Text></If>
-          <Text style={{fontSize:type.meta,color:colors().muted}}>{commit().author+" <"+commit().email+">"}</Text>
+          <Text style={{fontFamily:uiFamily(),fontSize:type.body,fontWeight:600,color:colors().ink}}>{commit().title}</Text>
+          <If when={w.detail().body}><Text style={{fontFamily:uiFamily(),fontSize:type.meta,color:colors().ink}}>{w.detail().body}</Text></If>
+          <Text style={{fontFamily:uiFamily(),fontSize:type.meta,color:colors().muted}}>{commit().author+" <"+commit().email+">"}</Text>
           <Label text={formatDate(commit().authored,true)} tone="muted" size="small" />
           <If when={commit().author !== commit().committer || commit().authored !== commit().time}>
             <Label text={commit().committer+" · "+formatDate(commit().time,true)} size="small" />

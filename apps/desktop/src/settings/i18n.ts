@@ -2,6 +2,7 @@ import { settings } from "./store";
 
 // 仅翻译界面文案。文件名、提交内容、分支名、用户输入和 Git 原始输出保持原样。
 const zh:Record<string,string>={
+  Appearance:"外观","Choose font":"选择字体","Restore defaults":"恢复默认",Default:"默认",Relaxed:"宽松",Off:"关",On:"开",
   Never:"不自动检查",Weekly:"每周检查","Every launch":"每次启动检查",
   Settings:"设置",General:"通用",Repositories:"仓库",Tools:"工具",Updates:"更新",Language:"语言",
   Compact:"紧凑",Absolute:"绝对日期",Relative:"相对时间","Save settings":"保存设置",Cancel:"取消",

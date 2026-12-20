@@ -26,3 +26,10 @@ test("update preferences migrate and weekly checks wait seven full days",()=>{
   expect(due("Weekly",start,start+week)).toBe(true);
   expect(due("Weekly",start,start-1)).toBe(true);
 });
+
+import { parseAppearance, standard } from "./src/design/appearance";
+test("appearance defaults and invalid sizes preserve readable controls",()=>{
+  expect(parseAppearance()).toEqual(standard);
+  expect(parseAppearance({size:99,density:"broken" as never})).toEqual(standard);
+  expect(parseAppearance({size:16,density:"Relaxed"}).size).toBe(16);
+});

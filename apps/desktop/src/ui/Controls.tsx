@@ -1,3 +1,4 @@
+import { uiFamily } from "../design/appearance";
 import { t } from "../settings/i18n";
 import { Text, View } from "nsh";
 import { colors, glyph, layout, type, type Tone } from "../design/theme";
@@ -8,17 +9,17 @@ export function Label(p: {
   text: string; tone?: Tone; size?: keyof typeof type; bold?: boolean; mono?: boolean; grow?: boolean;
 }) {
   return <Text style={{ color: colors()[p.tone ?? "ink"], fontSize: type[p.size ?? "body"],
-    fontFamily: p.mono ? "Menlo" : undefined, fontWeight: p.bold ? 600 : 400,
+    fontFamily: p.mono ? "Menlo" : uiFamily(), fontWeight: p.bold ? 600 : 400,
     flex: p.grow ? 1 : undefined, flexShrink: 1, numberOfLines: 1, textOverflow: "ellipsis" }}>{p.text}</Text>;
 }
 
 // 保留原生 Input 的焦点、编辑和提交行为，外层负责分配宽度。
 export function searchStyle(width?: number) {
-  return { width, height: layout.search, fontSize: type.meta, color: colors().ink, paddingHorizontal: 4 };
+  return { width, height: layout.search, fontFamily:uiFamily(),fontSize: type.meta, color: colors().ink, paddingHorizontal: 4 };
 }
 
 export function fieldStyle(surface: "sidebar" | "canvas" = "sidebar") {
-  return { height: layout.field, fontSize: type.body, color: colors().ink, paddingHorizontal: 8,
+  return { height: layout.field, fontFamily:uiFamily(),fontSize: type.body, color: colors().ink, paddingHorizontal: 8,
     backgroundColor: colors()[surface], borderRadius: layout.radius };
 }
 

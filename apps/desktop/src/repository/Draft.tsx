@@ -1,3 +1,4 @@
+import { uiFamily } from "../design/appearance";
 import { chinese, t } from "../settings/i18n";
 import { commit, push, upstream } from "../git/write";
 import { MenuButton } from "nsh/base";
@@ -99,7 +100,7 @@ export function Draft(p: { w: Workbench; group: string }) {
     <Input multiline accessibilityLabel="Draft" placeholder={t("Commit message")} value={text()}
     onBlur={flush} onChange={e => edit(e.value)}
     style={{height:64,padding:8,borderRadius:6,backgroundColor:colors().canvas,
-      borderWidth:1,borderColor:colors().line,color:colors().ink,fontSize:type.body}} />
+      borderWidth:1,borderColor:colors().line,color:colors().ink,fontFamily:uiFamily(),fontSize:type.body}} />
     <View class="flex-row items-center">
       <Button icon={amend() ? "SquareCheck" : "Square"} label="Amend" disabled={!!w.writing()} action={toggleAmend} />
       <Button icon={skip() ? "SquareCheck" : "Square"} label="No-verify" disabled={!!w.writing()} action={() => skip.set(!skip())} />

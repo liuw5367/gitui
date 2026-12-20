@@ -1,3 +1,4 @@
+import { uiFamily } from "../design/appearance";
 import { checkOnLaunch } from "../settings/release";
 import { t } from "../settings/i18n";
 import { loadSettings, settings, settingsError } from "../settings/store";
@@ -105,7 +106,7 @@ export function Browser() {
           <Button label="Open" disabled={!query().startsWith("/") || busy()} action={() => activate(query())} />
         </View>
         <If when={busy()}><Label text={t("Opening repository…")} tone="muted" /></If>
-        <If when={settingsError() || error()}><View selectable><Text style={{ color: colors().negative, fontSize: type.meta }}>{settingsError() || error()}</Text></View></If>
+        <If when={settingsError() || error()}><View selectable><Text style={{ color: colors().negative, fontFamily:uiFamily(),fontSize: type.meta }}>{settingsError() || error()}</Text></View></If>
         <Label text={t(settings().repositories.length?"Recent & scanned repositories":"Recent repositories")} size="meta" bold tone="muted" />
         <If when={!matches().length}><Label text={t("No recent repositories")} tone="muted" /></If>
         <Scroll style={{ flexShrink: 1 }}>

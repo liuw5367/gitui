@@ -1,4 +1,5 @@
-import { colorScheme, LayoutAnimation, reduceMotion } from "nsh";
+import { appearance, dimension } from "./appearance";
+import { accentColor, colorScheme, LayoutAnimation, reduceMotion } from "nsh";
 
 const light = {
   canvas: "#FFFFFF", sidebar: "#F2F3F5", toolbar: "#F9F9FA", line: "#DDE0E5",
@@ -15,15 +16,27 @@ const dark: typeof light = {
   addition: "#16392C", removal: "#46262F", chip: "#35373E", contrast: "#101B29",
 };
 
-export const colors = () => colorScheme() === "dark" ? dark : light;
+export const colors = () => {
+  const base=colorScheme()==="dark"?dark:light;
+  const accent=appearance().systemAccent && accentColor();
+  return accent?{...base,accent}:base;
+};
 export type Tone = keyof typeof light;
-export const type = { small: 11, meta: 12, body: 13, title: 15, heading: 22 };
+export const type = {
+  get small(){return Math.max(10,appearance().size-2);},
+  get meta(){return Math.max(11,appearance().size-1);},
+  get body(){return appearance().size;},
+  get title(){return appearance().size+2;},
+  get heading(){return appearance().size+9;},
+};
 export const layout = {
-  sidebar: 278, toolbar: 46, status: 30, radius: 6,
-  button: 30, segment: 25, search: 28, field: 32, fileRow: 22, historyRow: 28,
+  sidebar: 278, get toolbar(){return dimension(42,46,50);}, get status(){return dimension(27,30,34);}, radius: 6,
+  get button(){return dimension(26,30,34);}, get segment(){return dimension(23,25,28);},
+  get search(){return dimension(26,28,32);}, get field(){return dimension(28,32,36);},
+  get fileRow(){return dimension(20,22,26);}, get historyRow(){return dimension(24,28,32);},
 };
 export const glyph = { file: 13, small: 14, normal: 16, repository: 18 };
 const motion = { panel: 160, control: 110 };
 export function transition(kind: keyof typeof motion = "panel") {
-  if (!reduceMotion()) LayoutAnimation.configureNext(LayoutAnimation.create(motion[kind], "easeInEaseOut", "opacity"));
+  if (appearance().motion && !reduceMotion()) LayoutAnimation.configureNext(LayoutAnimation.create(motion[kind], "easeInEaseOut", "opacity"));
 }

@@ -1,3 +1,4 @@
+import { uiFamily } from "../design/appearance";
 import { t } from "../settings/i18n";
 import { effect, Scroll, Text, View } from "nsh";
 import { Icon } from "../ui/Icon";
@@ -50,7 +51,7 @@ export function Activity(p: { w: Workbench; close: () => void }) {
               <Label text={entry()[0]} tone="negative" grow bold />
               <CopyButton text={entry()[1]} label="Copy error"/>
             </View>
-            <Selectable><Text style={{color:colors().ink,fontSize:type.meta}}>{entry()[1]}</Text></Selectable>
+            <Selectable><Text style={{color:colors().ink,fontFamily:uiFamily(),fontSize:type.meta}}>{entry()[1]}</Text></Selectable>
           </View>
         }</Each>
         <View class="pt-3 pb-1" style={{borderTopWidth:1,borderColor:colors().line}}>

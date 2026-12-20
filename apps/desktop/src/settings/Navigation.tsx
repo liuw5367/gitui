@@ -24,6 +24,7 @@ export function Navigation(p:{page:string;change:(name:string)=>void}) {
           <Tabs.List class="gap-1">
             <View class="px-2 pb-1"><Label size="small" bold tone="muted" text={zh()?"应用":"Application"}/></View>
             {item("General","Settings2")}
+            {item("Appearance","Palette")}
             {item("Updates","RefreshCw")}
             <View class="px-2 pt-4 pb-1"><Label size="small" bold tone="muted" text="Git"/></View>
             {item("Repositories","FolderGit2")}

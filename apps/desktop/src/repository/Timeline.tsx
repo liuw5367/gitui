@@ -9,7 +9,7 @@ import { ShortSha } from "../ui/Sha";
 import { cleanup, computed, effect, List, signal, View } from "nsh";
 import { Input } from "nsh/base";
 import type { ListRef } from "nsh/types";
-import { colors, glyph, layout, transition } from "../design/theme";
+import { colors, glyph, layout, transition, type } from "../design/theme";
 import { searchStyle, Label, Button } from "../ui/Controls";
 import { Icon } from "../ui/Icon";
 import type { Workbench } from "./workbench";
@@ -19,6 +19,8 @@ export function Timeline(p: {w: Workbench}) {
   const multi = signal(false);
   const filtering = w.filtering;
   const wide = signal(true);
+  const dateWidth=()=>Math.ceil((settings().date==="Absolute"?145:85)*type.meta/12);
+  const shaWidth=()=>Math.ceil(58*type.small/11);
   let ref: ListRef | undefined;
   let delay: number | undefined;
   cleanup(() => { clearTimeout(delay); ref=undefined; });
@@ -79,8 +81,8 @@ export function Timeline(p: {w: Workbench}) {
     <View class="flex-row items-center h-7 px-4 gap-3" style={{backgroundColor:colors().toolbar,borderTopWidth:1,borderBottomWidth:1,borderColor:colors().line}}>
       <Label text={t("Commit")} tone="muted" size="meta" grow />
       <If when={wide()}><View style={{ width:105 }}><Label text={t("Author")} size="meta" tone="muted"/></View></If>
-      <View style={{width:settings().date==="Absolute"?145:85}}><Label text={t("Date")} size="meta" tone="muted"/></View>
-      <View style={{width:58}}><Label text={t("SHA")} size="meta" tone="muted"/></View>
+      <View style={{width:dateWidth()}}><Label text={t("Date")} size="meta" tone="muted"/></View>
+      <View style={{width:shaWidth()}}><Label text={t("SHA")} size="meta" tone="muted"/></View>
     </View>
     <If when={!w.history().length && !w.busy().includes("History")}>
       <View class="items-center py-8"><Label text={w.errors().History || t("No matching commits")} tone="muted"/></View>
@@ -109,8 +111,8 @@ export function Timeline(p: {w: Workbench}) {
         </If>
         <Label text={c().title || "(no subject)"} size="meta" grow />
         <If when={wide()}><View style={{width:105}}><Label text={c().author} size="meta" tone="muted"/></View></If>
-        <View style={{width:settings().date==="Absolute"?145:85}}><Label text={formatDate(c().time)} size="meta" tone="muted"/></View>
-        <View style={{width:58}}><ShortSha value={c().sha} /></View>
+        <View style={{width:dateWidth()}}><Label text={formatDate(c().time)} size="meta" tone="muted"/></View>
+        <View style={{width:shaWidth()}}><ShortSha value={c().sha} /></View>
       </View>}
     </List>
     <If when={w.more()}><Button label="Load more" action={() => w.loadHistory(true)} /></If>

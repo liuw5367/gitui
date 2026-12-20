@@ -1,3 +1,5 @@
+import { appearance, standard } from "../design/appearance";
+import { AppearancePage } from "./pages/Appearance";
 import { Theme } from "./pages/Theme";
 import { chinese, t } from "./i18n";
 import { List, signal, cleanup, setColorScheme, View, Scroll, windowSize } from "nsh";
@@ -17,7 +19,7 @@ import { checkRelease, version } from "./release";
 export function SettingsPanel(p:{close:()=>void; open:(path:string)=>void}) {
   const page=signal("General");
   const draft=signal(settings());
-  cleanup(()=>setColorScheme(settings().scheme));
+  cleanup(()=>{setColorScheme(settings().scheme);appearance.set(settings().appearance);});
   const folder=signal(settings().roots[0] ?? "");
   const results=signal<string[]>(settings().repositories);
   const report=signal<string[]>([]);
@@ -78,6 +80,9 @@ export function SettingsPanel(p:{close:()=>void; open:(path:string)=>void}) {
               <Label size="meta" mono text={formatDate(sample,false,draft().date)}/>
             </View>
             </View></Scroll>
+          </If>
+          <If when={page()==="Appearance"}>
+            <AppearancePage value={draft().appearance} change={v=>{appearance.set(v);patch({appearance:v});}}/>
           </If>
           <If when={page()==="Tools"}>
             <Scroll class="flex-1"><View class="gap-3">
@@ -152,6 +157,12 @@ export function SettingsPanel(p:{close:()=>void; open:(path:string)=>void}) {
           </If>
         </View>
         <View class="flex-row items-center px-4 py-3 gap-2" style={{borderTopWidth:1,borderColor:colors().line}}>
+          <If when={page()==="Appearance" || page()==="General"}>
+            <Button label="Restore defaults" disabled={busy()} action={()=>{
+              if (page()==="Appearance") {appearance.set(standard);patch({appearance:standard});}
+              else {setColorScheme("system");patch({scheme:"system",date:"Compact",language:"English"});}
+            }}/>
+          </If>
           <Label grow text={busy()?"…":note()} tone={warning()?"modified":"muted"} size="meta"/>
           <Button label="Cancel" disabled={busy()} action={p.close}/>
           <Button label="Save settings" primary disabled={busy()} action={()=>void task(save)}/>
