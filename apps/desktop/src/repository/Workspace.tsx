@@ -32,7 +32,7 @@ export function Workspace(p: { repo: Repository; settings:()=>void; switcher: ()
   const refreshing = () => w.busy().some(key => ["Changes","Branches","History"].includes(key));
   const refresh = () => { if (!refreshing()) w.refresh(); };
   shortcut("refresh", refresh);
-  keymap.bind("escape", () => {
+  cleanup(keymap.bind("escape", () => {
     if (settingsOpen()) return;
     if (w.editorPath()!==null) w.editorPath.set(null); else if (w.stashOpen()) w.stashOpen.set(false); else if (activity()) activity.set(false);
     else if (w.lines()) w.lines.set(false);
@@ -42,7 +42,7 @@ export function Workspace(p: { repo: Repository; settings:()=>void; switcher: ()
     else if (w.dialog()) w.dialog.set(null);
     else if (w.filtering()) { transition(); w.filtering.set(false); }
     else if (w.full()) { transition(); w.full.set(false); }
-  }, {passThrough:true});
+  }, {passThrough:true}));
   let active = lifecycle() === "active";
   effect(() => {
     const next = lifecycle() === "active";

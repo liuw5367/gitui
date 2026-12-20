@@ -45,14 +45,15 @@ export function Browser() {
       const previous=pendingWrite(repo.root);
       if (previous) await previous;
       if (writing() || token !== generation || !alive) return;
-      current.set(repo);
+      // 同一仓库也可能从子目录或别名打开，规范化后保留当前选区和工作台。
+      if (current()?.root!==repo.root) current.set(repo);
       save([repo.root, ...paths().filter(p => p !== repo.root)].slice(0, 20));
       picker.set(false);
       query.set("");
     } catch (e) {
       if (token === generation) error.set(String(e));
     } finally {
-      if (token === generation) busy.set(false);
+      if (token === generation) { pending=undefined; busy.set(false); }
     }
   }
   void loadSettings().then(()=>{
@@ -69,6 +70,7 @@ export function Browser() {
     if (current()) picker.set(true);
     const token = ++generation;
     pending?.cancel();
+    pending=undefined;
     busy.set(false);
     try {
       const path = await chooseFolder();
@@ -79,6 +81,7 @@ export function Browser() {
     if (writing() && !picker()) return;
     generation++;
     pending?.cancel();
+    pending=undefined;
     busy.set(false);
     query.set("");
     error.set("");

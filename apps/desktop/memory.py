@@ -163,12 +163,15 @@ with tempfile.TemporaryDirectory(dir="/private/tmp", prefix="gitui-perf-") as di
         other=root/"other"
         shutil.copytree(repo,other)
         browser="src/repository/Browser.tsx"
-        inject("probe.ts","sessions:0","activate:async (_path:string)=>{},root:'',sessions:0")
+        inject("probe.ts","sessions:0","mounted:0,activate:async (_path:string)=>{},root:'',sessions:0")
         inject(browser,"import { t }",'import { live } from "../../probe";\nimport { t }')
         inject(browser,"  void loadSettings()", "  live.activate=activate; cleanup(()=>{live.activate=async()=>{};});\n  void loadSettings()")
-        inject("src/repository/Workspace.tsx","  live.sessions++;","  live.sessions++; live.root=p.repo.root;")
+        inject("src/repository/Workspace.tsx","  live.sessions++;","  live.sessions++; live.mounted++; live.root=p.repo.root;")
         inject("App.tsx","await wait(600);","""if (round+1<COUNT) {
         const path=round%2?"FIRST":"SECOND";
+        const mounted=live.mounted;
+        await live.activate(live.root);
+        if(live.mounted!==mounted) throw Error("Reopened active workspace");
         await live.activate(path);
         for(let i=0;i<100 && (live.root!==path || live.commits!==200);i++) await wait(50);
         await wait(300);
@@ -271,7 +274,11 @@ with tempfile.TemporaryDirectory(dir="/private/tmp", prefix="gitui-perf-") as di
                     assert not state["preview"]
                 elif phase=="open":
                     if args.commits: assert state["loaded"]==i+1
-                    if args.repositories: assert state["root"]==str(other if i%2 else repo)
+                    if args.repositories:
+                        assert state["root"]==str(other if i%2 else repo)
+                        if "rows" in state:
+                            if i==0: initial_rows=state["rows"]
+                            assert state["rows"]<=initial_rows*2, "Previous repository rows retained"
                     if args.filters:
                         # 允许初次布局调整可见行，但打开筛选不应每次重建整张列表。
                         if i==0: initial_rows=state["created"]
