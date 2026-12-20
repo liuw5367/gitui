@@ -14,12 +14,25 @@
 
 留空时先查应用继承的 PATH，再补系统和 Homebrew 路径。GUI 进程不主动加载终端配置。可为 Git、Node 和 npx 填写可信的可执行文件绝对路径。检测会执行 --version，保存时检查路径和优先级。Git 使用解析出的程序，子进程 PATH 加入指定目录以便 hooks 找到 Node 和 npx。若两个目录包含同名工具且优先级冲突，设置会提示调整。切换工具只影响后续启动的操作，不会中断正在执行的命令。
 
-## GitHub Releases
+## 应用更新
 
-在更新页手动检查 liuw5367/gitui 的公开 latest Release。只比较三段数字稳定版本，可带 v 前缀。没有公开版本时显示错误。发布资产中存在 GitUI-macos-arm64.zip 且版本较新时，下载按钮在默认浏览器打开固定仓库的下载地址。退出应用后手动解压替换。不会自动执行下载内容。
+正式包使用 NSH 内置更新窗口。更新源为 nsh.json 中的 liuw5367/gitui，清单由 updater.publicKey 验签。手动点击「检查更新」不受自动检查频率限制。下载、跳过版本、稍后提醒、安装及重启交给 NSH，具体可用操作取决于安装位置和权限。
 
-本地在仓库根运行 `bash tools/package-release.sh`，核对 nsh.json 和 release.ts 版本，打包到 apps/desktop/.nsh/package 并输出 SHA-256。脚本使用临时签名，仅做本地验证。公开分发前需另行处理 Developer ID 签名、公证和发布。脚本不会上传文件。
+| 选项 | 行为 |
+| --- | --- |
+| 不自动检查 | 只保留手动入口 |
+| 每周检查（默认） | 首次启动或距上次检查满 7 天后的首次启动检查 |
+| 每次启动检查 | 新进程启动时检查一次，Dock 重新开窗不重复检查 |
+
+频率随应用设置保存，下次启动使用。后台调用 quiet 模式，出错或没有新版本时不弹窗。NSH 内置窗口不返回检查是否成功，因此手动和自动检查都会记录尝试时间（gitui.update.lastAttempt）。离线后可手动重试。开发运行和测试跳过自动检查。检查频率与 NSH 更新窗口中的安装选项分别控制。
+
+### 发布准备
+
+1. 使用同一份 NSH 更新密钥，备份并保护私钥。脚本默认从 ~/.config/gitui/update-signing/release.secret 读取，其他构建环境用 GITUI_UPDATE_KEY 指向对应私钥。私钥不得进入仓库和发布资产。
+2. 更新 apps/desktop/nsh.json 的版本和构建号。在仓库根运行 `bash tools/package-release.sh`。默认使用临时 macOS 签名，本地验证可用。对外分发需设置 GITUI_SIGN_IDENTITY 并处理 Developer ID 签名、公证。macOS 签名与 NSH 清单签名用途不同。
+3. 运行 `python3 apps/desktop/update_probe.py`。临时旧版本应用从本机回环地址读取清单，确认能发现该版本并拒绝改动过的清单。测试不下载或安装更新。
+4. 发布时使用与版本对应的 v 标签，例如 v1.0.0。在同一 GitHub Release 附加 .nsh/package/v版本/ 下的 GitUI-版本-macos-aarch64.tar.gz、latest.json 和 latest.json.sig。脚本不会创建标签或上传文件。
 
 ## 回归
 
-`python3 apps/desktop/settings.py` 在临时仓库验证带空格的工具路径、目录扫描、真实 pre-commit、中文切换与绝对日期。Settings.test.tsx 覆盖时间格式、路径限制和更新条件。
+`python3 apps/desktop/settings.py` 在临时仓库验证带空格的工具路径、目录扫描、真实 pre-commit、中文切换与绝对日期。Settings.test.tsx 覆盖时间格式、路径限制和更新频率边界。
