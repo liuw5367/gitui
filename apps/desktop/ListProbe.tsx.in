@@ -1,0 +1,63 @@
+// 仅供 list_memory.py 在临时包内运行。各组复用同一数据与窗口尺寸。
+import { cleanup, Image, List, mount, signal, Text, View } from "nsh";
+import { Window } from "nsh/desktop";
+import { stat, writeFile } from "fs/promises";
+import { GitBranch } from "./src/ui/lucide";
+import { Graph } from "./src/ui/Graph";
+import { Label } from "./src/ui/Controls";
+import { directory, mode, samples } from "./probe";
+
+const rows=Array.from({length:200},(_,i)=>({id:String(i),title:"Update workspace "+i}));
+const visible=signal(false);
+let live=0, created=0;
+function Row(p:{title:string}) {
+  live++; created++;
+  cleanup(()=>{live--;});
+  return <View class="flex-row items-center gap-3" style={{height:28}}>
+    <If when={mode==="icons"}><Image src={GitBranch} style={{width:16,height:16}}/></If>
+    <If when={mode==="commit" || mode==="reuse"} else={<Text>{p.title}</Text>}>
+      <Graph width={24} row={{column:0,incoming:[0],outgoing:[0]}}/>
+      <Label grow text={p.title} size="meta"/>
+      <Label text="Author" size="meta"/>
+      <Label text="2026-12-20 12:00:00" size="meta"/>
+      <Label text="abc12345" mono size="small"/>
+    </If>
+  </View>;
+}
+const wait=(ms:number)=>new Promise<void>(done=>setTimeout(done,ms));
+async function sample(round:number) {
+  await writeFile(directory+"/sample"+round,JSON.stringify({live,created}));
+  for (;;) {
+    try { await stat(directory+"/resume"+round); return; }
+    catch { await wait(50); }
+  }
+}
+async function run() {
+  await wait(600);
+  for(let i=1;i<=samples[samples.length-1];i++){
+    visible.set(true);
+    await wait(180);
+    if(samples.includes(i)) await sample(i);
+    // 对照组只在最后卸载，前 59 轮用相同的时间间隔保持列表可见。
+    if(mode==="reuse" && i<samples[samples.length-1]) {
+      await wait(100);
+      continue;
+    }
+    visible.set(false);
+    await wait(100);
+    if(live) throw Error("Rows retained");
+  }
+  await wait(500);
+  await sample(0);
+}
+function Probe(){
+  void run();
+  return <Window id="main" title={mode} defaultSize={{width:900,height:600}}>
+    <If when={visible()}>
+      <List class="flex-1" each={mode==="empty"?[]:rows} estimatedItemSize={28} keyExtractor={r=>r.id}>
+        {r=><Row title={r().title}/>}
+      </List>
+    </If>
+  </Window>;
+}
+mount(Probe);
