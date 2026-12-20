@@ -26,6 +26,8 @@ export function Navigation(p:{page:string;change:(name:string)=>void}) {
             {item("General","Settings2")}
             {item("Appearance","Palette")}
             {item("Updates","RefreshCw")}
+            <View class="px-2 pt-4 pb-1"><Label size="small" bold tone="muted" text={zh()?"代码":"Code"}/></View>
+            {item("Editor","FileCode")}
             <View class="px-2 pt-4 pb-1"><Label size="small" bold tone="muted" text="Git"/></View>
             {item("Repositories","FolderGit2")}
             {item("Tools","SlidersHorizontal")}

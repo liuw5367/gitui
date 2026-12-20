@@ -1,3 +1,6 @@
+import { EditorPage } from "./pages/Code";
+import { codeStyle, saveCodeStyle } from "./code";
+import { defaults as codeDefaults, type Preferences } from "../ui/diff/preferences";
 import { appearance, standard } from "../design/appearance";
 import { AppearancePage } from "./pages/Appearance";
 import { Theme } from "./pages/Theme";
@@ -19,6 +22,8 @@ import { checkRelease, version } from "./release";
 export function SettingsPanel(p:{close:()=>void; open:(path:string)=>void}) {
   const page=signal("General");
   const draft=signal(settings());
+  const code=signal(codeStyle());
+  const changeCode=(v:Partial<Preferences>)=>code.set({...code(),...v});
   cleanup(()=>{setColorScheme(settings().scheme);appearance.set(settings().appearance);});
   const folder=signal(settings().roots[0] ?? "");
   const results=signal<string[]>(settings().repositories);
@@ -43,6 +48,7 @@ export function SettingsPanel(p:{close:()=>void; open:(path:string)=>void}) {
   }
   async function save() {
     const data=draft(),value=await detect(data.tools);
+    if (code()!==codeStyle()) await saveCodeStyle(code());
     await saveSettings(data,value); p.close();
   }
   async function search() {
@@ -84,6 +90,7 @@ export function SettingsPanel(p:{close:()=>void; open:(path:string)=>void}) {
           <If when={page()==="Appearance"}>
             <AppearancePage value={draft().appearance} change={v=>{appearance.set(v);patch({appearance:v});}}/>
           </If>
+          <If when={page()==="Editor"}><EditorPage value={code()} change={changeCode}/></If>
           <If when={page()==="Tools"}>
             <Scroll class="flex-1"><View class="gap-3">
             <Label text={zh()?"路径留空时使用系统工具。请只指定可信程序。":"Leave paths blank for system tools. Choose trusted executables only."} tone="muted" size="meta"/>
@@ -157,9 +164,13 @@ export function SettingsPanel(p:{close:()=>void; open:(path:string)=>void}) {
           </If>
         </View>
         <View class="flex-row items-center px-4 py-3 gap-2" style={{borderTopWidth:1,borderColor:colors().line}}>
-          <If when={page()==="Appearance" || page()==="General"}>
+          <If when={["Appearance","General","Editor"].includes(page())}>
             <Button label="Restore defaults" disabled={busy()} action={()=>{
               if (page()==="Appearance") {appearance.set(standard);patch({appearance:standard});}
+              else if (page()==="Editor") {
+                const {family,size,spacing,wrap,numbers,syntax}=codeDefaults;
+                changeCode({family,size,spacing,wrap,numbers,syntax});
+              }
               else {setColorScheme("system");patch({scheme:"system",date:"Compact",language:"English"});}
             }}/>
           </If>
