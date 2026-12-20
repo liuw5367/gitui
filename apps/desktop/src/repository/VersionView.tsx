@@ -1,5 +1,5 @@
 import { planRestore, restoreVersion } from "../git/restoreVersion";
-import { commitById } from "../git/history";
+import { commitById, history } from "../git/history";
 import { treeEntries } from "../git/snapshot";
 import { fieldStyle } from "../ui/Controls";
 import { cleanup, signal, View } from "nsh";
@@ -12,7 +12,7 @@ import { Button, Label } from "../ui/Controls";
 import { diffStyles } from "../ui/diff/display";
 import type { Workbench } from "./workbench";
 
-export const versionActions=["Compare with Local","Compare with Commit…","Restore file…"];
+export const versionActions=["Compare with Local","Compare with Commit…","Compare previous version","Restore file…"];
 type Request=NonNullable<ReturnType<Workbench["version"]>>;
 export function VersionView(p:{w:Workbench;request:Request}) {
   const w=p.w;
@@ -68,7 +68,29 @@ export function VersionView(p:{w:Workbench;request:Request}) {
       if(w.version()===p.request) close();
     },true);
   }
-  if(mode==="Restore file…") {
+  if(mode==="Compare previous version") {
+    const rows=w.history();
+    const i=rows.findIndex(c=>c.sha===revision.sha);
+    const previous=rows[i+1];
+    if(w.fileScope() && i>=0 && rows[i].historicalPath===file.path && previous?.historicalPath) {
+      target.set(previous.sha);
+      path.set(previous.historicalPath);
+      compareCommit();
+    } else {
+      caption.set(t("File history"));
+      void w.read("Version",git=>history(git,{file:{path:file.path,revision:revision.sha},text:""},0,2),page=>{
+        const older=page.rows[1];
+        if(!older?.historicalPath) {
+          w.errors.update(e=>({...e,Version:t("No earlier version")}));
+          return;
+        }
+        target.set(older.sha);
+        path.set(older.historicalPath);
+        compareCommit();
+      });
+    }
+  }
+  else if(mode==="Restore file…") {
     caption.set(t("Working Tree")+" → "+shortSha(revision.sha));
     void w.read("Version",git=>planRestore(git,revision,file.path),plan=>{
       restore.set(plan);

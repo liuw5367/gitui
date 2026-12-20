@@ -76,13 +76,24 @@ export function Timeline(p: {w: Workbench}) {
       ref?.scrollToIndex({index:i,viewPosition:0.5,animated:false});
     }
   }
+  const versionIndex=()=>p.w.history().findIndex(c=>c.sha===p.w.selected()?.sha);
+  function versionStep(delta:number) {
+    const i=versionIndex();
+    const next=i<0?0:i+delta;
+    const row=p.w.history()[next];
+    if(!row || p.w.busy().includes("History")) return;
+    p.w.select(row);
+    ref?.scrollToIndex({index:next,viewPosition:0.5,animated:false});
+  }
   // 原生列表可能刚切换数据源，丢弃仍指向旧行的点击和右键事件。
   const currentRow=(sha:string)=>p.w.history().some(row=>row.sha===sha);
   return <View class="flex-1" onLayout={e => wide.set(e.bounds.size.width > 670)}>
     <View class="flex-row items-center px-3 gap-2 h-11">
       <If when={p.w.fileScope()} else={<Label text={t("History")} size="title" bold />}>{scope =>
-        <View class="flex-row items-center" style={{maxWidth:wide()?240:145}}>
+        <View class="flex-row items-center" style={{maxWidth:wide()?320:190}}>
           <Label text={scope().path} size="meta" bold tone="accent"/>
+          <Button label="Newer version" compact icon="ArrowUp" disabled={versionIndex()<=0} action={()=>versionStep(-1)}/>
+          <Button label="Older version" compact icon="ArrowDown" disabled={!p.w.history().length || versionIndex()===p.w.history().length-1} action={()=>versionStep(1)}/>
           <Button label="Exit file history" compact icon="X" action={() => p.w.follow(null)}/>
         </View>
       }</If>
