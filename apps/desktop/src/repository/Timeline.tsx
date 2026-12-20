@@ -21,7 +21,7 @@ export function Timeline(p: {w: Workbench}) {
   const wide = signal(true);
   let ref: ListRef | undefined;
   let delay: number | undefined;
-  cleanup(() => clearTimeout(delay));
+  cleanup(() => { clearTimeout(delay); ref=undefined; });
   const showGraph = () => !w.fileScope() && !w.search() && !w.authors().length && w.tab()!=="Branches";
   const picked = computed(()=>new Set(w.picked().map(item=>item.sha)));
   const lanes = computed(() => graph(showGraph()?w.history():[]));

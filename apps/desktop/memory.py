@@ -14,7 +14,12 @@ parser=argparse.ArgumentParser()
 mode=parser.add_mutually_exclusive_group()
 mode.add_argument("--images",action="store_true")
 mode.add_argument("--cycles",type=int,default=10)
+parser.add_argument("--welcome",action="store_true")
+parser.add_argument("--no-history",action="store_true")
+parser.add_argument("--no-graph",action="store_true")
+parser.add_argument("--no-timeline",action="store_true")
 args=parser.parse_args()
+if args.images and (args.welcome or args.no_history): parser.error("choose one scenario")
 if args.cycles<1:
     parser.error("--cycles must be positive")
 images=args.images
@@ -63,7 +68,12 @@ with tempfile.TemporaryDirectory(dir="/private/tmp", prefix="gitui-perf-") as di
         content=file.read_text()
         assert old in content
         file.write_text(content.replace(old,new,1))
-    inject("src/repository/Browser.tsx","recent().then",f'Promise.resolve(["{repo}"]).then')
+    if args.no_graph: inject("src/repository/Timeline.tsx","const showGraph = () =>","const showGraph = () => false &&")
+    if args.no_timeline:
+        inject("src/repository/Viewer.tsx","<Timeline w={w} />","<View />")
+    if args.no_history:
+        inject("src/repository/workbench.ts","    this.loadHistory();\n    this.cancel(\"Statistics\");",'    this.cancel("Statistics");')
+    inject("src/repository/Browser.tsx","recent().then",'Promise.resolve([]).then' if args.welcome else f'Promise.resolve(["{repo}"]).then')
     inject("src/repository/Browser.tsx","save([repo.root, ...paths().filter(p => p !== repo.root)].slice(0, 20));","")
     inject("src/repository/Workspace.tsx","cleanup(() => w.dispose());","cleanup(() => { w.dispose(); live.commits=w.history().length; });")
     inject("src/repository/Workspace.tsx","  w.refresh();", """  w.refresh();
@@ -145,7 +155,7 @@ with tempfile.TemporaryDirectory(dir="/private/tmp", prefix="gitui-perf-") as di
                 elif phase=="released":
                     assert not state["preview"]
                 elif phase=="open":
-                    assert state["sessions"]==1 and state["commits"]==200
+                    assert state["sessions"]==(0 if args.welcome else 1) and state["commits"]==(0 if args.welcome or args.no_history else 200)
                 else:
                     assert not state["open"] and not state["sessions"] and not state["commits"]
                     if images: print("sampled peak",max(peak,rss),"KiB")
