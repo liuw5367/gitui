@@ -1,3 +1,4 @@
+import { Filters } from "./Filters";
 import { Hint } from "../ui/Controls";
 import { shortcut, shortcutLabel } from "../settings/shortcuts";
 import { saveCodeStyle } from "../settings/code";
@@ -27,7 +28,7 @@ export function Viewer(p: { w: Workbench }) {
   const actions=diffActions(w);
   const ActionBar=actions.Bar;
   const nav = navigation(message => w.errors.update(errors => ({...errors,Diff:message})));
-  effect(()=>{ if (!w.preview().patch || w.filtering()) { nav.reset(); actions.reset(); } });
+  effect(()=>{ if (!w.preview().patch) { nav.reset(); actions.reset(); } });
   function jump(forward:boolean) {
     if (w.preview().patch && !w.filtering() && !w.lines()) void nav.jump(forward);
   }
@@ -69,13 +70,13 @@ export function Viewer(p: { w: Workbench }) {
   }
   let start = 0;
   return <View class="flex-1" onLayout={e => { width.set(e.bounds.size.width); height.set(e.bounds.size.height); }}>
-    <View class="overflow-hidden" style={{height:w.filtering() || (!w.active() && !pending())?height():w.full()?0:top()}}>
+    <View class="overflow-hidden" style={{height:(!w.active() && !pending())?height():w.full()?0:top()}}>
       <Timeline w={w} />
     </View>
-    <If when={pending() && !w.filtering()}>
+    <If when={pending()}>
       <View class="flex-1 items-center justify-center"><Label text={t("Loading changes…")} tone="muted" /></View>
     </If>
-    <If when={w.filtering() ? null : w.active()}>{file =>
+    <If when={w.active()}>{file =>
       <View class="flex-1">
         <If when={!w.full()}>
           <View accessibilityLabel="Resize history" class="hover:bg-black/5 dark:hover:bg-white/10" style={{height:7,cursor:"row-resize",justifyContent:"center"}}
@@ -200,5 +201,10 @@ export function Viewer(p: { w: Workbench }) {
         </If>
       </View>
     }</If>
+    {/* 筛选弹层覆盖列表和差异，不卸载原生视图，保留滚动位置和导航状态。 */}
+    <If when={w.filtering()}>
+      <View class="absolute inset-0" onPress={()=>w.filtering.set(false)}/>
+      <Filters w={w} width={width()} height={height()} close={()=>w.filtering.set(false)}/>
+    </If>
   </View>;
 }

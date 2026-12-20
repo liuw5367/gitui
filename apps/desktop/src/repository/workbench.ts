@@ -132,6 +132,7 @@ export class Workbench extends Session {
   refs = signal<Ref[]>([]);
   target = signal<Ref | null>(null);
   selected = signal<Commit | null>(null);
+  filterTab = signal("Branches");
   filtering = signal(false);
   fileScope = signal<{path:string;revision:string}|null>(null);
   follow(file:Change|null) {

@@ -1,15 +1,15 @@
 import { t } from "../settings/i18n";
 import { cleanup, computed, List, signal, View } from "nsh";
 import { Input } from "nsh/base";
-import { searchStyle, Button, Label, Segments } from "../ui/Controls";
-import { colors } from "../design/theme";
+import { fieldStyle, Button, Label, Segments } from "../ui/Controls";
+import { colors, layout } from "../design/theme";
 import { Icon } from "../ui/Icon";
 import type { Workbench } from "./workbench";
 
-export function Filters(p:{w:Workbench;close:()=>void}) {
+export function Filters(p:{w:Workbench;width:number;height:number;close:()=>void}) {
   const w = p.w;
   cleanup(() => w.cancel("Authors"));
-  const tab = signal("Branches");
+  const tab = signal(w.filterTab());
   const query = signal("");
   const names = signal<string[]>([]);
   const branches = signal(w.branches());
@@ -31,6 +31,7 @@ export function Filters(p:{w:Workbench;close:()=>void}) {
       return [...unique].sort();
     },list => names.set(list));
   }
+  if (!branch()) switchTab("Authors");
   const options = computed(() => {
     const values = branch()?w.refs().filter(r => r.kind!=="Tags").map(r => r.full):names();
     return [...new Set([...values,...chosen()])].filter(value => value.toLowerCase().includes(query().toLowerCase()));
@@ -39,24 +40,36 @@ export function Filters(p:{w:Workbench;close:()=>void}) {
     const next = chosen().includes(value) ? chosen().filter(v => v!==value) : [...chosen(),value];
     if (branch()) branches.set(next); else authors.set(next);
   }
-  return <View class="flex-1 px-3 gap-1">
-    <View class="flex-row items-center gap-2">
-      <View class="flex-1"><Segments label="Filter by" value={tab()} options={["Branches","Authors"]} change={switchTab}/></View>
-      <Button label="Clear" action={() => { branches.set([]); authors.set([]); }} />
-      <Button primary label="Apply" action={() => {
-        w.branches.set(branches()); w.authors.set(authors()); w.loadHistory(); p.close();
-      }} />
-    </View>
+  // 按未搜索时的候选数估算高度，打字时保持按钮和搜索框位置稳定。
+  const rows=()=>Math.max(2,Math.min(7,branch()?w.refs().length:names().length));
+  const height=()=>64+layout.segment+layout.field+layout.button*(rows()+1);
+  return <View class="absolute p-3 gap-2 rounded-xl shadow-lg" style={{top:44,right:p.width>670?172:12,
+    width:Math.min(382,p.width-24),height:Math.min(height(),p.height-52),
+    backgroundColor:colors().canvas,borderColor:colors().line,borderWidth:1}}>
+    <Segments label="Filter by" value={tab()} options={["Branches","Authors"]} change={switchTab}/>
     <Input accessibilityLabel="Filter options" value={query()} onChange={e => query.set(e.value)}
-      placeholder={t(branch()?"Find branch":"Find author or email")} style={searchStyle()}/>
-    <Label tone="muted" size="small" text={!branch() && w.busy().includes("Authors") ? "Loading authors…" :
-      (!branch() && w.errors().Authors) || branches().length+" branches · "+authors().length+" authors"} />
-    <List class="flex-1" each={options()} keyExtractor={v=>v} estimatedItemSize={26}>
-      {value => <View role="button" accessibilityLabel={"Filter "+value()} class="flex-row items-center gap-2 hover:bg-black/5 dark:hover:bg-white/10"
-        style={{height:26}} onPress={() => toggle(value())}>
-        <Icon name={chosen().includes(value())?"SquareCheck":"Square"} size={14} color={colors().accent}/>
-        <Label text={branch()?value().slice(5):value()} grow size="meta"/>
+      placeholder={t(branch()?"Find branch":"Find author or email")} style={fieldStyle()}/>
+    <If when={!branch() && !!w.errors().Authors}><Label text={w.errors().Authors} tone="negative"/></If>
+    <If when={!options().length && (branch() || !w.errors().Authors)}>
+      <Label text={t(!branch() && w.busy().includes("Authors")?"Loading authors…":"No results")} tone="muted"/>
+    </If>
+    <List class="flex-1" each={options()} keyExtractor={v=>v} estimatedItemSize={layout.button}>
+      {value => <View role="button" focusable accessibilityLabel={"Filter "+value()}
+        class="flex-row items-center px-2 gap-2 rounded-md hover:bg-black/5 dark:hover:bg-white/10"
+        style={{height:layout.button,backgroundColor:chosen().includes(value())?colors().selected:undefined}}
+        onPress={()=>toggle(value())}>
+        <Icon name={chosen().includes(value())?"SquareCheck":"Square"} size={14} color={chosen().includes(value())?colors().accent:colors().muted}/>
+        <Label text={branch()?value().slice(value().startsWith("refs/heads/")?11:13):value()} grow size="meta"/>
+        <If when={branch()}><Label text={t(value().startsWith("refs/heads/")?"Local":"Remotes")} tone="muted" size="small"/></If>
       </View>}
     </List>
+    <View class="flex-row items-center gap-1 pt-2" style={{borderTopWidth:1,borderColor:colors().line}}>
+      <Label grow tone="muted" size="small" text={t("Branches")+" "+branches().length+" · "+t("Authors")+" "+authors().length}/>
+      <Button label="Clear" action={()=>{branches.set([]); authors.set([]);}}/>
+      <Button label="Cancel" action={p.close}/>
+      <Button primary label="Apply" action={()=>{
+        w.branches.set(branches()); w.authors.set(authors()); w.loadHistory(); p.close();
+      }}/>
+    </View>
   </View>;
 }
