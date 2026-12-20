@@ -1,5 +1,6 @@
+import { Theme } from "./pages/Theme";
 import { chinese, t } from "./i18n";
-import { List, signal, View, Scroll, windowSize } from "nsh";
+import { List, signal, cleanup, setColorScheme, View, Scroll, windowSize } from "nsh";
 import { Input } from "nsh/base";
 import { Navigation } from "./Navigation";
 import { Icon } from "../ui/Icon";
@@ -16,6 +17,7 @@ import { checkRelease, version } from "./release";
 export function SettingsPanel(p:{close:()=>void; open:(path:string)=>void}) {
   const page=signal("General");
   const draft=signal(settings());
+  cleanup(()=>setColorScheme(settings().scheme));
   const folder=signal(settings().roots[0] ?? "");
   const results=signal<string[]>(settings().repositories);
   const report=signal<string[]>([]);
@@ -60,6 +62,7 @@ export function SettingsPanel(p:{close:()=>void; open:(path:string)=>void}) {
           <Label bold size="title" text={t(page())}/>
           <If when={page()==="General"}>
             <Scroll class="flex-1"><View class="gap-3">
+            <Theme value={draft().scheme} change={scheme=>{patch({scheme});setColorScheme(scheme);}}/>
             <View class="px-4" style={box()}>
               <View class="flex-row items-center py-3">
                 <Label grow text={zh()?"界面语言":"Language"}/>
