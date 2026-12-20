@@ -10,7 +10,7 @@ export function Navigation(p:{page:string;change:(name:string)=>void}) {
     const active=()=>p.page===name;
     return <Tabs.Tab value={name} label={name}>
       <View class="flex-row items-center gap-2 px-2 rounded-md hover:bg-black/5 dark:hover:bg-white/10"
-        style={{height:34,backgroundColor:active()?colors().accent:undefined}}>
+        style={{height:30,backgroundColor:active()?colors().accent:undefined}}>
         <Icon name={icon} color={active()?colors().contrast:colors().muted}/>
         <Label text={t(name)} bold={active()} tone={active()?"contrast":"ink"}/>
       </View>
@@ -26,9 +26,10 @@ export function Navigation(p:{page:string;change:(name:string)=>void}) {
             {item("General","Settings2")}
             {item("Appearance","Palette")}
             {item("Updates","RefreshCw")}
-            <View class="px-2 pt-4 pb-1"><Label size="small" bold tone="muted" text={zh()?"代码":"Code"}/></View>
+            <View class="px-2 pt-2 pb-1"><Label size="small" bold tone="muted" text={zh()?"代码":"Code"}/></View>
             {item("Editor","FileCode")}
-            <View class="px-2 pt-4 pb-1"><Label size="small" bold tone="muted" text="Git"/></View>
+            {item("Diff viewer","Columns2")}
+            <View class="px-2 pt-2 pb-1"><Label size="small" bold tone="muted" text="Git"/></View>
             {item("Repositories","FolderGit2")}
             {item("Tools","SlidersHorizontal")}
           </Tabs.List>
