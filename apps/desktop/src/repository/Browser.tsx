@@ -1,3 +1,4 @@
+import { shortcut, settingsOpen } from "../settings/shortcuts";
 import { uiFamily } from "../design/appearance";
 import { checkOnLaunch } from "../settings/release";
 import { t } from "../settings/i18n";
@@ -14,8 +15,9 @@ import { Icon } from "../ui/Icon";
 import { chooseFolder, discover, recent, remember, type Repository } from "./open";
 
 export function Browser() {
-  const preferences=signal(false);
-  keymap.bind("mod+,",()=>{if(!writing()) preferences.set(true);});
+  const preferences=settingsOpen;
+  cleanup(()=>preferences.set(false));
+  shortcut("settings",()=>{if(!writing()) preferences.set(true);});
   const current = signal<Repository | null>(null);
   const paths = signal<string[]>([]);
   const picker = signal(false);
@@ -82,8 +84,8 @@ export function Browser() {
     error.set("");
     picker.set(!picker());
   }
-  keymap.bind("mod+o", browse);
-  keymap.bind("mod+k", toggle);
+  shortcut("open", browse);
+  shortcut("switcher", toggle);
   keymap.bind("escape", () => { if (preferences()) preferences.set(false); else if (picker()) toggle(); });
   const matches = () => [...new Set([...paths(),...settings().repositories])].filter(p => p.toLowerCase().includes(query().toLowerCase()));
   return <View class="flex-1" style={{ backgroundColor: colors().sidebar }}>

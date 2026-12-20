@@ -1,3 +1,4 @@
+import { shortcut, settingsOpen } from "../settings/shortcuts";
 import { FileEditor } from "./FileEditor";
 import { StashManager } from "./StashManager";
 import { RewriteDialog, RestoreDialog } from "./RewriteDialog";
@@ -31,8 +32,9 @@ export function Workspace(p: { repo: Repository; settings:()=>void; switcher: ()
   const failed = () => Object.values(w.errors()).some(Boolean);
   const refreshing = () => w.busy().some(key => ["Changes","Branches","History"].includes(key));
   const refresh = () => { if (!refreshing()) w.refresh(); };
-  keymap.bind("mod+r", refresh);
+  shortcut("refresh", refresh);
   keymap.bind("escape", () => {
+    if (settingsOpen()) return;
     if (w.editorPath()!==null) w.editorPath.set(null); else if (w.stashOpen()) w.stashOpen.set(false); else if (activity()) activity.set(false);
     else if (w.lines()) w.lines.set(false);
     else if (w.restoring()) w.restoring.set(false);

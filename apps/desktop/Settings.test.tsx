@@ -33,3 +33,12 @@ test("appearance defaults and invalid sizes preserve readable controls",()=>{
   expect(parseAppearance({size:99,density:"broken" as never})).toEqual(standard);
   expect(parseAppearance({size:16,density:"Relaxed"}).size).toBe(16);
 });
+
+import { defaultKeys, allowed, parseKeys, recorded } from "./src/settings/actions";
+test("keyboard mapping rejects reserved and duplicate combinations and preserves cleared actions",()=>{
+  expect(Object.values(defaultKeys).every(allowed)).toBe(true);
+  for(const key of ["mod+q","mod+c","mod+ctrl+f","a","shift+s","escape","ctrl+ctrl+a"]) expect(allowed(key)).toBe(false);
+  expect(parseKeys({refresh:"mod+o"})).toEqual(defaultKeys);
+  expect(parseKeys({refresh:""}).refresh).toBe("");
+  expect(recorded({code:"KeyR",key:"R",modifiers:{platform:true,control:false,alt:false,altGraph:false,shift:true}})).toBe("mod+shift+r");
+});

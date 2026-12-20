@@ -1,3 +1,4 @@
+import { defaultKeys, parseKeys, type Bindings } from "./actions";
 import { loadCodeStyle } from "./code";
 import { standard, appearance, parseAppearance, type Appearance } from "../design/appearance";
 import { localFonts } from "./fonts";
@@ -6,8 +7,8 @@ import { frequency, type Frequency } from "./schedule";
 import { signal, Storage, setColorScheme } from "nsh";
 import { configure, detect, system, type Tools, type Runtime } from "./tools";
 
-export type Settings={appearance:Appearance;scheme:Scheme;updates:Frequency;language:"English"|"中文";date:"Compact"|"Absolute"|"Relative";tools:Tools;roots:string[];repositories:string[]};
-export const defaults:Settings={appearance:standard,scheme:"system",updates:"Weekly",language:"English",date:"Compact",tools:system,roots:[],repositories:[]};
+export type Settings={keys:Bindings;appearance:Appearance;scheme:Scheme;updates:Frequency;language:"English"|"中文";date:"Compact"|"Absolute"|"Relative";tools:Tools;roots:string[];repositories:string[]};
+export const defaults:Settings={keys:defaultKeys,appearance:standard,scheme:"system",updates:"Weekly",language:"English",date:"Compact",tools:system,roots:[],repositories:[]};
 export const settings=signal<Settings>(defaults);
 export const settingsError=signal("");
 const key="gitui.settings.1";
@@ -23,7 +24,7 @@ export async function loadSettings() {
       const paths=(list:unknown)=>Array.isArray(list)?list.filter(s=>typeof s==="string" && s.startsWith("/")):[];
       const style=parseAppearance(data.appearance);
       if (style.family && !(await localFonts().catch(()=>[])).some(f=>f.family===style.family)) style.family="";
-      settings.set({appearance:style,scheme:data.scheme==="dark" || data.scheme==="light"?data.scheme:"system",updates:frequency(data.updates),language:data.language==="中文"?"中文":"English",date:["Absolute","Relative"].includes(data.date)?data.date:"Compact",
+      settings.set({keys:parseKeys(data.keys),appearance:style,scheme:data.scheme==="dark" || data.scheme==="light"?data.scheme:"system",updates:frequency(data.updates),language:data.language==="中文"?"中文":"English",date:["Absolute","Relative"].includes(data.date)?data.date:"Compact",
         roots:paths(data.roots),repositories:paths(data.repositories),tools:{...system,...data.tools}});
 
     }

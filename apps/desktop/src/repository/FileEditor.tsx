@@ -1,6 +1,7 @@
+import { shortcut, shortcutLabel } from "../settings/shortcuts";
 import { t } from "../settings/i18n";
 import { EditorOptions } from "./EditorOptions";
-import { cleanup, keymap, signal, View } from "nsh";
+import { cleanup, signal, View } from "nsh";
 import { Editor } from "nsh/base";
 import { openDocument, saveDocument, workFiles, type Document } from "../git/editor";
 import type { Change } from "../git/parse";
@@ -48,7 +49,7 @@ export function FileEditor(p:{w:Workbench}) {
       } catch(e) {note.set(String(e));throw e;}
     },true);
   }
-  keymap.bind("mod+s",save);
+  shortcut("save",save);
   const start=w.editorPath();
   if (start) show({path:start,status:"",source:"work"});
   void w.read("Working files",workFiles,rows=>files.set(rows));
@@ -78,7 +79,7 @@ export function FileEditor(p:{w:Workbench}) {
               language={current()?.path} onChange={e=>edit(e.value)} fontFamily={prefs().family} fontSize={prefs().size}
               lineHeight={prefs().size+prefs().spacing} lineNumbers={prefs().numbers} softWrap={prefs().wrap} highlighting={prefs().syntax}/>
           </If>
-          <Label text={note() || (dirty()?"Draft · kept in this repository session until closed":"⌘S · Save without staging")} tone="muted" size="meta"/>
+          <Label text={note() || (dirty()?"Draft · kept in this repository session until closed":[shortcutLabel("save"),"Save without staging"].filter(Boolean).join(" · "))} tone="muted" size="meta"/>
         </View>
       </View>
     </View>

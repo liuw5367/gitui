@@ -1,3 +1,4 @@
+import { shortcut, shortcutLabel } from "../settings/shortcuts";
 import { saveCodeStyle } from "../settings/code";
 import { t } from "../settings/i18n";
 import { EditorOptions } from "./EditorOptions";
@@ -12,7 +13,7 @@ import { diffStyles, displayMenu, displayChange } from "../ui/diff/display";
 import { defaults, type Preferences } from "../ui/diff/preferences";
 import { ChangeStats } from "../ui/files/ChangeStats";
 import { navigation } from "../ui/diff/navigation";
-import { cleanup, effect, untracked, keymap, signal, View } from "nsh";
+import { cleanup, effect, untracked, signal, View } from "nsh";
 import { DiffView, Editor, MenuButton, Tooltip } from "nsh/base";
 import { colors, transition } from "../design/theme";
 import { Button, Label, Segments } from "../ui/Controls";
@@ -29,8 +30,8 @@ export function Viewer(p: { w: Workbench }) {
   function jump(forward:boolean) {
     if (w.preview().patch && !w.filtering() && !w.lines()) void nav.jump(forward);
   }
-  keymap.bind("mod+]",() => jump(true),{when:"notEditing"});
-  keymap.bind("mod+[",() => jump(false),{when:"notEditing"});
+  shortcut("next",() => jump(true),{when:"notEditing"});
+  shortcut("previous",() => jump(false),{when:"notEditing"});
   const options = w.diffOptions;
   const width = signal(800);
   const wide = () => width() >= 740;
@@ -117,8 +118,8 @@ export function Viewer(p: { w: Workbench }) {
               items={[
                 ...((file().source==="index" || file().source==="work") && file().status==="M" ?
                   [{id:"lines",label:t("Select changes…"),disabled:w.expandedDiff() || !w.preview().patch || options().ignore || !!w.writing() || !!w.pending()}] : []),
-                {id:"next",label:t("Next change  ⌘]")},
-                {id:"prev",label:t("Previous change  ⌘[")},
+                {id:"next",label:t("Next change")+"  "+shortcutLabel("next")},
+                {id:"prev",label:t("Previous change")+"  "+shortcutLabel("previous")},
                 {id:"expand",label:t(w.expandedDiff()?"Collapse unchanged":"Expand unchanged"),
                   disabled:!w.preview().patch && !w.expandedDiff()},
                 ...displayMenu(options()),

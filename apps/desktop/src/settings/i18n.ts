@@ -41,7 +41,7 @@ const zh:Record<string,string>={
   "Apply result":"应用结果","Confirm result":"确认保存","Reset full edits":"重置全文修改",Blocks:"冲突块",Empty:"空",
   "Edited externally? Refresh before staging.":"外部编辑后请先刷新。","Discard old draft":"放弃旧草稿",
   "Working tree":"工作区","Discard draft":"放弃草稿",Reload:"重新加载",Index:"暂存区",Compare:"比较",Separate:"分别查看",
-  Unified:"统一",Split:"分栏","Select changes…":"选择变更…","Next change  ⌘]":"下一处变更  ⌘]","Previous change  ⌘[":"上一处变更  ⌘[",
+  Unified:"统一",Split:"分栏","Select changes…":"选择变更…","Next change":"下一处变更","Previous change":"上一处变更",
   "Ignore whitespace":"忽略空白","Reset Diff settings":"重置差异设置","Expand unchanged":"展开未修改内容","Collapse unchanged":"折叠未修改内容",
   "Font family":"字体","Line spacing":"行距","Font size":"字号","Syntax highlighting":"语法高亮","Line numbers":"行号","Soft wrap":"自动换行",
   "Inline differences":"行内差异",Stage:"暂存",Unstage:"取消暂存","Add to .gitignore":"添加到 .gitignore",

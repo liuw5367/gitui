@@ -1,10 +1,11 @@
+import { shortcut } from "../settings/shortcuts";
 import { uiFamily } from "../design/appearance";
 import { chinese, t } from "../settings/i18n";
 import { commit, push, upstream } from "../git/write";
 import { MenuButton } from "nsh/base";
 import { Button, Label } from "../ui/Controls";
 import { Icon } from "../ui/Icon";
-import { keymap, cleanup, View, signal, Storage } from "nsh";
+import { cleanup, View, signal, Storage } from "nsh";
 import { Input } from "nsh/base";
 import { colors, type } from "../design/theme";
 import type { Workbench } from "./workbench";
@@ -87,7 +88,7 @@ export function Draft(p: { w: Workbench; group: string }) {
       }
     });
   }
-  keymap.bind("mod+enter",() => submit());
+  shortcut("commit",() => submit());
   return <View class="gap-1">
     <View class="flex-row items-center">
       <Label grow size="meta" text={(p.group==="default" && p.w.lists().lists.find(l=>l.id===p.group)?.title==="Default Changelist"?t("Default Changelist"):p.w.lists().lists.find(l => l.id === p.group)?.title ?? "")+" · "+p.w.checked().size+(chinese()?" 项选中":" checked")} />

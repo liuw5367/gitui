@@ -1,5 +1,6 @@
+import { shortcut } from "../settings/shortcuts";
 import { t } from "../settings/i18n";
-import { keymap, signal, View } from "nsh";
+import { signal, View } from "nsh";
 import { Editor } from "nsh/base";
 import { colors } from "../design/theme";
 import { Button, Label } from "../ui/Controls";
@@ -28,8 +29,8 @@ export function MergeViewer(p:{w:Workbench; conflict:Conflict; source:MergeSourc
   function move(delta:number) {
     if (!complete() && !stale()) index.set(Math.min(source.blocks.length-1,Math.max(0,index()+delta)));
   }
-  keymap.bind("mod+alt+]",()=>move(1));
-  keymap.bind("mod+alt+[",()=>move(-1));
+  shortcut("nextConflict",()=>move(1));
+  shortcut("previousConflict",()=>move(-1));
   function choose(value?:Selection) {
     const next=picks().slice();
     next[index()]=value;

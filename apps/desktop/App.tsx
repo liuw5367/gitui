@@ -1,3 +1,4 @@
+import { settingsOpen } from "./src/settings/shortcuts";
 import { Feedback } from "./src/ui/Feedback";
 import { cleanup, keymap, mount, signal } from "nsh";
 import { Application, Window } from "nsh/desktop";
@@ -6,7 +7,7 @@ import { Browser } from "./src/repository/Browser";
 
 function App() {
   const visible = signal(true);
-  keymap.bind("mod+shift+d", openGallery);
+  keymap.bind("mod+shift+d", () => {if(!settingsOpen()) openGallery();});
   cleanup(Application.on("reopen", () => {
     visible.set(true);
     Window.get("main")?.focus();
