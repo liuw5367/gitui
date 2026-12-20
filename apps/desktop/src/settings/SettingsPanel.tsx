@@ -7,7 +7,7 @@ import { chooseFolder } from "../repository/open";
 import { saveSettings, settings, settingsError, type Settings } from "./store";
 import { detect, names, versions, system } from "./tools";
 import { scan } from "./scan";
-import { checkRelease, version, openRelease } from "./release";
+import { checkRelease, version } from "./release";
 
 export function SettingsPanel(p:{close:()=>void; open:(path:string)=>void}) {
   const page=signal("General");
@@ -17,8 +17,6 @@ export function SettingsPanel(p:{close:()=>void; open:(path:string)=>void}) {
   const report=signal<string[]>([]);
   const busy=signal(false);
   const note=signal(settingsError());
-  const download=signal(false);
-  const latest=signal("");
   const zh=()=>draft().language==="中文";
   function patch(data:Partial<Settings>) {draft.set({...draft(),...data});}
   async function task(work:()=>Promise<void>) {
@@ -42,12 +40,6 @@ export function SettingsPanel(p:{close:()=>void; open:(path:string)=>void}) {
     results.set(reply.found.sort());
     patch({repositories:reply.found,roots:[root,...draft().roots.filter(r=>r!==root)].slice(0,10)});
     note.set(reply.found.length+(zh()?" 个仓库":" repositories")+" · "+reply.skipped+(zh()?" 个目录无法访问":" inaccessible")+(reply.limited?" · Limit reached":""));
-  }
-  async function check() {
-    latest.set(""); download.set(false);
-    const info=await checkRelease();
-    latest.set(info.tag); download.set(info.download);
-    note.set(info.available?(zh()?"发现新版本 ":"Update available ")+info.tag:(zh()?"已是最新版本":"Up to date"));
   }
   return <View class="absolute inset-0 bg-black/10 items-center justify-center">
     <View class="rounded-xl shadow-lg p-4 gap-3" style={{width:650,height:410,backgroundColor:colors().canvas}}>
@@ -98,9 +90,7 @@ export function SettingsPanel(p:{close:()=>void; open:(path:string)=>void}) {
           <Label text={"GitUI  "+version} bold size="heading"/>
           <Label text={t("liuw5367/gitui · GitHub Releases")} tone="muted"/>
           <View class="flex-row gap-2">
-            <Button label="Check for updates" primary disabled={busy()} action={()=>void task(check)}/>
-            <If when={download()}><Button label={zh()?"下载更新":"Download update"} disabled={busy()} action={()=>void task(()=>openRelease(latest(),true))}/></If>
-            <Button label={latest()?"Open "+latest():"GitHub Releases"} disabled={busy()} action={()=>void task(()=>openRelease(latest()))}/>
+            <Button label="Check for updates" primary disabled={busy()} action={()=>void task(()=>checkRelease(zh()))}/>
           </View>
         </If>
       </View>

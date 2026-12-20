@@ -4,7 +4,8 @@
   "version": "1.0.0",
   "build": 1,
   "appearance": "system",
-  "capabilities": { "clipboard": true, "windows": true, "process": { "execute": ["git", "osascript", "env", "curl", "open"] } },
+  "updater": { "github": "liuw5367/gitui", "publicKey": "kf2jsahsGC1Vi1byks8XfPN0yQ2ldvAYdlwuWN8hFyo=" },
+  "capabilities": { "clipboard": true, "windows": true, "process": { "execute": ["git", "osascript", "env"] } },
   "icon": "icon.png",
   "dependencies": {
     "nsh-ui-sdk": {

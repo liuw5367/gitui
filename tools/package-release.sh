@@ -4,12 +4,13 @@ cd "$(dirname "$0")/../apps/desktop"
 nsh_bin="$(command -v nsh)"
 export PATH=/usr/bin:/bin:/usr/sbin:/sbin
 version="$(plutil -extract version raw nsh.json)"
-grep -Fq "version=\"$version\"" src/settings/release.ts || { echo 'Update release.ts version first'; exit 1; }
+repo="$(plutil -extract updater.github raw nsh.json)"
+key="${GITUI_UPDATE_KEY:-$HOME/.config/gitui/update-signing/release.secret}"
+[[ -r "$key" ]] || { echo "Missing NSH signing key. Set GITUI_UPDATE_KEY." >&2; exit 1; }
 [[ "$(uname -m)" == arm64 ]] || exit 1
-"$nsh_bin" package --target macos --sign - -o .nsh/package
-cd .nsh/package
-codesign --verify --deep --strict GitUI.app
-archive=GitUI-macos-arm64.zip
-ditto -c -k --keepParent GitUI.app "$archive"
-echo "v$version"
-shasum -a 256 "$archive"
+out=".nsh/package/v$version"
+"$nsh_bin" package --target macos --sign "${GITUI_SIGN_IDENTITY:--}" -o "$out"
+codesign --verify --deep --strict "$out/GitUI.app"
+archive="$out/GitUI-$version-macos-aarch64.tar.gz"
+"$nsh_bin" update-manifest --key "$key" --base-url "https://github.com/$repo/releases/download/v$version" -o "$out" "$archive"
+shasum -a 256 "$archive" "$out/latest.json"
