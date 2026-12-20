@@ -1,3 +1,4 @@
+import { Icon } from "../ui/Icon";
 import { signal, View } from "nsh";
 import { MenuButton } from "nsh/base";
 import { colors } from "../design/theme";
@@ -10,6 +11,8 @@ export function Recovery(p:{w:Workbench}) {
   const w=p.w;
   const confirm=signal<{state:Pending;action:Resolution;path?:string}|null>(null);
   const conflicts=()=>w.files().filter(f=>f.source==="conflict");
+  const review=()=>{ w.sidebar.set(true); w.showTab("Changes"); w.showFile(conflicts()[0]); };
+  const strip=()=>({backgroundColor:colors().toolbar,borderBottomWidth:1,borderColor:colors().line});
   function execute() {
     const choice=confirm();
     if (!choice || w.writing() || w.busy().includes("Changes")) return;
@@ -21,22 +24,29 @@ export function Recovery(p:{w:Workbench}) {
   }
   return <If when={w.pending()} else={
     <If when={conflicts().length && !w.busy().includes("Operation")}>
-      <View class="flex-row items-center px-3 py-1 gap-2" style={{backgroundColor:colors().chip}}>
+      <View class="flex-row items-center px-3 py-1 gap-2" style={strip()}>
+        <Icon name="CircleAlert" color={colors().modified}/>
         <Label grow bold tone="modified" text={"Unresolved files · "+conflicts().length}/>
-        <Button label="Review conflicts" action={()=>{ w.showTab("Changes"); w.showFile(conflicts()[0]); }}/>
+        <Button label="Review conflicts" primary action={review}/>
       </View>
     </If>}>{state =>
-    <View class="px-3 py-1 gap-1" style={{backgroundColor:colors().chip}}>
+    <View class="px-3 py-1 gap-1" style={strip()}>
       <View class="flex-row items-center gap-2">
-        <Label text={state().kind+" in progress · "+conflicts().length+" conflicts"} grow tone="modified" bold/>
+        <Icon name={conflicts().length?"CircleAlert":"CircleCheck"} color={conflicts().length?colors().modified:colors().positive}/>
+        <Label text={state().kind+" in progress"} bold/>
+        <View class="rounded-md px-2 py-1" style={{backgroundColor:conflicts().length?colors().chip:colors().addition}}>
+          <Label text={conflicts().length?conflicts().length+(conflicts().length===1?" conflict":" conflicts"):"Ready to continue"}
+            size="meta" tone={conflicts().length?"modified":"positive"} bold/>
+        </View>
+        <View class="flex-1"/>
         <If when={conflicts().length}>
-          <Button label="Review conflicts" action={()=>{ w.showTab("Changes"); w.showFile(conflicts()[0]); }}/>
+          <Button label="Review conflicts" primary action={review}/>
           <MenuButton accessibilityLabel="Resolved files" items={conflicts().map(f=>({id:f.path,label:f.path}))}
             onSelect={e=>confirm.set({state:state(),action:"Mark resolved",path:e.id})}>
             <Label text="Mark resolved…" tone="accent"/>
           </MenuButton>
         </If>
-        <Button label="Continue" disabled={!!conflicts().length || !!w.writing()} action={()=>confirm.set({state:state(),action:"Continue"})}/>
+        <If when={!conflicts().length}><Button primary label="Continue" disabled={!!w.writing()} action={()=>confirm.set({state:state(),action:"Continue"})}/></If>
         <If when={state().kind!=="Merge"}><Button label="Skip" disabled={!!w.writing()} action={()=>confirm.set({state:state(),action:"Skip"})}/></If>
         <Button label="Abort" disabled={!!w.writing()} action={()=>confirm.set({state:state(),action:"Abort"})}/>
       </View>

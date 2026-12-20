@@ -5,7 +5,6 @@ import { LinePicker } from "./LinePicker";
 import { Recovery } from "./Recovery";
 import { SyncMenu, SyncDialog } from "./Sync";
 import { BranchDialog } from "./BranchPicker";
-import { Sha } from "../ui/Sha";
 import { Activity, StatusBar } from "./Activity";
 import { Viewer } from "./Viewer";
 import { Storage, cleanup, effect, keymap, lifecycle, signal, View } from "nsh";
@@ -71,7 +70,6 @@ export function Workspace(p: { repo: Repository; switcher: () => void; onWriting
           <Label text={w.head()} />
           <Icon name="ChevronDown" size={12} color={colors().muted}/>
         </View>
-        <If when={w.headSha()}>{sha => <Sha value={sha()} label="Copy HEAD SHA" />}</If>
         <If when={narrow()?undefined:w.current()?.tracking}>{tracking => <Label text={tracking()} tone="muted" size="small"/>}</If>
       </View>
       <Button label="Open file editor" compact icon="FileCode" action={()=>w.editorPath.set(w.active()?.source==="commit"?"":w.active()?.path ?? "")}/>
