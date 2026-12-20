@@ -64,7 +64,7 @@ function Confirm(p:{w:Workbench;request:Request}) {
     });
   }
   return <View class="gap-3">
-    <Label text={req.action+" · "+req.head} bold size="title"/>
+    <Label text={t(req.action)+" · "+req.head} bold size="title"/>
     <If when={req.action==="Cherry-pick"} else={<Label text={req.target.name+"  "+shortSha(req.target.sha)} tone="accent" />}>
       <Label text={"Apply "+req.commits?.length+" commits in this order"} tone="muted"/>
       <If when={merge}>{m =>

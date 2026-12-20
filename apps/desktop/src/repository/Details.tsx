@@ -1,5 +1,5 @@
 import { uiFamily } from "../design/appearance";
-import { chinese } from "../settings/i18n";
+import { chinese, t } from "../settings/i18n";
 import { formatDate } from "../settings/format";
 import { Sha } from "../ui/Sha";
 import { signal, Scroll, Text, View } from "nsh";
@@ -57,7 +57,7 @@ export function Details(p: { w: Workbench }) {
       </If>
       </If>
       <FileTree resetKey={commit().sha+String(w.tree())} groups={w.detail().groups ?? [{title:w.tree()?"Repository files":"Changed files",files:w.detail().files}]}
-        empty={w.busy().includes("Details") ? "Loading…" : w.errors().Details || "Empty commit"}
+        empty={w.busy().includes("Details") ? t("Loading…") : w.errors().Details || t("Empty commit")}
         current={w.active()} select={f => w.showFile(f)} />
     </View>
   }</If>;

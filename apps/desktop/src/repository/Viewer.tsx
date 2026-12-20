@@ -107,7 +107,7 @@ export function Viewer(p: { w: Workbench }) {
           <If when={file().source!=="conflict" && !file().object && !w.preview().media}>
             <If when={wide()} else={
               <MenuButton tooltip={<Hint label="Diff layout"/>} accessibilityLabel="Diff layout" style={{width:28,height:28}} class="items-center justify-center"
-                items={["Unified","Split"].map(id=>({id,label:id,checked:options().mode===id}))}
+                items={["Unified","Split"].map(id=>({id,label:t(id),checked:options().mode===id}))}
                 onSelect={e=>mode(e.id)}>
                 <Icon name={options().mode==="Split"?"Columns2":"List"} size={14} color={colors().ink}/>
               </MenuButton>}>
@@ -126,7 +126,7 @@ export function Viewer(p: { w: Workbench }) {
                   disabled:!w.preview().patch && !w.expandedDiff()},
                 ...displayMenu(options()),
                 {id:"ignore",label:t("Ignore whitespace"),checked:options().ignore},
-                ...[3,10,30].map(n => ({id:String(n),label:n+" context lines",checked:!w.expandedDiff() && options().context===n})),
+                ...[3,10,30].map(n => ({id:String(n),label:n+" "+t("context lines"),checked:!w.expandedDiff() && options().context===n})),
                 {id:"reset",label:t("Reset Diff settings")},
               ]} onSelect={e => {
                 if (e.id==="lines") return w.lines.set(true);
@@ -163,12 +163,12 @@ export function Viewer(p: { w: Workbench }) {
         <If when={w.preview().media}>{files=><ImagePreview files={files()} initial={w.preview().zoom ?? -1} reload={zoom=>w.showFile(file(),false,zoom)} />}</If>
         <If when={!w.preview().conflict && !w.preview().text && !w.preview().media}>
         <If when={w.preview().patch} else={<View class="flex-1 items-center justify-center px-4">
-          <Label text={w.errors().Diff || w.preview().message || "Loading diff…"} tone="muted" />
+          <Label text={w.errors().Diff || t(w.preview().message || "Loading diff…")} tone={w.errors().Diff?"negative":"muted"} />
         </View>}>
           <If when={options().mode==="Split"}>
             <View class="flex-row items-center px-2" style={{height:21,backgroundColor:colors().sidebar}}>
-              <Label text={sides()[0]} size="small" tone="muted" grow />
-              <Label text={sides()[1]} size="small" tone="muted" grow />
+              <Label text={t(sides()[0])} size="small" tone="muted" grow />
+              <Label text={t(sides()[1])} size="small" tone="muted" grow />
             </View>
           </If>
           <View class="flex-1 flex-row">

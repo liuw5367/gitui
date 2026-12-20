@@ -1,4 +1,4 @@
-import { t } from "../settings/i18n";
+import { activeCount, t } from "../settings/i18n";
 import { View } from "nsh";
 import { colors, glyph, layout } from "../design/theme";
 import { Button, Label } from "./Controls";
@@ -23,7 +23,7 @@ export function StatusLine(p: {
       style={{height:layout.status-2}}>
       <Icon name={style().icon} size={glyph.small} color={colors()[style().tone]} />
       <Label grow bold={p.state==="error" || p.state==="writing"} size="meta" tone={style().tone} text={p.message} />
-      <If when={p.count}><Label text={p.count+" active"} tone="accent" size="small" /></If>
+      <If when={p.count}><Label text={activeCount(p.count)} tone="accent" size="small" /></If>
       <If when={p.state==="error"}><Label text={t("Details")} tone="negative" size="meta" bold /></If>
     </View>
     <If when={p.cancelPush}>

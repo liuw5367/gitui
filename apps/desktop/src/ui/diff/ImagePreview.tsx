@@ -1,3 +1,4 @@
+import { t } from "../../settings/i18n";
 import { Image, Scroll, signal, View } from "nsh";
 import type { MediaSide } from "../../git/media";
 import { colors } from "../../design/theme";
@@ -11,12 +12,12 @@ function Pane(p:{file:MediaSide; scale:number}) {
   const bytes=()=>size()<1024?size()+" B":(size()/1024).toFixed(1)+" KiB";
   return <View class="flex-1" style={{backgroundColor:colors().sidebar}}>
     <View class="flex-row items-center px-2 gap-2" style={{height:26,backgroundColor:colors().toolbar}}>
-      <Label text={p.file.label} size="meta" bold grow />
+      <Label text={t(p.file.label)} size="meta" bold grow />
       <If when={p.file.width}><Label text={p.file.width+" × "+p.file.height} size="small" mono /></If>
       <If when={p.file.size!==undefined}><Label text={bytes()} size="small" tone="muted" /></If>
     </View>
     <If when={p.file.src && !failed()} else={
-      <View class="flex-1 items-center justify-center"><Label text={p.file.message ?? "Cannot display image"} tone="muted" /></View>
+      <View class="flex-1 items-center justify-center"><Label text={t(p.file.message ?? "Cannot display image")} tone="muted" /></View>
     }>
       <If when={p.scale===0} else={
         <Scroll class="flex-1">
@@ -46,11 +47,11 @@ export function ImagePreview(p:{files:MediaSide[]; initial:number; reload:(zoom:
       <Each of={p.files}>{file=><Pane file={file()} scale={scale()} />}</Each>
     </View>
     <View class="flex-row px-2 items-center gap-1" style={{backgroundColor:colors().toolbar}}>
-      <Label text={p.files.map(f=>f.format).filter(Boolean).join(" → ") || "Image"} size="meta" grow tone="muted" />
+      <Label text={p.files.map(f=>f.format).filter(Boolean).join(" → ") || t("Image")} size="meta" grow tone="muted" />
       <Button label="Fit" primary={!scale()} action={()=>change(-1)} />
       <Button label="Actual size" action={()=>change(4)} />
       <Button compact icon="Minus" label="Zoom out" disabled={zoom()===0} action={()=>change((zoom()<0?4:zoom())-1)} />
-      <Label text={scale()?scale()*100+"%":"Auto"} mono size="small" />
+      <Label text={scale()?scale()*100+"%":t("Auto")} mono size="small" />
       <Button compact icon="Plus" label="Zoom in" disabled={zoom()===scales.length-1} action={()=>change((zoom()<0?4:zoom())+1)} />
     </View>
   </View>;

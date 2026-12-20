@@ -2,6 +2,39 @@ import { settings } from "./store";
 
 // 仅翻译界面文案。文件名、提交内容、分支名、用户输入和 Git 原始输出保持原样。
 const zh:Record<string,string>={
+  "Loading diff\u2026":"正在加载差异…",
+  "Binary file":"二进制文件",
+  "Too many lines to preview":"文件行数过多，无法预览",
+  "Line too long to preview":"单行过长，无法预览",
+  "Empty commit":"本次提交没有文件变更",
+  "Empty file":"空文件",
+  "Empty file \u00b7 added":"新增空文件",
+  "Empty file \u00b7 deleted":"删除空文件",
+  "Renamed without text changes":"仅重命名，内容没有变化",
+  "No text changes":"没有文本变更",
+  "Non-UTF-8 content \u00b7 preview unavailable":"内容不是 UTF-8 编码，无法预览",
+  "Cannot safely decode this path":"无法安全解析文件路径",
+  "Unresolved conflict":"冲突尚未解决",
+  "Image exceeds 4 MiB":"图片超过 4 MiB",
+  "Image dimensions exceed preview limit":"图片尺寸超出预览限制",
+  "Invalid image":"图片无效",
+  "Unsupported image":"不支持此图片格式",
+  "Cannot generate preview":"无法生成预览",
+  "Cannot render within preview limit":"图片超出渲染限制",
+  "Cannot display image":"无法显示图片",
+  "Image":"图片",
+  "Auto":"自动",
+  "Fit":"适应窗口",
+  "Actual size":"实际大小",
+  "Working Tree":"工作区",
+  "Write":"写入",
+  "Stopped":"已停止",
+  "Exit":"退出码",
+  "context lines":"行上下文",
+  "Fetch":"获取",
+  "Detach":"分离 HEAD",
+  "Checkout":"检出",
+  "Ref":"引用",
   Include:"勾选",Uncheck:"取消勾选",
   "Toggle sidebar":"切换侧栏",
   "Open file editor":"打开文件编辑器",
@@ -118,3 +151,5 @@ export function t(label:string):string {
   if (label.startsWith("Confirm ")) return "确认"+t(label.slice(8));
   return label;
 }
+
+export const activeCount=(count:number)=>chinese()?count+" 项进行中":count+" active";

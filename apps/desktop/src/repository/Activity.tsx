@@ -1,5 +1,5 @@
 import { uiFamily } from "../design/appearance";
-import { t } from "../settings/i18n";
+import { activeCount, t } from "../settings/i18n";
 import { effect, Scroll, Text, View } from "nsh";
 import { Icon } from "../ui/Icon";
 import { StatusLine } from "../ui/StatusLine";
@@ -37,18 +37,18 @@ export function Activity(p: { w: Workbench; close: () => void }) {
         <Label text={t("Git operations")} bold size="title" grow />
         <Button compact label="Close activity" icon="X" action={p.close}/>
       </View>
-      <Label text={w.repo.version+" · "+running(w).length+" active"} tone="muted" size="meta"/>
+      <Label text={w.repo.version+" · "+activeCount(running(w).length)} tone="muted" size="meta"/>
       <Scroll class="flex-1">
         <Each of={running(w)}>{name =>
           <View class="flex-row items-center gap-2 py-1">
             <Icon name="RefreshCw" size={14} color={colors().accent} />
-            <Label text={name()+"…"} tone="accent" size="meta" grow />
+            <Label text={t(name())+"…"} tone="accent" size="meta" grow />
           </View>
         }</Each>
         <Each of={Object.entries(w.errors()).filter(([,value]) => value)}>{entry =>
           <View class="py-2 gap-1">
             <View class="flex-row items-center">
-              <Label text={entry()[0]} tone="negative" grow bold />
+              <Label text={t(entry()[0])} tone="negative" grow bold />
               <CopyButton text={entry()[1]} label="Copy error"/>
             </View>
             <Selectable><Text style={{color:colors().ink,fontFamily:uiFamily(),fontSize:type.meta}}>{entry()[1]}</Text></Selectable>
@@ -61,7 +61,7 @@ export function Activity(p: { w: Workbench; close: () => void }) {
           <View class="flex-row items-center py-1 gap-3">
             <Label text={"git "+entry().operation} size="meta" mono grow />
             <Label text={entry().ms+" ms"} tone="muted" size="meta" />
-            <Label text={entry().code === null ? "Stopped" : "Exit "+entry().code} size="meta" tone="muted" />
+            <Label text={entry().code === null ? t("Stopped") : t("Exit")+" "+entry().code} size="meta" tone="muted" />
           </View>
         }</Each>
       </Scroll>
