@@ -1,3 +1,4 @@
+import { splitPreference } from "../ui/split";
 import { t } from "../settings/i18n";
 import { settings } from "../settings/store";
 import { formatDate } from "../settings/format";
@@ -9,7 +10,7 @@ import { cleanup, computed, effect, List, signal, View } from "nsh";
 import { Input } from "nsh/base";
 import type { ListRef } from "nsh/types";
 import { colors, glyph, layout, type } from "../design/theme";
-import { searchStyle, Label, Button } from "../ui/Controls";
+import { searchStyle, Hint, Label, Button } from "../ui/Controls";
 import { Icon } from "../ui/Icon";
 import type { Workbench } from "./workbench";
 
@@ -21,7 +22,18 @@ export function Timeline(p: {w: Workbench}) {
     p.w.filtering.set(true);
   }
   const wide = signal(true);
-  const dateWidth=()=>Math.ceil((settings().date==="Absolute"?145:85)*type.meta/12);
+  const author = splitPreference("history.author",105,80,200);
+  const date = splitPreference("history.date.extra",0,0,75);
+  let origin=0;
+  function grip(pref:typeof author) {
+    return <View class="absolute items-center justify-center hover:bg-black/5 dark:hover:bg-white/10"
+      style={{left:-11,width:10,height:24}}
+      onTouchStart={e=>{pref.begin();origin=e.pageX+pref.value();}}
+      onTouchMove={e=>pref.move(Math.round(origin-e.pageX))} onTouchEnd={()=>pref.save()}>
+      <View style={{width:1,height:14,backgroundColor:colors().line}}/>
+    </View>;
+  }
+  const dateWidth=()=>(wide()?date.value():0)+Math.ceil((settings().date==="Absolute"?145:85)*type.meta/12);
   const shaWidth=()=>Math.ceil(58*type.small/11);
   let ref: ListRef | undefined;
   let delay: number | undefined;
@@ -37,8 +49,12 @@ export function Timeline(p: {w: Workbench}) {
   const lanes = computed(() => graph(showGraph()?p.w.history():[]));
   const graphWidth = computed(() => Math.min(wide()?100:48,16+12*Math.max(0,...Array.from(lanes().values(),l => l.column))));
   const badges = computed(() => {
-    const map = new Map<string,string>();
-    for (const r of p.w.refs()) if (r.current || !map.has(r.sha)) map.set(r.sha,r.name);
+    const map = new Map<string,string[]>();
+    for (const r of p.w.refs()) {
+      const names=map.get(r.sha) ?? [];
+      if(r.current) names.unshift(r.name); else names.push(r.name);
+      map.set(r.sha,names);
+    }
     return map;
   });
   effect(() => {
@@ -98,9 +114,9 @@ export function Timeline(p: {w: Workbench}) {
     </View>
     <View class="flex-1" style={{flexDirection:"column"}}>
     <View class="flex-row items-center h-7 px-4 gap-3" style={{backgroundColor:colors().toolbar,borderTopWidth:1,borderBottomWidth:1,borderColor:colors().line}}>
-      <Label text={t("Commit")} tone="muted" size="meta" grow />
-      <If when={wide()}><View style={{ width:105 }}><Label text={t("Author")} size="meta" tone="muted"/></View></If>
-      <View style={{width:dateWidth()}}><Label text={t("Date")} size="meta" tone="muted"/></View>
+      <Label text={t("Commit")+(picked().size>1?" · "+picked().size:"")} tone="muted" size="meta" grow />
+      <If when={wide()}><View style={{ width:author.value() }}>{grip(author)}<Label text={t("Author")} size="meta" tone="muted"/></View></If>
+      <View style={{width:dateWidth()}}><If when={wide()}>{grip(date)}</If><Label text={t("Date")} size="meta" tone="muted"/></View>
       <View style={{width:shaWidth()}}><Label text={t("SHA")} size="meta" tone="muted"/></View>
     </View>
     <If when={!p.w.history().length && !p.w.busy().includes("History")}>
@@ -121,18 +137,19 @@ export function Timeline(p: {w: Workbench}) {
       {c => <View class="flex-row items-center px-4 gap-3 hover:bg-black/5 dark:hover:bg-white/10"
         style={{height:layout.historyRow,backgroundColor:(picked().size ? picked().has(c().sha) : p.w.selected()?.sha === c().sha) ? colors().selected : undefined}}
         onContextMenu={e=>currentRow(c().sha) && context(p.w,{kind:"Commit",name:c().title,sha:c().sha,current:false},e)}
-        role="button" focusable onPress={e => currentRow(c().sha) && p.w.select(c(),{platform:multi() || e.modifiers.platform,shift:e.modifiers.shift})}>
+        tooltip={<Hint label={c().title+" · "+c().author+" <"+c().email+">"}/>} role="button" focusable onPress={e => currentRow(c().sha) && p.w.select(c(),{platform:multi() || e.modifiers.platform,shift:e.modifiers.shift})}>
         <If when={showGraph() && lanes().get(c().sha) && lanes().get(c().sha)!.column*12+12 <= graphWidth()}
           else={<Icon name={c().parents.length > 1 ? "GitMerge":"GitCommitHorizontal"} color={colors().accent} />}>
           <Graph row={lanes().get(c().sha)!} width={graphWidth()} />
         </If>
         <If when={wide() && badges().has(c().sha)}>
-          <View class="rounded px-1 py-0.5" style={{maxWidth:120,backgroundColor:colors().selected}}>
-            <Label text={badges().get(c().sha)!} tone="accent" size="small" bold />
+          <View tooltip={<Hint label={badges().get(c().sha)?.join(", ") ?? ""}/>} class="flex-row rounded px-1 py-0.5" style={{maxWidth:120,backgroundColor:colors().selected}}>
+            <Label text={badges().get(c().sha)?.[0] ?? ""} tone="accent" size="small" bold />
+            <If when={(badges().get(c().sha)?.length ?? 0)>1}><Label text={" +"+((badges().get(c().sha)?.length ?? 1)-1)} size="small" tone="accent"/></If>
           </View>
         </If>
         <Label text={c().title || "(no subject)"} size="meta" grow />
-        <If when={wide()}><View style={{width:105}}><Label text={c().author} size="meta" tone="muted"/></View></If>
+        <If when={wide()}><View style={{width:author.value()}}><Label text={c().author} size="meta" tone="muted"/></View></If>
         <View style={{width:dateWidth()}}><Label text={formatDate(c().time)} size="meta" tone="muted"/></View>
         <View style={{width:shaWidth()}}><ShortSha value={c().sha} /></View>
       </View>}
