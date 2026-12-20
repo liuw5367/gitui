@@ -6,7 +6,7 @@ import { signal, Scroll, Text, View } from "nsh";
 import { colors, type } from "../design/theme";
 import { shortSha } from "../git/parse";
 import { Selectable } from "../ui/Copy";
-import { Button, Label } from "../ui/Controls";
+import { Button, Label, Segments } from "../ui/Controls";
 import { ChangeStats } from "../ui/files/ChangeStats";
 import type { Workbench } from "./workbench";
 
@@ -34,19 +34,19 @@ export function Details(p: { w: Workbench }) {
           <If when={commit().author !== commit().committer || commit().authored !== commit().time}>
             <Label text={commit().committer+" · "+formatDate(commit().time,true)} size="small" />
           </If>
-          <If when={commit().parents.length}>
-            <Label text={(commit().parents.length > 1 ? (chinese()?"首个父提交差异 · ":"First parent diff · ") : (chinese()?"父提交 · ":"Parent · "))+commit().parents.map(shortSha).join(", ")} size="small" />
-          </If>
-
         </Selectable>
+        <Each of={commit().parents}>{(id,index)=>
+          <Button label={(chinese()?"父提交 ":"Parent ")+(index()+1)+" · "+shortSha(id())}
+            action={()=>w.openParent(id())}/>
+        }</Each>
+        <If when={commit().parents.length>1 && !w.tree()}>
+          <Label text={chinese()?"与首个父提交比较":"First parent diff"} size="small"/>
+        </If>
       </Scroll>
       <View class="flex-row items-center gap-1">
         <Label text={w.refs().filter(r => r.sha === commit().sha).map(r => r.name).join(", ")} size="meta" tone="accent" />
         <Sha value={commit().sha} toggle={() => expanded.set(expanded()===commit().sha ? "" : commit().sha)} />
         <View class="flex-1" />
-        <Button compact icon={w.tree()?"ListTree":"FolderTree"} label={w.tree()?"Show changes":"Repository tree"} action={() => {
-          w.tree.set(!w.tree()); w.showTab("Commit");
-        }} />
         <If when={!w.tree()}>
         <ChangeStats summary added={sum("added")} deleted={sum("deleted")} />
         </If>
@@ -54,6 +54,12 @@ export function Details(p: { w: Workbench }) {
       <If when={expanded()===commit().sha}>
         <Selectable><Text style={{fontSize:type.small,fontFamily:"Menlo",color:colors().ink}}>{commit().sha}</Text></Selectable>
       </If>
+      <Segments label="Commit files" options={["Show changes","Repository tree"]}
+        value={w.tree()?"Repository tree":"Show changes"} change={mode=>{
+          if(w.tree()===(mode==="Repository tree")) return;
+          w.tree.set(mode==="Repository tree");
+          w.showTab("Commit");
+        }}/>
       </If>
     </>
   }</If>;

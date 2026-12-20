@@ -261,6 +261,13 @@ export class Workbench extends Session {
     this.sidebar.set(true);
     this.showTab("Commit");
   }
+  openParent(sha:string) {
+    const row=this.history().find(c=>c.sha===sha);
+    if(row) return this.select(row);
+    void this.read("Locate",git=>commitById(git,sha),parent=>{
+      if(parent && this.tab()==="Commit" && this.selected()?.parents.includes(sha)) this.select(parent);
+    });
+  }
   locate(ref: Ref) {
     this.filtering.set(false);
     this.anchor = "";

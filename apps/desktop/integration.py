@@ -21,6 +21,7 @@ with tempfile.TemporaryDirectory(prefix="gitui-", dir="/private/tmp") as folder:
     file = repo / "src/shell/App.tsx"
     file.parent.mkdir(parents=True)
     file.write_text("const value = 0;\n")
+    if "--history" in sys.argv: (repo/"unchanged.ts").write_text("const snapshot = 42;")
     (repo/"old.txt").write_text("rename me")
     (repo/"logo.bin").write_bytes(bytes(range(256)))
     if "--shots" in sys.argv:
@@ -33,6 +34,7 @@ with tempfile.TemporaryDirectory(prefix="gitui-", dir="/private/tmp") as folder:
     git("branch","feature/test")
     file.write_text("const value = 1;\n")
     git("commit","-qam","Update workspace")
+    if "--history" in sys.argv: (repo/"unchanged.ts").write_text("const snapshot = 99;")
     file.write_text("const value = 2;\n")
     git("add",".")
     file.write_text("const value = 3;\nconst extra = true;\n")
@@ -247,6 +249,9 @@ await app.waitUntil(() => app.texts().includes("Separate") && app.texts().includ
 await app.press("Update workspace")
 await app.press("Repository tree")
 await app.waitUntil(() => app.texts().includes("Repository files"))
+await app.press("unchanged.ts")
+await app.waitUntil(() => app.texts().includes("const snapshot = 42;"))
+if(app.texts().includes("const snapshot = 99;") || app.texts().includes("new-file.txt")) throw Error("Worktree leaked into snapshot")
 await app.press("新名称.txt")
 await app.waitUntil(() => app.texts().includes("rename me"))
 await app.press("File history")

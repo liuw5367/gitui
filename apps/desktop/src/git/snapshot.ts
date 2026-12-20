@@ -25,7 +25,8 @@ export async function snapshot(git:Git, revision:Commit) {
     for (const f of treeEntries(data.slice(0,end),revision)) files.push(f);
   }});
   if (tail) throw Error("Incomplete tree");
-  return {files,body:""};
+  const body=await git.run(["log","-1","--no-show-signature","--format=%b",revision.sha,"--"],{limit:1024*1024});
+  return {files,body:body.trimEnd()};
 }
 
 export async function contents(git:Git, file:Change) {
