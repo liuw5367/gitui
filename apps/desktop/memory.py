@@ -18,8 +18,16 @@ parser.add_argument("--welcome",action="store_true")
 parser.add_argument("--no-history",action="store_true")
 parser.add_argument("--no-graph",action="store_true")
 parser.add_argument("--no-timeline",action="store_true")
+scenario=parser.add_mutually_exclusive_group()
+scenario.add_argument("--filters",action="store_true",help="open and close the actual history filters")
+scenario.add_argument("--toggle-list",action="store_true",help="remount only the history list in one window")
+scenario.add_argument("--idle",action="store_true",help="sample the same open window every four seconds")
+parser.add_argument("--regions",action="store_true",help="sample vmmap on first, middle and last rounds")
+parser.add_argument("--simple-list",action="store_true")
 args=parser.parse_args()
-if args.images and (args.welcome or args.no_history): parser.error("choose one scenario")
+if args.images and (args.idle or args.toggle_list or args.filters or args.welcome or args.no_history): parser.error("choose one scenario")
+if (args.toggle_list or args.filters) and (args.simple_list or args.welcome or args.no_history or args.no_timeline): parser.error("toggle requires history")
+same_window=args.idle or args.toggle_list or args.filters
 if args.cycles<1:
     parser.error("--cycles must be positive")
 images=args.images
@@ -59,15 +67,21 @@ with tempfile.TemporaryDirectory(dir="/private/tmp", prefix="gitui-perf-") as di
     for name in ["App.tsx","nsh.lock","icon.png","tsconfig.json"]:
         shutil.copy(name,app/name)
     config=json.loads(Path("nsh.json").read_text())
-    config.update(name="GitUIMemory",id="dev.gitui.memoryprobe")
+    config.update(name="GitUIMemory",id="dev.gitui.memoryprobe."+str(os.getpid()))
     config["capabilities"]["application"]=True
     config["capabilities"]["fs"]={"write":[directory]}
+    if args.regions: config["capabilities"]["fs"]["read"]=[directory]
     (app/"nsh.json").write_text(json.dumps(config))
     def inject(name, old, new):
         file=app/name
         content=file.read_text()
         assert old in content
         file.write_text(content.replace(old,new,1))
+    if args.simple_list:
+        path="src/repository/Timeline.tsx"
+        source=(app/path).read_text()
+        start=source.index("{c => <View",source.index("<List "))
+        inject(path,source[start:source.index("</List>",start)],'{c => <View style={{height:layout.historyRow}}><Label text={c().title}/></View>}')
     if args.no_graph: inject("src/repository/Timeline.tsx","const showGraph = () =>","const showGraph = () => false &&")
     if args.no_timeline:
         inject("src/repository/Viewer.tsx","<Timeline w={w} />","<View />")
@@ -82,6 +96,12 @@ with tempfile.TemporaryDirectory(dir="/private/tmp", prefix="gitui-perf-") as di
   effect(()=>{live.commits=w.history().length;});""")
     inject("src/repository/Workspace.tsx","import { Recovery }",'import { live } from "../../probe";\nimport { Recovery }')
     (app/"probe.ts").write_text("export const live={sessions:0,commits:0};")
+    if not args.simple_list and not args.no_timeline:
+        timeline="src/repository/Timeline.tsx"
+        inject("probe.ts","sessions:0","rows:0,created:0,sessions:0")
+        inject(timeline,"import { t }",'import { live } from "../../probe";\nimport { t }')
+        inject(timeline,"{c => <View", "{c => { live.created++; live.rows++; cleanup(()=>{live.rows--;}); return <View")
+        inject(timeline,"</View>}\n    </List>", "</View>; }}\n    </List>")
     inject("App.tsx","import { Feedback }",'import { live } from "./probe";\nimport { writeFile } from "fs/promises";\nimport { Feedback }')
     inject("App.tsx",'  keymap.bind("mod+shift+d"', '''  let round=0;
   const wait=(ms:number)=>new Promise<void>(done=>setTimeout(done,ms));
@@ -103,6 +123,33 @@ with tempfile.TemporaryDirectory(dir="/private/tmp", prefix="gitui-perf-") as di
   }
   void cycle();
   keymap.bind("mod+shift+d"'''.replace('ROOT',directory).replace('CYCLES',str(cycles)))
+    samples=sorted({0,cycles//2,cycles-1}) if args.regions else []
+    if samples:
+        # 采样完成后再改变窗口状态，避免 heap 和 vmmap 读到不同场景或进程已退出。
+        inject("App.tsx","import { writeFile }","import { writeFile, stat }")
+        point="open" if same_window else "closed"
+        marker=next(line for line in (app/"App.tsx").read_text().splitlines() if "await writeFile" in line and "/"+point in line)
+        inject("App.tsx",marker,marker+"""
+      if (SAMPLES.includes(round)) {
+        for (let n=0;n<300;n++) {
+          try { await stat("ROOT/resume"+round); break; }
+          catch { await wait(100); }
+        }
+      }""".replace("SAMPLES",json.dumps(samples)).replace("ROOT",directory))
+    if args.idle:
+        inject("App.tsx","await wait(600);", "if (round+1<"+str(cycles)+") { await wait(4000); continue; } await wait(600);")
+    if args.filters:
+        inject("probe.ts","sessions:0","filter:(_value:boolean)=>{},sessions:0")
+        inject("src/repository/Workspace.tsx","  live.sessions++;","  live.sessions++; live.filter=v=>w.filtering.set(v); cleanup(()=>{live.filter=()=>{};});")
+        inject("App.tsx","await wait(600);","if (round+1<"+str(cycles)+") { live.filter(true); await wait(250); live.filter(false); await wait(400); continue; } await wait(600);")
+    if args.toggle_list:
+        inject("probe.ts","export const live=", 'import { signal } from "nsh"; export const show=signal(true); export const live=')
+        inject("App.tsx","import { live }","import { live, show }")
+        inject("App.tsx","await wait(600);","if (round+1<"+str(cycles)+") { show.set(false); await wait(200); if(live.rows) throw Error('Rows retained'); show.set(true); await wait(400); continue; } await wait(600);")
+        path="src/repository/Timeline.tsx"
+        inject(path,"import { t }",'import { show } from "../../probe";\nimport { t }')
+        inject(path,"<List ",'<If when={show()}><List ')
+        inject(path,"</List>","</List></If>")
     if images:
         inject("probe.ts","sessions:0","loaded:0,sessions:0")
         inject("src/ui/diff/ImagePreview.tsx","import { Image,", 'import { live } from "../../../probe";\nimport { Image,')
@@ -139,6 +186,7 @@ with tempfile.TemporaryDirectory(dir="/private/tmp", prefix="gitui-perf-") as di
         peak=0
         for i in range(cycles):
             phases=["open"]+(["image"+str(n) for n in range(10)]+["released"] if images else [])+["closed"]
+            if same_window and i+1<cycles: phases=["open"]
             for phase in phases:
                 marker=root/(phase+str(i) if phase in ("open","closed") else phase)
                 for tick in range(150):
@@ -147,17 +195,32 @@ with tempfile.TemporaryDirectory(dir="/private/tmp", prefix="gitui-perf-") as di
                     if images:
                         peak=max(peak,int(subprocess.check_output(["ps","-o","rss=","-p",str(child.pid)])))
                     time.sleep(.1)
+                else: raise TimeoutError(f"Missing {phase} marker in round {i}")
                 state=json.loads(marker.read_text())
                 rss=int(subprocess.check_output(["ps","-o","rss=","-p",str(child.pid)]))
                 print(i,phase,rss,"KiB",state,flush=True)
+                if i in samples and phase==("open" if same_window else "closed"):
+                    heap=subprocess.run(["heap","-s","--noContent",str(child.pid)],capture_output=True,text=True,timeout=10)
+                    for line in heap.stdout.splitlines():
+                        if (line.startswith("All zones:") and line.endswith("bytes)")) or " non-object " in line: print(line.strip(),flush=True)
+                    heap.check_returncode()
+                    result=subprocess.run(["vmmap","-summary",str(child.pid)],capture_output=True,text=True,timeout=15)
+                    result.check_returncode()
+                    (root/f"resume{i}").touch()
+                    for line in result.stdout.splitlines():
+                        if line.startswith(("Physical footprint","MALLOC","VM_ALLOCATE","IOSurface","TOTAL ")): print(line,flush=True)
                 if phase.startswith("image"):
                     assert state["loaded"]==2*(int(phase[5:])+1)
                 elif phase=="released":
                     assert not state["preview"]
                 elif phase=="open":
+                    if args.filters:
+                        # 允许初次布局调整可见行，但打开筛选不应每次重建整张列表。
+                        if i==0: initial_rows=state["created"]
+                        assert initial_rows>0 and state["created"]<initial_rows*2, "History list rebuilt"
                     assert state["sessions"]==(0 if args.welcome else 1) and state["commits"]==(0 if args.welcome or args.no_history else 200)
                 else:
-                    assert not state["open"] and not state["sessions"] and not state["commits"]
+                    assert not state.get("rows") and not state["open"] and not state["sessions"] and not state["commits"]
                     if images: print("sampled peak",max(peak,rss),"KiB")
                     elif i+1<cycles: subprocess.run(["open",str(bundle)],check=True)
         child.wait(timeout=5)
