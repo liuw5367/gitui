@@ -78,7 +78,7 @@ export function Timeline(p: {w: Workbench}) {
     <View class="flex-row items-center h-7 px-4 gap-3" style={{backgroundColor:colors().toolbar,borderTopWidth:1,borderBottomWidth:1,borderColor:colors().line}}>
       <Label text={t("Commit")} tone="muted" size="meta" grow />
       <If when={wide()}><View style={{ width:105 }}><Label text={t("Author")} size="meta" tone="muted"/></View></If>
-      <View style={{width:settings().date==="Absolute"?116:85}}><Label text={t("Date")} size="meta" tone="muted"/></View>
+      <View style={{width:settings().date==="Absolute"?145:85}}><Label text={t("Date")} size="meta" tone="muted"/></View>
       <View style={{width:58}}><Label text={t("SHA")} size="meta" tone="muted"/></View>
     </View>
     <If when={!w.history().length && !w.busy().includes("History")}>
@@ -108,7 +108,7 @@ export function Timeline(p: {w: Workbench}) {
         </If>
         <Label text={c().title || "(no subject)"} size="meta" grow />
         <If when={wide()}><View style={{width:105}}><Label text={c().author} size="meta" tone="muted"/></View></If>
-        <View style={{width:settings().date==="Absolute"?116:85}}><Label text={formatDate(c().time)} size="meta" tone="muted"/></View>
+        <View style={{width:settings().date==="Absolute"?145:85}}><Label text={formatDate(c().time)} size="meta" tone="muted"/></View>
         <View style={{width:58}}><ShortSha value={c().sha} /></View>
       </View>}
     </List>

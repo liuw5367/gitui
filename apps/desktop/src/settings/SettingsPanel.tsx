@@ -60,7 +60,7 @@ export function SettingsPanel(p:{close:()=>void; open:(path:string)=>void}) {
           <Segments label="Language" options={["English","中文"]} value={draft().language} change={v=>patch({language:v as Settings["language"]})}/>
           <Label bold text={zh()?"日期格式":"Date format"}/>
           <Segments label="Date format" options={["Compact","Absolute","Relative"]} value={draft().date} change={v=>patch({date:v as Settings["date"]})}/>
-          <Label size="meta" tone="muted" text={zh()?"绝对日期使用本地时间 YYYY-MM-DD HH:mm":"Absolute dates use local time · YYYY-MM-DD HH:mm"}/>
+          <Label size="meta" tone="muted" text={zh()?"绝对日期使用本地时间 YYYY-MM-DD HH:mm:ss":"Absolute dates use local time · YYYY-MM-DD HH:mm:ss"}/>
         </If>
         <If when={page()==="Tools"}>
           <View class="flex-row items-center">

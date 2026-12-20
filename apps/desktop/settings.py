@@ -59,6 +59,7 @@ await app.press("Absolute")
 await app.press("中文")
 await app.press("Save settings")
 await app.waitUntil(()=>app.texts().includes("历史") && app.texts().includes("变更"))
+await app.waitUntil(()=>app.texts().some(t=>t.length===19 && t[4]==="-" && t[7]==="-" && t[10]===" " && t[13]===":" && t[16]===":"))
 """
     subprocess.run(["/opt/homebrew/bin/nsh","test","--target","macos","App.tsx"],input=steps,text=True,env=env,check=True)
     assert git("log","-1","--format=%s")=="Hook verification"

@@ -13,5 +13,5 @@ export function formatDate(seconds:number,detail=false,mode:Settings["date"]=set
     return Math.floor(minutes/1440)+(zh?" 天前":"d ago");
   }
   if (mode==="Compact" && !detail) return two(d.getMonth()+1)+"/"+two(d.getDate())+" "+time;
-  return d.getFullYear()+"-"+two(d.getMonth()+1)+"-"+two(d.getDate())+" "+time+(detail?":"+two(d.getSeconds()):"");
+  return d.getFullYear()+"-"+two(d.getMonth()+1)+"-"+two(d.getDate())+" "+time+(detail || mode==="Absolute"?":"+two(d.getSeconds()):"");
 }
