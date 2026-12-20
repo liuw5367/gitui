@@ -1,3 +1,4 @@
+import { loadCodeStyle } from "./code";
 import { standard, appearance, parseAppearance, type Appearance } from "../design/appearance";
 import { localFonts } from "./fonts";
 import type { Scheme } from "./pages/Theme";
@@ -16,7 +17,7 @@ export async function saveSettings(next:Settings,value:Runtime) {
 }
 export async function loadSettings() {
   try {
-    const raw=await Storage.getItem(key);
+    const [raw]=await Promise.all([Storage.getItem(key),loadCodeStyle()]);
     if (raw) {
       const data=JSON.parse(raw);
       const paths=(list:unknown)=>Array.isArray(list)?list.filter(s=>typeof s==="string" && s.startsWith("/")):[];

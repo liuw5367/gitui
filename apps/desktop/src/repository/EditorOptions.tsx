@@ -1,8 +1,7 @@
-import { Storage } from "nsh";
+import { saveCodeStyle } from "../settings/code";
 import { MenuButton } from "nsh/base";
 import { Icon } from "../ui/Icon";
 import { displayMenu, displayChange } from "../ui/diff/display";
-import { storageKey } from "../ui/diff/preferences";
 import { colors } from "../design/theme";
 import type { Workbench } from "./workbench";
 
@@ -11,8 +10,7 @@ export function EditorOptions(p:{w:Workbench}) {
   function update(id:string) {
     const change=displayChange(id,w.diffOptions());
     if (!change) return;
-    w.diffOptions.set({...w.diffOptions(),...change});
-    void Storage.setItem(storageKey,JSON.stringify(w.diffOptions())).catch(()=>
+    void saveCodeStyle({...w.diffOptions(),...change}).catch(()=>
       w.errors.update(e=>({...e,DiffSettings:"Could not save editor settings"})));
   }
   return <MenuButton accessibilityLabel="Editor options" class="items-center justify-center" style={{width:26,height:28}}

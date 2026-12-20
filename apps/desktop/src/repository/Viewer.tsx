@@ -1,3 +1,4 @@
+import { saveCodeStyle } from "../settings/code";
 import { t } from "../settings/i18n";
 import { EditorOptions } from "./EditorOptions";
 import { ConflictViewer } from "./ConflictViewer";
@@ -8,10 +9,10 @@ import { splitPreference } from "../ui/split";
 import { Sha } from "../ui/Sha";
 import { Icon } from "../ui/Icon";
 import { diffStyles, displayMenu, displayChange } from "../ui/diff/display";
-import { defaults, parsePreferences, storageKey, type Preferences } from "../ui/diff/preferences";
+import { defaults, type Preferences } from "../ui/diff/preferences";
 import { ChangeStats } from "../ui/files/ChangeStats";
 import { navigation } from "../ui/diff/navigation";
-import { cleanup, effect, Storage, keymap, signal, View } from "nsh";
+import { cleanup, effect, untracked, keymap, signal, View } from "nsh";
 import { DiffView, Editor, MenuButton, Tooltip } from "nsh/base";
 import { colors, transition } from "../design/theme";
 import { Button, Label, Segments } from "../ui/Controls";
@@ -33,24 +34,22 @@ export function Viewer(p: { w: Workbench }) {
   const options = w.diffOptions;
   const width = signal(800);
   const wide = () => width() >= 740;
-  let touched = false, alive = true;
-  cleanup(() => { alive = false; });
-  function update(next: Preferences) {
-    const reload = next.context!==options().context || next.ignore!==options().ignore;
-    options.set(next);
-    const file = w.active();
-    if ((reload || (next===defaults && w.expandedDiff())) && file && !file.object) w.showFile(file);
-  }
+  let previous=options(), alive=true;
+  cleanup(()=>{alive=false;});
+  effect(()=>{
+    const next=options();
+    const reload=next.context!==previous.context || next.ignore!==previous.ignore;
+    previous=next;
+    untracked(()=>{
+      const file=w.active();
+      if (file && !file.object && (reload || (next===defaults && w.expandedDiff()))) w.showFile(file);
+    });
+  });
   function save(change: Partial<Preferences>) {
-    touched = true;
-    update(change===defaults ? defaults : {...options(), ...change});
-    void Storage.setItem(storageKey,JSON.stringify(options())).catch(() => {
+    void saveCodeStyle(change===defaults ? defaults : {...options(), ...change}).catch(()=>{
       if (alive) w.errors.update(e=>({...e,DiffSettings:"Could not save Diff settings"}));
     });
   }
-  void Storage.getItem(storageKey).then(raw=>{
-    if (alive && !touched && !w.lines()) update(parsePreferences(raw));
-  }).catch(()=>{});
   const mode = (v:string) => save({mode:v==="Split"?"Split":"Unified"});
   const height = signal(600);
   const ratio = splitPreference("layout.historyRatio", 0.5, 0.15, 0.85);

@@ -18,7 +18,7 @@ export function displayMenu(p: Preferences): MenuButtonItem[] {
     {id:"inline",label:t("Inline differences"),items:["word","char","none"].map((id,i)=>({
       id,label:["Word","Character","None"][i],checked:p.inline===id,
     }))},
-    {id:"family",label:t("Font family"),items:families.map(label=>({id:"face"+label,label,checked:label===p.family}))},
+    {id:"family",label:t("Font family"),items:[...new Set([...families,p.family])].map(label=>({id:"face"+label,label,checked:label===p.family}))},
     {id:"spacing",label:t("Line spacing"),items:spacings.map(n=>({id:"gap"+n,label:"+"+n+" pt",checked:n===p.spacing}))},
     {id:"font",label:t("Font size"),items:sizes.map(size=>({
       id:"size"+size,label:size+" pt",checked:size===p.size,

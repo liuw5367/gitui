@@ -10,7 +10,7 @@ import { remotes, type SyncRequest } from "../git/sync";
 import type { Action, Request, Target } from "../git/branches";
 import { snapshot, contents } from "../git/snapshot";
 import { Git } from "../git/executor";
-import { defaults as diffDefaults } from "../ui/diff/preferences";
+import { codeStyle } from "../settings/code";
 import { diff } from "../git/diff";
 import { combined, details } from "../git/details";
 import { transition } from "../design/theme";
@@ -271,7 +271,7 @@ export class Workbench extends Session {
       ({ title, files:this.files().filter(f => f.source === source) }));
   }
   expandedDiff = signal(false);
-  diffOptions = signal(diffDefaults);
+  diffOptions = codeStyle;
   lines = signal(false);
   full = signal(false);
   preview = signal<Preview>({});
