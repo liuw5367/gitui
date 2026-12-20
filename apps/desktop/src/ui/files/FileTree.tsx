@@ -9,7 +9,7 @@ import { colors, glyph, layout, transition } from "../../design/theme";
 import { searchStyle, Button, Label } from "../Controls";
 import { Icon } from "../Icon";
 import { CopyButton } from "../Copy";
-import { identity, rows, type Group, type Mode, type Row } from "./tree";
+import { collapsedIds, identity, rows, type Group, type Mode, type Row } from "./tree";
 import type { Change } from "../../git/parse";
 
 export function FileTree(p: { groups: Group[]; select: (file: Change) => void; current?: Change | null;
@@ -45,7 +45,7 @@ export function FileTree(p: { groups: Group[]; select: (file: Change) => void; c
     anchor.set("");
   });
   function collapse() {
-    closed.set(new Set(rows(p.groups, mode(), "", new Set(),false).filter(r => !r.file).map(r => r.id)));
+    closed.set(collapsedIds(p.groups,mode()));
   }
   function choose(row: Row, mods: Pick<Modifiers,"platform"|"shift">) {
     cursor.set(row.id);
