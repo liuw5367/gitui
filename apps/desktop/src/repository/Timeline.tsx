@@ -55,7 +55,7 @@ export function Timeline(p: {w: Workbench}) {
           <Button label="Exit file history" compact icon="X" action={() => w.follow(null)}/>
         </View>
       }</If>
-      <Label text={w.busy().includes("History") ? "Loading…" : w.range()} tone="muted" size="meta" grow />
+      <Label text={w.busy().includes("History") ? t("Loading…") : w.range()} tone="muted" size="meta" grow />
       <Button label="Select commits" compact icon="SquareCheck" primary={multi()} action={() => multi.set(!multi())}/>
       <If when={!w.fileScope()}>
       <Button label="History filters" compact icon="SlidersHorizontal" primary={filtering() || !!w.filtered()} action={() => { transition(); filtering.set(!filtering()); }}/>
@@ -82,7 +82,7 @@ export function Timeline(p: {w: Workbench}) {
       <View style={{width:58}}><Label text={t("SHA")} size="meta" tone="muted"/></View>
     </View>
     <If when={!w.history().length && !w.busy().includes("History")}>
-      <View class="items-center py-8"><Label text={w.errors().History || "No matching commits"} tone="muted"/></View>
+      <View class="items-center py-8"><Label text={w.errors().History || t("No matching commits")} tone="muted"/></View>
     </If>
     <If when={w.start()}>
       <View class="flex-row justify-center">

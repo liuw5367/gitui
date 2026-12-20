@@ -89,7 +89,7 @@ export function Draft(p: { w: Workbench; group: string }) {
   keymap.bind("mod+enter",() => submit());
   return <View class="gap-1">
     <View class="flex-row items-center">
-      <Label grow size="meta" text={t(p.w.lists().lists.find(l => l.id === p.group)?.title ?? "")+" · "+p.w.checked().size+(chinese()?" 项选中":" checked")} />
+      <Label grow size="meta" text={(p.group==="default" && p.w.lists().lists.find(l=>l.id===p.group)?.title==="Default Changelist"?t("Default Changelist"):p.w.lists().lists.find(l => l.id === p.group)?.title ?? "")+" · "+p.w.checked().size+(chinese()?" 项选中":" checked")} />
       <MenuButton accessibilityLabel="Recent messages" disabled={!recent().length}
         items={recent().map((m,i) => ({id:String(i),label:m.split("\n")[0].slice(0,72)}))}
         onSelect={e => edit(recent()[Number(e.id)])} style={{width:24,height:22}} class="items-center justify-center">

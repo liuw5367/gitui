@@ -30,7 +30,7 @@ export function Browser() {
     remember(next).catch(() => error.set("Could not save recent repositories"));
   }
   async function activate(path: string) {
-    if (writing() || !path || !alive) return;
+    if (settingsError() || writing() || !path || !alive) return;
     const token = ++generation;
     pending?.cancel();
     pending = new Git(path);
@@ -52,9 +52,9 @@ export function Browser() {
     }
   }
   void loadSettings().then(()=>recent().then(items => {
-    if (settingsError()) { error.set(settingsError()); return; }
     if (!alive || generation) return;
     paths.set(items);
+    if (settingsError()) return;
     if (items.length) void activate(items[0]);
   }).catch(() => error.set("Unable to read recent repositories")));
   async function browse() {
@@ -89,7 +89,7 @@ export function Browser() {
         style={{ top: 48, width: 470, maxHeight: "82%", backgroundColor: colors().canvas }}>
         <View class="flex-row items-center gap-2">
           <Icon name="FolderGit2" size={22} color={colors().accent} />
-          <Label text={current() ? "Switch repository" : "GitUI"} size="heading" bold grow />
+          <Label text={current() ? t("Switch repository") : "GitUI"} size="heading" bold grow />
           <Button compact icon="Settings2" label="Settings" action={()=>preferences.set(true)}/>
           <Button primary icon="FolderOpen" label="Open Repository…" action={browse} />
         </View>
@@ -101,7 +101,7 @@ export function Browser() {
           <Button label="Open" disabled={!query().startsWith("/") || busy()} action={() => activate(query())} />
         </View>
         <If when={busy()}><Label text={t("Opening repository…")} tone="muted" /></If>
-        <If when={error()}><View selectable><Text style={{ color: colors().negative, fontSize: type.meta }}>{error()}</Text></View></If>
+        <If when={settingsError() || error()}><View selectable><Text style={{ color: colors().negative, fontSize: type.meta }}>{settingsError() || error()}</Text></View></If>
         <Label text={t(settings().repositories.length?"Recent & scanned repositories":"Recent repositories")} size="meta" bold tone="muted" />
         <If when={!matches().length}><Label text={t("No recent repositories")} tone="muted" /></If>
         <Scroll style={{ flexShrink: 1 }}>

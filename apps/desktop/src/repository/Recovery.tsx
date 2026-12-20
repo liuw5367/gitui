@@ -27,7 +27,7 @@ export function Recovery(p:{w:Workbench}) {
     <If when={conflicts().length && !w.busy().includes("Operation")}>
       <View class="flex-row items-center px-3 py-1 gap-2" style={strip()}>
         <Icon name="CircleAlert" color={colors().modified}/>
-        <Label grow bold tone="modified" text={"Unresolved files · "+conflicts().length}/>
+        <Label grow bold tone="modified" text={(chinese()?"未解决文件 · ":"Unresolved files · ")+conflicts().length}/>
         <Button label="Review conflicts" primary action={review}/>
       </View>
     </If>}>{state =>

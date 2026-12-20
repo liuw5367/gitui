@@ -263,7 +263,7 @@ export class Workbench extends Session {
       const tracked = this.files().filter(f => f.source === "work" || f.source === "index" || (f.source === "untracked" && owners.has(f.path)));
       return [
         { title:names.conflict, files:this.files().filter(f => f.source === "conflict") },
-        ...state.lists.map(list => ({title:list.title, files:tracked.filter(f => (owners.get(f.path) ?? "default") === list.id)})),
+        ...state.lists.map(list => ({custom:list.id!=="default" || list.title!=="Default Changelist",title:list.title, files:tracked.filter(f => (owners.get(f.path) ?? "default") === list.id)})),
         { title:names.untracked, files:this.files().filter(f => f.source === "untracked" && !owners.has(f.path)) },
       ];
     }

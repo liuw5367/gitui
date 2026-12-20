@@ -1,8 +1,8 @@
 import type { Change } from "../../git/parse";
 export type Mode = "List" | "Tree" | "Compact";
-export interface Group { title: string; files: Change[] }
+export interface Group { custom?: boolean; title: string; files: Change[] }
 export interface Row {
-  id: string; title: string; depth: number; parent?: string;
+  custom?: boolean; id: string; title: string; depth: number; parent?: string;
   members?: string[]; count?: number; open?: boolean; file?: Change; folder?: string;
 }
 interface Dir { members:string[]; path: string; dirs: Map<string, Dir>; files: Change[] }
@@ -17,7 +17,7 @@ export function rows(groups: Group[], mode: Mode, search: string, closed: Set<st
     const files = !query ? group.files : group.files.filter(f => f.path.toLowerCase().includes(query));
     if (!files.length) continue;
     const id = "group:" + group.title;
-    out.push({id, title: group.title, depth: 0, members: selectable ? files.filter(f => f.source !== "conflict").map(identity) : undefined, count: files.length, open: open(id)});
+    out.push({id, custom:group.custom, title: group.title, depth: 0, members: selectable ? files.filter(f => f.source !== "conflict").map(identity) : undefined, count: files.length, open: open(id)});
     if (!open(id)) continue;
     const root = dir("");
     for (const file of files) {

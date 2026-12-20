@@ -116,7 +116,7 @@ export function FileTree(p: { groups: Group[]; select: (file: Change) => void; c
         onKeyDown={e => move(visible().find(i => i.id === cursor()) ?? row(),e.key,e.modifiers)}
         onPress={e => choose(row(),e.modifiers)}>
         <Icon name={row().file ? fileIcon(row().file!) : row().open ? "ChevronDown" : "ChevronRight"} size={glyph.file} color={colors().muted} />
-        <Label text={row().depth?row().title:t(row().title)} size="meta" tone={statusTone(row().file?.status)} bold={!row().depth} grow />
+        <Label text={row().depth || row().custom?row().title:t(row().title)} size="meta" tone={statusTone(row().file?.status)} bold={!row().depth} grow />
         <If when={row().folder}><View style={{maxWidth:60}}><Label text={row().folder!} tone="muted" size="small" /></View></If>
         <If when={row().count}><Label text={String(row().count)} size="small" tone="muted" /></If>
         <If when={row().file}>{file => <>

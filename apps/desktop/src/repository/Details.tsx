@@ -1,3 +1,4 @@
+import { chinese } from "../settings/i18n";
 import { formatDate } from "../settings/format";
 import { Sha } from "../ui/Sha";
 import { signal, Scroll, Text, View } from "nsh";
@@ -17,7 +18,7 @@ export function Details(p: { w: Workbench }) {
     <View class="flex-1 gap-2">
       <If when={w.picked().length>1}>
         <View class="flex-row items-center">
-          <Label grow bold text={w.comparing() ? shortSha(w.picked()[1].sha)+" → "+shortSha(w.picked()[0].sha) : w.picked().length+" commits"} />
+          <Label grow bold text={w.comparing() ? shortSha(w.picked()[1].sha)+" → "+shortSha(w.picked()[0].sha) : w.picked().length+(chinese()?" 个提交":" commits")} />
           <If when={w.picked().length===2}><Button label={w.comparing()?"Separate":"Compare"} action={() => {
             w.comparing.set(!w.comparing()); w.showTab("Commit");
           }} /></If>
@@ -34,7 +35,7 @@ export function Details(p: { w: Workbench }) {
             <Label text={commit().committer+" · "+formatDate(commit().time,true)} size="small" />
           </If>
           <If when={commit().parents.length}>
-            <Label text={(commit().parents.length > 1 ? "First parent diff · " : "Parent · ")+commit().parents.map(shortSha).join(", ")} size="small" />
+            <Label text={(commit().parents.length > 1 ? (chinese()?"首个父提交差异 · ":"First parent diff · ") : (chinese()?"父提交 · ":"Parent · "))+commit().parents.map(shortSha).join(", ")} size="small" />
           </If>
 
         </Selectable>

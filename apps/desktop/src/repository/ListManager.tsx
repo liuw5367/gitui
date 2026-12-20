@@ -38,7 +38,7 @@ export function ListManager(p: { w: Workbench; close: () => void }) {
   return <Scroll class="flex-1">
     <Each of={w.lists().lists}>{item => <View role="button" onPress={() => id.set(item().id)}
       class="flex-row items-center p-2" style={{backgroundColor:item().id === id() ? colors().selected : undefined}}>
-      <Label grow text={item().title} /><If when={w.lists().active === item().id}><Label text={t("Active")} tone="accent" /></If>
+      <Label grow text={item().id==="default" && item().title==="Default Changelist"?t(item().title):item().title} /><If when={w.lists().active === item().id}><Label text={t("Active")} tone="accent" /></If>
     </View>}</Each>
     <Input accessibilityLabel="List name" placeholder={t("New name")} value={name()} onChange={e => name.set(e.value)}
       style={fieldStyle("canvas")} />
