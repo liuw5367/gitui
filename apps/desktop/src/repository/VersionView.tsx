@@ -1,5 +1,8 @@
+import { commitById } from "../git/history";
+import { treeEntries } from "../git/snapshot";
+import { fieldStyle } from "../ui/Controls";
 import { cleanup, signal, View } from "nsh";
-import { DiffView } from "nsh/base";
+import { DiffView, Input } from "nsh/base";
 import { colors } from "../design/theme";
 import { shortSha } from "../git/parse";
 import { readPreview } from "../git/previewLimit";
@@ -8,7 +11,7 @@ import { Button, Label } from "../ui/Controls";
 import { diffStyles } from "../ui/diff/display";
 import type { Workbench } from "./workbench";
 
-export const versionActions=["Compare with Local"];
+export const versionActions=["Compare with Local","Compare with Commit…"];
 type Request=NonNullable<ReturnType<Workbench["version"]>>;
 export function VersionView(p:{w:Workbench;request:Request}) {
   const w=p.w;
@@ -26,16 +29,53 @@ export function VersionView(p:{w:Workbench;request:Request}) {
       if(result.message) w.errors.update(e=>({...e,Version:t(result.message!)}));
     });
   }
-  compare([revision.sha,"--",file.path]);
+  const target=signal("");
+  const path=signal(file.path);
+  const choose=mode==="Compare with Commit…";
+  function compareCommit() {
+    const id=target().trim(), other=path();
+    patch.set("");
+    caption.set("");
+    void w.read("Version",async git=>{
+      // 限制为短或完整的十六进制提交号，避免将输入解析为 Git 参数。
+      if(!/^[a-f0-9]{4,64}$/i.test(id)) throw Error(t("Enter a commit SHA"));
+      const to=await commitById(git,id);
+      if(!to || !to.sha.startsWith(id.toLowerCase())) throw Error(t("Unknown commit"));
+      async function blob(commit:typeof revision,name:string) {
+        if(!name) throw Error(t("File not found"));
+        const entries=treeEntries(await git.run(["ls-tree","-z",commit.sha,"--",name]),commit);
+        const item=entries.find(f=>f.path===name && !f.submodule && f.mode!=="040000");
+        if(!item?.object) throw Error(t("File not found")+" · "+name);
+        return item.object;
+      }
+      const from=await blob(revision,file.path), dest=await blob(to,other);
+      return {to,result:await readPreview(git,["diff",...flags,from,dest,"--"])};
+    },({to,result})=>{
+      caption.set(shortSha(revision.sha)+" → "+shortSha(to.sha)+" · "+other);
+      patch.set(result.text ?? "");
+      if(result.message) w.errors.update(e=>({...e,Version:t(result.message!)}));
+    });
+  }
+  if(choose) caption.set(t("Enter a commit SHA"));
+  else compare([revision.sha,"--",file.path]);
   return <View class="absolute inset-0" style={{backgroundColor:colors().canvas}}>
     <View class="flex-row items-center px-3 gap-2 h-10" style={{backgroundColor:colors().toolbar}}>
       <Label text={t(mode)} bold/>
       <Label text={file.path} grow/>
       <Button label="Close versions" compact icon="X" action={close}/>
     </View>
+    <If when={choose}>
+      <View class="flex-row items-center gap-2 px-3 py-1">
+        <Input accessibilityLabel="Commit SHA" placeholder="SHA" style={{...fieldStyle(),width:126}}
+          value={target()} onChange={e=>target.set(e.value)} onSubmit={compareCommit}/>
+        <Input accessibilityLabel="Revision path" class="flex-1" style={fieldStyle()}
+          value={path()} onChange={e=>path.set(e.value)} onSubmit={compareCommit}/>
+        <Button label="Compare" action={compareCommit}/>
+      </View>
+    </If>
     <View class="px-3 py-2"><Label text={caption()} tone="accent" mono size="meta"/></View>
     <If when={patch()} else={<View class="flex-1 items-center justify-center">
-      <Label text={w.errors().Version || t(w.busy().includes("Version")?"Loading…":"No differences")} tone={w.errors().Version?"negative":"muted"}/>
+      <Label text={w.errors().Version || t(w.busy().includes("Version")?"Loading…":choose && !target()?"Enter a commit SHA":"No differences")} tone={w.errors().Version?"negative":"muted"}/>
     </View>}>
       <DiffView class="flex-1" patch={patch()} styles={diffStyles()} language={file.path} inline={options().inline}
         lineNumbers={options().numbers} highlighting={options().syntax} softWrap={options().wrap}

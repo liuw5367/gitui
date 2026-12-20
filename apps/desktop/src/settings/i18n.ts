@@ -10,6 +10,7 @@ const zh:Record<string,string>={
   "Local only":"仅本地","Remote only":"仅远端","Remote commits to replace":"将被替换的远端提交",
   "Filter by directory":"按目录筛选",
   "File versions":"文件版本","Compare with Local":"与工作区比较","Close versions":"关闭版本视图","No differences":"没有差异",
+  "Compare with Commit…":"与指定提交比较…","Enter a commit SHA":"输入提交 SHA","Unknown commit":"未知提交","File not found":"文件不存在",
   "Binary file":"二进制文件",
   "Too many lines to preview":"文件行数过多，无法预览",
   "Line too long to preview":"单行过长，无法预览",
