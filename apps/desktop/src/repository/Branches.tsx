@@ -1,3 +1,4 @@
+import { t } from "../settings/i18n";
 import { Sha } from "../ui/Sha";
 import { context } from "./BranchMenu";
 import { signal, Scroll, View } from "nsh";
@@ -13,7 +14,7 @@ export function Branches(p: { w: Workbench }) {
   const closed = signal<string[]>([]);
   const refs = (group: string) => p.w.refs().filter(r => r.kind === group && r.name.toLowerCase().includes(query().toLowerCase()));
   return <View class="flex-1 gap-2">
-    <Input accessibilityLabel="Search branches and tags" placeholder="Search branches and tags" value={query()} onChange={e => query.set(e.value)}
+    <Input accessibilityLabel="Search branches and tags" placeholder={t("Search branches and tags")} value={query()} onChange={e => query.set(e.value)}
       style={searchStyle()} />
     <Scroll class="flex-1">
       <Each of={["Local","Remotes","Tags"]}>{group =>
@@ -21,7 +22,7 @@ export function Branches(p: { w: Workbench }) {
           <View role="button" class="flex-row items-center gap-1 py-2" onPress={() => closed.update(old =>
             old.includes(group()) ? old.filter(g => g !== group()) : [...old,group()])}>
             <Icon name={closed().includes(group()) ? "ChevronRight" : "ChevronDown"} color={colors().muted} size={13}/>
-            <Label text={group()+" · "+refs(group()).length} tone="muted" size="meta" bold />
+            <Label text={t(group())+" · "+refs(group()).length} tone="muted" size="meta" bold />
           </View>
           <If when={query() || !closed().includes(group())}>
             <Each of={refs(group())}>{r =>

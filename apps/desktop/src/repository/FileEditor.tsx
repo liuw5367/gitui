@@ -1,3 +1,4 @@
+import { t } from "../settings/i18n";
 import { EditorOptions } from "./EditorOptions";
 import { cleanup, keymap, signal, View } from "nsh";
 import { Editor } from "nsh/base";
@@ -55,7 +56,7 @@ export function FileEditor(p:{w:Workbench}) {
   return <View class="absolute inset-0 p-3 bg-black/10">
     <View class="flex-1 gap-2 p-3 rounded-xl shadow-lg" style={{backgroundColor:colors().canvas}}>
       <View class="flex-row items-center gap-2">
-        <Label text="Working tree" bold/>
+        <Label text={t("Working tree")} bold/>
         <Label text={(dirty()?"● ":"")+(current()?.path ?? "")} grow mono/>
         <EditorOptions w={w}/>
         <If when={reload()} else={<>

@@ -1,3 +1,4 @@
+import { t } from "../settings/i18n";
 import { cleanup, computed, List, signal, View } from "nsh";
 import { Input } from "nsh/base";
 import { searchStyle, Button, Label, Segments } from "../ui/Controls";
@@ -47,7 +48,7 @@ export function Filters(p:{w:Workbench;close:()=>void}) {
       }} />
     </View>
     <Input accessibilityLabel="Filter options" value={query()} onChange={e => query.set(e.value)}
-      placeholder={branch()?"Find branch":"Find author or email"} style={searchStyle()}/>
+      placeholder={t(branch()?"Find branch":"Find author or email")} style={searchStyle()}/>
     <Label tone="muted" size="small" text={!branch() && w.busy().includes("Authors") ? "Loading authors…" :
       (!branch() && w.errors().Authors) || branches().length+" branches · "+authors().length+" authors"} />
     <List class="flex-1" each={options()} keyExtractor={v=>v} estimatedItemSize={26}>

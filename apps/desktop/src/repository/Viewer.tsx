@@ -1,3 +1,4 @@
+import { t } from "../settings/i18n";
 import { EditorOptions } from "./EditorOptions";
 import { ConflictViewer } from "./ConflictViewer";
 import { ImagePreview } from "../ui/diff/ImagePreview";
@@ -71,7 +72,7 @@ export function Viewer(p: { w: Workbench }) {
       <Timeline w={w} />
     </View>
     <If when={pending() && !w.filtering()}>
-      <View class="flex-1 items-center justify-center"><Label text="Loading changes…" tone="muted" /></View>
+      <View class="flex-1 items-center justify-center"><Label text={t("Loading changes…")} tone="muted" /></View>
     </If>
     <If when={w.filtering() ? null : w.active()}>{file =>
       <View class="flex-1">
@@ -84,7 +85,7 @@ export function Viewer(p: { w: Workbench }) {
           </View>
         </If>
         <View class="flex-row items-center pl-3 pr-1 gap-1 h-10" style={{backgroundColor:colors().toolbar,borderBottomWidth:1,borderColor:colors().line}}>
-          <If when={file().source==="commit"} else={<Label text={file().source === "index" ? "Index" : "Local"} size="small" tone="accent" />}>
+          <If when={file().source==="commit"} else={<Label text={t(file().source === "index" ? "Index" : "Local")} size="small" tone="accent" />}>
             <Sha value={file().revision?.sha ?? w.selected()!.sha} label="Copy diff SHA" />
           </If>
           <Label text={file().oldPath ? file().oldPath+" → "+file().path : file().path} bold grow />
@@ -116,15 +117,15 @@ export function Viewer(p: { w: Workbench }) {
             <MenuButton accessibilityLabel="Diff options" class="items-center justify-center" style={{width:24,height:28}}
               items={[
                 ...((file().source==="index" || file().source==="work") && file().status==="M" ?
-                  [{id:"lines",label:"Select changes…",disabled:w.expandedDiff() || !w.preview().patch || options().ignore || !!w.writing() || !!w.pending()}] : []),
-                {id:"next",label:"Next change  ⌘]"},
-                {id:"prev",label:"Previous change  ⌘["},
-                {id:"expand",label:w.expandedDiff()?"Collapse unchanged":"Expand unchanged",
+                  [{id:"lines",label:t("Select changes…"),disabled:w.expandedDiff() || !w.preview().patch || options().ignore || !!w.writing() || !!w.pending()}] : []),
+                {id:"next",label:t("Next change  ⌘]")},
+                {id:"prev",label:t("Previous change  ⌘[")},
+                {id:"expand",label:t(w.expandedDiff()?"Collapse unchanged":"Expand unchanged"),
                   disabled:!w.preview().patch && !w.expandedDiff()},
                 ...displayMenu(options()),
-                {id:"ignore",label:"Ignore whitespace",checked:options().ignore},
+                {id:"ignore",label:t("Ignore whitespace"),checked:options().ignore},
                 ...[3,10,30].map(n => ({id:String(n),label:n+" context lines",checked:!w.expandedDiff() && options().context===n})),
-                {id:"reset",label:"Reset Diff settings"},
+                {id:"reset",label:t("Reset Diff settings")},
               ]} onSelect={e => {
                 if (e.id==="lines") return w.lines.set(true);
                 if (e.id==="next" || e.id==="prev") return jump(e.id==="next");
@@ -173,7 +174,7 @@ export function Viewer(p: { w: Workbench }) {
             renderHunkActions={h=><If when={actions.regular()}>
               <View role="button" accessibilityLabel={"Select change "+(h.index+1)}
                 class="items-center justify-center rounded-md hover:bg-black/5 dark:hover:bg-white/10"
-                tooltip={<Tooltip><Label text="Change actions" size="meta" /></Tooltip>} style={{width:21,height:18}} onPress={()=>actions.hunk(h)}>
+                tooltip={<Tooltip><Label text={t("Change actions")} size="meta" /></Tooltip>} style={{width:21,height:18}} onPress={()=>actions.hunk(h)}>
                 <Icon name="Ellipsis" size={14} color={colors().accent}/>
               </View>
             </If>}

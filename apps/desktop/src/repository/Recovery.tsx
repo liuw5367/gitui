@@ -1,3 +1,4 @@
+import { chinese, t } from "../settings/i18n";
 import { Icon } from "../ui/Icon";
 import { signal, View } from "nsh";
 import { MenuButton } from "nsh/base";
@@ -33,9 +34,9 @@ export function Recovery(p:{w:Workbench}) {
     <View class="px-3 py-1 gap-1" style={strip()}>
       <View class="flex-row items-center gap-2">
         <Icon name={conflicts().length?"CircleAlert":"CircleCheck"} color={conflicts().length?colors().modified:colors().positive}/>
-        <Label text={state().kind+" in progress"} bold/>
+        <Label text={chinese()?t(state().kind)+"进行中":state().kind+" in progress"} bold/>
         <View class="rounded-md px-2 py-1" style={{backgroundColor:conflicts().length?colors().chip:colors().addition}}>
-          <Label text={conflicts().length?conflicts().length+(conflicts().length===1?" conflict":" conflicts"):"Ready to continue"}
+          <Label text={conflicts().length?conflicts().length+(chinese()?" 个冲突":conflicts().length===1?" conflict":" conflicts"):t("Ready to continue")}
             size="meta" tone={conflicts().length?"modified":"positive"} bold/>
         </View>
         <View class="flex-1"/>
@@ -43,7 +44,7 @@ export function Recovery(p:{w:Workbench}) {
           <Button label="Review conflicts" primary action={review}/>
           <MenuButton accessibilityLabel="Resolved files" items={conflicts().map(f=>({id:f.path,label:f.path}))}
             onSelect={e=>confirm.set({state:state(),action:"Mark resolved",path:e.id})}>
-            <Label text="Mark resolved…" tone="accent"/>
+            <Label text={t("Mark resolved…")} tone="accent"/>
           </MenuButton>
         </If>
         <If when={!conflicts().length}><Button primary label="Continue" disabled={!!w.writing()} action={()=>confirm.set({state:state(),action:"Continue"})}/></If>

@@ -1,3 +1,4 @@
+import { t } from "../settings/i18n";
 import { settings } from "../settings/store";
 import { formatDate } from "../settings/format";
 import { context } from "./BranchMenu";
@@ -48,7 +49,7 @@ export function Timeline(p: {w: Workbench}) {
   }
   return <View class="flex-1" onLayout={e => wide.set(e.bounds.size.width > 670)}>
     <View class="flex-row items-center px-3 gap-2 h-11">
-      <If when={w.fileScope()} else={<Label text="History" size="title" bold />}>{scope =>
+      <If when={w.fileScope()} else={<Label text={t("History")} size="title" bold />}>{scope =>
         <View class="flex-row items-center" style={{maxWidth:wide()?240:145}}>
           <Label text={scope().path} size="meta" bold tone="accent"/>
           <Button label="Exit file history" compact icon="X" action={() => w.follow(null)}/>
@@ -62,7 +63,7 @@ export function Timeline(p: {w: Workbench}) {
       </If>
       <If when={!w.fileScope()}><View class="flex-row items-center px-2 gap-1 rounded-md" style={{backgroundColor:colors().sidebar}}>
         <Icon name="Search" color={colors().muted} size={glyph.small}/>
-        <Input accessibilityLabel="Search commits" value={w.search()} placeholder="Message or SHA"
+        <Input accessibilityLabel="Search commits" value={w.search()} placeholder={t("Message or SHA")}
           onChange={e => {
             w.search.set(e.value);
             w.cancel("History");
@@ -75,10 +76,10 @@ export function Timeline(p: {w: Workbench}) {
     <If when={filtering()}><Filters w={w} close={() => { transition(); filtering.set(false); }} /></If>
     <If when={!filtering()}>
     <View class="flex-row items-center h-7 px-4 gap-3" style={{backgroundColor:colors().toolbar,borderTopWidth:1,borderBottomWidth:1,borderColor:colors().line}}>
-      <Label text="Commit" tone="muted" size="meta" grow />
-      <If when={wide()}><View style={{ width:105 }}><Label text="Author" size="meta" tone="muted"/></View></If>
-      <View style={{width:settings().date==="Absolute"?116:85}}><Label text="Date" size="meta" tone="muted"/></View>
-      <View style={{width:58}}><Label text="SHA" size="meta" tone="muted"/></View>
+      <Label text={t("Commit")} tone="muted" size="meta" grow />
+      <If when={wide()}><View style={{ width:105 }}><Label text={t("Author")} size="meta" tone="muted"/></View></If>
+      <View style={{width:settings().date==="Absolute"?116:85}}><Label text={t("Date")} size="meta" tone="muted"/></View>
+      <View style={{width:58}}><Label text={t("SHA")} size="meta" tone="muted"/></View>
     </View>
     <If when={!w.history().length && !w.busy().includes("History")}>
       <View class="items-center py-8"><Label text={w.errors().History || "No matching commits"} tone="muted"/></View>

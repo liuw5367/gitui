@@ -1,3 +1,4 @@
+import { t } from "../settings/i18n";
 import { effect, Scroll, Text, View } from "nsh";
 import { Icon } from "../ui/Icon";
 import { StatusLine } from "../ui/StatusLine";
@@ -14,7 +15,7 @@ export function StatusBar(p: { w: Workbench; open: () => void }) {
   const w = p.w;
   const error = () => w.errors().Write || Object.values(w.errors()).find(Boolean);
   const message = () => w.writing() ? w.writing()+"…" : error() || w.notice() ||
-    (w.busy().length ? w.busy().join(" · ")+"…" : "Ready");
+    (w.busy().length ? w.busy().join(" · ")+"…" : t("Ready"));
   effect(() => {
     if (!w.notice()) return;
     const timer = setTimeout(() => w.notice.set(""), 4000);
@@ -32,7 +33,7 @@ export function Activity(p: { w: Workbench; close: () => void }) {
     <View class="absolute top-11 right-3 gap-2 p-3 rounded-xl shadow-lg"
       style={{width:400, height:"72%",backgroundColor:colors().canvas,borderColor:colors().line,borderWidth:1}}>
       <View class="flex-row items-center">
-        <Label text="Git operations" bold size="title" grow />
+        <Label text={t("Git operations")} bold size="title" grow />
         <Button compact label="Close activity" icon="X" action={p.close}/>
       </View>
       <Label text={w.repo.version+" · "+running(w).length+" active"} tone="muted" size="meta"/>
@@ -53,7 +54,7 @@ export function Activity(p: { w: Workbench; close: () => void }) {
           </View>
         }</Each>
         <View class="pt-3 pb-1" style={{borderTopWidth:1,borderColor:colors().line}}>
-          <Label text="Recent commands" bold size="meta"/>
+          <Label text={t("Recent commands")} bold size="meta"/>
         </View>
         <Each of={w.entries()}>{entry =>
           <View class="flex-row items-center py-1 gap-3">

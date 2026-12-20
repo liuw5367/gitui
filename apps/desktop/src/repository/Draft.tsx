@@ -1,3 +1,4 @@
+import { chinese, t } from "../settings/i18n";
 import { commit, push, upstream } from "../git/write";
 import { MenuButton } from "nsh/base";
 import { Button, Label } from "../ui/Controls";
@@ -88,14 +89,14 @@ export function Draft(p: { w: Workbench; group: string }) {
   keymap.bind("mod+enter",() => submit());
   return <View class="gap-1">
     <View class="flex-row items-center">
-      <Label grow size="meta" text={(p.w.lists().lists.find(l => l.id === p.group)?.title ?? "")+" · "+p.w.checked().size+" checked"} />
+      <Label grow size="meta" text={t(p.w.lists().lists.find(l => l.id === p.group)?.title ?? "")+" · "+p.w.checked().size+(chinese()?" 项选中":" checked")} />
       <MenuButton accessibilityLabel="Recent messages" disabled={!recent().length}
         items={recent().map((m,i) => ({id:String(i),label:m.split("\n")[0].slice(0,72)}))}
         onSelect={e => edit(recent()[Number(e.id)])} style={{width:24,height:22}} class="items-center justify-center">
         <Icon name="RotateCcwClock" color={colors().muted} />
       </MenuButton>
     </View>
-    <Input multiline accessibilityLabel="Draft" placeholder="Commit message" value={text()}
+    <Input multiline accessibilityLabel="Draft" placeholder={t("Commit message")} value={text()}
     onBlur={flush} onChange={e => edit(e.value)}
     style={{height:64,padding:8,borderRadius:6,backgroundColor:colors().canvas,
       borderWidth:1,borderColor:colors().line,color:colors().ink,fontSize:type.body}} />

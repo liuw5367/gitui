@@ -54,6 +54,11 @@ await app.press("Include work:base")
 await app.type("Draft","Hook verification")
 await app.press("Commit checked")
 await app.waitUntil(()=>app.texts().includes("Commit succeeded"))
+await app.press("Settings")
+await app.press("Absolute")
+await app.press("中文")
+await app.press("Save settings")
+await app.waitUntil(()=>app.texts().includes("历史") && app.texts().includes("变更"))
 """
     subprocess.run(["/opt/homebrew/bin/nsh","test","--target","macos","App.tsx"],input=steps,text=True,env=env,check=True)
     assert git("log","-1","--format=%s")=="Hook verification"

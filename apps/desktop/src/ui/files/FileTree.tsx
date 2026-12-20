@@ -1,3 +1,4 @@
+import { t } from "../../settings/i18n";
 import { ChangeStats } from "./ChangeStats";
 import { fileIcon, statusTone } from "./appearance";
 import { cleanup, computed, List, signal, View } from "nsh";
@@ -87,7 +88,7 @@ export function FileTree(p: { groups: Group[]; select: (file: Change) => void; c
   });
   return <View class="flex-1 gap-1">
     <View class="flex-row items-center">
-      <Input accessibilityLabel="Filter files" placeholder="Filter files" class="flex-1" value={query()}
+      <Input accessibilityLabel="Filter files" placeholder={t("Filter files")} class="flex-1" value={query()}
         onChange={e => search(e.value)} style={searchStyle()} />
       <MenuButton accessibilityLabel="File view" class="items-center justify-center rounded-md hover:bg-black/5 dark:hover:bg-white/10"
         style={{width:layout.button,height:layout.button}} items={["List","Tree","Compact"].map(id => ({id,label:id,checked:mode()===id}))}
@@ -98,7 +99,7 @@ export function FileTree(p: { groups: Group[]; select: (file: Change) => void; c
       <Button label="Collapse all" icon="Minus" compact action={() => { search(""); collapse(); }} />
       <Button label="Toggle statistics" icon="SlidersHorizontal" compact action={() => stats.set(!stats())} />
     </View>
-    <If when={!visible().length}><Label text={query() ? "No matching files" : p.empty ?? "No changes"} tone="muted" /></If>
+    <If when={!visible().length}><Label text={query() ? t("No matching files") : p.empty ?? t("No changes")} tone="muted" /></If>
     <List class="flex-1" each={visible()} estimatedItemSize={layout.fileRow} ref={ref => {list = ref;}} keyExtractor={r => r.id}>
       {row => <View class="flex-row items-center">
         <If when={p.check && row().members?.length}>
@@ -115,11 +116,11 @@ export function FileTree(p: { groups: Group[]; select: (file: Change) => void; c
         onKeyDown={e => move(visible().find(i => i.id === cursor()) ?? row(),e.key,e.modifiers)}
         onPress={e => choose(row(),e.modifiers)}>
         <Icon name={row().file ? fileIcon(row().file!) : row().open ? "ChevronDown" : "ChevronRight"} size={glyph.file} color={colors().muted} />
-        <Label text={row().title} size="meta" tone={statusTone(row().file?.status)} bold={!row().depth} grow />
+        <Label text={row().depth?row().title:t(row().title)} size="meta" tone={statusTone(row().file?.status)} bold={!row().depth} grow />
         <If when={row().folder}><View style={{maxWidth:60}}><Label text={row().folder!} tone="muted" size="small" /></View></If>
         <If when={row().count}><Label text={String(row().count)} size="small" tone="muted" /></If>
         <If when={row().file}>{file => <>
-          <If when={file().source === "index"}><Label text="Index" size="small" tone="muted" /></If>
+          <If when={file().source === "index"}><Label text={t("Index")} size="small" tone="muted" /></If>
           <If when={stats()}><ChangeStats added={file().added} deleted={file().deleted} /></If>
           <Label text={file().status} size="small" bold tone={statusTone(file().status)} />
         </>}</If>

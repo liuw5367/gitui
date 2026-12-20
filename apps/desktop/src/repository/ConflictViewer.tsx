@@ -1,3 +1,4 @@
+import { t } from "../settings/i18n";
 import { MergeViewer } from "./MergeViewer";
 import { Scroll, signal, Text, View } from "nsh";
 import { colors, type } from "../design/theme";
@@ -40,7 +41,7 @@ export function ConflictViewer(p:{w:Workbench; conflict:Conflict}) {
     </View>
     <View class="p-2 gap-1" style={{backgroundColor:colors().toolbar}}>
       <If when={choice()} else={<View class="flex-row items-center gap-2">
-        <Label grow size="small" tone="muted" text="Edited externally? Refresh before staging."/>
+        <Label grow size="small" tone="muted" text={t("Edited externally? Refresh before staging.")}/>
         <If when={c.merge}><Button label="Resolve blocks" disabled={busy()} action={()=>blocks.set(true)}/></If>
         <Button label="Mark resolved" disabled={busy()} action={()=>choice.set("Mark resolved")}/>
       </View>}>{action=>

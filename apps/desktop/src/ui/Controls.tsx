@@ -1,3 +1,4 @@
+import { t } from "../settings/i18n";
 import { Text, View } from "nsh";
 import { colors, glyph, layout, type, type Tone } from "../design/theme";
 import { Icon, type IconName } from "./Icon";
@@ -32,7 +33,7 @@ export function Button(p: {
       opacity: p.disabled ? 0.48 : 1, backgroundColor: p.primary ? colors().accent : undefined }}
     onPress={() => { if (!p.disabled) p.action(); }}>
     <If when={p.icon}>{icon => <Icon name={icon()} size={p.compact ? glyph.small : glyph.normal} color={p.primary ? colors().contrast : colors().ink} />}</If>
-    <If when={!p.compact}><Label text={p.label} bold={p.primary} tone={p.primary ? "contrast" : "ink"} /></If>
+    <If when={!p.compact}><Label text={t(p.label)} bold={p.primary} tone={p.primary ? "contrast" : "ink"} /></If>
   </View>;
 }
 
@@ -47,7 +48,7 @@ export function Segments(p: {
           <View class="items-center justify-center hover:bg-black/5 dark:hover:bg-white/10 active:opacity-60" style={{ height: layout.segment, borderRadius: layout.radius,
             opacity: item() === p.disabled ? 0.45 : 1,
             backgroundColor: p.value === item() ? colors().canvas : undefined }}>
-            <Label text={item()} size="meta" bold={p.value === item()} />
+            <Label text={t(item())} size="meta" bold={p.value === item()} />
           </View>
         </Tabs.Tab>
       }</Each>

@@ -1,3 +1,4 @@
+import { t } from "../settings/i18n";
 import { Scroll, List, signal, View } from "nsh";
 import { options, context } from "./BranchMenu";
 import { Input, MenuButton } from "nsh/base";
@@ -14,11 +15,11 @@ export function BranchPicker(p:{w:Workbench}) {
   const query = signal("");
   return <View class="flex-1 gap-2">
     <View class="flex-row items-center">
-      <Label text="Switch branch" bold size="title" grow/>
+      <Label text={t("Switch branch")} bold size="title" grow/>
       <Button label="New branch" icon="Plus" disabled={!w.headSha()} action={()=>w.request("Create",
         {kind:"Commit",name:w.head(),sha:w.headSha(),current:false})}/>
     </View>
-    <Input accessibilityLabel="Find branch" placeholder="Local and remote branches" value={query()} onChange={e=>query.set(e.value)}
+    <Input accessibilityLabel="Find branch" placeholder={t("Local and remote branches")} value={query()} onChange={e=>query.set(e.value)}
       style={searchStyle()}/>
     <List class="flex-1" estimatedItemSize={32} keyExtractor={r=>r.full}
       each={w.refs().filter(r=>r.kind!=="Tags" && r.name.toLowerCase().includes(query().toLowerCase()))}>
@@ -64,7 +65,7 @@ function Confirm(p:{w:Workbench;request:Request}) {
     <If when={req.action==="Cherry-pick"} else={<Label text={req.target.name+"  "+shortSha(req.target.sha)} tone="accent" />}>
       <Label text={"Apply "+req.commits?.length+" commits in this order"} tone="muted"/>
       <If when={merge}>{m =>
-        <If when={req.commits?.length===1} else={<Label text="Select merge commits separately." tone="negative"/>}>
+        <If when={req.commits?.length===1} else={<Label text={t("Select merge commits separately.")} tone="negative"/>}>
           <MenuButton accessibilityLabel="Choose mainline" items={m().parents.map((id,i)=>({id:String(i+1),label:"Parent "+(i+1)+" · "+shortSha(id),checked:parent()===i+1}))}
             onSelect={e=>parent.set(Number(e.id))}>
             <Label text={parent()?"Mainline · "+shortSha(m().parents[parent()-1]):"Choose mainline parent…"} tone="accent"/>
@@ -81,11 +82,11 @@ function Confirm(p:{w:Workbench;request:Request}) {
     <If when={!["Rename","Delete"].includes(req.action)}>
       <Button label="Auto stash" icon={stash()?"SquareCheck":"Square"} action={()=>stash.set(!stash())}/>
     </If>
-    <If when={req.action==="Detach"}><Label text="Detached HEAD · create a branch to keep new commits." tone="modified" size="meta"/></If>
-    <If when={req.action==="Delete"}><Label text="Delete this merged local branch?" tone="negative"/></If>
-    <If when={req.action==="Create"}><Label text="Create and switch to a new local branch." tone="muted"/></If>
+    <If when={req.action==="Detach"}><Label text={t("Detached HEAD · create a branch to keep new commits.")} tone="modified" size="meta"/></If>
+    <If when={req.action==="Delete"}><Label text={t("Delete this merged local branch?")} tone="negative"/></If>
+    <If when={req.action==="Create"}><Label text={t("Create and switch to a new local branch.")} tone="muted"/></If>
     <If when={input}>
-      <Input accessibilityLabel="Branch name" placeholder="New branch name" value={name()} onChange={e=>name.set(e.value)}
+      <Input accessibilityLabel="Branch name" placeholder={t("New branch name")} value={name()} onChange={e=>name.set(e.value)}
         style={fieldStyle()} />
     </If>
     <View class="flex-row justify-end">

@@ -1,3 +1,4 @@
+import { t } from "../settings/i18n";
 import { EditorOptions } from "./EditorOptions";
 import { cleanup, List, signal, Storage, View } from "nsh";
 import { DiffView, Input } from "nsh/base";
@@ -50,13 +51,13 @@ export function StashManager(p:{w:Workbench}) {
   return <View class="absolute inset-0 p-4 bg-black/10">
     <View class="flex-1 rounded-xl shadow-lg gap-2 p-3" style={{backgroundColor:colors().canvas}}>
       <View class="flex-row items-center gap-2">
-        <Label text="Stashes" bold size="title" grow/>
+        <Label text={t("Stashes")} bold size="title" grow/>
         <EditorOptions w={w}/>
         <Button label="Auto stash by default" icon={w.autoStash()?"SquareCheck":"Square"} action={toggle}/>
         <Button compact icon="X" label="Close stashes" action={()=>w.stashOpen.set(false)}/>
       </View>
       <View class="flex-row items-center gap-2">
-        <Input class="flex-1" accessibilityLabel="Stash name" placeholder="Stash name" value={name()} onChange={e=>name.set(e.value)} style={fieldStyle()}/>
+        <Input class="flex-1" accessibilityLabel="Stash name" placeholder={t("Stash name")} value={name()} onChange={e=>name.set(e.value)} style={fieldStyle()}/>
         <Button label="Include untracked" icon={include()?"SquareCheck":"Square"} action={()=>include.set(!include())}/>
         <Button label="Save stash" disabled={!w.files().some(f=>include() || f.source!=="untracked")} action={()=>confirm.set("Save")}/>
       </View>

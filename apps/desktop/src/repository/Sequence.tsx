@@ -1,3 +1,4 @@
+import { t } from "../settings/i18n";
 import { List, View } from "nsh";
 import { MenuButton } from "nsh/base";
 import { colors } from "../design/theme";
@@ -19,7 +20,7 @@ export function Sequence(p:{rows:Row[];change:(rows:Row[])=>void}) {
     p.change(items);
   }
   return <View class="gap-1">
-    <Label text="Replay order · oldest first" tone="muted" size="meta"/>
+    <Label text={t("Replay order · oldest first")} tone="muted" size="meta"/>
     <List style={{height:Math.min(170,p.rows.length*34),backgroundColor:colors().sidebar,borderRadius:7}}
       each={p.rows} estimatedItemSize={34} keyExtractor={r=>r.commit.sha}>
       {row=><View class="flex-row items-center gap-2 px-1" style={{height:34}}>
@@ -37,6 +38,6 @@ export function Sequence(p:{rows:Row[];change:(rows:Row[])=>void}) {
           disabled={row().commit.sha===p.rows.at(-1)?.commit.sha} action={()=>move(row(),1)}/>
       </View>}
     </List>
-    <Label size="small" tone="muted" text="Squash joins messages. Fixup keeps the previous message. Drop removes a commit."/>
+    <Label size="small" tone="muted" text={t("Squash joins messages. Fixup keeps the previous message. Drop removes a commit.")}/>
   </View>;
 }

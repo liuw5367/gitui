@@ -1,3 +1,4 @@
+import { t } from "../settings/i18n";
 import { Sequence } from "./Sequence";
 import { cleanup, computed, signal, View } from "nsh";
 import { Input } from "nsh/base";
@@ -57,9 +58,9 @@ export function RewriteDialog(p:{w:Workbench;request:Rewrite}) {
           style={{height:140,padding:8,fontSize:type.body,color:colors().ink,backgroundColor:colors().sidebar,borderRadius:6}}/></If>
         <View class="flex-row items-center gap-2">
           <Button label="Auto stash" icon={stash()?"SquareCheck":"Square"} action={()=>stash.set(!stash())}/>
-          <If when={dirty() && !stash()}><Label grow text="Commit or stash tracked changes first." tone="modified" size="meta"/></If>
+          <If when={dirty() && !stash()}><Label grow text={t("Commit or stash tracked changes first.")} tone="modified" size="meta"/></If>
         </View>
-        <Label text="This rewrites local history. Published commits may require a force push." size="meta" tone="modified"/>
+        <Label text={t("This rewrites local history. Published commits may require a force push.")} size="meta" tone="modified"/>
       </>}</If>
       <View class="flex-row justify-end gap-2">
         <Button label="Cancel" action={()=>w.rewrite.set(null)}/>
@@ -77,7 +78,7 @@ export function RestoreDialog(p:{w:Workbench}) {
       style={{top:52,width:420,backgroundColor:colors().canvas,borderColor:colors().line,borderWidth:1}}>
       <Label text={"Restore "+point().head+" before rewrite?"} size="title" bold/>
       <Label text={shortSha(point().sha)+" → "+shortSha(point().original)} mono tone="accent"/>
-      <Label text="This changes local history and files. Remotes stay unchanged." tone="modified" size="meta"/>
+      <Label text={t("This changes local history and files. Remotes stay unchanged.")} tone="modified" size="meta"/>
       <View class="flex-row justify-end">
         <Button label="Cancel" action={()=>w.restoring.set(false)}/>
         <Button label="Restore history" primary disabled={!!w.writing() || w.busy().includes("Changes")} action={()=>{

@@ -1,3 +1,4 @@
+import { t } from "../settings/i18n";
 import { shortSha } from "../git/parse";
 import { View, signal, effect } from "nsh";
 import { Input, MenuButton } from "nsh/base";
@@ -13,9 +14,9 @@ export function SyncMenu(p:{w:Workbench}) {
     const tracking=w.current()?.remote;
     const choices:{label:string;action:SyncAction;remote:string}[] = [];
     if (tracking && w.remotes().includes(tracking)) {
-      choices.push({label:"Push…",action:"Push",remote:tracking});
-      choices.push({label:"Pull…",action:"Pull",remote:tracking},
-        {label:"Pull with rebase…",action:"Pull with rebase",remote:tracking});
+      choices.push({label:t("Push…"),action:"Push",remote:tracking});
+      choices.push({label:t("Pull…"),action:"Pull",remote:tracking},
+        {label:t("Pull with rebase…"),action:"Pull with rebase",remote:tracking});
     }
     for (const remote of w.remotes()) {
       if (w.current() && !tracking && !w.current()?.trackingRef)
@@ -23,9 +24,9 @@ export function SyncMenu(p:{w:Workbench}) {
       choices.push({label:"Fetch "+remote,action:"Fetch",remote},
         {label:"Fetch & prune "+remote+"…",action:"Fetch & prune",remote});
     }
-    choices.push({label:"Fetch all",action:"Fetch all",remote:""});
+    choices.push({label:t("Fetch all"),action:"Fetch all",remote:""});
     if (tracking && w.remotes().includes(tracking) && w.refs().some(r=>r.kind==="Remotes" && r.full===w.current()?.trackingRef))
-      choices.push({label:"Force push with lease…",action:"Force push",remote:tracking});
+      choices.push({label:t("Force push with lease…"),action:"Force push",remote:tracking});
     return choices.map(item=>({...item,id:JSON.stringify([item.action,item.remote])}));
   }
   return <MenuButton accessibilityLabel="Sync" disabled={!!w.writing() || !!w.pending() || w.busy().includes("Changes") || !w.remotes().length}
@@ -67,7 +68,7 @@ export function SyncDialog(p:{w:Workbench}) {
     <View class="absolute self-center p-4 gap-3 rounded-xl shadow-lg"
       style={{top:52,width:420,backgroundColor:colors().canvas,borderColor:colors().line,borderWidth:1}}>
       <Label text={req().action+" · "+req().remote} bold size="title"/>
-      <If when={req().action==="Fetch & prune"}><Label text="Remove stale remote-tracking references." tone="modified"/></If>
+      <If when={req().action==="Fetch & prune"}><Label text={t("Remove stale remote-tracking references.")} tone="modified"/></If>
       <If when={req().action==="Force push"}>
         <Label text={"Replace "+req().ref?.upstream+" with "+req().head} tone="negative" bold/>
         <Label text={shortSha(req().lease ?? "")+" → "+shortSha(req().sha)+" · Force with lease"} mono/>
@@ -77,7 +78,7 @@ export function SyncDialog(p:{w:Workbench}) {
       </If>
       <If when={req().action==="Publish"}>
         <Label text={req().head+" → "+req().remote+"/"+req().head} tone="accent"/>
-        <Label text="Set this remote branch as upstream." tone="muted"/>
+        <Label text={t("Set this remote branch as upstream.")} tone="muted"/>
       </If>
       <If when={req().action==="Push"}>
         <Label text={req().head+" → "+req().ref?.upstream} tone="accent"/>

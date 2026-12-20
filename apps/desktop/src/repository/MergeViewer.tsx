@@ -1,3 +1,4 @@
+import { t } from "../settings/i18n";
 import { keymap, signal, View } from "nsh";
 import { Editor } from "nsh/base";
 import { colors } from "../design/theme";
@@ -73,13 +74,13 @@ export function MergeViewer(p:{w:Workbench; conflict:Conflict; source:MergeSourc
     return <View class="flex-1 gap-1" style={{backgroundColor:colors().sidebar}}>
       <View class="px-2 py-1"><Label text={title} bold size="meta"/></View>
       <Editor class="flex-1" accessibilityLabel={title} readOnly={!center || busy() || confirm() || (complete() && !!remaining())}
-        placeholder="Empty" value={get()} onChange={e=>{if(center) edit(e.value);}} decorations={marks()}
+        placeholder={t("Empty")} value={get()} onChange={e=>{if(center) edit(e.value);}} decorations={marks()}
         language={path} softWrap={w.diffOptions().wrap} lineNumbers={w.diffOptions().numbers} highlighting={w.diffOptions().syntax}
         fontFamily={w.diffOptions().family} fontSize={w.diffOptions().size} lineHeight={w.diffOptions().size+w.diffOptions().spacing}/>
     </View>;
   }
   return <If when={!stale()} else={<View class="flex-1 gap-2 p-3">
-    <Label text="File changed. Previous draft cannot be applied." tone="negative"/>
+    <Label text={t("File changed. Previous draft cannot be applied.")} tone="negative"/>
     <Button label="Discard old draft" action={()=>{w.mergeDrafts.delete(path);stale.set(false);}}/>
     <Button label="Whole file" action={p.close}/>
   </View>}><View class="flex-1 gap-1">

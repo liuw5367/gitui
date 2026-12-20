@@ -1,0 +1,60 @@
+import { settings } from "./store";
+
+// 仅翻译界面文案。文件名、提交内容、分支名、用户输入和 Git 原始输出保持原样。
+const zh:Record<string,string>={
+  Settings:"设置",General:"通用",Repositories:"仓库",Tools:"工具",Updates:"更新",Language:"语言",
+  Compact:"紧凑",Absolute:"绝对日期",Relative:"相对时间","Save settings":"保存设置",Cancel:"取消",
+  "Reset paths":"重置路径",Detect:"检测",Scan:"扫描","Clear scan":"清空扫描结果","Browse…":"浏览…",
+  "Check for updates":"检查更新","Open Repository…":"打开仓库…","Switch repository":"切换仓库",
+  "Recent repositories":"最近仓库","Recent & scanned repositories":"最近和扫描到的仓库","No recent repositories":"暂无最近仓库",
+  "Search or paste an absolute path":"搜索或粘贴绝对路径","Opening repository…":"正在打开仓库…",
+  Open:"打开",Close:"关闭",Save:"保存",Clear:"清除",Ready:"就绪",Gallery:"组件库",Refresh:"刷新","Refreshing…":"刷新中…",
+  "View errors":"查看错误",Activity:"活动",Details:"详情","Git operations":"Git 操作","Recent commands":"最近命令","Cancel push":"取消推送",
+  Changes:"变更",Branches:"分支",Commit:"提交",History:"历史",Author:"作者",Authors:"作者",Date:"日期",
+  "Message or SHA":"提交信息或 SHA","Load more":"加载更多","Load newer":"加载较新记录",Latest:"最新",
+  "No matching commits":"无匹配提交","Loading…":"加载中…","Loading changes…":"正在加载变更…","Working tree clean":"工作区干净",
+  Changelists:"变更列表",Staging:"暂存区","Git Staging Area":"Git 暂存区","Default Changelist":"默认变更列表",
+  "Unversioned Files":"未跟踪文件",Conflicts:"冲突",Staged:"已暂存",Unstaged:"未暂存",Untracked:"未跟踪",
+  "Filter files":"筛选文件","No matching files":"无匹配文件","No changes":"没有变更",List:"列表",Tree:"树形",
+  "Commit message":"提交信息",Amend:"修订","No-verify":"跳过钩子","Amend commit":"修订提交","Commit checked":"提交所选",
+  "Commit & Push":"提交并推送",Create:"新建",Delete:"删除",Rename:"重命名","New name":"新名称","Set active":"设为当前",
+  Active:"当前","Move checked here":"移入勾选文件","Move selected here":"移入所选文件","Deleting a list returns files to Default.":"删除列表后文件将回到默认列表。",
+  "Switch branch":"切换分支","New branch":"新建分支","New branch name":"新分支名","Local and remote branches":"本地和远程分支",
+  "Search branches and tags":"搜索分支和标签",Local:"本地",Remotes:"远程",Tags:"标签",Switch:"切换",Track:"跟踪",
+  "Checkout tracking branch…":"检出跟踪分支…","New branch from here…":"从此处新建分支…","Checkout commit…":"检出提交…",
+  "Rename branch…":"重命名分支…","Delete branch…":"删除分支…","Merge into current…":"合并到当前分支…","Rebase current onto…":"将当前分支变基到…",
+  "Edit commit message…":"编辑提交信息…","Squash commits…":"压缩提交…","Interactive rebase…":"交互式变基…","Undo last rewrite…":"撤销上次改写…",
+  "Create and switch to a new local branch.":"创建并切换至本地新分支。","Delete this merged local branch?":"删除已合并的本地分支？",
+  "Detached HEAD · create a branch to keep new commits.":"分离 HEAD，创建分支以保留新提交。","Cherry-pick…":"挑选提交…",
+  Merge:"合并",Rebase:"变基","Cherry-pick":"挑选提交",Squash:"压缩提交","Edit message":"编辑信息","Interactive rebase":"交互式变基",
+  "Auto stash":"自动储藏","Fetch all":"获取全部","Pull…":"拉取…","Pull with rebase…":"拉取并变基…","Push…":"推送…","Force push with lease…":"带租约强制推送…",
+  Pull:"拉取","Pull with rebase":"拉取并变基",Push:"推送",Publish:"发布","Force push":"强制推送",
+  "Manage stashes…":"管理储藏…","Stash tracked changes…":"储藏已跟踪修改…","Pop stash…":"弹出储藏…","Pop stash":"弹出储藏",
+  Stash:"储藏",Stashes:"储藏列表","Stash name":"储藏名称","Save stash":"保存储藏","Include untracked":"包含未跟踪文件",
+  "Auto stash by default":"默认自动储藏","Review stash":"检查储藏",Apply:"应用",Pop:"弹出",Drop:"删除",
+  "Review conflicts":"查看冲突","Mark resolved…":"标记解决…","Mark resolved":"标记解决","Resolve blocks":"逐块解决",
+  "Ready to continue":"可继续",Continue:"继续",Abort:"中止",Skip:"跳过","Accept Yours":"采用我方","Accept Theirs":"采用对方",
+  "Take Left":"采用左侧","Take Right":"采用右侧","Take Both":"保留双方","Full result":"完整结果","Whole file":"整个文件",
+  "Apply result":"应用结果","Confirm result":"确认保存","Reset full edits":"重置全文修改",Blocks:"冲突块",Empty:"空",
+  "Edited externally? Refresh before staging.":"外部编辑后请先刷新。","Discard old draft":"放弃旧草稿",
+  "Working tree":"工作区","Discard draft":"放弃草稿",Reload:"重新加载",Index:"暂存区",Compare:"比较",Separate:"分别查看",
+  Unified:"统一",Split:"分栏","Select changes…":"选择变更…","Next change  ⌘]":"下一处变更  ⌘]","Previous change  ⌘[":"上一处变更  ⌘[",
+  "Ignore whitespace":"忽略空白","Reset Diff settings":"重置差异设置","Expand unchanged":"展开未修改内容","Collapse unchanged":"折叠未修改内容",
+  "Font family":"字体","Line spacing":"行距","Font size":"字号","Syntax highlighting":"语法高亮","Line numbers":"行号","Soft wrap":"自动换行",
+  "Inline differences":"行内差异",Stage:"暂存",Unstage:"取消暂存","Add to .gitignore":"添加到 .gitignore",
+  "Discard unstaged changes…":"丢弃未暂存修改…","Discard changes":"丢弃修改","Cannot be undone.":"此操作无法撤销。",
+  "Filter by":"筛选条件","Find branch":"查找分支","Find author or email":"查找作者或邮箱","Repository files":"仓库文件","Changed files":"变更文件",
+  "Copy patch":"复制补丁","Copy text":"复制文本","Clear selection":"清除选择","Restore history":"恢复历史",
+  "Change actions":"变更操作","Copy error":"复制错误","Select merge commits separately.":"请单独选择合并提交。",
+  "Set this remote branch as upstream.":"设此远程分支为上游。","Remove stale remote-tracking references.":"清理已失效的远程跟踪引用。",
+  "Commit or stash tracked changes first.":"请先提交或储藏已跟踪的变更。","Replay order · oldest first":"重放顺序 · 从旧到新",
+  "This changes local history and files. Remotes stay unchanged.":"这将更改本地历史和文件，远端保持不变。",
+  "This rewrites local history. Published commits may require a force push.":"此操作会改写本地历史。已发布的提交可能需要强制推送。",
+  "Squash joins messages. Fixup keeps the previous message. Drop removes a commit.":"Squash 合并消息，Fixup 保留上一条消息，Drop 删除提交。",
+};
+export const chinese=()=>settings().language==="中文";
+export function t(label:string):string {
+  if (!chinese()) return label;
+  if (label.startsWith("Confirm ")) return "确认"+t(label.slice(8));
+  return Object.prototype.hasOwnProperty.call(zh,label)?zh[label]:label;
+}

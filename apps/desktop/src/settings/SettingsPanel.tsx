@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { List, signal, View } from "nsh";
 import { Input } from "nsh/base";
 import { colors } from "../design/theme";
@@ -77,7 +78,7 @@ export function SettingsPanel(p:{close:()=>void; open:(path:string)=>void}) {
         </If>
         <If when={page()==="Repositories"}>
           <View class="flex-row gap-2 items-center">
-            <Input class="flex-1" accessibilityLabel="Scan folder" placeholder="/Users/…/Projects" value={folder()} onChange={e=>folder.set(e.value)} style={fieldStyle()}/>
+            <Input class="flex-1" accessibilityLabel="Scan folder" placeholder={t("/Users/…/Projects")} value={folder()} onChange={e=>folder.set(e.value)} style={fieldStyle()}/>
             <Button label="Browse…" disabled={busy()} action={()=>void task(async()=>{const path=await chooseFolder();if(path) folder.set(path);})}/>
             <Button label="Scan" primary disabled={busy() || !folder()} action={()=>void task(search)}/>
           </View>
@@ -94,7 +95,7 @@ export function SettingsPanel(p:{close:()=>void; open:(path:string)=>void}) {
         </If>
         <If when={page()==="Updates"}>
           <Label text={"GitUI  "+version} bold size="heading"/>
-          <Label text="liuw5367/gitui · GitHub Releases" tone="muted"/>
+          <Label text={t("liuw5367/gitui · GitHub Releases")} tone="muted"/>
           <View class="flex-row gap-2">
             <Button label="Check for updates" primary disabled={busy()} action={()=>void task(check)}/>
             <Button label={latest()?"Open "+latest():"GitHub Releases"} disabled={busy()} action={()=>void task(()=>openRelease(latest()))}/>

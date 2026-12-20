@@ -1,3 +1,4 @@
+import { t } from "../settings/i18n";
 import { Scroll, signal, View } from "nsh";
 import { Input } from "nsh/base";
 import { colors } from "../design/theme";
@@ -37,9 +38,9 @@ export function ListManager(p: { w: Workbench; close: () => void }) {
   return <Scroll class="flex-1">
     <Each of={w.lists().lists}>{item => <View role="button" onPress={() => id.set(item().id)}
       class="flex-row items-center p-2" style={{backgroundColor:item().id === id() ? colors().selected : undefined}}>
-      <Label grow text={item().title} /><If when={w.lists().active === item().id}><Label text="Active" tone="accent" /></If>
+      <Label grow text={item().title} /><If when={w.lists().active === item().id}><Label text={t("Active")} tone="accent" /></If>
     </View>}</Each>
-    <Input accessibilityLabel="List name" placeholder="New name" value={name()} onChange={e => name.set(e.value)}
+    <Input accessibilityLabel="List name" placeholder={t("New name")} value={name()} onChange={e => name.set(e.value)}
       style={fieldStyle("canvas")} />
     <View class="flex-row">
       <Button label="Create" disabled={!valid()} action={() => change("Create")} />
@@ -48,6 +49,6 @@ export function ListManager(p: { w: Workbench; close: () => void }) {
     </View>
     <Button label="Set active" action={() => change("Activate")} />
     <Button label={w.checked().size ? "Move checked here" : "Move selected here"} disabled={!paths().length || w.active()?.source==="conflict"} action={() => change("Move")} />
-    <Label text="Deleting a list returns files to Default." size="small" tone="muted" />
+    <Label text={t("Deleting a list returns files to Default.")} size="small" tone="muted" />
   </Scroll>;
 }

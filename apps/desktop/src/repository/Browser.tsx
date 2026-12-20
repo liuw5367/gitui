@@ -1,3 +1,4 @@
+import { t } from "../settings/i18n";
 import { loadSettings, settings, settingsError } from "../settings/store";
 import { SettingsPanel } from "../settings/SettingsPanel";
 import { pendingWrite } from "./workbench";
@@ -93,16 +94,16 @@ export function Browser() {
           <Button primary icon="FolderOpen" label="Open Repository…" action={browse} />
         </View>
         <View class="flex-row items-center gap-2">
-          <Input accessibilityLabel="Repository path" class="flex-1" placeholder="Search or paste an absolute path"
+          <Input accessibilityLabel="Repository path" class="flex-1" placeholder={t("Search or paste an absolute path")}
             value={query()} onChange={e => query.set(e.value)}
             onSubmit={() => activate(query().startsWith("/") ? query() : matches()[0])}
             style={fieldStyle()} />
           <Button label="Open" disabled={!query().startsWith("/") || busy()} action={() => activate(query())} />
         </View>
-        <If when={busy()}><Label text="Opening repository…" tone="muted" /></If>
+        <If when={busy()}><Label text={t("Opening repository…")} tone="muted" /></If>
         <If when={error()}><View selectable><Text style={{ color: colors().negative, fontSize: type.meta }}>{error()}</Text></View></If>
-        <Label text={settings().repositories.length?"Recent & scanned repositories":"Recent repositories"} size="meta" bold tone="muted" />
-        <If when={!matches().length}><Label text="No recent repositories" tone="muted" /></If>
+        <Label text={t(settings().repositories.length?"Recent & scanned repositories":"Recent repositories")} size="meta" bold tone="muted" />
+        <If when={!matches().length}><Label text={t("No recent repositories")} tone="muted" /></If>
         <Scroll style={{ flexShrink: 1 }}>
           <Each of={matches().slice(0,60)}>{path =>
             <View class="flex-row items-center gap-2">

@@ -1,3 +1,4 @@
+import { t } from "../settings/i18n";
 import { signal, View } from "nsh";
 import { MenuButton } from "nsh/base";
 import { colors } from "../design/theme";
@@ -25,10 +26,10 @@ export function StashActions(p:{w:Workbench}) {
   return <If when={choice()} else={
     <MenuButton accessibilityLabel="Stash actions" disabled={blocked()} style={{width:26,height:28}}
       class="items-center justify-center" items={[
-        {id:"manage",label:"Manage stashes…"},
-        {id:"stash",label:"Stash tracked changes…",disabled:!dirty()},
+        {id:"manage",label:t("Manage stashes…")},
+        {id:"stash",label:t("Stash tracked changes…"),disabled:!dirty()},
         ...(w.stash()?[{id:"summary",label:w.stash()!.title,disabled:true}]:[]),
-        {id:"pop",label:"Pop stash…",disabled:dirty() || !w.stash()}
+        {id:"pop",label:t("Pop stash…"),disabled:dirty() || !w.stash()}
       ]} onSelect={e=>{
         if (e.id==="manage") w.stashOpen.set(true);
         else if (e.id==="stash") choice.set({saved:null});

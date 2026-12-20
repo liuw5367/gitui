@@ -1,3 +1,4 @@
+import { t } from "../settings/i18n";
 import { View } from "nsh";
 import { MenuButton } from "nsh/base";
 import { changeFiles } from "../git/write";
@@ -18,10 +19,10 @@ export function FileActions(p: { w: Workbench }) {
     <MenuButton accessibilityLabel="Checked file actions" disabled={w.files().some(f=>f.source==="conflict") || !w.checked().size || !!w.writing()}
       style={{width:26,height:28}} class="items-center justify-center"
       items={[
-        {id:"Stage",label:"Stage",disabled:w.included().some(f => f.source==="index")},
-        {id:"Unstage",label:"Unstage",disabled:w.included().some(f => f.source!=="index")},
-        {id:"Ignore",label:"Add to .gitignore",disabled:w.included().some(f => f.source!=="untracked")},
-        {id:"Discard",label:"Discard unstaged changes…",destructive:true,
+        {id:"Stage",label:t("Stage"),disabled:w.included().some(f => f.source==="index")},
+        {id:"Unstage",label:t("Unstage"),disabled:w.included().some(f => f.source!=="index")},
+        {id:"Ignore",label:t("Add to .gitignore"),disabled:w.included().some(f => f.source!=="untracked")},
+        {id:"Discard",label:t("Discard unstaged changes…"),destructive:true,
           disabled:w.included().some(f => f.source!=="work" || !["M","D","T"].includes(f.status))},
       ]} onSelect={e => e.id==="Discard" ? pending.set(w.included()) : execute(e.id,w.included())}>
       <Icon name="Ellipsis" color={w.checked().size ? colors().ink : colors().muted} />
@@ -35,7 +36,7 @@ export function ConfirmDiscard(p: { w: Workbench }) {
       <View class="p-3 justify-center gap-2" style={{backgroundColor:colors().canvas,zIndex:10}}>
         <Label text={"Discard "+pending().length+" unstaged changes?"} bold tone="negative" />
         <Label text={pending()[0]?.path ?? ""} />
-        <Label text="Cannot be undone." />
+        <Label text={t("Cannot be undone.")} />
         <Button label="Cancel" action={() => pending.set([])} />
         <Button label="Discard changes" action={() => {
           const files = pending();
