@@ -14,59 +14,67 @@ import { Icon } from "../ui/Icon";
 import type { Workbench } from "./workbench";
 
 export function Timeline(p: {w: Workbench}) {
-  const w = p.w;
+
   const multi = signal(false);
   function openFilter(tab:string) {
-    w.filterTab.set(tab);
-    w.filtering.set(true);
+    p.w.filterTab.set(tab);
+    p.w.filtering.set(true);
   }
   const wide = signal(true);
   const dateWidth=()=>Math.ceil((settings().date==="Absolute"?145:85)*type.meta/12);
   const shaWidth=()=>Math.ceil(58*type.small/11);
   let ref: ListRef | undefined;
   let delay: number | undefined;
-  cleanup(() => { clearTimeout(delay); ref=undefined; });
-  const showGraph = () => !w.fileScope() && !w.search() && !w.authors().length && w.tab()!=="Branches";
-  const picked = computed(()=>new Set(w.picked().map(item=>item.sha)));
-  const lanes = computed(() => graph(showGraph()?w.history():[]));
+  cleanup(() => { ref=undefined; });
+  effect(()=>{
+    // 会话改变时重置多选，并取消上一仓库的搜索延时。
+    void p.w;
+    multi.set(false);
+    return ()=>clearTimeout(delay);
+  });
+  const showGraph = () => !p.w.fileScope() && !p.w.search() && !p.w.authors().length && p.w.tab()!=="Branches";
+  const picked = computed(()=>new Set(p.w.picked().map(item=>item.sha)));
+  const lanes = computed(() => graph(showGraph()?p.w.history():[]));
   const graphWidth = computed(() => Math.min(wide()?100:48,16+12*Math.max(0,...Array.from(lanes().values(),l => l.column))));
   const badges = computed(() => {
     const map = new Map<string,string>();
-    for (const r of w.refs()) if (r.current || !map.has(r.sha)) map.set(r.sha,r.name);
+    for (const r of p.w.refs()) if (r.current || !map.has(r.sha)) map.set(r.sha,r.name);
     return map;
   });
   effect(() => {
-    const target = w.target();
-    if (!target || w.tab() !== "Branches") return;
-    const index = w.history().findIndex(c => c.sha === target.sha);
+    const target = p.w.target();
+    if (!target || p.w.tab() !== "Branches") return;
+    const index = p.w.history().findIndex(c => c.sha === target.sha);
     if (index >= 0) {
       const timer = setTimeout(() => ref?.scrollToIndex({index,viewPosition:0.35,animated:false}),40);
       return () => clearTimeout(timer);
     }
   });
   function move(delta: number, shift:boolean) {
-    const current=w.history().findIndex(c => c.sha === w.selected()?.sha);
-    const last=w.history().length-1;
+    const current=p.w.history().findIndex(c => c.sha === p.w.selected()?.sha);
+    const last=p.w.history().length-1;
     const i=current<0?(delta>1?last:0):Math.max(0,Math.min(last,current+delta));
     if (i===current) return;
-    if (w.history()[i]) {
-      w.select(w.history()[i],{platform:false,shift});
+    if (p.w.history()[i]) {
+      p.w.select(p.w.history()[i],{platform:false,shift});
       ref?.scrollToIndex({index:i,viewPosition:0.5,animated:false});
     }
   }
+  // 原生列表可能刚切换数据源，丢弃仍指向旧行的点击和右键事件。
+  const currentRow=(sha:string)=>p.w.history().some(row=>row.sha===sha);
   return <View class="flex-1" onLayout={e => wide.set(e.bounds.size.width > 670)}>
     <View class="flex-row items-center px-3 gap-2 h-11">
-      <If when={w.fileScope()} else={<Label text={t("History")} size="title" bold />}>{scope =>
+      <If when={p.w.fileScope()} else={<Label text={t("History")} size="title" bold />}>{scope =>
         <View class="flex-row items-center" style={{maxWidth:wide()?240:145}}>
           <Label text={scope().path} size="meta" bold tone="accent"/>
-          <Button label="Exit file history" compact icon="X" action={() => w.follow(null)}/>
+          <Button label="Exit file history" compact icon="X" action={() => p.w.follow(null)}/>
         </View>
       }</If>
-      <Label text={w.busy().includes("History") ? t("Loading…") : w.range()} tone="muted" size="meta" grow />
+      <Label text={p.w.busy().includes("History") ? t("Loading…") : p.w.range()} tone="muted" size="meta" grow />
       <Button label="Select commits" compact icon="SquareCheck" primary={multi()} action={() => multi.set(!multi())}/>
-      <If when={!w.fileScope()}>
+      <If when={!p.w.fileScope()}>
       <Each of={["Branches","Authors"]}>{tab=>{
-        const count=()=>tab()==="Branches"?w.branches().length:w.authors().length;
+        const count=()=>tab()==="Branches"?p.w.branches().length:p.w.authors().length;
         return <View role="button" focusable accessibilityLabel={"Filter "+tab()} onPress={()=>openFilter(tab())}
           class="flex-row items-center gap-1 px-1 rounded-md hover:bg-black/5 dark:hover:bg-white/10"
           style={{height:layout.button,backgroundColor:count()?colors().selected:undefined}}>
@@ -75,15 +83,16 @@ export function Timeline(p: {w: Workbench}) {
         </View>;
       }}</Each>
       </If>
-      <If when={!w.fileScope()}><View class="flex-row items-center px-2 gap-1 rounded-md" style={{backgroundColor:colors().sidebar}}>
+      <If when={!p.w.fileScope()}><View class="flex-row items-center px-2 gap-1 rounded-md" style={{backgroundColor:colors().sidebar}}>
         <Icon name="Search" color={colors().muted} size={glyph.small}/>
-        <Input accessibilityLabel="Search commits" value={w.search()} placeholder={t(wide()?"Message or SHA":"Search commits")}
+        <Input accessibilityLabel="Search commits" value={p.w.search()} placeholder={t(wide()?"Message or SHA":"Search commits")}
           onChange={e => {
-            w.search.set(e.value);
-            w.cancel("History");
-            w.more.set(false);
+            p.w.search.set(e.value);
+            p.w.cancel("History");
+            p.w.more.set(false);
             clearTimeout(delay);
-            delay = setTimeout(() => w.loadHistory(),240);
+            const owner=p.w;
+            delay = setTimeout(() => { if(p.w===owner) owner.loadHistory(); },240);
           }} style={searchStyle(wide()?190:104)} />
       </View></If>
     </View>
@@ -94,25 +103,25 @@ export function Timeline(p: {w: Workbench}) {
       <View style={{width:dateWidth()}}><Label text={t("Date")} size="meta" tone="muted"/></View>
       <View style={{width:shaWidth()}}><Label text={t("SHA")} size="meta" tone="muted"/></View>
     </View>
-    <If when={!w.history().length && !w.busy().includes("History")}>
-      <View class="items-center py-8"><Label text={w.errors().History || t("No matching commits")} tone="muted"/></View>
+    <If when={!p.w.history().length && !p.w.busy().includes("History")}>
+      <View class="items-center py-8"><Label text={p.w.errors().History || t("No matching commits")} tone="muted"/></View>
     </If>
-    <If when={w.start()}>
+    <If when={p.w.start()}>
       <View class="flex-row justify-center">
-        <Button label="Latest" action={() => w.loadHistory()} />
-        <Button label="Load newer" action={() => w.loadHistory(false,true)} />
+        <Button label="Latest" action={() => p.w.loadHistory()} />
+        <Button label="Load newer" action={() => p.w.loadHistory(false,true)} />
       </View>
     </If>
-    <List class="flex-1" maintainVisibleContentPosition={{}} each={w.history()} estimatedItemSize={layout.historyRow} keyExtractor={item => item.sha}
-      ref={node => {ref=node;}} onLoadMore={() => w.loadHistory(true)} loadMoreThreshold={1}
+    <List class="flex-1" maintainVisibleContentPosition={{}} each={p.w.history()} estimatedItemSize={layout.historyRow} keyExtractor={item => item.sha}
+      ref={node => {ref=node;}} onLoadMore={() => p.w.loadHistory(true)} loadMoreThreshold={1}
       onKeyDown={e => {
-        if(w.filtering()) return;
-        const step=e.key==="ArrowUp"?-1:e.key==="ArrowDown"?1:e.key==="Home"?-w.history().length:e.key==="End"?w.history().length:0;
+        if(p.w.filtering()) return;
+        const step=e.key==="ArrowUp"?-1:e.key==="ArrowDown"?1:e.key==="Home"?-p.w.history().length:e.key==="End"?p.w.history().length:0;
         if(step) move(step,e.modifiers.shift); }}>
       {c => <View class="flex-row items-center px-4 gap-3 hover:bg-black/5 dark:hover:bg-white/10"
-        style={{height:layout.historyRow,backgroundColor:(picked().size ? picked().has(c().sha) : w.selected()?.sha === c().sha) ? colors().selected : undefined}}
-        onContextMenu={e=>context(w,{kind:"Commit",name:c().title,sha:c().sha,current:false},e)}
-        role="button" focusable onPress={e => w.select(c(),{platform:multi() || e.modifiers.platform,shift:e.modifiers.shift})}>
+        style={{height:layout.historyRow,backgroundColor:(picked().size ? picked().has(c().sha) : p.w.selected()?.sha === c().sha) ? colors().selected : undefined}}
+        onContextMenu={e=>currentRow(c().sha) && context(p.w,{kind:"Commit",name:c().title,sha:c().sha,current:false},e)}
+        role="button" focusable onPress={e => currentRow(c().sha) && p.w.select(c(),{platform:multi() || e.modifiers.platform,shift:e.modifiers.shift})}>
         <If when={showGraph() && lanes().get(c().sha) && lanes().get(c().sha)!.column*12+12 <= graphWidth()}
           else={<Icon name={c().parents.length > 1 ? "GitMerge":"GitCommitHorizontal"} color={colors().accent} />}>
           <Graph row={lanes().get(c().sha)!} width={graphWidth()} />
@@ -128,7 +137,7 @@ export function Timeline(p: {w: Workbench}) {
         <View style={{width:shaWidth()}}><ShortSha value={c().sha} /></View>
       </View>}
     </List>
-    <If when={w.more()}><Button label="Load more" action={() => w.loadHistory(true)} /></If>
+    <If when={p.w.more()}><Button label="Load more" action={() => p.w.loadHistory(true)} /></If>
     </View>
   </View>;
 }

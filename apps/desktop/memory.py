@@ -95,7 +95,7 @@ with tempfile.TemporaryDirectory(dir="/private/tmp", prefix="gitui-perf-") as di
         inject(path,source[start:source.index("</List>",start)],'{c => <View style={{height:layout.historyRow}}><Label text={c().title}/></View>}')
     if args.no_graph: inject("src/repository/Timeline.tsx","const showGraph = () =>","const showGraph = () => false &&")
     if args.no_timeline:
-        inject("src/repository/Viewer.tsx","<Timeline w={w} />","<View />")
+        inject("src/repository/Viewer.tsx","<Timeline w={p.w} />","<View />")
     if args.no_history:
         inject("src/repository/workbench.ts","    this.loadHistory();\n    this.cancel(\"Statistics\");",'    this.cancel("Statistics");')
     inject("src/repository/Browser.tsx","recent().then",'Promise.resolve([]).then' if args.welcome else f'Promise.resolve(["{repo}"]).then')
@@ -152,7 +152,7 @@ with tempfile.TemporaryDirectory(dir="/private/tmp", prefix="gitui-perf-") as di
     if args.timeline_only:
         workspace="src/repository/Workspace.tsx"
         inject(workspace,'import { Viewer } from "./Viewer";','import { Timeline } from "./Timeline";')
-        inject(workspace,"<Viewer w={w} />","<Timeline w={w} />")
+        inject(workspace,"<Viewer w={p.w} />","<Timeline w={p.w} />")
     if args.no_diff_view:
         path="src/repository/Viewer.tsx"
         source=(app/path).read_text()
@@ -166,7 +166,7 @@ with tempfile.TemporaryDirectory(dir="/private/tmp", prefix="gitui-perf-") as di
         inject("probe.ts","sessions:0","mounted:0,activate:async (_path:string)=>{},root:'',sessions:0")
         inject(browser,"import { t }",'import { live } from "../../probe";\nimport { t }')
         inject(browser,"  void loadSettings()", "  live.activate=activate; cleanup(()=>{live.activate=async()=>{};});\n  void loadSettings()")
-        inject("src/repository/Workspace.tsx","  live.sessions++;","  live.sessions++; live.mounted++; live.root=p.repo.root;")
+        inject("src/repository/Workspace.tsx","  live.sessions++;","  live.sessions++; live.mounted++; live.root=w.repo.root;")
         inject("App.tsx","await wait(600);","""if (round+1<COUNT) {
         const path=round%2?"FIRST":"SECOND";
         const mounted=live.mounted;
@@ -265,6 +265,11 @@ with tempfile.TemporaryDirectory(dir="/private/tmp", prefix="gitui-perf-") as di
                     heap.check_returncode()
                     result=subprocess.run(["vmmap","-summary",str(child.pid)],capture_output=True,text=True,timeout=15)
                     result.check_returncode()
+                    if args.repositories and phase=="closed":
+                        # 保持窗口关闭，等待运行时和原生分配器延迟回收，再用相同口径采样。
+                        time.sleep(10)
+                        later=subprocess.check_output(["vmmap","-summary",str(child.pid)],text=True,timeout=10)
+                        print("After 10s",next(line for line in later.splitlines() if line.startswith("Physical footprint:")),flush=True)
                     (root/f"resume{phase}{i}").touch()
                     for line in result.stdout.splitlines():
                         if line.startswith(("Physical footprint","MALLOC","VM_ALLOCATE","IOSurface","TOTAL ")): print(line,flush=True)
@@ -278,7 +283,8 @@ with tempfile.TemporaryDirectory(dir="/private/tmp", prefix="gitui-perf-") as di
                         assert state["root"]==str(other if i%2 else repo)
                         if "rows" in state:
                             if i==0: initial_rows=state["rows"]
-                            assert state["rows"]<=initial_rows*2, "Previous repository rows retained"
+                            assert initial_rows>0 and state["rows"]<=initial_rows*2, "Previous repository rows retained"
+                            assert state["created"]<initial_rows*2, "History list rebuilt on switch"
                     if args.filters:
                         # 允许初次布局调整可见行，但打开筛选不应每次重建整张列表。
                         if i==0: initial_rows=state["created"]

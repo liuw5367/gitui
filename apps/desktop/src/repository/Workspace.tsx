@@ -12,23 +12,61 @@ import { cleanup, effect, keymap, lifecycle, signal, View } from "nsh";
 import { colors, glyph, layout, transition } from "../design/theme";
 import { Button, Label } from "../ui/Controls";
 import { Icon } from "../ui/Icon";
-import { Workbench } from "./workbench";
+import type { Workbench } from "./workbench";
 import { splitPreference } from "../ui/split";
 import { Panel } from "./Panel";
-import type { Repository } from "./open";
+
 import { openGallery } from "../ui/Gallery";
 
-export function Workspace(p: { repo: Repository; settings:()=>void; switcher: () => void; onWriting:(value:boolean) => void }) {
-  const w = new Workbench(p.repo);
-  effect(() => { p.onWriting(!!w.writing()); });
-  cleanup(() => w.dispose());
+export function Workspace(p: { w: Workbench; settings:()=>void; switcher: () => void; onWriting:(value:boolean) => void }) {
   const width = signal(1160);
   const repositoryWidth=signal(150);
   const narrow = () => width() < 920;
   const sidebar = splitPreference("layout.sidebar", layout.sidebar, 264, 480);
   const panelWidth = () => Math.min(sidebar.value(), Math.max(264, width()-482));
   let origin = 0;
-  const activity = signal(false);
+  const activity=signal(false);
+  // 工作台会话独立销毁，只有历史列表跨仓库保持挂载。
+  return <View class="flex-1" onLayout={e => width.set(e.bounds.size.width)} style={{ backgroundColor: colors().canvas }}>
+    <Each of={[p.w]}>{item=><SessionToolbar w={item()} settings={p.settings} switcher={p.switcher}
+      onWriting={p.onWriting} narrow={narrow()} measure={v=>repositoryWidth.set(v)}
+      activity={activity} />}</Each>
+    <View class="flex-row flex-1">
+      <Each of={[p.w]}>{item=><If when={item().sidebar()}>
+        <Panel w={item()} width={panelWidth()} />
+        <View accessibilityLabel="Resize sidebar" class="items-center hover:bg-black/5 dark:hover:bg-white/10"
+          style={{width:6,cursor:"col-resize"}}
+          onTouchStart={e => { sidebar.begin(); origin=panelWidth()-e.pageX; }}
+          onTouchMove={e => sidebar.move(Math.min(width()-482,Math.round(origin+e.pageX)))}
+          onTouchEnd={() => sidebar.save()}>
+          <View class="flex-1" style={{width:1,backgroundColor:colors().line}} />
+        </View>
+      </If>}</Each>
+      <Viewer w={p.w} />
+    </View>
+    <Each of={[p.w]}>{item=>{
+      const w=item();
+      return <>
+        <StatusBar w={w} open={() => activity.set(true)} />
+        <If when={w.editorPath()!==null}><FileEditor w={w}/></If>
+        <If when={w.stashOpen()}><StashManager w={w} /></If>
+        <SyncDialog w={w}/>
+        <BranchDialog w={w} left={Math.min(width()-336,layout.repositoryLeft+repositoryWidth()+17)} />
+        <RestoreDialog w={w}/>
+        <If when={w.lines()}><LinePicker w={w}/></If>
+        <If when={w.rewrite()}>{req=><RewriteDialog w={w} request={req()}/>}</If>
+        <If when={activity()}><Activity w={w} close={() => activity.set(false)}/></If>
+      </>;
+    }}</Each>
+  </View>;
+}
+
+function SessionToolbar(p:Parameters<typeof Workspace>[0] & {narrow:boolean;measure:(width:number)=>void;activity:ReturnType<typeof signal<boolean>>}) {
+  const w=p.w;
+  const activity=p.activity;
+  activity.set(false);
+  effect(() => { p.onWriting(!!w.writing()); });
+  cleanup(() => w.dispose());
   const failed = () => Object.values(w.errors()).some(Boolean);
   const refreshing = () => w.busy().some(key => ["Changes","Branches","History"].includes(key));
   const refresh = () => { if (!refreshing()) w.refresh(); };
@@ -55,14 +93,14 @@ export function Workspace(p: { repo: Repository; settings:()=>void; switcher: ()
     active = next;
   });
   w.refresh();
-  return <View class="flex-1" onLayout={e => width.set(e.bounds.size.width)} style={{ backgroundColor: colors().canvas }}>
+  return <>
     <View class="flex-row items-center gap-1 px-2" style={{ height: layout.toolbar,
       backgroundColor: colors().toolbar, borderBottomWidth: 1, borderColor: colors().line }}>
       <Button label="Toggle sidebar" icon="PanelLeft" compact action={() => { transition(); w.sidebar.set(!w.sidebar()); }} />
-      <View role="button" accessibilityLabel="Switch repository" onLayout={e=>repositoryWidth.set(e.bounds.size.width)} onPress={p.switcher} style={{maxWidth:narrow()?150:260}}
+      <View role="button" accessibilityLabel="Switch repository" onLayout={e=>p.measure(e.bounds.size.width)} onPress={p.switcher} style={{maxWidth:p.narrow?150:260}}
         class="flex-row items-center gap-2 rounded-md h-8 px-2 hover:bg-black/5 dark:hover:bg-white/10">
         <Icon name="FolderGit2" color={colors().accent} size={glyph.repository} />
-        <Label text={p.repo.name} bold /><Icon name="ChevronDown" size={13} color={colors().muted} />
+        <Label text={w.repo.name} bold /><Icon name="ChevronDown" size={13} color={colors().muted} />
       </View>
       <View class="mx-1" style={{height:16,width:1,backgroundColor:colors().line}} />
       <View class="flex-row items-center gap-1 flex-1">
@@ -72,7 +110,7 @@ export function Workspace(p: { repo: Repository; settings:()=>void; switcher: ()
           <Label text={w.head()} />
           <Icon name="ChevronDown" size={12} color={colors().muted}/>
         </View>
-        <If when={narrow()?undefined:w.current()?.tracking}>{tracking => <Label text={tracking()} tone="muted" size="small"/>}</If>
+        <If when={p.narrow?undefined:w.current()?.tracking}>{tracking => <Label text={tracking()} tone="muted" size="small"/>}</If>
       </View>
       <Button label="Open file editor" compact icon="FileCode" action={()=>w.editorPath.set(w.active()?.source==="commit"?"":w.active()?.path ?? "")}/>
       <SyncMenu w={w}/>
@@ -89,27 +127,5 @@ export function Workspace(p: { repo: Repository; settings:()=>void; switcher: ()
         <Button label="Review stash" disabled={!!w.writing()} action={()=>w.stashOpen.set(true)}/>
       </View>
     }</If>
-    <View class="flex-row flex-1">
-      <If when={w.sidebar()}>
-        <Panel w={w} width={panelWidth()} />
-        <View accessibilityLabel="Resize sidebar" class="items-center hover:bg-black/5 dark:hover:bg-white/10"
-          style={{width:6,cursor:"col-resize"}}
-          onTouchStart={e => { sidebar.begin(); origin=panelWidth()-e.pageX; }}
-          onTouchMove={e => sidebar.move(Math.min(width()-482,Math.round(origin+e.pageX)))}
-          onTouchEnd={() => sidebar.save()}>
-          <View class="flex-1" style={{width:1,backgroundColor:colors().line}} />
-        </View>
-      </If>
-      <Viewer w={w} />
-    </View>
-    <StatusBar w={w} open={() => activity.set(true)} />
-    <If when={w.editorPath()!==null}><FileEditor w={w}/></If>
-    <If when={w.stashOpen()}><StashManager w={w} /></If>
-    <SyncDialog w={w}/>
-    <BranchDialog w={w} left={Math.min(width()-336,layout.repositoryLeft+repositoryWidth()+17)} />
-    <RestoreDialog w={w}/>
-    <If when={w.lines()}><LinePicker w={w}/></If>
-    <If when={w.rewrite()}>{req=><RewriteDialog w={w} request={req()}/>}</If>
-    <If when={activity()}><Activity w={w} close={() => activity.set(false)}/></If>
-  </View>;
+  </>;
 }

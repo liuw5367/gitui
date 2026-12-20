@@ -4,7 +4,7 @@ import { checkOnLaunch } from "../settings/release";
 import { t } from "../settings/i18n";
 import { loadSettings, settings, settingsError } from "../settings/store";
 import { SettingsPanel } from "../settings/SettingsPanel";
-import { pendingWrite } from "./workbench";
+import { pendingWrite, Workbench } from "./workbench";
 import { Workspace } from "./Workspace";
 import { cleanup, effect, keymap, Scroll, signal, Text, View } from "nsh";
 import { Input } from "nsh/base";
@@ -12,13 +12,14 @@ import { colors, layout, type } from "../design/theme";
 import { Git } from "../git/executor";
 import { fieldStyle, Button, Label } from "../ui/Controls";
 import { Icon } from "../ui/Icon";
-import { chooseFolder, discover, recent, remember, type Repository } from "./open";
+import { chooseFolder, discover, recent, remember } from "./open";
 
 export function Browser() {
   const preferences=settingsOpen;
   cleanup(()=>preferences.set(false));
   shortcut("settings",()=>{if(!writing()) preferences.set(true);});
-  const current = signal<Repository | null>(null);
+  const session=signal<Workbench|null>(null);
+  const current=()=>session()?.repo;
   const paths = signal<string[]>([]);
   const picker = signal(false);
   const query = signal("");
@@ -46,7 +47,7 @@ export function Browser() {
       if (previous) await previous;
       if (writing() || token !== generation || !alive) return;
       // 同一仓库也可能从子目录或别名打开，规范化后保留当前选区和工作台。
-      if (current()?.root!==repo.root) current.set(repo);
+      if (current()?.root!==repo.root) session.set(new Workbench(repo));
       save([repo.root, ...paths().filter(p => p !== repo.root)].slice(0, 20));
       picker.set(false);
       query.set("");
@@ -96,7 +97,7 @@ export function Browser() {
   });
   const matches = () => [...new Set([...paths(),...settings().repositories])].filter(p => p.toLowerCase().includes(query().toLowerCase()));
   return <View class="flex-1" style={{ backgroundColor: colors().sidebar }}>
-    <Each of={current() ? [current()!] : []}>{repo => <Workspace repo={repo()} settings={()=>preferences.set(true)} switcher={toggle} onWriting={v => writing.set(v)} />}</Each>
+    <If when={!!session()}><Workspace w={session()!} settings={()=>preferences.set(true)} switcher={toggle} onWriting={v => writing.set(v)} /></If>
     <If when={picker() && current()}><View class="absolute inset-0" onPress={toggle} /></If>
     <If when={!current() || picker()}>
       <View class="absolute self-center p-3 gap-2 rounded-xl shadow-lg"

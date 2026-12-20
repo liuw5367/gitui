@@ -24,6 +24,21 @@ import { Timeline } from "./Timeline";
 import type { Workbench } from "./workbench";
 
 export function Viewer(p: { w: Workbench }) {
+  const width = signal(800);
+  const height = signal(600);
+  const ratio = splitPreference("layout.historyRatio", 0.5, 0.15, 0.85);
+  const top = () => Math.max(135,Math.min(height()-154,height()*ratio.value()));
+  const pending = () => p.w.holdDiff() && !p.w.active() && p.w.busy().includes("Details");
+  return <View class="flex-1" onLayout={e => { width.set(e.bounds.size.width); height.set(e.bounds.size.height); }}>
+    <View class="overflow-hidden" style={{height:(!p.w.active() && !pending())?height():p.w.full()?0:top()}}>
+      <Timeline w={p.w} />
+    </View>
+    <Each of={[p.w]}>{item=><Preview w={item()} width={width} height={height} ratio={ratio} top={top} />}</Each>
+  </View>;
+}
+
+function Preview(p:{w:Workbench;width:()=>number;height:()=>number;top:()=>number;ratio:ReturnType<typeof splitPreference>}) {
+  const {width,height,ratio,top}=p;
   const w = p.w;
   const actions=diffActions(w);
   const ActionBar=actions.Bar;
@@ -35,7 +50,6 @@ export function Viewer(p: { w: Workbench }) {
   shortcut("next",() => jump(true),{when:"notEditing"});
   shortcut("previous",() => jump(false),{when:"notEditing"});
   const options = w.diffOptions;
-  const width = signal(800);
   const wide = () => width() >= 740;
   let previous=options(), alive=true;
   cleanup(()=>{alive=false;});
@@ -54,9 +68,6 @@ export function Viewer(p: { w: Workbench }) {
     });
   }
   const mode = (v:string) => save({mode:v==="Split"?"Split":"Unified"});
-  const height = signal(600);
-  const ratio = splitPreference("layout.historyRatio", 0.5, 0.15, 0.85);
-  const top = () => Math.max(135,Math.min(height()-154,height()*ratio.value()));
   const pending = () => w.holdDiff() && !w.active() && w.busy().includes("Details");
   function sides() {
     const file=w.active();
@@ -69,10 +80,7 @@ export function Viewer(p: { w: Workbench }) {
     return [file?.source==="untracked"?"Empty":"Index","Working Tree"];
   }
   let start = 0;
-  return <View class="flex-1" onLayout={e => { width.set(e.bounds.size.width); height.set(e.bounds.size.height); }}>
-    <View class="overflow-hidden" style={{height:(!w.active() && !pending())?height():w.full()?0:top()}}>
-      <Timeline w={w} />
-    </View>
+  return <>
     <If when={pending()}>
       <View class="flex-1 items-center justify-center"><Label text={t("Loading changes…")} tone="muted" /></View>
     </If>
@@ -206,5 +214,5 @@ export function Viewer(p: { w: Workbench }) {
       <View class="absolute inset-0" onPress={()=>w.filtering.set(false)}/>
       <Filters w={w} width={width()} height={height()} close={()=>w.filtering.set(false)}/>
     </If>
-  </View>;
+  </>;
 }
