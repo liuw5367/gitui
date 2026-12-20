@@ -1,8 +1,8 @@
 import { chinese, t } from "./i18n";
-import { List, signal, View } from "nsh";
+import { List, signal, View, Scroll, windowSize } from "nsh";
 import { Input } from "nsh/base";
-import { Tabs } from "../ui/Tabs";
-import { Icon, type IconName } from "../ui/Icon";
+import { Navigation } from "./Navigation";
+import { Icon } from "../ui/Icon";
 import { formatDate } from "./format";
 import { colors } from "../design/theme";
 import { Label, Button, fieldStyle, Segments } from "../ui/Controls";
@@ -25,16 +25,6 @@ export function SettingsPanel(p:{close:()=>void; open:(path:string)=>void}) {
   const zh=chinese;
   const sample=Math.floor(Date.now()/1000)-7200;
   const box=()=>({borderRadius:10,borderWidth:1,borderColor:colors().line,backgroundColor:colors().canvas});
-  function item(name:string,icon:IconName) {
-    const active=()=>page()===name;
-    return <Tabs.Tab value={name} label={name}>
-      <View class="flex-row items-center gap-2 px-2 rounded-md hover:bg-black/5 dark:hover:bg-white/10"
-        style={{height:34,backgroundColor:active()?colors().accent:undefined}}>
-        <Icon name={icon} color={active()?colors().contrast:colors().muted}/>
-        <Label text={t(name)} bold={active()} tone={active()?"contrast":"ink"}/>
-      </View>
-    </Tabs.Tab>;
-  }
   function patch(data:Partial<Settings>) {draft.set({...draft(),...data});}
   async function task(work:()=>Promise<void>) {
     if (busy()) return;
@@ -63,25 +53,13 @@ export function SettingsPanel(p:{close:()=>void; open:(path:string)=>void}) {
     note.set(messages.join(" · "));
   }
   return <View class="absolute inset-0 bg-black/10 items-center justify-center">
-    <View class="flex-row rounded-xl overflow-hidden shadow-lg" style={{width:700,height:418,backgroundColor:colors().toolbar}}>
-      <View class="px-3 py-5" style={{width:166,backgroundColor:colors().sidebar,borderRightWidth:1,borderColor:colors().line}}>
-        <View class="px-2 pb-5"><Label bold size="title" text={t("Settings")}/></View>
-        <Tabs.Root accessibilityLabel="Settings pages" value={page()} orientation="vertical"
-          onValueChange={v=>{if(v){page.set(v);note.set("");}}}>
-          <Tabs.List class="gap-1">
-            <View class="px-2 pb-1"><Label size="small" bold tone="muted" text={zh()?"应用":"Application"}/></View>
-            {item("General","Settings2")}
-            {item("Updates","RefreshCw")}
-            <View class="px-2 pt-4 pb-1"><Label size="small" bold tone="muted" text="Git"/></View>
-            {item("Repositories","FolderGit2")}
-            {item("Tools","SlidersHorizontal")}
-          </Tabs.List>
-        </Tabs.Root>
-      </View>
+    <View class="flex-row rounded-xl overflow-hidden shadow-lg" style={{width:Math.min(780,windowSize().width-40),height:Math.min(540,windowSize().height-48),backgroundColor:colors().toolbar}}>
+      <Navigation page={page()} change={v=>{page.set(v);note.set("");}}/>
       <View class="flex-1">
         <View class="flex-1 px-5 pt-5 pb-3 gap-3">
           <Label bold size="title" text={t(page())}/>
           <If when={page()==="General"}>
+            <Scroll class="flex-1"><View class="gap-3">
             <View class="px-4" style={box()}>
               <View class="flex-row items-center py-3">
                 <Label grow text={zh()?"界面语言":"Language"}/>
@@ -96,8 +74,10 @@ export function SettingsPanel(p:{close:()=>void; open:(path:string)=>void}) {
               <Label grow size="meta" tone="muted" text={zh()?"日期预览 · 本地时间":"Date preview · Local time"}/>
               <Label size="meta" mono text={formatDate(sample,false,draft().date)}/>
             </View>
+            </View></Scroll>
           </If>
           <If when={page()==="Tools"}>
+            <Scroll class="flex-1"><View class="gap-3">
             <Label text={zh()?"路径留空时使用系统工具。请只指定可信程序。":"Leave paths blank for system tools. Choose trusted executables only."} tone="muted" size="meta"/>
             <View class="p-3 gap-2" style={box()}>
               <Each of={names}>{(name,i)=><View class="gap-1">
@@ -113,6 +93,7 @@ export function SettingsPanel(p:{close:()=>void; open:(path:string)=>void}) {
               <Button label="Reset paths" action={()=>{patch({tools:system});report.set([]);}}/>
               <Button icon="RefreshCw" label="Detect" disabled={busy()} action={()=>void task(async()=>{await verify();})}/>
             </View>
+            </View></Scroll>
           </If>
           <If when={page()==="Repositories"}>
             <View class="gap-2 p-3" style={box()}>
@@ -144,6 +125,7 @@ export function SettingsPanel(p:{close:()=>void; open:(path:string)=>void}) {
             </List>
           </If>
           <If when={page()==="Updates"}>
+            <Scroll class="flex-1"><View class="gap-3">
             <View class="p-4 gap-3" style={box()}>
               <View class="flex-row items-center gap-3">
                 <Icon name="GitBranch" size={26} color={colors().accent}/>
@@ -163,6 +145,7 @@ export function SettingsPanel(p:{close:()=>void; open:(path:string)=>void}) {
               ? (zh()?"距上次检查满 7 天后的首次启动时检查。":"Checks on the first launch 7 days after the last check.")
               : draft().updates==="Never" ? (zh()?"仅手动检查更新。":"Only checks when you request it.")
               : (zh()?"从程序坞重新打开窗口不会重复检查。":"Reopening a window from the Dock won’t check again.")}/>
+            </View></Scroll>
           </If>
         </View>
         <View class="flex-row items-center px-4 py-3 gap-2" style={{borderTopWidth:1,borderColor:colors().line}}>
