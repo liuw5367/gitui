@@ -21,7 +21,7 @@ export function Panel(p: { w: Workbench; width:number }) {
   const changes=()=>w.tab()==="Changes" && !manage() && !w.discard().length;
   const commit=()=>w.tab()==="Commit" && w.selected();
   const groups=()=>changes()?w.groups():commit()?
-    w.detail().groups ?? [{title:w.tree()?"Repository files":"Changed files",files:w.detail().files}]:[];
+    [{title:w.tree()?"Repository files":"Changed files",files:w.detail().files}]:[];
   function check(ids:Set<string>) {
     if(changes() && !w.writing()) w.checked.set(ids);
   }
@@ -64,7 +64,7 @@ export function Panel(p: { w: Workbench; width:number }) {
     </If>
     {/* 只复用当前仓库的虚拟列表；通过清空数据和重置键隔离工作区与只读历史。 */}
     <View class="flex-1" style={{display:changes() || commit()?"flex":"none",flexDirection:"column"}}>
-      <FileTree actions={commit()?versionActions:undefined} run={(file,id)=>w.inspectVersion(file,id)} context={changes()?context:undefined} resetKey={commit()?w.selected()!.sha+String(w.tree()):changes()?"work":"hidden"}
+      <FileTree actions={commit()?versionActions:undefined} run={(file,id)=>w.inspectVersion(file,id)} context={changes()?context:undefined} resetKey={commit()?w.picked().map(c=>c.sha).join(",")+String(w.comparing())+String(w.tree()):changes()?"work":"hidden"}
         checked={changes()?w.checked():undefined} check={changes()?check:undefined}
         groups={groups()} root={w.repo.root} error={Menu=>w.errors.update(old=>({...old,Menu}))} current={w.active()}
         select={f=>w.showFile(f)} empty={changes()?

@@ -217,7 +217,7 @@ export class Workbench extends Session {
   tree = signal(false);
   comparing = signal(false);
   private anchor = "";
-  detail = signal<{ body:string; files:Change[]; groups?:Group[] }>({ body:"", files:[] });
+  detail = signal<{ body:string; files:Change[] }>({ body:"", files:[] });
   // 只在已有 Diff 的连续提交切换期间保留面板位置。
   holdDiff = signal(false);
   showTab(tab: string) {
