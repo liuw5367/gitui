@@ -6,7 +6,7 @@ macOS 原生 TSX 应用，使用 Apple Silicon Homebrew NSH 0.10.1。进入本�
 
 ## 文件编辑与显示设置
 
-Refresh 右侧的 Open repository path 在访达打开当前仓库；工具栏最右侧的 Open in terminal 在 macOS 自带的 Terminal 中打开该目录。Open file editor 可编辑当前工作树的 UTF-8 普通文件。按 ⌘S 保存，保留已有暂存内容。关闭编辑面板会保留当前仓库会话内的草稿，关闭仓库或窗口会清空。Diff options 与 Editor options 共用字体、字号、行距、换行、行号和语法高亮设置。详见[编辑器设计](EDITOR_DESIGN.md)。
+Refresh 右侧的 Open repository path 在访达打开当前仓库；工具栏最右侧的 Open in terminal 在 macOS 自带的 Terminal 中打开该目录。Open file editor 可编辑当前工作树的 UTF-8 普通文件。左侧目录树默认只显示根层，与右侧编辑区用分隔线区分。按 ⌘S 保存，保留已有暂存内容。关闭编辑面板会保留当前仓库会话内的草稿，关闭仓库或窗口会清空。Diff options 与 Editor options 共用字体、字号、行距、换行、行号和语法高亮设置。详见[编辑器设计](EDITOR_DESIGN.md)。
 
 ## 历史文件版本
 

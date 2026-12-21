@@ -71,8 +71,9 @@ export function FileEditor(p:{w:Workbench}) {
       </View>
       <View class="flex-1 flex-row gap-2">
         <View style={{width:246}}>
-          <FileTree groups={[{title:"Files",files:files()}]} select={show} current={current()} empty={w.errors()["Working files"] || "No files"}/>
+          <FileTree rootOnly groups={[{title:"Files",files:files()}]} select={show} current={current()} empty={w.errors()["Working files"] || "No files"}/>
         </View>
+        <View testID="file-editor-divider" style={{width:1,backgroundColor:colors().line}}/>
         <View class="flex-1 gap-1">
           <If when={original()} else={<Label text={w.errors().Document || (current()?"Loading…":"Choose a file")} tone="muted"/>}>
             <Editor class="flex-1" accessibilityLabel="File contents" value={text()} readOnly={!!w.writing()}

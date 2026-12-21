@@ -24,7 +24,7 @@ async function reveal(paths:string[]) {
 export function FileTree(p: { groups: Group[]; select: (file: Change) => void; current?: Change | null;
   actions?:string[]; run?:(file:Change,id:string)=>void;
   context?: (file:Change|undefined,files:Change[])=>MenuItem[]; error?:(message:string)=>void;
-  gutter?: number; resetKey?: string; checked?: Set<string>; check?: (ids:Set<string>) => void; empty?: string; root?: string }) {
+  gutter?: number; rootOnly?:boolean; resetKey?: string; checked?: Set<string>; check?: (ids:Set<string>) => void; empty?: string; root?: string }) {
   const copy=useCopy();
   const mode = signal<Mode>("Tree");
   const query = signal("");
@@ -38,7 +38,7 @@ export function FileTree(p: { groups: Group[]; select: (file: Change) => void; c
     if (text && p.groups.some(g=>g.files.length>2000)) timer=setTimeout(()=>filter.set(text),120);
     else filter.set(text);
   }
-  const rootOnly=signal(p.resetKey==="work");
+  const rootOnly=signal(p.rootOnly ?? p.resetKey==="work");
   const closed = signal(new Set<string>());
   const selected = signal(new Set<string>());
   const cursor = signal("");
@@ -52,7 +52,7 @@ export function FileTree(p: { groups: Group[]; select: (file: Change) => void; c
     if (p.resetKey===undefined) return;
     search("");
     mode.set("Tree");
-    rootOnly.set(p.resetKey==="work");
+    rootOnly.set(p.rootOnly ?? p.resetKey==="work");
     stats.set(true);
     closed.set(new Set());
     selected.set(new Set());
