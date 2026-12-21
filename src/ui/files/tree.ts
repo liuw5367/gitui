@@ -28,7 +28,12 @@ const dir = (path: string): Dir => ({ path, members: [], dirs: new Map(), files:
 export const identity = (f: Change) =>
   (f.revision ? f.revision.sha + ":" : "") + f.source + ":" + f.path;
 
-function directoryTree(files: Change[], mode: Mode, selectable: boolean) {
+function directoryTree(
+  files: Change[],
+  mode: Mode,
+  selectable: boolean,
+  expanded?: (path: string) => boolean,
+) {
   const root = dir("");
   for (const file of files) {
     if (mode === "List") {
@@ -36,17 +41,23 @@ function directoryTree(files: Change[], mode: Mode, selectable: boolean) {
       continue;
     }
     const member = selectable && file.source !== "conflict" ? identity(file) : undefined;
-    const parts = file.path.split("/");
     let node = root;
-    const folders = parts.slice(0, -1);
-    // 紧凑模式按文件直接所在的目录分组，根目录文件仍在根层。
-    const segments = mode === "Compact" && folders.length ? [folders.join("/")] : folders;
-    for (const segment of segments) {
-      if (!node.dirs.has(segment)) node.dirs.set(segment, dir(node.path + segment + "/"));
-      node = node.dirs.get(segment)!;
+    const path = file.path;
+    let end = mode === "Compact" ? path.lastIndexOf("/") : path.indexOf("/");
+    // 无需合并目录时，只扫描到第一个折叠目录。勾选仍覆盖该目录下所有文件。
+    while (end >= 0) {
+      const segment = path.slice(node.path.length, end);
+      let child = node.dirs.get(segment);
+      if (!child) {
+        child = dir(path.slice(0, end + 1));
+        node.dirs.set(segment, child);
+      }
+      node = child;
       if (member) node.members.push(member);
+      if (expanded && !expanded(node.path)) break;
+      end = path.indexOf("/", end + 1);
     }
-    node.files.push(file);
+    if (end < 0) node.files.push(file);
   }
   return root;
 }
@@ -107,7 +118,13 @@ export function rows(
       open: open(id),
     });
     if (!open(id)) continue;
-    const root = directoryTree(files, mode, selectable);
+    const prune = !query && (!mergeChains || mode === "Compact") && (rootOnly || closed.size > 0);
+    const root = directoryTree(
+      files,
+      mode,
+      selectable,
+      prune ? (path) => open(id + "/" + path, true) : undefined,
+    );
     function walk(node: Dir, parent: string, depth: number) {
       for (let child of [...node.dirs.values()].sort((a, b) => a.path.localeCompare(b.path))) {
         if (mergeChains) child = displayDir(child, mode);

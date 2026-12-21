@@ -89,3 +89,16 @@ test("editor shows only root entries until each subdirectory is opened", () => {
   expect(show("inner").join()).toBe("Files,src,deep,child,inner.ts");
   expect(show().join()).toBe("Files,src,deep,root.ts");
 });
+
+test("collapsed directories keep all selectable members with lazy traversal", () => {
+  const files = status(" M src/a/f.ts\0 M src/a/g.ts\0 M src/b/h.ts\0 M README\0");
+  const groups = [{ title: "Changes", files }];
+  const open = new Set<string>();
+  const show = () => rows(groups, "Tree", "", open, true, true, false);
+  expect(show().map((row) => row.title)).toEqual(["Changes", "src", "README"]);
+  expect(show()[1].members?.length).toBe(3);
+  open.add("group:Changes/src/");
+  expect(show().map((row) => row.title)).toEqual(["Changes", "src", "a", "b", "README"]);
+  expect(show()[2].members?.length).toBe(2);
+  expect(rows(groups, "Compact", "", open, true, true)[1].members?.length).toBe(2);
+});

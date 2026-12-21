@@ -67,14 +67,12 @@ export function FileTree(p: {
   const visible = computed(() =>
     rows(p.groups, mode(), filter(), closed(), !!p.check, rootOnly(), !p.rootOnly),
   );
-  const byId = computed(
-    () =>
-      new Map(
-        p.context
-          ? p.groups.flatMap((group) => group.files.map((file) => [identity(file), file] as const))
-          : [],
-      ),
-  );
+  const byId = computed(() => {
+    const index = new Map<string, Change>();
+    if (p.context)
+      for (const group of p.groups) for (const file of group.files) index.set(identity(file), file);
+    return index;
+  });
   let list: ListRef | undefined;
   cleanup(() => {
     clearTimeout(timer);

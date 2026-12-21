@@ -9,7 +9,7 @@ import { ListManager } from "./ListManager";
 import { Draft } from "./Draft";
 import { Details } from "./Details";
 import { Branches } from "./Branches";
-import { signal, View } from "nsh";
+import { computed, signal, View } from "nsh";
 import { colors, type } from "../design/theme";
 import { Label, Button, Segments } from "../ui/Controls";
 import { FileTree } from "../ui/files/FileTree";
@@ -20,14 +20,15 @@ export function Panel(p: { w: Workbench; width: number }) {
   const w = p.w;
   const changes = () => w.tab() === "Changes" && !manage() && !w.discard().length;
   const commit = () => w.tab() === "Commit" && w.selected();
-  const groups = () =>
+  const groups = computed(() =>
     changes()
       ? w.groups()
       : commit()
         ? (w.detail().groups ?? [
             { title: w.tree() ? "Repository files" : "Changed files", files: w.detail().files },
           ])
-        : [];
+        : [],
+  );
   const mixed = () =>
     new Set([...w.parts()].filter(([, p]) => p.ids.size < p.total).map(([id]) => id));
   function check(ids: Set<string>, touched: string[]) {
