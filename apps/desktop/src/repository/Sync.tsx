@@ -30,17 +30,32 @@ export function SyncMenu(p:{w:Workbench}) {
       choices.push({label:t("Force push with lease…"),action:"Force push",remote:tracking});
     return choices.map(item=>({...item,id:JSON.stringify([item.action,item.remote])}));
   }
-  return <MenuButton tooltip={<Hint label="Sync"/>} accessibilityLabel="Sync" disabled={!!w.writing() || !!w.pending() || w.busy().includes("Changes") || !w.remotes().length}
-    items={items().map(({id,label})=>({id,label}))} class="items-center justify-center rounded-md hover:bg-black/5 dark:hover:bg-white/10"
-    style={{width:28,height:30,opacity:w.remotes().length?1:0.4}} onSelect={e=>{
-      const option=items().find(i=>i.id===e.id);
-      if (!option) return;
-      const req={...option,lease:w.refs().find(r=>r.full===(option.action==="Publish"?"refs/remotes/"+option.remote+"/"+w.head():w.current()?.trackingRef))?.sha,ref:w.current(),head:w.head(),sha:w.headSha()};
-      if (req.action==="Fetch" || req.action==="Fetch all") run(w,req);
-      else w.syncDialog.set({...req,autoStash:w.autoStash()});
-    }}>
-    <Icon name="ArrowDownUp" color={colors().ink}/>
-  </MenuButton>;
+  const locked=()=>!!w.writing() || !!w.pending() || w.busy().includes("Changes") || !w.remotes().length;
+  const buttons=[
+    {label:"Fetch",icon:"Fetch"},
+    {label:"Pull",icon:"ArrowDown"},
+    {label:"Push",icon:"ArrowUp"},
+  ] as const;
+  return <Each of={buttons}>{button=>{
+    const choices=()=>items().filter(({action})=>{
+      if(action.startsWith("Fetch")) return button().label==="Fetch";
+      if(action.startsWith("Pull")) return button().label==="Pull";
+      return button().label==="Push";
+    });
+    const disabled=()=>locked() || !choices().length;
+    return <MenuButton tooltip={<Hint label={button().label}/>} accessibilityLabel={button().label+" actions"} disabled={disabled()}
+      items={choices().map(({id,label})=>({id,label}))} class="items-center justify-center rounded-md hover:bg-black/5 dark:hover:bg-white/10"
+      style={{width:28,height:30,opacity:disabled()?0.4:1}} onSelect={e=>{
+        const option=choices().find(i=>i.id===e.id);
+        if (!option || locked()) return;
+        const tracking=option.action==="Publish"?"refs/remotes/"+option.remote+"/"+w.head():w.current()?.trackingRef;
+        const req={...option,lease:w.refs().find(r=>r.full===tracking)?.sha,ref:w.current(),head:w.head(),sha:w.headSha()};
+        if (req.action==="Fetch" || req.action==="Fetch all") run(w,req);
+        else w.syncDialog.set({...req,autoStash:w.autoStash()});
+      }}>
+      <Icon name={button().icon} color={colors().ink}/>
+    </MenuButton>;
+  }}</Each>;
 }
 
 function run(w:Workbench,req:SyncRequest) {

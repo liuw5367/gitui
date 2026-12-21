@@ -50,9 +50,10 @@ await app.waitUntil(()=>app.texts().includes("Tag succeeded"))
         return len(sys.argv)==1 or name in sys.argv[1:]
 
     def sync_action(label, action, confirm=True):
+        menu = "Fetch" if action.startswith("Fetch") else "Pull" if action.startswith("Pull") else "Push"
         button = f'await app.press("{action}")' if confirm else ""
         return f"""
-await app.press("Sync")
+await app.press("{menu} actions")
 await app.chooseMenuItem("{label}")
 await app.wait(250)
 {button}
@@ -165,7 +166,7 @@ await app.waitUntil(() => app.texts().includes("Create succeeded"))
         git("commit","--amend","-qm","Replacement")
         def force(result):
             drive(f"""
-await app.press("Sync")
+await app.press("Push actions")
 await app.chooseMenuItem("Force push with lease…")
 await app.wait(250)
 await app.waitUntil(()=>app.texts().includes("Remote commits to replace · 1") && app.texts().includes("Local only · 1"))

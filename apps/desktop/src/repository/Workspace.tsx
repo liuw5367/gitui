@@ -118,7 +118,6 @@ function SessionToolbar(p:Parameters<typeof Workspace>[0] & {narrow:boolean;meas
   return <>
     <View class="flex-row items-center gap-1 px-2" style={{ height: layout.toolbar,
       backgroundColor: colors().toolbar, borderBottomWidth: 1, borderColor: colors().line }}>
-      <Button label="Toggle sidebar" icon="PanelLeft" compact action={sidebar} />
       <View role="button" accessibilityLabel="Switch repository" onLayout={e=>p.measure(e.bounds.size.width)} onPress={p.switcher} style={{maxWidth:p.narrow?150:260}}
         class="flex-row items-center gap-2 rounded-md h-8 px-2 hover:bg-black/5 dark:hover:bg-white/10">
         <Icon name="FolderGit2" color={colors().accent} size={glyph.repository} />
@@ -137,6 +136,7 @@ function SessionToolbar(p:Parameters<typeof Workspace>[0] & {narrow:boolean;meas
       <Button label="Open file editor" compact icon="FileCode" action={()=>w.editorPath.set(w.active()?.source==="commit"?"":w.active()?.path ?? "")}/>
       <SyncMenu w={w}/>
       <Button label={refreshing() ? "Refreshing…" : "Refresh"} icon="RefreshCw" compact disabled={refreshing() || !!w.writing()} action={refresh}/>
+      <Button label="Toggle sidebar" icon="PanelLeft" compact action={sidebar} />
       <Button label={failed() ? "View errors" : "Activity"} icon={failed() ? "CircleAlert" : "RotateCcwClock"}
         compact action={toggleActivity} />
       <Button label="Settings" compact icon="Settings2" disabled={!!w.writing()} action={p.settings}/>
