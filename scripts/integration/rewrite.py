@@ -1,4 +1,4 @@
-"""历史改写仅在自动清理的临时仓库里运行，任何远程访问均禁用。"""
+"""历史改写仅在自动清理的临时仓库里运行，推送仅允许临时目录中的本地裸仓库。"""
 from pathlib import Path
 import os
 import subprocess
@@ -224,6 +224,38 @@ await app.waitUntil(()=>app.texts().includes("Edit message succeeded"))
     assert (repo/"tracked").read_text()=="unsaved"
     assert git("show",":tracked")=="only staged"
     git("restore","--staged","--worktree","tracked")
+
+
+def push_parts():
+    file=repo/"push.txt"
+    lines="".join(str(i)+"\n" for i in range(20))
+    file.write_text(lines)
+    git("add",file.name)
+    git("commit","-qm","Push base")
+    remote=repo/".git/test-remote.git"
+    env["GIT_ALLOW_PROTOCOL"]="file"
+    try:
+        git("init","--bare","-q",str(remote))
+        git("remote","add","origin",str(remote))
+        git("push","-q","-u","origin","main")
+        file.write_text("inserted\n"+lines+"last\n")
+        drive("""
+await app.press("push.txt")
+await app.waitFor("Select change 1")
+await app.press("Include work:push.txt")
+await app.press("Select change 2")
+await app.press("Push after commit")
+await app.type("Draft","First part only")
+await app.press("Commit checked")
+await app.waitUntil(()=>app.texts().includes("Commit & Push succeeded"))
+""","Default Changelist")
+        assert git("--git-dir="+str(remote),"rev-parse","main")==git("rev-parse","HEAD")
+        assert git("show","HEAD:push.txt")=="inserted\n"+lines.strip()
+        assert git("show",":push.txt")==git("show","HEAD:push.txt")
+        assert file.read_text()=="inserted\n"+lines+"last\n"
+        git("restore",file.name)
+    finally:
+        env["GIT_ALLOW_PROTOCOL"]=""
 
 
 def amend_lines():
@@ -509,7 +541,7 @@ await app.waitUntil(()=>app.texts().includes("Reset {mode} succeeded"))
             if mode=="soft": git("reset","-q","--","extra")
             extra.unlink()
 
-for case in [revert_reset,edges,cherry,conflict,reword,squash,interactive,undo,merge_pick,blocked,partial_lines,commit_parts,amend_lines,dense,direct,direct_line]:
+for case in [revert_reset,edges,cherry,conflict,reword,squash,interactive,undo,merge_pick,blocked,partial_lines,commit_parts,amend_lines,push_parts,dense,direct,direct_line]:
     if len(sys.argv)>1 and case.__name__ not in sys.argv[1:]:
         continue
     with tempfile.TemporaryDirectory(dir="/private/tmp",prefix="gitui-history-") as folder:
