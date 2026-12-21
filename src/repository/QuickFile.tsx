@@ -1,0 +1,86 @@
+import { cleanup, computed, keymap, signal, View } from "nsh";
+import { Input } from "nsh/base";
+import { colors } from "../design/theme";
+import { t } from "../settings/i18n";
+import type { Change } from "../git/parse";
+import { dialogField, shade, surface } from "../ui/Dialog";
+import { Label } from "../ui/Controls";
+import { Icon } from "../ui/Icon";
+import { fileIcon } from "../ui/files/appearance";
+
+// 优先文件名、其次完整路径，最后按顺序匹配不连续字符。只保留前十项。
+export function fileMatches(files: Change[], value: string) {
+  const q = value.toLowerCase().trim();
+  if (!q) return files.slice(0, 10);
+  const buckets: Change[][] = [[], [], [], []];
+  for (const file of files) {
+    const path = file.path.toLowerCase(),
+      name = path.slice(path.lastIndexOf("/") + 1);
+    let rank = name.startsWith(q) ? 0 : name.includes(q) ? 1 : path.includes(q) ? 2 : 3;
+    if (buckets[rank].length === 10) continue;
+    if (rank === 3) {
+      let pos = 0;
+      for (const char of path) if (char === q[pos]) pos++;
+      if (pos !== q.length) continue;
+    }
+    buckets[rank].push(file);
+    if (buckets[0].length === 10) break;
+  }
+  return buckets.flat().slice(0, 10);
+}
+export function QuickFile(p: { files: Change[]; open: (f: Change) => void; close: () => void }) {
+  const query = signal(""),
+    cursor = signal(0),
+    hits = computed(() => fileMatches(p.files, query()));
+  cleanup(keymap.bind("escape", p.close));
+  return (
+    <>
+      <View class="absolute inset-0" style={shade()} onPress={p.close} />
+      <View
+        class="absolute gap-1 p-2 shadow-lg"
+        style={{ ...surface("popover"), left: "16%", right: "16%", top: 54 }}
+      >
+        <Input
+          autoFocus
+          accessibilityLabel="Find file by name"
+          style={dialogField()}
+          placeholder={t("Find file by name")}
+          value={query()}
+          onChange={(e) => {
+            query.set(e.value);
+            cursor.set(0);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "ArrowDown")
+              cursor.set(Math.max(0, Math.min(cursor() + 1, hits().length - 1)));
+            if (e.key === "ArrowUp") cursor.set(Math.max(0, cursor() - 1));
+          }}
+          onSubmit={() => {
+            const f = hits()[cursor()];
+            if (f) p.open(f);
+          }}
+        />
+        <If when={!hits().length}>
+          <Label text={t("No matches")} tone="muted" />
+        </If>
+        <Each of={hits()}>
+          {(file, i) => (
+            <View
+              class="flex-row items-center gap-2 px-2 rounded-md hover:bg-black/5 dark:hover:bg-white/10"
+              role="button"
+              accessibilityLabel={"Open " + file().path}
+              onPress={() => p.open(file())}
+              style={{
+                height: 28,
+                backgroundColor: i() === cursor() ? colors().selected : undefined,
+              }}
+            >
+              <Icon name={fileIcon(file())} size={14} color={colors().muted} />
+              <Label text={file().path} grow />
+            </View>
+          )}
+        </Each>
+      </View>
+    </>
+  );
+}

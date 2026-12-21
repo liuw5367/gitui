@@ -1,3 +1,4 @@
+import { QuickFile } from "./QuickFile";
 import { splitPreference } from "../ui/split";
 import { run } from "process";
 import { fileIcon } from "../ui/files/appearance";
@@ -48,6 +49,11 @@ export function FileEditor(p: { w: Workbench }) {
   const dirty = () => !!original() && original()!.text !== text();
   const blocked = () => !!w.writing() || w.busy().includes("Changes");
   const prefs = w.diffOptions;
+  const quick = signal(false);
+  const openQuick = () => {
+    if (!w.writing() && !reload()) quick.set(true);
+  };
+  cleanup(keymap.bind("mod+p", openQuick));
   const tree = splitPreference("editor.sidebar", 246, 202, 520);
   const width = signal(760),
     sidebar = signal(true);
@@ -188,6 +194,7 @@ export function FileEditor(p: { w: Workbench }) {
           <Label text={(dirty() ? "● " : "") + (current()?.path ?? "")} grow mono />
         </View>
         <View desktop={{ windowDrag: false }} class="flex-row gap-1 items-center">
+          <Button compact icon="FolderOpen" label="Quick open" shortcut="⌘P" action={openQuick} />
           <Button
             compact
             icon="Search"
@@ -408,6 +415,16 @@ export function FileEditor(p: { w: Workbench }) {
           </If>
         </View>
       </View>
+      <If when={quick()}>
+        <QuickFile
+          files={files()}
+          open={(file) => {
+            quick.set(false);
+            show(file);
+          }}
+          close={() => quick.set(false)}
+        />
+      </If>
     </View>
   );
 }
