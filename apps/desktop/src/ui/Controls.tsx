@@ -24,15 +24,15 @@ export function fieldStyle(surface: "sidebar" | "canvas" = "sidebar") {
     backgroundColor: colors()[surface], borderRadius: layout.radius };
 }
 
-export function Hint(p:{label:string}) {
-  return <Tooltip><View class="px-2 py-1 rounded-md" style={{backgroundColor:colors().toolbar,borderWidth:1,borderColor:colors().line}}><Label text={t(p.label)} size="meta"/></View></Tooltip>;
+export function Hint(p:{label:string;shortcut?:string}) {
+  return <Tooltip><View class="px-2 py-1 rounded-md" style={{backgroundColor:colors().toolbar,borderWidth:1,borderColor:colors().line}}><Label text={t(p.label)+(p.shortcut?"  "+p.shortcut:"")} size="meta"/></View></Tooltip>;
 }
 
 export function Button(p: {
-  label: string; icon?: IconName; compact?: boolean; small?: boolean; primary?: boolean;
+  label: string; icon?: IconName; compact?: boolean; small?: boolean; primary?: boolean; shortcut?:string;
   disabled?: boolean; action: () => void;
 }) {
-  return <View role="button" accessibilityLabel={p.label} tooltip={p.compact?<Hint label={p.label}/>:undefined} disabled={p.disabled}
+  return <View role="button" accessibilityLabel={p.label} tooltip={p.compact?<Hint label={p.label} shortcut={p.shortcut}/>:undefined} disabled={p.disabled}
     class="flex-row items-center justify-center gap-1.5 hover:bg-black/5 dark:hover:bg-white/10 active:opacity-60"
     style={{ height: p.small?layout.search:layout.button, width: p.compact ? layout.button : undefined,
       paddingHorizontal: p.compact ? 0 : 8, borderRadius: layout.radius,

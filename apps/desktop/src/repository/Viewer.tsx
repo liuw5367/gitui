@@ -1,7 +1,8 @@
+import { DiffToolbar } from "./DiffToolbar";
 import { VersionView, versionActions } from "./VersionView";
 import { Filters } from "./Filters";
 import { Hint } from "../ui/Controls";
-import { shortcut, shortcutLabel } from "../settings/shortcuts";
+import { shortcut } from "../settings/shortcuts";
 import { saveCodeStyle } from "../settings/code";
 import { t } from "../settings/i18n";
 import { EditorOptions } from "./EditorOptions";
@@ -12,14 +13,14 @@ import { shortSha } from "../git/parse";
 import { splitPreference } from "../ui/split";
 import { Sha } from "../ui/Sha";
 import { Icon } from "../ui/Icon";
-import { diffStyles, displayMenu, displayChange } from "../ui/diff/display";
+import { diffStyles } from "../ui/diff/display";
 import { defaults, type Preferences } from "../ui/diff/preferences";
 import { ChangeStats } from "../ui/files/ChangeStats";
 import { navigation } from "../ui/diff/navigation";
 import { cleanup, effect, untracked, signal, View } from "nsh";
 import { DiffView, Editor, MenuButton } from "nsh/base";
 import { colors, transition } from "../design/theme";
-import { Button, Label, Segments } from "../ui/Controls";
+import { Button, Label } from "../ui/Controls";
 import { CopyButton } from "../ui/Copy";
 import { Timeline } from "./Timeline";
 import type { Workbench } from "./workbench";
@@ -69,7 +70,6 @@ function Preview(p:{w:Workbench;width:()=>number;height:()=>number;top:()=>numbe
       if (alive) w.errors.update(e=>({...e,DiffSettings:"Could not save Diff settings"}));
     });
   }
-  const mode = (v:string) => save({mode:v==="Split"?"Split":"Unified"});
   const pending = () => w.holdDiff() && !w.active() && w.busy().includes("Details");
   function sides() {
     const file=w.active();
@@ -112,57 +112,15 @@ function Preview(p:{w:Workbench;width:()=>number;height:()=>number;top:()=>numbe
             </MenuButton>
           </If>
           <CopyButton label="Copy path" text={file().path} />
-          <If when={w.preview().patch && nav.stats().hunks}>
-            <If when={wide()}><ChangeStats summary added={nav.stats().added} deleted={nav.stats().deleted}/></If>
-            <If when={width()>=600}>
-              <Button compact label="Previous change" icon="ArrowUp" action={()=>jump(false)} />
-              <Label text={(nav.current()===null?"–":String(nav.current()!+1))+" / "+nav.stats().hunks}
-                size="small" mono tone="muted" />
-              <Button compact label="Next change" icon="ArrowDown" action={()=>jump(true)} />
-            </If>
+          <If when={wide() && w.preview().patch && nav.stats().hunks}>
+            <ChangeStats summary added={nav.stats().added} deleted={nav.stats().deleted}/>
           </If>
           <If when={file().source!=="conflict" && !file().object && !w.preview().media}>
-            <If when={wide()} else={
-              <MenuButton tooltip={<Hint label="Diff layout"/>} accessibilityLabel="Diff layout" style={{width:28,height:28}} class="items-center justify-center"
-                items={["Unified","Split"].map(id=>({id,label:t(id),checked:options().mode===id}))}
-                onSelect={e=>mode(e.id)}>
-                <Icon name={options().mode==="Split"?"Columns2":"List"} size={14} color={colors().ink}/>
-              </MenuButton>}>
-              <View style={{width:138}}><Segments label="Diff layout" options={["Unified","Split"]}
-                value={options().mode} change={mode} /></View>
-            </If>
-          </If>
-          <If when={file().source!=="conflict" && !file().object && !w.preview().media}>
-            <MenuButton tooltip={<Hint label="Diff options"/>} accessibilityLabel="Diff options" class="items-center justify-center" style={{width:24,height:28}}
-              items={[
-                {id:"navigation",label:"",inline:true,items:[
-                ...((file().source==="index" || file().source==="work") && file().status==="M" ?
-                  [{id:"lines",label:t("Select changes…"),disabled:w.expandedDiff() || !w.preview().patch || options().ignore || !!w.writing() || !!w.pending()}] : []),
-                {id:"next",label:t("Next change")+"  "+shortcutLabel("next")},
-                {id:"prev",label:t("Previous change")+"  "+shortcutLabel("previous")},
-                ]},
-                {id:"display",label:"",inline:true,items:displayMenu(options())},
-                {id:"context",label:"",inline:true,items:[
-                {id:"ignore",label:t("Ignore whitespace"),checked:options().ignore},
-                ...[3,10,30].map(n => ({id:String(n),label:n+" "+t("context lines"),checked:!w.expandedDiff() && options().context===n})),
-                {id:"expand",label:t("Full file"),checked:w.expandedDiff(),disabled:!w.preview().patch && !w.expandedDiff()},
-                ]},
-                {id:"reset",label:t("Reset Diff settings")},
-              ]} onSelect={e => {
-                if (e.id==="lines") return w.lines.set(true);
-                if (e.id==="next" || e.id==="prev") return jump(e.id==="next");
-                if (e.id==="expand") return w.showFile(file(),true);
-                if (e.id==="reset") return save(defaults);
-                const change = displayChange(e.id,options());
-                if (change) return save(change);
-                if (e.id==="ignore") return save({ignore:!options().ignore});
-                if ([3,10,30].includes(Number(e.id))) {
-                  if (w.expandedDiff() && options().context===Number(e.id)) w.showFile(file());
-                  else save({context:Number(e.id)});
-                }
-              }}>
-              <Icon name="SlidersHorizontal" size={14} color={w.expandedDiff() || options().ignore || options().context!==3 ? colors().accent : colors().ink}/>
-            </MenuButton>
+            <DiffToolbar options={options()} save={save} wide={wide()} nav={nav} expanded={w.expandedDiff()}
+              expand={()=>w.showFile(file(),true)} collapse={()=>w.showFile(file())}
+              lines={(file().source==="index" || file().source==="work") && file().status==="M"?
+                {id:"lines",label:t("Select changes…"),disabled:w.expandedDiff() || !w.preview().patch || options().ignore || !!w.writing() || !!w.pending()}:undefined}
+              selectLines={()=>w.lines.set(true)}/>
           </If>
           <If when={file().source==="conflict" || !!w.preview().text}><EditorOptions w={w}/></If>
           <Button compact label={w.full()?"Restore":"Maximize"} icon={w.full()?"Minimize2":"Maximize2"}

@@ -43,7 +43,7 @@ export function Timeline(p: {w: Workbench}) {
     void p.w;
     return ()=>clearTimeout(delay);
   });
-  const showGraph = () => !p.w.fileScope() && !p.w.search() && !p.w.authors().length && p.w.tab()!=="Branches";
+  const showGraph = () => !p.w.fileScope() && !p.w.search() && !p.w.authors().length;
   const picked = computed(()=>new Set(p.w.picked().map(item=>item.sha)));
   const lanes = computed(() => graph(showGraph()?p.w.history():[]));
   const graphWidth = computed(() => Math.min(wide()?100:48,16+12*Math.max(0,...Array.from(lanes().values(),l => l.column))));

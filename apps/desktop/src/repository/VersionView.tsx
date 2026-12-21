@@ -1,8 +1,13 @@
+import { DiffToolbar } from "./DiffToolbar";
+import { navigation } from "../ui/diff/navigation";
+import { shortcut } from "../settings/shortcuts";
+import { saveCodeStyle } from "../settings/code";
+import { defaults, type Preferences } from "../ui/diff/preferences";
 import { Blame } from "./Blame";
 import { planRestore, restoreVersion } from "../git/restoreVersion";
 import { commitById, history } from "../git/history";
 import { treeEntries } from "../git/snapshot";
-import { cleanup, signal, View } from "nsh";
+import { cleanup, effect, untracked, signal, View } from "nsh";
 import { DiffView, Input } from "nsh/base";
 import { colors } from "../design/theme";
 import { shortSha } from "../git/parse";
@@ -19,6 +24,12 @@ export function VersionView(p:{w:Workbench;request:Request}) {
   const {file,revision,mode}=p.request;
   const options=w.diffOptions;
   const patch=signal("");
+  const expanded=signal(false);
+  const nav=navigation(message=>w.errors.update(e=>({...e,Version:message})));
+  function save(change:Partial<Preferences>) {
+    if (change===defaults || change.context!==undefined) expanded.set(false);
+    void saveCodeStyle({...options(),...change}).catch(e=>w.errors.update(old=>({...old,Version:String(e)})));
+  }
   const caption=signal(shortSha(revision.sha)+" → "+t("Working Tree"));
   const close=()=>w.version.set(null);
   function resetResult() {
@@ -26,21 +37,25 @@ export function VersionView(p:{w:Workbench;request:Request}) {
     w.errors.update(errors=>({...errors,Version:""}));
     patch.set("");
     caption.set("");
+    compared=undefined;
   }
   cleanup(()=>{w.cancel("Version");w.errors.update(errors=>({...errors,Version:""}));});
-  const flags=["--no-ext-diff","--no-textconv","--no-color","--no-renames","-U"+options().context];
+  const flags=()=>["--no-ext-diff","--no-textconv","--no-color","--no-renames","-U"+(expanded()?2097152:options().context),...(options().ignore?["-w"]:[])];
   function compare(args:string[]) {
+    const diffFlags=flags();
     patch.set("");
-    void w.read("Version",git=>readPreview(git,["diff",...flags,...args]),result=>{
+    void w.read("Version",git=>readPreview(git,["diff",...diffFlags,...args]),result=>{
       patch.set(result.text ?? "");
       if(result.message) w.errors.update(e=>({...e,Version:t(result.message!)}));
     });
   }
   const target=signal("");
+  let compared:{id:string;path:string}|undefined;
   const path=signal(file.path);
   const choose=mode==="Compare with Commit…";
-  function compareCommit() {
-    const id=target().trim(), other=path();
+  function compareCommit(revision=target().trim(), other=path()) {
+    const id=revision, diffFlags=flags();
+    compared={id,path:other};
     patch.set("");
     caption.set("");
     void w.read("Version",async git=>{
@@ -56,7 +71,7 @@ export function VersionView(p:{w:Workbench;request:Request}) {
         return item.object;
       }
       const from=await blob(revision,file.path), dest=await blob(to,other);
-      return {to,result:await readPreview(git,["diff",...flags,from,dest,"--"])};
+      return {to,result:await readPreview(git,["diff",...diffFlags,from,dest,"--"])};
     },({to,result})=>{
       caption.set(shortSha(revision.sha)+" → "+shortSha(to.sha)+" · "+other);
       patch.set(result.text ?? "");
@@ -106,10 +121,24 @@ export function VersionView(p:{w:Workbench;request:Request}) {
   }
   else if(choose) resetResult();
   else compare([revision.sha,"--",file.path]);
+  let previous=JSON.stringify(flags());
+  effect(()=>{
+    const current=JSON.stringify(flags());
+    if (current===previous) return;
+    previous=current;
+    untracked(()=>{
+      if (mode==="Compare with Local") compare([revision.sha,"--",file.path]);
+      else if (compared && !restore()) compareCommit(compared.id,compared.path);
+    });
+  });
+  shortcut("next",()=>{if(w.version()===p.request) void nav.jump(true);},{when:"notEditing"});
+  shortcut("previous",()=>{if(w.version()===p.request) void nav.jump(false);},{when:"notEditing"});
   return <View class="absolute inset-0" style={{backgroundColor:colors().canvas}}>
     <View class="flex-row items-center px-3 gap-2 h-10" style={{backgroundColor:colors().toolbar}}>
       <Label text={t(mode)} bold/>
       <Label text={file.path} grow/>
+      <If when={patch() && mode!=="Restore file…"}><DiffToolbar options={options()} save={save} nav={nav} expanded={expanded()}
+        expand={mode==="Restore file…"?undefined:()=>expanded.set(true)} collapse={()=>expanded.set(false)}/></If>
       <Button label="Close versions" compact icon="X" action={close}/>
     </View>
     <If when={restore()?.patch}>
@@ -122,20 +151,21 @@ export function VersionView(p:{w:Workbench;request:Request}) {
     <If when={choose}>
       <View class="flex-row items-center gap-2 px-3 py-1">
         <Input accessibilityLabel="Commit SHA" placeholder="SHA" style={{...fieldStyle(),width:126}}
-          value={target()} onChange={e=>{resetResult();target.set(e.value);}} onSubmit={compareCommit}/>
+          value={target()} onChange={e=>{resetResult();target.set(e.value);}} onSubmit={()=>compareCommit()}/>
         <Input accessibilityLabel="Revision path" class="flex-1" style={fieldStyle()}
-          value={path()} onChange={e=>{resetResult();path.set(e.value);}} onSubmit={compareCommit}/>
-        <Button label="Compare" action={compareCommit}/>
+          value={path()} onChange={e=>{resetResult();path.set(e.value);}} onSubmit={()=>compareCommit()}/>
+        <Button label="Compare" action={()=>compareCommit()}/>
       </View>
     </If>
     <View class="px-3 py-2"><Label text={caption()} tone="accent" mono size="meta"/></View>
     <If when={patch()} else={<View class="flex-1 items-center justify-center">
       <Label text={w.errors().Version || t(w.busy().includes("Version")?"Loading…":choose && !caption()?"Enter a commit SHA":"No differences")} tone={w.errors().Version?"negative":"muted"}/>
     </View>}>
-      <DiffView class="flex-1" patch={patch()} styles={diffStyles()} language={file.path} inline={options().inline}
+      <Each of={[patch()]}>{data=><DiffView accessibilityLabel="Version diff" class="flex-1" patch={data()}
+        ref={node=>nav.attach(node,caption())} onScroll={e=>nav.scroll(e.offset.y,e.size.height,e.contentSize.height)} styles={diffStyles()} language={file.path} inline={options().inline}
         lineNumbers={options().numbers} highlighting={options().syntax} softWrap={options().wrap}
         fontFamily={options().family} fontSize={options().size} lineHeight={options().size+options().spacing}
-        layout={options().mode==="Split"?"split":"unified"}/>
+        layout={options().mode==="Split"?"split":"unified"}/>}</Each>
     </If>
   </View>;
 }
