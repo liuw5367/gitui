@@ -1,6 +1,7 @@
 import { GitFailure, type Git } from "./executor";
 export interface Ref {
   remote?:string; destination?:string; trackingRef?:string;
+  oid?:string; // 引用本身的对象 ID，附注标签与剥离后的提交 SHA 不同。
   name: string; full: string; sha: string; current: boolean; upstream: string; tracking: string;
   kind: "Local" | "Remotes" | "Tags";
 }
@@ -13,7 +14,7 @@ export async function references(git: Git) {
     const [full,id,peeled,head,upstream,tracking,sym,type,targetType,remote,destination,trackingRef] = line.split("\0");
     if (!full || sym || (targetType || type) !== "commit") continue;
     const kind = full.startsWith("refs/heads/") ? "Local" : full.startsWith("refs/remotes/") ? "Remotes" : "Tags";
-    refs.push({ remote,destination,trackingRef,full, kind, name:full.split("/").slice(2).join("/"), sha:peeled || id,
+    refs.push({ remote,destination,trackingRef,full, kind, name:full.split("/").slice(2).join("/"), sha:peeled || id, oid:id,
       current:head === "*", upstream, tracking });
   }
   const active = refs.find(r => r.current);

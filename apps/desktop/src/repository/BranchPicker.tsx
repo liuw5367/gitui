@@ -7,7 +7,7 @@ import { fieldStyle, Button, Hint, Label } from "../ui/Controls";
 import { Icon } from "../ui/Icon";
 import { shortSha } from "../git/parse";
 import { branchAction, type Action, type Request } from "../git/branches";
-import { pushTag } from "../git/sync";
+import { pushTag, refDestinations, syncRef } from "../git/sync";
 import type { Workbench } from "./workbench";
 
 export function Favorite(p:{w:Workbench;full:string}) {
@@ -53,7 +53,7 @@ export function BranchPicker(p:{w:Workbench}) {
         </View>
         <Favorite w={w} full={r().full}/>
         <Button compact label="Locate in history" icon="Locate" action={()=>{w.dialog.set(null);w.locate(r());}}/>
-        <MenuButton tooltip={<Hint label="Branch actions"/>} accessibilityLabel={"Actions "+r().name} items={options(r())}
+        <MenuButton tooltip={<Hint label="Branch actions"/>} accessibilityLabel={"Actions "+r().name} items={options(r(),w.remotes()).map((items,i)=>({id:"group-"+i,label:"",inline:true,items}))}
           style={{width:30,height:30}} class="items-center justify-center" onSelect={e=>w.request(e.id as Action,r())}>
           <Icon name="Ellipsis" color={colors().muted}/>
         </MenuButton>
@@ -72,13 +72,28 @@ function Confirm(p:{w:Workbench;request:Request}) {
   const name = signal(req.action==="Track"?req.target.name.split("/").slice(1).join("/"):"");
   const switchAfterCreate = signal(false);
   const message = signal("");
-  const disabled=()=>!!w.writing() || w.busy().includes("Changes") || (input && !name().trim()) ||
+  const network=req.action==="Push ref" || req.action==="Delete remote branch";
+  const choices=()=>network && req.target.kind!=="Commit"?refDestinations(req.target,w.remotes()):[];
+  const selectedRemote=signal(choices()[0]?.remote ?? "");
+  const destination=()=>choices().find(d=>d.remote===selectedRemote());
+  const disabled=()=> (network && !destination()) ||!!w.writing() || w.busy().includes("Changes") || (input && !name().trim()) ||
     (req.action==="Cherry-pick" && !!merge && (req.commits?.length!==1 || !parent()));
   function execute(remote?:string) {
     if (disabled() || (remote && !w.remotes().includes(remote))) return;
     const tag=name().trim();
+    const to=destination();
     w.dialog.set(null);
     void w.write(remote?"Create & Push":req.action,async git => {
+      if (network && to) {
+        w.pushing.set(git);
+        try { await syncRef(git,req,to); }
+        catch (err) {
+          if (String(err).includes("Cancelled")) throw Error("Operation stopped. Verify remote status.");
+          throw err;
+        }
+        if (req.action==="Push ref") w.focusAfterWrite(req.target.sha);
+        return;
+      }
       await branchAction(git,{...req,mainline:parent(),switchAfterCreate:switchAfterCreate(),tagMessage:message().trim()},tag,stash());
       if (remote) {
         w.pushing.set(git);
@@ -87,11 +102,11 @@ function Confirm(p:{w:Workbench;request:Request}) {
       }
       if (["Merge","Rebase","Cherry-pick"].includes(req.action)) w.focusAfterWrite();
       else if (remote) w.focusAfterWrite(req.target.sha);
-      else if (req.action!=="Tag" && (req.action!=="Create" || switchAfterCreate())) w.resetNavigation();
-    });
+      else if (!["Tag","Delete tag"].includes(req.action) && (req.action!=="Create" || switchAfterCreate())) w.resetNavigation();
+    },network || req.action==="Delete tag");
   }
   return <View class="gap-3">
-    <Label text={t(req.action)+" · "+req.head} bold size="title"/>
+    <Label text={t(req.action==="Push ref"?"Push":req.action)+" · "+(network || req.action==="Delete tag"?req.target.name:req.head)} bold size="title"/>
     <If when={req.action==="Cherry-pick"} else={<Label text={req.target.name+"  "+shortSha(req.target.sha)} tone="accent" />}>
       <Label text={"Apply "+req.commits?.length+" commits in this order"} tone="muted"/>
       <If when={merge}>{m =>
@@ -111,6 +126,18 @@ function Confirm(p:{w:Workbench;request:Request}) {
     </If>
     <If when={req.action==="Detach"}><Label text={t("Detached HEAD · create a branch to keep new commits.")} tone="modified" size="meta"/></If>
     <If when={req.action==="Delete"}><Label text={t("Delete this merged local branch?")} tone="negative"/></If>
+    <If when={network}>
+      <If when={choices().length>1}>
+        <MenuButton accessibilityLabel="Choose remote" items={choices().map(d=>({id:d.remote,label:d.remote,checked:d.remote===selectedRemote()}))}
+          onSelect={e=>selectedRemote.set(e.id)}>
+          <Label text={t("Remote")+" · "+selectedRemote()+" ▾"} tone="accent"/>
+        </MenuButton>
+      </If>
+      <Label text={destination()?destination()!.remote+" · "+destination()!.ref:t("No remote destination")} mono
+        tone={req.action==="Delete remote branch"?"negative":"accent"}/>
+      <If when={req.action==="Delete remote branch"}><Label text={t("Delete this branch on the remote? Local branches stay unchanged.")} tone="negative"/></If>
+    </If>
+    <If when={req.action==="Delete tag"}><Label text={t("Delete this local tag? Remote tags stay unchanged.")} tone="negative"/></If>
     <If when={input}>
       <Input accessibilityLabel={req.action==="Tag"?"Tag name":"Branch name"} placeholder={t(req.action==="Tag"?"Tag name":"New branch name")} value={name()} onChange={e=>name.set(e.value)}
         onSubmit={req.action==="Create"?()=>execute():undefined} style={fieldStyle()}/>
@@ -118,7 +145,7 @@ function Confirm(p:{w:Workbench;request:Request}) {
     <If when={req.action==="Tag"}>
       <Input accessibilityLabel="Tag message" placeholder={t("Tag message (optional)")} value={message()} onChange={e=>message.set(e.value)} style={fieldStyle()}/>
     </If>
-    <If when={!["Rename","Delete","Tag"].includes(req.action)}>
+    <If when={!network && !["Rename","Delete","Delete tag","Tag"].includes(req.action)}>
       <View class="flex-row"><Button label="Auto stash" icon={stash()?"SquareCheck":"Square"} action={()=>stash.set(!stash())}/></View>
     </If>
     <If when={req.action==="Create"}>
@@ -137,7 +164,7 @@ function Confirm(p:{w:Workbench;request:Request}) {
           <Label text={t("Create & Push")}/><Icon name="ChevronDown" size={11} color={colors().muted}/>
         </MenuButton>
       </If>
-      <Button primary label={req.action} disabled={disabled()} action={()=>execute()}/>
+      <Button primary label={req.action==="Push ref"?"Push":req.action} disabled={disabled()} action={()=>execute()}/>
     </View>
   </View>;
 }

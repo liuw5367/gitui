@@ -1,7 +1,8 @@
 import { hasStaged, withStash } from "./stash";
 import type { Git } from "./executor";
 import { checkRestore } from "./recovery";
-import { verify, type Base } from "./branches";
+import { verify, type Base, type Request } from "./branches";
+import type { Ref } from "./refs";
 
 export type SyncAction = "Fetch" | "Fetch all" | "Fetch & prune" | "Pull" | "Pull with rebase" | "Push" | "Publish" | "Force push";
 export interface SyncRequest extends Base {
@@ -18,6 +19,41 @@ export async function pushTag(git:Git,name:string,remote:string) {
   if (!(await remotes(git)).includes(remote)) throw Error("Remote changed. Refresh and retry.");
   const ref="refs/tags/"+name;
   await git.run(["push","--no-follow-tags","--recurse-submodules=no","--",remote,ref+":"+ref],{timeout:120000});
+}
+
+export function refDestinations(target:Ref,available:string[]) {
+  if (target.kind==="Remotes") {
+    const matches=available.filter(remote=>target.full.startsWith("refs/remotes/"+remote+"/"));
+    if (matches.length!==1) return [];
+    const remote=matches[0];
+    return [{remote,ref:"refs/heads/"+target.full.slice(("refs/remotes/"+remote+"/").length)}];
+  }
+  if (target.kind==="Local" && (target.remote || target.trackingRef))
+    return target.remote && available.includes(target.remote) && target.destination?.startsWith("refs/heads/") ?
+      [{remote:target.remote,ref:target.destination}] : [];
+  return available.map(remote=>({remote,ref:target.full}));
+}
+
+export async function syncRef(git:Git,req:Request,destination:{remote:string;ref:string}) {
+  const now=await verify(git,req);
+  const target=req.target;
+  if (target.kind==="Commit") throw Error("Choose a branch or tag first.");
+  const current=now.refs.find(ref=>ref.full===target.full && ref.oid===target.oid && ref.sha===target.sha);
+  if (!current?.oid) throw Error("Target moved. Refresh and retry.");
+  const {remote,ref}=destination;
+  if (!refDestinations(current,await remotes(git)).some(d=>d.remote===remote && d.ref===ref))
+    throw Error("Remote destination changed. Refresh and retry.");
+  await git.run(["check-ref-format",ref]);
+  const args=["push","--no-mirror","--no-follow-tags","--recurse-submodules=no"];
+  if (req.action==="Delete remote branch" && current.kind==="Remotes") {
+    // 只删除常规抓取映射中的分支，且远端必须仍指向用户看到的对象。
+    const spec="refs/heads/*:refs/remotes/"+remote+"/*";
+    const mapping=(await git.run(["config","--get-all","remote."+remote+".fetch"])).trim();
+    if (mapping!==spec && mapping!=="+"+spec) throw Error("Cannot delete a branch with a custom fetch mapping.");
+    args.push("--force-with-lease="+ref+":"+current.oid);
+  } else if (req.action!=="Push ref" || current.kind==="Remotes") throw Error("Invalid reference action");
+  const source=req.action==="Push ref"?current.oid:"";
+  await git.run([...args,"--",remote,source+":"+ref],{timeout:120000});
 }
 
 export async function sync(git:Git,req:SyncRequest):Promise<string|void> {

@@ -8,7 +8,7 @@ import { references, type Ref } from "./refs";
 
 export interface Base { head:string; sha:string; ref?:Ref }
 export type Target = Ref | {kind:"Commit";name:string;sha:string;current:false};
-export type Action = "Tag" | "Switch" | "Track" | "Create" | "Rename" | "Delete" | "Detach" | "Merge" | "Rebase" | "Cherry-pick";
+export type Action = "Tag" | "Switch" | "Track" | "Create" | "Rename" | "Delete" | "Detach" | "Merge" | "Rebase" | "Cherry-pick" | "Push ref" | "Delete tag" | "Delete remote branch";
 export interface Request extends Base { action:Action; target:Target; commits?:Commit[]; mainline?:number; switchAfterCreate?:boolean; tagMessage?:string }
 
 export async function verify(git:Git, request:Base) {
@@ -23,8 +23,10 @@ export async function verify(git:Git, request:Base) {
 export async function branchAction(git:Git, request:Request, name:string, autoStash=false):Promise<unknown> {
   const now = await verify(git,request);
   const {target,action} = request;
-  if (target.kind!=="Commit" && !now.refs.some(r => r.full===target.full && r.sha===target.sha))
+  if (target.kind!=="Commit" && !now.refs.some(r => r.full===target.full && r.oid===target.oid && r.sha===target.sha))
     throw Error("Target moved. Refresh and retry.");
+  if (action==="Delete tag" && target.kind==="Tags" && target.oid)
+    return git.run(["update-ref","-d",target.full,target.oid]);
   if (action==="Tag") {
     if (target.kind!=="Commit" || !name || name.startsWith("-")) throw Error("Invalid tag name");
     await git.run(["check-ref-format","refs/tags/"+name]);

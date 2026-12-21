@@ -87,6 +87,63 @@ await app.wait(350)
         assert not git("branch","-r","--list","origin/topic")
         git("push","-q","origin","main:topic")
 
+    if suite("ref-menus"):
+        git("branch","topic")
+        git("tag","-am","Menu fixture","main")
+        drive("""
+await app.rightClick("Seed")
+await app.waitUntil(()=>!!app.menu()?.length)
+const labels=app.menu().map(item=>item.label)
+for (const expected of ["local > Push branch…", "main · Local > Push branch…", "origin/topic > Delete remote branch…", "main · Tags > Push tag…", "test/seed > Delete tag…", "New tag…"]) {
+  if (!labels.includes(expected)) throw Error("Missing menu item: "+expected+" in "+labels.join(", "))
+}
+if (labels.indexOf("local > Push branch…") >= labels.indexOf("origin/topic > Delete remote branch…") ||
+    labels.indexOf("origin/topic > Delete remote branch…") >= labels.indexOf("test/seed > Delete tag…") ||
+    labels.indexOf("test/seed > Delete tag…") >= labels.indexOf("New tag…")) throw Error("Bad menu group order")
+await app.chooseMenuItem("local > Push branch…")
+await app.waitFor("Push")
+await app.press("Push")
+await app.waitUntil(()=>app.texts().includes("Push ref succeeded"))
+await app.rightClick("Seed")
+await app.chooseMenuItem("main · Tags > Push tag…")
+await app.waitFor("Push")
+await app.press("Push")
+await app.waitUntil(()=>app.count("Cancel push")===0 && app.texts().includes("Push ref succeeded"))
+await app.press("Branches")
+await app.rightClick("Locate refs/tags/main")
+await app.waitUntil(()=>!!app.menu()?.length)
+const tagActions=labels.filter(label=>label.startsWith("main · Tags > ")).map(label=>label.slice("main · Tags > ".length))
+if (JSON.stringify(app.menu().map(item=>item.label))!==JSON.stringify(tagActions)) throw Error("Sidebar and History menus differ")
+await app.chooseMenuItem("Delete tag…")
+await app.waitFor("Delete tag")
+await app.press("Delete tag")
+await app.waitUntil(()=>app.texts().includes("Delete tag succeeded"))
+await app.rightClick("Seed")
+await app.chooseMenuItem("origin/topic > Delete remote branch…")
+await app.waitFor("Delete remote branch")
+await app.press("Delete remote branch")
+await app.waitUntil(()=>app.texts().includes("Delete remote branch succeeded"))
+""")
+        assert git("branch","--show-current")=="main"
+        assert git("rev-parse","refs/heads/local",cwd=remote)==git("rev-parse","refs/heads/local")
+        assert not git("tag","--list","main")
+        assert git("cat-file","-t","refs/tags/main",cwd=remote)=="tag"
+        assert not git("branch","--list","topic",cwd=remote)
+        assert git("branch","--list","topic")
+        git("push","-q","origin","main:topic")
+        changed=git("commit-tree","-m","Remote advanced","-p","topic","topic^{tree}",cwd=remote)
+        git("update-ref","refs/heads/topic",changed,cwd=remote)
+        drive("""
+await app.rightClick("Seed")
+await app.chooseMenuItem("origin/topic > Delete remote branch…")
+await app.waitFor("Delete remote branch")
+await app.press("Delete remote branch")
+await app.waitUntil(()=>app.texts().some(t=>t.includes("stale info")))
+""")
+        assert git("rev-parse","refs/heads/topic",cwd=remote)==changed
+        git("update-ref","refs/heads/topic",git("rev-parse","HEAD"),cwd=remote)
+        git("branch","-d","topic")
+
     if suite("branches"):
         drive("""
 await app.press("Switch branch")
