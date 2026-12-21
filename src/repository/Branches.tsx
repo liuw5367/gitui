@@ -107,7 +107,7 @@ export function Branches(p: { w: Workbench; gutter: number }) {
                     focusable
                     accessibilityLabel={"Remote " + remote().name}
                     onPress={() => toggleFolder(key())}
-                    class="flex-1 flex-row items-center gap-1 py-1 rounded-md hover:bg-black/5 dark:hover:bg-white/10"
+                    class="flex-1 flex-row items-center gap-1 h-6 rounded-md hover:bg-black/5 dark:hover:bg-white/10"
                   >
                     <Icon
                       name={searching() || expanded().has(key()) ? "ChevronDown" : "ChevronRight"}
@@ -133,7 +133,7 @@ export function Branches(p: { w: Workbench; gutter: number }) {
                   </MenuButton>
                 </View>
                 <If when={searching() || expanded().has(key())}>
-                  <View class="pl-3">
+                  <View class="pl-2">
                     <RefTree
                       w={p.w}
                       rows={refRows(
@@ -235,13 +235,14 @@ export function Branches(p: { w: Workbench; gutter: number }) {
                     focusable
                     onPress={() => p.w.locateStash(stash())}
                     onContextMenu={(e) => stashMenu(p.w, stash(), e)}
-                    class="flex-row gap-2 items-center px-1 rounded-md hover:bg-black/5 dark:hover:bg-white/10"
+                    class="flex-row gap-1 items-center px-1 rounded-md hover:bg-black/5 dark:hover:bg-white/10"
                     style={{
                       height: 24,
                       backgroundColor:
                         p.w.target()?.sha === stashRowKey(stash()) ? colors().selected : undefined,
                     }}
                   >
+                    <View style={{ width: 12 }} />
                     <Icon name="FolderGit2" size={14} color={colors().accent} />
                     <Label
                       text={"stash@{" + stash().index + "} · " + stash().title}
@@ -269,7 +270,7 @@ function RefTree(p: {
   return (
     <Each of={p.rows}>
       {(row) => (
-        <View style={{ paddingLeft: Math.min(row().depth, 8) * 12 }}>
+        <View style={{ paddingLeft: Math.min(row().depth, 6) * 8 }}>
           <If when={row().path}>
             {(path) => (
               <View
@@ -277,7 +278,7 @@ function RefTree(p: {
                 focusable
                 accessibilityLabel={path()}
                 onPress={() => p.toggle(path())}
-                class="flex-row items-center gap-1 px-1 py-1 rounded-md hover:bg-black/5 dark:hover:bg-white/10"
+                class="flex-row items-center gap-1 px-1 h-6 rounded-md hover:bg-black/5 dark:hover:bg-white/10"
               >
                 <Icon
                   name={!p.searching && !p.expanded.has(path()) ? "ChevronRight" : "ChevronDown"}
@@ -305,8 +306,8 @@ function RefTree(p: {
                   }}
                 >
                   <View
-                    class="flex-row items-center flex-1 gap-2"
-                    style={{ height: 24 }}
+                    class="flex-row items-center flex-1 gap-1"
+                    style={{ height: 24, paddingLeft: 16 }}
                     role="button"
                     focusable
                     accessibilityLabel={"Locate " + r().full}
