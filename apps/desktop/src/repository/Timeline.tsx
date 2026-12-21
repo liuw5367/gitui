@@ -7,7 +7,7 @@ import { graph } from "../git/graph";
 import { groupBadges, RefBadges } from "../ui/RefBadges";
 import { Graph } from "../ui/Graph";
 import { ShortSha } from "../ui/Sha";
-import { cleanup, computed, effect, List, signal, View } from "nsh";
+import { cleanup, computed, effect, List, Scroll, signal, View } from "nsh";
 import { Input } from "nsh/base";
 import type { ListRef } from "nsh/types";
 import { colors, glyph, layout, type } from "../design/theme";
@@ -48,9 +48,11 @@ export function Timeline(p: {w: Workbench}) {
   const lanes = computed(() => graph(showGraph()?p.w.history():[]));
   const graphWidth = computed(() => Math.min(wide()?100:48,16+12*Math.max(0,...Array.from(lanes().values(),l => l.column))));
   const badges=computed(()=>groupBadges(p.w.refs()));
+  const menuSha=signal("");
   // 新查询与刷新回到首行，防止旧滚动位置在新列表底部立即触发翻页。
   effect(()=>{
     void p.w.historyReset();
+    menuSha.set("");
     ref?.scrollToOffset({offset:0,animated:false});
   });
   let scrolled: ReturnType<typeof p.w.target> = null;
@@ -125,6 +127,17 @@ export function Timeline(p: {w: Workbench}) {
           }} style={searchStyle(wide()?190:104)} />
       </View></If>
     </View>
+    <If when={menuSha() && (menuSha()===p.w.headSha() || badges().has(menuSha()))}>
+      <Scroll horizontal class="shrink-0" style={{height:30,backgroundColor:colors().toolbar}} accessibilityLabel="History refs">
+        <View class="flex-row items-center px-4" style={{height:30}}>
+          <RefBadges head={menuSha()===p.w.headSha()} items={badges().get(menuSha()) ?? []} wide={wide()}
+            onRefMenu={(full,e)=>{
+              const ref=p.w.refs().find(r=>r.full===full && r.sha===menuSha());
+              if (ref) context(p.w,ref,e);
+            }}/>
+        </View>
+      </Scroll>
+    </If>
     <View class="flex-1" style={{flexDirection:"column"}}>
     <View class="flex-row items-center h-7 px-4 gap-3" style={{backgroundColor:colors().toolbar,borderTopWidth:1,borderBottomWidth:1,borderColor:colors().line}}>
       <Label text={t("Commit")+(picked().size>1?" · "+picked().size:"")} tone="muted" size="meta" grow />
@@ -143,8 +156,16 @@ export function Timeline(p: {w: Workbench}) {
         if(step) move(step,e.modifiers.shift); }}>
       {c => <View class="flex-row items-center px-4 gap-3 hover:bg-black/5 dark:hover:bg-white/10"
         style={{height:layout.historyRow,backgroundColor:(picked().size ? picked().has(c().sha) : p.w.selected()?.sha === c().sha) ? colors().selected : undefined}}
-        onContextMenu={e=>currentRow(c().sha) && context(p.w,{kind:"Commit",name:c().title,sha:c().sha,current:false},e)}
-        tooltip={<Hint label={c().title+" · "+c().author+" <"+c().email+">"}/>} role="button" focusable onPress={e => currentRow(c().sha) && p.w.select(c(),{platform:e.modifiers.platform,shift:e.modifiers.shift})}>
+        onContextMenu={e=>{
+          if (!currentRow(c().sha)) return;
+          menuSha.set(c().sha);
+          context(p.w,{kind:"Commit",name:c().title,sha:c().sha,current:false},e);
+        }}
+        tooltip={<Hint label={c().title+" · "+c().author+" <"+c().email+">"}/>} role="button" focusable onPress={e => {
+          if (!currentRow(c().sha)) return;
+          menuSha.set("");
+          p.w.select(c(),{platform:e.modifiers.platform,shift:e.modifiers.shift});
+        }}>
         <If when={showGraph() && lanes().get(c().sha) && lanes().get(c().sha)!.column*12+12 <= graphWidth()}
           else={<Icon name={c().parents.length > 1 ? "GitMerge":"GitCommitHorizontal"} color={colors().accent} />}>
           <Graph row={lanes().get(c().sha)!} width={graphWidth()} />

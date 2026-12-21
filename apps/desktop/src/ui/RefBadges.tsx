@@ -1,4 +1,5 @@
 import { colorScheme, computed, Text, View } from "nsh";
+import type { ContextMenuEvent } from "nsh/types";
 import { uiFamily } from "../design/appearance";
 import { colors, type } from "../design/theme";
 import type { Ref } from "../git/refs";
@@ -57,8 +58,8 @@ export function visibleBadges(items:Badge[],wide:boolean) {
   return visible;
 }
 
-export function RefBadges(p:{items:Badge[];wide:boolean;head:boolean}) {
-  const visible=computed(()=>visibleBadges(p.items,p.wide));
+export function RefBadges(p:{items:Badge[];wide:boolean;head:boolean;onRefMenu?:(full:string,e:ContextMenuEvent)=>void}) {
+  const visible=computed(()=>p.onRefMenu?p.items:visibleBadges(p.items,p.wide));
   const extra=()=>p.items.length-visible().length;
   const index=()=>colorScheme()==="dark"?2:0;
   const names=()=>[...(p.head?["HEAD"]:[]),...p.items.map(r=>r.full)].join(", ");
@@ -77,8 +78,10 @@ export function RefBadges(p:{items:Badge[];wide:boolean;head:boolean}) {
         return branchColors[slot];
       };
       return <View class="flex-row items-center gap-1 rounded px-1 py-0.5"
-        accessibilityLabel={ref().full}
-        style={{maxWidth:p.wide?(visible().length>1?90:124):(visible().length>1?62:88),backgroundColor:palette()[index()+1]}}>
+        accessibilityLabel={p.onRefMenu?"History ref "+ref().full:ref().full}
+        tooltip={p.onRefMenu?<Hint label={ref().full}/>:undefined}
+        onContextMenu={p.onRefMenu?e=>p.onRefMenu?.(ref().full,e):undefined}
+        style={{maxWidth:p.onRefMenu?undefined:p.wide?(visible().length>1?90:124):(visible().length>1?62:88),backgroundColor:palette()[index()+1]}}>
         <Icon name={ref().kind==="Tags"?"Tag":ref().kind==="Remotes"?"Cloud":"GitBranch"} size={11} color={palette()[index()]}/>
         <Text style={{color:palette()[index()],fontFamily:uiFamily(),fontSize:type.small,fontWeight:600,flexShrink:1,numberOfLines:1,textOverflow:"ellipsis"}}>{ref().name}</Text>
       </View>;
