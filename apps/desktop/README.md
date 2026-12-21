@@ -49,7 +49,7 @@ History 宽屏下可拖动作者和日期列左侧分隔条，松开后保存。
 
 ## 储藏与还原
 
-- Branches 的 Tags 下方列出 Stashes，点击查看文件和差异，右键可打开 Apply、Pop 或 Drop 的确认。未筛选的 History 顶部为每条储藏显示一个节点，关联其基准提交，不显示内部暂存区或未跟踪文件提交。
+- Branches 的 Tags 下方列出 Stashes，点击查看文件和差异，右键可打开 Apply、Pop 或 Drop 的确认。未筛选的 History 顶部为每条储藏显示一个节点，关联其基准提交，不显示内部暂存区或未跟踪文件提交。 点击 History 中的储藏节点会在 Commit 标签中显示分组文件树，并在工作台内查看只读 Diff，不打开储藏管理窗口。
 
 - Changes 顶部文件夹图标打开 Stash actions。Stash tracked changes 储藏整个工作树的已跟踪修改，包含已暂存项，与文件勾选和 Changelist 无关。未跟踪文件和忽略文件保留原位。
 - Manage stashes 打开完整列表。可输入名称，选择 Include untracked，按已暂存、未暂存和未跟踪分组查看文件及差异。Apply 保留储藏，Pop 成功后移除，Drop 确认后删除指定条目。Auto stash by default 设置后续操作的默认值。

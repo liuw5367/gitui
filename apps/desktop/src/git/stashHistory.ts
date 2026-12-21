@@ -33,7 +33,7 @@ export async function stashFiles(git:Git,saved:Stash) {
     const {files}=await details(git,commit);
     if (files.length) groups.push({title,files:files.map(f=>({...f,revision:commit}))});
   }
-  return groups;
+  return {tip,groups};
 }
 
 export async function changeStash(git:Git,saved:Stash,action:"Apply"|"Pop"|"Drop") {

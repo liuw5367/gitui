@@ -101,10 +101,10 @@ function Preview(p:{w:Workbench;width:()=>number;height:()=>number;top:()=>numbe
             <Sha value={file().revision?.sha ?? w.selected()!.sha} label="Copy diff SHA" />
           </If>
           <Label text={file().oldPath ? file().oldPath+" → "+file().path : file().path} bold grow />
-          <If when={file().source!=="untracked" && !file().submodule}>
+          <If when={!w.selectedStash() && file().source!=="untracked" && !file().submodule}>
             <Button compact icon="RotateCcwClock" label="File history" action={() => w.follow(file())}/>
           </If>
-          <If when={file().source==="commit" && !file().submodule}>
+          <If when={!w.selectedStash() && file().source==="commit" && !file().submodule}>
             <MenuButton accessibilityLabel="File versions" tooltip={<Hint label="File versions"/>}
               style={{width:26,height:28}} class="items-center justify-center"
               items={versionActions.map(id=>({id,label:t(id)}))} onSelect={e=>w.inspectVersion(file(),e.id)}>

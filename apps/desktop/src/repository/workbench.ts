@@ -1,5 +1,5 @@
 import type { DraftFile } from "../git/editor";
-import { stashHistory } from "../git/stashHistory";
+import { stashFiles, stashHistory } from "../git/stashHistory";
 import type { MergeDraft } from "../git/mergeBlocks";
 import { type Stash } from "../git/stash";
 import { conflictPreview } from "../git/conflicts";
@@ -85,6 +85,7 @@ export class Workbench extends Session {
     this.dialog.set({action,target,commits,head:this.head(),sha:this.headSha(),ref:this.current()});
   }
   resetNavigation() {
+    this.selectedStash.set(null);
     this.target.set(null);
     this.anchor = "";
     this.selected.set(null);
@@ -133,6 +134,7 @@ export class Workbench extends Session {
     this.mergeDrafts.clear();
     this.fileDrafts.clear();
     super.dispose();
+    this.selectedStash.set(null);
     this.pages=[];
     this.history.set([]);
     this.historyTotal.set(null);
@@ -240,7 +242,8 @@ export class Workbench extends Session {
   tree = signal(false);
   comparing = signal(false);
   private anchor = "";
-  detail = signal<{ body:string; files:Change[] }>({ body:"", files:[] });
+  selectedStash = signal<Stash|null>(null);
+  detail = signal<{ body:string; files:Change[]; groups?:Group[] }>({ body:"", files:[] });
   // 只在已有 Diff 的连续提交切换期间保留面板位置。
   holdDiff = signal(false);
   showTab(tab: string) {
@@ -253,6 +256,16 @@ export class Workbench extends Session {
     this.detail.set({body:"",files:[]});
     const c = this.selected();
     const selected = this.picked();
+    const stash=this.selectedStash();
+    if (tab==="Commit" && stash) {
+      void this.read("Details",git=>stashFiles(git,stash),({tip,groups})=>{
+        this.selected.set({...tip,title:stash.title});
+        const files=groups.flatMap(group=>group.files);
+        this.detail.set({body:"",files,groups});
+        this.showFile(files.find(f=>!f.binary) ?? files[0] ?? null);
+      });
+      return;
+    }
     if (tab === "Commit" && c && this.tree()) {
       void this.read("Details",git => snapshot(git,c), value => this.detail.set(value));
       return;
@@ -264,7 +277,19 @@ export class Workbench extends Session {
       this.showFile(value.files.find(f => f.path===c.historicalPath) ?? first?.file ?? value.files[0] ?? null);
     });
   }
+  selectStash(stash:Stash, row:Commit) {
+    this.target.set(null);
+    this.anchor="";
+    this.picked.set([]);
+    this.tree.set(false);
+    this.comparing.set(false);
+    this.selectedStash.set(stash);
+    this.selected.set({...row,sha:stash.oid});
+    this.sidebar.set(true);
+    this.showTab("Commit");
+  }
   select(c: Commit, mods?:{platform:boolean;shift:boolean}) {
+    this.selectedStash.set(null);
     this.target.set(null);
     const all = this.history();
     const start = all.findIndex(row => row.sha===this.anchor);
@@ -289,6 +314,7 @@ export class Workbench extends Session {
     this.showTab("Commit");
   }
   locate(ref: Ref) {
+    this.selectedStash.set(null);
     this.filtering.set(false);
     this.anchor = "";
     this.picked.set([]);

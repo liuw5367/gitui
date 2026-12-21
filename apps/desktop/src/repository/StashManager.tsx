@@ -58,7 +58,7 @@ export function StashManager(p:{w:Workbench}) {
   function select(row:Stash) {
     w.cancel("Saved diff");
     selected.set(row); confirm.set(null); groups.set([]); file.set(null); preview.set({});
-    void w.read("Saved files",git=>stashFiles(git,row),data=>{
+    void w.read("Saved files",git=>stashFiles(git,row),({groups:data})=>{
       groups.set(data);
       if (data.length) show(data[0].files[0]);
     });

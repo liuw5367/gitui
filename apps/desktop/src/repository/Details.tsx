@@ -49,12 +49,12 @@ export function Details(p: { w: Workbench; gutter:number }) {
       <If when={expanded()===commit().sha}>
         <Selectable><Text style={{fontSize:type.small,fontFamily:"Menlo",color:colors().ink}}>{commit().sha}</Text></Selectable>
       </If>
-      <Segments label="Commit files" options={["Show changes","Repository tree"]}
+      <If when={!w.selectedStash()}><Segments label="Commit files" options={["Show changes","Repository tree"]}
         value={w.tree()?"Repository tree":"Show changes"} change={mode=>{
           if(w.tree()===(mode==="Repository tree")) return;
           w.tree.set(mode==="Repository tree");
           w.showTab("Commit");
-        }}/>
+        }}/></If>
       </If>
     </>
   }</If>;

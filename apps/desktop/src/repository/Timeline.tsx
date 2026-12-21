@@ -149,10 +149,11 @@ export function Timeline(p: {w: Workbench}) {
         const step=e.key==="ArrowUp"?-1:e.key==="ArrowDown"?1:e.key==="Home"?-p.w.history().length:e.key==="End"?p.w.history().length:0;
         if(step) move(step,e.modifiers.shift); }}>
       {c => <View class="flex-row items-center px-4 gap-3 hover:bg-black/5 dark:hover:bg-white/10"
-        style={{height:layout.historyRow,backgroundColor:(picked().size ? picked().has(c().sha) : p.w.selected()?.sha === c().sha) ? colors().selected : undefined}}
+        style={{height:layout.historyRow,backgroundColor:(stashes().has(c().sha) ? p.w.selectedStash()?.oid===stashes().get(c().sha)?.oid &&
+          p.w.selectedStash()?.index===stashes().get(c().sha)?.index : picked().size ? picked().has(c().sha) : p.w.selected()?.sha === c().sha) ? colors().selected : undefined}}
         onContextMenu={e=>{const stash=stashes().get(c().sha); if(stash) stashMenu(p.w,stash,e);
           else if(currentRow(c().sha)) context(p.w,{kind:"Commit",name:c().title,sha:c().sha,current:false},e);}}
-        tooltip={<Hint label={c().title+" · "+c().author+" <"+c().email+">"}/>} role="button" focusable onPress={e => {const stash=stashes().get(c().sha); if(stash) p.w.inspectStash(stash);
+        tooltip={<Hint label={c().title+" · "+c().author+" <"+c().email+">"}/>} role="button" focusable onPress={e => {const stash=stashes().get(c().sha); if(stash) p.w.selectStash(stash,c());
           else if(currentRow(c().sha)) p.w.select(c(),{platform:e.modifiers.platform,shift:e.modifiers.shift});}}>
         <If when={showGraph() && lanes().get(c().sha) && lanes().get(c().sha)!.column*12+12 <= graphWidth()}
           else={<Icon name={c().parents.length > 1 ? "GitMerge":"GitCommitHorizontal"} color={colors().accent} />}>

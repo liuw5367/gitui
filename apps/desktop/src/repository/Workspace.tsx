@@ -99,7 +99,7 @@ function SessionToolbar(p:Parameters<typeof Workspace>[0] & {narrow:boolean;meas
   bind("changes",()=>panel("Changes"));
   bind("branches",()=>panel("Branches"));
   bind("snapshot",()=>{
-    if(!w.selected() || w.picked().length>1) return;
+    if(!w.selected() || w.selectedStash() || w.picked().length>1) return;
     w.tree.set(w.tab()!=="Commit" || !w.tree());
     panel("Commit");
   });
