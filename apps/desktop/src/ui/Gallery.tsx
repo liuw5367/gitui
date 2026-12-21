@@ -92,7 +92,7 @@ function GitExamples() {
     <Section name="Commit">
       <View class="flex-row items-center gap-2">
         <Label text="History" grow />
-        <RefBadges wide items={[{kind:"Local",name:"main",full:"refs/heads/main"},{kind:"Tags",name:"v1.0",full:"refs/tags/v1.0"}]}/>
+        <RefBadges head wide items={[{kind:"Local",name:"main",full:"refs/heads/main"},{kind:"Tags",name:"v1.0",full:"refs/tags/v1.0"}]}/>
         <ShortSha value={sha} />
       </View>
       <View class="flex-row items-center gap-2">

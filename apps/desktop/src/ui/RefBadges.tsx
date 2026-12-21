@@ -1,6 +1,6 @@
 import { colorScheme, computed, Text, View } from "nsh";
 import { uiFamily } from "../design/appearance";
-import { type } from "../design/theme";
+import { colors, type } from "../design/theme";
 import type { Ref } from "../git/refs";
 import { Hint, Label } from "./Controls";
 import { Icon } from "./Icon";
@@ -47,11 +47,17 @@ export function visibleBadges(items:Badge[],wide:boolean) {
   return visible;
 }
 
-export function RefBadges(p:{items:Badge[];wide:boolean}) {
+export function RefBadges(p:{items:Badge[];wide:boolean;head:boolean}) {
   const visible=computed(()=>visibleBadges(p.items,p.wide));
   const extra=()=>p.items.length-visible().length;
   const index=()=>colorScheme()==="dark"?2:0;
-  return <View class="flex-row items-center gap-1" tooltip={<Hint label={p.items.map(r=>r.full).join(", ")}/>}>
+  const names=()=>[...(p.head?["HEAD"]:[]),...p.items.map(r=>r.full)].join(", ");
+  return <View class="flex-row items-center gap-1" tooltip={<Hint label={names()}/>}>
+    <If when={p.head}>
+      <View class="rounded px-1 py-0.5" accessibilityLabel="Current HEAD" style={{backgroundColor:colors().ink}}>
+        <Label text="HEAD" size="small" tone="canvas" bold/>
+      </View>
+    </If>
     <Each of={visible()}>{(ref,i)=>{
       const palette=()=>{
         if(ref().kind==="Tags") return tagColors;

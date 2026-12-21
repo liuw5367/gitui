@@ -149,9 +149,9 @@ export function Timeline(p: {w: Workbench}) {
           else={<Icon name={c().parents.length > 1 ? "GitMerge":"GitCommitHorizontal"} color={colors().accent} />}>
           <Graph row={lanes().get(c().sha)!} width={graphWidth()} />
         </If>
-        <If when={badges().get(c().sha)}>{items=>
-          <RefBadges items={items()} wide={wide()}/>
-        }</If>
+        <If when={c().sha===p.w.headSha() || badges().has(c().sha)}>
+          <RefBadges head={c().sha===p.w.headSha()} items={badges().get(c().sha) ?? []} wide={wide()}/>
+        </If>
         <Label text={c().title || "(no subject)"} size="meta" grow />
         <If when={wide()}><View style={{width:author.value()}}><Label text={c().author} size="meta" tone="muted"/></View></If>
         <View style={{width:dateWidth()}}><Label text={formatDate(c().time)} size="meta" tone="muted"/></View>
