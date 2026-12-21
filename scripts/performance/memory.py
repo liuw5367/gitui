@@ -30,6 +30,9 @@ parser.add_argument("--no-details",action="store_true",help="skip the commit sid
 parser.add_argument("--timeline-only",action="store_true",help="omit both commit sidebar and preview panel")
 parser.add_argument("--no-diff-view",action="store_true",help="read patches but omit the native DiffView")
 parser.add_argument("--simple-list",action="store_true")
+host=parser.add_mutually_exclusive_group()
+host.add_argument("--runner",type=Path,help="copy an existing local GitUI executable into the temporary probe")
+host.add_argument("--linked",action="store_true",help="allow NSH to find the local linker for packaging only")
 args=parser.parse_args()
 if (args.no_diff_view or args.no_details or args.timeline_only) and not args.commits: parser.error("panel controls require --commits")
 if (args.repositories or args.commits) and (args.images or args.no_history or args.welcome or (args.commits and args.no_timeline)): parser.error("requires repository history")
@@ -97,7 +100,7 @@ with tempfile.TemporaryDirectory(dir="/private/tmp", prefix="gitui-perf-") as di
     if args.simple_list:
         path="src/repository/Timeline.tsx"
         source=(app/path).read_text()
-        start=source.index("{c => <View",source.index("<List "))
+        start=source.index("{(c, index) => (",source.index("<List"))
         inject(path,source[start:source.index("</List>",start)],'{c => <View style={{height:layout.historyRow}}><Label text={c().title}/></View>}')
     if args.no_graph: inject("src/repository/Timeline.tsx","const showGraph = () =>","const showGraph = () => false &&")
     if args.no_timeline:
@@ -117,7 +120,7 @@ with tempfile.TemporaryDirectory(dir="/private/tmp", prefix="gitui-perf-") as di
         timeline="src/repository/Timeline.tsx"
         inject("probe.ts","sessions:0","rows:0,created:0,sessions:0")
         inject(timeline,"import { t }",'import { live } from "../../probe";\nimport { t }')
-        inject(timeline,"{(c) => (\n            <View", "{(c) => { live.created++; live.rows++; cleanup(()=>{live.rows--;}); return <View")
+        inject(timeline,"{(c, index) => (\n            <View", "{(c, index) => { live.created++; live.rows++; cleanup(()=>{live.rows--;}); return <View")
         inject(timeline,"</View>\n          )}\n        </List>", "</View>; }}\n        </List>")
     inject("App.tsx","import { Feedback }",'import { live } from "./probe";\nimport { writeFile } from "fs/promises";\nimport { Feedback }')
     inject("App.tsx",'  keymap.bind("mod+shift+d"', '''  let round=0;
@@ -301,8 +304,12 @@ with tempfile.TemporaryDirectory(dir="/private/tmp", prefix="gitui-perf-") as di
         inject("src/repository/Workspace.tsx","import { live }",'import { writeFile } from "fs/promises";\nimport { Window } from "nsh/desktop";\nimport { live }')
         inject("App.tsx","await wait(600);","while(visible()) await wait(100);")
     subprocess.run(["/opt/homebrew/bin/nsh","package","--target","macos","--sign","-","-o","dist"],
-                   cwd=app,env=env,check=True)
+                   cwd=app,env=dict(env,PATH=os.environ["PATH"]) if args.linked else env,check=True)
     bundle=app/"dist/GitUIMemory.app"
+    if args.runner:
+        # 仅替换临时副本的宿主。探针仍使用临时权限、测试仓库和注入计数器的 bundle。
+        shutil.copy2(args.runner,bundle/"Contents/MacOS/GitUIMemory")
+        subprocess.run(["codesign","--force","--sign","-",str(bundle)],check=True)
     child=subprocess.Popen([str(bundle/"Contents/MacOS/GitUIMemory")],env=env)
     try:
         peak=0

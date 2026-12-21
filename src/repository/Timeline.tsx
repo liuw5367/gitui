@@ -22,6 +22,8 @@ export function Timeline(p: { w: Workbench }) {
     p.w.filterTab.set(tab);
     p.w.filtering.set(true);
   }
+  // 原生 List 预建多屏单元格，离开可见区的行只保留标题和交互。
+  const windowRows = signal({ first: 0, last: 24 });
   const wide = signal(true);
   const author = splitPreference("history.author", 105, 80, 200);
   const date = splitPreference("history.date.extra", 0, 0, 75);
@@ -254,6 +256,14 @@ export function Timeline(p: { w: Workbench }) {
           class="flex-1"
           maintainVisibleContentPosition={{}}
           each={historyRows()}
+          onViewableItemsChange={({ viewableItems }) => {
+            if (!viewableItems.length) return;
+            const indices = viewableItems.map((item) => item.index);
+            const first = Math.min(...indices),
+              last = Math.max(...indices);
+            if (first >= windowRows().first + 2 && last <= windowRows().last - 2) return;
+            windowRows.set({ first: first - 6, last: last + 6 });
+          }}
           estimatedItemSize={layout.historyRow}
           keyExtractor={(item) => item.sha}
           ref={(node) => {
@@ -276,7 +286,7 @@ export function Timeline(p: { w: Workbench }) {
             if (step) move(step, e.modifiers.shift);
           }}
         >
-          {(c) => (
+          {(c, index) => (
             <View
               class="flex-row items-center px-4 gap-3 hover:bg-black/5 dark:hover:bg-white/10"
               style={{
@@ -314,46 +324,51 @@ export function Timeline(p: { w: Workbench }) {
               }}
             >
               <If
-                when={
-                  showGraph() &&
-                  lanes().get(c().sha) &&
-                  lanes().get(c().sha)!.column * 12 + 12 <= graphWidth()
-                }
-                else={
-                  <Icon
-                    name={c().parents.length > 1 ? "GitMerge" : "GitCommitHorizontal"}
-                    color={colors().accent}
-                  />
-                }
+                when={index() >= windowRows().first && index() <= windowRows().last}
+                else={<Label text={c().title || "(no subject)"} size="meta" grow />}
               >
-                <View accessibilityLabel="Commit graph" role="image">
-                  <Graph row={lanes().get(c().sha)!} width={graphWidth()} />
+                <If
+                  when={
+                    showGraph() &&
+                    lanes().get(c().sha) &&
+                    lanes().get(c().sha)!.column * 12 + 12 <= graphWidth()
+                  }
+                  else={
+                    <Icon
+                      name={c().parents.length > 1 ? "GitMerge" : "GitCommitHorizontal"}
+                      color={colors().accent}
+                    />
+                  }
+                >
+                  <View accessibilityLabel="Commit graph" role="image">
+                    <Graph row={lanes().get(c().sha)!} width={graphWidth()} />
+                  </View>
+                </If>
+                <If when={c().sha === p.w.headSha() || badges().has(c().sha)}>
+                  <RefBadges
+                    head={c().sha === p.w.headSha()}
+                    items={badges().get(c().sha) ?? []}
+                    wide={wide()}
+                  />
+                </If>
+                <If when={stashes().get(c().sha)}>
+                  {(stash) => (
+                    <Label text={"stash@{" + stash().index + "}"} tone="accent" size="small" bold />
+                  )}
+                </If>
+                <Label text={c().title || "(no subject)"} size="meta" grow />
+                <If when={wide()}>
+                  <View style={{ width: author.value() }}>
+                    <Label text={c().author} size="meta" tone="muted" />
+                  </View>
+                </If>
+                <View style={{ width: dateWidth() }}>
+                  <Label text={formatDate(c().time)} size="meta" tone="muted" />
+                </View>
+                <View style={{ width: shaWidth() }}>
+                  <ShortSha value={stashes().get(c().sha)?.oid ?? c().sha} />
                 </View>
               </If>
-              <If when={c().sha === p.w.headSha() || badges().has(c().sha)}>
-                <RefBadges
-                  head={c().sha === p.w.headSha()}
-                  items={badges().get(c().sha) ?? []}
-                  wide={wide()}
-                />
-              </If>
-              <If when={stashes().get(c().sha)}>
-                {(stash) => (
-                  <Label text={"stash@{" + stash().index + "}"} tone="accent" size="small" bold />
-                )}
-              </If>
-              <Label text={c().title || "(no subject)"} size="meta" grow />
-              <If when={wide()}>
-                <View style={{ width: author.value() }}>
-                  <Label text={c().author} size="meta" tone="muted" />
-                </View>
-              </If>
-              <View style={{ width: dateWidth() }}>
-                <Label text={formatDate(c().time)} size="meta" tone="muted" />
-              </View>
-              <View style={{ width: shaWidth() }}>
-                <ShortSha value={stashes().get(c().sha)?.oid ?? c().sha} />
-              </View>
             </View>
           )}
         </List>
