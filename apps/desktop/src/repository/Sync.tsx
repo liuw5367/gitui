@@ -146,7 +146,6 @@ function PushDialog(p:{w:Workbench;request:SyncRequest}) {
     ref.remote===name && ref.destination?.startsWith("refs/heads/") ? ref.destination.slice(11) : ref.name;
   const targetBranch=signal(source()?initialTarget(source(),remote()):"");
   const force=signal(false);
-  const typed=signal("");
   const forcePreview=signal<Awaited<ReturnType<typeof previewSync>>|null>(null);
   const destinations=()=>w.refs().flatMap(r=>{
     const to=refDestinations(r,w.remotes())[0];
@@ -163,8 +162,8 @@ function PushDialog(p:{w:Workbench;request:SyncRequest}) {
     void w.read("Sync preview",git=>previewSync(git,p.request.sha,p.request.lease),result=>forcePreview.set(result));
     return ()=>w.cancel("Sync preview");
   });
-  const resetForce=()=>{force.set(false);typed.set("");};
-  const forceDisabled=()=>disabled() || !forcePreview() || !forceTarget() || typed()!==forceTarget();
+  const resetForce=()=>force.set(false);
+  const forceDisabled=()=>disabled() || !forcePreview() || !canForce();
   return <>
     <View class="absolute inset-0 bg-black/10" onPress={close}/>
     <View class="absolute self-center p-4 gap-3 rounded-xl shadow-lg shrink"
@@ -202,7 +201,7 @@ function PushDialog(p:{w:Workbench;request:SyncRequest}) {
       <Label text={t("Type a new name to create a remote branch.")} size="meta" tone="muted"/>
       <If when={canForce()}>
         <View class="flex-row"><Button label="Force push with lease" icon={force()?"SquareCheck":"Square"}
-          action={()=>{force.set(!force());typed.set("");}}/></View>
+          action={()=>force.set(!force())}/></View>
         <If when={force()}>
           <If when={forcePreview()} else={<Label text={w.errors()["Sync preview"] || t("Loading…")} tone="muted"/>}>{data=>
             <>
@@ -214,8 +213,6 @@ function PushDialog(p:{w:Workbench;request:SyncRequest}) {
             </>
           }</If>
           <Label text={shortSha(p.request.lease ?? "")+" → "+shortSha(p.request.sha)+" · Force with lease"} mono/>
-          <Label text={"Type the remote branch name: "+forceTarget()} size="meta"/>
-          <Input accessibilityLabel="Confirm remote branch" value={typed()} onChange={e=>typed.set(e.value)} style={fieldStyle()}/>
         </If>
       </If>
       </View></Scroll>
