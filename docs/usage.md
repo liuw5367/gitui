@@ -4,6 +4,14 @@ GitUI 的启动、测试和打包命令见[根目录 README](../README.md)。
 
 [应用设置](SETTINGS_DESIGN.md)（默认 ⌘,）支持外观与本机字体、快捷键、编辑器与差异预览、仓库扫描、Git 和 hooks 工具、提交与同步偏好、历史加载上限及 NSH 原生更新。顶部已移除分支旁的哈希和复制按钮。冲突状态行集中显示冲突数量与处理入口，解决后显示继续操作。 设置修改会自动保存，Close 仅关闭设置。
 
+## macOS 菜单
+
+- GitUI 菜单可检查更新、打开设置（⌘,）或直接进入快捷键设置。检查更新会打开更新页并调用 NSH 更新窗口。
+- 文件菜单可打开、切换、刷新仓库，选择最近仓库或保存当前编辑的文件。编辑、窗口操作使用系统菜单角色。
+- 视图菜单可切换侧栏、Changes、Branches 和提交快照，导航差异或冲突。帮助菜单可打开组件 Gallery。
+- Git 菜单包含提交、提交并推送、Fetch、Fetch All、Pull、变基拉取、Push、带租约强推、Stash、查看储藏及活动记录。多个远端且没有上游时可选 Fetch All，或右键工具栏的 Fetch 选择远端。菜单中的拉取、推送先打开确认窗口。
+- 分支菜单提供切换、新建、合并、变基与拣选。合并和变基先在 Branches 中定位目标分支，拣选先选择历史提交。操作不可用时对应菜单项变灰。
+
 ## 文件编辑与显示设置
 
 Refresh 右侧的 Open repository path 在访达打开当前仓库；其右侧的 Open in terminal 在 macOS 自带的 Terminal 中打开该目录。Open file editor 可编辑当前工作树的 UTF-8 普通文件。左侧目录树默认只显示根层，与右侧编辑区用分隔线区分。按 ⌘S 保存，保留已有暂存内容。关闭编辑面板会保留当前仓库会话内的草稿，关闭仓库或窗口会清空。Diff options 与 Editor options 共用字体、字号、行距、换行、行号和语法高亮设置。详见[编辑器设计](EDITOR_DESIGN.md)。
@@ -48,6 +56,8 @@ History 宽屏下可拖动作者和日期列左侧分隔条，松开后保存。
 - 最近仓库、工作树分组及草稿使用 NSH Storage，独立于旧客户端。Git 使用环境 PATH 中的 git，按参数数组传递 -C，关闭可选锁、fsmonitor、外部 diff 和 textconv。请只打开可信本地仓库。
 
 ## 储藏与还原
+
+刷新左侧的储藏按钮和 Git 菜单的「储藏更改」作用于整个工作树，不受 Changelist 勾选限制。输入说明后按回车确认或 Esc 取消。只有未跟踪文件时默认包含这些文件，混合变更时按需勾选。没有可储藏的更改时直接显示提示。
 
 - Branches 的 Tags 下方列出 Stashes。点击储藏会定位到 History 的对应节点；再点击 History 节点，在 Commit 标签查看分组文件树和只读 Diff。
 - 右键 Stashes 标题可选择 Save stash，输入名称并选择是否包含未跟踪文件。右键具体条目可确认 Apply、Pop 或 Drop。Apply 保留储藏，Pop 成功后移除。自动储藏默认值在 Git 设置中调整。
@@ -94,6 +104,7 @@ History 宽屏下可拖动作者和日期列左侧分隔条，松开后保存。
 以下命令从仓库根目录运行。[组件设计](DESIGN.md)和 [Diff 设计](DIFF_DESIGN.md)列出 Gallery 的验收项。交互依赖由 `nsh.lock` 固定，Lucide SVG 常量和许可位于 `src/ui/`。
 
 ```sh
+python3 scripts/integration/menu.py
 python3 scripts/integration/integration.py --history
 python3 scripts/integration/integration.py --write
 python3 scripts/integration/branches.py

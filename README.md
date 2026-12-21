@@ -4,6 +4,8 @@ GitUI 是用 NSH 和 TSX 开发的 macOS 原生 Git 客户端，不依赖应用�
 
 下列命令均在仓库根目录运行。开发和验证环境为 Apple Silicon、macOS 15 或更新版本、Apple Git 和通过 Homebrew 安装的 NSH 0.10.1。原生集成脚本还需要 Python 3。首次运行需要联网下载锁定的依赖。
 
+NSH 的 `application` 权限用于注册 [macOS 原生菜单](docs/usage.md#macos-菜单)和处理应用重新打开。
+
 ## 开发
 
 ```sh
