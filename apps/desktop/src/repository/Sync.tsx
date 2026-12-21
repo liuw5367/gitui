@@ -1,7 +1,8 @@
+import { CommitPreview } from "./CommitPreview";
 import { Hint } from "../ui/Controls";
 import { t } from "../settings/i18n";
 import { shortSha } from "../git/parse";
-import { Scroll, View, signal, effect } from "nsh";
+import { View, signal, effect } from "nsh";
 import { Input, MenuButton } from "nsh/base";
 import { colors } from "../design/theme";
 import { fieldStyle, Button, Label } from "../ui/Controls";
@@ -91,20 +92,20 @@ export function SyncDialog(p:{w:Workbench}) {
   return <If when={w.syncDialog()}>{req => <>
     <View class="absolute inset-0 bg-black/10" onPress={()=>w.syncDialog.set(null)}/>
     <View class="absolute self-center p-4 gap-3 rounded-xl shadow-lg"
-      style={{top:52,width:420,backgroundColor:colors().canvas,borderColor:colors().line,borderWidth:1}}>
+      style={{top:52,width:460,maxHeight:"84%",backgroundColor:colors().canvas,borderColor:colors().line,borderWidth:1}}>
       <Label text={req().action+" · "+req().remote} bold size="title"/>
       <If when={!req().action.startsWith("Fetch")}>
         <If when={preview()} else={<Label text={w.errors()["Sync preview"] || t("Loading…")} tone="muted"/>}>{data=>
-          <Scroll style={{maxHeight:118,flexShrink:1}}>
-            <Label text={req().lease?t("Last fetched · up to 5 per side"):t("No tracking ref · latest local commits")} size="small" tone="muted"/>
+          <>
+            <Label text={req().lease?t("Last fetched"):t("No tracking ref · latest local commits")} size="small" tone="muted"/>
             <Label text={t("Local only")+" · "+(data().counts[0] || req().head)} tone="accent" bold size="meta"/>
-            <Each of={data().outgoing}>{line=><Label text={line()} size="meta"/>}</Each>
+            <If when={data().outgoing.length}><CommitPreview rows={data().outgoing}/></If>
             <If when={req().lease}>
               <Label text={t(req().action==="Force push"?"Remote commits to replace":"Remote only")+" · "+data().counts[1]}
                 tone={req().action==="Force push"?"negative":"modified"} bold size="meta"/>
-              <Each of={data().incoming}>{line=><Label text={line()} size="meta"/>}</Each>
+              <If when={data().incoming.length}><CommitPreview rows={data().incoming}/></If>
             </If>
-          </Scroll>
+          </>
         }</If>
       </If>
       <If when={req().action==="Fetch & prune"}><Label text={t("Remove stale remote-tracking references.")} tone="modified"/></If>

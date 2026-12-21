@@ -9,7 +9,7 @@ import { references, type Ref } from "./refs";
 export interface Base { head:string; sha:string; ref?:Ref }
 export type Target = Ref | {kind:"Commit";name:string;sha:string;current:false};
 export type Action = "Tag" | "Switch" | "Track" | "Create" | "Rename" | "Delete" | "Detach" | "Merge" | "Rebase" | "Cherry-pick" | "Push ref" | "Delete tag" | "Delete remote branch";
-export interface Request extends Base { action:Action; target:Target; commits?:Commit[]; mainline?:number; switchAfterCreate?:boolean; tagMessage?:string }
+export interface Request extends Base { action:Action; target:Target; commits?:Commit[]; mainline?:number; switchAfterCreate?:boolean; tagMessage?:string; confirmDelete?:boolean }
 
 export async function verify(git:Git, request:Base) {
   if (await pending(git)) throw Error("Finish or abort the current operation first.");
@@ -65,8 +65,8 @@ export async function branchAction(git:Git, request:Request, name:string, autoSt
     await checkName(git,name);
     return git.run(["branch","-m","--",target.name,name]);
   }
-  if (action==="Delete" && target.kind==="Local" && !target.current)
-    return git.run(["branch","-d","--",target.name]);
+  if (action==="Delete" && target.kind==="Local" && !target.current && request.confirmDelete)
+    return git.run(["branch","-D","--",target.name]);
   if (action==="Switch" && target.kind==="Local")
     return git.run(["switch","--no-guess","--",target.name]);
   if (action==="Track" && target.kind==="Remotes") {

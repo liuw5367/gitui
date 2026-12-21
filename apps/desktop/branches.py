@@ -144,6 +144,23 @@ await app.waitUntil(()=>app.texts().some(t=>t.includes("stale info")))
         git("update-ref","refs/heads/topic",git("rev-parse","HEAD"),cwd=remote)
         git("branch","-d","topic")
 
+    if suite("delete"):
+        git("switch","-qc","unmerged")
+        git("commit","--allow-empty","-qm","Unmerged work")
+        git("push","-qu","origin","HEAD:refs/heads/feature/remote-name")
+        git("switch","-q","main")
+        drive("""
+await app.rightClick("Unmerged work")
+await app.chooseMenuItem("unmerged > Delete branch…")
+await app.waitUntil(()=>app.texts().includes("origin · refs/heads/feature/remote-name"))
+await app.press("Confirm deletion")
+await app.press("Delete remote")
+await app.press("Delete")
+await app.waitUntil(()=>app.texts().includes("Delete succeeded"))
+""")
+        assert not git("branch","--list","unmerged")
+        assert not git("branch","--list","feature/remote-name",cwd=remote)
+
     if suite("branches"):
         drive("""
 await app.press("Switch branch")
@@ -170,6 +187,7 @@ await app.chooseMenuItem("{title}…")
 await app.wait(240)
 {enter}
 {checkout}
+{'await app.press("Confirm deletion")' if action=="Delete" else ""}
 await app.press("{action}")
 await app.waitUntil(() => app.texts().includes("{action} succeeded"))
 await app.wait(350)

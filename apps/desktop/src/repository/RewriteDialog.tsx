@@ -1,5 +1,6 @@
 import { uiFamily } from "../design/appearance";
 import { t } from "../settings/i18n";
+import { CommitPreview } from "./CommitPreview";
 import { Sequence } from "./Sequence";
 import { cleanup, computed, signal, View } from "nsh";
 import { Input } from "nsh/base";
@@ -56,8 +57,8 @@ export function RewriteDialog(p:{w:Workbench;request:Rewrite}) {
           <Sequence rows={rows()} change={next=>rows.set(next)}/>
           <If when={warning()}><Label text={warning()} tone="modified" size="meta"/></If>
         </If>
-        <If when={!interactive}><Input multiline accessibilityLabel="New commit message" value={message()} onChange={e=>message.set(e.value)}
-          style={{height:140,padding:8,fontFamily:uiFamily(),fontSize:type.body,color:colors().ink,backgroundColor:colors().sidebar,borderRadius:6}}/></If>
+        <If when={!interactive}><CommitPreview rows={data().rows.map(row=>row.commit)}/><Input multiline accessibilityLabel="New commit message" value={message()} onChange={e=>message.set(e.value)}
+          style={{height:110,flexShrink:1,padding:8,fontFamily:uiFamily(),fontSize:type.body,color:colors().ink,backgroundColor:colors().sidebar,borderRadius:6}}/></If>
         <View class="flex-row items-center gap-2">
           <Button label="Auto stash" icon={stash()?"SquareCheck":"Square"} action={()=>stash.set(!stash())}/>
           <If when={dirty() && !stash()}><Label grow text={t("Commit or stash tracked changes first.")} tone="modified" size="meta"/></If>

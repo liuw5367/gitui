@@ -1,13 +1,14 @@
 import { t } from "../settings/i18n";
-import { computed, Scroll, List, signal, View } from "nsh";
+import { cleanup, computed, List, signal, Text, View } from "nsh";
 import { options, context } from "./BranchMenu";
 import { Input, MenuButton } from "nsh/base";
 import { colors, layout } from "../design/theme";
 import { fieldStyle, Button, Hint, Label } from "../ui/Controls";
 import { Icon } from "../ui/Icon";
-import { shortSha } from "../git/parse";
+import { shortSha, commits, format, type Commit } from "../git/parse";
+import { CommitPreview } from "./CommitPreview";
 import { branchAction, type Action, type Request } from "../git/branches";
-import { pushTag, refDestinations, syncRef } from "../git/sync";
+import { deleteUpstream, pushTag, refDestinations, syncRef } from "../git/sync";
 import type { Workbench } from "./workbench";
 
 export function Favorite(p:{w:Workbench;full:string}) {
@@ -67,21 +68,38 @@ function Confirm(p:{w:Workbench;request:Request}) {
   const req = p.request;
   const parent = signal(0);
   const merge = req.commits?.find(c=>c.parents.length>1);
+  const preview=signal<Commit[]>([]);
+  if (req.action!=="Cherry-pick") {
+    void w.read("Commit preview",async git=>{
+      const integrate=(req.action==="Merge" || req.action==="Rebase") && req.sha;
+      const range=req.action==="Merge"?req.sha+".."+req.target.sha:req.target.sha+".."+req.sha;
+      const list=(revision:string,one:boolean)=>git.run(["log","--no-show-signature","--topo-order","-z","--format="+format,...(one?["-1"]:[]),revision,"--"]).then(commits);
+      const target=await list(req.target.sha,true);
+      if (!integrate) return target;
+      return [...target,...(await list(range,false)).filter(c=>c.sha!==req.target.sha)];
+    },rows=>preview.set(rows));
+    cleanup(()=>w.cancel("Commit preview"));
+  }
   const stash = signal(w.autoStash());
   const input = ["Track","Create","Rename","Tag"].includes(req.action);
   const name = signal(req.action==="Track"?req.target.name.split("/").slice(1).join("/"):"");
   const switchAfterCreate = signal(false);
   const message = signal("");
+  const confirmDelete=signal(false), removeRemote=signal(false);
+  const local=req.action==="Delete" && req.target.kind==="Local"?req.target:null;
+  const upstream=local?.remote && local.destination?.startsWith("refs/heads/") ?
+    w.refs().find(r=>r.kind==="Remotes" && r.full===local.trackingRef) : undefined;
   const network=req.action==="Push ref" || req.action==="Delete remote branch";
   const choices=()=>network && req.target.kind!=="Commit"?refDestinations(req.target,w.remotes()):[];
   const selectedRemote=signal(choices()[0]?.remote ?? "");
   const destination=()=>choices().find(d=>d.remote===selectedRemote());
-  const disabled=()=> (network && !destination()) ||!!w.writing() || w.busy().includes("Changes") || (input && !name().trim()) ||
+  const disabled=()=> (!!local && !confirmDelete()) || (network && !destination()) ||!!w.writing() || w.busy().includes("Changes") || (input && !name().trim()) ||
     (req.action==="Cherry-pick" && !!merge && (req.commits?.length!==1 || !parent()));
   function execute(remote?:string) {
     if (disabled() || (remote && !w.remotes().includes(remote))) return;
     const tag=name().trim();
     const to=destination();
+    const confirmed=confirmDelete(), remoteBranch=confirmed && removeRemote()?upstream:undefined;
     w.dialog.set(null);
     void w.write(remote?"Create & Push":req.action,async git => {
       if (network && to) {
@@ -94,7 +112,11 @@ function Confirm(p:{w:Workbench;request:Request}) {
         if (req.action==="Push ref") w.focusAfterWrite(req.target.sha);
         return;
       }
-      await branchAction(git,{...req,mainline:parent(),switchAfterCreate:switchAfterCreate(),tagMessage:message().trim()},tag,stash());
+      if (remoteBranch) await deleteUpstream(git,{...req,confirmDelete:confirmed},remoteBranch);
+      try { await branchAction(git,{...req,confirmDelete:confirmed,mainline:parent(),switchAfterCreate:switchAfterCreate(),tagMessage:message().trim()},tag,stash()); } catch (err) {
+        if (remoteBranch) throw Error("Remote branch deleted. Local deletion failed: "+String(err));
+        throw err;
+      }
       if (remote) {
         w.pushing.set(git);
         try { await pushTag(git,tag,remote); }
@@ -117,15 +139,25 @@ function Confirm(p:{w:Workbench;request:Request}) {
           </MenuButton>
         </If>
       }</If>
-      <Scroll style={{maxHeight:160}}>
-        <Each of={req.commits ?? []}>{c => <Label text={shortSha(c().sha)+"  "+c().title} size="meta"/>}</Each>
-      </Scroll>
+      <CommitPreview rows={req.commits ?? []}/>
+    </If>
+    <If when={req.action!=="Cherry-pick"}>
+      <If when={preview().length} else={<Label text={w.errors()["Commit preview"] || t("Loading…")} tone="muted" size="meta"/>}>
+        <CommitPreview rows={preview()}/>
+      </If>
     </If>
     <If when={req.action==="Merge" || req.action==="Rebase"}>
       <Label text={req.action==="Merge" ? "Merge selected revision into "+req.head : "Replay "+req.head+" onto selected revision"} tone="modified"/>
     </If>
     <If when={req.action==="Detach"}><Label text={t("Detached HEAD · create a branch to keep new commits.")} tone="modified" size="meta"/></If>
-    <If when={req.action==="Delete"}><Label text={t("Delete this merged local branch?")} tone="negative"/></If>
+    <If when={local}>
+      <Label text={t("Unmerged commits can be lost.")} tone="negative"/>
+      <View class="flex-row"><Button label="Confirm deletion" icon={confirmDelete()?"SquareCheck":"Square"} action={()=>confirmDelete.set(!confirmDelete())}/></View>
+      <View class="flex-row"><Button label="Delete remote" icon={removeRemote()?"SquareCheck":"Square"} disabled={!upstream} action={()=>removeRemote.set(!removeRemote())}/></View>
+      <If when={local?.remote && local.destination}>
+        <Text style={{color:colors().muted}}>{local!.remote+" · "+local!.destination}</Text>
+      </If>
+    </If>
     <If when={network}>
       <If when={choices().length>1}>
         <MenuButton accessibilityLabel="Choose remote" items={choices().map(d=>({id:d.remote,label:d.remote,checked:d.remote===selectedRemote()}))}
@@ -179,10 +211,10 @@ export function BranchDialog(p:{w:Workbench;left:number}) {
     <View class="absolute inset-0" style={{backgroundColor:value()==="picker"?undefined:"#00000018"}} onPress={() => w.dialog.set(null)}/>
     <View class="absolute self-center p-4 rounded-xl shadow-lg"
       style={{paddingTop:value()==="picker"?10:16,top:value()==="picker"?layout.toolbar:52,left:value()==="picker"?p.left:undefined,
-        width:value()==="picker"?324:428,height:value()==="picker"?pickerHeight():undefined,
+        width:value()==="picker"?324:460,maxHeight:"84%",height:value()==="picker"?pickerHeight():undefined,
         backgroundColor:colors().canvas,borderColor:colors().line,borderWidth:1}}>
       <If when={value()==="picker"}><BranchPicker w={w}/></If>
-      <If when={typeof value()==="object"}><Confirm w={w} request={value() as Request}/></If>
+      <Each of={typeof value()==="object"?[value() as Request]:[]}>{req=><Confirm w={w} request={req()}/>}</Each>
     </View>
   </>}</If>;
 }

@@ -56,6 +56,20 @@ export async function syncRef(git:Git,req:Request,destination:{remote:string;ref
   await git.run([...args,"--",remote,source+":"+ref],{timeout:120000});
 }
 
+export async function deleteUpstream(git:Git,req:Request,upstream:Ref) {
+  const now=await verify(git,req);
+  if (req.action!=="Delete" || !req.confirmDelete || req.target.kind!=="Local") throw Error("Confirm branch deletion first.");
+  const target=req.target;
+  const branch=now.refs.find(r=>r.full===target.full && r.sha===target.sha && !r.current);
+  const destination=refDestinations(upstream,await remotes(git))[0];
+  if (!branch || !destination || branch.trackingRef!==upstream.full || branch.remote!==destination.remote ||
+    branch.destination!==destination.ref) throw Error("Upstream changed. Refresh and retry.");
+  const worktree=await git.run(["for-each-ref","--format=%(refname)%00%(worktreepath)",branch.full]);
+  if (worktree.split("\n").some(line=>line.startsWith(branch.full+"\0") && line.slice(branch.full.length+1)))
+    throw Error("Branch is checked out in another worktree.");
+  await syncRef(git,{...req,action:"Delete remote branch",target:upstream},destination);
+}
+
 export async function sync(git:Git,req:SyncRequest):Promise<string|void> {
   const now = await verify(git,req);
   const {action,remote} = req;
@@ -94,10 +108,10 @@ export async function sync(git:Git,req:SyncRequest):Promise<string|void> {
 
 // 固定比较弹窗打开时的对象，不在预览期间更新远端引用或租约。
 export async function previewSync(git:Git,local:string,remote?:string) {
-  const subjects=async (range:string)=>(await git.run(["log","--no-show-signature","-5","--format=%H %s",range,"--"]))
-    .trimEnd().split("\n").filter(Boolean).map(line=>line.slice(0,8)+line.slice(line.indexOf(" ")));
+  const subjects=async (range:string,one=false)=>(await git.run(["log","--no-show-signature","--format=%H %s",...(one?["-1"]:[]),range,"--"]))
+    .trimEnd().split("\n").filter(Boolean).map(line=>({sha:line.slice(0,line.indexOf(" ")),title:line.slice(line.indexOf(" ")+1)||"(untitled)"}));
   const counts=remote?(await git.run(["rev-list","--left-right","--count",local+"..."+remote,"--"])).trim().split("\t"):["",""];
-  const outgoing=await subjects(remote?remote+".."+local:local);
+  const outgoing=await subjects(remote?remote+".."+local:local,!remote);
   const incoming=remote?await subjects(local+".."+remote):[];
   return {counts,outgoing,incoming};
 }
