@@ -2,16 +2,16 @@ import { test, expect } from "nsh/test";
 import { collapsedIds, rows } from "./src/ui/files/tree";
 import { status } from "./src/git/parse";
 
-test("compact chains stop at files and search preserves collapsed IDs", () => {
+test("tree chains stop at files and search preserves collapsed IDs", () => {
   const group = [{title:"Changes",files:status(" M a/b/c.ts\0 M a/b/sub/e.ts\0 M a/b/sub/f.ts\0")}];
-  const tree = rows(group, "Compact", "", new Set());
+  const tree = rows(group, "Tree", "", new Set());
   expect(tree[1].title).toBe("a/b");
   expect(tree[2].title).toBe("sub");
   const hidden = new Set([tree[1].id]);
-  expect(rows(group,"Compact","",hidden).length).toBe(2);
-  expect(rows(group,"Compact","e.ts",hidden).at(-1)?.file?.path).toBe("a/b/sub/e.ts");
+  expect(rows(group,"Tree","",hidden).length).toBe(2);
+  expect(rows(group,"Tree","e.ts",hidden).at(-1)?.file?.path).toBe("a/b/sub/e.ts");
   expect(rows(group,"List","",hidden).length).toBe(4);
-  expect(rows(group,"Tree","",new Set()).length).toBe(7);
+  expect(rows(group,"Compact","",new Set()).length).toBe(6);
 });
 
 test("collapsed selection respects search and excludes conflicts", () => {
@@ -44,4 +44,13 @@ test("collapse all matches every rendered directory including compact paths",()=
     expect([...ids].sort().join()).toBe(expected.sort().join());
     expect(rows(groups,mode,"",ids).length).toBe(2);
   }
+});
+
+test("compact folders share one level and working directories start closed",()=>{
+  const groups=[{title:"Changes",files:status(" M a/aa/x\0 M a/ab/y\0 M b/ba/x\0 M b/bb/y\0 M c/z\0 M root\0")}];
+  const visible=rows(groups,"Compact","",new Set(),true,true);
+  expect(visible.slice(1).map(r=>r.title).join()).toBe("a/aa,a/ab,b/ba,b/bb,c,root");
+  expect(visible.slice(1).every(r=>r.depth===1)).toBe(true);
+  expect(rows(groups,"Tree","",new Set(),true,true).map(r=>r.title).join()).toBe("Changes,a,b,c,root");
+  expect(rows(groups,"Tree","aa",new Set(),true,true).at(-1)?.title).toBe("x");
 });

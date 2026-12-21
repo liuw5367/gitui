@@ -16,7 +16,10 @@ function directoryTree(files:Change[],mode:Mode,selectable:boolean) {
     const member=selectable && file.source!=="conflict"?identity(file):undefined;
     const parts = file.path.split("/");
     let node = root;
-    for (const segment of parts.slice(0, -1)) {
+    const folders=parts.slice(0,-1);
+    // 紧凑模式按文件直接所在的目录分组，根目录文件仍在根层。
+    const segments=mode==="Compact" && folders.length ? [folders.join("/")] : folders;
+    for (const segment of segments) {
       if (!node.dirs.has(segment)) node.dirs.set(segment, dir(node.path + segment + "/"));
       node = node.dirs.get(segment)!;
       if (member) node.members.push(member);
@@ -27,7 +30,7 @@ function directoryTree(files:Change[],mode:Mode,selectable:boolean) {
 }
 
 function displayDir(child:Dir,mode:Mode) {
-  while (mode==="Compact" && !child.files.length && child.dirs.size===1)
+  while (mode==="Tree" && !child.files.length && child.dirs.size===1)
     child=child.dirs.values().next().value!;
   return child;
 }
@@ -52,10 +55,11 @@ export function collapsedIds(groups:Group[],mode:Mode) {
   return ids;
 }
 
-export function rows(groups: Group[], mode: Mode, search: string, closed: Set<string>, selectable=true) {
+export function rows(groups: Group[], mode: Mode, search: string, closed: Set<string>, selectable=true, rootOnly=false) {
   const out: Row[] = [];
   const query = search.toLowerCase().trim();
-  const open = (key: string) => Boolean(query) || !closed.has(key);
+  // 工作区异步加载新目录时同样默认折叠。此时集合记录手动展开的目录。
+  const open = (key:string, directory=false) => Boolean(query) || (directory && rootOnly ? closed.has(key) : !closed.has(key));
   for (const group of groups) {
     const files = !query ? group.files : group.files.filter(f => f.path.toLowerCase().includes(query));
     if (!files.length) continue;
@@ -67,8 +71,8 @@ export function rows(groups: Group[], mode: Mode, search: string, closed: Set<st
       for (let child of [...node.dirs.values()].sort((a,b) => a.path.localeCompare(b.path))) {
         child=displayDir(child,mode);
         const key = id + "/" + child.path;
-        out.push({id: key, directory:child.path, members:selectable ? child.members : undefined, title: child.path.slice(node.path.length, -1), depth, parent, open: open(key)});
-        if (open(key)) walk(child, key, depth + 1);
+        out.push({id: key, directory:child.path, members:selectable ? child.members : undefined, title: child.path.slice(node.path.length, -1), depth, parent, open: open(key,true)});
+        if (open(key,true)) walk(child, key, depth + 1);
       }
       for (const file of node.files.sort((a,b) => a.path.localeCompare(b.path))) {
         const cut = file.path.lastIndexOf("/") + 1;

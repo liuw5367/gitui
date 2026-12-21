@@ -1,6 +1,5 @@
 import { versionActions } from "./VersionView";
-import { Menu } from "nsh/desktop";
-import type { ContextMenuEvent } from "nsh/types";
+import type { MenuItem } from "nsh/desktop";
 import type { Change } from "../git/parse";
 import { identity } from "../ui/files/tree";
 import { t } from "../settings/i18n";
@@ -26,13 +25,13 @@ export function Panel(p: { w: Workbench; width:number }) {
   function check(ids:Set<string>) {
     if(changes() && !w.writing()) w.checked.set(ids);
   }
-  function context(file:Change,files:Change[],event:ContextMenuEvent) {
-    if(!changes() || w.writing() || file.source==="conflict") return;
+  function context(file:Change,files:Change[]):MenuItem[] {
+    if(!changes() || w.writing() || file.source==="conflict") return [];
     const ids=files.filter(f=>f.source!=="conflict").map(identity);
     const clear=ids.every(id=>w.checked().has(id));
     const paths=[...new Set(files.filter(f=>f.source!=="conflict").map(f=>f.path))];
     const lists=w.lists().staging?[]:w.lists().lists;
-    void Menu.popup([
+    return [
       {label:t(clear?"Uncheck":"Include")+" · "+ids.length,onSelect:()=>{
         const next=new Set(w.checked());
         for(const id of ids) if(clear) next.delete(id); else next.add(id);
@@ -40,8 +39,9 @@ export function Panel(p: { w: Workbench; width:number }) {
       }},
       ...lists.map(list=>({label:t("Move to")+" "+(list.id==="default" && list.title==="Default Changelist"?t(list.title):list.title)+" · "+paths.length,
         onSelect:()=>{if(changes()) w.moveFiles(paths,list.id);}})),
+      {type:"separator"},
       {label:t("File history"),onSelect:()=>{if(changes()) w.follow(file);}},
-    ],event.pagePosition).catch(error=>w.errors.update(old=>({...old,Menu:String(error)})));
+    ];
   }
   return <View class="px-3 py-2 gap-2" style={{ width: p.width, backgroundColor: colors().sidebar }}>
     <Segments label="Workspace" options={["Changes","Branches","Commit"]} value={w.tab()}
@@ -66,7 +66,7 @@ export function Panel(p: { w: Workbench; width:number }) {
     <View class="flex-1" style={{display:changes() || commit()?"flex":"none",flexDirection:"column"}}>
       <FileTree actions={commit()?versionActions:undefined} run={(file,id)=>w.inspectVersion(file,id)} context={changes()?context:undefined} resetKey={commit()?w.selected()!.sha+String(w.tree()):changes()?"work":"hidden"}
         checked={changes()?w.checked():undefined} check={changes()?check:undefined}
-        groups={groups()} root={changes()?w.repo.root:undefined} current={w.active()}
+        groups={groups()} root={w.repo.root} error={Menu=>w.errors.update(old=>({...old,Menu}))} current={w.active()}
         select={f=>w.showFile(f)} empty={changes()?
           (w.busy().includes("Changes")?t("Loading…"):w.errors().Changes || t("Working tree clean")):
           (w.busy().includes("Details")?t("Loading…"):w.errors().Details || t("Empty commit"))}/>

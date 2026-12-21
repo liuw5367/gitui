@@ -1,5 +1,5 @@
-import { Menu } from "nsh/desktop";
-import type { ContextMenuEvent } from "nsh/types";
+import { Menu, type MenuItem } from "nsh/desktop";
+import { run } from "process";
 import { Hint } from "../Controls";
 import { t } from "../../settings/i18n";
 import { ChangeStats } from "./ChangeStats";
@@ -10,16 +10,23 @@ import type { ListRef, Modifiers } from "nsh/types";
 import { colors, glyph, layout, transition } from "../../design/theme";
 import { searchStyle, Button, Label } from "../Controls";
 import { Icon } from "../Icon";
-import { CopyButton, useCopy } from "../Copy";
+import { useCopy } from "../Copy";
 import { collapsedIds, identity, rows, type Group, type Mode, type Row } from "./tree";
 import type { Change } from "../../git/parse";
 
+// 只将绝对路径作为独立参数传入固定脚本，不拼接文件名到脚本中。
+async function reveal(paths:string[]) {
+  const script='function run(paths) { ObjC.import("AppKit"); const urls=paths.map(path=>$.NSURL.fileURLWithPath(path)); $.NSWorkspace.sharedWorkspace.activateFileViewerSelectingURLs(urls); }';
+  const result=await run("osascript",["-l","JavaScript","-e",script,...paths],{timeoutMs:10000});
+  if(result.code!==0) throw Error(result.stderr || "Could not reveal in Finder");
+}
+
 export function FileTree(p: { groups: Group[]; select: (file: Change) => void; current?: Change | null;
   actions?:string[]; run?:(file:Change,id:string)=>void;
-  context?: (file:Change,files:Change[],event:ContextMenuEvent)=>void;
+  context?: (file:Change,files:Change[])=>MenuItem[]; error?:(message:string)=>void;
   resetKey?: string; checked?: Set<string>; check?: (ids:Set<string>) => void; empty?: string; root?: string }) {
   const copy=useCopy();
-  const mode = signal<Mode>("Compact");
+  const mode = signal<Mode>("Tree");
   const query = signal("");
   const filter=signal("");
   let timer:number|undefined;
@@ -31,18 +38,20 @@ export function FileTree(p: { groups: Group[]; select: (file: Change) => void; c
     if (text && p.groups.some(g=>g.files.length>2000)) timer=setTimeout(()=>filter.set(text),120);
     else filter.set(text);
   }
+  const rootOnly=signal(p.resetKey==="work");
   const closed = signal(new Set<string>());
   const selected = signal(new Set<string>());
   const cursor = signal("");
   const anchor = signal("");
   const stats = signal(true);
-  const visible = computed(() => rows(p.groups, mode(), filter(), closed(), !!p.check));
+  const visible = computed(() => rows(p.groups, mode(), filter(), closed(), !!p.check,rootOnly()));
   let list: ListRef | undefined;
   // 提交切换时复用虚拟列表和工具栏，清空上一版本的搜索、折叠和选择状态。
   effect(() => {
     if (p.resetKey===undefined) return;
     search("");
-    mode.set("Compact");
+    mode.set("Tree");
+    rootOnly.set(p.resetKey==="work");
     stats.set(true);
     closed.set(new Set());
     selected.set(new Set());
@@ -56,7 +65,8 @@ export function FileTree(p: { groups: Group[]; select: (file: Change) => void; c
     cursor.set(row.id);
     if (!row.file) {
       const hidden = new Set(closed());
-      if (row.open) hidden.add(row.id); else hidden.delete(row.id);
+      const inverted=rootOnly() && !!row.directory;
+      if (row.open !== inverted) hidden.add(row.id); else hidden.delete(row.id);
       transition("control");
       closed.set(hidden);
       return;
@@ -99,10 +109,6 @@ export function FileTree(p: { groups: Group[]; select: (file: Change) => void; c
     for (const id of row.members ?? []) if (clear) next.delete(id); else next.add(id);
     p.check?.(next);
   }
-  const paths = computed(() => {
-    const ids=selected();
-    return ids.size ? visible().filter(r=>r.file && ids.has(r.id)).map(r=>r.file!.path) : [];
-  });
   return <View class="flex-1 gap-1">
     <View class="flex-row items-center">
       <Input accessibilityLabel="Filter files" placeholder={t("Filter files")} class="flex-1" value={query()}
@@ -123,12 +129,12 @@ export function FileTree(p: { groups: Group[]; select: (file: Change) => void; c
         onSelect={e => { transition("control"); mode.set(e.id as Mode); }}>
         <Icon name={mode()==="List" ? "List" : mode()==="Tree" ? "FolderTree" : "ListTree"} color={colors().ink} />
       </MenuButton>
-      <Button label="Expand all" icon="Plus" compact action={() => { search(""); closed.set(new Set()); }} />
-      <Button label="Collapse all" icon="Minus" compact action={() => { search(""); collapse(); }} />
+      <Button label="Expand all" icon="Maximize2" compact action={() => { search(""); rootOnly.set(false); closed.set(new Set()); }} />
+      <Button label="Collapse all" icon="Minimize2" compact action={() => { search(""); rootOnly.set(false); collapse(); }} />
       <Button label="Toggle statistics" icon="SlidersHorizontal" compact action={() => stats.set(!stats())} />
     </View>
     <If when={!visible().length}><Label text={query() ? t("No matching files") : p.empty ?? t("No changes")} tone="muted" /></If>
-    <List class="flex-1" each={visible()} estimatedItemSize={layout.fileRow} ref={ref => {list = ref;}} keyExtractor={r => r.id}>
+    <List class="flex-1" each={visible()} estimatedItemSize={layout.fileRow+2} separator={<View style={{height:2}}/>} ref={ref => {list = ref;}} keyExtractor={r => r.id}>
       {row => <View class="flex-row items-center">
         <If when={p.check && row().members?.length}>
           <View role="button" tooltip={<Hint label={mark(row())==="SquareCheck"?"Uncheck":"Include"}/>} focusable accessibilityLabel={"Include "+row().id}
@@ -145,19 +151,25 @@ export function FileTree(p: { groups: Group[]; select: (file: Change) => void; c
         onContextMenu={e=>{
           const file=row().file;
           const path=file?.path ?? row().directory;
-          if(path && !p.check && !p.context) {
-            const directory=file?path.slice(0,path.lastIndexOf("/")+1):path;
-            void Menu.popup([
-              ...(file && !file.submodule?p.actions ?? []:[]).map(id=>({label:t(id),onSelect:()=>p.run?.(file!,id)})),
-              {label:t("Copy path"),onSelect:()=>void copy(path)},
-              !!directory && {label:t("Filter by directory"),onSelect:()=>search(directory)},
-            ],e.pagePosition).catch(()=>{});
-            return;
-          }
-          if(!file || !p.context) return;
-          const ids=selected();
-          const files=ids.has(row().id)?visible().flatMap(r=>r.file && ids.has(r.id)?[r.file]:[]):[file];
-          p.context(file,files,e);
+          if(!path) return;
+          const files=file && selected().has(row().id)
+            ? visible().flatMap(r=>r.file && selected().has(r.id)?[r.file]:[]) : file?[file]:[];
+          const paths=file?[...new Set(files.map(f=>f.path))]:[path.slice(0,-1)];
+          const directory=file?path.slice(0,path.lastIndexOf("/")+1):path;
+          const actions=file?p.context?.(file,files) ?? (!file.submodule?p.actions ?? []:[])
+            .map(id=>({label:t(id),onSelect:()=>p.run?.(file,id)})):[];
+          const root=p.root;
+          const absolute=paths.map(item=>root+"/"+item);
+          void Menu.popup([
+            ...actions,
+            actions.length>0 && {type:"separator"},
+            {label:t("Copy names"),onSelect:()=>void copy(paths.map(item=>item.split("/").pop()).join("\n"))},
+            {label:t("Copy relative paths"),onSelect:()=>void copy(paths.join("\n"))},
+            !!root && {label:t("Copy absolute paths"),onSelect:()=>void copy(absolute.join("\n"))},
+            (!!root || !!directory) && {type:"separator"},
+            !!root && {label:t("Reveal in Finder"),onSelect:()=>void reveal(absolute).catch(error=>p.error?.(String(error)))},
+            !!directory && {label:t("Filter by directory"),onSelect:()=>search(directory)},
+          ],e.pagePosition).catch(error=>p.error?.(String(error)));
         }}
         onPress={e => choose(row(),e.modifiers)}>
         <Icon name={row().file ? fileIcon(row().file!) : row().open ? "ChevronDown" : "ChevronRight"} size={glyph.file} color={colors().muted} />
@@ -171,13 +183,5 @@ export function FileTree(p: { groups: Group[]; select: (file: Change) => void; c
         </>}</If>
       </View></View>}
     </List>
-    <If when={paths().length}>
-      <View class="flex-row items-center">
-        <Label text={paths().length + " selected"} size="meta" tone="muted" grow />
-        <CopyButton label="Copy names" text={paths().map(path => path.split("/").pop()).join("\n")} />
-        <CopyButton label="Copy relative paths" text={paths().join("\n")} />
-        <If when={p.root}><CopyButton label="Copy absolute paths" text={paths().map(path => p.root+"/"+path).join("\n")} /></If>
-      </View>
-    </If>
   </View>;
 }
