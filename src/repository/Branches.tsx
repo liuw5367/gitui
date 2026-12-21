@@ -17,6 +17,12 @@ export function Branches(p: { w: Workbench; gutter: number }) {
   const query = signal("");
   const closed = signal(new Set<string>());
   const expanded = signal(new Set<string>());
+  effect(() => {
+    if (!p.w.revealStashes()) return;
+    p.w.revealStashes.set(0);
+    query.set("");
+    closed.set(new Set(["Favorites", "Recent branches", "Local", "Remotes", "Tags"]));
+  });
   const remoteRows = signal<Remote[]>([]);
   effect(() => {
     void p.w.remotes();

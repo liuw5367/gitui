@@ -1,3 +1,4 @@
+import { menuItems } from "./commands";
 import { cleanup, effect, signal } from "nsh";
 import { Menu, type MenuItem } from "nsh/desktop";
 import { chinese } from "./i18n";
@@ -32,6 +33,7 @@ export function installMenu(reopen: () => void) {
     const browser = browserMenu();
     const disabled = settingsOpen() || !!browser?.locked();
     const keys = settings().keys;
+    const item = menuItems(disabled);
     Menu.setApplicationMenu([
       {
         label: "GitUI",
@@ -90,6 +92,34 @@ export function installMenu(reopen: () => void) {
           { role: "copy" },
           { role: "paste" },
           { role: "selectAll" },
+        ],
+      },
+      {
+        label: "Git",
+        submenu: [
+          item("commit"),
+          item("commitPush", "Commit and Push", "提交并推送"),
+          divider,
+          item("fetch", "Fetch", "抓取"),
+          item("fetchAll", "Fetch All", "抓取全部"),
+          item("pull", "Pull…", "拉取…"),
+          item("pullRebase", "Pull with Rebase…", "变基拉取…"),
+          item("push", "Push…", "推送…"),
+          item("force", "Force Push with Lease…", "带租约强制推送…"),
+          divider,
+          item("stash", "Stash Changes…", "储藏更改…"),
+          item("stashes", "Show Stashes", "显示储藏"),
+        ],
+      },
+      {
+        label: title("Branch", "分支"),
+        submenu: [
+          item("switchBranch"),
+          item("create", "New Branch…", "新建分支…"),
+          divider,
+          item("merge", "Merge into Current…", "合并到当前分支…"),
+          item("rebase", "Rebase Current onto…", "将当前分支变基到…"),
+          item("pick", "Cherry-pick…", "拣选提交…"),
         ],
       },
       {

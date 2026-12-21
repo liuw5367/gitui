@@ -16,6 +16,7 @@ export type SyncAction =
   | "Force push";
 export interface SyncRequest extends Base {
   action: SyncAction;
+  forceInitially?: boolean;
   lease?: string;
   source?: Ref;
   targetBranch?: string;

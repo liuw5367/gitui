@@ -1,3 +1,4 @@
+import { command } from "../settings/commands";
 import { FeedbackContext } from "../ui/Feedback";
 import { run } from "process";
 import { shortcut, settingsOpen } from "../settings/shortcuts";
@@ -186,6 +187,51 @@ function SessionToolbar(
       w.editorPath() === null
     );
   }
+  const available = () => ready() && !activity();
+  const branchReady = () => available() && !w.pending() && !!w.headSha();
+  command("stash", stash, () => available() && !stashBusy());
+  command(
+    "stashes",
+    () => {
+      panel("Branches");
+      w.revealStashes.update((n) => n + 1);
+    },
+    available,
+  );
+  command(
+    "create",
+    () => w.request("Create", { kind: "Commit", name: w.head(), sha: w.headSha(), current: false }),
+    branchReady,
+  );
+  const target = () =>
+    w.tab() === "Branches" ? w.refs().find((r) => r.full === w.target()?.full) : undefined;
+  for (const id of ["merge", "rebase"] as const)
+    command(
+      id,
+      () => {
+        const ref = target();
+        if (ref) w.request(id === "merge" ? "Merge" : "Rebase", ref);
+      },
+      () =>
+        branchReady() &&
+        !!w.current() &&
+        !!target() &&
+        !target()?.current &&
+        target()?.kind !== "Tags",
+    );
+  command(
+    "pick",
+    () => {
+      const c = w.selected();
+      if (c)
+        w.request("Cherry-pick", { kind: "Commit", name: c.title, sha: c.sha, current: false });
+    },
+    () =>
+      branchReady() &&
+      !!w.selected() &&
+      !w.selectedStash() &&
+      w.history().some((c) => c.sha === w.selected()?.sha),
+  );
   function bind(id: Parameters<typeof shortcut>[0], run: () => void) {
     shortcut(
       id,
@@ -289,7 +335,7 @@ function SessionToolbar(
           </If>
         </View>
         <View desktop={{ windowDrag: false }} class="flex-row items-center gap-1">
-          <SyncMenu w={w} />
+          <SyncMenu w={w} available={available} />
           <Button
             label="Stash changes…"
             icon="Archive"

@@ -1,3 +1,4 @@
+import { command } from "../settings/commands";
 import { Menu } from "nsh/desktop";
 import { CommitPreview } from "./CommitPreview";
 import { Hint } from "../ui/Controls";
@@ -28,7 +29,7 @@ function request(w: Workbench, action: SyncAction, remote: string): SyncRequest 
   };
 }
 
-export function SyncMenu(p: { w: Workbench }) {
+export function SyncMenu(p: { w: Workbench; available: () => boolean }) {
   const w = p.w;
   const locked = () =>
     !!w.writing() || !!w.pending() || w.busy().includes("Changes") || !w.remotes().length;
@@ -38,6 +39,26 @@ export function SyncMenu(p: { w: Workbench }) {
     if (!w.refs().some((r) => r.kind === "Local")) return;
     w.syncDialog.set(request(w, "Push to", upstream() ?? w.remotes()[0]));
   }
+  const allowed = () => p.available() && !locked();
+  const canPull = () => allowed() && !!target();
+  command(
+    "fetch",
+    () => run(w, request(w, "Fetch", upstream() ?? w.remotes()[0])),
+    () => allowed() && (!!upstream() || w.remotes().length === 1),
+  );
+  command("fetchAll", () => run(w, request(w, "Fetch all", "")), allowed);
+  command("pull", () => w.syncDialog.set(request(w, "Pull", upstream()!)), canPull);
+  command(
+    "pullRebase",
+    () => w.syncDialog.set(request(w, "Pull with rebase", upstream()!)),
+    canPull,
+  );
+  command("push", advanced, () => allowed() && w.refs().some((r) => r.kind === "Local"));
+  command(
+    "force",
+    () => w.syncDialog.set({ ...request(w, "Push to", upstream()!), forceInitially: true }),
+    () => canPull() && !!request(w, "Push to", upstream()!).lease,
+  );
   const buttons = [
     { label: "Fetch", icon: "Fetch" },
     { label: "Pull", icon: "ArrowDown" },
@@ -262,7 +283,7 @@ function PushDialog(p: { w: Workbench; request: SyncRequest }) {
       ? ref.destination.slice(11)
       : ref.name;
   const targetBranch = signal(source() ? initialTarget(source(), remote()) : "");
-  const force = signal(false);
+  const force = signal(!!p.request.forceInitially);
   const forcePreview = signal<Awaited<ReturnType<typeof previewSync>> | null>(null);
   const destinations = () =>
     w.refs().flatMap((r) => {

@@ -1,3 +1,4 @@
+import { command } from "../settings/commands";
 import { CommitBar } from "../ui/CommitBar";
 import { Hint } from "../ui/Controls";
 import { shortcut } from "../settings/shortcuts";
@@ -101,13 +102,16 @@ export function Draft(p: { w: Workbench; group: string }) {
     w.busy().includes("Amend") ||
     (!amend() && !w.checked().size);
   function submit() {
+    submitMode(false);
+  }
+  function submitMode(pushOverride: boolean) {
     if (disabled()) return;
     const message = text();
     const files = w.included();
     flush();
     const target = amend(),
       bypass = skip();
-    const sync = !target && pushAfterCommit();
+    const sync = !target && (pushOverride || pushAfterCommit());
     void w.write(sync ? "Commit & Push" : target ? "Amend" : "Commit", async (git) => {
       const destination = sync ? await upstream(git) : null;
       await commit(git, files, message, target, bypass);
@@ -146,7 +150,12 @@ export function Draft(p: { w: Workbench; group: string }) {
       }
     });
   }
-  shortcut("commit", submit);
+  command(
+    "commitPush",
+    () => submitMode(true),
+    () => !disabled() && !amend() && !!w.current()?.remote,
+  );
+  shortcut("commit", submit, undefined, () => !disabled());
   shortcut("commit", submit, { when: "always", overFocused: true }, draftFocused);
   return (
     <View class="gap-1">

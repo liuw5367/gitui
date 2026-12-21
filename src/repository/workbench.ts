@@ -69,6 +69,7 @@ export class Workbench extends Session {
     this.saveBranches("recent", this.recentBranches());
   }
   stashes = signal<Stash[]>([]);
+  revealStashes = signal(0);
   stashAction = signal<
     { action: "Save" } | { stash: Stash; action: "Apply" | "Pop" | "Drop" } | null
   >(null);
