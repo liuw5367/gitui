@@ -1,9 +1,11 @@
+import { editorSearch } from "../ui/EditorSearch";
+import { diffStyles } from "../ui/diff/display";
 import { shade, surface } from "../ui/Dialog";
 import { shortcut, shortcutLabel } from "../settings/shortcuts";
 import { t } from "../settings/i18n";
 import { EditorOptions } from "./EditorOptions";
-import { cleanup, signal, View } from "nsh";
-import { Editor } from "nsh/base";
+import { cleanup, effect, keymap, signal, View } from "nsh";
+import { Editor, DiffView } from "nsh/base";
 import { openDocument, saveDocument, workFiles, type Document } from "../git/editor";
 import type { Change } from "../git/parse";
 import { colors } from "../design/theme";
@@ -22,8 +24,26 @@ export function FileEditor(p: { w: Workbench }) {
   const dirty = () => !!original() && original()!.text !== text();
   const blocked = () => !!w.writing() || w.busy().includes("Changes");
   const prefs = w.diffOptions;
+  const preview = signal(false);
+  const find = editorSearch(() => blocked() || reload() || preview());
+  const FindBar = find.Bar;
+  function openSearch() {
+    if (!original() || reload()) return;
+    preview.set(false);
+    find.visible.set(true);
+  }
+  cleanup(keymap.bind("mod+f", openSearch));
+  effect(() => {
+    if (find.visible() || preview())
+      return keymap.bind("escape", () => {
+        if (preview()) preview.set(false);
+        else find.close();
+      });
+  });
   function show(file: Change) {
     if (w.writing()) return;
+    preview.set(false);
+    find.visible.set(false);
     current.set(file);
     original.set(null);
     reload.set(false);
@@ -59,6 +79,7 @@ export function FileEditor(p: { w: Workbench }) {
           await saveDocument(git, doc, value);
           w.fileDrafts.delete(doc.path);
           original.set({ ...doc, text: value });
+          preview.set(false);
           note.set("Saved to working tree");
         } catch (e) {
           note.set(String(e));
@@ -82,6 +103,23 @@ export function FileEditor(p: { w: Workbench }) {
         <View class="flex-row items-center gap-2">
           <Label text={t("Working tree")} bold />
           <Label text={(dirty() ? "● " : "") + (current()?.path ?? "")} grow mono />
+          <Button
+            compact
+            icon="Search"
+            label="Find text"
+            disabled={!original() || reload()}
+            action={openSearch}
+          />
+          <Button
+            compact
+            icon={preview() ? "FileCode" : "Columns2"}
+            label={preview() ? "Back to editor" : "Preview edits"}
+            disabled={!dirty() || reload()}
+            action={() => {
+              find.visible.set(false);
+              preview.set(!preview());
+            }}
+          />
           <EditorOptions w={w} />
           <If
             when={reload()}
@@ -128,20 +166,50 @@ export function FileEditor(p: { w: Workbench }) {
                 />
               }
             >
-              <Editor
-                class="flex-1"
-                accessibilityLabel="File contents"
-                value={text()}
-                readOnly={!!w.writing()}
-                language={current()?.path}
-                onChange={(e) => edit(e.value)}
-                fontFamily={prefs().family}
-                fontSize={prefs().size}
-                lineHeight={prefs().size + prefs().spacing}
-                lineNumbers={prefs().numbers}
-                softWrap={prefs().wrap}
-                highlighting={prefs().syntax}
-              />
+              <FindBar />
+              <If
+                when={preview()}
+                else={
+                  <Editor
+                    ref={find.attach}
+                    search={find.search()}
+                    onSearchChange={(e) => find.report(e.result)}
+                    class="flex-1"
+                    accessibilityLabel="File contents"
+                    value={text()}
+                    readOnly={!!w.writing()}
+                    language={current()?.path}
+                    onChange={(e) => edit(e.value)}
+                    fontFamily={prefs().family}
+                    fontSize={prefs().size}
+                    lineHeight={prefs().size + prefs().spacing}
+                    lineNumbers={prefs().numbers}
+                    softWrap={prefs().wrap}
+                    highlighting={prefs().syntax}
+                  />
+                }
+              >
+                <View class="flex-row items-center gap-2">
+                  <Label grow text={t("Opened version")} size="meta" tone="muted" />
+                  <Label grow text={t("Unsaved draft")} size="meta" tone="accent" />
+                </View>
+                <DiffView
+                  class="flex-1"
+                  accessibilityLabel="Draft diff"
+                  styles={diffStyles()}
+                  layout="split"
+                  language={current()?.path}
+                  oldValue={original()?.text}
+                  newValue={text()}
+                  fontFamily={prefs().family}
+                  fontSize={prefs().size}
+                  lineHeight={prefs().size + prefs().spacing}
+                  lineNumbers={prefs().numbers}
+                  softWrap={prefs().wrap}
+                  inline={prefs().inline}
+                  highlighting={prefs().syntax}
+                />
+              </If>
             </If>
             <Label
               text={
