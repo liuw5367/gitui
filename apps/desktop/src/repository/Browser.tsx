@@ -91,7 +91,7 @@ export function Browser() {
   shortcut("switcher", toggle);
   // 只在弹层可见时注册，确保 Esc 先关闭最上层，保留工作区当前状态。
   effect(()=>{
-    if (preferences()) return keymap.bind("escape",()=>preferences.set(false));
+    if (preferences()) return;
     if (picker()) return keymap.bind("escape",toggle);
   });
   const matches=(path:string)=>path.toLowerCase().includes(query().toLowerCase());

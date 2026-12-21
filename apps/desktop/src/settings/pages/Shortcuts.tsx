@@ -42,7 +42,7 @@ function Recorder(p:Props & {id:Action;initial?:string;close:()=>void}) {
     <Label tone={error() || conflict()?"modified":"muted"} size="meta" text={error()
       ?(zh()?"保留或无效组合，请使用 ⌘、⌃ 或功能键。":"Reserved or unsupported. Use ⌘, ⌃ or a function key.")
       :conflict()?(zh()?"替换会移除原绑定 · ":"Replaces shortcut for · ")+title(conflict()!)
-      :(zh()?"Esc 取消，保存设置后生效。":"Escape to cancel. Save settings to apply.")}/>
+      :(zh()?"Esc 取消录制，分配后自动保存。":"Escape cancels recording. Assigning saves automatically.")}/>
     <View class="flex-row items-center gap-2">
       <Button label="Clear" action={()=>{candidate.set("");error.set(false);}}/>
       <View class="flex-1"/>

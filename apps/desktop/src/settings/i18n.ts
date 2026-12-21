@@ -104,7 +104,7 @@ const zh:Record<string,string>={
   Appearance:"外观","Choose font":"选择字体","Restore defaults":"恢复默认",Default:"默认",Relaxed:"宽松",Off:"关",On:"开",
   Never:"不自动检查",Weekly:"每周检查","Every launch":"每次启动检查",
   Settings:"设置",General:"通用",Repositories:"仓库",Tools:"工具",Updates:"更新",Language:"语言",
-  Compact:"紧凑",Absolute:"绝对日期",Relative:"相对时间","Save settings":"保存设置",Cancel:"取消",
+  Compact:"紧凑",Absolute:"绝对日期",Relative:"相对时间",Cancel:"取消",
   "Scan folders":"扫描目录","Add scan folder":"添加扫描目录","Choose a project folder to find Git repositories.":"选择项目目录以查找 Git 仓库。",
   "Reset paths":"重置路径",Detect:"检测",Scan:"扫描","Clear scan":"清空扫描结果","Browse…":"浏览…",
   "Check for updates":"检查更新","Open Repository…":"打开仓库…","Tag":"创建标签","New tag":"新建标签","Tag name":"标签名称","Add to selection":"添加到选区","Copy names":"复制名称","Copy relative paths":"复制相对路径","Copy absolute paths":"复制绝对路径","Reveal in Finder":"在访达中显示",

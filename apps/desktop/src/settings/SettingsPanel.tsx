@@ -11,7 +11,7 @@ import { appearance, standard } from "../design/appearance";
 import { AppearancePage } from "./pages/Appearance";
 import { Theme } from "./pages/Theme";
 import { chinese, t } from "./i18n";
-import { computed, List, signal, cleanup, setColorScheme, View, Scroll, windowSize } from "nsh";
+import { computed, List, signal, cleanup, effect, keymap, setColorScheme, View, Scroll, windowSize } from "nsh";
 import { Input } from "nsh/base";
 import { Navigation } from "./Navigation";
 import { Icon } from "../ui/Icon";
@@ -20,7 +20,7 @@ import { colors } from "../design/theme";
 import { Label, Button, fieldStyle, Segments } from "../ui/Controls";
 import { chooseFolder } from "../repository/open";
 import { saveSettings, settings, settingsError, type Settings } from "./store";
-import { detect, names, versions, system } from "./tools";
+import { detect, names, versions, system, runtime } from "./tools";
 import { scan } from "./scan";
 import { frequencies, type Frequency } from "./schedule";
 import { checkRelease, version } from "./release";
@@ -62,18 +62,32 @@ export function SettingsPanel(p:{close:()=>void; open:(path:string)=>void}) {
     report.set(names.map((key,i)=>draft().tools[key] || !value.paths[key] ? info[i] : info[i]+" · "+value.paths[key]));
     return value;
   }
-  async function save() {
+  const snapshot=computed(()=>{
     const scanResults:Record<string,string[]>=Object.create(null);
     for (const row of folders()) {
       const root=folderPath(row.path());
       if (root.startsWith("/") && !root.includes("\0")) scanResults[root]=[...new Set([...(scanResults[root] ?? []),...row.found()])];
     }
-    const data={...draft(),roots:Object.keys(scanResults),repositories:results(),scanResults},value=await detect(data.tools);
-    if (code()!==codeStyle()) await saveCodeStyle(code());
-    await saveSettings(data,value); p.close();
+    return {...draft(),roots:Object.keys(scanResults),repositories:results(),scanResults};
+  });
+  let saved=snapshot(), savedCode=code();
+  let writes=Promise.resolve();
+  function save() {
+    const next=snapshot(), prefs=code();
+    const write=writes.then(async()=>{
+      if (prefs!==savedCode) {await saveCodeStyle(prefs);savedCode=prefs;}
+      if (next===saved) return;
+      const value=next.tools===saved.tools && runtime?runtime:await detect(next.tools);
+      await saveSettings(next,value);
+      saved=next;
+    });
+    writes=write.catch(()=>{});
+    return write;
   }
+  const close=()=>void task(async()=>{await save();p.close();});
+  cleanup(keymap.bind("escape",close));
   // 去掉末尾斜杠，避免同一目录因输入形式不同而重复扫描。
-  const folderPath=(input:string)=>input.trim().replace(/\/+$/, "") || (input.trim()?"/":"");
+  function folderPath(input:string) { return input.trim().replace(/\/+$/, "") || (input.trim()?"/":""); }
   function changeFolder(row:ReturnType<typeof folderRow>,path:string) {
     if (folderPath(path)!==folderPath(row.path())) row.found.set([]);
     row.path.set(path);
@@ -89,6 +103,11 @@ export function SettingsPanel(p:{close:()=>void; open:(path:string)=>void}) {
     if (reply.limited) messages.push(zh()?"已达扫描上限":"Limit reached");
     note.set(messages.join(" · "));
   }
+  effect(()=>{
+    if (snapshot()===saved && code()===savedCode) return;
+    const timer=setTimeout(()=>{void save().catch(error=>{warning.set(true);note.set(String(error));});},250);
+    return ()=>clearTimeout(timer);
+  });
   return <View class="absolute inset-0 bg-black/10 items-center justify-center">
     <View class="flex-row rounded-xl overflow-hidden shadow-lg" style={{width:Math.min(780,windowSize().width-40),height:Math.min(540,windowSize().height-48),backgroundColor:colors().toolbar}}>
       <Navigation page={page()} change={v=>{page.set(v);note.set("");}}/>
@@ -168,7 +187,7 @@ export function SettingsPanel(p:{close:()=>void; open:(path:string)=>void}) {
               {path=><View class="flex-row items-center gap-2" style={{height:34,borderTopWidth:1,borderColor:colors().line}}>
                 <Icon name="FolderGit2" color={colors().accent}/>
                 <Label grow text={path()} size="meta"/>
-                <Button label="Open" disabled={busy()} action={()=>void task(async()=>{await save();p.open(path());})}/>
+                <Button label="Open" disabled={busy()} action={()=>void task(async()=>{await save();p.close();p.open(path());})}/>
               </View>}
             </List>
           </If>
@@ -215,8 +234,7 @@ export function SettingsPanel(p:{close:()=>void; open:(path:string)=>void}) {
             }}/>
           </If>
           <Label grow text={busy()?"…":note()} tone={warning()?"modified":"muted"} size="meta"/>
-          <Button label="Cancel" disabled={busy()} action={p.close}/>
-          <Button label="Save settings" primary disabled={busy()} action={()=>void task(save)}/>
+          <Button label="Close" disabled={busy()} action={close}/>
         </View>
       </View>
     </View>
