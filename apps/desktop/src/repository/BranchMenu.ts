@@ -36,6 +36,9 @@ export function context(w:Workbench,target:Target,e:ContextMenuEvent) {
     return [action(id,label)];
   });
   void Menu.popup([
+    target.kind==="Commit" && commits.length>0 && picked.length>0 && !picked.some(c=>c.sha===target.sha) && {
+      label:t("Add to selection"),onSelect:()=>w.select(commits[0],{platform:true,shift:false})
+    },
     ...items,
     target.kind==="Commit" && separator,
     target.kind==="Commit" && {label:t("Edit commit message…"),onSelect:()=>rewrite("Edit message")},
