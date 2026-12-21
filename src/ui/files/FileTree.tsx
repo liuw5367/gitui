@@ -50,7 +50,7 @@ export function FileTree(p: {
   const query = signal("");
   const filter = signal("");
   let timer: number | undefined;
-  cleanup(() => clearTimeout(timer));
+
   function search(text: string) {
     query.set(text);
     clearTimeout(timer);
@@ -76,6 +76,10 @@ export function FileTree(p: {
       ),
   );
   let list: ListRef | undefined;
+  cleanup(() => {
+    clearTimeout(timer);
+    list = undefined;
+  });
   // 提交切换时复用虚拟列表和工具栏，清空上一版本的搜索、折叠和选择状态。
   effect(() => {
     if (p.resetKey === undefined) return;

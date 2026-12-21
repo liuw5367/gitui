@@ -137,6 +137,9 @@ export function MergeViewer(p: {
     (i, y) => offsets[i].set(y),
   );
   let fullEditor: EditorRef | undefined;
+  cleanup(() => {
+    fullEditor = undefined;
+  });
   function contextSide(left: boolean) {
     const i = left ? 0 : 2;
     const label = left ? (rebase ? "Rebase base" : "Yours") : rebase ? "Replayed commit" : "Theirs";

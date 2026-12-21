@@ -155,6 +155,9 @@ export function FileEditor(p: { w: Workbench }) {
 
   const find = editorSearch(() => blocked() || reload() || preview());
   const FindBar = find.Bar;
+  effect(() => {
+    if (!original() || preview()) find.detach();
+  });
   function openSearch() {
     if (!original() || reload()) return;
     preview.set(false);

@@ -1,4 +1,4 @@
-import { signal, View } from "nsh";
+import { cleanup, signal, View } from "nsh";
 import { Input, type EditorRef, type EditorSearchResult } from "nsh/base";
 import { t } from "../settings/i18n";
 import { Button, Label, fieldStyle } from "./Controls";
@@ -13,6 +13,10 @@ export function editorSearch(blocked: () => boolean) {
   const stats = signal<EditorSearchResult>({ count: 0 });
   const notify = FeedbackContext();
   let editor: EditorRef | undefined;
+  function detach() {
+    editor = undefined;
+  }
+  cleanup(detach);
   function close() {
     visible.set(false);
     editor?.focus();
@@ -90,6 +94,7 @@ export function editorSearch(blocked: () => boolean) {
     visible,
     close,
     Bar,
+    detach,
     attach: (node: EditorRef) => {
       editor = node;
     },
