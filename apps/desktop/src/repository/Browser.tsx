@@ -68,7 +68,6 @@ export function Browser() {
   });
   async function browse() {
     if (writing()) return;
-    if (current()) picker.set(true);
     const token = ++generation;
     pending?.cancel();
     pending=undefined;
