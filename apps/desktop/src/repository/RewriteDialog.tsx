@@ -38,7 +38,8 @@ export function RewriteDialog(p:{w:Workbench;request:Rewrite}) {
     w.rewrite.set(null);
     void w.write(req.mode,async git=>{
       w.undo.set(await applyPlan(git,req,steps,text,stash()));
-      w.resetNavigation();
+      // 消息改写和 Squash 之后，目标提交到新 HEAD 的距离等于后续重放条数。
+      w.focusAfterWrite(interactive ? "HEAD" : "HEAD~"+(draft.rows.length-req.selected.length));
     });
   }
   return <>
@@ -88,7 +89,7 @@ export function RestoreDialog(p:{w:Workbench}) {
           void w.write("Restore history",async git=>{
             await restore(git,saved);
             w.undo.set(null);
-            w.resetNavigation();
+            w.focusAfterWrite(saved.original);
           });
         }}/>
       </View>

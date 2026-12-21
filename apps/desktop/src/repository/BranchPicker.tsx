@@ -85,7 +85,9 @@ function Confirm(p:{w:Workbench;request:Request}) {
         try { await pushTag(git,tag,remote); }
         catch (err) { throw Error("Tag created locally. Push did not complete; verify remote status. "+String(err)); }
       }
-      if (req.action!=="Tag" && (req.action!=="Create" || switchAfterCreate())) w.resetNavigation();
+      if (["Merge","Rebase","Cherry-pick"].includes(req.action)) w.focusAfterWrite();
+      else if (remote) w.focusAfterWrite(req.target.sha);
+      else if (req.action!=="Tag" && (req.action!=="Create" || switchAfterCreate())) w.resetNavigation();
     });
   }
   return <View class="gap-3">

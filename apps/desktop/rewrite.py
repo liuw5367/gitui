@@ -21,12 +21,12 @@ def add(name, subject):
     git("commit","-qm",subject)
 
 
-def drive(actions, ready="Working tree clean"):
+def drive(actions, ready="Working tree clean", latest="Seed"):
     start = f"""
 await app.setViewport(1100,720)
 await app.type("Repository path","{repo}")
 await app.press("Open")
-await app.waitUntil(() => app.texts().includes("Seed") && app.texts().includes("{ready}"))
+await app.waitUntil(() => app.texts().includes("{latest}") && app.texts().includes("{ready}"))
 await app.wait(300)
 """
     subprocess.run(["/opt/homebrew/bin/nsh","test","--target","macos","App.tsx"],
@@ -79,18 +79,23 @@ await app.waitUntil(() => app.texts().includes("{action} succeeded"))
 def reword():
     add("first","Early change")
     add("second","Later change")
+    for i in range(205):
+        git("commit","-q","--allow-empty","-m",f"Later filler {i}")
     old_tree=git("rev-parse","HEAD^{tree}")
     drive("""
-await app.rightClick("Early change")
+await app.type("Search commits","Early change")
+await app.waitUntil(()=>app.count("Loaded commits 1–1")>0)
+await app.rightClick("id:history-list >> Early change")
 await app.chooseMenuItem("Edit commit message…")
 await app.waitUntil(() => app.value("New commit message")==="Early change")
 await app.clear("New commit message")
 await app.type("New commit message","中文 $(echo literal) & update")
 await app.press("Edit message")
-await app.waitUntil(() => app.texts().includes("Edit message succeeded"))
-""")
-    assert git("show","-s","--format=%B","HEAD^")=="中文 $(echo literal) & update"
-    assert git("show","-s","--format=%B")=="Later change"
+await app.waitUntil(() => app.texts().includes("Edit message succeeded") && app.texts().includes("中文 $(echo literal) & update"))
+if (app.value("Search commits")) throw Error("Result was not revealed in the unfiltered history")
+""",latest="Later filler 204")
+    assert git("show","-s","--format=%B","HEAD~206")=="中文 $(echo literal) & update"
+    assert git("show","-s","--format=%B","HEAD~205")=="Later change"
     assert git("rev-parse","HEAD^{tree}")==old_tree
 
 
@@ -120,7 +125,7 @@ await app.waitUntil(() => !!app.value("New commit message")?.includes("Middle ch
 await app.clear("New commit message")
 await app.type("New commit message","Joined")
 await app.press("Squash")
-await app.waitUntil(() => app.texts().includes("Squash succeeded"))
+await app.waitUntil(() => app.texts().includes("Squash succeeded") && app.texts().includes("Joined"))
 """)
     assert git("rev-parse","HEAD^{tree}")==tree
     assert git("log","--format=%s").splitlines()==["Last change","Joined","Seed"]

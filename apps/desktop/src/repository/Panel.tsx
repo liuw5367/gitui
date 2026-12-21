@@ -43,11 +43,13 @@ export function Panel(p: { w: Workbench; width:number }) {
       {label:t("File history"),onSelect:()=>{if(changes()) w.follow(file);}},
     ];
   }
-  return <View class="px-3 py-2 gap-2" style={{ width: p.width, backgroundColor: colors().sidebar }}>
+  // 滚动容器延伸到分隔线，内容在容器内保留与工具栏相同的右边距。
+  const gutter=12;
+  return <View class="py-2 gap-2" style={{ width: p.width, paddingHorizontal:gutter, backgroundColor: colors().sidebar }}>
     <Segments label="Workspace" options={["Changes","Branches","Commit"]} value={w.tab()}
       change={v => w.showTab(v)} disabled={w.selected() ? undefined : "Commit"} />
-    <If when={w.tab() === "Commit"}><Details w={w} /></If>
-    <If when={w.tab() === "Branches"}><Branches w={w} /></If>
+    <If when={w.tab() === "Commit"}><Details w={w} gutter={gutter} /></If>
+    <If when={w.tab() === "Branches"}><Branches w={w} gutter={gutter} /></If>
     <If when={w.tab() === "Changes"}>
     <ConfirmDiscard w={w} />
     <If when={!w.discard().length}>
@@ -59,12 +61,12 @@ export function Panel(p: { w: Workbench; width:number }) {
       <Button compact={p.width < 24 + 20*type.body} icon="Layers" label={w.lists().staging ? "Changelists" : "Staging"}
         action={() => w.setMode(!w.lists().staging)} />
     </View>
-    <If when={manage()}><ListManager w={w} close={() => manage.set(false)} /></If>
+    <If when={manage()}><ListManager w={w} gutter={gutter} close={() => manage.set(false)} /></If>
     </If>
     </If>
     {/* 只复用当前仓库的虚拟列表；通过清空数据和重置键隔离工作区与只读历史。 */}
     <View class="flex-1" style={{display:changes() || commit()?"flex":"none",flexDirection:"column"}}>
-      <FileTree actions={commit()?versionActions:undefined} run={(file,id)=>w.inspectVersion(file,id)} context={changes()?context:undefined} resetKey={commit()?w.picked().map(c=>c.sha).join(",")+String(w.comparing())+String(w.tree()):changes()?"work":"hidden"}
+      <FileTree gutter={gutter} actions={commit()?versionActions:undefined} run={(file,id)=>w.inspectVersion(file,id)} context={changes()?context:undefined} resetKey={commit()?w.picked().map(c=>c.sha).join(",")+String(w.comparing())+String(w.tree()):changes()?"work":"hidden"}
         checked={changes()?w.checked():undefined} check={changes()?check:undefined}
         groups={groups()} root={w.repo.root} error={Menu=>w.errors.update(old=>({...old,Menu}))} current={w.active()}
         select={f=>w.showFile(f)} empty={changes()?

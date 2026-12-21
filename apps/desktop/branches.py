@@ -189,7 +189,12 @@ await app.waitUntil(() => app.texts().includes("Create succeeded"))
         drive(sync_action("Publish to origin…","Publish"))
         assert git("rev-parse","--abbrev-ref","@{u}")=="origin/publish-me"
         advance("published","Published",repo)
-        drive(sync_action("Push…","Push"))
+        drive('''
+await app.type("Search commits","Seed")
+await app.waitUntil(()=>!app.texts().includes("Published"))
+'''+sync_action("Push…","Push")+'''
+await app.waitUntil(()=>app.texts().includes("Published"))
+''')
         assert git("rev-parse","HEAD")==git("rev-parse","publish-me",cwd=remote)
 
     if suite("lease"):
@@ -243,8 +248,11 @@ await app.waitUntil(() => app.texts().includes("Merge succeeded"))
         git("add","another")
         git("commit","-qm","Second source","--","another")
         git("switch","-q","destination")
-        drive(integrate("source","Rebase")+"""
-await app.waitUntil(() => app.texts().includes("Rebase succeeded"))
+        drive('''
+await app.type("Search commits","Seed")
+await app.waitUntil(()=>app.count("Loaded commits 1–1")>0)
+'''+integrate("source","Rebase")+"""
+await app.waitUntil(() => app.texts().includes("Rebase succeeded") && app.texts().includes("First local"))
 ""","Default Changelist")
         assert (repo/"readme").read_text()=="keep edits\n"
         assert git("show",":readme")=="index only"

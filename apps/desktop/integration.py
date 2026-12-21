@@ -395,7 +395,7 @@ await app.press("Move checked here")
 await app.waitUntil(() => app.texts().includes("Local edits"))
 await app.type("Draft","Only new file")
 await app.press("Commit checked")
-await app.waitUntil(() => app.texts().includes("Commit succeeded"))
+await app.waitUntil(() => app.texts().includes("Commit succeeded") && app.texts().includes("Only new file"))
 """)
         assert git("show","--pretty=","--name-only","HEAD").strip() == b"new-file.txt"
         assert git("show",":src/shell/App.tsx") == b"const value = 2;\n"
@@ -480,7 +480,7 @@ await app.press("Include work:src/shell/App.tsx")
 await app.type("Draft","Local only")
 await app.press("Commit actions")
 await app.chooseMenuItem("Commit & Push")
-await app.waitUntil(() => app.texts().some(t => t.includes("Committed locally. Push failed")))
+await app.waitUntil(() => app.texts().some(t => t.includes("Committed locally. Push failed")) && app.texts().includes("Local only"))
 """)
         assert git("rev-parse","HEAD^") == previous
         assert git("--git-dir="+str(remote),"rev-parse","main") == previous

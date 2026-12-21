@@ -24,7 +24,7 @@ async function reveal(paths:string[]) {
 export function FileTree(p: { groups: Group[]; select: (file: Change) => void; current?: Change | null;
   actions?:string[]; run?:(file:Change,id:string)=>void;
   context?: (file:Change,files:Change[])=>MenuItem[]; error?:(message:string)=>void;
-  resetKey?: string; checked?: Set<string>; check?: (ids:Set<string>) => void; empty?: string; root?: string }) {
+  gutter?: number; resetKey?: string; checked?: Set<string>; check?: (ids:Set<string>) => void; empty?: string; root?: string }) {
   const copy=useCopy();
   const mode = signal<Mode>("Tree");
   const query = signal("");
@@ -135,8 +135,8 @@ export function FileTree(p: { groups: Group[]; select: (file: Change) => void; c
       </MenuButton>
     </View>
     <If when={!visible().length}><Label text={query() ? t("No matching files") : p.empty ?? t("No changes")} tone="muted" /></If>
-    <List class="flex-1" each={visible()} estimatedItemSize={layout.fileRow+2} separator={<View style={{height:2}}/>} ref={ref => {list = ref;}} keyExtractor={r => r.id}>
-      {row => <View class="flex-row items-center">
+    <List class="flex-1" style={{marginRight:-(p.gutter ?? 0)}} each={visible()} estimatedItemSize={layout.fileRow+2} separator={<View style={{height:2}}/>} ref={ref => {list = ref;}} keyExtractor={r => r.id}>
+      {row => <View class="flex-row items-center" style={{paddingRight:p.gutter}}>
         <If when={p.check && row().members?.length}>
           <View role="button" tooltip={<Hint label={mark(row())==="SquareCheck"?"Uncheck":"Include"}/>} focusable accessibilityLabel={"Include "+row().id}
             class="items-center justify-center" style={{width:20,height:layout.fileRow}} onPress={() => toggle(row())}>

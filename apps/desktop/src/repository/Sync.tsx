@@ -70,7 +70,8 @@ function run(w:Workbench,req:SyncRequest) {
       if (pushing && String(e).includes("Cancelled")) throw Error("Push stopped. Verify remote status.");
       throw e;
     }
-    if (pull) w.resetNavigation();
+    if (pull) w.focusAfterWrite();
+    if (pushing) w.focusAfterWrite(req.sha);
   },!pull);
 }
 

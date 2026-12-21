@@ -5,7 +5,7 @@ import { colors } from "../design/theme";
 import { fieldStyle, Button, Label } from "../ui/Controls";
 import type { Workbench } from "./workbench";
 
-export function ListManager(p: { w: Workbench; close: () => void }) {
+export function ListManager(p: { w: Workbench; gutter:number; close: () => void }) {
   const w = p.w;
   const name = signal("");
   const id = signal(w.lists().active);
@@ -35,7 +35,8 @@ export function ListManager(p: { w: Workbench; close: () => void }) {
     } else w.updateLists({...state, assignments:[...owners], active:action === "Activate" ? id() : state.active});
     p.close();
   }
-  return <Scroll class="flex-1">
+  return <Scroll class="flex-1" style={{marginRight:-p.gutter}}>
+    <View style={{paddingRight:p.gutter}}>
     <Each of={w.lists().lists}>{item => <View role="button" onPress={() => id.set(item().id)}
       class="flex-row items-center p-2" style={{backgroundColor:item().id === id() ? colors().selected : undefined}}>
       <Label grow text={item().id==="default" && item().title==="Default Changelist"?t(item().title):item().title} /><If when={w.lists().active === item().id}><Label text={t("Active")} tone="accent" /></If>
@@ -50,5 +51,6 @@ export function ListManager(p: { w: Workbench; close: () => void }) {
     <Button label="Set active" action={() => change("Activate")} />
     <Button label={w.checked().size ? "Move checked here" : "Move selected here"} disabled={!paths().length || w.active()?.source==="conflict"} action={() => change("Move")} />
     <Label text={t("Deleting a list returns files to Default.")} size="small" tone="muted" />
+    </View>
   </Scroll>;
 }

@@ -10,7 +10,7 @@ import { Button, Label, Segments } from "../ui/Controls";
 import { ChangeStats } from "../ui/files/ChangeStats";
 import type { Workbench } from "./workbench";
 
-export function Details(p: { w: Workbench }) {
+export function Details(p: { w: Workbench; gutter:number }) {
   const expanded = signal("");
   const w = p.w;
   const sum = (key:"added"|"deleted") => w.detail().files.reduce((n,f) => n + (f[key] ?? 0), 0);
@@ -25,8 +25,8 @@ export function Details(p: { w: Workbench }) {
         </View>
       </If>
       <If when={w.picked().length<2}>
-      <Scroll style={{maxHeight:"34%",flexShrink:1}}>
-        <Selectable>
+      <Scroll style={{maxHeight:"34%",flexShrink:1,marginRight:-p.gutter}}>
+        <View style={{paddingRight:p.gutter}}><Selectable>
           <Text style={{fontFamily:uiFamily(),fontSize:type.body,fontWeight:600,color:colors().ink}}>{commit().title}</Text>
           <If when={w.detail().body}><Text style={{fontFamily:uiFamily(),fontSize:type.meta,color:colors().ink}}>{w.detail().body}</Text></If>
           <Text style={{fontFamily:uiFamily(),fontSize:type.meta,color:colors().muted}}>{commit().author+" <"+commit().email+">"}</Text>
@@ -37,7 +37,7 @@ export function Details(p: { w: Workbench }) {
           <If when={w.refs().some(r=>r.sha===commit().sha)}>
           <Label text={w.refs().filter(r => r.sha === commit().sha).map(r => r.name).join(", ")} size="meta" tone="accent" />
           </If>
-        </Selectable>
+        </Selectable></View>
       </Scroll>
       <View class="flex-row items-center gap-1">
         <Sha value={commit().sha} toggle={() => expanded.set(expanded()===commit().sha ? "" : commit().sha)} />

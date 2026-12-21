@@ -9,7 +9,7 @@ import { searchStyle, Hint, Label } from "../ui/Controls";
 import { Icon } from "../ui/Icon";
 import type { Workbench } from "./workbench";
 
-export function Branches(p: { w: Workbench }) {
+export function Branches(p: { w: Workbench; gutter:number }) {
   const query = signal("");
   const closed = signal(new Set<string>());
   const searching=()=>!!query().trim();
@@ -34,7 +34,8 @@ export function Branches(p: { w: Workbench }) {
   return <View class="flex-1 gap-2">
     <Input accessibilityLabel="Search branches and tags" placeholder={t("Search branches and tags")} value={query()} onChange={e => query.set(e.value)}
       style={searchStyle()} />
-    <Scroll class="flex-1">
+    <Scroll class="flex-1" style={{marginRight:-p.gutter}}>
+      <View style={{paddingRight:p.gutter}}>
       <Each of={["Favorites","Recent branches","Local","Remotes","Tags"]}>{group =>
         <If when={refs(group()).length || (!query() && (group()==="Tags" || group()==="Remotes"))}>
           <View role="button" class="flex-row items-center gap-1 py-2" onPress={()=>toggle(group())}>
@@ -71,6 +72,7 @@ export function Branches(p: { w: Workbench }) {
           </If>
         </If>
       }</Each>
+      </View>
     </Scroll>
   </View>;
 }

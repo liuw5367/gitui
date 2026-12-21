@@ -72,6 +72,7 @@ export function Draft(p: { w: Workbench; group: string }) {
     void w.write(sync ? "Commit & Push" : target ? "Amend" : "Commit",async git => {
       const destination = sync ? await upstream(git) : null;
       await commit(git,files,message,target,bypass);
+      w.focusAfterWrite();
       amend.set(""); skip.set(false);
       if (!closed && text() === message) {
         if (settings().git.clearMessage) { edit(""); flush(); }

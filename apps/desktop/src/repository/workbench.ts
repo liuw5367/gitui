@@ -87,6 +87,8 @@ export class Workbench extends Session {
     this.filtering.set(false);
     this.showTab("Changes");
   }
+  private historyAfterWrite="";
+  focusAfterWrite(revision="HEAD") { this.historyAfterWrite=revision; }
   discard = signal<Change[]>([]);
   pushing = signal<Git | null>(null);
   writing = signal("");
@@ -155,7 +157,7 @@ export class Workbench extends Session {
   head = signal("");
   headSha = signal("");
   refs = signal<Ref[]>([]);
-  target = signal<Ref | null>(null);
+  target = signal<{sha:string;full?:string} | null>(null);
   selected = signal<Commit | null>(null);
   filterTab = signal("Branches");
   filtering = signal(false);
@@ -178,7 +180,7 @@ export class Workbench extends Session {
   private pages:Commit[][] = [];
   private windowOptions=settings().performance;
   historyTotal = signal<number|null>(null);
-  loadHistory(append = false, newer = false, locateSha = "") {
+  loadHistory(append = false, newer = false, locateSha = "", focusRevision = "") {
     if (append && (!this.more() || this.busy().includes("History"))) return;
     if (newer && (!this.start() || this.busy().includes("History"))) return;
     if (!newer && !append) {
@@ -193,14 +195,19 @@ export class Workbench extends Session {
     const start = newer ? this.start()-pageSize : append ? this.start()+this.pages.length*pageSize : 0;
     const query={file:this.fileScope(),text:this.search(),branches:this.branches(),authors:this.authors()};
     void this.read("History", async git => {
-      const offset=locateSha ? await historyOffset(git,locateSha,pageSize) : start;
-      const page=await history(git,query,offset,pageSize);
-      const target=locateSha ? page.rows.find(c=>c.sha===locateSha) : undefined;
-      if(locateSha && !target) throw Error("Target moved. Refresh and retry.");
+      const sha=focusRevision ? (await git.run(["rev-parse","--verify",focusRevision])).trim() : locateSha;
+      const first=focusRevision ? await history(git,query,0,pageSize) : undefined;
+      const offset=sha && !first?.rows.some(c=>c.sha===sha) ? await historyOffset(git,sha,pageSize) : start;
+      const page=first && !offset ? first : await history(git,query,offset,pageSize);
+      const target=sha ? page.rows.find(c=>c.sha===sha) : undefined;
+      if(sha && !target) throw Error("Target moved. Refresh and retry.");
       return {offset,page,target};
     }, ({offset,page,target}) => {
-      if(target && this.target()?.sha!==target.sha) return;
-      if(target) this.selected.set(target);
+      if(target && !focusRevision && this.target()?.sha!==target.sha) return;
+      if(target) {
+        if (focusRevision) this.target.set({sha:target.sha});
+        this.selected.set(target);
+      }
       this.windowOptions=options;
       // 按页偏移，避免最后一页不足整页时向前翻页出现缺口。
       const pages = newer ? [page.rows,...this.pages] : append ? [...this.pages,page.rows] : [page.rows];
@@ -364,7 +371,10 @@ export class Workbench extends Session {
   refresh() {
     if (this.writing()) return;
     this.discard.set([]);
-    this.loadHistory();
+    const focus=this.historyAfterWrite;
+    this.historyAfterWrite="";
+    if (focus) this.resetNavigation();
+    this.loadHistory(false,false,"",focus);
     this.cancel("Statistics");
     void this.read("Changes", async git => Promise.all([changes(git), loadLists(this.repo.root,settings().git.staging)]), ([rows, lists]) => {
       this.lists.set(reconcile(lists, rows));

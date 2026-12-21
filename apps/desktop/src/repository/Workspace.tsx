@@ -135,9 +135,9 @@ function SessionToolbar(p:Parameters<typeof Workspace>[0] & {narrow:boolean;meas
         <If when={p.narrow?undefined:w.current()?.tracking}>{tracking => <Label text={tracking()} tone="muted" size="small"/>}</If>
       </View>
       <View desktop={{windowDrag:false}} class="flex-row items-center gap-1">
-        <Button label="Open file editor" compact icon="FileCode" action={()=>w.editorPath.set(w.active()?.source==="commit"?"":w.active()?.path ?? "")}/>
         <SyncMenu w={w}/>
         <Button label={refreshing() ? "Refreshing…" : "Refresh"} icon="RefreshCw" compact disabled={refreshing() || !!w.writing()} action={refresh}/>
+        <Button label="Open file editor" compact icon="FileCode" action={()=>w.editorPath.set(w.active()?.source==="commit"?"":w.active()?.path ?? "")}/>
         <Button label="Toggle sidebar" icon="PanelLeft" compact action={sidebar} />
         <Button label={failed() ? "View errors" : "Activity"} icon={failed() ? "CircleAlert" : "RotateCcwClock"}
           compact action={toggleActivity} />
