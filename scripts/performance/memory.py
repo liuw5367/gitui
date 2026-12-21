@@ -88,7 +88,7 @@ with tempfile.TemporaryDirectory(dir="/private/tmp", prefix="gitui-perf-") as di
     def inject(name, old, new):
         file=app/name
         content=file.read_text()
-        assert old in content
+        assert old in content, (name,old)
         file.write_text(content.replace(old,new,1))
     # 性能测试不访问 GitHub。
     inject("src/repository/Browser.tsx","if (alive) void checkOnLaunch","if (false) void checkOnLaunch")
@@ -104,8 +104,8 @@ with tempfile.TemporaryDirectory(dir="/private/tmp", prefix="gitui-perf-") as di
         inject("src/repository/Viewer.tsx","<Timeline w={p.w} />","<View />")
     if args.no_history:
         inject("src/repository/workbench.ts","    this.loadHistory();\n    this.cancel(\"Statistics\");",'    this.cancel("Statistics");')
-    inject("src/repository/Browser.tsx","recent().then",'Promise.resolve([]).then' if args.welcome else f'Promise.resolve(["{repo}"]).then')
-    inject("src/repository/Browser.tsx","save([repo.root, ...paths().filter(p => p !== repo.root)].slice(0, 20));","")
+    inject("src/repository/Browser.tsx","return recent()",'return Promise.resolve([])' if args.welcome else f'return Promise.resolve(["{repo}"])')
+    inject("src/repository/Browser.tsx","save([repo.root, ...paths().filter((p) => p !== repo.root)].slice(0, 20));","")
     inject("src/repository/Workspace.tsx","cleanup(() => w.dispose());","cleanup(() => { w.dispose(); live.commits=w.history().length; });")
     inject("src/repository/Workspace.tsx","  w.refresh();", """  w.refresh();
   live.sessions++;
@@ -117,8 +117,8 @@ with tempfile.TemporaryDirectory(dir="/private/tmp", prefix="gitui-perf-") as di
         timeline="src/repository/Timeline.tsx"
         inject("probe.ts","sessions:0","rows:0,created:0,sessions:0")
         inject(timeline,"import { t }",'import { live } from "../../probe";\nimport { t }')
-        inject(timeline,"{c => <View", "{c => { live.created++; live.rows++; cleanup(()=>{live.rows--;}); return <View")
-        inject(timeline,"</View>}\n    </List>", "</View>; }}\n    </List>")
+        inject(timeline,"{(c) => (\n            <View", "{(c) => { live.created++; live.rows++; cleanup(()=>{live.rows--;}); return <View")
+        inject(timeline,"</View>\n          )}\n        </List>", "</View>; }}\n        </List>")
     inject("App.tsx","import { Feedback }",'import { live } from "./probe";\nimport { writeFile } from "fs/promises";\nimport { Feedback }')
     inject("App.tsx",'  keymap.bind("mod+shift+d"', '''  let round=0;
   const wait=(ms:number)=>new Promise<void>(done=>setTimeout(done,ms));
@@ -321,7 +321,8 @@ with tempfile.TemporaryDirectory(dir="/private/tmp", prefix="gitui-perf-") as di
                 else: raise TimeoutError(f"Missing {phase} marker in round {i}")
                 state=json.loads(marker.read_text())
                 rss=int(subprocess.check_output(["ps","-o","rss=","-p",str(child.pid)]))
-                print(i,phase,rss,"KiB",state,flush=True)
+                cpu=subprocess.check_output(["ps","-o","%cpu=","-p",str(child.pid)],text=True).strip()
+                print(i,phase,rss,"KiB",cpu,"% CPU",state,flush=True)
                 if phase in panels:
                     report=subprocess.check_output(["vmmap","-summary",str(child.pid)],text=True,timeout=10)
                     print(phase,next(line for line in report.splitlines() if line.startswith("Physical footprint:")),flush=True)
