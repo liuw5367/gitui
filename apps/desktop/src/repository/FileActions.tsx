@@ -25,7 +25,11 @@ export function FileActions(p: { w: Workbench }) {
         {id:"Ignore",label:t("Add to .gitignore"),disabled:w.included().some(f => f.source!=="untracked")},
         {id:"Discard",label:t("Discard unstaged changes…"),destructive:true,
           disabled:w.included().some(f => f.source!=="work" || !["M","D","T"].includes(f.status))},
-      ]} onSelect={e => e.id==="Discard" ? pending.set(w.included()) : execute(e.id,w.included())}>
+      ]} onSelect={e => {
+        if (e.id!=="Discard") return execute(e.id,w.included());
+        w.discardAction.set("Discard");
+        pending.set(w.included());
+      }}>
       <Icon name="Ellipsis" color={w.checked().size ? colors().ink : colors().muted} />
     </MenuButton>
   </>;
@@ -33,16 +37,20 @@ export function FileActions(p: { w: Workbench }) {
 
 export function ConfirmDiscard(p: { w: Workbench }) {
   const pending = p.w.discard;
+  const action=p.w.discardAction;
+  const description=()=>action()==="Delete" ? t("Delete untracked files?") : action()==="Reset" ?
+    t("Reset unstaged changes to the index?") : "Discard "+pending().length+" unstaged changes?";
   return <If when={pending().length}>
       <View class="p-3 justify-center gap-2" style={{backgroundColor:colors().canvas,zIndex:10}}>
-        <Label text={"Discard "+pending().length+" unstaged changes?"} bold tone="negative" />
-        <Label text={pending()[0]?.path ?? ""} />
+        <Label text={description()} bold tone="negative" />
+        <Label text={pending().map(file=>file.path).join(", ")} />
         <Label text={t("Cannot be undone.")} />
         <Button label="Cancel" action={() => pending.set([])} />
-        <Button label="Discard changes" action={() => {
-          const files = pending();
+        <Button label={action()==="Delete"?"Delete files":action()==="Reset"?"Reset files":"Discard changes"} primary
+          disabled={!!p.w.writing() || !!p.w.pending() || p.w.busy().includes("Changes")} action={() => {
+          const files = pending(), operation=action();
           pending.set([]);
-          void p.w.write("Discard",async git => { await changeFiles(git,files,"Discard"); });
+          void p.w.write(operation,async git => { await changeFiles(git,files,operation); });
         }} />
       </View>
     </If>;

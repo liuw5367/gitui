@@ -43,7 +43,6 @@ export function FileTree(p: { groups: Group[]; select: (file: Change) => void; c
   const selected = signal(new Set<string>());
   const cursor = signal("");
   const anchor = signal("");
-  const stats = signal(true);
   const visible = computed(() => rows(p.groups, mode(), filter(), closed(), !!p.check,rootOnly()));
   const byId=computed(()=>new Map(p.context?p.groups.flatMap(group=>group.files.map(file=>[identity(file),file] as const)):[]));
   let list: ListRef | undefined;
@@ -53,7 +52,6 @@ export function FileTree(p: { groups: Group[]; select: (file: Change) => void; c
     search("");
     mode.set("Tree");
     rootOnly.set(p.rootOnly ?? p.resetKey==="work");
-    stats.set(true);
     closed.set(new Set());
     selected.set(new Set());
     cursor.set("");
@@ -130,7 +128,6 @@ export function FileTree(p: { groups: Group[]; select: (file: Change) => void; c
       </View>
       <Button label="Expand all" icon="Maximize2" compact action={() => { search(""); rootOnly.set(false); closed.set(new Set()); }} />
       <Button label="Collapse all" icon="Minimize2" compact action={() => { search(""); rootOnly.set(false); collapse(); }} />
-      <Button label="Toggle statistics" icon="SlidersHorizontal" compact action={() => stats.set(!stats())} />
       <MenuButton tooltip={<Hint label="File view"/>} accessibilityLabel="File view" class="items-center justify-center rounded-md hover:bg-black/5 dark:hover:bg-white/10"
         style={{width:layout.button,height:layout.button}} items={["List","Tree","Compact"].map(id => ({id,label:t(id),checked:mode()===id}))}
         onSelect={e => { transition("control"); mode.set(e.id as Mode); }}>
@@ -165,23 +162,23 @@ export function FileTree(p: { groups: Group[]; select: (file: Change) => void; c
         onContextMenu={e=>{
           const file=row().file;
           const path=file?.path ?? row().directory;
-          if(!path) return;
           const files=file && selected().has(row().id)
             ? visible().flatMap(r=>r.file && selected().has(r.id)?[r.file]:[]) : file?[file]:(row().members ?? []).flatMap(id=>byId().get(id) ?? []);
-          const paths=file?[...new Set(files.map(f=>f.path))]:[path.slice(0,-1)];
-          const directory=file?path.slice(0,path.lastIndexOf("/")+1):path;
           const actions=p.context?.(file,files) ?? (file && !file.submodule?(p.actions ?? [])
             .map(id=>({label:t(id),onSelect:()=>p.run?.(file,id)})):[]);
+          if (!actions.length && !path) return;
+          const paths=file?[...new Set(files.map(f=>f.path))]:path?[path.slice(0,-1)]:[];
+          const directory=file?file.path.slice(0,file.path.lastIndexOf("/")+1):row().directory;
           const root=p.root;
           const absolute=paths.map(item=>root+"/"+item);
           void Menu.popup([
             ...actions,
-            actions.length>0 && {type:"separator"},
-            {label:t("Copy names"),onSelect:()=>void copy(paths.map(item=>item.split("/").pop()).join("\n"))},
-            {label:t("Copy relative paths"),onSelect:()=>void copy(paths.join("\n"))},
-            !!root && {label:t("Copy absolute paths"),onSelect:()=>void copy(absolute.join("\n"))},
-            (!!root || !!directory) && {type:"separator"},
-            !!root && {label:t("Reveal in Finder"),onSelect:()=>void reveal(absolute).catch(error=>p.error?.(String(error)))},
+            actions.length>0 && paths.length>0 && {type:"separator"},
+            !!paths.length && {label:t("Copy names"),onSelect:()=>void copy(paths.map(item=>item.split("/").pop()).join("\n"))},
+            !!paths.length && {label:t("Copy relative paths"),onSelect:()=>void copy(paths.join("\n"))},
+            !!root && !!paths.length && {label:t("Copy absolute paths"),onSelect:()=>void copy(absolute.join("\n"))},
+            ((!!root && !!paths.length) || !!directory) && {type:"separator"},
+            !!root && !!paths.length && {label:t("Reveal in Finder"),onSelect:()=>void reveal(absolute).catch(error=>p.error?.(String(error)))},
             !!directory && {label:t("Filter by directory"),onSelect:()=>search(directory)},
           ],e.pagePosition).catch(error=>p.error?.(String(error)));
         }}
@@ -192,7 +189,7 @@ export function FileTree(p: { groups: Group[]; select: (file: Change) => void; c
         <If when={row().count}><Label text={String(row().count)} size="small" tone="muted" /></If>
         <If when={row().file}>{file => <>
           <If when={file().source === "index"}><Label text={t("Index")} size="small" tone="muted" /></If>
-          <If when={stats()}><ChangeStats added={file().added} deleted={file().deleted} /></If>
+          <ChangeStats added={file().added} deleted={file().deleted} />
           <Label text={file().status} size="small" bold tone={statusTone(file().status)} />
         </>}</If>
       </View></View>}

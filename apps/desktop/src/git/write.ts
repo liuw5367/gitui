@@ -1,3 +1,4 @@
+import { run } from "process";
 import { changes } from "./changes";
 import { pending } from "./operation";
 import { GitFailure, type Git } from "./executor";
@@ -96,12 +97,20 @@ export function ignoreRule(path: string) {
 
 export async function changeFiles(git: Git, files: Change[], action: string) {
   if (!files.length) throw Error("Check files first");
+  if ((action==="Delete" || action==="Reset") && await pending(git)) throw Error("Finish the current Git operation first.");
   const names = validate(await changes(git),files);
+  if (action==="Delete" && git.path.startsWith("/") && files.every(f=>f.source==="untracked" &&
+      !f.path.split("/").some(part=>part.toLowerCase()===".git"))) {
+    // 不加递归选项，因此即使目标在确认后变成目录，也不会删除其内容。
+    const result=await run("/bin/rm",["--",...names.map(name=>git.path+"/"+name)],{timeoutMs:10000});
+    if (result.code!==0) throw Error(result.stderr || "Could not delete untracked files");
+    return;
+  }
   if (action === "Stage" && files.every(f => f.source === "work" || f.source === "untracked"))
     return git.run(["add","--",...names]);
   if (action === "Unstage" && files.every(f => f.source === "index"))
     return git.run(["reset","-q","--",...names]);
-  if (action === "Discard" && files.every(f => f.source === "work" && ["M","D","T"].includes(f.status)))
+  if ((action === "Discard" || action === "Reset") && files.every(f => f.source === "work" && ["M","D","T"].includes(f.status)))
     return git.run(["restore","--worktree","--",...names]);
   if (action === "Ignore" && files.every(f => f.source === "untracked")) {
     // 使用 Git 自己的补丁检查和路径保护，只写工作树根目录的 .gitignore。

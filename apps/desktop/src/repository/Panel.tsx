@@ -30,9 +30,17 @@ export function Panel(p: { w: Workbench; width:number }) {
     const ids=files.filter(f=>f.source!=="conflict").map(identity);
     const clear=ids.every(id=>w.checked().has(id));
     const paths=[...new Set(files.filter(f=>f.source!=="conflict").map(f=>f.path))];
-    const lists=w.lists().staging?[]:w.lists().lists;
+    const lists=w.lists().lists;
     const stage=files.filter(f=>f.source==="work" || f.source==="untracked");
     const unstage=files.filter(f=>f.source==="index");
+    const reset=files.filter(f=>f.source==="work" && ["M","D","T"].includes(f.status));
+    const fresh=files.filter(f=>f.source==="untracked");
+    function confirm(action:"Reset"|"Delete",selection:Change[]) {
+      if(changes() && !w.pending() && !w.writing()) {
+        w.discardAction.set(action);
+        w.discard.set(selection);
+      }
+    }
     function write(action:"Stage"|"Unstage",selection:Change[]) {
       if(changes() && !w.pending()) void w.write(action,async git=>{await changeFiles(git,selection,action);},true);
     }
@@ -49,6 +57,11 @@ export function Panel(p: { w: Workbench; width:number }) {
       ]:[]),
       ...lists.map(list=>({label:t("Move to")+" "+(list.id==="default" && list.title==="Default Changelist"?t(list.title):list.title)+" · "+paths.length,
         onSelect:()=>{if(changes()) w.moveFiles(paths,list.id);}})),
+      ...(!w.pending() && file && (fresh.length || reset.length)?[
+        {type:"separator"} as const,
+        ...(fresh.length?[{label:t("Delete"),onSelect:()=>confirm("Delete",fresh)}]:[]),
+        ...(reset.length?[{label:t("Reset"),onSelect:()=>confirm("Reset",reset)}]:[]),
+      ]:[]),
       ...(file?[{type:"separator"} as const,{label:t("File history"),onSelect:()=>{if(changes()) w.follow(file);}}]:[]),
     ];
   }

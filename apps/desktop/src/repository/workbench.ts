@@ -112,6 +112,7 @@ export class Workbench extends Session {
   private historyAfterWrite="";
   focusAfterWrite(revision="HEAD") { this.historyAfterWrite=revision; }
   discard = signal<Change[]>([]);
+  discardAction=signal<"Discard"|"Reset"|"Delete">("Discard");
   pushing = signal<Git | null>(null);
   writing = signal("");
   notice = signal("");
@@ -349,7 +350,7 @@ export class Workbench extends Session {
   lists = signal(defaults());
   moveFiles(paths:string[],id:string) {
     const state=this.lists();
-    if(this.writing() || state.staging || !state.lists.some(list=>list.id===id)) return;
+    if(this.writing() || !state.lists.some(list=>list.id===id)) return;
     const owners=new Map(state.assignments);
     const requested=new Set(paths);
     for(const file of this.files()) {
