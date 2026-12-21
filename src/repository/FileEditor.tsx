@@ -1,3 +1,4 @@
+import { blameLines } from "../git/blame";
 import { editorMarks } from "../ui/diff/editorMarks";
 import { QuickFile } from "./QuickFile";
 import { splitPreference } from "../ui/split";
@@ -46,6 +47,53 @@ export function FileEditor(p: { w: Workbench }) {
   const original = signal<Document | null>(null),
     text = signal("");
   const preview = signal(false);
+  const annotate = signal(false),
+    cursor = signal(1),
+    attribution = signal("");
+  effect(() => {
+    attribution.set("");
+    const doc = original();
+    if (!annotate() || !doc || preview()) return;
+    const line = cursor(),
+      input = text();
+    if (!input || line > input.split("\n").length - Number(input.endsWith("\n"))) return;
+    const timer = setTimeout(
+      () =>
+        void w.read(
+          "Editor blame",
+          async (git) => {
+            try {
+              const raw = await git.run(
+                [
+                  "blame",
+                  "--line-porcelain",
+                  "--no-textconv",
+                  "--contents",
+                  "-",
+                  "-L",
+                  line + "," + line,
+                  "--",
+                  doc.path,
+                ],
+                { input },
+              );
+              const row = blameLines(raw)[0];
+              return row && row.sha !== "0".repeat(row.sha.length)
+                ? row.sha.slice(0, 8) + " · " + row.author + " · " + row.title
+                : t("Uncommitted line");
+            } catch {
+              return t("Line blame unavailable");
+            }
+          },
+          (value) => attribution.set(value),
+        ),
+      350,
+    );
+    cleanup(() => {
+      clearTimeout(timer);
+      w.cancel("Editor blame");
+    });
+  });
   const marks = signal<ReturnType<typeof editorMarks>>([]);
   effect(() => {
     const doc = original(),
@@ -114,6 +162,7 @@ export function FileEditor(p: { w: Workbench }) {
     unsupported.set("");
     if (!tabs().some((t) => t.path === file.path)) tabs.set([...tabs(), file]);
     current.set(file);
+    cursor.set(1);
     original.set(null);
     text.set("");
     reload.set(false);
@@ -222,6 +271,14 @@ export function FileEditor(p: { w: Workbench }) {
               find.visible.set(false);
               preview.set(!preview());
             }}
+          />
+          <Button
+            compact
+            icon="GitCommitHorizontal"
+            label="Line blame"
+            primary={annotate()}
+            disabled={!original() || preview()}
+            action={() => annotate.set(!annotate())}
           />
           <EditorOptions w={w} />
           <If
@@ -386,6 +443,7 @@ export function FileEditor(p: { w: Workbench }) {
                   value={text()}
                   readOnly={!!w.writing()}
                   language={current()?.path}
+                  onSelectionChange={(e) => cursor.set((e.selections.at(-1)?.head.line ?? 0) + 1)}
                   onChange={(e) => edit(e.value)}
                   fontFamily={prefs().family}
                   fontSize={prefs().size}
@@ -422,6 +480,7 @@ export function FileEditor(p: { w: Workbench }) {
             <Label
               text={
                 note() ||
+                attribution() ||
                 (dirty()
                   ? "Draft · kept in this repository session until closed"
                   : [shortcutLabel("save"), "Save without staging"].filter(Boolean).join(" · "))
