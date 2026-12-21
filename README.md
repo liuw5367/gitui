@@ -57,3 +57,7 @@ GitHub Actions 只监听 `main`。创建发布分支时会检查首版；之后�
 ## 文档
 
 在 History 单选提交后，按 ⌘4 可查看该次提交的完整仓库。其它操作见[使用说明](docs/usage.md)，组件设计、差异和性能说明见[文档索引](docs/README.md)。
+
+## Windows x64 试用包
+
+推送到 develop、main 或手动运行 Package Windows x64 工作流后，可从 Actions 下载 GitUI-windows-x64。解压其中的 GitUI.zip 并保留 GitUI.exe 旁的 nsh 目录。工作流只校验 ZIP 完整性、资源与 PE 架构，不启动客户端，不发布 Release。当前仓库的 Git 路径、访达和系统集成仍以 macOS 为主，Windows 运行兼容性待验证。
