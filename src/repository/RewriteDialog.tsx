@@ -1,3 +1,4 @@
+import { Check } from "../ui/Check";
 import { uiFamily } from "../design/appearance";
 import { t } from "../settings/i18n";
 import { CommitPreview } from "./CommitPreview";
@@ -132,11 +133,7 @@ export function RewriteDialog(p: { w: Workbench; request: Rewrite }) {
                 />
               </If>
               <View class="flex-row items-center gap-2">
-                <Button
-                  label="Auto stash"
-                  icon={stash() ? "SquareCheck" : "Square"}
-                  action={() => stash.set(!stash())}
-                />
+                <Check label="Auto stash" checked={!!stash()} action={() => stash.set(!stash())} />
                 <If when={dirty() && !stash()}>
                   <Label
                     grow

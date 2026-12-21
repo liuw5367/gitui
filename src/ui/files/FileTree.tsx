@@ -1,3 +1,5 @@
+import { Checkbox } from "nsh/base";
+import { Mark, boxStyle, selectionState } from "../Check";
 import { Menu, type MenuItem } from "nsh/desktop";
 import { run } from "process";
 import { Hint } from "../Controls";
@@ -127,11 +129,11 @@ export function FileTree(p: {
   function mark(row: Row) {
     const ids = row.members ?? [];
     const n = ids.filter((id) => p.checked?.has(id)).length;
-    return !n ? "Square" : n === ids.length ? "SquareCheck" : "SquareMinus";
+    return selectionState(n, ids.length);
   }
   function toggle(row: Row) {
     const next = new Set(p.checked);
-    const clear = mark(row) === "SquareCheck";
+    const clear = mark(row) === true;
     for (const id of row.members ?? [])
       if (clear) next.delete(id);
       else next.add(id);
@@ -270,21 +272,7 @@ export function FileTree(p: {
         {(row) => (
           <View class="flex-row items-center" style={{ paddingRight: p.gutter }}>
             <If when={p.check && row().members?.length}>
-              <View
-                role="button"
-                tooltip={<Hint label={mark(row()) === "SquareCheck" ? "Uncheck" : "Check"} />}
-                focusable
-                accessibilityLabel={"Include " + row().id}
-                class="items-center justify-center"
-                style={{ width: 20, height: layout.fileRow }}
-                onPress={() => toggle(row())}
-              >
-                <Icon
-                  size={glyph.file}
-                  name={mark(row())}
-                  color={mark(row()) === "Square" ? colors().muted : colors().accent}
-                />
-              </View>
+              <TreeCheck state={() => mark(row())} id={row().id} toggle={() => toggle(row())} />
             </If>
             <View
               role="button"
@@ -413,5 +401,27 @@ export function FileTree(p: {
         )}
       </List>
     </View>
+  );
+}
+
+function TreeCheck(p: {
+  state: () => ReturnType<typeof selectionState>;
+  id: string;
+  toggle: () => void;
+}) {
+  const state = computed(p.state);
+  return (
+    <Checkbox
+      checked={state() === true}
+      indeterminate={state() === "mixed"}
+      tooltip={<Hint label={state() === true ? "Uncheck" : "Check"} />}
+      accessibilityLabel={"Include " + p.id}
+      class="items-center justify-center"
+      style={{ width: 20, height: layout.fileRow }}
+      onChange={p.toggle}
+      indicatorClass="items-center justify-center"
+      indicatorStyle={boxStyle(state())}
+      indicator={<Mark state={state()} />}
+    />
   );
 }

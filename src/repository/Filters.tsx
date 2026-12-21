@@ -1,3 +1,5 @@
+import { Checkbox } from "nsh/base";
+import { Mark, boxStyle } from "../ui/Check";
 import { t } from "../settings/i18n";
 import { cleanup, computed, List, signal, View } from "nsh";
 import { Input } from "nsh/base";
@@ -67,7 +69,8 @@ export function Filters(p: { w: Workbench; width: number; height: number; close:
   }
   // 按未搜索时的候选数估算高度，打字时保持按钮和搜索框位置稳定。
   const rows = () => Math.max(2, Math.min(7, branch() ? w.refs().length : names().length));
-  const height = () => 64 + layout.segment + layout.field + layout.button * (rows() + 1);
+  const height = () =>
+    64 + layout.segment + layout.field + (layout.fileRow + 6) * rows() + layout.button;
   return (
     <View
       class="absolute p-3 gap-2 rounded-xl shadow-lg"
@@ -115,26 +118,20 @@ export function Filters(p: { w: Workbench; width: number; height: number; close:
         class="flex-1"
         each={options()}
         keyExtractor={(v) => v}
-        estimatedItemSize={layout.button + 2}
+        estimatedItemSize={layout.fileRow + 6}
         separator={<View style={{ height: 2 }} />}
       >
         {(value) => (
-          <View
-            role="button"
-            focusable
+          <Checkbox
+            checked={selected().has(value())}
             accessibilityLabel={"Filter " + value()}
             class="flex-row items-center px-2 gap-2 rounded-md hover:bg-black/5 dark:hover:bg-white/10"
-            style={{
-              height: layout.button,
-              backgroundColor: selected().has(value()) ? colors().selected : undefined,
-            }}
-            onPress={() => toggle(value())}
+            style={{ height: layout.fileRow + 4 }}
+            onChange={() => toggle(value())}
+            indicatorClass="items-center justify-center"
+            indicatorStyle={boxStyle(selected().has(value()))}
+            indicator={<Mark state={selected().has(value())} />}
           >
-            <Icon
-              name={selected().has(value()) ? "SquareCheck" : "Square"}
-              size={14}
-              color={selected().has(value()) ? colors().accent : colors().muted}
-            />
             <If when={branch()}>
               <Icon
                 name={value().startsWith("refs/remotes/") ? "Cloud" : "GitBranch"}
@@ -147,7 +144,7 @@ export function Filters(p: { w: Workbench; width: number; height: number; close:
               grow
               size="meta"
             />
-          </View>
+          </Checkbox>
         )}
       </List>
       <View

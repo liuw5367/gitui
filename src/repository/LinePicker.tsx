@@ -1,6 +1,7 @@
 import { List, signal, View } from "nsh";
 import { colors } from "../design/theme";
-import { Icon } from "../ui/Icon";
+import { Checkbox } from "nsh/base";
+import { Mark, boxStyle, selectionState } from "../ui/Check";
 import { Label, Button } from "../ui/Controls";
 import { changed, parsePatch, partial, type PartialAction } from "../git/partial";
 import type { Workbench } from "./workbench";
@@ -53,7 +54,7 @@ export function LinePicker(p: { w: Workbench }) {
   }
   function mark(ids: number[]) {
     const n = ids.filter((id) => checked().has(id)).length;
-    return n === 0 ? "Square" : n === ids.length ? "SquareCheck" : "SquareMinus";
+    return selectionState(n, ids.length);
   }
   function apply(action: PartialAction) {
     if (!checked().size || w.busy().includes("Changes") || w.writing()) return;
@@ -84,8 +85,13 @@ export function LinePicker(p: { w: Workbench }) {
         />
         <List class="flex-1" each={items} estimatedItemSize={24} keyExtractor={(r) => r.key}>
           {(r) => (
-            <View
-              role="button"
+            <Checkbox
+              checked={mark(r().ids) === true}
+              indeterminate={mark(r().ids) === "mixed"}
+              disabled={!r().ids.length}
+              indicatorClass="items-center justify-center"
+              indicatorStyle={r().ids.length ? boxStyle(mark(r().ids)) : { width: 14 }}
+              indicator={<Mark state={mark(r().ids)} />}
               accessibilityLabel={r().key}
               class="flex-row items-center px-2 gap-2"
               style={{
@@ -98,17 +104,12 @@ export function LinePicker(p: { w: Workbench }) {
                       : colors().removal
                     : undefined,
               }}
-              onPress={() => {
+              onChange={() => {
                 if (r().ids.length) toggle(r().ids);
               }}
             >
-              <View style={{ width: 16 }}>
-                <If when={r().ids.length}>
-                  <Icon size={14} name={mark(r().ids)} color={colors().accent} />
-                </If>
-              </View>
               <Label mono size="meta" text={r().label} grow tone={r().title ? "accent" : "ink"} />
-            </View>
+            </Checkbox>
           )}
         </List>
         <View class="flex-row items-center justify-end gap-2">

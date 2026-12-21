@@ -1,3 +1,4 @@
+import { Check, selectionState } from "./Check";
 import { RefBadges } from "./RefBadges";
 import { CommitBar } from "./CommitBar";
 import { MergeGallery } from "./diff/MergeGallery";
@@ -64,6 +65,8 @@ function Section(p: { name: string; children?: import("nsh/types").JSX.Element }
 }
 
 function Examples() {
+  const selected = signal([true, false]);
+  const all = () => selectionState(selected().filter(Boolean).length, 2);
   const tab = signal("Changes");
   const query = signal("");
   const name = signal("");
@@ -91,6 +94,25 @@ function Examples() {
           <Button label="Push" icon="ArrowUp" disabled action={() => {}} />
         </View>
         <Label text={feedback()} tone="muted" size="meta" />
+      </Section>
+      <Section name="Checkboxes">
+        <View class="flex-row flex-wrap items-center gap-3">
+          <Check
+            label="Select all"
+            checked={all()}
+            action={() => selected.set([all() !== true, all() !== true])}
+          />
+          <Each of={["Tracked", "Untracked"]}>
+            {(name, index) => (
+              <Check
+                label={name()}
+                checked={selected()[index()]}
+                action={() => selected.update((old) => old.map((v, i) => (i === index() ? !v : v)))}
+              />
+            )}
+          </Each>
+          <Check label="Disabled" checked={false} disabled action={() => {}} />
+        </View>
       </Section>
       <Section name="Sidebar navigation">
         <View style={{ maxWidth: 310 }}>

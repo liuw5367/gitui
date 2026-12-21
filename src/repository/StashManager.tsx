@@ -1,3 +1,4 @@
+import { Check } from "../ui/Check";
 import { t } from "../settings/i18n";
 import { Menu } from "nsh/desktop";
 import type { ContextMenuEvent } from "nsh/types";
@@ -82,9 +83,9 @@ export function StashConfirmation(p: {
             style={fieldStyle()}
           />
           <View class="flex-row">
-            <Button
+            <Check
               label="Include untracked"
-              icon={include() ? "SquareCheck" : "Square"}
+              checked={!!include()}
               action={() => include.set(!include())}
             />
           </View>

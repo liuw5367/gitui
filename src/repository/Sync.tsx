@@ -1,3 +1,4 @@
+import { Check } from "../ui/Check";
 import { command } from "../settings/commands";
 import { Menu } from "nsh/desktop";
 import { CommitPreview } from "./CommitPreview";
@@ -255,9 +256,9 @@ export function SyncDialog(p: { w: Workbench }) {
             <If when={req().action.startsWith("Pull")}>
               <Label text={req().ref?.upstream + " → " + req().head} tone="accent" />
               <View class="flex-row">
-                <Button
+                <Check
                   label="Auto stash"
-                  icon={req().autoStash ? "SquareCheck" : "Square"}
+                  checked={!!req().autoStash}
                   action={() => w.syncDialog.set({ ...req(), autoStash: !req().autoStash })}
                 />
               </View>
@@ -418,9 +419,9 @@ function PushDialog(p: { w: Workbench; request: SyncRequest }) {
             />
             <If when={canForce()}>
               <View class="flex-row">
-                <Button
+                <Check
                   label="Force push with lease"
-                  icon={force() ? "SquareCheck" : "Square"}
+                  checked={!!force()}
                   action={() => force.set(!force())}
                 />
               </View>

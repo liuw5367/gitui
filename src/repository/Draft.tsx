@@ -1,3 +1,4 @@
+import { Check } from "../ui/Check";
 import { command } from "../settings/commands";
 import { CommitBar } from "../ui/CommitBar";
 import { Hint } from "../ui/Controls";
@@ -6,11 +7,11 @@ import { settings } from "../settings/store";
 import { uiFamily } from "../design/appearance";
 import { chinese, t } from "../settings/i18n";
 import { commit, push, upstream } from "../git/write";
-import { Checkbox, Input, MenuButton } from "nsh/base";
+import { Input, MenuButton } from "nsh/base";
 import { Button, Label } from "../ui/Controls";
 import { Icon } from "../ui/Icon";
 import { cleanup, View, signal, Storage } from "nsh";
-import { colors, glyph, layout, type } from "../design/theme";
+import { colors, type } from "../design/theme";
 import type { Workbench } from "./workbench";
 
 // 目录、分组组成稳定键，快速切换时不能把迟到结果写给其他分组。
@@ -208,38 +209,29 @@ export function Draft(p: { w: Workbench; group: string }) {
           fontSize: type.body,
         }}
       />
-      <View class="flex-row items-center">
-        <Button
+      <View class="flex-row flex-wrap items-center gap-x-3 gap-y-1 py-1">
+        <Check
           small
-          icon={amend() ? "SquareCheck" : "Square"}
+          checked={!!amend()}
           label="Amend"
           disabled={!!w.writing()}
           action={toggleAmend}
         />
-        <Button
+        <Check
           small
-          icon={skip() ? "SquareCheck" : "Square"}
+          checked={skip()}
           label="No-verify"
           disabled={!!w.writing()}
           action={() => skip.set(!skip())}
         />
-        <Checkbox
-          accessibilityLabel="Push after commit"
+        <Check
+          small
+          name="Push after commit"
+          label="Push"
           checked={pushAfterCommit()}
           disabled={!!amend() || !!w.writing()}
-          class="flex-row items-center gap-1.5 px-2 hover:bg-black/5 dark:hover:bg-white/10 disabled:opacity-50"
-          style={{ height: layout.search, borderRadius: layout.radius }}
-          indicator={
-            <Icon
-              name={pushAfterCommit() ? "SquareCheck" : "Square"}
-              size={glyph.small}
-              color={colors().ink}
-            />
-          }
-          onChange={(e) => pushAfterCommit.set(e.checked)}
-        >
-          <Label text={t("Push")} size="meta" />
-        </Checkbox>
+          action={() => pushAfterCommit.set(!pushAfterCommit())}
+        />
       </View>
       <CommitBar amend={!!amend()} disabled={disabled()} submit={submit} />
     </View>

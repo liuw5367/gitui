@@ -1,3 +1,4 @@
+import { Check } from "../ui/Check";
 import { t } from "../settings/i18n";
 import { cleanup, computed, List, signal, Text, View } from "nsh";
 import { options, context } from "./BranchMenu";
@@ -354,9 +355,9 @@ function Confirm(p: { w: Workbench; request: Request }) {
       </If>
       <If when={req.action === "Reset hard"}>
         <View class="flex-row">
-          <Button
+          <Check
             label="Confirm hard reset"
-            icon={confirmDelete() ? "SquareCheck" : "Square"}
+            checked={!!confirmDelete()}
             action={() => confirmDelete.set(!confirmDelete())}
           />
         </View>
@@ -381,16 +382,16 @@ function Confirm(p: { w: Workbench; request: Request }) {
       <If when={local}>
         <Label text={t("Unmerged commits can be lost.")} tone="negative" />
         <View class="flex-row">
-          <Button
+          <Check
             label="Confirm deletion"
-            icon={confirmDelete() ? "SquareCheck" : "Square"}
+            checked={!!confirmDelete()}
             action={() => confirmDelete.set(!confirmDelete())}
           />
         </View>
         <View class="flex-row">
-          <Button
+          <Check
             label="Delete remote"
-            icon={removeRemote() ? "SquareCheck" : "Square"}
+            checked={!!removeRemote()}
             disabled={!upstream}
             action={() => removeRemote.set(!removeRemote())}
           />
@@ -462,18 +463,14 @@ function Confirm(p: { w: Workbench; request: Request }) {
         }
       >
         <View class="flex-row">
-          <Button
-            label="Auto stash"
-            icon={stash() ? "SquareCheck" : "Square"}
-            action={() => stash.set(!stash())}
-          />
+          <Check label="Auto stash" checked={!!stash()} action={() => stash.set(!stash())} />
         </View>
       </If>
       <If when={req.action === "Create"}>
         <View class="flex-row">
-          <Button
+          <Check
             label="Switch to new branch"
-            icon={switchAfterCreate() ? "SquareCheck" : "Square"}
+            checked={!!switchAfterCreate()}
             action={() => switchAfterCreate.set(!switchAfterCreate())}
           />
         </View>

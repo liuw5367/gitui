@@ -124,3 +124,18 @@ test("repository picker caps scanned fallback but not search results", async () 
   await app.waitFor("scan-21");
   expect(app.texts()).toContain("scan-20");
 });
+
+test("Gallery checkboxes have compact labels and native mixed state", async () => {
+  const app = await open("./GalleryPreview.tsx", { platform: "macos", width: 850, height: 700 });
+  const state = () => app.accessibility("Select all")?.checked;
+  expect(state()).toBe("mixed");
+  await app.press("Select all");
+  expect(state()).toBe("true");
+  await app.press("Select all");
+  expect(state()).toBe("false");
+  await app.press("Tracked");
+  expect(state()).toBe("mixed");
+  const a = app.layout("Select all")!,
+    b = app.layout("Tracked")!;
+  expect(a.height < 24 && b.x - a.x - a.width >= 10).toBe(true);
+});
