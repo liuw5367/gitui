@@ -77,6 +77,28 @@ await app.waitUntil(() => app.texts().includes("{action} succeeded"))
 await app.wait(350)
 """
 
+    if suite("branch-controls"):
+        drive("""
+await app.press("Branches")
+await app.waitFor("Upstream origin/main")
+if (app.texts().includes("origin/main") || app.count("Upstream origin/local")) throw Error("Unexpected upstream label")
+const star = "Add favorite refs/heads/main"
+for (const [width, height] of [[1100,720],[760,720],[1100,480],[760,480]]) {
+  await app.setViewport(width,height)
+  const last = " >> nth=" + (app.count("Upstream origin/main") - 1)
+  const cloud = app.layout("Upstream origin/main" + last)
+  const favorite = app.layout(star + last)
+  if (!cloud || !favorite || cloud.clipped || favorite.clipped || cloud.x >= favorite.x) throw Error("Cloud must precede favorite")
+  await app.press("Switch branch")
+  await app.type("Find branch", "main")
+  const actions = ["Locate in history >> nth=0", star + " >> nth=" + (app.count(star) - 1), "Actions main"].map(s=>app.layout(s))
+  const [locate, add, menu] = actions
+  if (actions.some(v=>!v || v.hidden || v.clipped || v.width !== locate.width || v.height !== locate.height) || !(locate.x < add.x && add.x < menu.x)) throw Error(JSON.stringify(actions))
+  await app.press("Locate in history >> nth=0")
+  await app.waitUntil(()=>!app.count("Find branch"))
+}
+""")
+
     if suite("fetch"):
         git("branch","incoming",cwd=remote)
         git("branch","-d","topic",cwd=remote)

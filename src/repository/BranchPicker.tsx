@@ -2,7 +2,7 @@ import { t } from "../settings/i18n";
 import { cleanup, computed, List, signal, Text, View } from "nsh";
 import { options, context } from "./BranchMenu";
 import { Input, MenuButton } from "nsh/base";
-import { colors, layout } from "../design/theme";
+import { colors, glyph, layout } from "../design/theme";
 import { fieldStyle, Button, Hint, Label } from "../ui/Controls";
 import { Icon } from "../ui/Icon";
 import { shortSha, commits, format, type Commit } from "../git/parse";
@@ -10,6 +10,14 @@ import { CommitPreview } from "./CommitPreview";
 import { branchAction, resetModes, type Action, type Request } from "../git/branches";
 import { deleteUpstream, pushTag, refDestinations, syncRef } from "../git/sync";
 import type { Workbench } from "./workbench";
+
+const branchActionClass =
+  "items-center justify-center hover:bg-black/5 dark:hover:bg-white/10 active:opacity-60";
+const branchActionStyle = () => ({
+  width: layout.button,
+  height: layout.button,
+  borderRadius: layout.radius,
+});
 
 export function Favorite(p: { w: Workbench; full: string; dense?: boolean }) {
   const active = () => p.w.favorites().includes(p.full);
@@ -19,14 +27,14 @@ export function Favorite(p: { w: Workbench; full: string; dense?: boolean }) {
       role="button"
       accessibilityLabel={label() + " " + p.full}
       tooltip={<Hint label={label()} />}
-      class="items-center justify-center"
-      style={{ width: 24, height: p.dense ? 24 : layout.field }}
+      class={branchActionClass}
+      style={p.dense ? { ...branchActionStyle(), width: 24, height: 24 } : branchActionStyle()}
       onPress={() => void p.w.favorite(p.full)}
     >
       <Icon
         name={active() ? "StarFilled" : "Star"}
-        size={14}
-        color={active() ? colors().modified : colors().muted}
+        size={glyph.small}
+        color={active() ? colors().modified : colors().ink}
       />
     </View>
   );
@@ -116,7 +124,6 @@ export function BranchPicker(p: { w: Workbench }) {
               />
               <Label text={r().name} grow bold={r().current} />
             </View>
-            <Favorite w={w} full={r().full} />
             <Button
               compact
               label="Locate in history"
@@ -126,6 +133,7 @@ export function BranchPicker(p: { w: Workbench }) {
                 w.locate(r());
               }}
             />
+            <Favorite w={w} full={r().full} />
             <MenuButton
               tooltip={<Hint label="Branch actions" />}
               accessibilityLabel={"Actions " + r().name}
@@ -135,11 +143,11 @@ export function BranchPicker(p: { w: Workbench }) {
                 inline: true,
                 items,
               }))}
-              style={{ width: 30, height: 30 }}
-              class="items-center justify-center"
+              style={branchActionStyle()}
+              class={branchActionClass}
               onSelect={(e) => w.request(e.id as Action, r())}
             >
-              <Icon name="Ellipsis" color={colors().muted} />
+              <Icon name="Ellipsis" size={glyph.small} color={colors().ink} />
             </MenuButton>
           </View>
         )}

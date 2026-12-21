@@ -291,7 +291,7 @@ function RefTree(p: {
           </If>
           <If when={row().ref}>
             {(r) => {
-              const stacked = () => r().kind === "Local" && !!r().upstream;
+              const upstream = () => r().kind === "Local" && r().upstream;
               // Git 的 tracking 字段用英文 ahead/behind 标识两个提交计数。
               const ahead = () => r().tracking.match(/ahead (\d+)/)?.[1];
               const behind = () => r().tracking.match(/behind (\d+)/)?.[1];
@@ -306,7 +306,7 @@ function RefTree(p: {
                 >
                   <View
                     class="flex-row items-center flex-1 gap-2"
-                    style={{ height: stacked() ? 36 : 24 }}
+                    style={{ height: 24 }}
                     role="button"
                     focusable
                     accessibilityLabel={"Locate " + r().full}
@@ -326,16 +326,7 @@ function RefTree(p: {
                       color={colors().accent}
                       size={14}
                     />
-                    <View class="flex-1">
-                      <Label text={row().name} bold={r().current} />
-                      <If when={stacked()}>
-                        <Label
-                          text={r().upstream + (r().tracking === "gone" ? " · " + t("Gone") : "")}
-                          tone="muted"
-                          size="small"
-                        />
-                      </If>
-                    </View>
+                    <Label text={row().name} bold={r().current} grow />
                   </View>
                   <If when={r().kind === "Local" && (ahead() || behind())}>
                     <View
@@ -350,8 +341,22 @@ function RefTree(p: {
                       </If>
                     </View>
                   </If>
+                  <If when={upstream()}>
+                    <View
+                      accessibilityLabel={"Upstream " + r().upstream}
+                      class="items-center justify-center"
+                      style={{ width: 24, height: 24 }}
+                      tooltip={
+                        <Hint
+                          label={r().upstream + (r().tracking === "gone" ? " · " + t("Gone") : "")}
+                        />
+                      }
+                    >
+                      <Icon name="Cloud" color={colors().muted} size={14} />
+                    </View>
+                  </If>
                   <If when={r().kind !== "Tags"}>
-                    <Favorite w={p.w} full={r().full} dense={!stacked()} />
+                    <Favorite w={p.w} full={r().full} dense />
                   </If>
                 </View>
               );
