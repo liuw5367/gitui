@@ -116,16 +116,17 @@ function SessionToolbar(p:Parameters<typeof Workspace>[0] & {narrow:boolean;meas
   });
   w.refresh();
   return <>
-    <View class="flex-row items-center gap-1 px-2" style={{ height: layout.toolbar,
+    <View desktop={{windowDrag:true}} accessibilityLabel="Repository title bar" class="flex-row items-center gap-1 pr-2"
+      style={{height:layout.toolbar,paddingLeft:layout.repositoryLeft,
       backgroundColor: colors().toolbar, borderBottomWidth: 1, borderColor: colors().line }}>
-      <View role="button" accessibilityLabel="Switch repository" onLayout={e=>p.measure(e.bounds.size.width)} onPress={p.switcher} style={{maxWidth:p.narrow?150:260}}
+      <View desktop={{windowDrag:false}} role="button" accessibilityLabel="Switch repository" onLayout={e=>p.measure(e.bounds.size.width)} onPress={p.switcher} style={{maxWidth:p.narrow?150:260}}
         class="flex-row items-center gap-2 rounded-md h-8 px-2 hover:bg-black/5 dark:hover:bg-white/10">
         <Icon name="FolderGit2" color={colors().accent} size={glyph.repository} />
         <Label text={w.repo.name} bold /><Icon name="ChevronDown" size={13} color={colors().muted} />
       </View>
       <View class="mx-1" style={{height:16,width:1,backgroundColor:colors().line}} />
       <View class="flex-row items-center gap-1 flex-1">
-        <View role="button" accessibilityLabel="Switch branch" class="flex-row items-center gap-1 px-1 h-8 rounded-md hover:bg-black/5 dark:hover:bg-white/10"
+        <View desktop={{windowDrag:false}} role="button" accessibilityLabel="Switch branch" class="flex-row items-center gap-1 px-1 h-8 rounded-md hover:bg-black/5 dark:hover:bg-white/10"
           style={{flexShrink:1}} onPress={branch}>
           <Icon name="GitBranch" color={colors().muted} size={glyph.small}/>
           <Label text={w.head()} />
@@ -133,14 +134,16 @@ function SessionToolbar(p:Parameters<typeof Workspace>[0] & {narrow:boolean;meas
         </View>
         <If when={p.narrow?undefined:w.current()?.tracking}>{tracking => <Label text={tracking()} tone="muted" size="small"/>}</If>
       </View>
-      <Button label="Open file editor" compact icon="FileCode" action={()=>w.editorPath.set(w.active()?.source==="commit"?"":w.active()?.path ?? "")}/>
-      <SyncMenu w={w}/>
-      <Button label={refreshing() ? "Refreshing…" : "Refresh"} icon="RefreshCw" compact disabled={refreshing() || !!w.writing()} action={refresh}/>
-      <Button label="Toggle sidebar" icon="PanelLeft" compact action={sidebar} />
-      <Button label={failed() ? "View errors" : "Activity"} icon={failed() ? "CircleAlert" : "RotateCcwClock"}
-        compact action={toggleActivity} />
-      <Button label="Settings" compact icon="Settings2" disabled={!!w.writing()} action={p.settings}/>
-      <Button label="Gallery" icon="Layers" compact action={openGallery} />
+      <View desktop={{windowDrag:false}} class="flex-row items-center gap-1">
+        <Button label="Open file editor" compact icon="FileCode" action={()=>w.editorPath.set(w.active()?.source==="commit"?"":w.active()?.path ?? "")}/>
+        <SyncMenu w={w}/>
+        <Button label={refreshing() ? "Refreshing…" : "Refresh"} icon="RefreshCw" compact disabled={refreshing() || !!w.writing()} action={refresh}/>
+        <Button label="Toggle sidebar" icon="PanelLeft" compact action={sidebar} />
+        <Button label={failed() ? "View errors" : "Activity"} icon={failed() ? "CircleAlert" : "RotateCcwClock"}
+          compact action={toggleActivity} />
+        <Button label="Settings" compact icon="Settings2" disabled={!!w.writing()} action={p.settings}/>
+        <Button label="Gallery" icon="Layers" compact action={openGallery} />
+      </View>
     </View>
     <Recovery w={w}/>
     <If when={!w.pending() && !w.files().some(f=>f.source==="conflict") ? w.recoveryStash() : null}>{entry=>

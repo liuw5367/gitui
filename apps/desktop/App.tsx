@@ -1,4 +1,5 @@
 import { settingsOpen } from "./src/settings/shortcuts";
+import { layout } from "./src/design/theme";
 import { Feedback } from "./src/ui/Feedback";
 import { cleanup, keymap, mount, signal } from "nsh";
 import { Application, Window } from "nsh/desktop";
@@ -12,7 +13,7 @@ function App() {
     visible.set(true);
     Window.get("main")?.focus();
   }));
-  return <Window id="main" title="GitUI" open={visible()}
+  return <Window id="main" title="GitUI" titleBar={{style:"hidden",controls:"system",height:layout.toolbar}} open={visible()}
     onOpenChange={event => visible.set(event.open)}
     defaultSize={{ width: 1160, height: 740 }} minSize={{ width: 760, height: 480 }}>
     <If when={visible()}><Feedback render={Browser} /></If>

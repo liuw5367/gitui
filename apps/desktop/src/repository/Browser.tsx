@@ -7,7 +7,7 @@ import { SettingsPanel } from "../settings/SettingsPanel";
 import { pendingWrite, Workbench } from "./workbench";
 import { Workspace } from "./Workspace";
 import { cleanup, effect, keymap, Scroll, signal, Text, View } from "nsh";
-import { Input } from "nsh/base";
+import { Input, TitleBar } from "nsh/base";
 import { colors, layout, type } from "../design/theme";
 import { Git } from "../git/executor";
 import { fieldStyle, Button, Label } from "../ui/Controls";
@@ -97,11 +97,14 @@ export function Browser() {
   });
   const matches = () => [...new Set([...paths(),...settings().repositories])].filter(p => p.toLowerCase().includes(query().toLowerCase()));
   return <View class="flex-1" style={{ backgroundColor: colors().sidebar }}>
+    <If when={!session()}>
+      <TitleBar accessibilityLabel="Welcome title bar" style={{height:layout.toolbar}}/>
+    </If>
     <If when={!!session()}><Workspace picking={picker()} w={session()!} settings={()=>preferences.set(true)} switcher={toggle} onWriting={v => writing.set(v)} /></If>
     <If when={picker() && current()}><View class="absolute inset-0" onPress={toggle} /></If>
     <If when={!current() || picker()}>
       <View class="absolute self-center p-3 gap-2 rounded-xl shadow-lg"
-        style={{ top:current()?layout.toolbar:48,left:current()?layout.repositoryLeft:undefined, width: 470, maxHeight: "82%", borderWidth:1,borderColor:colors().line, backgroundColor: colors().canvas }}>
+        style={{ top:current()?layout.toolbar:layout.toolbar+12,left:current()?layout.repositoryLeft:undefined, width: 470, maxHeight: "82%", borderWidth:1,borderColor:colors().line, backgroundColor: colors().canvas }}>
         <View class="flex-row items-center gap-2">
           <Icon name="FolderGit2" size={22} color={colors().accent} />
           <Label text={current() ? t("Switch repository") : "GitUI"} size={current()?"title":"heading"} bold grow />

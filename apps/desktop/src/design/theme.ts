@@ -1,3 +1,4 @@
+import { titleBar } from "nsh/desktop";
 import { appearance, dimension } from "./appearance";
 import { accentColor, colorScheme, LayoutAnimation, reduceMotion } from "nsh";
 
@@ -31,8 +32,9 @@ export const type = {
 };
 export const layout = {
   // 工具栏内边距 8 点，侧栏按钮后留 4 点。弹层从工具栏下沿开始。
-  repositoryLeft: 8,
-  sidebar: 278, get toolbar(){return dimension(42,46,50);}, get status(){return dimension(27,30,34);}, radius: 6,
+  // 隐藏系统标题栏后避开原生窗口按钮，弹层与仓库按钮共用同一左边距。
+  get repositoryLeft(){return Math.max(68,titleBar().left)+8;},
+  sidebar: 278, get toolbar(){return dimension(36,38,42);}, get status(){return dimension(27,30,34);}, radius: 6,
   get button(){return dimension(26,30,34);}, get segment(){return dimension(23,25,28);},
   get search(){return dimension(26,28,32);}, get field(){return dimension(28,32,36);},
   get fileRow(){return dimension(20,22,26);}, get historyRow(){return dimension(24,28,32);},
