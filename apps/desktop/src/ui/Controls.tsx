@@ -29,17 +29,17 @@ export function Hint(p:{label:string}) {
 }
 
 export function Button(p: {
-  label: string; icon?: IconName; compact?: boolean; primary?: boolean;
+  label: string; icon?: IconName; compact?: boolean; small?: boolean; primary?: boolean;
   disabled?: boolean; action: () => void;
 }) {
   return <View role="button" accessibilityLabel={p.label} tooltip={p.compact?<Hint label={p.label}/>:undefined} disabled={p.disabled}
     class="flex-row items-center justify-center gap-1.5 hover:bg-black/5 dark:hover:bg-white/10 active:opacity-60"
-    style={{ height: layout.button, width: p.compact ? layout.button : undefined,
+    style={{ height: p.small?layout.search:layout.button, width: p.compact ? layout.button : undefined,
       paddingHorizontal: p.compact ? 0 : 8, borderRadius: layout.radius,
       opacity: p.disabled ? 0.48 : 1, backgroundColor: p.primary ? colors().accent : undefined }}
     onPress={() => { if (!p.disabled) p.action(); }}>
-    <If when={p.icon}>{icon => <Icon name={icon()} size={p.compact ? glyph.small : glyph.normal} color={p.primary ? colors().contrast : colors().ink} />}</If>
-    <If when={!p.compact}><Label text={t(p.label)} bold={p.primary} tone={p.primary ? "contrast" : "ink"} /></If>
+    <If when={p.icon}>{icon => <Icon name={icon()} size={p.compact || p.small ? glyph.small : glyph.normal} color={p.primary ? colors().contrast : colors().ink} />}</If>
+    <If when={!p.compact}><Label text={t(p.label)} size={p.small?"meta":undefined} bold={p.primary} tone={p.primary ? "contrast" : "ink"} /></If>
   </View>;
 }
 

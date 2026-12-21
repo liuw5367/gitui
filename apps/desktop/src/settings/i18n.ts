@@ -46,7 +46,7 @@ const zh:Record<string,string>={
   "Detach":"分离 HEAD",
   "Checkout":"检出",
   "Ref":"引用",
-  Include:"勾选",Uncheck:"取消勾选",
+  Include:"勾选",Check:"勾选",Uncheck:"取消勾选",
   "Toggle sidebar":"切换侧栏",
   "Open file editor":"打开文件编辑器",
   "Close editor":"关闭编辑器",

@@ -107,8 +107,8 @@ export function Draft(p: { w: Workbench; group: string }) {
     style={{height:64,padding:8,borderRadius:6,backgroundColor:colors().canvas,
       borderWidth:1,borderColor:colors().line,color:colors().ink,fontFamily:uiFamily(),fontSize:type.body}} />
     <View class="flex-row items-center">
-      <Button icon={amend() ? "SquareCheck" : "Square"} label="Amend" disabled={!!w.writing()} action={toggleAmend} />
-      <Button icon={skip() ? "SquareCheck" : "Square"} label="No-verify" disabled={!!w.writing()} action={() => skip.set(!skip())} />
+      <Button small icon={amend() ? "SquareCheck" : "Square"} label="Amend" disabled={!!w.writing()} action={toggleAmend} />
+      <Button small icon={skip() ? "SquareCheck" : "Square"} label="No-verify" disabled={!!w.writing()} action={() => skip.set(!skip())} />
     </View>
     <CommitBar amend={!!amend()} disabled={disabled()} submit={submit}/>
   </View>;

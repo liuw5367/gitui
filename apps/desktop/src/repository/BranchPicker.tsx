@@ -37,7 +37,7 @@ export function BranchPicker(p:{w:Workbench}) {
       <Button label="New branch" icon="Plus" disabled={!w.headSha()} action={()=>w.request("Create",
         {kind:"Commit",name:w.head(),sha:w.headSha(),current:false})}/>
     </View>
-    <Input accessibilityLabel="Find branch" placeholder={t("Find branch")} value={query()} onChange={e=>query.set(e.value)}
+    <Input autoFocus accessibilityLabel="Find branch" placeholder={t("Find branch")} value={query()} onChange={e=>query.set(e.value)}
       style={fieldStyle()}/>
     <If when={!matches().length}><Label tone="muted" text={t("No results")}/></If>
     <List class="flex-1" estimatedItemSize={layout.field+2} separator={<View style={{height:2}}/>} keyExtractor={r=>r.full}
@@ -171,7 +171,7 @@ function Confirm(p:{w:Workbench;request:Request}) {
     </If>
     <If when={req.action==="Delete tag"}><Label text={t("Delete this local tag? Remote tags stay unchanged.")} tone="negative"/></If>
     <If when={input}>
-      <Input accessibilityLabel={req.action==="Tag"?"Tag name":"Branch name"} placeholder={t(req.action==="Tag"?"Tag name":"New branch name")} value={name()} onChange={e=>name.set(e.value)}
+      <Input autoFocus accessibilityLabel={req.action==="Tag"?"Tag name":"Branch name"} placeholder={t(req.action==="Tag"?"Tag name":"New branch name")} value={name()} onChange={e=>name.set(e.value)}
         onSubmit={req.action==="Create"?()=>execute():undefined} style={fieldStyle()}/>
     </If>
     <If when={req.action==="Tag"}>

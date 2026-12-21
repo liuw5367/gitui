@@ -23,7 +23,7 @@ async function reveal(paths:string[]) {
 
 export function FileTree(p: { groups: Group[]; select: (file: Change) => void; current?: Change | null;
   actions?:string[]; run?:(file:Change,id:string)=>void;
-  context?: (file:Change,files:Change[])=>MenuItem[]; error?:(message:string)=>void;
+  context?: (file:Change|undefined,files:Change[])=>MenuItem[]; error?:(message:string)=>void;
   gutter?: number; resetKey?: string; checked?: Set<string>; check?: (ids:Set<string>) => void; empty?: string; root?: string }) {
   const copy=useCopy();
   const mode = signal<Mode>("Tree");
@@ -45,6 +45,7 @@ export function FileTree(p: { groups: Group[]; select: (file: Change) => void; c
   const anchor = signal("");
   const stats = signal(true);
   const visible = computed(() => rows(p.groups, mode(), filter(), closed(), !!p.check,rootOnly()));
+  const byId=computed(()=>new Map(p.context?p.groups.flatMap(group=>group.files.map(file=>[identity(file),file] as const)):[]));
   let list: ListRef | undefined;
   // 提交切换时复用虚拟列表和工具栏，清空上一版本的搜索、折叠和选择状态。
   effect(() => {
@@ -123,7 +124,7 @@ export function FileTree(p: { groups: Group[]; select: (file: Change) => void; c
           if(!hit) return;
           choose(hit,{platform:false,shift:false});
           list?.scrollToIndex({index:items.indexOf(hit),animated:false,viewPosition:0.5});
-        }} onChange={e => search(e.value)} style={searchStyle()} />
+        }} onChange={e => search(e.value)} style={{...searchStyle(),backgroundColor:p.check?colors().canvas:undefined,borderRadius:layout.radius}} />
       
       <Button label="Expand all" icon="Maximize2" compact action={() => { search(""); rootOnly.set(false); closed.set(new Set()); }} />
       <Button label="Collapse all" icon="Minimize2" compact action={() => { search(""); rootOnly.set(false); collapse(); }} />
@@ -138,7 +139,7 @@ export function FileTree(p: { groups: Group[]; select: (file: Change) => void; c
     <List class="flex-1" style={{marginRight:-(p.gutter ?? 0)}} each={visible()} estimatedItemSize={layout.fileRow+2} separator={<View style={{height:2}}/>} ref={ref => {list = ref;}} keyExtractor={r => r.id}>
       {row => <View class="flex-row items-center" style={{paddingRight:p.gutter}}>
         <If when={p.check && row().members?.length}>
-          <View role="button" tooltip={<Hint label={mark(row())==="SquareCheck"?"Uncheck":"Include"}/>} focusable accessibilityLabel={"Include "+row().id}
+          <View role="button" tooltip={<Hint label={mark(row())==="SquareCheck"?"Uncheck":"Check"}/>} focusable accessibilityLabel={"Include "+row().id}
             class="items-center justify-center" style={{width:20,height:layout.fileRow}} onPress={() => toggle(row())}>
             <Icon size={glyph.file} name={mark(row())} color={mark(row())==="Square" ? colors().muted : colors().accent} />
           </View>
@@ -154,11 +155,11 @@ export function FileTree(p: { groups: Group[]; select: (file: Change) => void; c
           const path=file?.path ?? row().directory;
           if(!path) return;
           const files=file && selected().has(row().id)
-            ? visible().flatMap(r=>r.file && selected().has(r.id)?[r.file]:[]) : file?[file]:[];
+            ? visible().flatMap(r=>r.file && selected().has(r.id)?[r.file]:[]) : file?[file]:(row().members ?? []).flatMap(id=>byId().get(id) ?? []);
           const paths=file?[...new Set(files.map(f=>f.path))]:[path.slice(0,-1)];
           const directory=file?path.slice(0,path.lastIndexOf("/")+1):path;
-          const actions=file?p.context?.(file,files) ?? (!file.submodule?p.actions ?? []:[])
-            .map(id=>({label:t(id),onSelect:()=>p.run?.(file,id)})):[];
+          const actions=p.context?.(file,files) ?? (file && !file.submodule?(p.actions ?? [])
+            .map(id=>({label:t(id),onSelect:()=>p.run?.(file,id)})):[]);
           const root=p.root;
           const absolute=paths.map(item=>root+"/"+item);
           void Menu.popup([

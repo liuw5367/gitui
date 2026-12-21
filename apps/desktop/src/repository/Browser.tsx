@@ -112,7 +112,7 @@ export function Browser() {
           <Button primary icon="FolderOpen" label="Open Repository…" action={browse} />
         </View>
         <View class="flex-row items-center gap-2">
-          <Input accessibilityLabel="Repository path" class="flex-1" placeholder={t("Search or paste an absolute path")}
+          <Input autoFocus accessibilityLabel="Repository path" class="flex-1" placeholder={t("Search or paste an absolute path")}
             value={query()} onChange={e => query.set(e.value)}
             onSubmit={() => activate(query().startsWith("/") ? query() : matches()[0])}
             style={fieldStyle()} />

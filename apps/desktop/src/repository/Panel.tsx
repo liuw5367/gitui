@@ -1,5 +1,6 @@
 import { versionActions } from "./VersionView";
 import type { MenuItem } from "nsh/desktop";
+import { changeFiles } from "../git/write";
 import type { Change } from "../git/parse";
 import { identity } from "../ui/files/tree";
 import { t } from "../settings/i18n";
@@ -25,22 +26,31 @@ export function Panel(p: { w: Workbench; width:number }) {
   function check(ids:Set<string>) {
     if(changes() && !w.writing()) w.checked.set(ids);
   }
-  function context(file:Change,files:Change[]):MenuItem[] {
-    if(!changes() || w.writing() || file.source==="conflict") return [];
+  function context(file:Change|undefined,files:Change[]):MenuItem[] {
+    if(!changes() || w.writing() || !files.length || file?.source==="conflict") return [];
     const ids=files.filter(f=>f.source!=="conflict").map(identity);
     const clear=ids.every(id=>w.checked().has(id));
     const paths=[...new Set(files.filter(f=>f.source!=="conflict").map(f=>f.path))];
     const lists=w.lists().staging?[]:w.lists().lists;
+    const stage=files.filter(f=>f.source==="work" || f.source==="untracked");
+    const unstage=files.filter(f=>f.source==="index");
+    function write(action:"Stage"|"Unstage",selection:Change[]) {
+      if(changes() && !w.pending()) void w.write(action,async git=>{await changeFiles(git,selection,action);},true);
+    }
     return [
-      {label:t(clear?"Uncheck":"Include")+" · "+ids.length,onSelect:()=>{
+      {label:t(clear?"Uncheck":"Check")+" · "+ids.length,onSelect:()=>{
         const next=new Set(w.checked());
         for(const id of ids) if(clear) next.delete(id); else next.add(id);
         check(next);
       }},
+      ...(!w.pending() && (stage.length || unstage.length)?[
+        {type:"separator"} as const,
+        ...(stage.length?[{label:t("Stage")+" · "+stage.length,onSelect:()=>write("Stage",stage)}]:[]),
+        ...(unstage.length?[{label:t("Unstage")+" · "+unstage.length,onSelect:()=>write("Unstage",unstage)}]:[]),
+      ]:[]),
       ...lists.map(list=>({label:t("Move to")+" "+(list.id==="default" && list.title==="Default Changelist"?t(list.title):list.title)+" · "+paths.length,
         onSelect:()=>{if(changes()) w.moveFiles(paths,list.id);}})),
-      {type:"separator"},
-      {label:t("File history"),onSelect:()=>{if(changes()) w.follow(file);}},
+      ...(file?[{type:"separator"} as const,{label:t("File history"),onSelect:()=>{if(changes()) w.follow(file);}}]:[]),
     ];
   }
   // 滚动容器延伸到分隔线，内容在容器内保留与工具栏相同的右边距。
