@@ -75,3 +75,40 @@ test("result highlights follow deleted and manually expanded blocks", () => {
   expect(empty[0].empty).toBe(true);
   expect(empty[1].start.line).toBe(2);
 });
+
+import { mapLine, mergeScroll } from "../src/ui/diff/mergeScroll";
+test("uneven merge panes use conflict anchors and preserve horizontal scroll", () => {
+  const left = [10, 12, 40, 42],
+    center = [10, 16, 44, 45],
+    right = [10, 14, 42, 44];
+  expect(mapLine(11, left, center)).toBe(13);
+  expect(mapLine(39, left, center)).toBe(43);
+  expect(mapLine(44, center, right)).toBe(42);
+  const targets = [0, 0, 0];
+  const linked = mergeScroll(
+    () => [left, center, right],
+    () => 20,
+    () => false,
+  );
+  const move = (i: number, y: number) =>
+    linked.scroll(i, {
+      offset: { x: 7, y },
+      size: { width: 400, height: 200 },
+      contentSize: { width: 900, height: 1800 },
+    });
+  for (let i = 0; i < 3; i++) {
+    linked.attach(i, {
+      setScrollOffset: ({ x, y }) => {
+        expect(x).toBe(7);
+        targets[i] = y;
+      },
+    });
+    move(i, 0);
+  }
+  move(2, 840);
+  expect(targets.join()).toBe("800,880,0");
+  move(0, 800);
+  expect(targets[2]).toBe(0);
+  linked.jump(1);
+  expect(targets.join()).toBe("760,840,800");
+});

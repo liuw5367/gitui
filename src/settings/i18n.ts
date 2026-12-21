@@ -375,6 +375,8 @@ const zh: Record<string, string> = {
   "Take Left": "采用左侧",
   "Take Right": "采用右侧",
   "Take Both": "保留双方",
+  "Focus result": "仅显示结果",
+  "Compare all panes": "三栏对照",
   "Full result": "完整结果",
   "Whole file": "整个文件",
   "Apply result": "应用结果",

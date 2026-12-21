@@ -1,5 +1,7 @@
 import { signal, View } from "nsh";
-import { Editor, type EditorRef } from "nsh/base";
+import { mergeScroll } from "./mergeScroll";
+import { diffStyles } from "./display";
+import { DiffView, type DiffViewRef, Editor, type EditorRef } from "nsh/base";
 import { Button, Label } from "../Controls";
 import { colors } from "../../design/theme";
 
@@ -12,23 +14,27 @@ export function MergeGallery() {
         : "const n" + i + " = " + i + ";",
     ).join("\n");
   const values = [sample("current"), sample("base"), sample("incoming")];
-  const refs: EditorRef[] = [];
+  const common = values[1]
+    .split("\n")
+    .filter((_, i) => i !== 3 && i !== 72)
+    .join("\n");
+  const refs: (DiffViewRef | EditorRef)[] = [];
+  let middle: EditorRef;
+  const linked = mergeScroll(
+    () => [
+      [3, 4, 72, 73],
+      [3, 4, 72, 73],
+      [3, 4, 72, 73],
+    ],
+    () => 18,
+    () => false,
+  );
   const status = signal("Two sample changes · in memory");
   const current = signal(0);
   const result = signal(values[1]);
-  let moving = false;
-  function sync(index: number, y: number) {
-    if (moving) return;
-    moving = true;
-    for (const [i, editor] of refs.entries())
-      if (editor && i !== index) editor.setScrollOffset({ x: 0, y });
-    setTimeout(() => {
-      moving = false;
-    }, 32);
-  }
   async function inspect() {
     const offsets = await Promise.all(refs.map((editor) => editor.scrollOffset()));
-    const text = await refs[1].value();
+    const text = await middle.value();
     const aligned =
       offsets.length === 3 && offsets.every((offset) => Math.abs(offset.y - offsets[0].y) < 1);
     status.set(
@@ -43,7 +49,7 @@ export function MergeGallery() {
   }
   function jump(i: number) {
     current.set(i);
-    refs[1].scrollToLine(i ? 72 : 3);
+    middle.scrollToLine(i ? 72 : 3);
   }
   function take(i: number) {
     const rows = result().split("\n");
@@ -87,24 +93,49 @@ export function MergeGallery() {
                   />
                 </If>
               </View>
-              <Editor
-                class="flex-1"
-                ref={(ref) => {
-                  refs[index()] = ref;
-                }}
-                language="sample.ts"
-                lineNumbers
-                fontFamily="Menlo"
-                fontSize={12}
-                lineHeight={18}
-                softWrap={false}
-                readOnly={index() !== 1}
-                value={index() === 1 ? result() : values[index()]}
-                onChange={(e) => {
-                  if (index() === 1) result.set(e.value);
-                }}
-                onScroll={(e) => sync(index(), e.offset.y)}
-              />
+              <If
+                when={index() === 1}
+                else={
+                  <DiffView
+                    class="flex-1"
+                    language="sample.ts"
+                    layout="unified"
+                    expandAll
+                    styles={diffStyles()}
+                    lineNumbers
+                    fontFamily="Menlo"
+                    fontSize={12}
+                    lineHeight={18}
+                    softWrap={false}
+                    oldValue={index() === 0 ? values[0] : common}
+                    newValue={index() === 0 ? common : values[2]}
+                    ref={(node) => {
+                      refs[index()] = node;
+                      linked.attach(index(), node);
+                    }}
+                    onScroll={(e) => linked.scroll(index(), e)}
+                  />
+                }
+              >
+                <Editor
+                  class="flex-1"
+                  ref={(node) => {
+                    middle = node;
+                    refs[1] = node;
+                    linked.attach(1, node);
+                  }}
+                  language="sample.ts"
+                  lineNumbers
+                  fontFamily="Menlo"
+                  fontSize={12}
+                  lineHeight={18}
+                  softWrap={false}
+                  scrollBeyondLastLine={false}
+                  value={result()}
+                  onChange={(e) => result.set(e.value)}
+                  onScroll={(e) => linked.scroll(1, e)}
+                />
+              </If>
             </View>
           )}
         </Each>

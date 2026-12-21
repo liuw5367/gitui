@@ -1,8 +1,10 @@
+import { diffStyles } from "../ui/diff/display";
+import { mergeScroll } from "../ui/diff/mergeScroll";
 import { MergeSide } from "../ui/diff/MergeSide";
 import { shortcut } from "../settings/shortcuts";
 import { chinese, t } from "../settings/i18n";
-import { computed, signal, View } from "nsh";
-import { Editor, type EditorRef } from "nsh/base";
+import { cleanup, computed, signal, View } from "nsh";
+import { DiffView, Editor, type EditorRef } from "nsh/base";
 import { colors } from "../design/theme";
 import { Button, Label } from "../ui/Controls";
 import { applyBlocks, type Conflict } from "../git/conflicts";
@@ -72,10 +74,88 @@ export function MergeViewer(p: {
       ? block().base
       : blockResult(source, index(), selected);
   }
+  const compare = signal(true);
+  const prefs = w.diffOptions;
+  const context = computed(() => {
+    if (!complete() || !compare()) return;
+    // 只对比冲突片段，保留工作区已自动合并和手工修改的共同上下文。
+    const left = source.blocks.map(() => "Left" as const),
+      right = source.blocks.map(() => "Right" as const);
+    return {
+      common: assemble(
+        source,
+        source.blocks.map(() => ({ text: "" })),
+      ),
+      left: assemble(source, left),
+      right: assemble(source, right),
+      starts: [resultRanges(source, left), resultRanges(source, right)],
+    };
+  });
+  const anchors = computed(() => {
+    const data = context();
+    if (!data || full() !== undefined) return [];
+    return [data.starts[0], spans(), data.starts[1]].map((rows) =>
+      rows.flatMap((r) => [r.start.line, r.end.line]),
+    );
+  });
+  const linked = mergeScroll(
+    anchors,
+    () => prefs().size + prefs().spacing,
+    () => prefs().wrap,
+  );
   let fullEditor: EditorRef | undefined;
+  function contextSide(left: boolean) {
+    const i = left ? 0 : 2;
+    const label = left ? (rebase ? "Rebase base" : "Yours") : rebase ? "Replayed commit" : "Theirs";
+    return (
+      <View class="flex-1" style={{ backgroundColor: colors().canvas }}>
+        <View class="justify-center px-2" style={{ height: 32, backgroundColor: colors().sidebar }}>
+          <Label bold size="meta" text={t(label)} />
+        </View>
+        <DiffView
+          class="flex-1"
+          accessibilityLabel={left ? "Left context" : "Right context"}
+          ref={(node) => linked.attach(i, node)}
+          onScroll={(e) => linked.scroll(i, e)}
+          oldValue={left ? context()?.left : context()?.common}
+          newValue={left ? context()?.common : context()?.right}
+          language={path}
+          layout="unified"
+          expandAll
+          indicators="classic"
+          styles={diffStyles()}
+          inline={prefs().inline}
+          fontFamily={prefs().family}
+          fontSize={prefs().size}
+          lineHeight={prefs().size + prefs().spacing}
+          lineNumbers={prefs().numbers}
+          softWrap={prefs().wrap}
+          highlighting={prefs().syntax}
+        />
+      </View>
+    );
+  }
+  function FullComparison() {
+    const timer = setTimeout(() => linked.jump(index()), 60);
+    cleanup(() => {
+      clearTimeout(timer);
+      linked.clear();
+      fullEditor = undefined;
+    });
+    return (
+      <View class="flex-row flex-1" style={{ gap: 1, backgroundColor: colors().line }}>
+        {contextSide(true)}
+        {center(true)}
+        {contextSide(false)}
+      </View>
+    );
+  }
   function jump(i: number) {
     index.set(i);
-    if (complete()) fullEditor?.scrollToLine(spans()[i].start.line);
+    if (complete()) {
+      if (compare() && !prefs().wrap) linked.jump(i);
+      else fullEditor?.scrollToLine(spans()[i].start.line);
+    }
     remember();
   }
   function unresolved() {
@@ -193,9 +273,14 @@ export function MergeViewer(p: {
           ref={(ref) => {
             if (whole) {
               fullEditor = ref;
-              if (full() === undefined) ref.scrollToLine(spans()[index()].start.line);
+              if (compare()) linked.attach(1, ref);
+              else if (full() === undefined) ref.scrollToLine(spans()[index()].start.line);
             }
           }}
+          onScroll={(e) => {
+            if (whole && compare()) linked.scroll(1, e);
+          }}
+          scrollBeyondLastLine={false}
           accessibilityLabel={title}
           activeLine={false}
           readOnly={busy() || confirm() || (complete() && !!remaining())}
@@ -262,6 +347,14 @@ export function MergeViewer(p: {
             text={remaining() + (chinese() ? " 个未解决" : " unresolved")}
             tone={remaining() ? "modified" : "accent"}
           />
+          <If when={complete()}>
+            <Button
+              compact
+              icon={compare() ? "Maximize2" : "Columns2"}
+              label={compare() ? "Focus result" : "Compare all panes"}
+              action={() => compare.set(!compare())}
+            />
+          </If>
           <Button
             label={complete() ? "Blocks" : "Full result"}
             disabled={confirm() || full() !== undefined}
@@ -279,7 +372,9 @@ export function MergeViewer(p: {
             </View>
           }
         >
-          {center(true)}
+          <If when={compare()} else={center(true)}>
+            <FullComparison />
+          </If>
         </If>
         <View
           class="flex-row items-center p-1"
