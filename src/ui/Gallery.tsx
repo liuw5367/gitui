@@ -1,3 +1,4 @@
+import { Heading, footer, surface, dialogField } from "./Dialog";
 import { Check, selectionState } from "./Check";
 import { RefBadges } from "./RefBadges";
 import { CommitBar } from "./CommitBar";
@@ -65,6 +66,7 @@ function Section(p: { name: string; children?: import("nsh/types").JSX.Element }
 }
 
 function Examples() {
+  const include = signal(true);
   const selected = signal([true, false]);
   const all = () => selectionState(selected().filter(Boolean).length, 2);
   const tab = signal("Changes");
@@ -112,6 +114,27 @@ function Examples() {
             )}
           </Each>
           <Check label="Disabled" checked={false} disabled action={() => {}} />
+        </View>
+      </Section>
+      <Section name="Dialogs">
+        <View class="gap-3 px-4 py-4" style={{ ...surface("panel"), maxWidth: 420 }}>
+          <Heading icon="Archive" text="Stash changes" />
+          <Input
+            accessibilityLabel="Example stash message"
+            placeholder="Message"
+            style={dialogField()}
+          />
+          <View class="flex-row">
+            <Check
+              label="Include untracked"
+              checked={include()}
+              action={() => include.set(!include())}
+            />
+          </View>
+          <View class="flex-row justify-end gap-2" style={footer()}>
+            <Button dialog label="Cancel" action={() => feedback.set("Cancelled")} />
+            <Button dialog primary label="Stash" action={() => feedback.set("Stash pressed")} />
+          </View>
         </View>
       </Section>
       <Section name="Sidebar navigation">

@@ -1,3 +1,4 @@
+import { Heading, surface, shade, footer, dialogField } from "../ui/Dialog";
 import { Check } from "../ui/Check";
 import { t } from "../settings/i18n";
 import { Menu } from "nsh/desktop";
@@ -5,7 +6,7 @@ import type { ContextMenuEvent } from "nsh/types";
 import { signal, View } from "nsh";
 import { Input } from "nsh/base";
 import { colors } from "../design/theme";
-import { Button, fieldStyle, Label } from "../ui/Controls";
+import { Button, Label } from "../ui/Controls";
 import { changeStash } from "../git/stashHistory";
 import { saveStash, type Stash } from "../git/stash";
 import type { Workbench } from "./workbench";
@@ -50,24 +51,14 @@ export function StashConfirmation(p: {
   }
   return (
     <>
-      <View class="absolute inset-0 bg-black/10" onPress={close} />
-      <View
-        class="absolute self-center p-4 gap-3 rounded-xl shadow-lg"
-        style={{
-          top: 52,
-          width: 420,
-          backgroundColor: colors().canvas,
-          borderWidth: 1,
-          borderColor: colors().line,
-        }}
-      >
-        <Label
+      <View class="absolute inset-0" style={shade()} onPress={close} />
+      <View class="absolute self-center gap-3 shadow-lg" style={{ ...surface(), width: 420 }}>
+        <Heading
+          icon="Archive"
           text={
             t(req.action) +
             (req.action === "Save" ? " · " + t("Stashes") : " · stash@{" + req.stash.index + "}")
           }
-          size="title"
-          bold
         />
         <If
           when={req.action === "Save"}
@@ -80,7 +71,7 @@ export function StashConfirmation(p: {
             placeholder={t("Stash name")}
             value={name()}
             onChange={(e) => name.set(e.value)}
-            style={fieldStyle()}
+            style={dialogField()}
           />
           <View class="flex-row">
             <Check
@@ -93,9 +84,15 @@ export function StashConfirmation(p: {
         <If when={req.action === "Drop"}>
           <Label text={t("Drop this stash permanently?")} tone="negative" />
         </If>
-        <View class="flex-row justify-end gap-2">
-          <Button label="Cancel" action={close} />
-          <Button label={"Confirm " + req.action} primary disabled={disabled()} action={execute} />
+        <View class="flex-row justify-end items-center gap-2" style={footer()}>
+          <Button dialog label="Cancel" action={close} />
+          <Button
+            dialog
+            label={"Confirm " + req.action}
+            primary
+            disabled={disabled()}
+            action={execute}
+          />
         </View>
       </View>
     </>

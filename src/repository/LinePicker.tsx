@@ -1,3 +1,4 @@
+import { shade, footer, surface } from "../ui/Dialog";
 import { List, signal, View } from "nsh";
 import { colors } from "../design/theme";
 import { Checkbox } from "nsh/base";
@@ -64,10 +65,10 @@ export function LinePicker(p: { w: Workbench }) {
   }
   return (
     <>
-      <View class="absolute inset-0 bg-black/10" onPress={close} />
+      <View class="absolute inset-0" style={shade()} onPress={close} />
       <View
-        class="absolute inset-0 p-4 gap-2 rounded-xl shadow-lg"
-        style={{ margin: 40, backgroundColor: colors().canvas }}
+        class="absolute inset-0 p-4 gap-2 shadow-lg"
+        style={{ ...surface("panel"), margin: 24 }}
       >
         <View class="flex-row items-center">
           <Label text={file.path} grow bold />
@@ -112,16 +113,18 @@ export function LinePicker(p: { w: Workbench }) {
             </Checkbox>
           )}
         </List>
-        <View class="flex-row items-center justify-end gap-2">
-          <Button label="Cancel" action={close} />
+        <View class="flex-row items-center justify-end gap-2" style={footer()}>
+          <Button dialog label="Cancel" action={close} />
           <If when={!index}>
             <Button
+              dialog
               label={discard() ? "Confirm discard" : "Discard lines"}
               disabled={!checked().size || !!error}
               action={() => (discard() ? apply("Discard lines") : discard.set(true))}
             />
           </If>
           <Button
+            dialog
             label={index ? "Unstage lines" : "Stage lines"}
             primary
             disabled={!checked().size || !!error}

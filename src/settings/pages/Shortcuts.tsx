@@ -1,3 +1,4 @@
+import { surface, footer, Heading } from "../../ui/Dialog";
 import { cleanup, keymap, Scroll, signal, View } from "nsh";
 import { Input } from "nsh/base";
 import type { KeyEvent, ViewRef } from "nsh/types";
@@ -44,8 +45,8 @@ function Recorder(p: Props & { id: Action; initial?: string; close: () => void }
     p.close();
   }
   return (
-    <View class="p-4 gap-3 rounded-lg" style={{ backgroundColor: colors().canvas }}>
-      <Label bold text={title(p.id)} />
+    <View class="p-4 gap-3" style={surface("panel")}>
+      <Heading icon="Keyboard" text={title(p.id)} />
       <View
         role="button"
         focusable
@@ -90,7 +91,7 @@ function Recorder(p: Props & { id: Action; initial?: string; close: () => void }
                 : "Escape cancels recording. Assigning saves automatically."
         }
       />
-      <View class="flex-row items-center gap-2">
+      <View class="flex-row items-center gap-2" style={footer()}>
         <Button
           label="Clear"
           action={() => {
@@ -99,8 +100,9 @@ function Recorder(p: Props & { id: Action; initial?: string; close: () => void }
           }}
         />
         <View class="flex-1" />
-        <Button label="Cancel" action={p.close} />
+        <Button dialog label="Cancel" action={p.close} />
         <Button
+          dialog
           label={conflict() ? "Replace shortcut" : "Assign"}
           primary
           disabled={candidate() === undefined}

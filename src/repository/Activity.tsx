@@ -1,3 +1,4 @@
+import { shade, surface } from "../ui/Dialog";
 import { uiFamily } from "../design/appearance";
 import { activeCount, t } from "../settings/i18n";
 import { effect, Scroll, Text, View } from "nsh";
@@ -50,16 +51,10 @@ export function Activity(p: { w: Workbench; close: () => void }) {
   const w = p.w;
   return (
     <>
-      <View class="absolute inset-0 bg-black/10" onPress={p.close} />
+      <View class="absolute inset-0" style={shade()} onPress={p.close} />
       <View
-        class="absolute top-11 right-3 gap-2 p-3 rounded-xl shadow-lg"
-        style={{
-          width: 400,
-          height: "72%",
-          backgroundColor: colors().canvas,
-          borderColor: colors().line,
-          borderWidth: 1,
-        }}
+        class="absolute top-11 right-3 gap-2 p-3 shadow-lg"
+        style={{ ...surface("popover"), width: 400, height: "72%" }}
       >
         <View class="flex-row items-center">
           <Label text={t("Git operations")} bold size="title" grow />

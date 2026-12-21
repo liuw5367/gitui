@@ -1,3 +1,4 @@
+import { surface } from "../ui/Dialog";
 import { History } from "./History";
 import { keymap, signal, View, windowSize } from "nsh";
 import { Input } from "nsh/base";
@@ -97,15 +98,8 @@ export function Shell() {
       <If when={picker()}>
         <View class="absolute inset-0" onPress={switcher} />
         <View
-          class="absolute p-2 gap-1 rounded-xl shadow-lg"
-          style={{
-            top: 41,
-            left: 48,
-            width: 294,
-            backgroundColor: colors().canvas,
-            borderColor: colors().line,
-            borderWidth: 1,
-          }}
+          class="absolute p-2 gap-1 shadow-lg"
+          style={{ ...surface("popover"), top: 41, left: 48, width: 294 }}
         >
           <Input
             placeholder="Find a repository"

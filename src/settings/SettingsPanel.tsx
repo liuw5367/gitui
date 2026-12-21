@@ -1,3 +1,4 @@
+import { shade, footer, surface } from "../ui/Dialog";
 import { initialPage } from "./menu";
 import { PerformancePage } from "./pages/Performance";
 import { historyDefaults } from "./performance";
@@ -187,10 +188,11 @@ export function SettingsPanel(p: { close: () => void; open: (path: string) => vo
     return () => clearTimeout(timer);
   });
   return (
-    <View class="absolute inset-0 bg-black/10 items-center justify-center">
+    <View class="absolute inset-0 items-center justify-center" style={shade()}>
       <View
-        class="flex-row rounded-xl overflow-hidden shadow-lg"
+        class="flex-row overflow-hidden shadow-lg"
         style={{
+          ...surface("panel"),
           width: Math.min(780, windowSize().width - 40),
           height: Math.min(540, windowSize().height - 48),
           backgroundColor: colors().toolbar,
@@ -228,10 +230,7 @@ export function SettingsPanel(p: { close: () => void; open: (path: string) => vo
                         />
                       </View>
                     </View>
-                    <View
-                      class="flex-row items-center py-3"
-                      style={{ borderTopWidth: 1, borderColor: colors().line }}
-                    >
+                    <View class="flex-row items-center py-3" style={footer()}>
                       <Label grow text={zh() ? "日期格式" : "Date format"} />
                       <View style={{ width: 300 }}>
                         <Segments
@@ -472,10 +471,7 @@ export function SettingsPanel(p: { close: () => void; open: (path: string) => vo
                         action={() => void task(() => checkRelease(zh()))}
                       />
                     </View>
-                    <View
-                      class="pt-3 gap-2"
-                      style={{ borderTopWidth: 1, borderColor: colors().line }}
-                    >
+                    <View class="pt-3 gap-2" style={footer()}>
                       <Label text={zh() ? "自动检查更新" : "Automatically check for updates"} />
                       <Segments
                         label="Update frequency"
@@ -506,10 +502,7 @@ export function SettingsPanel(p: { close: () => void; open: (path: string) => vo
               </Scroll>
             </If>
           </View>
-          <View
-            class="flex-row items-center px-4 py-3 gap-2"
-            style={{ borderTopWidth: 1, borderColor: colors().line }}
-          >
+          <View class="flex-row items-center px-4 py-3 gap-2" style={footer()}>
             <If
               when={[
                 "Appearance",
@@ -550,7 +543,7 @@ export function SettingsPanel(p: { close: () => void; open: (path: string) => vo
               tone={warning() ? "modified" : "muted"}
               size="meta"
             />
-            <Button label="Close" disabled={busy()} action={close} />
+            <Button dialog label="Close" disabled={busy()} action={close} />
           </View>
         </View>
       </View>

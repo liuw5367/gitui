@@ -1,9 +1,10 @@
+import { surface, dialogField } from "../ui/Dialog";
 import { Checkbox } from "nsh/base";
 import { Mark, boxStyle } from "../ui/Check";
 import { t } from "../settings/i18n";
 import { cleanup, computed, List, signal, View } from "nsh";
 import { Input } from "nsh/base";
-import { fieldStyle, Button, Label, Segments } from "../ui/Controls";
+import { Button, Label, Segments } from "../ui/Controls";
 import { colors, layout } from "../design/theme";
 import { Icon } from "../ui/Icon";
 import type { Workbench } from "./workbench";
@@ -73,15 +74,13 @@ export function Filters(p: { w: Workbench; width: number; height: number; close:
     64 + layout.segment + layout.field + (layout.fileRow + 6) * rows() + layout.button;
   return (
     <View
-      class="absolute p-3 gap-2 rounded-xl shadow-lg"
+      class="absolute p-3 gap-2 shadow-lg"
       style={{
+        ...surface("popover"),
         top: 44,
         right: p.width > 670 ? 172 : 12,
         width: Math.min(382, p.width - 24),
         height: Math.min(height(), p.height - 52),
-        backgroundColor: colors().canvas,
-        borderColor: colors().line,
-        borderWidth: 1,
       }}
     >
       <Segments
@@ -97,7 +96,7 @@ export function Filters(p: { w: Workbench; width: number; height: number; close:
           value={query()}
           onChange={(e) => query.set(e.value)}
           placeholder={t(branch() ? "Find branch" : "Find author or email")}
-          style={fieldStyle()}
+          style={dialogField()}
         />
         <Button
           label="Select all"

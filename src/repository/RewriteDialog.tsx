@@ -1,3 +1,4 @@
+import { Heading, surface, shade, footer } from "../ui/Dialog";
 import { Check } from "../ui/Check";
 import { uiFamily } from "../design/appearance";
 import { t } from "../settings/i18n";
@@ -64,19 +65,12 @@ export function RewriteDialog(p: { w: Workbench; request: Rewrite }) {
   }
   return (
     <>
-      <View class="absolute inset-0 bg-black/10" onPress={() => w.rewrite.set(null)} />
+      <View class="absolute inset-0" style={shade()} onPress={() => w.rewrite.set(null)} />
       <View
-        class="absolute self-center p-4 gap-3 rounded-xl shadow-lg"
-        style={{
-          top: 48,
-          width: 548,
-          maxHeight: "84%",
-          backgroundColor: colors().canvas,
-          borderColor: colors().line,
-          borderWidth: 1,
-        }}
+        class="absolute self-center gap-3 shadow-lg"
+        style={{ ...surface(), width: 548, maxHeight: "84%" }}
       >
-        <Label text={req.mode + " · " + req.head} bold size="title" />
+        <Heading icon="RotateCcwClock" text={req.mode + " · " + req.head} />
         <If
           when={plan()}
           else={<Label text={w.errors().Plan || "Checking history…"} tone="muted" />}
@@ -151,9 +145,10 @@ export function RewriteDialog(p: { w: Workbench; request: Rewrite }) {
             </>
           )}
         </If>
-        <View class="flex-row justify-end gap-2">
-          <Button label="Cancel" action={() => w.rewrite.set(null)} />
+        <View class="flex-row justify-end items-center gap-2" style={footer()}>
+          <Button dialog label="Cancel" action={() => w.rewrite.set(null)} />
           <Button
+            dialog
             label={req.mode}
             primary
             disabled={
@@ -190,18 +185,9 @@ export function RestoreDialog(p: { w: Workbench }) {
     <If when={w.restoring() ? w.undo() : null}>
       {(point) => (
         <>
-          <View class="absolute inset-0 bg-black/10" onPress={() => w.restoring.set(false)} />
-          <View
-            class="absolute self-center p-4 gap-3 rounded-xl shadow-lg"
-            style={{
-              top: 52,
-              width: 420,
-              backgroundColor: colors().canvas,
-              borderColor: colors().line,
-              borderWidth: 1,
-            }}
-          >
-            <Label text={"Restore " + point().head + " before rewrite?"} size="title" bold />
+          <View class="absolute inset-0" style={shade()} onPress={() => w.restoring.set(false)} />
+          <View class="absolute self-center gap-3 shadow-lg" style={{ ...surface(), width: 420 }}>
+            <Heading icon="RotateCcwClock" text={"Restore " + point().head + " before rewrite?"} />
             <If
               when={commits().length}
               else={
@@ -219,9 +205,10 @@ export function RestoreDialog(p: { w: Workbench }) {
               tone="modified"
               size="meta"
             />
-            <View class="flex-row justify-end gap-2">
-              <Button label="Cancel" action={() => w.restoring.set(false)} />
+            <View class="flex-row justify-end items-center gap-2" style={footer()}>
+              <Button dialog label="Cancel" action={() => w.restoring.set(false)} />
               <Button
+                dialog
                 label="Restore history"
                 primary
                 disabled={!!w.writing() || w.busy().includes("Changes")}

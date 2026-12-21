@@ -1,3 +1,4 @@
+import { surface, dialogField } from "../ui/Dialog";
 import { browserMenu, initialPage, pendingOpen } from "../settings/menu";
 import { shortcut, settingsOpen } from "../settings/shortcuts";
 import { uiFamily } from "../design/appearance";
@@ -11,7 +12,7 @@ import { cleanup, effect, keymap, Scroll, signal, Text, View } from "nsh";
 import { Input, TitleBar } from "nsh/base";
 import { colors, layout, type } from "../design/theme";
 import { Git } from "../git/executor";
-import { fieldStyle, Button, Label } from "../ui/Controls";
+import { Button, Label } from "../ui/Controls";
 import { Icon } from "../ui/Icon";
 import { chooseFolder, discover, recent, remember, repositoryPathKeys } from "./open";
 
@@ -175,15 +176,13 @@ export function Browser() {
       </If>
       <If when={!current() || picker()}>
         <View
-          class="absolute self-center p-3 gap-2 rounded-xl shadow-lg"
+          class="absolute self-center p-3 gap-2 shadow-lg"
           style={{
+            ...surface("popover"),
             top: current() ? layout.toolbar : layout.toolbar + 12,
             left: current() ? layout.repositoryLeft : undefined,
             width: 470,
             maxHeight: "82%",
-            borderWidth: 1,
-            borderColor: colors().line,
-            backgroundColor: colors().canvas,
           }}
         >
           <View class="flex-row items-center gap-2">
@@ -209,7 +208,7 @@ export function Browser() {
               value={query()}
               onChange={(e) => query.set(e.value)}
               onSubmit={() => activate(query().startsWith("/") ? query() : firstMatch())}
-              style={fieldStyle()}
+              style={dialogField()}
             />
             <Button
               label="Open"

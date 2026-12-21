@@ -1,3 +1,4 @@
+import { shade, surface } from "../ui/Dialog";
 import { shortcut, shortcutLabel } from "../settings/shortcuts";
 import { t } from "../settings/i18n";
 import { EditorOptions } from "./EditorOptions";
@@ -76,11 +77,8 @@ export function FileEditor(p: { w: Workbench }) {
     w.cancel("Working files");
   });
   return (
-    <View class="absolute inset-0 p-3 bg-black/10">
-      <View
-        class="flex-1 gap-2 p-3 rounded-xl shadow-lg"
-        style={{ backgroundColor: colors().canvas }}
-      >
+    <View class="absolute inset-0 p-3" style={shade()}>
+      <View class="flex-1 gap-2 p-3 shadow-lg" style={{ ...surface("panel") }}>
         <View class="flex-row items-center gap-2">
           <Label text={t("Working tree")} bold />
           <Label text={(dirty() ? "● " : "") + (current()?.path ?? "")} grow mono />

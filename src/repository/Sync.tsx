@@ -1,3 +1,4 @@
+import { Heading, surface, shade, footer, dialogField } from "../ui/Dialog";
 import { Check } from "../ui/Check";
 import { command } from "../settings/commands";
 import { Menu } from "nsh/desktop";
@@ -8,7 +9,7 @@ import { shortSha } from "../git/parse";
 import { Scroll, View, signal, effect } from "nsh";
 import { Input, MenuButton } from "nsh/base";
 import { colors } from "../design/theme";
-import { fieldStyle, Button, Label } from "../ui/Controls";
+import { Button, Label } from "../ui/Controls";
 import { Icon } from "../ui/Icon";
 import { previewSync, refDestinations, sync, type SyncAction, type SyncRequest } from "../git/sync";
 import type { Workbench } from "./workbench";
@@ -179,19 +180,12 @@ export function SyncDialog(p: { w: Workbench }) {
     <If when={w.syncDialog()}>
       {(req) => (
         <If when={req().action !== "Push to"} else={<PushDialog w={w} request={req()} />}>
-          <View class="absolute inset-0 bg-black/10" onPress={() => w.syncDialog.set(null)} />
+          <View class="absolute inset-0" style={shade()} onPress={() => w.syncDialog.set(null)} />
           <View
-            class="absolute self-center p-4 gap-3 rounded-xl shadow-lg"
-            style={{
-              top: 52,
-              width: 460,
-              maxHeight: "84%",
-              backgroundColor: colors().canvas,
-              borderColor: colors().line,
-              borderWidth: 1,
-            }}
+            class="absolute self-center gap-3 shadow-lg"
+            style={{ ...surface(), width: 460, maxHeight: "84%" }}
           >
-            <Label text={req().action + " · " + req().remote} bold size="title" />
+            <Heading icon="ArrowDownUp" text={req().action + " · " + req().remote} />
             <If when={!req().action.startsWith("Fetch")}>
               <If
                 when={preview()}
@@ -263,9 +257,9 @@ export function SyncDialog(p: { w: Workbench }) {
                 />
               </View>
             </If>
-            <View class="flex-row justify-end gap-2">
-              <Button label="Cancel" action={() => w.syncDialog.set(null)} />
-              <Button label={req().action} primary action={() => run(w, req())} />
+            <View class="flex-row justify-end items-center gap-2" style={footer()}>
+              <Button dialog label="Cancel" action={() => w.syncDialog.set(null)} />
+              <Button dialog label={req().action} primary action={() => run(w, req())} />
             </View>
           </View>
         </If>
@@ -326,25 +320,18 @@ function PushDialog(p: { w: Workbench; request: SyncRequest }) {
   const forceDisabled = () => disabled() || !forcePreview() || !canForce();
   return (
     <>
-      <View class="absolute inset-0 bg-black/10" onPress={close} />
+      <View class="absolute inset-0" style={shade()} onPress={close} />
       <View
-        class="absolute self-center p-4 gap-3 rounded-xl shadow-lg shrink"
-        style={{
-          top: 52,
-          width: 460,
-          maxHeight: "84%",
-          backgroundColor: colors().canvas,
-          borderColor: colors().line,
-          borderWidth: 1,
-        }}
+        class="absolute self-center gap-3 shadow-lg shrink"
+        style={{ ...surface(), width: 460, maxHeight: "84%" }}
       >
-        <Label text={t("Push to remote")} bold size="title" />
+        <Heading icon="ArrowDownUp" text={t("Push to remote")} />
         <Scroll class="shrink">
           <View class="gap-3">
             <Label text={t("Source branch")} size="meta" tone="muted" />
             <MenuButton
               accessibilityLabel="Source branch"
-              style={fieldStyle()}
+              style={dialogField()}
               class="flex-row items-center gap-2"
               items={branches().map((r) => ({
                 id: r.full,
@@ -366,7 +353,7 @@ function PushDialog(p: { w: Workbench; request: SyncRequest }) {
             <Label text={t("Remote")} size="meta" tone="muted" />
             <MenuButton
               accessibilityLabel="Push remote"
-              style={fieldStyle()}
+              style={dialogField()}
               class="flex-row items-center gap-2"
               items={w
                 .remotes()
@@ -384,7 +371,7 @@ function PushDialog(p: { w: Workbench; request: SyncRequest }) {
             <View class="flex-row items-center gap-2">
               <MenuButton
                 accessibilityLabel="Choose target branch"
-                style={{ ...fieldStyle(), width: 190, flexShrink: 0 }}
+                style={{ ...dialogField(), width: 190, flexShrink: 0 }}
                 class="flex-row items-center gap-2"
                 disabled={!destinations().length}
                 items={destinations().map((name) => ({
@@ -403,7 +390,7 @@ function PushDialog(p: { w: Workbench; request: SyncRequest }) {
               <Input
                 autoFocus
                 class="flex-1"
-                style={fieldStyle()}
+                style={dialogField()}
                 accessibilityLabel="Target branch"
                 value={targetBranch()}
                 onChange={(e) => {
@@ -469,7 +456,7 @@ function PushDialog(p: { w: Workbench; request: SyncRequest }) {
             </If>
           </View>
         </Scroll>
-        <View class="flex-row items-center gap-2">
+        <View class="flex-row items-center gap-2" style={footer()}>
           <If
             when={
               current &&
@@ -480,14 +467,16 @@ function PushDialog(p: { w: Workbench; request: SyncRequest }) {
             }
           >
             <Button
+              dialog
               label="Publish with upstream"
               disabled={disabled()}
               action={() => w.syncDialog.set({ ...p.request, remote: remote(), action: "Publish" })}
             />
           </If>
           <View class="flex-1" />
-          <Button label="Cancel" action={close} />
+          <Button dialog label="Cancel" action={close} />
           <Button
+            dialog
             label={force() ? "Force push" : "Push"}
             primary
             disabled={force() ? forceDisabled() : disabled()}

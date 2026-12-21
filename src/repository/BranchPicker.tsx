@@ -1,10 +1,11 @@
+import { Heading, surface, shade, footer, dialogField } from "../ui/Dialog";
 import { Check } from "../ui/Check";
 import { t } from "../settings/i18n";
 import { cleanup, computed, List, signal, Text, View } from "nsh";
 import { options, context } from "./BranchMenu";
 import { Input, MenuButton } from "nsh/base";
 import { colors, glyph, layout } from "../design/theme";
-import { fieldStyle, Button, Hint, Label } from "../ui/Controls";
+import { Button, Hint, Label } from "../ui/Controls";
 import { Icon } from "../ui/Icon";
 import { shortSha, commits, format, type Commit } from "../git/parse";
 import { CommitPreview } from "./CommitPreview";
@@ -86,7 +87,7 @@ export function BranchPicker(p: { w: Workbench }) {
         placeholder={t("Find branch")}
         value={query()}
         onChange={(e) => query.set(e.value)}
-        style={fieldStyle()}
+        style={dialogField()}
       />
       <If when={!matches().length}>
         <Label tone="muted" text={t("No results")} />
@@ -286,14 +287,13 @@ function Confirm(p: { w: Workbench; request: Request }) {
   }
   return (
     <View class="gap-3">
-      <Label
+      <Heading
+        icon="GitBranch"
         text={
           t(req.action === "Push ref" ? "Push" : req.action) +
           " · " +
           (network || req.action === "Delete tag" ? req.target.name : req.head)
         }
-        bold
-        size="title"
       />
       <If
         when={applyCommit}
@@ -443,7 +443,7 @@ function Confirm(p: { w: Workbench; request: Request }) {
           value={name()}
           onChange={(e) => name.set(e.value)}
           onSubmit={req.action === "Create" ? () => execute() : undefined}
-          style={fieldStyle()}
+          style={dialogField()}
         />
       </If>
       <If when={req.action === "Tag"}>
@@ -452,7 +452,7 @@ function Confirm(p: { w: Workbench; request: Request }) {
           placeholder={t("Tag message (optional)")}
           value={message()}
           onChange={(e) => message.set(e.value)}
-          style={fieldStyle()}
+          style={dialogField()}
         />
       </If>
       <If
@@ -475,10 +475,11 @@ function Confirm(p: { w: Workbench; request: Request }) {
           />
         </View>
       </If>
-      <View class="flex-row justify-end items-center gap-2">
-        <Button label="Cancel" action={() => w.dialog.set(null)} />
+      <View class="flex-row justify-end items-center gap-2" style={footer()}>
+        <Button dialog label="Cancel" action={() => w.dialog.set(null)} />
         <If when={req.action === "Tag" && w.remotes().length === 1}>
           <Button
+            dialog
             label="Create & Push"
             disabled={disabled()}
             action={() => execute(w.remotes()[0])}
@@ -498,6 +499,7 @@ function Confirm(p: { w: Workbench; request: Request }) {
           </MenuButton>
         </If>
         <Button
+          dialog
           primary
           label={req.action === "Push ref" ? "Push" : req.action}
           disabled={disabled()}
@@ -520,21 +522,19 @@ export function BranchDialog(p: { w: Workbench; left: number }) {
         <>
           <View
             class="absolute inset-0"
-            style={{ backgroundColor: value() === "picker" ? undefined : "#00000018" }}
+            style={{ backgroundColor: value() === "picker" ? undefined : shade().backgroundColor }}
             onPress={() => w.dialog.set(null)}
           />
           <View
-            class="absolute self-center p-4 rounded-xl shadow-lg"
+            class="absolute self-center shadow-lg"
             style={{
-              paddingTop: value() === "picker" ? 10 : 16,
-              top: value() === "picker" ? layout.toolbar : 52,
+              ...(value() === "picker"
+                ? { ...surface("popover"), top: layout.toolbar, padding: 12 }
+                : surface()),
               left: value() === "picker" ? p.left : undefined,
               width: value() === "picker" ? 324 : 460,
               maxHeight: "84%",
               height: value() === "picker" ? pickerHeight() : undefined,
-              backgroundColor: colors().canvas,
-              borderColor: colors().line,
-              borderWidth: 1,
             }}
           >
             <If when={value() === "picker"}>
