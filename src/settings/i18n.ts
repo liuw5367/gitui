@@ -76,6 +76,7 @@ const zh: Record<string, string> = {
   "Open repository path": "在访达打开仓库目录",
   "Open in terminal": "在终端打开",
   "Open file editor": "打开文件编辑器",
+  "Toggle file tree": "切换文件树",
   "Close editor": "关闭编辑器",
   Sync: "远程同步",
   "Select all": "全选",

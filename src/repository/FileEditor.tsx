@@ -1,3 +1,4 @@
+import { splitPreference } from "../ui/split";
 import { run } from "process";
 import { fileIcon } from "../ui/files/appearance";
 import { Icon } from "../ui/Icon";
@@ -7,7 +8,7 @@ import { diffStyles } from "../ui/diff/display";
 import { shortcut, shortcutLabel } from "../settings/shortcuts";
 import { t } from "../settings/i18n";
 import { EditorOptions } from "./EditorOptions";
-import { cleanup, effect, keymap, signal, View } from "nsh";
+import { cleanup, effect, keymap, signal, Scroll, View } from "nsh";
 import { Editor, DiffView } from "nsh/base";
 import {
   UnsupportedDocument,
@@ -18,7 +19,7 @@ import {
 } from "../git/editor";
 import type { Change } from "../git/parse";
 import { colors, layout } from "../design/theme";
-import { Button, Label } from "../ui/Controls";
+import { Button, Label, Hint } from "../ui/Controls";
 import { FileTree, reveal } from "../ui/files/FileTree";
 import type { Workbench } from "./workbench";
 
@@ -47,6 +48,33 @@ export function FileEditor(p: { w: Workbench }) {
   const dirty = () => !!original() && original()!.text !== text();
   const blocked = () => !!w.writing() || w.busy().includes("Changes");
   const prefs = w.diffOptions;
+  const tree = splitPreference("editor.sidebar", 246, 202, 520);
+  const width = signal(760),
+    sidebar = signal(true);
+  const treeWidth = () => Math.min(tree.value(), Math.max(202, width() - 475));
+  let origin = 0;
+  const tabs = signal<Change[]>([]);
+  function closeTab(file: Change) {
+    if (w.writing()) return;
+    const i = tabs().findIndex((t) => t.path === file.path);
+    if (i === -1) return;
+    const next = tabs().filter((t) => t.path !== file.path);
+    tabs.set(next);
+    if (current()?.path !== file.path) return;
+    if (next.length) return show(next[Math.min(i, next.length - 1)]);
+    w.cancel("Document");
+    current.set(null);
+    original.set(null);
+    text.set("");
+    note.set("");
+    unsupported.set("");
+    preview.set(false);
+    reload.set(false);
+    find.visible.set(false);
+  }
+  function modified(file: Change) {
+    return current()?.path === file.path ? dirty() : w.fileDrafts.has(file.path);
+  }
   const preview = signal(false);
   const find = editorSearch(() => blocked() || reload() || preview());
   const FindBar = find.Bar;
@@ -68,6 +96,7 @@ export function FileEditor(p: { w: Workbench }) {
     preview.set(false);
     find.visible.set(false);
     unsupported.set("");
+    if (!tabs().some((t) => t.path === file.path)) tabs.set([...tabs(), file]);
     current.set(file);
     original.set(null);
     reload.set(false);
@@ -129,6 +158,7 @@ export function FileEditor(p: { w: Workbench }) {
   return (
     <View
       testID="editor-surface"
+      onLayout={(e) => width.set(e.bounds.size.width)}
       class="absolute inset-0"
       style={{ backgroundColor: colors().canvas }}
     >
@@ -144,7 +174,17 @@ export function FileEditor(p: { w: Workbench }) {
         }}
       >
         <View testID="editor-title" class="flex-row flex-1 items-center gap-2">
-          <Label text={t("Working tree")} bold />
+          <View desktop={{ windowDrag: false }}>
+            <Button
+              compact
+              icon="PanelLeft"
+              label="Toggle file tree"
+              action={() => sidebar.set(!sidebar())}
+            />
+          </View>
+          <If when={width() > 880 || !current()}>
+            <Label text={t("Working tree")} bold />
+          </If>
           <Label text={(dirty() ? "● " : "") + (current()?.path ?? "")} grow mono />
         </View>
         <View desktop={{ windowDrag: false }} class="flex-row gap-1 items-center">
@@ -192,17 +232,77 @@ export function FileEditor(p: { w: Workbench }) {
         </View>
       </View>
       <View class="flex-1 flex-row">
-        <View class="p-2" style={{ width: 246, backgroundColor: colors().sidebar }}>
-          <FileTree
-            rootOnly
-            groups={[{ title: "Files", files: files() }]}
-            select={show}
-            current={current()}
-            empty={w.errors()["Working files"] || "No files"}
+        <If when={sidebar()}>
+          <View class="p-2" style={{ width: treeWidth(), backgroundColor: colors().sidebar }}>
+            <FileTree
+              rootOnly
+              groups={[{ title: "Files", files: files() }]}
+              select={show}
+              current={current()}
+              empty={w.errors()["Working files"] || "No files"}
+            />
+          </View>
+          <View
+            testID="file-editor-divider"
+            accessibilityLabel="Resize file tree"
+            style={{ width: 1, backgroundColor: colors().line, cursor: "col-resize" }}
+            hitSlop={{ left: 4, right: 4 }}
+            onTouchStart={(e) => {
+              tree.begin();
+              origin = treeWidth() - e.pageX;
+            }}
+            onTouchMove={(e) => tree.move(Math.round(Math.min(width() - 475, origin + e.pageX)))}
+            onTouchEnd={() => tree.save()}
           />
-        </View>
-        <View testID="file-editor-divider" style={{ width: 1, backgroundColor: colors().line }} />
+        </If>
         <View class="flex-1 gap-1 p-2">
+          <If when={tabs().length > 0}>
+            <View style={{ height: 30, borderBottomWidth: 1, borderColor: colors().line }}>
+              <Scroll horizontal>
+                <View class="flex-row gap-1">
+                  <Each of={tabs()}>
+                    {(tab) => (
+                      <View
+                        class="flex-row items-center pl-2 rounded-md"
+                        style={{
+                          height: 28,
+                          backgroundColor:
+                            current()?.path === tab().path ? colors().selected : colors().sidebar,
+                        }}
+                        onAuxClick={(e) => {
+                          if (e.button === "middle") closeTab(tab());
+                        }}
+                      >
+                        <View
+                          role="button"
+                          class="flex-row items-center gap-1"
+                          accessibilityLabel={"Tab " + tab().path}
+                          tooltip={<Hint label={tab().path} />}
+                          style={{ maxWidth: 190, height: 28 }}
+                          onPress={() => {
+                            if (current()?.path !== tab().path) show(tab());
+                          }}
+                        >
+                          <Icon name={fileIcon(tab())} size={13} color={colors().muted} />
+                          <Label
+                            size="meta"
+                            text={(modified(tab()) ? "● " : "") + tab().path.split("/").pop()!}
+                          />
+                        </View>
+                        <Button
+                          compact
+                          small
+                          label={"Close tab " + tab().path}
+                          icon="X"
+                          action={() => closeTab(tab())}
+                        />
+                      </View>
+                    )}
+                  </Each>
+                </View>
+              </Scroll>
+            </View>
+          </If>
           <If
             when={original()}
             else={
