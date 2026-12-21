@@ -76,7 +76,9 @@ export function Timeline(p: { w: Workbench }) {
         }))
       : [],
   );
-  const historyRows = computed(() => [...stashRows(), ...p.w.history()]);
+  const historyRows = computed(() =>
+    stashRows().length ? [...stashRows(), ...p.w.history()] : p.w.history(),
+  );
   const stashes = computed(() => new Map(stashRows().map((row) => [row.sha, row.stash])));
   const lanes = computed(() => graph(showGraph() ? historyRows() : []));
   const graphWidth = computed(() =>

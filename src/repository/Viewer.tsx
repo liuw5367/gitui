@@ -67,14 +67,16 @@ function Preview(p: {
   const Floating = actions.Floating;
   const HeaderActions = actions.HeaderActions;
   const nav = navigation((message) => w.errors.update((errors) => ({ ...errors, Diff: message })));
+  // 编辑器与历史版本覆盖工作区时保留导航位置，不保留被遮挡的原生 Diff 控件。
+  const covered = () => w.editorPath() !== null || !!w.version();
   effect(() => {
-    if (!w.preview().patch) {
+    if (covered() || !w.preview().patch) {
       nav.reset();
       actions.reset();
     }
   });
   const canJump = () =>
-    !w.version() && !w.stashAction() && !!w.preview().patch && !w.filtering() && !w.lines();
+    !covered() && !w.stashAction() && !!w.preview().patch && !w.filtering() && !w.lines();
   function jump(forward: boolean) {
     if (canJump()) void nav.jump(forward);
   }
@@ -262,7 +264,9 @@ function Preview(p: {
                 />
               )}
             </If>
-            <If when={!w.preview().conflict && !w.preview().text && !w.preview().media}>
+            <If
+              when={!covered() && !w.preview().conflict && !w.preview().text && !w.preview().media}
+            >
               <If
                 when={w.preview().patch}
                 else={
