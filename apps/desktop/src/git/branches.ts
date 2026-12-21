@@ -9,7 +9,7 @@ import { references, type Ref } from "./refs";
 export interface Base { head:string; sha:string; ref?:Ref }
 export type Target = Ref | {kind:"Commit";name:string;sha:string;current:false};
 export type Action = "Tag" | "Switch" | "Track" | "Create" | "Rename" | "Delete" | "Detach" | "Merge" | "Rebase" | "Cherry-pick";
-export interface Request extends Base { action:Action; target:Target; commits?:Commit[]; mainline?:number }
+export interface Request extends Base { action:Action; target:Target; commits?:Commit[]; mainline?:number; switchAfterCreate?:boolean; tagMessage?:string }
 
 export async function verify(git:Git, request:Base) {
   if (await pending(git)) throw Error("Finish or abort the current operation first.");
@@ -28,9 +28,9 @@ export async function branchAction(git:Git, request:Request, name:string, autoSt
   if (action==="Tag") {
     if (target.kind!=="Commit" || !name || name.startsWith("-")) throw Error("Invalid tag name");
     await git.run(["check-ref-format","refs/tags/"+name]);
-    return git.run(["tag","--no-sign","--",name,target.sha]);
+    return git.run(["tag","--no-sign",...(request.tagMessage ? ["-a","-m",request.tagMessage] : []),"--",name,target.sha]);
   }
-  if (autoStash && ["Switch","Track","Create","Detach","Cherry-pick"].includes(action)) {
+  if (autoStash && (["Switch","Track","Detach","Cherry-pick"].includes(action) || (action==="Create" && request.switchAfterCreate))) {
     if (action==="Track" || action==="Create") await checkName(git,name);
     return withStash(git,action,()=>branchAction(git,request,name,false));
   }
@@ -57,7 +57,7 @@ export async function branchAction(git:Git, request:Request, name:string, autoSt
     return git.run(["switch","--detach","--",target.sha]);
   if (action==="Create") {
     await checkName(git,name);
-    return git.run(["switch","-c",name,"--",target.sha]);
+    return git.run(request.switchAfterCreate ? ["switch","-c",name,"--",target.sha] : ["branch","--",name,target.sha]);
   }
   if (action==="Rename" && target.kind==="Local") {
     await checkName(git,name);

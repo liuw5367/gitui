@@ -199,6 +199,8 @@ def blocked():
     drive("""
 await app.rightClick("Seed")
 await app.chooseMenuItem("Edit commit message…")
+await app.waitUntil(()=>app.texts().includes("Auto stash"))
+await app.press("Auto stash")
 await app.waitUntil(() => app.texts().some(t=>t.includes("stash tracked changes")))
 ""","Default Changelist")
     assert git("rev-parse","HEAD")==original
@@ -207,7 +209,6 @@ await app.waitUntil(() => app.texts().some(t=>t.includes("stash tracked changes"
 await app.rightClick("Seed")
 await app.chooseMenuItem("Edit commit message…")
 await app.waitUntil(()=>app.texts().includes("Auto stash"))
-await app.press("Auto stash")
 await app.clear("New commit message")
 await app.type("New commit message","New seed")
 await app.press("Edit message")

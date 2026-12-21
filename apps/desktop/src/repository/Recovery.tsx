@@ -52,7 +52,7 @@ export function Recovery(p:{w:Workbench}) {
         <Button label="Abort" disabled={!!w.writing()} action={()=>confirm.set({state:state(),action:"Abort"})}/>
       </View>
       <If when={confirm()}>{choice =>
-        <View class="flex-row items-center">
+        <View class="flex-row items-center gap-2">
           <Label grow size="meta" tone="negative" text={choice().path ? "Stage edited file: "+choice().path :
             choice().action==="Skip" ? "Discard resolution edits and skip the current commit?" :
             choice().action==="Abort" ? "Discard resolution edits and abort?" : "Continue with the staged resolution?"}/>

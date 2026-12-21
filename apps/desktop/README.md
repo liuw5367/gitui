@@ -52,7 +52,7 @@ History 宽屏下可拖动作者和日期列左侧分隔条，松开后保存。
 - Changes 顶部文件夹图标打开 Stash actions。Stash tracked changes 储藏整个工作树的已跟踪修改，包含已暂存项，与文件勾选和 Changelist 无关。未跟踪文件和忽略文件保留原位。
 - Manage stashes 打开完整列表。可输入名称，选择 Include untracked，按已暂存、未暂存和未跟踪分组查看文件及差异。Apply 保留储藏，Pop 成功后移除，Drop 确认后删除指定条目。Auto stash by default 设置后续操作的默认值。
 - 快捷菜单 Pop stash 仅还原最近一条，菜单显示其说明。需要没有待处理 Git 操作、未解决冲突或已跟踪修改。还原尝试保留原先的暂存状态，成功后才移除对应储藏。
-- 切换、新建并切换、跟踪、分离检出、Cherry-pick、Merge、Rebase、Pull、Pull with rebase、修改提交信息、Squash 和交互变基均提供 Auto stash，默认关闭。
+- 切换、新建并切换、跟踪、分离检出、Cherry-pick、Merge、Rebase、Pull、Pull with rebase、修改提交信息、Squash 和交互变基均提供 Auto stash，默认勾选；可在设置中修改默认值。
 - 自动还原发生冲突时请先检查当前分支、冲突文件和储藏。主操作可能已完成，不要直接重复执行。操作暂停且 GitUI 已单独储藏时，完成或中止操作后可通过 Review stash 检查自动储藏，重新打开仓库仍可查看。若还原已部分生效，先核对文件，避免重复应用。
 - Gallery 的 Merge Preview 是固定样例，不会读写仓库。实现边界和后续规划见[冲突解决设计](CONFLICT_DESIGN.md)。
 
@@ -66,9 +66,9 @@ History 宽屏下可拖动作者和日期列左侧分隔条，松开后保存。
 
 ## 分支与同步
 
-- 顶部点击分支名可搜索本地和远程分支，显示当前分支和 Git 提供的上游跟踪状态。选择本地分支切换，选择远程分支创建本地跟踪分支，可修改本地名称。New branch 从当前 HEAD 创建并切换。不会强制覆盖工作区或已存在的分支。
+- 顶部点击分支名可搜索本地和远程分支，显示当前分支和 Git 提供的上游跟踪状态。选择本地分支切换，选择远程分支创建本地跟踪分支，可修改本地名称。New branch 从当前 HEAD 建分支，History 右键可从所选提交建分支。输入名称后按回车即可创建；只有勾选 Switch to new branch 才同时切换。不会强制覆盖工作区或已存在的分支。
 - 顶部分支列表的省略号和右键、Branches 侧栏的右键提供分支菜单。支持从所选引用创建分支、重命名本地分支、用 git branch -d 删除非当前本地分支。左键点击侧栏仍然只定位历史。
-- History 右键可从提交建分支、通过 New tag… 创建本地轻量标签或检出 Detached HEAD。新建标签不会覆盖已有标签，也不会推送。也可将所选提交、分支或标签合并到当前分支，或把当前分支变基到该版本。变基会改写当前分支的提交历史。
+- History 右键可通过 New tag… 创建标签，填写备注时创建附注标签，否则创建轻量标签。可选择 Create & Push 将这一个标签推送到指定远程；推送失败保留本地标签。不会覆盖已有标签。也可检出 Detached HEAD、将所选提交、分支或标签合并到当前分支，或把当前分支变基到该版本。变基会改写当前分支的提交历史。
 - 工具栏分别提供 Fetch、Pull、Push 三个菜单。侧栏开关位于 Activity 左侧。支持指定远程 Fetch、Fetch all，以及确认后 Fetch & prune。普通抓取不清理过期引用。Prune 依据远程的 fetch refspec 工作，使用自定义映射时先核对范围。
 - Pull 使用当前上游和合并策略，Pull with rebase 重放本地提交。拉取、合并和变基均可选 Auto stash。
 - 未配置上游时选择 Publish to 发布同名分支并设置上游。已配置时 Push 仅推送当前分支到指定目标。Force push with lease 要求输入远程分支名，使用确认时本地远程跟踪引用的完整对象 ID 作为显式租约。若远端已变化，先 Fetch 并核对历史。应用不会自动降级为无条件强推。

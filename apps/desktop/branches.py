@@ -47,6 +47,19 @@ await app.waitUntil(()=>app.texts().includes("HEAD") && app.texts().includes("te
     git("remote","add","origin",str(remote))
     git("push","-qu","origin","main")
     git("push","-q","origin","main:topic")
+    drive("""
+await app.rightClick("Seed")
+await app.chooseMenuItem("New tag…")
+await app.wait(300)
+await app.type("Tag name","test/annotated")
+await app.type("Tag message","Release notes")
+await app.press("Create & Push")
+await app.waitUntil(()=>app.texts().includes("Create & Push succeeded"))
+""")
+    assert git("cat-file","-t","refs/tags/test/annotated",cwd=remote)=="tag"
+    assert "Release notes" in git("cat-file","-p","refs/tags/test/annotated",cwd=remote)
+    assert git("rev-parse","refs/tags/test/annotated^{}",cwd=remote)==git("rev-parse","HEAD")
+    assert not git("tag","--list","test/seed",cwd=remote)
     assert git("rev-parse","--abbrev-ref","@{u}")=="origin/main"
     git("branch","local")
     def suite(name):
@@ -92,12 +105,14 @@ await app.waitUntil(() => app.texts().includes("Track succeeded"))
         assert git("rev-parse","--abbrev-ref","@{u}")=="origin/topic"
         def menu(branch, title, action, name=""):
             enter = f'await app.type("Branch name","{name}")' if name else ""
+            checkout = 'await app.press("Switch to new branch")' if action=="Create" else ""
             return f"""
 await app.press("Switch branch")
 await app.press("Actions {branch}")
 await app.chooseMenuItem("{title}…")
 await app.wait(240)
 {enter}
+{checkout}
 await app.press("{action}")
 await app.waitUntil(() => app.texts().includes("{action} succeeded"))
 await app.wait(350)
@@ -117,10 +132,11 @@ await app.rightClick("Seed")
 await app.chooseMenuItem("New branch from here…")
 await app.wait(250)
 await app.type("Branch name","from-history")
-await app.press("Create")
+await app.keyboard.press("Enter")
 await app.waitUntil(() => app.texts().includes("Create succeeded"))
 """)
-        assert git("branch","--show-current")=="from-history"
+        assert not git("branch","--show-current")
+        assert git("rev-parse","from-history")==git("rev-parse","HEAD")
 
     def advance(path, title, cwd):
         (cwd/path).write_text(title+"\n")
@@ -136,9 +152,7 @@ await app.waitUntil(() => app.texts().includes("Create succeeded"))
             (repo/"readme").write_text("index edit")
             git("add","readme")
             (repo/"readme").write_text("local edit")
-            steps=sync_action(action+"…",action)
-            button=f'await app.press("{action}")'
-            drive(steps.replace(button,'await app.press("Auto stash")\n'+button),"Default Changelist")
+            drive(sync_action(action+"…",action),"Default Changelist")
             assert git("show",":readme")=="index edit"
             assert (repo/"readme").read_text()=="local edit"
             assert not git("stash","list")
@@ -184,15 +198,13 @@ await app.waitUntil(() => app.texts().some(t => t.includes("{result}")))
         force("stale info")
         assert git("rev-parse","lease-demo",cwd=remote)==base
 
-    def integrate(branch, action, dirty=False):
+    def integrate(branch, action):
         title = "Merge into current…" if action=="Merge" else "Rebase current onto…"
-        toggle = 'await app.press("Auto stash")' if dirty else ""
         return f"""
 await app.press("Switch branch")
 await app.press("Actions {branch}")
 await app.chooseMenuItem("{title}")
 await app.wait(250)
-{toggle}
 await app.press("{action}")
 """
     if suite("integrate"):
@@ -203,7 +215,7 @@ await app.press("{action}")
         (repo/"readme").write_text("index only\n")
         git("add","readme")
         (repo/"readme").write_text("keep edits\n")
-        drive(integrate("source","Merge",True)+"""
+        drive(integrate("source","Merge")+"""
 await app.waitUntil(() => app.texts().includes("Merge succeeded"))
 ""","Default Changelist")
         assert (repo/"readme").read_text()=="keep edits\n"
@@ -214,7 +226,7 @@ await app.waitUntil(() => app.texts().includes("Merge succeeded"))
         git("add","another")
         git("commit","-qm","Second source","--","another")
         git("switch","-q","destination")
-        drive(integrate("source","Rebase",True)+"""
+        drive(integrate("source","Rebase")+"""
 await app.waitUntil(() => app.texts().includes("Rebase succeeded"))
 ""","Default Changelist")
         assert (repo/"readme").read_text()=="keep edits\n"
@@ -288,6 +300,7 @@ await app.wait(300)
 await app.screenshot("../../files.local/shots/branch-picker.png")
 await app.press("New branch")
 await app.type("Branch name","quick-start")
+await app.press("Switch to new branch")
 await app.press("Create")
 await app.waitUntil(() => app.texts().includes("quick-start") && app.texts().includes("Create succeeded"))
 await app.press("Branches")

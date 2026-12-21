@@ -7,6 +7,7 @@ import { fieldStyle, Button, Hint, Label } from "../ui/Controls";
 import { Icon } from "../ui/Icon";
 import { shortSha } from "../git/parse";
 import { branchAction, type Action, type Request } from "../git/branches";
+import { pushTag } from "../git/sync";
 import type { Workbench } from "./workbench";
 
 export function Favorite(p:{w:Workbench;full:string}) {
@@ -69,12 +70,22 @@ function Confirm(p:{w:Workbench;request:Request}) {
   const stash = signal(w.autoStash());
   const input = ["Track","Create","Rename","Tag"].includes(req.action);
   const name = signal(req.action==="Track"?req.target.name.split("/").slice(1).join("/"):"");
-  function execute() {
-    if (w.writing() || w.busy().includes("Changes")) return;
+  const switchAfterCreate = signal(false);
+  const message = signal("");
+  const disabled=()=>!!w.writing() || w.busy().includes("Changes") || (input && !name().trim()) ||
+    (req.action==="Cherry-pick" && !!merge && (req.commits?.length!==1 || !parent()));
+  function execute(remote?:string) {
+    if (disabled() || (remote && !w.remotes().includes(remote))) return;
+    const tag=name().trim();
     w.dialog.set(null);
-    void w.write(req.action,async git => {
-      await branchAction(git,{...req,mainline:parent()},name().trim(),stash());
-      if(req.action!=="Tag") w.resetNavigation();
+    void w.write(remote?"Create & Push":req.action,async git => {
+      await branchAction(git,{...req,mainline:parent(),switchAfterCreate:switchAfterCreate(),tagMessage:message().trim()},tag,stash());
+      if (remote) {
+        w.pushing.set(git);
+        try { await pushTag(git,tag,remote); }
+        catch (err) { throw Error("Tag created locally. Push did not complete; verify remote status. "+String(err)); }
+      }
+      if (req.action!=="Tag" && (req.action!=="Create" || switchAfterCreate())) w.resetNavigation();
     });
   }
   return <View class="gap-3">
@@ -96,19 +107,35 @@ function Confirm(p:{w:Workbench;request:Request}) {
     <If when={req.action==="Merge" || req.action==="Rebase"}>
       <Label text={req.action==="Merge" ? "Merge selected revision into "+req.head : "Replay "+req.head+" onto selected revision"} tone="modified"/>
     </If>
-    <If when={!["Rename","Delete","Tag"].includes(req.action)}>
-      <Button label="Auto stash" icon={stash()?"SquareCheck":"Square"} action={()=>stash.set(!stash())}/>
-    </If>
     <If when={req.action==="Detach"}><Label text={t("Detached HEAD · create a branch to keep new commits.")} tone="modified" size="meta"/></If>
     <If when={req.action==="Delete"}><Label text={t("Delete this merged local branch?")} tone="negative"/></If>
-    <If when={req.action==="Create"}><Label text={t("Create and switch to a new local branch.")} tone="muted"/></If>
     <If when={input}>
       <Input accessibilityLabel={req.action==="Tag"?"Tag name":"Branch name"} placeholder={t(req.action==="Tag"?"Tag name":"New branch name")} value={name()} onChange={e=>name.set(e.value)}
-        style={fieldStyle()} />
+        onSubmit={req.action==="Create"?()=>execute():undefined} style={fieldStyle()}/>
     </If>
-    <View class="flex-row justify-end">
+    <If when={req.action==="Tag"}>
+      <Input accessibilityLabel="Tag message" placeholder={t("Tag message (optional)")} value={message()} onChange={e=>message.set(e.value)} style={fieldStyle()}/>
+    </If>
+    <If when={!["Rename","Delete","Tag"].includes(req.action)}>
+      <View class="flex-row"><Button label="Auto stash" icon={stash()?"SquareCheck":"Square"} action={()=>stash.set(!stash())}/></View>
+    </If>
+    <If when={req.action==="Create"}>
+      <View class="flex-row"><Button label="Switch to new branch" icon={switchAfterCreate()?"SquareCheck":"Square"} action={()=>switchAfterCreate.set(!switchAfterCreate())}/></View>
+    </If>
+    <View class="flex-row justify-end items-center gap-2">
       <Button label="Cancel" action={() => w.dialog.set(null)}/>
-      <Button primary label={req.action} disabled={(req.action==="Cherry-pick" && !!merge && !parent()) || (input && !name().trim()) || !!w.writing() || w.busy().includes("Changes")} action={execute}/>
+      <If when={req.action==="Tag" && w.remotes().length===1}>
+        <Button label="Create & Push" disabled={disabled()} action={()=>execute(w.remotes()[0])}/>
+      </If>
+      <If when={req.action==="Tag" && w.remotes().length>1}>
+        <MenuButton accessibilityLabel="Create & Push" disabled={disabled()}
+          items={w.remotes().map(remote=>({id:remote,label:remote}))} onSelect={e=>execute(e.id)}
+          class="flex-row items-center gap-1 px-2 rounded-md hover:bg-black/5 dark:hover:bg-white/10"
+          style={{height:layout.button,opacity:disabled()?0.48:1}}>
+          <Label text={t("Create & Push")}/><Icon name="ChevronDown" size={11} color={colors().muted}/>
+        </MenuButton>
+      </If>
+      <Button primary label={req.action} disabled={disabled()} action={()=>execute()}/>
     </View>
   </View>;
 }

@@ -52,7 +52,7 @@ export async function loadSettings() {
     if (style.family && !(await installed()).some(f=>f.family===style.family)) style.family="";
     settings.set({
       performance:parsePerformance(data.performance),
-      git:parseGit(data.git,stash==="true"),
+      git:parseGit(data.git,stash==null?undefined:stash==="true"),
       keys:parseKeys(data.keys),
       appearance:style,
       scheme:data.scheme==="dark" || data.scheme==="light"?data.scheme:"system",

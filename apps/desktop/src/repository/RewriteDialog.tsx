@@ -80,7 +80,7 @@ export function RestoreDialog(p:{w:Workbench}) {
       <Label text={"Restore "+point().head+" before rewrite?"} size="title" bold/>
       <Label text={shortSha(point().sha)+" → "+shortSha(point().original)} mono tone="accent"/>
       <Label text={t("This changes local history and files. Remotes stay unchanged.")} tone="modified" size="meta"/>
-      <View class="flex-row justify-end">
+      <View class="flex-row justify-end gap-2">
         <Button label="Cancel" action={()=>w.restoring.set(false)}/>
         <Button label="Restore history" primary disabled={!!w.writing() || w.busy().includes("Changes")} action={()=>{
           const saved=point();

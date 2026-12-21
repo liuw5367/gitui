@@ -98,7 +98,7 @@ export function MergeViewer(p:{w:Workbench; conflict:Conflict; source:MergeSourc
       {pane("Result",result,"result")}
       {pane(rebase?"Replayed commit":"Theirs",()=>block().right,"right")}
     </View>}>{pane("Full result",result,"result")}</If>
-    <View class="flex-row items-center gap-1 p-1" style={{backgroundColor:colors().toolbar}}>
+    <View class="flex-row items-center p-1" style={{gap:confirm()?8:4,backgroundColor:colors().toolbar}}>
       <If when={confirm()} else={<>
         <If when={!complete()}>
           <Each of={["Left","Both","Right"] as PickSide[]}>{item=>

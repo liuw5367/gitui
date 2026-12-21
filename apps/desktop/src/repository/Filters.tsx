@@ -76,7 +76,7 @@ export function Filters(p:{w:Workbench;width:number;height:number;close:()=>void
         <Label text={branch()?value().slice(value().indexOf("/",5)+1):value()} grow size="meta"/>
       </View>}
     </List>
-    <View class="flex-row items-center gap-1 pt-2" style={{borderTopWidth:1,borderColor:colors().line}}>
+    <View class="flex-row items-center gap-2 pt-2" style={{borderTopWidth:1,borderColor:colors().line}}>
       <Label grow tone="muted" size="small" text={t("Branches")+" "+branches().length+" · "+t("Authors")+" "+authors().length}/>
       <Button label="Clear" action={()=>{branches.set([]); authors.set([]);}}/>
       <Button label="Cancel" action={p.close}/>

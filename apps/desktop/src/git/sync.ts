@@ -14,6 +14,12 @@ export async function remotes(git:Git) {
   return (await git.run(["remote"])).split("\n").filter(name=>name && !name.startsWith("-") && !name.includes("\uFFFD"));
 }
 
+export async function pushTag(git:Git,name:string,remote:string) {
+  if (!(await remotes(git)).includes(remote)) throw Error("Remote changed. Refresh and retry.");
+  const ref="refs/tags/"+name;
+  await git.run(["push","--no-follow-tags","--recurse-submodules=no","--",remote,ref+":"+ref],{timeout:120000});
+}
+
 export async function sync(git:Git,req:SyncRequest):Promise<string|void> {
   const now = await verify(git,req);
   const {action,remote} = req;

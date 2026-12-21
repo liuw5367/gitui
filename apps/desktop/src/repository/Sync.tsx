@@ -123,10 +123,10 @@ export function SyncDialog(p:{w:Workbench}) {
       </If>
       <If when={req().action.startsWith("Pull")}>
         <Label text={req().ref?.upstream+" → "+req().head} tone="accent"/>
-        <Button label="Auto stash" icon={req().autoStash?"SquareCheck":"Square"}
-          action={()=>w.syncDialog.set({...req(),autoStash:!req().autoStash})}/>
+        <View class="flex-row"><Button label="Auto stash" icon={req().autoStash?"SquareCheck":"Square"}
+          action={()=>w.syncDialog.set({...req(),autoStash:!req().autoStash})}/></View>
       </If>
-      <View class="flex-row justify-end">
+      <View class="flex-row justify-end gap-2">
         <Button label="Cancel" action={()=>w.syncDialog.set(null)}/>
         <Button label={req().action} primary disabled={req().action==="Force push" && (!preview() || !target() || typed()!==target())}
           action={()=>{ typed.set(""); run(w,req()); }}/>
