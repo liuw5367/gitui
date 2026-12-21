@@ -150,13 +150,13 @@ function SessionToolbar(p:Parameters<typeof Workspace>[0] & {narrow:boolean;meas
         <SyncMenu w={w}/>
         <Button label={refreshing() ? "Refreshing…" : "Refresh"} icon="RefreshCw" compact disabled={refreshing() || !!w.writing()} action={refresh}/>
         <Button label="Open repository path" compact icon="FolderOpen" action={()=>void openRepository()}/>
+        <Button label="Open in terminal" compact icon="FileTerminal" action={()=>void openRepository(true)}/>
         <Button label="Open file editor" compact icon="FileCode" action={()=>w.editorPath.set(w.active()?.source==="commit"?"":w.active()?.path ?? "")}/>
         <Button label="Toggle sidebar" icon="PanelLeft" compact action={sidebar} />
         <Button label={failed() ? "View errors" : "Activity"} icon={failed() ? "CircleAlert" : "RotateCcwClock"}
           compact action={toggleActivity} />
         <Button label="Settings" compact icon="Settings2" disabled={!!w.writing()} action={p.settings}/>
         <Button label="Gallery" icon="Layers" compact action={openGallery} />
-        <Button label="Open in terminal" compact icon="FileTerminal" action={()=>void openRepository(true)}/>
       </View>
     </View>
     <Recovery w={w}/>
