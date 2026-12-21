@@ -1,4 +1,10 @@
-import { mergeSource, mergePatch, type MergeSource, type Selection } from "./mergeBlocks";
+import {
+  recoverBase,
+  mergeSource,
+  mergePatch,
+  type MergeSource,
+  type Selection,
+} from "./mergeBlocks";
 import type { Git } from "./executor";
 import type { Change } from "./parse";
 import { pending, type Pending } from "./operation";
@@ -99,6 +105,11 @@ export async function conflictPreview(git: Git, file: Change) {
     conflict.theirs?.mode.startsWith("100")
   )
     conflict.merge = await readMerge(git, file.path).catch(() => undefined);
+  const base = stage(conflict.stages, 1);
+  if (conflict.merge?.blocks.some((b) => b.base === undefined) && base?.mode.startsWith("100")) {
+    const data = await contents(git, { ...file, object: base.oid }).catch(() => undefined);
+    if (data?.text !== undefined) recoverBase(conflict.merge, data.text);
+  }
   return { conflict };
 }
 

@@ -48,3 +48,19 @@ test("custom text supports empty choices, full overrides and marker checks", () 
   expect(mergePatch(data, ["Left", "Right"], "hand edited").includes("+hand edited")).toBe(true);
   expect(() => mergePatch(data, ["Left", "Right"], "<<<<<<< HEAD")).toThrow();
 });
+
+import { autoPick, recoverBase } from "../src/git/mergeBlocks";
+test("automatic resolutions preserve line endings, reject overlaps and unmatched base context", () => {
+  const raw = "start\n<<<<<<< HEAD\nA\r\nb\r\n=======\na\r\nB\r\n>>>>>>> right\nend";
+  const s = source(raw)!;
+  const b = s.blocks[0];
+  recoverBase(s, "manual\na\r\nb\r\nend");
+  expect(autoPick(b)).toBe(undefined);
+  recoverBase(s, "start\na\r\nb\r\nend");
+  expect(assemble(s, [autoPick(b)])).toBe("start\nA\r\nB\r\nend");
+  expect(autoPick({ ...b, right: "other\r\nB\r\n" })).toBe(undefined);
+  expect(autoPick({ ...b, right: "insert\n" + b.right })).toBe(undefined);
+  expect(autoPick({ ...b, base: b.left, right: "" })).toEqual({ text: "", automatic: true });
+  expect(autoPick(source(first)!.blocks[0])).toBe(undefined);
+  expect(source(first)!.blocks[0].base).toBe("old\r\n");
+});

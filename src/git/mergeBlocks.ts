@@ -1,7 +1,7 @@
 import { previewLimit } from "./previewLimit";
 
 export type PickSide = "Left" | "Right" | "Both";
-export type Selection = PickSide | { text: string } | undefined;
+export type Selection = PickSide | { text: string; automatic?: boolean } | undefined;
 export type MergeDraft = {
   text: string;
   stages: string;
@@ -9,7 +9,14 @@ export type MergeDraft = {
   picks: Selection[];
   full?: string;
 };
-export type Block = { start: number; end: number; left: string; right: string; line: number };
+export type Block = {
+  start: number;
+  end: number;
+  base?: string;
+  left: string;
+  right: string;
+  line: number;
+};
 export type MergeSource = { text: string; pathHeader: string; blocks: Block[] };
 
 // 从 Git 对空文件的新增补丁还原工作区正文。保留原始行尾和 Git 已转义的路径。
@@ -43,6 +50,7 @@ export function mergeSource(patch: string): MergeSource | undefined {
   let start = -1,
     left = -1,
     base = -1,
+    baseStart = -1,
     middle = -1,
     right = -1,
     line = 0,
@@ -59,6 +67,7 @@ export function mergeSource(patch: string): MergeSource | undefined {
     } else if (mark.startsWith("||||||| ")) {
       if (start < 0 || base >= 0 || middle >= 0) return;
       base = offset;
+      baseStart = next;
     } else if (mark === "=======") {
       if (start < 0 || middle >= 0) return;
       middle = offset;
@@ -70,6 +79,7 @@ export function mergeSource(patch: string): MergeSource | undefined {
         end: next,
         left: text.slice(left, base < 0 ? middle : base),
         right: text.slice(right, offset),
+        base: base < 0 ? undefined : text.slice(baseStart, middle),
         line,
       });
       start = left = base = middle = right = -1;
@@ -156,4 +166,54 @@ export function replacementPatch(source: { text: string; pathHeader: string }, r
     old.body +
     next.body
   );
+}
+
+// 普通 merge 标记不带祖先。只有用相同行数切分且所有块外内容逐字匹配时才恢复基线。
+export function recoverBase(source: MergeSource, original: string) {
+  const blocks = source.blocks;
+  if (
+    blocks.some(
+      (b) => b.base !== undefined || b.left.split("\n").length !== b.right.split("\n").length,
+    )
+  )
+    return;
+  const bases: string[] = [];
+  let start = 0,
+    pos = 0;
+  for (const b of blocks) {
+    const before = source.text.slice(start, b.start);
+    if (!original.startsWith(before, pos)) return;
+    pos += before.length;
+    const left = pos;
+    const count = b.left.split("\n").length - 1;
+    for (let i = 0; i < count; i++) {
+      const end = original.indexOf("\n", pos);
+      if (end < 0) return;
+      pos = end + 1;
+    }
+    bases.push(original.slice(left, pos));
+    start = b.end;
+  }
+  if (original.slice(pos) !== source.text.slice(start)) return;
+  blocks.forEach((b, i) => (b.base = bases[i]));
+}
+
+// 仅合并双方相同或只有一方改过的行。插删错位和同一行的两种修改交给用户。
+export function autoPick(b: Block): Selection {
+  const auto = (text: string) => ({ text, automatic: true });
+  if (b.left === b.right) return auto(b.left);
+  if (b.base === undefined) return;
+  if (b.base === b.left) return auto(b.right);
+  if (b.base === b.right) return auto(b.left);
+  const base = b.base.split("\n"),
+    left = b.left.split("\n"),
+    right = b.right.split("\n");
+  if (left.length !== base.length || right.length !== base.length) return;
+  const result: string[] = [];
+  for (let i = 0; i < base.length; i++) {
+    if (left[i] === right[i] || base[i] === right[i]) result.push(left[i]);
+    else if (base[i] === left[i]) result.push(right[i]);
+    else return;
+  }
+  return auto(result.join("\n"));
 }
