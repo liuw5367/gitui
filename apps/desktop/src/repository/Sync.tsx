@@ -99,6 +99,7 @@ export function SyncDialog(p:{w:Workbench}) {
           <>
             <Label text={req().lease?t("Last fetched"):t("No tracking ref · latest local commits")} size="small" tone="muted"/>
             <Label text={t("Local only")+" · "+(data().counts[0] || req().head)} tone="accent" bold size="meta"/>
+            <If when={data().tips.length}><CommitPreview rows={data().tips}/></If>
             <If when={data().outgoing.length}><CommitPreview rows={data().outgoing}/></If>
             <If when={req().lease}>
               <Label text={t(req().action==="Force push"?"Remote commits to replace":"Remote only")+" · "+data().counts[1]}

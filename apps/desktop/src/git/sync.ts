@@ -113,5 +113,6 @@ export async function previewSync(git:Git,local:string,remote?:string) {
   const counts=remote?(await git.run(["rev-list","--left-right","--count",local+"..."+remote,"--"])).trim().split("\t"):["",""];
   const outgoing=await subjects(remote?remote+".."+local:local,!remote);
   const incoming=remote?await subjects(local+".."+remote):[];
-  return {counts,outgoing,incoming};
+  const tips=remote && !outgoing.length && !incoming.length?await subjects(local,true):[];
+  return {counts,outgoing,incoming,tips};
 }

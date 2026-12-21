@@ -2,10 +2,11 @@ import { uiFamily } from "../design/appearance";
 import { t } from "../settings/i18n";
 import { CommitPreview } from "./CommitPreview";
 import { Sequence } from "./Sequence";
-import { cleanup, computed, signal, View } from "nsh";
+import { cleanup, computed, effect, signal, View } from "nsh";
 import { Input } from "nsh/base";
 import { colors, type } from "../design/theme";
-import { shortSha } from "../git/parse";
+import { commitById } from "../git/history";
+import { shortSha, type Commit } from "../git/parse";
 import { prepare, applyPlan, restore, todo, type Row, type Plan, type Rewrite } from "../git/rewrite";
 import { Label, Button } from "../ui/Controls";
 import type { Workbench } from "./workbench";
@@ -75,12 +76,22 @@ export function RewriteDialog(p:{w:Workbench;request:Rewrite}) {
 
 export function RestoreDialog(p:{w:Workbench}) {
   const w=p.w;
+  const commits=signal<Commit[]>([]);
+  effect(()=>{
+    const point=w.restoring()?w.undo():null;
+    commits.set([]);
+    if (!point) return;
+    void w.read("Restore preview",async git=>[await commitById(git,point.sha),await commitById(git,point.original)].filter(Boolean),commits.set);
+    return ()=>w.cancel("Restore preview");
+  });
   return <If when={w.restoring()?w.undo():null}>{point => <>
     <View class="absolute inset-0 bg-black/10" onPress={()=>w.restoring.set(false)}/>
     <View class="absolute self-center p-4 gap-3 rounded-xl shadow-lg"
       style={{top:52,width:420,backgroundColor:colors().canvas,borderColor:colors().line,borderWidth:1}}>
       <Label text={"Restore "+point().head+" before rewrite?"} size="title" bold/>
-      <Label text={shortSha(point().sha)+" → "+shortSha(point().original)} mono tone="accent"/>
+      <If when={commits().length} else={<Label text={w.errors()["Restore preview"] || t("Loading…")} size="meta" tone="muted"/>}>
+        <CommitPreview rows={commits()}/>
+      </If>
       <Label text={t("This changes local history and files. Remotes stay unchanged.")} tone="modified" size="meta"/>
       <View class="flex-row justify-end gap-2">
         <Button label="Cancel" action={()=>w.restoring.set(false)}/>

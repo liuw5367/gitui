@@ -1,16 +1,27 @@
 import { chinese, t } from "../settings/i18n";
 import { Icon } from "../ui/Icon";
-import { signal, View } from "nsh";
+import { effect, signal, View } from "nsh";
 import { MenuButton } from "nsh/base";
 import { colors } from "../design/theme";
 import { Label, Button } from "../ui/Controls";
 import { pending, type Pending } from "../git/operation";
+import { CommitPreview } from "./CommitPreview";
+import { commitById } from "../git/history";
+import type { Commit } from "../git/parse";
 import { recover, type Resolution } from "../git/recovery";
 import type { Workbench } from "./workbench";
 
 export function Recovery(p:{w:Workbench}) {
   const w=p.w;
   const confirm=signal<{state:Pending;action:Resolution;path?:string}|null>(null);
+  const commits=signal<Commit[]>([]);
+  effect(()=>{
+    const choice=confirm();
+    commits.set([]);
+    if (!choice || choice.path) return;
+    void w.read("Recovery preview",async git=>[await commitById(git,choice.state.target)].filter(Boolean),commits.set);
+    return ()=>w.cancel("Recovery preview");
+  });
   const conflicts=()=>w.files().filter(f=>f.source==="conflict");
   const review=()=>{ w.sidebar.set(true); w.showTab("Changes"); w.showFile(conflicts()[0]); };
   const strip=()=>({backgroundColor:colors().toolbar,borderBottomWidth:1,borderColor:colors().line});
@@ -52,7 +63,8 @@ export function Recovery(p:{w:Workbench}) {
         <If when={state().kind!=="Merge"}><Button label="Skip" disabled={!!w.writing()} action={()=>confirm.set({state:state(),action:"Skip"})}/></If>
         <Button label="Abort" disabled={!!w.writing()} action={()=>confirm.set({state:state(),action:"Abort"})}/>
       </View>
-      <If when={confirm()}>{choice =>
+      <If when={confirm()}>{choice => <>
+        <If when={commits().length}><CommitPreview rows={commits()}/></If>
         <View class="flex-row items-center gap-2">
           <Label grow size="meta" tone="negative" text={choice().path ? "Stage edited file: "+choice().path :
             choice().action==="Skip" ? "Discard resolution edits and skip the current commit?" :
@@ -60,7 +72,7 @@ export function Recovery(p:{w:Workbench}) {
           <Button label="Cancel" action={()=>confirm.set(null)}/>
           <Button primary label={"Confirm "+choice().action} action={execute}/>
         </View>
-      }</If>
+      </>}</If>
     </View>
   }</If>;
 }
