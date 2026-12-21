@@ -1,3 +1,4 @@
+import { stashRowKey } from "../git/stash";
 import { stashMenu } from "./StashManager";
 import { splitPreference } from "../ui/split";
 import { t } from "../settings/i18n";
@@ -47,7 +48,7 @@ export function Timeline(p: {w: Workbench}) {
   const showGraph = () => !p.w.fileScope() && !p.w.search() && !p.w.authors().length;
   const picked = computed(()=>new Set(p.w.picked().map(item=>item.sha)));
   const stashRows=computed(()=>!p.w.start() && !p.w.filtered() && showGraph()?p.w.stashes().map(stash=>({
-    sha:"stash:"+stash.index+":"+stash.oid,parents:stash.parent?[stash.parent]:[],title:stash.title,author:"",email:"",
+    sha:stashRowKey(stash),parents:stash.parent?[stash.parent]:[],title:stash.title,author:"",email:"",
     committer:"",authored:stash.time ?? 0,time:stash.time ?? 0,stash,
   })):[]);
   const historyRows=computed(()=>[...stashRows(),...p.w.history()]);
@@ -64,10 +65,10 @@ export function Timeline(p: {w: Workbench}) {
   effect(() => {
     const target = p.w.target();
     if (!target || scrolled===target || p.w.busy().includes("History")) return;
-    const index = p.w.history().findIndex(c => c.sha === target.sha);
+    const index = historyRows().findIndex(c => c.sha === target.sha);
     if (index >= 0) {
       const timer = setTimeout(() => {
-        ref?.scrollToIndex({index:index+stashRows().length,viewPosition:0.35,animated:false});
+        ref?.scrollToIndex({index,viewPosition:0.35,animated:false});
         scrolled=target;
       },40);
       return () => clearTimeout(timer);
@@ -150,7 +151,7 @@ export function Timeline(p: {w: Workbench}) {
         if(step) move(step,e.modifiers.shift); }}>
       {c => <View class="flex-row items-center px-4 gap-3 hover:bg-black/5 dark:hover:bg-white/10"
         style={{height:layout.historyRow,backgroundColor:(stashes().has(c().sha) ? p.w.selectedStash()?.oid===stashes().get(c().sha)?.oid &&
-          p.w.selectedStash()?.index===stashes().get(c().sha)?.index : picked().size ? picked().has(c().sha) : p.w.selected()?.sha === c().sha) ? colors().selected : undefined}}
+          p.w.selectedStash()?.index===stashes().get(c().sha)?.index || p.w.target()?.sha===c().sha : picked().size ? picked().has(c().sha) : p.w.selected()?.sha === c().sha) ? colors().selected : undefined}}
         onContextMenu={e=>{const stash=stashes().get(c().sha); if(stash) stashMenu(p.w,stash,e);
           else if(currentRow(c().sha)) context(p.w,{kind:"Commit",name:c().title,sha:c().sha,current:false},e);}}
         tooltip={<Hint label={c().title+" · "+c().author+" <"+c().email+">"}/>} role="button" focusable onPress={e => {const stash=stashes().get(c().sha); if(stash) p.w.selectStash(stash,c());

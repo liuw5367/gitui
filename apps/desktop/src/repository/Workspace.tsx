@@ -2,7 +2,7 @@ import { run } from "process";
 import { shortcut, settingsOpen } from "../settings/shortcuts";
 import { RemoteDialog } from "./RemotePanel";
 import { FileEditor } from "./FileEditor";
-import { StashManager } from "./StashManager";
+import { StashConfirmation } from "./StashManager";
 import { RewriteDialog, RestoreDialog } from "./RewriteDialog";
 import { LinePicker } from "./LinePicker";
 import { Recovery } from "./Recovery";
@@ -51,7 +51,7 @@ export function Workspace(p: { w: Workbench; settings:()=>void; switcher: () => 
       return <>
         <StatusBar w={w} />
         <If when={w.editorPath()!==null}><FileEditor w={w}/></If>
-        <If when={w.stashOpen()}><StashManager w={w} /></If>
+        <If when={w.stashAction()}>{req=><StashConfirmation w={w} request={req()}/>}</If>
         <SyncDialog w={w}/>
         <If when={w.remoteDialog()}>{request=><RemoteDialog w={w} request={request()}/>}</If>
         <BranchDialog w={w} left={Math.min(width()-336,layout.repositoryLeft+repositoryWidth()+17)} />
@@ -86,7 +86,7 @@ function SessionToolbar(p:Parameters<typeof Workspace>[0] & {narrow:boolean;meas
   function toggleActivity() { activity.set(!activity()); }
   function panel(tab:string) { w.sidebar.set(true); w.showTab(tab); }
   function ready() {
-    return !w.version() && !p.picking && !w.writing() && !w.dialog() && !w.syncDialog() && !w.remoteDialog() && !w.stashOpen() &&
+    return !w.version() && !p.picking && !w.writing() && !w.dialog() && !w.syncDialog() && !w.remoteDialog() && !w.stashAction() &&
       !w.filtering() && !w.rewrite() && !w.restoring() && !w.lines() && !w.discard().length && w.editorPath()===null;
   }
   function bind(id:Parameters<typeof shortcut>[0],run:()=>void) {
@@ -106,7 +106,7 @@ function SessionToolbar(p:Parameters<typeof Workspace>[0] & {narrow:boolean;meas
   cleanup(keymap.bind("escape", () => {
     if (settingsOpen()) return;
     if(w.version()) w.version.set(null);
-    else if (w.editorPath()!==null) w.editorPath.set(null); else if (w.stashOpen()) w.stashOpen.set(false); else if (activity()) activity.set(false);
+    else if (w.editorPath()!==null) w.editorPath.set(null); else if (w.stashAction()) w.stashAction.set(null); else if (activity()) activity.set(false);
     else if (w.lines()) w.lines.set(false);
     else if (w.restoring()) w.restoring.set(false);
     else if (w.rewrite()) w.rewrite.set(null);
@@ -163,7 +163,7 @@ function SessionToolbar(p:Parameters<typeof Workspace>[0] & {narrow:boolean;meas
     <If when={!w.pending() && !w.files().some(f=>f.source==="conflict") ? w.recoveryStash() : null}>{entry=>
       <View class="flex-row items-center gap-2 px-3 py-1" style={{backgroundColor:colors().chip}}>
         <Label text={"Saved edits · "+entry().title} tone="modified" grow/>
-        <Button label="Review stash" disabled={!!w.writing()} action={()=>w.inspectStash(entry())}/>
+        <Button label="Review stash" disabled={!!w.writing()} action={()=>w.locateStash(entry())}/>
       </View>
     }</If>
   </>;

@@ -48,7 +48,7 @@ function Preview(p:{w:Workbench;width:()=>number;height:()=>number;top:()=>numbe
   const nav = navigation(message => w.errors.update(errors => ({...errors,Diff:message})));
   effect(()=>{ if (!w.preview().patch) { nav.reset(); actions.reset(); } });
   function jump(forward:boolean) {
-    if (!w.version() && !w.stashOpen() && w.preview().patch && !w.filtering() && !w.lines()) void nav.jump(forward);
+    if (!w.version() && !w.stashAction() && w.preview().patch && !w.filtering() && !w.lines()) void nav.jump(forward);
   }
   shortcut("next",() => jump(true),{when:"notEditing"});
   shortcut("previous",() => jump(false),{when:"notEditing"});

@@ -62,7 +62,7 @@ export function Draft(p: { w: Workbench; group: string }) {
       edit(body.trimEnd());
     });
   }
-  const disabled = () => w.lines() || w.files().some(f=>f.source==="conflict") || w.restoring() || !!w.rewrite() || !!w.dialog() || !!w.syncDialog() || !!w.pending() || !!w.writing() || w.busy().includes("Changes") || !text().trim() || w.busy().includes("Amend") || (!amend() && !w.checked().size);
+  const disabled = () => w.lines() || w.files().some(f=>f.source==="conflict") || w.restoring() || !!w.rewrite() || !!w.dialog() || !!w.syncDialog() || !!w.stashAction() || !!w.pending() || !!w.writing() || w.busy().includes("Changes") || !text().trim() || w.busy().includes("Amend") || (!amend() && !w.checked().size);
   function submit(sync = false) {
     if (disabled()) return;
     const message = text();

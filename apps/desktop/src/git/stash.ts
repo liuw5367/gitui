@@ -3,6 +3,7 @@ import type { Git } from "./executor";
 import { pending } from "./operation";
 
 export interface Stash { oid:string; title:string; index?:number; parent?:string; time?:number }
+export const stashRowKey=(stash:Stash)=>"stash:"+stash.index+":"+stash.oid;
 export const listArgs=["stash","list","-1","--format=%H%x00%gs"];
 export async function latestStash(git:Git):Promise<Stash|null> {
   const [oid,title]=(await git.run(listArgs)).trimEnd().split("\0");

@@ -1,10 +1,12 @@
 import { remoteDetails, type Remote } from "../git/remotes";
+import { stashRowKey } from "../git/stash";
 import { stashMenu } from "./StashManager";
 import { Favorite } from "./BranchPicker";
 import { t } from "../settings/i18n";
 import { refRows } from "./refTree";
 import { context } from "./BranchMenu";
 import { cleanup, computed, effect, signal, Scroll, View } from "nsh";
+import { Menu } from "nsh/desktop";
 import { Input, MenuButton } from "nsh/base";
 import { colors } from "../design/theme";
 import { searchStyle, Hint, Label } from "../ui/Controls";
@@ -114,14 +116,16 @@ export function Branches(p: { w: Workbench; gutter:number }) {
         </If>
       }</Each>
       <If when={stashes().length || !searching()}>
-        <View role="button" class="flex-row items-center gap-1 py-2" onPress={()=>toggle("Stashes")}>
+        <View role="button" class="flex-row items-center gap-1 py-2" onPress={()=>toggle("Stashes")}
+          onContextMenu={e=>{void Menu.popup([{label:t("Save stash"),disabled:!!p.w.pending() || !!p.w.writing() || !p.w.files().length,
+            onSelect:()=>p.w.stashAction.set({action:"Save"})}],e.pagePosition).catch(err=>p.w.errors.update(old=>({...old,Menu:String(err)})));}}>
           <Icon name={closed().has("Stashes") && !searching()?"ChevronRight":"ChevronDown"} color={colors().muted} size={13}/>
           <Label text={t("Stashes")+" · "+stashes().length} tone="muted" size="meta" bold/>
         </View>
         <If when={searching() || !closed().has("Stashes")}>
-          <Each of={stashes()}>{stash=><View role="button" accessibilityLabel={"View stash "+stash().index} focusable
-            onPress={()=>p.w.inspectStash(stash())} onContextMenu={e=>stashMenu(p.w,stash(),e)}
-            class="flex-row gap-2 items-center px-1 rounded-md hover:bg-black/5 dark:hover:bg-white/10" style={{height:24}}>
+          <Each of={stashes()}>{stash=><View role="button" accessibilityLabel={"Locate stash "+stash().index} focusable
+            onPress={()=>p.w.locateStash(stash())} onContextMenu={e=>stashMenu(p.w,stash(),e)}
+            class="flex-row gap-2 items-center px-1 rounded-md hover:bg-black/5 dark:hover:bg-white/10" style={{height:24,backgroundColor:p.w.target()?.sha===stashRowKey(stash())?colors().selected:undefined}}>
             <Icon name="FolderGit2" size={14} color={colors().accent}/>
             <Label text={"stash@{"+stash().index+"} · "+stash().title} size="meta" grow/>
           </View>}</Each>

@@ -1,7 +1,7 @@
 import type { DraftFile } from "../git/editor";
 import { stashFiles, stashHistory } from "../git/stashHistory";
 import type { MergeDraft } from "../git/mergeBlocks";
-import { type Stash } from "../git/stash";
+import { stashRowKey, type Stash } from "../git/stash";
 import { conflictPreview } from "../git/conflicts";
 import { binaryDetails, imagePreview, type Preview } from "../git/media";
 import type { Rewrite, RestorePoint } from "../git/rewrite";
@@ -56,13 +56,25 @@ export class Workbench extends Session {
     this.recentBranches.set([full,...this.recentBranches().filter(id=>id!==full)].slice(0,6));
     this.saveBranches("recent",this.recentBranches());
   }
-  stashOpen=signal(false);
   stashes=signal<Stash[]>([]);
-  stashTarget=signal<{stash:Stash;action?:"Apply"|"Pop"|"Drop"}|null>(null);
-  inspectStash(stash:Stash,action?:"Apply"|"Pop"|"Drop") {
-    if (this.writing()) return;
-    this.stashTarget.set({stash,action});
-    this.stashOpen.set(true);
+  stashAction=signal<{action:"Save"}|{stash:Stash;action:"Apply"|"Pop"|"Drop"}|null>(null);
+  locateStash(stash:Stash) {
+    this.selectedStash.set(null);
+    this.anchor="";
+    this.picked.set([]);
+    this.selected.set(null);
+    this.tree.set(false);
+    this.comparing.set(false);
+    this.filtering.set(false);
+    this.showTab("Branches");
+    if (this.start() || this.search() || this.filtered() || this.fileScope() || this.busy().includes("History")) {
+      this.fileScope.set(null);
+      this.branches.set([]);
+      this.authors.set([]);
+      this.search.set("");
+      this.loadHistory();
+    }
+    this.target.set({sha:stashRowKey(stash)});
   }
   recoveryStash=signal<Stash|null>(null);
   autoStash=()=>settings().git.autoStash;
@@ -142,7 +154,7 @@ export class Workbench extends Session {
     this.refs.set([]);
     this.stash.set(null);
     this.stashes.set([]);
-    this.stashTarget.set(null);
+    this.stashAction.set(null);
     this.remoteDialog.set(null);
     this.recoveryStash.set(null);
     this.target.set(null);
@@ -430,6 +442,16 @@ export class Workbench extends Session {
     });
     void this.read("Stash",stashHistory,rows=>{
       this.stashes.set(rows);
+      const selected=this.selectedStash();
+      if (selected) {
+        const match=rows.find(row=>row.index===selected.index && row.oid===selected.oid) ?? rows.find(row=>row.oid===selected.oid);
+        if (match) this.selectedStash.set(match);
+        else {
+          this.selectedStash.set(null);
+          this.selected.set(null);
+          if (this.tab()==="Commit") this.showTab("Changes");
+        }
+      }
       this.stash.set(rows[0] ?? null);
       this.recoveryStash.set(rows.find(row=>row.title.includes(": GitUI · Auto · ")) ?? null);
     });

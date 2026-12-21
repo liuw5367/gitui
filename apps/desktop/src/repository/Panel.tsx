@@ -4,7 +4,6 @@ import { changeFiles } from "../git/write";
 import type { Change } from "../git/parse";
 import { identity } from "../ui/files/tree";
 import { t } from "../settings/i18n";
-import { StashActions } from "./StashActions";
 import { FileActions, ConfirmDiscard } from "./FileActions";
 import { ListManager } from "./ListManager";
 import { Draft } from "./Draft";
@@ -66,7 +65,6 @@ export function Panel(p: { w: Workbench; width:number }) {
     <View class="flex-row items-center">
       <Label text={t(manage()?"Manage lists":w.lists().staging ? "Git Staging Area" : "Changelists")} bold grow />
       <If when={!manage()}>
-      <StashActions w={w} />
       <FileActions w={w} />
       </If>
       <Button compact icon={manage() ? "X" : "Settings2"} label="Manage lists" disabled={!!w.writing()} action={() => manage.set(!manage())} />
