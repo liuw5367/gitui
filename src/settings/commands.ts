@@ -1,4 +1,4 @@
-import { cleanup, keymap, signal } from "nsh";
+import { cleanup, computed, keymap, signal } from "nsh";
 import { actions, type Action } from "./actions";
 import { settings } from "./store";
 import { chinese } from "./i18n";
@@ -33,9 +33,11 @@ export function command(
   enabled = () => true,
   when?: Handler["when"],
 ) {
-  const item = { id, run, enabled, when };
+  // 菜单只订阅可用性变化，避免每次 Git 忙碌状态变化都重建原生菜单。
+  const item = { id, run, enabled: computed(enabled), when };
   handlers.update((list) => [item, ...list]);
   cleanup(() => handlers.update((list) => list.filter((entry) => entry !== item)));
+  return item.enabled;
 }
 // NSH 0.10.1 的 macOS 菜单会把带 Shift 的自定义组合误匹配到不带 Shift 的按键。
 // 这些组合由 keymap 精确匹配，菜单只显示键位。普通组合保留原生快捷键列。

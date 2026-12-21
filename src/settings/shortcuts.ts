@@ -1,5 +1,5 @@
 import { command } from "./commands";
-import { effect, keymap, signal, type KeyBindingOptions } from "nsh";
+import { computed, effect, keymap, signal, type KeyBindingOptions } from "nsh";
 import { settings } from "./store";
 import type { Action } from "./actions";
 
@@ -14,9 +14,11 @@ export function shortcut(
   options?: KeyBindingOptions,
   enabled?: () => boolean,
 ) {
-  if (!options?.overFocused) command(id, run, enabled, options?.when ?? "auto");
+  const available = options?.overFocused
+    ? computed(enabled ?? (() => true))
+    : command(id, run, enabled, options?.when ?? "auto");
   effect(() => {
-    if (settingsOpen() || (enabled && !enabled())) return;
+    if (settingsOpen() || !available()) return;
     const key = settings().keys[id];
     if (key) return keymap.bind(key, run, options);
   });

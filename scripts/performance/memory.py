@@ -144,6 +144,9 @@ with tempfile.TemporaryDirectory(dir="/private/tmp", prefix="gitui-perf-") as di
     (app/"probe.ts").write_text("export const live={sessions:0,commits:0};")
     # 在临时副本统计实际启动的 Git 命令，避免低频进程采样漏掉短命令。
     inject("probe.ts","sessions:0","gitStarted:0,gitActive:0,sessions:0")
+    inject("probe.ts","sessions:0","menuBuilds:0,sessions:0")
+    inject("src/settings/menu.ts","import { menuItems", 'import { live } from "../../probe";\nimport { menuItems')
+    inject("src/settings/menu.ts","    Menu.setApplicationMenu([","    live.menuBuilds++; Menu.setApplicationMenu([")
     executor="src/git/executor.ts"
     inject(executor,'import { spawn }','import { live } from "../../probe";\nimport { spawn }')
     inject(executor,"      const stop = () => child.kill();", """      if(executable==="git"){live.gitStarted++;live.gitActive++;}
