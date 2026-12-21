@@ -38,7 +38,7 @@ export function Timeline(p: {w: Workbench}) {
   let delay: number | undefined;
   cleanup(() => { ref=undefined; });
   effect(()=>{
-    // 会话改变时重置多选，并取消上一仓库的搜索延时。
+    // 会话改变时取消上一仓库的搜索延时。
     void p.w;
     return ()=>clearTimeout(delay);
   });
@@ -55,13 +55,17 @@ export function Timeline(p: {w: Workbench}) {
     }
     return map;
   });
+  // 新查询与刷新回到首行，防止旧滚动位置在新列表底部立即触发翻页。
+  effect(()=>{
+    void p.w.historyReset();
+    ref?.scrollToOffset({offset:0,animated:false});
+  });
   let scrolled: ReturnType<typeof p.w.target> = null;
   effect(() => {
     const target = p.w.target();
-    if (!target) return;
+    if (!target || scrolled===target || p.w.busy().includes("History")) return;
     const index = p.w.history().findIndex(c => c.sha === target.sha);
     if (index >= 0) {
-      if (scrolled===target) return;
       const timer = setTimeout(() => {
         ref?.scrollToIndex({index,viewPosition:0.35,animated:false});
         scrolled=target;
@@ -121,7 +125,8 @@ export function Timeline(p: {w: Workbench}) {
             p.w.more.set(false);
             clearTimeout(delay);
             const owner=p.w;
-            delay = setTimeout(() => { if(p.w===owner) owner.loadHistory(); },240);
+            const text=e.value;
+            delay = setTimeout(() => { if(p.w===owner && owner.search()===text) owner.loadHistory(); },240);
           }} style={searchStyle(wide()?190:104)} />
       </View></If>
     </View>

@@ -15,7 +15,7 @@ import { codeStyle } from "../settings/code";
 import { diff } from "../git/diff";
 import { combined, details } from "../git/details";
 import { transition } from "../design/theme";
-import { history, commitById } from "../git/history";
+import { history, historyOffset } from "../git/history";
 import type { Commit } from "../git/parse";
 import { references, type Ref } from "../git/refs";
 import { defaults, loadLists, reconcile, saveLists } from "./changelists";
@@ -76,7 +76,6 @@ export class Workbench extends Session {
     this.dialog.set({action,target,commits,head:this.head(),sha:this.headSha(),ref:this.current()});
   }
   resetNavigation() {
-    this.cancel("Locate");
     this.target.set(null);
     this.anchor = "";
     this.selected.set(null);
@@ -174,34 +173,43 @@ export class Workbench extends Session {
   history = signal<Commit[]>([]);
   more = signal(false);
   start = signal(0);
+  historyReset = signal(0);
   private pages:Commit[][] = [];
   private windowOptions=settings().performance;
   range() {
     const first = this.start();
     return (first ? (first+1)+"–" : "")+(first+this.history().length)+(this.more()?"+":"");
   }
-  loadHistory(append = false, newer = false) {
+  loadHistory(append = false, newer = false, locateSha = "") {
     if (append && (!this.more() || this.busy().includes("History"))) return;
     if (newer && (!this.start() || this.busy().includes("History"))) return;
-    if (!newer && !append) this.more.set(false);
+    if (!newer && !append) {
+      this.more.set(false);
+      if (!locateSha) this.historyReset.update(value=>value+1);
+    }
     // 同一次翻页序列沿用原来的页长；只有重新加载第一页才切换到新配置。
     const options=append || newer ? this.windowOptions : settings().performance;
     const {pageSize,pages:limit}=options;
-    const offset = newer ? this.start()-pageSize : append ? this.start()+this.pages.length*pageSize : 0;
-    void this.read("History", git => history(git,{file:this.fileScope(),text:this.search(),branches:this.branches(),authors:this.authors()},offset,pageSize), page => {
+    const start = newer ? this.start()-pageSize : append ? this.start()+this.pages.length*pageSize : 0;
+    const query={file:this.fileScope(),text:this.search(),branches:this.branches(),authors:this.authors()};
+    void this.read("History", async git => {
+      const offset=locateSha ? await historyOffset(git,locateSha,pageSize) : start;
+      const page=await history(git,query,offset,pageSize);
+      const target=locateSha ? page.rows.find(c=>c.sha===locateSha) : undefined;
+      if(locateSha && !target) throw Error("Target moved. Refresh and retry.");
+      return {offset,page,target};
+    }, ({offset,page,target}) => {
+      if(target && this.target()?.sha!==target.sha) return;
+      if(target) this.selected.set(target);
       this.windowOptions=options;
       // 按页偏移，避免最后一页不足整页时向前翻页出现缺口。
       const pages = newer ? [page.rows,...this.pages] : append ? [...this.pages,page.rows] : [page.rows];
       const trimmed = pages.length>limit;
       this.pages = newer ? pages.slice(0,limit) : pages.slice(-limit);
-      this.start.set(newer ? offset : append ? this.start()+(trimmed?pageSize:0) : 0);
+      this.start.set(append ? this.start()+(trimmed?pageSize:0) : offset);
       const items = new Map<string,Commit>();
       for (const page of this.pages) for (const row of page) items.set(row.sha,row);
-      const pin = this.selected();
-      if (this.tab() === "Branches" && !this.search() && !this.filtered() && !this.fileScope() && pin && !items.has(pin.sha)) {
-        this.history.set([pin, ...items.values()]);
-      } else
-        this.history.set([...items.values()]);
+      this.history.set([...items.values()]);
       this.more.set(newer ? trimmed || this.more() : page.more);
     });
   }
@@ -234,7 +242,7 @@ export class Workbench extends Session {
     });
   }
   select(c: Commit, mods?:{platform:boolean;shift:boolean}) {
-    this.cancel("Locate");
+    this.target.set(null);
     const all = this.history();
     const start = all.findIndex(row => row.sha===this.anchor);
     const end = all.findIndex(row => row.sha===c.sha);
@@ -266,15 +274,16 @@ export class Workbench extends Session {
     this.full.set(false);
     this.showTab("Branches");
     this.target.set({...ref});
-    this.cancel("Locate");
-    if (this.search() || this.filtered() || this.fileScope()) { this.fileScope.set(null); this.branches.set([]); this.authors.set([]); this.search.set(""); this.loadHistory(); }
-    this.selected.set(this.history().find(c => c.sha === ref.sha) ?? null);
-    if (!this.selected()) void this.read("Locate", git => commitById(git,ref.sha), row => {
-      if (!row) return;
-      this.selected.set(row);
-      this.history.update(old => [row,...old.filter(c => c.sha !== row.sha)]);
-    });
-    this.showFile(null);
+    const filtered=this.search() || this.filtered() || this.fileScope();
+    const row=filtered || this.busy().includes("History")?undefined:this.history().find(c=>c.sha===ref.sha);
+    this.selected.set(row ?? null);
+    if (!row) {
+      this.fileScope.set(null);
+      this.branches.set([]);
+      this.authors.set([]);
+      this.search.set("");
+      this.loadHistory(false,false,ref.sha);
+    }
   }
   lists = signal(defaults());
   moveFiles(paths:string[],id:string) {

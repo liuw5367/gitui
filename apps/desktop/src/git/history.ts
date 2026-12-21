@@ -4,6 +4,25 @@ import type { Git } from "./executor";
 import { historyDefaults } from "../settings/performance";
 export interface HistoryQuery { file?:{path:string;revision:string} | null; text: string; branches?: string[]; authors?: string[] }
 
+// 与默认历史使用同一拓扑顺序。只流式统计对象 ID，不保留整仓提交内容。
+export async function historyOffset(git:Git,sha:string,pageSize:number) {
+  let tail="",position=0,offset=-1;
+  await git.run(["rev-list","--topo-order","--all","--"],{chunk:text=>{
+    if(offset>=0) return;
+    const lines=(tail+text).split("\n");
+    tail=lines.pop()!;
+    for(const line of lines) {
+      if(line===sha) {
+        offset=position-position%pageSize;
+        break;
+      }
+      position++;
+    }
+  }});
+  if(offset<0) throw Error("Target moved. Refresh and retry.");
+  return offset;
+}
+
 export async function history(git: Git, query: HistoryQuery, offset: number, pageSize=historyDefaults.pageSize) {
   const text = query.text.trim();
   const args = ["log","--no-show-signature","--topo-order","-z","--format="+format,
