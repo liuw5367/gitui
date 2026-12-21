@@ -95,7 +95,13 @@ export function Browser() {
     if (preferences()) return keymap.bind("escape",()=>preferences.set(false));
     if (picker()) return keymap.bind("escape",toggle);
   });
-  const matches = () => [...new Set([...paths(),...settings().repositories])].filter(p => p.toLowerCase().includes(query().toLowerCase()));
+  const matches=(path:string)=>path.toLowerCase().includes(query().toLowerCase());
+  const recentMatches=()=>[...new Set(paths())].filter(matches);
+  const scannedMatches=()=>{
+    const recent=new Set(paths());
+    return [...new Set(settings().repositories)].filter(path=>!recent.has(path) && matches(path));
+  };
+  const firstMatch=()=>recentMatches()[0] ?? scannedMatches()[0] ?? "";
   return <View class="flex-1" style={{ backgroundColor: colors().sidebar }}>
     <If when={!session()}>
       <TitleBar accessibilityLabel="Welcome title bar" style={{height:layout.toolbar}}/>
@@ -114,24 +120,35 @@ export function Browser() {
         <View class="flex-row items-center gap-2">
           <Input autoFocus onKeyDown={e=>{if(e.key==="Escape" && picker()) toggle();}} accessibilityLabel="Repository path" class="flex-1" placeholder={t("Search or paste an absolute path")}
             value={query()} onChange={e => query.set(e.value)}
-            onSubmit={() => activate(query().startsWith("/") ? query() : matches()[0])}
+            onSubmit={() => activate(query().startsWith("/") ? query() : firstMatch())}
             style={fieldStyle()} />
           <Button label="Open" disabled={!query().startsWith("/") || busy()} action={() => activate(query())} />
         </View>
         <If when={busy()}><Label text={t("Opening repository…")} tone="muted" /></If>
         <If when={settingsError() || error()}><View selectable><Text style={{ color: colors().negative, fontFamily:uiFamily(),fontSize: type.meta }}>{settingsError() || t(error())}</Text></View></If>
-        <Label text={t(settings().repositories.length?"Recent & scanned repositories":"Recent repositories")} size="meta" bold tone="muted" />
-        <If when={!matches().length}><Label text={t("No recent repositories")} tone="muted" /></If>
-        <Scroll style={{ flexShrink: 1 }}>
-          <Each of={matches().slice(0,60)}>{path =>
-            <View class="flex-row items-center gap-2 mb-0.5">
-              <View class="flex-1 py-2 px-2 rounded-md hover:bg-black/5 dark:hover:bg-white/10" style={{backgroundColor:path()===current()?.root?colors().selected:undefined}} role="button" onPress={() => activate(path())}>
-                <Label text={path().split("/").pop()!} bold />
-                <Label text={path()} size="meta" tone="muted"/>
-              </View>
-              <If when={!settings().repositories.includes(path())}><Button compact icon="X" label="Forget repository" action={() => save(paths().filter(p => p !== path()))} /></If>
-            </View>
-          }</Each>
+        <Scroll style={{flexShrink:1,marginRight:-12}}>
+          <View class="gap-2" style={{paddingRight:12}}>
+            <Each of={["Recent repositories","Scanned repositories"]}>{section=>{
+              const recent=()=>section()==="Recent repositories";
+              const rows=()=>recent()?recentMatches():scannedMatches();
+              return <If when={recent() || settings().repositories.length}>
+                <Label text={t(section())} size="meta" bold tone="muted"/>
+                <If when={!rows().length}><Label text={t(recent()?"No recent repositories":"No scanned repositories")} size="meta" tone="muted"/></If>
+                <View>
+                  <Each of={rows()}>{path =>
+                    <View class="flex-row items-center gap-2 mb-0.5">
+                      <View class="flex-1 py-2 px-2 rounded-md hover:bg-black/5 dark:hover:bg-white/10"
+                        style={{backgroundColor:path()===current()?.root?colors().selected:undefined}} role="button" onPress={()=>activate(path())}>
+                        <Label text={path().split("/").pop()!} bold/>
+                        <Label text={path()} size="meta" tone="muted"/>
+                      </View>
+                      <If when={recent()}><Button compact icon="X" label="Forget repository" action={()=>save(paths().filter(p=>p!==path()))}/></If>
+                    </View>
+                  }</Each>
+                </View>
+              </If>;
+            }}</Each>
+          </View>
         </Scroll>
       </View>
     </If>
