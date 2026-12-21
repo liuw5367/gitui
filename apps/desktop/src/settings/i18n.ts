@@ -53,7 +53,7 @@ const zh:Record<string,string>={
   "Sync":"远程同步",
   "Select all":"全选",
   "Search commits":"搜索提交",
-  "Select commits":"多选提交",
+  "Loaded commits":"已加载提交","History count":"统计提交",
   "Exit file history":"退出文件历史",
   "File history":"查看文件历史",
   "File view":"文件显示方式",

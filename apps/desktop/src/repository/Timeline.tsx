@@ -104,7 +104,7 @@ export function Timeline(p: {w: Workbench}) {
           <Button label="Exit file history" compact icon="X" action={() => p.w.follow(null)}/>
         </View>
       }</If>
-      <Label text={p.w.busy().includes("History") ? t("Loading…") : p.w.range()} tone="muted" size="meta" grow />
+      <Label text={String(p.w.historyTotal() ?? "…")} tone="muted" size="meta" grow />
       <If when={!p.w.fileScope()}>
       <Each of={["Branches","Authors"]}>{tab=>{
         const count=()=>tab()==="Branches"?p.w.branches().length:p.w.authors().length;
@@ -122,6 +122,8 @@ export function Timeline(p: {w: Workbench}) {
           onChange={e => {
             p.w.search.set(e.value);
             p.w.cancel("History");
+            p.w.cancel("History count");
+            p.w.historyTotal.set(null);
             p.w.more.set(false);
             clearTimeout(delay);
             const owner=p.w;
@@ -140,7 +142,7 @@ export function Timeline(p: {w: Workbench}) {
     <If when={!p.w.history().length && !p.w.busy().includes("History")}>
       <View class="items-center py-8"><Label text={p.w.errors().History || t("No matching commits")} tone="muted"/></View>
     </If>
-    <List testID="history-list" onLoadMoreAtStart={()=>p.w.loadHistory(false,true)} class="flex-1" maintainVisibleContentPosition={{}} each={p.w.history()} estimatedItemSize={layout.historyRow} keyExtractor={item => item.sha}
+    <List testID="history-list" accessibilityLabel={t("Loaded commits")+" "+(p.w.start()+1)+"–"+(p.w.start()+p.w.history().length)} onLoadMoreAtStart={()=>p.w.loadHistory(false,true)} class="flex-1" maintainVisibleContentPosition={{}} each={p.w.history()} estimatedItemSize={layout.historyRow} keyExtractor={item => item.sha}
       ref={node => {ref=node;}} onLoadMore={() => p.w.loadHistory(true)} loadMoreThreshold={1}
       onKeyDown={e => {
         if(p.w.filtering()) return;

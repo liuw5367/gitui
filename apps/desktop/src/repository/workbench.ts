@@ -15,7 +15,7 @@ import { codeStyle } from "../settings/code";
 import { diff } from "../git/diff";
 import { combined, details } from "../git/details";
 import { transition } from "../design/theme";
-import { history, historyOffset } from "../git/history";
+import { history, historyCount, historyOffset } from "../git/history";
 import type { Commit } from "../git/parse";
 import { references, type Ref } from "../git/refs";
 import { defaults, loadLists, reconcile, saveLists } from "./changelists";
@@ -124,6 +124,7 @@ export class Workbench extends Session {
     super.dispose();
     this.pages=[];
     this.history.set([]);
+    this.historyTotal.set(null);
     this.files.set([]);
     this.refs.set([]);
     this.stash.set(null);
@@ -176,14 +177,13 @@ export class Workbench extends Session {
   historyReset = signal(0);
   private pages:Commit[][] = [];
   private windowOptions=settings().performance;
-  range() {
-    const first = this.start();
-    return (first ? (first+1)+"–" : "")+(first+this.history().length)+(this.more()?"+":"");
-  }
+  historyTotal = signal<number|null>(null);
   loadHistory(append = false, newer = false, locateSha = "") {
     if (append && (!this.more() || this.busy().includes("History"))) return;
     if (newer && (!this.start() || this.busy().includes("History"))) return;
     if (!newer && !append) {
+      this.cancel("History count");
+      this.historyTotal.set(null);
       this.more.set(false);
       if (!locateSha) this.historyReset.update(value=>value+1);
     }
@@ -211,6 +211,10 @@ export class Workbench extends Session {
       for (const page of this.pages) for (const row of page) items.set(row.sha,row);
       this.history.set([...items.values()]);
       this.more.set(newer ? trimmed || this.more() : page.more);
+      if (!append && !newer) {
+        if (!page.more) this.historyTotal.set(offset+items.size);
+        else void this.read("History count",git=>historyCount(git,query,page.pinned),count=>this.historyTotal.set(count));
+      }
     });
   }
   picked = signal<Commit[]>([]);
