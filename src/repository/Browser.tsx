@@ -1,3 +1,4 @@
+import { browserMenu, initialPage, pendingOpen } from "../settings/menu";
 import { shortcut, settingsOpen } from "../settings/shortcuts";
 import { uiFamily } from "../design/appearance";
 import { checkOnLaunch } from "../settings/release";
@@ -17,9 +18,11 @@ import { chooseFolder, discover, recent, remember, repositoryPathKeys } from "./
 export function Browser() {
   const preferences = settingsOpen;
   cleanup(() => preferences.set(false));
-  shortcut("settings", () => {
-    if (!writing()) preferences.set(true);
-  });
+  function openPreferences(page = "General") {
+    if (writing()) return;
+    initialPage.set(page);
+    preferences.set(true);
+  }
   const session = signal<Workbench | null>(null);
   const current = () => session()?.repo;
   const paths = signal<string[]>([]);
@@ -100,7 +103,17 @@ export function Browser() {
     error.set("");
     picker.set(!picker());
   }
-  shortcut("open", browse);
+  browserMenu.set({
+    open: browse,
+    preferences: openPreferences,
+    locked: writing,
+    recent: () => paths().map((path) => ({ label: path, onSelect: () => void activate(path) })),
+  });
+  cleanup(() => browserMenu.set(null));
+  const requested = pendingOpen();
+  pendingOpen.set(null);
+  if (requested === "open") void browse();
+  else if (requested) openPreferences(requested === "settings" ? "General" : requested);
   shortcut("switcher", toggle);
   // 只在弹层可见时注册，确保 Esc 先关闭最上层，保留工作区当前状态。
   effect(() => {
@@ -152,7 +165,7 @@ export function Browser() {
         <Workspace
           picking={picker()}
           w={session()!}
-          settings={() => preferences.set(true)}
+          settings={() => openPreferences()}
           switcher={toggle}
           onWriting={(v) => writing.set(v)}
         />
@@ -181,12 +194,7 @@ export function Browser() {
               bold
               grow
             />
-            <Button
-              compact
-              icon="Settings2"
-              label="Settings"
-              action={() => preferences.set(true)}
-            />
+            <Button compact icon="Settings2" label="Settings" action={() => openPreferences()} />
             <Button primary icon="FolderOpen" label="Open Repository…" action={browse} />
           </View>
           <View class="flex-row items-center gap-2">

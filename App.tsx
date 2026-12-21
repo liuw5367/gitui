@@ -1,3 +1,4 @@
+import { installMenu } from "./src/settings/menu";
 import { settingsOpen } from "./src/settings/shortcuts";
 import { layout } from "./src/design/theme";
 import { Feedback } from "./src/ui/Feedback";
@@ -8,6 +9,10 @@ import { Browser } from "./src/repository/Browser";
 
 function App() {
   const visible = signal(true);
+  installMenu(() => {
+    visible.set(true);
+    Window.get("main")?.focus();
+  });
   keymap.bind("mod+shift+d", () => {
     if (!settingsOpen()) openGallery();
   });

@@ -1,3 +1,4 @@
+import { initialPage } from "./menu";
 import { PerformancePage } from "./pages/Performance";
 import { historyDefaults } from "./performance";
 import { GitPage } from "./pages/Git";
@@ -37,7 +38,7 @@ import { frequencies, type Frequency } from "./schedule";
 import { checkRelease, version } from "./release";
 
 export function SettingsPanel(p: { close: () => void; open: (path: string) => void }) {
-  const page = signal("General");
+  const page = signal(initialPage());
   const draft = signal(settings());
   const code = signal(codeStyle());
   const changeCode = (v: Partial<Preferences>) => code.set({ ...code(), ...v });
@@ -87,6 +88,7 @@ export function SettingsPanel(p: { close: () => void; open: (path: string) => vo
   const note = signal(settingsError());
   const warning = signal(!!settingsError());
   const zh = chinese;
+  if (initialPage() === "Updates") void task(() => checkRelease(zh()));
   const sample = Math.floor(Date.now() / 1000) - 7200;
   const box = () => ({
     borderRadius: 10,
