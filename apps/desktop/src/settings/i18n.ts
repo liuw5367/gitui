@@ -141,7 +141,6 @@ const zh:Record<string,string>={
   "No upstream remote. Right-click Fetch to choose one.":"没有上游远程仓库。右键点击 Fetch 可选择远程。",
   "Auto stash":"自动储藏","Fetch all":"获取全部","Pull…":"拉取…","Pull with rebase…":"拉取并变基…","Push…":"推送…","Force push with lease…":"带租约强制推送…",
   Pull:"拉取","Pull with rebase":"拉取并变基",Push:"推送",Publish:"发布","Force push":"强制推送",
-  "Manage stashes…":"管理储藏…","Stash tracked changes…":"储藏已跟踪修改…","Pop stash…":"弹出储藏…","Pop stash":"弹出储藏",
   Stash:"储藏",Stashes:"储藏列表","Stash name":"储藏名称","Save stash":"保存储藏","Include untracked":"包含未跟踪文件",
   "Remote actions":"远程仓库操作","Remote URL":"远程地址",
   "Edit remote URL":"修改远程地址","Remove remote":"移除远程仓库",
