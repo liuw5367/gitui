@@ -1,18 +1,24 @@
 import { Favorite } from "./BranchPicker";
 import { t } from "../settings/i18n";
-import { Sha } from "../ui/Sha";
+import { refRows } from "./refTree";
 import { context } from "./BranchMenu";
 import { computed, signal, Scroll, View } from "nsh";
 import { Input } from "nsh/base";
 import { colors } from "../design/theme";
-import { searchStyle, Label } from "../ui/Controls";
+import { searchStyle, Hint, Label } from "../ui/Controls";
 import { Icon } from "../ui/Icon";
-import { CopyButton } from "../ui/Copy";
 import type { Workbench } from "./workbench";
 
 export function Branches(p: { w: Workbench }) {
   const query = signal("");
-  const closed = signal<string[]>([]);
+  const closed = signal(new Set<string>());
+  const searching=()=>!!query().trim();
+  function toggle(id:string) {
+    if(searching()) return;
+    const next=new Set(closed());
+    if(next.has(id)) next.delete(id); else next.add(id);
+    closed.set(next);
+  }
   const groups=computed(()=>{
     const term=query().trim().toLowerCase();
     const matches=p.w.refs().filter(r=>r.name.toLowerCase().includes(term));
@@ -31,25 +37,35 @@ export function Branches(p: { w: Workbench }) {
     <Scroll class="flex-1">
       <Each of={["Favorites","Recent branches","Local","Remotes","Tags"]}>{group =>
         <If when={refs(group()).length || (!query() && (group()==="Tags" || group()==="Remotes"))}>
-          <View role="button" class="flex-row items-center gap-1 py-2" onPress={() => closed.update(old =>
-            old.includes(group()) ? old.filter(g => g !== group()) : [...old,group()])}>
-            <Icon name={closed().includes(group()) ? "ChevronRight" : "ChevronDown"} color={colors().muted} size={13}/>
+          <View role="button" class="flex-row items-center gap-1 py-2" onPress={()=>toggle(group())}>
+            <Icon name={!searching() && closed().has(group()) ? "ChevronRight" : "ChevronDown"} color={colors().muted} size={13}/>
             <Label text={t(group())+" · "+refs(group()).length} tone="muted" size="meta" bold />
           </View>
-          <If when={query() || !closed().includes(group())}>
-            <Each of={refs(group())}>{r =>
-              <View onContextMenu={e=>context(p.w,r(),e)} class="flex-row items-center px-1 rounded-md hover:bg-black/5"
-                style={{backgroundColor:p.w.target()?.full === r().full ? colors().selected : undefined}}>
-                <View class="flex-row items-center flex-1 gap-2 py-1" role="button" onPress={() => p.w.locate(r())}>
-                  <Icon name={r().current ? "Check" : r().kind==="Remotes"?"Cloud":r().kind==="Tags"?"Tag":"GitBranch"} color={colors().accent} size={14}/>
-                  <View class="flex-1">
-                    <Label text={r().name} bold={r().current} />
-                    <If when={r().upstream}><Label text={r().upstream+"  "+r().tracking} tone="muted" size="small"/></If>
+          <If when={searching() || !closed().has(group())}>
+            <Each of={refRows(refs(group()),closed(),group(),searching())}>{row=>
+              <View style={{paddingLeft:Math.min(row().depth,8)*12}}>
+                <If when={row().path}>{path=>
+                  <View role="button" focusable accessibilityLabel={path()} onPress={()=>toggle(path())}
+                    class="flex-row items-center gap-1 px-1 py-1 rounded-md hover:bg-black/5 dark:hover:bg-white/10">
+                    <Icon name={!searching() && closed().has(path())?"ChevronRight":"ChevronDown"} color={colors().muted} size={12}/>
+                    <Icon name="Folder" color={colors().muted} size={14}/>
+                    <Label text={row().name} grow/>
                   </View>
-                </View>
-                <If when={r().kind!=="Tags"}><Favorite w={p.w} full={r().full}/></If>
-                <CopyButton label={"Copy "+r().name} text={r().name} />
-                <Sha value={r().sha} label={"Copy SHA "+r().name} />
+                }</If>
+                <If when={row().ref}>{r=>
+                  <View onContextMenu={e=>context(p.w,r(),e)} class="flex-row items-center px-1 rounded-md hover:bg-black/5 dark:hover:bg-white/10"
+                    style={{backgroundColor:p.w.target()?.full===r().full?colors().selected:undefined}}>
+                    <View class="flex-row items-center flex-1 gap-2 py-1" role="button" focusable
+                      accessibilityLabel={"Locate "+r().full} tooltip={<Hint label={r().name}/>} onPress={()=>p.w.locate(r())}>
+                      <Icon name={r().current?"Check":r().kind==="Remotes"?"Cloud":r().kind==="Tags"?"Tag":"GitBranch"} color={colors().accent} size={14}/>
+                      <View class="flex-1">
+                        <Label text={row().name} bold={r().current}/>
+                        <If when={r().upstream}><Label text={r().upstream+"  "+r().tracking} tone="muted" size="small"/></If>
+                      </View>
+                    </View>
+                    <If when={r().kind!=="Tags"}><Favorite w={p.w} full={r().full}/></If>
+                  </View>
+                }</If>
               </View>
             }</Each>
           </If>
