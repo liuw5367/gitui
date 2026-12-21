@@ -87,7 +87,7 @@ History 宽屏下可拖动作者和日期列左侧分隔条，松开后保存。
 - Pull 使用当前上游和合并策略，Pull with rebase 重放本地提交。拉取、合并和变基均可选 Auto stash。
 - 推送窗口的目标分支行左侧选择远程已有分支，右侧输入或编辑目标名称；选择分支会同步填入输入框。未配置上游时可选择 Publish with upstream，发布当前同名分支并设置上游。已配置时 Push 仅推送当前分支到指定目标。Force push with lease 是一个选项，仅在当前分支和目标仍对应已抓取的上游时可选；勾选后，同一窗口显示将替换的提交，无需重复输入目标分支名。推送使用本地远程跟踪引用的完整对象 ID 作为显式租约。若远端已变化，先 Fetch 并核对历史。应用不会自动降级为无条件强推。
 - 工具栏下方的冲突提示区将 Review conflicts 放在操作组最右侧，额外确认内容用全宽分割线隔开。Changes 的 Conflicts 分组优先显示。Review conflicts 打开第一个冲突，也可以点击文件逐个审阅。Accept Yours 或 Accept Theirs 会在确认后覆盖整个文件并暂存，选择 Deleted 会删除文件。变基时左侧是当前基线，右侧是正在重放的提交。
-- Resolve blocks 可逐块选择 Take Left、Take Right 或 Take Both（左后右）。用上下箭头导航，Reset block 清除本块选择，Full result 查看全文。全部选好后 Apply result → Confirm result 写入并暂存。中栏可以手动编辑。全部解决后可以修改全文。刷新、换文件或关闭 Diff 后，重新进入 Resolve blocks 可恢复相同文件版本的会话草稿。关闭仓库后草稿释放。
+- Resolve blocks 在两侧显示差异，中间展示可编辑结果。可确定的块会标为 Auto merged，仍需人工确认后才写入。Next unresolved 跳转至下一处未解决冲突。可逐块选择 Take Left、Take Right 或 Take Both（左后右）。用上下箭头导航，Reset block 清除本块选择，Full result 查看全文。全部选好后 Apply result → Confirm result 写入并暂存。中栏可以手动编辑。全部解决后可以修改全文。刷新、换文件或关闭 Diff 后，重新进入 Resolve blocks 可恢复相同文件版本的会话草稿。关闭仓库后草稿释放。
 - 需要手动编辑时，在外部编辑后 Refresh，再点 Mark resolved 确认暂存。解决全部冲突后 Continue 沿用 Git 默认提交信息。Abort 会丢弃本次解决编辑。变基与 Cherry-pick 还可 Skip。恢复栏未覆盖交互式变基的所有暂停状态。详见[冲突解决设计](CONFLICT_DESIGN.md)。
 - 写入前复查 HEAD 和目标，执行期间保留进度和写入锁。网络操作超时为 120 秒，身份验证使用启动环境中 Git 的现有凭据和 SSH 配置。若取消或超时，请核对远端实际状态后再操作。
 

@@ -108,6 +108,7 @@ const zh: Record<string, string> = {
   "Copy diff SHA": "复制差异 SHA",
   "Close diff": "关闭差异",
   "Previous conflict": "上一个冲突",
+  "Next unresolved": "下一个未解决冲突",
   "Next conflict": "下一个冲突",
   "Close activity": "关闭活动",
   "Close stashes": "关闭储藏",

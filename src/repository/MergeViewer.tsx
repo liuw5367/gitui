@@ -1,12 +1,19 @@
 import { MergeSide } from "../ui/diff/MergeSide";
 import { shortcut } from "../settings/shortcuts";
 import { chinese, t } from "../settings/i18n";
-import { signal, View } from "nsh";
-import { Editor } from "nsh/base";
+import { computed, signal, View } from "nsh";
+import { Editor, type EditorRef } from "nsh/base";
 import { colors } from "../design/theme";
 import { Button, Label } from "../ui/Controls";
 import { applyBlocks, type Conflict } from "../git/conflicts";
-import { assemble, autoPick, type MergeSource, type Selection } from "../git/mergeBlocks";
+import {
+  assemble,
+  blockResult,
+  resultRanges,
+  autoPick,
+  type MergeSource,
+  type Selection,
+} from "../git/mergeBlocks";
 import type { Workbench } from "./workbench";
 
 export function MergeViewer(p: {
@@ -20,8 +27,16 @@ export function MergeViewer(p: {
   const saved = w.mergeDrafts.get(path);
   const stale = signal(!!saved && (saved.text !== source.text || saved.stages !== conflict.stages));
   const draft = stale() ? undefined : saved;
-  const index = signal(draft?.index ?? 0);
+
   const picks = signal<Selection[]>(draft?.picks ?? source.blocks.map(autoPick));
+  const index = signal(
+    draft?.index ??
+      Math.max(
+        0,
+        picks().findIndex((v) => !v),
+      ),
+  );
+  const spans = computed(() => resultRanges(source, picks()));
   const full = signal<string | undefined>(draft?.full);
   function remember() {
     w.mergeDrafts.set(path, {
@@ -39,8 +54,8 @@ export function MergeViewer(p: {
   const busy = () => !!w.writing() || w.busy().includes("Changes");
   const rebase = conflict.operation?.kind === "Rebase";
   function move(delta: number) {
-    if (!complete() && !stale())
-      index.set(Math.min(source.blocks.length - 1, Math.max(0, index() + delta)));
+    if (!confirm() && full() === undefined && !stale())
+      jump(Math.min(source.blocks.length - 1, Math.max(0, index() + delta)));
   }
   shortcut("nextConflict", () => move(1));
   shortcut("previousConflict", () => move(-1));
@@ -53,14 +68,24 @@ export function MergeViewer(p: {
   function result() {
     if (complete()) return full() ?? assemble(source, picks());
     const selected = picks()[index()];
-    if (typeof selected === "object") return selected.text;
-    return selected === "Left"
-      ? block().left
-      : selected === "Right"
-        ? block().right
-        : selected === "Both"
-          ? block().left + block().right
-          : (block().base ?? source.text.slice(block().start, block().end));
+    return !selected && block().base !== undefined
+      ? block().base
+      : blockResult(source, index(), selected);
+  }
+  let fullEditor: EditorRef | undefined;
+  function jump(i: number) {
+    index.set(i);
+    if (complete()) fullEditor?.scrollToLine(spans()[i].start.line);
+    remember();
+  }
+  function unresolved() {
+    for (let step = 1; step <= source.blocks.length; step++) {
+      const i = (index() + step) % source.blocks.length;
+      if (!picks()[i]) {
+        jump(i);
+        return;
+      }
+    }
   }
   function apply() {
     if (remaining() || busy() || w.preview().conflict !== conflict) return;
@@ -106,7 +131,20 @@ export function MergeViewer(p: {
     const c = colors(),
       value = picks()[index()],
       text = result();
-    if (!text || complete()) return [];
+    if (!text || full() !== undefined) return [];
+    if (complete())
+      return spans().flatMap(({ start, end, empty }, i) => {
+        if (empty) return [];
+        const color = picks()[i] ? c.positive : c.modified;
+        return [
+          {
+            range: { start, end },
+            lineStyle: { backgroundColor: picks()[i] ? c.addition : c.selected },
+            gutter: { style: { backgroundColor: color } },
+            overviewRuler: { style: { backgroundColor: color } },
+          },
+        ];
+      });
     const lines = text.split("\n"),
       last = lines.length - 1;
     return [
@@ -152,6 +190,12 @@ export function MergeViewer(p: {
         </View>
         <Editor
           class="flex-1"
+          ref={(ref) => {
+            if (whole) {
+              fullEditor = ref;
+              if (full() === undefined) ref.scrollToLine(spans()[index()].start.line);
+            }
+          }}
           accessibilityLabel={title}
           activeLine={false}
           readOnly={busy() || confirm() || (complete() && !!remaining())}
@@ -193,8 +237,8 @@ export function MergeViewer(p: {
             compact
             label="Previous conflict"
             icon="ArrowUp"
-            disabled={busy() || complete() || index() === 0}
-            action={() => index.set(index() - 1)}
+            disabled={busy() || confirm() || full() !== undefined || index() === 0}
+            action={() => move(-1)}
           />
           <Label
             text={index() + 1 + " / " + source.blocks.length + " · L" + block().line}
@@ -205,9 +249,14 @@ export function MergeViewer(p: {
             compact
             label="Next conflict"
             icon="ArrowDown"
-            disabled={busy() || complete() || index() === source.blocks.length - 1}
-            action={() => index.set(index() + 1)}
+            disabled={
+              busy() || confirm() || full() !== undefined || index() === source.blocks.length - 1
+            }
+            action={() => move(1)}
           />
+          <If when={remaining() > 0 && source.blocks.length > 1}>
+            <Button compact small label="Next unresolved" icon="ChevronRight" action={unresolved} />
+          </If>
           <Label
             grow
             text={remaining() + (chinese() ? " 个未解决" : " unresolved")}

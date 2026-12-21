@@ -92,26 +92,48 @@ export function mergeSource(patch: string): MergeSource | undefined {
   if (start === -1 && blocks.length) return { text, pathHeader, blocks };
 }
 
+export function blockResult(source: MergeSource, i: number, pick: Selection) {
+  const b = source.blocks[i];
+  if (typeof pick === "object") return pick.text;
+  switch (pick) {
+    case "Left":
+      return b.left;
+    case "Right":
+      return b.right;
+    case "Both":
+      return b.left + b.right;
+    default:
+      return source.text.slice(b.start, b.end);
+  }
+}
 export function assemble(source: MergeSource, picks: Selection[]) {
   let offset = 0;
   const parts: string[] = [];
   source.blocks.forEach((block, i) => {
-    const pick = picks[i];
-    parts.push(
-      source.text.slice(offset, block.start),
-      typeof pick === "object"
-        ? pick.text
-        : pick === "Left"
-          ? block.left
-          : pick === "Right"
-            ? block.right
-            : pick === "Both"
-              ? block.left + block.right
-              : source.text.slice(block.start, block.end),
-    );
+    parts.push(source.text.slice(offset, block.start), blockResult(source, i, picks[i]));
     offset = block.end;
   });
   return parts.join("") + source.text.slice(offset);
+}
+
+// 在已拼接的文本中定位结果，按实际换行推进，不能继续使用原冲突标记的行号。
+export function resultRanges(source: MergeSource, picks: Selection[]) {
+  let offset = 0,
+    line = 0,
+    column = 0;
+  function advance(text: string) {
+    const rows = text.split("\n");
+    line += rows.length - 1;
+    column = (rows.length === 1 ? column : 0) + rows[rows.length - 1].length;
+  }
+  return source.blocks.map((block, i) => {
+    advance(source.text.slice(offset, block.start));
+    const start = { line, column },
+      value = blockResult(source, i, picks[i]);
+    advance(value);
+    offset = block.end;
+    return { start, end: { line, column }, empty: !value };
+  });
 }
 
 function patchLines(text: string, prefix: string) {

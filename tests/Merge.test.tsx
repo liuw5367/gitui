@@ -64,3 +64,14 @@ test("automatic resolutions preserve line endings, reject overlaps and unmatched
   expect(autoPick(source(first)!.blocks[0])).toBe(undefined);
   expect(source(first)!.blocks[0].base).toBe("old\r\n");
 });
+
+import { resultRanges } from "../src/git/mergeBlocks";
+test("result highlights follow deleted and manually expanded blocks", () => {
+  const s = source("edited\n" + first + "middle\n" + second + "end")!;
+  const rows = resultRanges(s, [{ text: "one\ntwo\nthree\n" }, "Right"]);
+  expect(rows[1].start.line).toBe(5);
+  expect(rows[1].end.line).toBe(6);
+  const empty = resultRanges(s, [{ text: "" }, "Left"]);
+  expect(empty[0].empty).toBe(true);
+  expect(empty[1].start.line).toBe(2);
+});
