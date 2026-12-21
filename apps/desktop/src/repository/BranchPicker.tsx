@@ -40,9 +40,9 @@ export function BranchPicker(p:{w:Workbench}) {
     <Input autoFocus onKeyDown={e=>{if(e.key==="Escape") w.dialog.set(null);}} accessibilityLabel="Find branch" placeholder={t("Find branch")} value={query()} onChange={e=>query.set(e.value)}
       style={fieldStyle()}/>
     <If when={!matches().length}><Label tone="muted" text={t("No results")}/></If>
-    <List class="flex-1" estimatedItemSize={layout.field+2} separator={<View style={{height:2}}/>} keyExtractor={r=>r.full}
+    <List class="flex-1" style={{marginRight:-16}} estimatedItemSize={layout.field+2} separator={<View style={{height:2}}/>} keyExtractor={r=>r.full}
       each={matches()}>
-      {r => <View class="flex-row items-center" onContextMenu={e=>context(w,r(),e)}>
+      {r => <View class="flex-row items-center" style={{paddingRight:16}} onContextMenu={e=>context(w,r(),e)}>
         <View role="button" accessibilityLabel={"Switch to "+r().name}
         class="flex-1 flex-row items-center gap-2 px-2 rounded-md hover:bg-black/5 dark:hover:bg-white/10"
         style={{height:layout.field,backgroundColor:r().current?colors().selected:undefined}} onPress={() => {
