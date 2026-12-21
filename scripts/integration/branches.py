@@ -78,10 +78,17 @@ await app.wait(350)
 """
 
     if suite("branch-controls"):
+        git("branch","alignFolder/alignChild")
+        git("branch","alignPeer")
         drive("""
 await app.press("Branches")
 await app.waitFor("Upstream origin/main")
 if (app.texts().includes("origin/main") || app.count("Upstream origin/local")) throw Error("Unexpected upstream label")
+await app.press("Local/alignFolder")
+await app.waitFor("alignChild")
+const [folder,peer,child] = ["alignFolder","alignPeer","alignChild"].map(name=>app.layout(name))
+if (!folder || !peer || !child || folder.x!==peer.x || child.x-folder.x!==8)
+  throw Error("Branch alignment "+JSON.stringify([folder,peer,child]))
 const star = "Add favorite refs/heads/main"
 for (const [width, height] of [[1100,720],[760,720],[1100,480],[760,480]]) {
   await app.setViewport(width,height)
@@ -98,6 +105,8 @@ for (const [width, height] of [[1100,720],[760,720],[1100,480],[760,480]]) {
   await app.waitUntil(()=>!app.count("Find branch"))
 }
 """)
+
+        git("branch","-d","alignFolder/alignChild","alignPeer")
 
     if suite("fetch"):
         git("branch","incoming",cwd=remote)
@@ -315,6 +324,9 @@ await app.waitUntil(() => app.texts().includes("Create succeeded"))
         git("switch","-q","main")
 
     if suite("push"):
+        # branches 用例会删除 local，组合运行时补回推送所需的测试分支。
+        if not git("branch","--list","local"):
+            git("branch","local","main")
         git("switch","-qc","publish-me")
         drive("""
 await app.press("Push actions")
