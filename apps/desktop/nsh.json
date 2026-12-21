@@ -5,7 +5,7 @@
   "build": 1,
   "appearance": "system",
   "updater": { "github": "liuw5367/gitui", "publicKey": "kf2jsahsGC1Vi1byks8XfPN0yQ2ldvAYdlwuWN8hFyo=" },
-  "capabilities": { "clipboard": true, "windows": true, "process": { "execute": ["git", "osascript", "env"] } },
+  "capabilities": { "clipboard": true, "windows": true, "process": { "execute": ["git", "osascript", "env", "/usr/bin/open"] } },
   "icon": "icon.png",
   "dependencies": {
     "nsh-ui-sdk": {

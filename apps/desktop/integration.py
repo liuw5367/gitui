@@ -389,6 +389,28 @@ await app.press("Filter Authors")
 await app.waitUntil(()=>app.texts().includes("Branches 0 · Authors 3"))
 await app.press("Cancel")
 """.replace("LARGE",str(huge))
+    if "--toolbar" in sys.argv:
+        subprocess.run([*command,"App.tsx"], text=True, input=f"""
+await app.setViewport(760,480)
+await app.type("Repository path","{repo}")
+await app.press("Open")
+await app.waitFor("Open repository path")
+await app.waitFor("Open in terminal")
+await app.waitUntil(()=>app.texts().includes("Default Changelist"))
+await app.press("Manage lists")
+await app.waitFor("List name")
+if (app.count("Stash actions") || app.count("Checked file actions") || app.count("Staging")) throw Error("Actions visible during list management")
+await app.type("List name","Keep default")
+if (app.accessibility("Rename")?.disabled!==true) throw Error("Default changelist can be renamed")
+await app.clear("List name")
+await app.type("List name","Rename me")
+await app.press("Create")
+await app.waitFor("Select changelist Rename me")
+await app.type("List name","Renamed here")
+await app.press("Rename")
+await app.waitFor("Select changelist Renamed here")
+""",check=True)
+        sys.exit(0)
     if "--write" in sys.argv:
         def drive(actions):
             start = f"""

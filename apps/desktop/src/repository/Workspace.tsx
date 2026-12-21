@@ -1,3 +1,4 @@
+import { run } from "process";
 import { shortcut, settingsOpen } from "../settings/shortcuts";
 import { RemoteDialog } from "./RemotePanel";
 import { FileEditor } from "./FileEditor";
@@ -72,6 +73,14 @@ function SessionToolbar(p:Parameters<typeof Workspace>[0] & {narrow:boolean;meas
   const failed = () => Object.values(w.errors()).some(Boolean);
   const refreshing = () => w.busy().some(key => ["Changes","Branches","History"].includes(key));
   const refresh = () => { if (!refreshing()) w.refresh(); };
+  async function openRepository(terminal=false) {
+    // 固定应用和绝对目录参数，不经过 shell，也不依赖仓库路径的来源授权。
+    const args=terminal?["-b","com.apple.Terminal",w.repo.root]:[w.repo.root];
+    try {
+      const result=await run("/usr/bin/open",args,{timeoutMs:10000});
+      if (result.code!==0) throw Error(result.stderr || "Could not open repository");
+    } catch (error) { w.errors.update(old=>({...old,Open:String(error)})); }
+  }
   function sidebar() { transition(); w.sidebar.set(!w.sidebar()); }
   function branch() { if (!w.writing() && !w.pending()) w.dialog.set("picker"); }
   function toggleActivity() { activity.set(!activity()); }
@@ -140,12 +149,14 @@ function SessionToolbar(p:Parameters<typeof Workspace>[0] & {narrow:boolean;meas
       <View desktop={{windowDrag:false}} class="flex-row items-center gap-1">
         <SyncMenu w={w}/>
         <Button label={refreshing() ? "Refreshing…" : "Refresh"} icon="RefreshCw" compact disabled={refreshing() || !!w.writing()} action={refresh}/>
+        <Button label="Open repository path" compact icon="FolderOpen" action={()=>void openRepository()}/>
         <Button label="Open file editor" compact icon="FileCode" action={()=>w.editorPath.set(w.active()?.source==="commit"?"":w.active()?.path ?? "")}/>
         <Button label="Toggle sidebar" icon="PanelLeft" compact action={sidebar} />
         <Button label={failed() ? "View errors" : "Activity"} icon={failed() ? "CircleAlert" : "RotateCcwClock"}
           compact action={toggleActivity} />
         <Button label="Settings" compact icon="Settings2" disabled={!!w.writing()} action={p.settings}/>
         <Button label="Gallery" icon="Layers" compact action={openGallery} />
+        <Button label="Open in terminal" compact icon="FileTerminal" action={()=>void openRepository(true)}/>
       </View>
     </View>
     <Recovery w={w}/>

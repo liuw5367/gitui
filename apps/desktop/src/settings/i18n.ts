@@ -48,6 +48,7 @@ const zh:Record<string,string>={
   "Ref":"引用",
   Include:"勾选",Check:"勾选",Uncheck:"取消勾选",
   "Toggle sidebar":"切换侧栏",
+  "Open repository path":"在访达打开仓库目录","Open in terminal":"在终端打开",
   "Open file editor":"打开文件编辑器",
   "Close editor":"关闭编辑器",
   "Sync":"远程同步",
