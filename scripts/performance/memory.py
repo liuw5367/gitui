@@ -19,11 +19,12 @@ parser.add_argument("--no-history",action="store_true")
 parser.add_argument("--no-graph",action="store_true")
 parser.add_argument("--no-timeline",action="store_true")
 scenario=parser.add_mutually_exclusive_group()
-scenario.add_argument("--sidebar",type=int,choices=[100,1000,10000],help="exercise sidebar tabs and file tree")
+scenario.add_argument("--sidebar",type=int,choices=[100,1000,10000,50000],help="exercise sidebar tabs and file tree")
 scenario.add_argument("--repositories",action="store_true",help="alternate two repositories")
 scenario.add_argument("--commits",action="store_true",help="select successive commits and wait for each diff")
 scenario.add_argument("--filters",action="store_true",help="open and close the actual history filters")
 scenario.add_argument("--toggle-list",action="store_true",help="remount only the history list in one window")
+scenario.add_argument("--surface",choices=["editor","merge","diff"],help="repeat opening native file views")
 scenario.add_argument("--idle",action="store_true",help="sample the same open window every four seconds")
 parser.add_argument("--regions",action="store_true",help="sample vmmap on first, middle and last rounds")
 parser.add_argument("--no-details",action="store_true",help="skip the commit sidebar while loading the same data")
@@ -33,13 +34,18 @@ parser.add_argument("--simple-list",action="store_true")
 host=parser.add_mutually_exclusive_group()
 host.add_argument("--runner",type=Path,help="copy an existing local GitUI executable into the temporary probe")
 host.add_argument("--linked",action="store_true",help="allow NSH to find the local linker for packaging only")
+parser.add_argument("--editor-control",choices=["plain","hidden"],help="compare editor with highlighting or native view removed")
+parser.add_argument("--history-size",type=int,default=3000,choices=[3000,100000])
+parser.add_argument("--image-count",type=int,default=10,choices=[10,50])
 args=parser.parse_args()
 if (args.no_diff_view or args.no_details or args.timeline_only) and not args.commits: parser.error("panel controls require --commits")
 if (args.repositories or args.commits) and (args.images or args.no_history or args.welcome or (args.commits and args.no_timeline)): parser.error("requires repository history")
 if args.images and (args.idle or args.toggle_list or args.filters or args.welcome or args.no_history): parser.error("choose one scenario")
 if (args.toggle_list or args.filters) and (args.simple_list or args.welcome or args.no_history or args.no_timeline): parser.error("toggle requires history")
 if args.sidebar and (args.images or args.no_history or args.welcome): parser.error("sidebar requires repository history")
-same_window=bool(args.sidebar) or args.repositories or args.commits or args.idle or args.toggle_list or args.filters
+if args.editor_control and args.surface!="editor": parser.error("editor control requires --surface editor")
+if args.surface and (args.images or args.welcome or args.no_history): parser.error("surface requires history")
+same_window=bool(args.surface) or bool(args.sidebar) or args.repositories or args.commits or args.idle or args.toggle_list or args.filters
 if args.cycles<1:
     parser.error("--cycles must be positive")
 images=args.images
@@ -56,29 +62,49 @@ with tempfile.TemporaryDirectory(dir="/private/tmp", prefix="gitui-perf-") as di
         subprocess.run(["git",*args],input=data,cwd=repo,env=env,text=True,check=True)
     git("init","-qb","main")
     def history():
-        for i in range(3000):
+        for i in range(args.history_size):
             message=f"Revision {i}"
             change=f"M 100644 inline sample.txt\ndata {len(message)}\n{message}\n" if args.commits else ""
-            if args.sidebar and i==2999:
+            if args.sidebar and i==args.history_size-1:
                 # 索引记录这些文件，工作区保持为空，同时得到等量已跟踪删除和提交变更。
                 change="".join(f"M 100644 inline src/group{n//100}/nested/sample{n}.ts\ndata 1\nx\n" for n in range(args.sidebar))
             yield f"commit refs/heads/main\ncommitter Test <probe@example.invalid> {1650000000+i} +0000\ndata {len(message)}\n{message}\n{change}\n"
         yield "done\n"
     git("fast-import","--quiet",data="".join(history()))
     if args.sidebar: git("read-tree","HEAD")
+    if args.surface:
+        git("config","user.name","Probe")
+        git("config","user.email","probe@example.invalid")
+        target=repo/"sample0.ts"
+        for i in range(12):
+            (repo/f"sample{i}.ts").write_text("const base = 1;"+("\n// sample"*500)+"\n")
+        git("add",".")
+        git("commit","-qm","base")
+        if args.surface=="merge":
+            git("switch","-qc","other")
+            target.write_text("const other = 2;\n")
+            git("commit","-qam","other")
+            git("switch","-q","main")
+            target.write_text("const main = 3;\n")
+            git("commit","-qam","main")
+            merge=subprocess.run(["git","merge","other"],cwd=repo,env=env)
+            assert merge.returncode==1 and "<<<<<<<" in target.read_text()
+        else:
+            for path in repo.glob("*.ts"):
+                path.write_text(path.read_text().replace("base","changed"))
     if images:
         # 每侧使用不同颜色，防止解码缓存把全部测试样本视为同一张图。
         def png(n):
             def chunk(kind,data):
                 return struct.pack(">I",len(data))+kind+data+struct.pack(">I",zlib.crc32(kind+data))
-            rows=(b"\0"+bytes([10*n,100,150])*3200)*2000
+            rows=(b"\0"+bytes([2*n,100,150])*3200)*2000
             return (b"\x89PNG\r\n\x1a\n"+chunk(b"IHDR",struct.pack(">2I5B",3200,2000,8,2,0,0,0))+
                     chunk(b"IDAT",zlib.compress(rows))+chunk(b"IEND",b""))
-        for i in range(10):
+        for i in range(args.image_count):
             (repo/f"sample{i}.png").write_bytes(png(i))
         git("add",".")
-        for i in range(10):
-            (repo/f"sample{i}.png").write_bytes(png(i+10))
+        for i in range(args.image_count):
+            (repo/f"sample{i}.png").write_bytes(png(i+args.image_count))
     app=root/"probe"
     shutil.copytree("src",app/"src")
     for name in ["App.tsx","nsh.lock","icon.png","tsconfig.json"]:
@@ -116,6 +142,13 @@ with tempfile.TemporaryDirectory(dir="/private/tmp", prefix="gitui-perf-") as di
   effect(()=>{live.commits=w.history().length;});""")
     inject("src/repository/Workspace.tsx","import { Recovery }",'import { live } from "../../probe";\nimport { Recovery }')
     (app/"probe.ts").write_text("export const live={sessions:0,commits:0};")
+    # 在临时副本统计实际启动的 Git 命令，避免低频进程采样漏掉短命令。
+    inject("probe.ts","sessions:0","gitStarted:0,gitActive:0,sessions:0")
+    executor="src/git/executor.ts"
+    inject(executor,'import { spawn }','import { live } from "../../probe";\nimport { spawn }')
+    inject(executor,"      const stop = () => child.kill();", """      if(executable==="git"){live.gitStarted++;live.gitActive++;}
+      const stop = () => child.kill();""")
+    inject(executor,'child.on("exit", (e) => {','child.on("exit", (e) => { if(executable==="git") live.gitActive--;')
     if not args.simple_list and not args.no_timeline:
         timeline="src/repository/Timeline.tsx"
         inject("probe.ts","sessions:0","rows:0,created:0,sessions:0")
@@ -158,7 +191,7 @@ with tempfile.TemporaryDirectory(dir="/private/tmp", prefix="gitui-perf-") as di
           }""".replace("POINT",point).replace("SAMPLES",json.dumps(samples)).replace("ROOT",directory))
     if args.no_details or args.timeline_only:
         inject("src/repository/Panel.tsx","<Details w={w} />","<View />")
-        inject("src/repository/Panel.tsx",'const commit=()=>w.tab()','const commit=()=>false && w.tab()')
+        inject("src/repository/Panel.tsx",'const commit = () => w.tab()','const commit = () => false && w.tab()')
     if args.timeline_only:
         workspace="src/repository/Workspace.tsx"
         inject(workspace,'import { Viewer } from "./Viewer";','import { Timeline } from "./Timeline";')
@@ -166,8 +199,8 @@ with tempfile.TemporaryDirectory(dir="/private/tmp", prefix="gitui-perf-") as di
     if args.no_diff_view:
         path="src/repository/Viewer.tsx"
         source=(app/path).read_text()
-        start=source.index("<DiffView ")
-        end=source.index('<View style={{width:9',start)
+        start=source.index("<DiffView\n")
+        end=source.index("/>",start)+2
         inject(path,source[start:end],'<View class="flex-1"/>')
     if args.repositories:
         other=root/"other"
@@ -205,6 +238,46 @@ with tempfile.TemporaryDirectory(dir="/private/tmp", prefix="gitui-perf-") as di
   cleanup(()=>{live.select=async()=>{};});""")
         inject("App.tsx",'      await writeFile("'+directory+'/open','      await live.select(round); await wait(200);\n      await writeFile("'+directory+'/open')
         inject("App.tsx","await wait(600);","if (round+1<"+str(cycles)+") continue; await wait(600);")
+    if args.surface:
+        inject("probe.ts","sessions:0","visit:async(_i:number)=>{},loaded:0,mounted:0,sessions:0")
+        if args.editor_control:
+            editor="src/repository/FileEditor.tsx"
+            if args.editor_control=="hidden":
+                source=(app/editor).read_text()
+                start=source.index("<Editor\n")
+                inject(editor,source[start:source.index("/>",start)+2],'<View class="flex-1"/>')
+            else:
+                inject(editor,"highlighting={prefs().syntax}","highlighting={false}")
+        if args.surface=="merge":
+            inject("src/repository/ConflictViewer.tsx","const blocks = signal(false);","const blocks = signal(true);")
+            inject("src/repository/MergeViewer.tsx","const complete = signal(full() !== undefined);","const complete = signal(true);")
+        if args.surface!="diff":
+            view="FileEditor" if args.surface=="editor" else "MergeViewer"
+            path="src/repository/"+view+".tsx"
+            inject(path,"import {", 'import { live } from "../../probe";\nimport {')
+            anchor="const start = w.editorPath();" if args.surface=="editor" else "const saved = w.mergeDrafts.get(path);"
+            inject(path,anchor,"live.mounted++;cleanup(()=>{live.mounted--;});"+anchor)
+            if args.surface=="editor":
+                inject(path,"original.set(draft?.original ?? disk);","original.set(draft?.original ?? disk); live.loaded++;")
+        inject("src/repository/Workspace.tsx","  live.sessions++;", """  live.sessions++;
+  live.visit=async i=>{
+    const kind="KIND", wait=(ms:number)=>new Promise<void>(done=>setTimeout(done,ms));
+    const file=w.files().find(f=>f.path==="sample"+(kind==="merge"?0:i%12)+".ts");
+    if(!file)throw Error("fixture file unavailable");
+    if(kind==="editor")w.editorPath.set(file.path);
+    else w.showFile(file);
+    for(let n=0;n<100;n++){
+      if(kind==="editor"?live.loaded===i+1:kind==="merge"?live.mounted===1:!!w.preview().patch)break;
+      await wait(50);
+    }
+    if(kind==="merge"&&live.mounted===1||kind==="diff"&&w.preview().patch)live.loaded++;
+    await wait(180);
+  };
+  cleanup(()=>{live.visit=async()=>{};});""".replace("KIND",args.surface))
+        inject("probe.ts","sessions:0","hide:()=>{},sessions:0")
+        inject("src/repository/Workspace.tsx","  live.sessions++;","  live.sessions++; live.hide=()=>{w.editorPath.set(null);w.showFile(null);};cleanup(()=>{live.hide=()=>{};});")
+        inject("App.tsx",'      await writeFile("'+directory+'/open','      await live.visit(round);\n      await writeFile("'+directory+'/open')
+        inject("App.tsx","await wait(600);","live.hide();await wait(120);if(live.mounted)throw Error('Surface retained');if(round+1<"+str(cycles)+")continue;await wait(600);")
     if args.idle:
         inject("App.tsx","await wait(600);", "if (round+1<"+str(cycles)+") { await wait(4000); continue; } await wait(600);")
     if args.sidebar:
@@ -218,7 +291,7 @@ with tempfile.TemporaryDirectory(dir="/private/tmp", prefix="gitui-perf-") as di
     const step=async()=>{
       const wait=(ms:number)=>new Promise<void>(done=>setTimeout(done,ms));
       const start=Date.now();
-      collapse(); await wait(150);
+      rootOnly.set(false); collapse(); await wait(150);
       if(visible().length!==1) throw Error("Collapse failed");
       closed.set(new Set()); await wait(150);
       search("sample0.ts"); await wait(250);
@@ -273,18 +346,18 @@ with tempfile.TemporaryDirectory(dir="/private/tmp", prefix="gitui-perf-") as di
         inject("App.tsx","await wait(600);","if (round+1<"+str(cycles)+") { show.set(false); await wait(200); if(live.rows) throw Error('Rows retained'); show.set(true); await wait(400); continue; } await wait(600);")
         path="src/repository/Timeline.tsx"
         inject(path,"import { t }",'import { show } from "../../probe";\nimport { t }')
-        inject(path,"<List ",'<If when={show()}><List ')
+        inject(path,"<List\n",'<If when={show()}><List\n')
         inject(path,"</List>","</List></If>")
     if images:
         inject("probe.ts","sessions:0","loaded:0,sessions:0")
         inject("src/ui/diff/ImagePreview.tsx","import { Image,", 'import { live } from "../../../probe";\nimport { Image,')
-        inject("src/ui/diff/ImagePreview.tsx",'<Image class="flex-1"', '<Image onLoad={()=>live.loaded++} class="flex-1"')
+        inject("src/ui/diff/ImagePreview.tsx",'<Image\n              class="flex-1"', '<Image onLoad={()=>live.loaded++} class="flex-1"')
         inject("src/repository/Workspace.tsx","  live.sessions++;", """
   live.sessions++;
   async function compare() {
     const wait=(ms:number)=>new Promise<void>(done=>setTimeout(done,ms));
     await wait(2100);
-    for (let i=0;i<10;i++) {
+    for (let i=0;i<IMAGE_COUNT;i++) {
       const file=w.files().find(f=>f.source==="work" && f.path==="sample"+i+".png");
       if (!file) throw Error("Image missing");
       w.showFile(file);
@@ -300,7 +373,7 @@ with tempfile.TemporaryDirectory(dir="/private/tmp", prefix="gitui-perf-") as di
     Window.get("main")?.close();
   }
   void compare();
-""".replace("ROOT",directory))
+""".replace("ROOT",directory).replace("IMAGE_COUNT",str(args.image_count)))
         inject("src/repository/Workspace.tsx","import { live }",'import { writeFile } from "fs/promises";\nimport { Window } from "nsh/desktop";\nimport { live }')
         inject("App.tsx","await wait(600);","while(visible()) await wait(100);")
     subprocess.run(["/opt/homebrew/bin/nsh","package","--target","macos","--sign","-","-o","dist"],
@@ -313,13 +386,14 @@ with tempfile.TemporaryDirectory(dir="/private/tmp", prefix="gitui-perf-") as di
     child=subprocess.Popen([str(bundle/"Contents/MacOS/GitUIMemory")],env=env)
     try:
         peak=0
+        first_sample=None
         for i in range(cycles):
-            phases=["open"]+(["image"+str(n) for n in range(10)]+["released"] if images else [])+["closed"]
+            phases=["open"]+(["image"+str(n) for n in range(args.image_count)]+["released"] if images else [])+["closed"]
             if same_window and i+1<cycles: phases=["open"]
             panels=["branches","commit","changes"] if args.sidebar and i in samples else []
             for phase in panels+phases:
                 marker=root/(phase+str(i) if phase in ("open","closed") or phase in panels else phase)
-                for tick in range(150):
+                for tick in range(600 if args.sidebar or args.history_size>3000 else 150):
                     if marker.exists() and marker.stat().st_size: break
                     if child.poll() is not None: raise RuntimeError("Probe exited early")
                     if images:
@@ -329,6 +403,16 @@ with tempfile.TemporaryDirectory(dir="/private/tmp", prefix="gitui-perf-") as di
                 state=json.loads(marker.read_text())
                 rss=int(subprocess.check_output(["ps","-o","rss=","-p",str(child.pid)]))
                 cpu=subprocess.check_output(["ps","-o","%cpu=","-p",str(child.pid)],text=True).strip()
+                cpu_time=subprocess.check_output(["ps","-o","time=","-p",str(child.pid)],text=True)
+                seconds=0.0
+                for part in cpu_time.strip().split(":"):
+                    seconds=seconds*60+float(part)
+                now=time.monotonic()
+                if first_sample is None:
+                    first_sample=(now,seconds)
+                elif phase=="open" and i==cycles-1:
+                    elapsed=now-first_sample[0]
+                    print(f"Elapsed {elapsed:.2f}s, mean process CPU {100*(seconds-first_sample[1])/elapsed:.3f}%")
                 print(i,phase,rss,"KiB",cpu,"% CPU",state,flush=True)
                 if phase in panels:
                     report=subprocess.check_output(["vmmap","-summary",str(child.pid)],text=True,timeout=10)
@@ -356,7 +440,8 @@ with tempfile.TemporaryDirectory(dir="/private/tmp", prefix="gitui-perf-") as di
                     assert not state["preview"]
                 elif phase=="open":
                     if args.sidebar: assert state["files"]==args.sidebar and state["visible"]>args.sidebar and state["trees"]==state["mounts"]==1
-                    if args.commits: assert state["loaded"]==i+1
+                    if args.surface and args.surface!="diff": assert state["mounted"]==1
+                    if args.commits or args.surface: assert state["loaded"]==i+1
                     if args.repositories:
                         assert state["root"]==str(other if i%2 else repo)
                         if "rows" in state:
