@@ -371,7 +371,13 @@ await app.waitUntil(() => app.texts().includes("Rebase succeeded") && app.texts(
         for action in ["Merge","Rebase"]:
             drive(integrate("left",action)+f"""
 await app.waitUntil(() => app.texts().includes("{action} in progress") && app.texts().includes("1 conflict"))
+const abort=app.layout("Abort"), resolved=app.layout("Resolved files"), review=app.layout("Review conflicts")
+if (!abort || !resolved || !review || !(abort.x < resolved.x && resolved.x < review.x)) throw Error("Review conflicts is not the rightmost action")
 await app.press("Abort")
+await app.waitFor("Confirm Abort")
+const divider=app.layout("id:recovery-confirm-divider"), toolbar=app.layout("Repository title bar"), confirm=app.layout("Confirm Abort")
+if (!divider || !toolbar || !confirm || divider.height !== 1 || divider.width < toolbar.width - 2 || !(review.y + review.height <= divider.y && divider.y < confirm.y))
+  throw Error("Expected a full-width divider between the conflict row and its confirmation")
 await app.press("Confirm Abort")
 await app.waitUntil(() => app.texts().includes("Abort succeeded"))
 """)
