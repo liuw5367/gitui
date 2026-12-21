@@ -3,7 +3,7 @@ import { mergeScroll } from "../ui/diff/mergeScroll";
 import { MergeSide } from "../ui/diff/MergeSide";
 import { shortcut } from "../settings/shortcuts";
 import { chinese, t } from "../settings/i18n";
-import { cleanup, computed, signal, View } from "nsh";
+import { Canvas, cleanup, computed, signal, View } from "nsh";
 import { DiffView, Editor, type EditorRef } from "nsh/base";
 import { colors } from "../design/theme";
 import { Button, Label } from "../ui/Controls";
@@ -129,10 +129,12 @@ export function MergeViewer(p: {
       rows.flatMap((r) => [r.start.line, r.end.line]),
     );
   });
+  const offsets = [signal(0), signal(0), signal(0)];
   const linked = mergeScroll(
     anchors,
     () => prefs().size + prefs().spacing,
     () => prefs().wrap,
+    (i, y) => offsets[i].set(y),
   );
   let fullEditor: EditorRef | undefined;
   function contextSide(left: boolean) {
@@ -166,17 +168,52 @@ export function MergeViewer(p: {
       </View>
     );
   }
+  function connector(side: number) {
+    return (
+      <If when={!prefs().wrap && full() === undefined}>
+        <Canvas
+          style={{ width: 12, marginTop: 32, backgroundColor: colors().canvas }}
+          draw={(ctx, size) => {
+            const rows = anchors(),
+              step = prefs().size + prefs().spacing;
+            if (!rows.length) return;
+            const y = (pane: number, i: number) => rows[pane][i] * step - offsets[pane]();
+            for (let i = 0; i < rows[1].length; i += 2) {
+              const a = y(side, i),
+                b = y(side + 1, i);
+              const c = Math.max(a + 2, y(side, i + 1)),
+                d = Math.max(b + 2, y(side + 1, i + 1));
+              if (Math.max(c, d) < 0) continue;
+              if (Math.min(a, b) > size.height) break;
+              ctx.fillStyle = picks()[i / 2] ? colors().positive : colors().modified;
+              ctx.globalAlpha = i / 2 === index() ? 0.55 : 0.24;
+              ctx.beginPath();
+              ctx.moveTo(0, a);
+              ctx.lineTo(size.width, b);
+              ctx.lineTo(size.width, d);
+              ctx.lineTo(0, c);
+              ctx.closePath();
+              ctx.fill();
+            }
+          }}
+        />
+      </If>
+    );
+  }
   function FullComparison() {
     const timer = setTimeout(() => linked.jump(index()), 60);
     cleanup(() => {
       clearTimeout(timer);
       linked.clear();
+      offsets.forEach((o) => o.set(0));
       fullEditor = undefined;
     });
     return (
       <View class="flex-row flex-1" style={{ gap: 1, backgroundColor: colors().line }}>
         {contextSide(true)}
+        {connector(0)}
         {center(true)}
+        {connector(1)}
         {contextSide(false)}
       </View>
     );

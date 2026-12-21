@@ -18,6 +18,7 @@ export function mergeScroll(
   anchors: () => number[][],
   height: () => number,
   wrapped: () => boolean,
+  offset?: (pane: number, y: number) => void,
 ) {
   const panes = new Map<
     number,
@@ -34,6 +35,7 @@ export function mergeScroll(
     const previous = pane.y,
       resize = pane.max !== max;
     pane.y = y;
+    if (previous !== y) offset?.(i, y);
     pane.x = e.offset.x;
     pane.max = max;
     const echo = pane.expected !== undefined && Math.abs(pane.expected - y) < 1;
