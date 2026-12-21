@@ -52,3 +52,24 @@ export async function selectedIds(
   if (!ids.size) throw Error("Select added or deleted lines");
   return ids;
 }
+
+// DiffView 的行下标分别从两侧的首个补丁行开始计数。上下文同时占用左右下标。
+export function editGroups(patch: PartialPatch, hunks: DiffHunk[]) {
+  const old: number[] = [],
+    next: number[] = [],
+    all = new Set<number>();
+  for (const block of patch.blocks)
+    for (const line of block.lines) {
+      if (line.before !== undefined) old.push(line.id);
+      if (line.after !== undefined) next.push(line.id);
+      if (changed(line)) all.add(line.id);
+    }
+  const groups = hunks.map((h) => [
+    ...old.slice(h.oldStart, h.oldStart + h.oldLines),
+    ...next.slice(h.newStart, h.newStart + h.newLines),
+  ]);
+  const ids = groups.flat();
+  if (ids.length !== all.size || ids.some((id) => !all.delete(id)))
+    throw Error("Diff coordinates changed. Refresh and select again.");
+  return { groups, ids };
+}

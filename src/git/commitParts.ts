@@ -8,7 +8,6 @@ export type Part = {
   preview: string;
   context: number;
   ids: Set<number>;
-  hunks: Set<number>;
   total: number;
 };
 const key = (f: Change) => f.source + ":" + f.path;

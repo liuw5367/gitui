@@ -1,3 +1,4 @@
+import { identity } from "../ui/files/tree";
 import { shade, footer, surface } from "../ui/Dialog";
 import { List, signal, View } from "nsh";
 import { colors } from "../design/theme";
@@ -61,7 +62,14 @@ export function LinePicker(p: { w: Workbench }) {
     if (!checked().size || w.busy().includes("Changes") || w.writing()) return;
     const ids = checked();
     close();
-    void w.write(action, (git) => partial(git, file, patch, context, ids, action), true);
+    void w.write(
+      action,
+      async (git) => {
+        await partial(git, file, patch, context, ids, action);
+        if (w.parts().has(identity(file))) w.setPart(identity(file));
+      },
+      true,
+    );
   }
   return (
     <>
@@ -115,6 +123,22 @@ export function LinePicker(p: { w: Workbench }) {
         </List>
         <View class="flex-row items-center justify-end gap-2" style={footer()}>
           <Button dialog label="Cancel" action={close} />
+          <If when={!w.lists().staging && !discard()}>
+            <Button
+              dialog
+              label="Use for commit"
+              disabled={!checked().size || !!error || !!w.writing()}
+              action={() => {
+                w.setPart(identity(file), {
+                  preview: patch,
+                  context,
+                  ids: checked(),
+                  total: items.filter((i) => !i.title && i.ids.length).length,
+                });
+                close();
+              }}
+            />
+          </If>
           <If when={!index}>
             <Button
               dialog

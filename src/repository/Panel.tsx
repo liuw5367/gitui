@@ -29,7 +29,7 @@ export function Panel(p: { w: Workbench; width: number }) {
           ])
         : [];
   const mixed = () =>
-    new Set([...w.parts()].filter(([, p]) => p.hunks.size < p.total).map(([id]) => id));
+    new Set([...w.parts()].filter(([, p]) => p.ids.size < p.total).map(([id]) => id));
   function check(ids: Set<string>, touched: string[]) {
     if (changes() && !w.writing()) w.checkFiles(ids, touched);
   }

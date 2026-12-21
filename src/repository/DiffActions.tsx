@@ -9,14 +9,14 @@ import {
   type DiffViewRef,
 } from "nsh/base";
 import { colors } from "../design/theme";
-import { boxStyle, Mark } from "../ui/Check";
+import { boxStyle, Mark, selectionState } from "../ui/Check";
 import { Icon } from "../ui/Icon";
 import { t } from "../settings/i18n";
 import { barHeight, toolbarTop, visibleChanges } from "../ui/diff/floating";
 import { Button, Label, Hint } from "../ui/Controls";
 import { useCopy } from "../ui/Copy";
 import { FeedbackContext } from "../ui/Feedback";
-import { ranges, selectedIds } from "../ui/diff/selection";
+import { editGroups, ranges, selectedIds } from "../ui/diff/selection";
 import { parsePatch, partial, selectedPatch, type PartialAction } from "../git/partial";
 import type { Workbench } from "./workbench";
 
@@ -40,46 +40,42 @@ export function diffActions(w: Workbench) {
   const size = signal({ width: 0, height: 0 }),
     offset = signal(0);
   const visible = computed(() => visibleChanges(bounds(), offset(), size().height));
+  const rail = () => regular() && (index() || w.active()?.source === "work");
   const local = signal(new Set<number>());
+  const edits = computed(() => {
+    const patch = w.preview().patch;
+    if (patch && hunks().length && rail()) {
+      try {
+        return editGroups(parsePatch(patch), hunks());
+      } catch (error) {
+        return { groups: [], ids: [], error: String(error) };
+      }
+    }
+    return { groups: [], ids: [] };
+  });
   const checked = computed(() => {
     const file = w.active();
     if (!file || w.lists().staging) return local();
     const id = identity(file),
       part = w.parts().get(id);
-    if (part) return part.preview === w.preview().patch ? part.hunks : new Set<number>();
-    return new Set(w.checked().has(id) ? hunks().map((h) => h.index) : []);
+    if (part) return part.preview === w.preview().patch ? part.ids : new Set<number>();
+    return new Set(w.checked().has(id) ? edits().ids : []);
   });
-  let checkToken = 0;
-  async function check(next: Set<number>) {
-    const token = ++checkToken;
+  function state(index: number) {
+    const ids = edits().groups[index] ?? [];
+    return selectionState(ids.filter((id) => checked().has(id)).length, ids.length);
+  }
+  function check(next: Set<number>) {
     if (w.lists().staging) return local.set(next);
     const file = w.active(),
-      preview = w.preview().patch,
-      node = view;
-    if (!file || !preview || !node || busy()) return;
-    const id = identity(file),
-      context = w.diffOptions().context,
-      previous = w.checked();
-    if (!next.size) return w.setPart(id);
-    try {
-      const rows = hunks()
-        .filter((h) => next.has(h.index))
-        .flatMap(ranges);
-      const ids = await selectedIds(node, parsePatch(preview), rows);
-      if (
-        token !== checkToken ||
-        view !== node ||
-        file !== w.active() ||
-        w.preview().patch !== preview ||
-        w.lists().staging ||
-        w.checked() !== previous ||
-        busy()
-      )
-        return;
-      w.setPart(id, { preview, context, ids, hunks: next, total: hunks().length });
-    } catch (error) {
-      if (token === checkToken) notify(String(error), true);
-    }
+      preview = w.preview().patch;
+    if (!file || !preview || busy()) return;
+    w.setPart(
+      identity(file),
+      next.size
+        ? { preview, context: w.diffOptions().context, ids: next, total: edits().ids.length }
+        : undefined,
+    );
   }
   let timer: ReturnType<typeof setTimeout> | undefined;
   let pinned = false;
@@ -87,7 +83,6 @@ export function diffActions(w: Workbench) {
   function reset() {
     hold();
     pinned = false;
-    checkToken++;
     local.set(new Set());
     bounds.set([]);
     hunks.set([]);
@@ -129,8 +124,14 @@ export function diffActions(w: Workbench) {
   function toggle(h: DiffHunk) {
     hold();
     const next = new Set(checked());
-    if (!next.delete(h.index)) next.add(h.index);
-    void check(next);
+    const rows = edits();
+    if (!rows.groups[h.index])
+      return notify(("error" in rows && rows.error) || "Unsupported patch", true);
+    const remove = state(h.index) === true;
+    for (const id of rows.groups[h.index])
+      if (remove) next.delete(id);
+      else next.add(id);
+    check(next);
     pinned = true;
     hunk(h);
   }
@@ -179,7 +180,10 @@ export function diffActions(w: Workbench) {
   const index = () => w.active()?.source === "index";
   const writable = () => regular() && (index() || w.active()?.source === "work") && !w.pending();
   const busy = () => !!w.writing() || w.busy().includes("Changes") || w.lines();
-  async function run(action: PartialAction | "Copy patch" | "Copy text", batch = false) {
+  async function run(
+    action: PartialAction | "Copy patch" | "Copy text" | "Include lines" | "Exclude lines",
+    batch = false,
+  ) {
     const node = view,
       item = target(),
       file = w.active(),
@@ -195,16 +199,19 @@ export function diffActions(w: Workbench) {
       }
       if (!regular()) return;
       const parsed = parsePatch(patch);
-      const rows = batch
-        ? hunks()
-            .filter((h) => checked().has(h.index))
-            .flatMap(ranges)
-        : item.rows;
-      const ids = await selectedIds(node, parsed, rows);
+      const ids = batch ? checked() : await selectedIds(node, parsed, item.rows);
       if (serial !== token || file !== w.active() || patch !== w.preview().patch || !regular())
         return;
       if (action === "Copy patch") return await copy(selectedPatch(parsed, ids, false));
       if (!writable() || busy()) return;
+      if (action === "Include lines" || action === "Exclude lines") {
+        const next = new Set(checked());
+        for (const id of ids)
+          if (action === "Include lines") next.add(id);
+          else next.delete(id);
+        check(next);
+        return;
+      }
       if (action === "Discard lines" && !confirm()) {
         confirm.set(true);
         return;
@@ -241,6 +248,8 @@ export function diffActions(w: Workbench) {
     else
       for (const r of item.rows)
         entries.push(r.side === "old" ? "Select deletions" : "Select additions");
+    if (item.hunk === undefined && writable() && !w.lists().staging)
+      entries.push("Include lines", "Exclude lines");
     if (regular()) entries.push("Copy patch");
     if (writable() && !index() && narrow()) entries.push("Discard…");
     if (writable() && checked().size) entries.push(index() ? "Unstage checked" : "Stage checked");
@@ -253,7 +262,13 @@ export function diffActions(w: Workbench) {
     if (id === "Clear checked") return void check(new Set());
     if (id === "Stage checked" || id === "Unstage checked") return void run(stage(), true);
     if (id === "Discard…") return void run("Discard lines");
-    if (id === "Copy patch" || id === "Copy text") return void run(id);
+    if (
+      id === "Copy patch" ||
+      id === "Copy text" ||
+      id === "Include lines" ||
+      id === "Exclude lines"
+    )
+      return void run(id);
     const r = item.rows.find((r) => r.side === (id === "Select additions" ? "new" : "old"));
     if (r) selectSide(r);
   }
@@ -268,7 +283,8 @@ export function diffActions(w: Workbench) {
           <Each of={visible()}>
             {(row) => (
               <Checkbox
-                checked={checked().has(row().index)}
+                checked={state(row().index) === true}
+                indeterminate={state(row().index) === "mixed"}
                 accessibilityLabel={"Select change " + (row().index + 1)}
                 class="absolute items-center justify-center rounded hover:bg-black/5 dark:hover:bg-white/10"
                 tooltip={<Hint label="Select change" />}
@@ -278,8 +294,8 @@ export function diffActions(w: Workbench) {
                   if (h) toggle(h);
                 }}
                 indicatorClass="items-center justify-center"
-                indicatorStyle={boxStyle(checked().has(row().index))}
-                indicator={<Mark state={checked().has(row().index)} />}
+                indicatorStyle={boxStyle(state(row().index))}
+                indicator={<Mark state={state(row().index)} />}
               />
             )}
           </Each>
@@ -376,7 +392,7 @@ export function diffActions(w: Workbench) {
     line,
     Floating,
     HeaderActions,
-    rail: () => regular() && (index() || w.active()?.source === "work"),
+    rail,
     bounds,
     size,
     scroll,

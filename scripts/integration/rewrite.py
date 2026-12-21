@@ -226,6 +226,35 @@ await app.waitUntil(()=>app.texts().includes("Edit message succeeded"))
     git("restore","--staged","--worktree","tracked")
 
 
+def amend_lines():
+    f=repo/"lines.txt"
+    f.write_text("base\n")
+    git("add",f.name)
+    git("commit","-qm","Before")
+    parent=git("rev-parse","HEAD^")
+    f.write_text("first\nsecond\nbase\n")
+    git("add",f.name)
+    drive("""
+await app.press("lines.txt")
+await app.waitFor("Select change 1")
+await app.press("Diff options")
+await app.chooseMenuItem("Select changes…")
+await app.waitFor("Line 6")
+await app.press("Line 6")
+await app.press("Use for commit")
+await app.waitUntil(()=>app.texts().some(t=>t.includes("1 checked")))
+await app.press("Amend")
+await app.waitUntil(()=>app.value("Draft")==="Before")
+await app.press("Amend commit")
+await app.waitUntil(()=>app.texts().includes("Amend succeeded"))
+""","Default Changelist")
+    assert git("rev-parse","HEAD^")==parent
+    assert git("show","HEAD:lines.txt")=="first\nbase"
+    assert git("show",":lines.txt")=="first\nsecond\nbase"
+    assert f.read_text()=="first\nsecond\nbase\n"
+    git("commit","-qm","Remaining")
+
+
 def commit_parts():
     f=repo/"part.txt"
     other=repo/"other.txt"
@@ -480,7 +509,7 @@ await app.waitUntil(()=>app.texts().includes("Reset {mode} succeeded"))
             if mode=="soft": git("reset","-q","--","extra")
             extra.unlink()
 
-for case in [revert_reset,edges,cherry,conflict,reword,squash,interactive,undo,merge_pick,blocked,partial_lines,commit_parts,dense,direct,direct_line]:
+for case in [revert_reset,edges,cherry,conflict,reword,squash,interactive,undo,merge_pick,blocked,partial_lines,commit_parts,amend_lines,dense,direct,direct_line]:
     if len(sys.argv)>1 and case.__name__ not in sys.argv[1:]:
         continue
     with tempfile.TemporaryDirectory(dir="/private/tmp",prefix="gitui-history-") as folder:
