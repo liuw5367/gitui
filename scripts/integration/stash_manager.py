@@ -48,11 +48,16 @@ await app.rightClick("Stashes · 0")
 await app.chooseMenuItem("Save stash")
 await app.waitFor("Stash name")
 """
-    drive(menu+"""
+    drive("""
+await app.press("Stash changes…")
+await app.waitFor("Stash name")
 await app.type("Stash name","Example")
 await app.press("Include untracked")
 await app.press("Confirm Save")
-await app.waitUntil(()=>app.texts().includes("Save stash succeeded"))
+await app.waitUntil(()=>app.texts().includes("Save stash succeeded") && app.texts().includes("Working tree clean"))
+await app.press("Stash changes…")
+await app.waitUntil(()=>app.texts().includes("No changes to stash"))
+if(app.count("Stash name")) throw Error("Unexpected stash dialog")
 ""","Default Changelist")
     assert not extra.exists() and "Example" in git("stash","list"), (extra.exists(),git("stash","list"),git("status","--short"))
     file.write_text("newer")

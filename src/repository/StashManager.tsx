@@ -27,7 +27,7 @@ export function StashConfirmation(p: {
   const w = p.w,
     req = p.request;
   const name = signal(""),
-    include = signal(false);
+    include = signal(req.action === "Save" && w.files().every((f) => f.source === "untracked"));
   const disabled = () =>
     !!w.writing() ||
     !!w.pending() ||
@@ -74,6 +74,7 @@ export function StashConfirmation(p: {
         >
           <Input
             autoFocus
+            onSubmit={execute}
             accessibilityLabel="Stash name"
             placeholder={t("Stash name")}
             value={name()}

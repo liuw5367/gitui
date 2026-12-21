@@ -3,6 +3,9 @@ import { settings } from "./store";
 // 仅翻译界面文案。文件名、提交内容、分支名、用户输入和 Git 原始输出保持原样。
 const zh: Record<string, string> = {
   "Loading diff\u2026": "正在加载差异…",
+  "No changes to stash": "没有可储藏的更改",
+  "Stash changes…": "储藏更改…",
+  "Resolve conflicts or finish the Git operation first": "请先解决冲突或完成当前 Git 操作",
   Favorites: "收藏",
   "Recent branches": "最近使用",
   "Add favorite": "收藏分支",

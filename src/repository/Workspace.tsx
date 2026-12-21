@@ -1,3 +1,4 @@
+import { FeedbackContext } from "../ui/Feedback";
 import { run } from "process";
 import { shortcut, settingsOpen } from "../settings/shortcuts";
 import { RemoteDialog } from "./RemotePanel";
@@ -158,6 +159,16 @@ function SessionToolbar(
     w.sidebar.set(true);
     w.showTab(tab);
   }
+  const notify = FeedbackContext();
+  const stashBusy = () => !!w.writing() || w.busy().includes("Changes");
+  function stash() {
+    if (!ready() || stashBusy()) return;
+    if (w.errors().Changes) return notify(w.errors().Changes, true);
+    if (w.pending() || w.files().some((f) => f.source === "conflict"))
+      return notify("Resolve conflicts or finish the Git operation first", true);
+    if (!w.files().length) return notify("No changes to stash");
+    w.stashAction.set({ action: "Save" });
+  }
   function ready() {
     return (
       !w.version() &&
@@ -279,6 +290,13 @@ function SessionToolbar(
         </View>
         <View desktop={{ windowDrag: false }} class="flex-row items-center gap-1">
           <SyncMenu w={w} />
+          <Button
+            label="Stash changes…"
+            icon="Archive"
+            compact
+            disabled={stashBusy()}
+            action={stash}
+          />
           <Button
             label={refreshing() ? "Refreshing…" : "Refresh"}
             icon="RefreshCw"
