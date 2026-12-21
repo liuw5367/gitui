@@ -77,3 +77,15 @@ test("compact folders share one level and working directories start closed", () 
   ).toBe("Changes,a,b,c,root");
   expect(rows(groups, "Tree", "aa", new Set(), true, true).at(-1)?.title).toBe("x");
 });
+
+test("editor shows only root entries until each subdirectory is opened", () => {
+  const group = [{ title: "Files", files: status(" M root.ts\0 M src/deep/child/inner.ts\0") }];
+  const open = new Set<string>();
+  const show = (filter = "") =>
+    rows(group, "Tree", filter, open, false, true, false).map((row) => row.title);
+  expect(show().join()).toBe("Files,src,root.ts");
+  open.add("group:Files/src/");
+  expect(show().join()).toBe("Files,src,deep,root.ts");
+  expect(show("inner").join()).toBe("Files,src,deep,child,inner.ts");
+  expect(show().join()).toBe("Files,src,deep,root.ts");
+});

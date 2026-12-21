@@ -64,7 +64,9 @@ export function FileTree(p: {
   const selected = signal(new Set<string>());
   const cursor = signal("");
   const anchor = signal("");
-  const visible = computed(() => rows(p.groups, mode(), filter(), closed(), !!p.check, rootOnly()));
+  const visible = computed(() =>
+    rows(p.groups, mode(), filter(), closed(), !!p.check, rootOnly(), !p.rootOnly),
+  );
   const byId = computed(
     () =>
       new Map(
@@ -194,8 +196,13 @@ export function FileTree(p: {
           compact
           action={() => {
             search("");
-            rootOnly.set(false);
-            collapse();
+            if (p.rootOnly) {
+              rootOnly.set(true);
+              closed.set(new Set());
+            } else {
+              rootOnly.set(false);
+              collapse();
+            }
           }}
         />
         <MenuButton
@@ -210,6 +217,10 @@ export function FileTree(p: {
           }))}
           onSelect={(e) => {
             transition("control");
+            if (p.rootOnly) {
+              rootOnly.set(true);
+              closed.set(new Set());
+            }
             mode.set(e.id as Mode);
           }}
         >

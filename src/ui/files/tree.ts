@@ -84,6 +84,7 @@ export function rows(
   closed: Set<string>,
   selectable = true,
   rootOnly = false,
+  mergeChains = true,
 ) {
   const out: Row[] = [];
   const query = search.toLowerCase().trim();
@@ -109,7 +110,7 @@ export function rows(
     const root = directoryTree(files, mode, selectable);
     function walk(node: Dir, parent: string, depth: number) {
       for (let child of [...node.dirs.values()].sort((a, b) => a.path.localeCompare(b.path))) {
-        child = displayDir(child, mode);
+        if (mergeChains) child = displayDir(child, mode);
         const key = id + "/" + child.path;
         out.push({
           id: key,
