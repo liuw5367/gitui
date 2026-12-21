@@ -1,4 +1,5 @@
 import { run } from "process";
+import { commitParts, type Part } from "./commitParts";
 import { changes } from "./changes";
 import { pending } from "./operation";
 import { GitFailure, type Git } from "./executor";
@@ -56,7 +57,14 @@ export function selection(all: Change[], files: Change[]) {
   return { index: false, names };
 }
 
-export async function commit(git: Git, files: Change[], message: string, amend = "", skip = false) {
+export async function commit(
+  git: Git,
+  files: Change[],
+  message: string,
+  amend = "",
+  skip = false,
+  parts = new Map<string, Part>(),
+) {
   if (!message.trim() || (!files.length && !amend)) throw Error("Check files and enter a message");
   if (amend && (await git.run(["rev-parse", "HEAD"])).trim() !== amend)
     throw Error("HEAD changed. Toggle Amend again.");
@@ -72,22 +80,27 @@ export async function commit(git: Git, files: Change[], message: string, amend =
     }
     throw Error("Finish the current Git operation first: " + ref);
   }
-  const plan = selection(await changes(git), files);
+  const all = await changes(git);
+  const args = [
+    "commit",
+    "-F",
+    "-",
+    ...(amend ? ["--amend"] : []),
+    ...(skip ? ["--no-verify"] : []),
+  ];
+  if (parts.size) {
+    validate(all, files);
+    return commitParts(git, all, files, parts, args, message, amend);
+  }
+  const plan = selection(all, files);
   const fresh = paths(files.filter((f) => f.source === "untracked"));
   // --only 跳过未选择的暂存项。新文件先标为 intent-to-add，失败仅撤回本次标记。
   if (fresh.length) await git.run(["add", "-N", "--", ...fresh]);
   try {
-    await git.run(
-      [
-        "commit",
-        "-F",
-        "-",
-        ...(amend ? ["--amend"] : []),
-        ...(skip ? ["--no-verify"] : []),
-        ...(plan.index ? [] : ["--only", "--", ...plan.names]),
-      ],
-      { input: message, timeout: 120000 },
-    );
+    await git.run([...args, ...(plan.index ? [] : ["--only", "--", ...plan.names])], {
+      input: message,
+      timeout: 120000,
+    });
   } catch (error) {
     if (fresh.length) {
       const pending = await changes(git);

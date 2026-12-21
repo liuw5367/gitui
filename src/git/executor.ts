@@ -24,6 +24,7 @@ function editor(id: string) {
 }
 
 type Options = {
+  indexFile?: string;
   rewrite?: { plan: string; editor?: string };
   input?: string;
   timeout?: number;
@@ -106,6 +107,8 @@ export class Git {
             [
               "stash",
               "commit",
+              "write-tree",
+              "read-tree",
               "add",
               "reset",
               "push",
@@ -127,6 +130,14 @@ export class Git {
         ))
     )
       throw Error("Unavailable Git operation");
+    if (operation === "read-tree" && !opts.indexFile) throw Error("Expected a temporary index");
+    if (
+      opts.indexFile &&
+      (!this.writable ||
+        !opts.indexFile.startsWith("/") ||
+        !opts.indexFile.includes("/gitui-partial-"))
+    )
+      throw Error("Unexpected temporary index");
     if (opts.rewrite && (!this.writable || operation !== "rebase" || args[1] !== "-i"))
       throw Error("Unexpected editor request");
 
@@ -229,8 +240,15 @@ export class Git {
       const started = Date.now();
       const tools = executable === "git" ? this.tools : undefined;
       const child = spawn(
-        tools ? "env" : executable,
-        tools ? ["PATH=" + tools.path, tools.paths.git, ...args] : args,
+        tools || opts.indexFile ? "env" : executable,
+        tools || opts.indexFile
+          ? [
+              ...(tools ? ["PATH=" + tools.path] : []),
+              ...(opts.indexFile ? ["GIT_INDEX_FILE=" + opts.indexFile] : []),
+              tools?.paths.git ?? executable,
+              ...args,
+            ]
+          : args,
         { timeoutMs: opts.timeout ?? 30000, stdin: opts.input === undefined ? "null" : "pipe" },
       );
       const stop = () => child.kill();
