@@ -1,3 +1,4 @@
+import { editorMarks } from "../ui/diff/editorMarks";
 import { QuickFile } from "./QuickFile";
 import { splitPreference } from "../ui/split";
 import { run } from "process";
@@ -44,6 +45,15 @@ export function FileEditor(p: { w: Workbench }) {
     current = signal<Change | null>(null);
   const original = signal<Document | null>(null),
     text = signal("");
+  const preview = signal(false);
+  const marks = signal<ReturnType<typeof editorMarks>>([]);
+  effect(() => {
+    const doc = original(),
+      value = text();
+    if (!doc || doc.text === value || preview()) return marks.set([]);
+    const timer = setTimeout(() => marks.set(editorMarks(doc.text, value)), 140);
+    cleanup(() => clearTimeout(timer));
+  });
   const reload = signal(false),
     note = signal("");
   const dirty = () => !!original() && original()!.text !== text();
@@ -81,7 +91,7 @@ export function FileEditor(p: { w: Workbench }) {
   function modified(file: Change) {
     return current()?.path === file.path ? dirty() : w.fileDrafts.has(file.path);
   }
-  const preview = signal(false);
+
   const find = editorSearch(() => blocked() || reload() || preview());
   const FindBar = find.Bar;
   function openSearch() {
@@ -105,6 +115,7 @@ export function FileEditor(p: { w: Workbench }) {
     if (!tabs().some((t) => t.path === file.path)) tabs.set([...tabs(), file]);
     current.set(file);
     original.set(null);
+    text.set("");
     reload.set(false);
     note.set("");
     void w.read(
@@ -366,6 +377,12 @@ export function FileEditor(p: { w: Workbench }) {
                   onSearchChange={(e) => find.report(e.result)}
                   class="flex-1"
                   accessibilityLabel="File contents"
+                  gutterDecorationsWidth={4}
+                  decorations={marks().map(({ line, kind }) => ({
+                    range: { start: { line, column: 0 }, end: { line, column: 0 } },
+                    gutter: { style: { backgroundColor: colors()[kind] } },
+                    overviewRuler: { style: { backgroundColor: colors()[kind] } },
+                  }))}
                   value={text()}
                   readOnly={!!w.writing()}
                   language={current()?.path}

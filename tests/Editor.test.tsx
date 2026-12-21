@@ -25,3 +25,14 @@ test("working tree editor rejects externally changed files before apply", async 
   await saveDocument(git, original, "draft");
   expect(writes).toEqual(["apply --whitespace=nowarn --check", "apply --whitespace=nowarn"]);
 });
+
+import { editorMarks } from "../src/ui/diff/editorMarks";
+test("working tree marks follow insertions, replacements and deletions", () => {
+  expect(editorMarks("a\nb\nc\nd\ne", "a\nx\nb\nz\nd")).toEqual([
+    { line: 1, kind: "positive" },
+    { line: 3, kind: "modified" },
+    { line: 4, kind: "negative" },
+  ]);
+  expect(editorMarks("a", "a")).toEqual([]);
+  expect(editorMarks("a", "x\n".repeat(600)).length).toBe(500);
+});
