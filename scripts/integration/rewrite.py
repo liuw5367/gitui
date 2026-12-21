@@ -226,6 +226,47 @@ await app.waitUntil(()=>app.texts().includes("Edit message succeeded"))
     git("restore","--staged","--worktree","tracked")
 
 
+def commit_parts():
+    f=repo/"part.txt"
+    other=repo/"other.txt"
+    before="".join(str(i)+"\n" for i in range(30))
+    f.write_text(before)
+    git("add",f.name)
+    git("commit","-qm","Before")
+    other.write_text("already staged\n")
+    git("add",other.name)
+    after="inserted\n"+before.replace("28\n","updated\n")
+    f.write_text(after)
+    hook=repo/".git/hooks/pre-commit"
+    hook.write_text("#!/bin/sh\necho rejected >&2\nexit 1\n")
+    hook.chmod(0o755)
+    git("config","core.hooksPath",str(hook.parent))
+    pick="""
+await app.press("part.txt")
+await app.waitFor("Select change 2")
+await app.press("Select change 2")
+await app.waitUntil(()=>app.texts().some(t=>t.includes("1 checked")))
+await app.type("Draft","Partial")
+await app.press("Commit checked")
+"""
+    tree=git("write-tree")
+    drive(pick+"""
+await app.waitUntil(()=>app.texts().some(t=>t.includes("rejected")))
+""","Default Changelist")
+    assert git("write-tree")==tree and f.read_text()==after and git("show","HEAD:part.txt")==before.strip()
+    assert not list((repo/".git").glob("gitui-partial-*"))
+    hook.unlink()
+    drive(pick+"""
+await app.waitUntil(()=>app.texts().includes("Commit succeeded"))
+""","Default Changelist")
+    assert git("show","HEAD:part.txt")==before.replace("28\n","updated\n").strip()
+    assert git("diff","--cached","--name-only")==other.name
+    assert git("show",":other.txt")=="already staged" and f.read_text()==after
+    assert not list((repo/".git").glob("gitui-partial-*"))
+    git("restore",f.name)
+    git("commit","-qm","Other")
+
+
 def dense():
     file=repo/"dense.txt"
     file.write_text("before\n"*90)
@@ -439,7 +480,7 @@ await app.waitUntil(()=>app.texts().includes("Reset {mode} succeeded"))
             if mode=="soft": git("reset","-q","--","extra")
             extra.unlink()
 
-for case in [revert_reset,edges,cherry,conflict,reword,squash,interactive,undo,merge_pick,blocked,partial_lines,dense,direct,direct_line]:
+for case in [revert_reset,edges,cherry,conflict,reword,squash,interactive,undo,merge_pick,blocked,partial_lines,commit_parts,dense,direct,direct_line]:
     if len(sys.argv)>1 and case.__name__ not in sys.argv[1:]:
         continue
     with tempfile.TemporaryDirectory(dir="/private/tmp",prefix="gitui-history-") as folder:

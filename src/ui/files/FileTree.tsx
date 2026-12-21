@@ -38,7 +38,8 @@ export function FileTree(p: {
   rootOnly?: boolean;
   resetKey?: string;
   checked?: Set<string>;
-  check?: (ids: Set<string>) => void;
+  mixed?: Set<string>;
+  check?: (ids: Set<string>, touched: string[]) => void;
   empty?: string;
   clean?: boolean;
   loading?: boolean;
@@ -128,6 +129,7 @@ export function FileTree(p: {
   }
   function mark(row: Row) {
     const ids = row.members ?? [];
+    if (ids.some((id) => p.mixed?.has(id))) return "mixed";
     const n = ids.filter((id) => p.checked?.has(id)).length;
     return selectionState(n, ids.length);
   }
@@ -137,7 +139,7 @@ export function FileTree(p: {
     for (const id of row.members ?? [])
       if (clear) next.delete(id);
       else next.add(id);
-    p.check?.(next);
+    p.check?.(next, row.members ?? []);
   }
   return (
     <View class="flex-1 gap-1">

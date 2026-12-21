@@ -1,3 +1,4 @@
+import { identity } from "../ui/files/tree";
 import { cleanup, computed, effect, keymap, signal, View } from "nsh";
 import {
   MenuButton,
@@ -39,14 +40,55 @@ export function diffActions(w: Workbench) {
   const size = signal({ width: 0, height: 0 }),
     offset = signal(0);
   const visible = computed(() => visibleChanges(bounds(), offset(), size().height));
-  const checked = signal(new Set<number>());
+  const local = signal(new Set<number>());
+  const checked = computed(() => {
+    const file = w.active();
+    if (!file || w.lists().staging) return local();
+    const id = identity(file),
+      part = w.parts().get(id);
+    if (part) return part.preview === w.preview().patch ? part.hunks : new Set<number>();
+    return new Set(w.checked().has(id) ? hunks().map((h) => h.index) : []);
+  });
+  let checkToken = 0;
+  async function check(next: Set<number>) {
+    const token = ++checkToken;
+    if (w.lists().staging) return local.set(next);
+    const file = w.active(),
+      preview = w.preview().patch,
+      node = view;
+    if (!file || !preview || !node || busy()) return;
+    const id = identity(file),
+      context = w.diffOptions().context,
+      previous = w.checked();
+    if (!next.size) return w.setPart(id);
+    try {
+      const rows = hunks()
+        .filter((h) => next.has(h.index))
+        .flatMap(ranges);
+      const ids = await selectedIds(node, parsePatch(preview), rows);
+      if (
+        token !== checkToken ||
+        view !== node ||
+        file !== w.active() ||
+        w.preview().patch !== preview ||
+        w.lists().staging ||
+        w.checked() !== previous ||
+        busy()
+      )
+        return;
+      w.setPart(id, { preview, context, ids, hunks: next, total: hunks().length });
+    } catch (error) {
+      if (token === checkToken) notify(String(error), true);
+    }
+  }
   let timer: ReturnType<typeof setTimeout> | undefined;
   let pinned = false;
   let overTools = false;
   function reset() {
     hold();
     pinned = false;
-    checked.set(new Set());
+    checkToken++;
+    local.set(new Set());
     bounds.set([]);
     hunks.set([]);
     offset.set(0);
@@ -88,7 +130,7 @@ export function diffActions(w: Workbench) {
     hold();
     const next = new Set(checked());
     if (!next.delete(h.index)) next.add(h.index);
-    checked.set(next);
+    void check(next);
     pinned = true;
     hunk(h);
   }
@@ -168,7 +210,14 @@ export function diffActions(w: Workbench) {
         return;
       }
       clear();
-      await w.write(action, (git) => partial(git, file, patch, context, ids, action), true);
+      await w.write(
+        action,
+        async (git) => {
+          await partial(git, file, patch, context, ids, action);
+          if (w.parts().has(identity(file))) w.setPart(identity(file));
+        },
+        true,
+      );
     } catch (error) {
       if (serial === token) notify(String(error), true);
     }
@@ -201,7 +250,7 @@ export function diffActions(w: Workbench) {
   function choose(id: string, item: Target) {
     hold();
     pinned = true;
-    if (id === "Clear checked") return checked.set(new Set());
+    if (id === "Clear checked") return void check(new Set());
     if (id === "Stage checked" || id === "Unstage checked") return void run(stage(), true);
     if (id === "Discard…") return void run("Discard lines");
     if (id === "Copy patch" || id === "Copy text") return void run(id);

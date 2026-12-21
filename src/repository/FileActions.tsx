@@ -24,7 +24,10 @@ export function FileActions(p: { w: Workbench }) {
         tooltip={<Hint label="Checked file actions" />}
         accessibilityLabel="Checked file actions"
         disabled={
-          w.files().some((f) => f.source === "conflict") || !w.checked().size || !!w.writing()
+          w.files().some((f) => f.source === "conflict") ||
+          !w.checked().size ||
+          !!w.writing() ||
+          w.parts().size > 0
         }
         style={{ width: 26, height: 28 }}
         class="items-center justify-center"

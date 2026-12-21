@@ -1,3 +1,4 @@
+import type { Part } from "../git/commitParts";
 import type { DraftFile } from "../git/editor";
 import { stashFiles, stashHistory } from "../git/stashHistory";
 import type { MergeDraft } from "../git/mergeBlocks";
@@ -172,7 +173,7 @@ export class Workbench extends Session {
     try {
       await run(git);
       this.notice.set(label + " succeeded");
-      if (!preserveChecks) this.checked.set(new Set());
+      if (!preserveChecks) this.checkFiles(new Set());
     } catch (e) {
       this.errors.update((old) => ({ ...old, Write: String(e) }));
     } finally {
@@ -211,7 +212,7 @@ export class Workbench extends Session {
     this.active.set(null);
     this.detail.set({ body: "", files: [] });
     this.preview.set({});
-    this.checked.set(new Set());
+    this.checkFiles(new Set());
     this.discard.set([]);
     this.dialog.set(null);
     this.rewrite.set(null);
@@ -220,6 +221,25 @@ export class Workbench extends Session {
     this.branches.set([]);
   }
   checked = signal(new Set<string>());
+  parts = signal(new Map<string, Part>());
+  checkFiles(next: Set<string>, touched: string[] = []) {
+    const reset = new Set(touched);
+    this.parts.set(new Map([...this.parts()].filter(([id]) => next.has(id) && !reset.has(id))));
+    this.checked.set(next);
+  }
+  setPart(id: string, part?: Part) {
+    const next = new Set(this.checked()),
+      parts = new Map(this.parts());
+    if (part) {
+      next.add(id);
+      parts.set(id, part);
+    } else {
+      next.delete(id);
+      parts.delete(id);
+    }
+    this.parts.set(parts);
+    this.checked.set(next);
+  }
   included() {
     return this.files().filter((f) => this.checked().has(identity(f)));
   }
@@ -469,6 +489,7 @@ export class Workbench extends Session {
     this.persist();
   }
   setMode(staging: boolean) {
+    this.checkFiles(new Set([...this.checked()].filter((id) => !this.parts().has(id))));
     this.lists.set({ ...this.lists(), staging });
     this.persist();
   }
@@ -574,7 +595,7 @@ export class Workbench extends Session {
           for (const key of this.mergeDrafts.keys())
             if (!unresolved.has(key)) this.mergeDrafts.delete(key);
         }
-        this.checked.set(new Set(this.included().map(identity)));
+        this.checkFiles(new Set(this.included().map(identity)));
         const active = this.active();
         if (active && active.source !== "commit")
           this.showFile(

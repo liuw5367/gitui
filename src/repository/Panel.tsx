@@ -28,13 +28,15 @@ export function Panel(p: { w: Workbench; width: number }) {
             { title: w.tree() ? "Repository files" : "Changed files", files: w.detail().files },
           ])
         : [];
-  function check(ids: Set<string>) {
-    if (changes() && !w.writing()) w.checked.set(ids);
+  const mixed = () =>
+    new Set([...w.parts()].filter(([, p]) => p.hunks.size < p.total).map(([id]) => id));
+  function check(ids: Set<string>, touched: string[]) {
+    if (changes() && !w.writing()) w.checkFiles(ids, touched);
   }
   function context(file: Change | undefined, files: Change[]): MenuItem[] {
     if (!changes() || w.writing() || !files.length || file?.source === "conflict") return [];
     const ids = files.filter((f) => f.source !== "conflict").map(identity);
-    const clear = ids.every((id) => w.checked().has(id));
+    const clear = ids.every((id) => w.checked().has(id) && !mixed().has(id));
     const paths = [...new Set(files.filter((f) => f.source !== "conflict").map((f) => f.path))];
     const lists = w.lists().lists;
     const stage = files.filter((f) => f.source === "work" || f.source === "untracked");
@@ -65,7 +67,7 @@ export function Panel(p: { w: Workbench; width: number }) {
           for (const id of ids)
             if (clear) next.delete(id);
             else next.add(id);
-          check(next);
+          check(next, ids);
         },
       },
       ...(!w.pending() && (stage.length || unstage.length)
@@ -205,6 +207,7 @@ export function Panel(p: { w: Workbench; width: number }) {
                   ? "work"
                   : "hidden"
           }
+          mixed={changes() ? mixed() : undefined}
           checked={changes() ? w.checked() : undefined}
           check={changes() ? check : undefined}
           groups={groups()}

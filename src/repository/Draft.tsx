@@ -109,13 +109,14 @@ export function Draft(p: { w: Workbench; group: string }) {
     if (disabled()) return;
     const message = text();
     const files = w.included();
+    const parts = w.parts();
     flush();
     const target = amend(),
       bypass = skip();
     const sync = !target && (pushOverride || pushAfterCommit());
     void w.write(sync ? "Commit & Push" : target ? "Amend" : "Commit", async (git) => {
       const destination = sync ? await upstream(git) : null;
-      await commit(git, files, message, target, bypass);
+      await commit(git, files, message, target, bypass, parts);
       w.focusAfterWrite();
       amend.set("");
       skip.set(false);
@@ -136,7 +137,7 @@ export function Draft(p: { w: Workbench; group: string }) {
         await Storage.removeItem(key).catch(failed);
       }
       if (destination) {
-        w.checked.set(new Set());
+        w.checkFiles(new Set());
         w.writing.set("Committed · pushing to " + destination.remote);
         w.pushing.set(git);
         try {
