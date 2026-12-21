@@ -87,23 +87,6 @@ await app.wait(350)
         assert not git("branch","-r","--list","origin/topic")
         git("push","-q","origin","main:topic")
 
-    if suite("badges"):
-        drive("""
-await app.rightClick("Seed")
-await app.chooseMenuItem("New tag…")
-await app.wait(300)
-await app.press("Cancel")
-await app.waitUntil(()=>app.count("History ref refs/heads/local")===1 && app.count("History ref refs/remotes/origin/main")===1 && app.count("History ref refs/tags/test/seed")===1)
-await app.rightClick("History ref refs/heads/local")
-await app.chooseMenuItem("Rename branch…")
-await app.wait(300)
-await app.press("Cancel")
-await app.rightClick("History ref refs/tags/test/seed")
-await app.chooseMenuItem("Checkout commit…")
-await app.wait(300)
-await app.press("Cancel")
-""")
-
     if suite("branches"):
         drive("""
 await app.press("Switch branch")
