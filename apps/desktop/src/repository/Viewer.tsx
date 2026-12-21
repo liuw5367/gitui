@@ -17,7 +17,7 @@ import { defaults, type Preferences } from "../ui/diff/preferences";
 import { ChangeStats } from "../ui/files/ChangeStats";
 import { navigation } from "../ui/diff/navigation";
 import { cleanup, effect, untracked, signal, View } from "nsh";
-import { DiffView, Editor, MenuButton, Tooltip } from "nsh/base";
+import { DiffView, Editor, MenuButton } from "nsh/base";
 import { colors, transition } from "../design/theme";
 import { Button, Label, Segments } from "../ui/Controls";
 import { CopyButton } from "../ui/Copy";
@@ -135,20 +135,23 @@ function Preview(p:{w:Workbench;width:()=>number;height:()=>number;top:()=>numbe
           <If when={file().source!=="conflict" && !file().object && !w.preview().media}>
             <MenuButton tooltip={<Hint label="Diff options"/>} accessibilityLabel="Diff options" class="items-center justify-center" style={{width:24,height:28}}
               items={[
+                {id:"navigation",label:"",inline:true,items:[
                 ...((file().source==="index" || file().source==="work") && file().status==="M" ?
                   [{id:"lines",label:t("Select changes…"),disabled:w.expandedDiff() || !w.preview().patch || options().ignore || !!w.writing() || !!w.pending()}] : []),
                 {id:"next",label:t("Next change")+"  "+shortcutLabel("next")},
                 {id:"prev",label:t("Previous change")+"  "+shortcutLabel("previous")},
-                {id:"expand",label:t(w.expandedDiff()?"Collapse unchanged":"Expand unchanged"),
-                  disabled:!w.preview().patch && !w.expandedDiff()},
-                ...displayMenu(options()),
+                ]},
+                {id:"display",label:"",inline:true,items:displayMenu(options())},
+                {id:"context",label:"",inline:true,items:[
                 {id:"ignore",label:t("Ignore whitespace"),checked:options().ignore},
                 ...[3,10,30].map(n => ({id:String(n),label:n+" "+t("context lines"),checked:!w.expandedDiff() && options().context===n})),
+                {id:"expand",label:t("Full file"),checked:w.expandedDiff(),disabled:!w.preview().patch && !w.expandedDiff()},
+                ]},
                 {id:"reset",label:t("Reset Diff settings")},
               ]} onSelect={e => {
                 if (e.id==="lines") return w.lines.set(true);
                 if (e.id==="next" || e.id==="prev") return jump(e.id==="next");
-                if (e.id==="expand") return w.showFile(file(),!w.expandedDiff());
+                if (e.id==="expand") return w.showFile(file(),true);
                 if (e.id==="reset") return save(defaults);
                 const change = displayChange(e.id,options());
                 if (change) return save(change);
@@ -172,9 +175,10 @@ function Preview(p:{w:Workbench;width:()=>number;height:()=>number;top:()=>numbe
           </View>
         }</If>
         <If when={w.preview().text}>
-          <Editor class="flex-1" readOnly language={file().path} value={w.preview().text}
-            fontFamily={options().family} fontSize={options().size} lineHeight={options().size+options().spacing}
-            lineNumbers={options().numbers} highlighting={options().syntax} softWrap={options().wrap}/>
+          {/* 字号变化后重建只读原生视图，让语法着色按新字体重新排版。 */}
+          <Each of={[options().size]}>{size=><Editor class="flex-1" readOnly language={file().path} value={w.preview().text}
+            fontFamily={options().family} fontSize={size()} lineHeight={size()+options().spacing}
+            lineNumbers={options().numbers} highlighting={options().syntax} softWrap={options().wrap}/>}</Each>
         </If>
         <If when={w.preview().conflict}>{conflict=><ConflictViewer w={w} conflict={conflict()}/>}</If>
         <If when={w.preview().media}>{files=><ImagePreview files={files()} initial={w.preview().zoom ?? -1} reload={zoom=>w.showFile(file(),false,zoom)} />}</If>
@@ -189,21 +193,21 @@ function Preview(p:{w:Workbench;width:()=>number;height:()=>number;top:()=>numbe
             </View>
           </If>
           <View class="flex-1 flex-row">
-          <DiffView accessibilityLabel="Code diff" selectLineOnPress onLineSelectionChange={e=>actions.line(e.range)}
+          <Each of={[options().size]}>{size=><DiffView accessibilityLabel="Code diff" selectLineOnPress onLineSelectionChange={e=>actions.line(e.range)}
             renderHunkActions={h=><If when={actions.regular()}>
               <View role="button" accessibilityLabel={"Select change "+(h.index+1)}
                 class="items-center justify-center rounded-md hover:bg-black/5 dark:hover:bg-white/10"
-                tooltip={<Tooltip><Label text={t("Change actions")} size="meta" /></Tooltip>} style={{width:21,height:18}} onPress={()=>actions.hunk(h)}>
+                tooltip={<Hint label="Change actions"/>} style={{width:21,height:18}} onPress={()=>actions.hunk(h)}>
                 <Icon name="Ellipsis" size={14} color={colors().accent}/>
               </View>
             </If>}
             ref={node => {actions.attach(node); nav.attach(node,JSON.stringify([file().source,file().path,
               file().revision?.sha ?? w.selected()?.sha]));}}
-            onScroll={e=>nav.scroll(e.offset.y,e.size.height,e.contentSize.height)} contextLines={options().context} class="flex-1" patch={w.preview().patch}
+            onScroll={e=>nav.scroll(e.offset.y,e.size.height,e.contentSize.height)} contextLines={w.expandedDiff()?2097152:options().context} class="flex-1" patch={w.preview().patch}
             styles={diffStyles()} language={file().path} inline={options().inline}
             lineNumbers={options().numbers} highlighting={options().syntax} softWrap={options().wrap}
-            fontFamily={options().family} fontSize={options().size} lineHeight={options().size+options().spacing}
-            layout={options().mode==="Split" ? "split" : "unified"}/>
+            fontFamily={options().family} fontSize={size()} lineHeight={size()+options().spacing}
+            layout={options().mode==="Split" ? "split" : "unified"}/>}</Each>
           <View style={{width:9,backgroundColor:colors().toolbar}}>
             <Each of={nav.marks()}>{mark =>
               <View role="button" tooltip={<Hint label="Jump to change"/>} accessibilityLabel={"Jump to change "+(mark().index+1)}
