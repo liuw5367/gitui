@@ -51,6 +51,11 @@ await app.waitFor("Stash name")
     drive("""
 await app.press("Stash changes…")
 await app.waitFor("Stash name")
+const field = app.layout("Stash name")!
+const option = app.layout("Include untracked")!
+const save = app.layout("Confirm Save")!
+if (option.height >= 24 || option.y - field.y - field.height < 10 || save.y - option.y - option.height < 18)
+  throw Error("Stash option spacing: " + JSON.stringify({field, option, save}))
 await app.type("Stash name","Example")
 await app.press("Include untracked")
 await app.press("Confirm Save")
