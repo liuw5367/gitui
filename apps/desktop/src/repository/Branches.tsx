@@ -1,11 +1,11 @@
-import { RemotePanel } from "./RemotePanel";
+import { remoteDetails, type Remote } from "../git/remotes";
 import { stashMenu } from "./StashManager";
 import { Favorite } from "./BranchPicker";
 import { t } from "../settings/i18n";
 import { refRows } from "./refTree";
 import { context } from "./BranchMenu";
-import { computed, signal, Scroll, View } from "nsh";
-import { Input } from "nsh/base";
+import { cleanup, computed, effect, signal, Scroll, View } from "nsh";
+import { Input, MenuButton } from "nsh/base";
 import { colors } from "../design/theme";
 import { searchStyle, Hint, Label } from "../ui/Controls";
 import { Icon } from "../ui/Icon";
@@ -14,12 +14,25 @@ import type { Workbench } from "./workbench";
 export function Branches(p: { w: Workbench; gutter:number }) {
   const query = signal("");
   const closed = signal(new Set<string>());
+  const expanded = signal(new Set<string>());
+  const remoteRows=signal<Remote[]>([]);
+  effect(()=>{
+    void p.w.remotes();
+    void p.w.read("Remote URLs",remoteDetails,remoteRows.set);
+  });
+  cleanup(()=>p.w.cancel("Remote URLs"));
   const searching=()=>!!query().trim();
   function toggle(id:string) {
     if(searching()) return;
     const next=new Set(closed());
     if(next.has(id)) next.delete(id); else next.add(id);
     closed.set(next);
+  }
+  function toggleFolder(id:string) {
+    if (searching()) return;
+    const next=new Set(expanded());
+    if(next.has(id)) next.delete(id); else next.add(id);
+    expanded.set(next);
   }
   const groups=computed(()=>{
     const term=query().trim().toLowerCase();
@@ -29,8 +42,23 @@ export function Branches(p: { w: Workbench; gutter:number }) {
     return new Map([
       ["Favorites",ordered(p.w.favorites())],
       ["Recent branches",ordered(p.w.recentBranches())],
-      ...["Local","Remotes","Tags"].map(kind=>[kind,matches.filter(r=>r.kind===kind)] as const),
+      ...["Local","Tags"].map(kind=>[kind,matches.filter(r=>r.kind===kind)] as const),
     ]);
+  });
+  const remotes=computed(()=>{
+    const term=query().trim().toLowerCase();
+    const byName=new Map(remoteRows().map(remote=>[remote.name,{remote,refs:[] as ReturnType<Workbench["refs"]>}]));
+    for (const ref of p.w.refs()) {
+      if (ref.kind!=="Remotes" || !ref.name.toLowerCase().includes(term)) continue;
+      let split=ref.name.lastIndexOf("/");
+      while (split>=0) {
+        const match=byName.get(ref.name.slice(0,split));
+        if (match) {match.refs.push(ref);break;}
+        split=ref.name.lastIndexOf("/",split-1);
+        if (split===0) break;
+      }
+    }
+    return [...byName.values()].filter(({remote,refs})=>refs.length || remote.name.toLowerCase().includes(term));
   });
   const stashes=()=>p.w.stashes().filter(row=>row.title.toLowerCase().includes(query().trim().toLowerCase()));
   const refs=(group:string)=>groups().get(group) ?? [];
@@ -39,39 +67,14 @@ export function Branches(p: { w: Workbench; gutter:number }) {
       style={searchStyle()} />
     <Scroll class="flex-1" style={{marginRight:-p.gutter}}>
       <View style={{paddingRight:p.gutter}}>
-      <Each of={["Favorites","Recent branches","Local","Remotes","Tags"]}>{group =>
-        <If when={refs(group()).length || (!query() && (group()==="Tags" || group()==="Remotes"))}>
+      <Each of={["Favorites","Recent branches","Local","Tags"]}>{group =>
+        <If when={refs(group()).length || (!query() && group()==="Tags")}>
           <View role="button" class="flex-row items-center gap-1 py-2" onPress={()=>toggle(group())}>
             <Icon name={!searching() && closed().has(group()) ? "ChevronRight" : "ChevronDown"} color={colors().muted} size={13}/>
             <Label text={t(group())+" · "+refs(group()).length} tone="muted" size="meta" bold />
           </View>
           <If when={searching() || !closed().has(group())}>
-            <Each of={refRows(refs(group()),closed(),group(),searching())}>{row=>
-              <View style={{paddingLeft:Math.min(row().depth,8)*12}}>
-                <If when={row().path}>{path=>
-                  <View role="button" focusable accessibilityLabel={path()} onPress={()=>toggle(path())}
-                    class="flex-row items-center gap-1 px-1 py-1 rounded-md hover:bg-black/5 dark:hover:bg-white/10">
-                    <Icon name={!searching() && closed().has(path())?"ChevronRight":"ChevronDown"} color={colors().muted} size={12}/>
-                    <Icon name="Folder" color={colors().muted} size={14}/>
-                    <Label text={row().name} grow/>
-                  </View>
-                }</If>
-                <If when={row().ref}>{r=>
-                  <View onContextMenu={e=>context(p.w,r(),e)} class="flex-row items-center px-1 rounded-md hover:bg-black/5 dark:hover:bg-white/10"
-                    style={{backgroundColor:p.w.target()?.full===r().full?colors().selected:undefined}}>
-                    <View class="flex-row items-center flex-1 gap-2 py-1" role="button" focusable
-                      accessibilityLabel={"Locate "+r().full} tooltip={<Hint label={r().name}/>} onPress={()=>p.w.locate(r())}>
-                      <Icon name={r().current?"Check":r().kind==="Remotes"?"Cloud":r().kind==="Tags"?"Tag":"GitBranch"} color={colors().accent} size={14}/>
-                      <View class="flex-1">
-                        <Label text={row().name} bold={r().current}/>
-                        <If when={r().upstream}><Label text={r().upstream+"  "+r().tracking} tone="muted" size="small"/></If>
-                      </View>
-                    </View>
-                    <If when={r().kind!=="Tags"}><Favorite w={p.w} full={r().full}/></If>
-                  </View>
-                }</If>
-              </View>
-            }</Each>
+            <RefTree w={p.w} rows={refRows(refs(group()),expanded(),group(),searching())} expanded={expanded()} searching={searching()} toggle={toggleFolder}/>
           </If>
         </If>
       }</Each>
@@ -89,8 +92,68 @@ export function Branches(p: { w: Workbench; gutter:number }) {
           </View>}</Each>
         </If>
       </If>
-      <RemotePanel w={p.w} query={query()}/>
+      <If when={remotes().length || !searching()}>
+        <View role="button" class="flex-row items-center gap-1 py-2" onPress={()=>toggle("Remotes")}>
+          <Icon name={closed().has("Remotes") && !searching()?"ChevronRight":"ChevronDown"} color={colors().muted} size={13}/>
+          <Label text={t("Remotes")+" · "+remotes().length} tone="muted" size="meta" bold/>
+        </View>
+        <If when={searching() || !closed().has("Remotes")}>
+          <If when={p.w.errors()["Remote URLs"]}><Label text={t("Could not read remote addresses")} tone="negative" size="meta"/></If>
+          <Each of={remotes()}>{item=>{
+            const remote=()=>item().remote;
+            const key=()=>"Remotes/"+remote().name;
+            return <>
+              <View class="flex-row items-center gap-1 px-1">
+                <View role="button" focusable accessibilityLabel={"Remote "+remote().name} onPress={()=>toggleFolder(key())}
+                  class="flex-1 flex-row items-center gap-1 py-1 rounded-md hover:bg-black/5 dark:hover:bg-white/10">
+                  <Icon name={searching() || expanded().has(key())?"ChevronDown":"ChevronRight"} color={colors().muted} size={12}/>
+                  <Icon name="Cloud" size={14} color={colors().accent}/>
+                  <Label text={remote().name} bold grow/>
+                </View>
+                <MenuButton accessibilityLabel={"Remote actions "+remote().name} tooltip={<Hint label="Remote actions"/>} disabled={!!p.w.writing()}
+                  items={[{id:"edit",label:t("Edit remote URL…")},{id:"remove",label:t("Remove remote…")}]}
+                  onSelect={e=>p.w.remoteDialog.set({remote:remote(),remove:e.id==="remove"})}>
+                  <Icon name="Ellipsis" color={colors().muted}/>
+                </MenuButton>
+              </View>
+              <If when={searching() || expanded().has(key())}>
+                <View class="pl-3"><RefTree w={p.w} rows={refRows(item().refs,expanded(),key()+":",searching(),remote().name.length+1)}
+                  expanded={expanded()} searching={searching()} toggle={toggleFolder}/></View>
+              </If>
+            </>;
+          }}</Each>
+        </If>
+      </If>
       </View>
     </Scroll>
   </View>;
+}
+
+function RefTree(p:{w:Workbench;rows:ReturnType<typeof refRows>;expanded:ReadonlySet<string>;searching:boolean;toggle:(id:string)=>void}) {
+  return <Each of={p.rows}>{row=>
+      <View style={{paddingLeft:Math.min(row().depth,8)*12}}>
+        <If when={row().path}>{path=>
+          <View role="button" focusable accessibilityLabel={path()} onPress={()=>p.toggle(path())}
+            class="flex-row items-center gap-1 px-1 py-1 rounded-md hover:bg-black/5 dark:hover:bg-white/10">
+            <Icon name={!p.searching && !p.expanded.has(path())?"ChevronRight":"ChevronDown"} color={colors().muted} size={12}/>
+            <Icon name="Folder" color={colors().muted} size={14}/>
+            <Label text={row().name} grow/>
+          </View>
+        }</If>
+        <If when={row().ref}>{r=>
+          <View onContextMenu={e=>context(p.w,r(),e)} class="flex-row items-center px-1 rounded-md hover:bg-black/5 dark:hover:bg-white/10"
+            style={{backgroundColor:p.w.target()?.full===r().full?colors().selected:undefined}}>
+            <View class="flex-row items-center flex-1 gap-2 py-1" role="button" focusable
+              accessibilityLabel={"Locate "+r().full} tooltip={<Hint label={r().name}/>} onPress={()=>p.w.locate(r())}>
+              <Icon name={r().current?"Check":r().kind==="Remotes"?"Cloud":r().kind==="Tags"?"Tag":"GitBranch"} color={colors().accent} size={14}/>
+              <View class="flex-1">
+                <Label text={row().name} bold={r().current}/>
+                <If when={r().upstream}><Label text={r().upstream+"  "+r().tracking} tone="muted" size="small"/></If>
+              </View>
+            </View>
+            <If when={r().kind!=="Tags"}><Favorite w={p.w} full={r().full}/></If>
+          </View>
+        }</If>
+      </View>
+    }</Each>;
 }
