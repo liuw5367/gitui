@@ -29,7 +29,7 @@ export function Timeline(p: {w: Workbench}) {
   let origin=0;
   function grip(pref:typeof author) {
     return <View accessibilityLabel={pref===author?"Resize author":"Resize date"} class="absolute items-center justify-center hover:bg-black/5 dark:hover:bg-white/10"
-      style={{cursor:"col-resize",left:-11,width:10,height:24}}
+      style={{cursor:"col-resize",left:-11,top:0,bottom:0,width:10}}
       onTouchStart={e=>{pref.begin();origin=e.pageX+pref.value();}}
       onTouchMove={e=>pref.move(Math.round(origin-e.pageX))} onTouchEnd={()=>pref.save()}>
       <View style={{width:1,height:14,backgroundColor:colors().line}}/>
@@ -134,10 +134,10 @@ export function Timeline(p: {w: Workbench}) {
       </View></If>
     </View>
     <View class="flex-1" style={{flexDirection:"column"}}>
-    <View class="flex-row items-center h-7 px-4 gap-3" style={{backgroundColor:colors().toolbar,borderTopWidth:1,borderBottomWidth:1,borderColor:colors().line}}>
+    <View testID="history-columns" class="flex-row items-center h-7 px-4 gap-3" style={{backgroundColor:colors().toolbar,borderTopWidth:1,borderBottomWidth:1,borderColor:colors().line}}>
       <Label text={t("Commit")+(picked().size>1?" · "+picked().size:"")} tone="muted" size="meta" grow />
-      <If when={wide()}><View style={{ width:author.value() }}>{grip(author)}<Label text={t("Author")} size="meta" tone="muted"/></View></If>
-      <View style={{width:dateWidth()}}><If when={wide()}>{grip(date)}</If><Label text={t("Date")} size="meta" tone="muted"/></View>
+      <If when={wide()}><View class="self-stretch justify-center" style={{width:author.value()}}>{grip(author)}<Label text={t("Author")} size="meta" tone="muted"/></View></If>
+      <View class="self-stretch justify-center" style={{width:dateWidth()}}><If when={wide()}>{grip(date)}</If><Label text={t("Date")} size="meta" tone="muted"/></View>
       <View style={{width:shaWidth()}}><Label text={t("SHA")} size="meta" tone="muted"/></View>
     </View>
     <If when={!p.w.history().length && !p.w.busy().includes("History")}>

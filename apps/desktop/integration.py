@@ -213,6 +213,12 @@ await app.type("Repository path","ROOT")
 await app.press("Open")
 await app.waitUntil(() => app.texts().includes("Update workspace"))
 await app.waitUntil(()=>app.texts().includes("new-file.txt"))
+const header=app.layout("id:history-columns")
+for (const label of ["Resize author","Resize date"]) {
+  const handle=app.layout(label)
+  if (!header || !handle || Math.abs((header.y+header.height/2)-(handle.y+handle.height/2))>1)
+    throw Error(label+" is not vertically centered")
+}
 await app.drag("Resize author",{x:-25})
 await app.waitUntil(()=>Number(app.storage()["history.author"])>105)
 await app.drag("Resize date",{x:-20})
