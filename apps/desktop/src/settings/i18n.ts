@@ -129,6 +129,7 @@ const zh:Record<string,string>={
   "Checkout tracking branch":"检出跟踪分支","Checkout commit":"检出提交",
   "Rename branch":"重命名分支","Delete branch":"删除分支","Merge into current":"合并到当前分支","Rebase current onto":"将当前分支变基到",
   Revert:"反转提交","Reset soft":"软重置","Reset mixed":"混合重置","Reset hard":"硬重置","Confirm hard reset":"确认硬重置",
+  "Revert Commit":"反转提交","Reset to This Commit":"重置到此提交",
   "Soft: Keep staged and working changes":"Soft：保留暂存区和工作区",
   "Mixed: Unstage changes, keep working files":"Mixed：取消暂存，保留工作区文件",
   "Hard: Discard staged and working changes":"Hard：丢弃暂存区和工作区改动",

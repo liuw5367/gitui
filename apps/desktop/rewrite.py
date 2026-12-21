@@ -372,7 +372,7 @@ def revert_reset():
     tip=git("rev-parse","HEAD")
     drive('''
 await app.rightClick("Add extra")
-await app.chooseMenuItem("Revert")
+await app.chooseMenuItem("Revert Commit")
 await app.waitFor("Revert")
 await app.press("Revert")
 await app.waitUntil(()=>app.texts().includes("Revert succeeded"))
@@ -387,7 +387,7 @@ await app.waitUntil(()=>app.texts().includes("Revert succeeded"))
         confirm='await app.press("Confirm hard reset")' if mode=="hard" else ""
         drive(f'''
 await app.rightClick("Seed")
-await app.chooseMenuItem("Reset > {label}")
+await app.chooseMenuItem("Reset to This Commit > {label}")
 await app.waitFor("Reset {mode}")
 {confirm}
 await app.press("Reset {mode}")
