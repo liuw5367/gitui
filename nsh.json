@@ -10,6 +10,7 @@
   },
   "capabilities": {
     "clipboard": true,
+    "application": true,
     "windows": true,
     "process": { "execute": ["git", "osascript", "env", "/usr/bin/open", "/bin/rm"] }
   },

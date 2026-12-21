@@ -42,7 +42,7 @@ with tempfile.TemporaryDirectory(dir="/private/tmp",prefix="gitui-settings-") as
     hook.chmod(0o755)
     steps=f"""
 await app.setViewport(760,480)
-await app.press("Settings")
+await app.keyboard.press("mod+,")
 await app.waitUntil(()=>app.texts().includes("Application") && app.texts().includes("Git"))
 await app.press("Dark")
 await app.press("Light")
@@ -96,6 +96,7 @@ await app.waitUntil(()=>JSON.parse(app.storage()["gitui.settings.1"] ?? "{{}}").
 await app.press("Close")
 await app.waitUntil(()=>!app.count("Settings pages"))
 const savedScan=JSON.parse(app.storage()["gitui.settings.1"])
+if (savedScan.keys.switcher!=="mod+shift+k") throw Error("Shortcut not saved: "+savedScan.keys.switcher)
 if (savedScan.roots.length!==2 || savedScan.repositories.length!==2) throw Error("Multi-folder scan was not saved")
 await app.press("工作 repo")
 await app.waitUntil(()=>app.texts().includes("Seed"))

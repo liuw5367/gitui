@@ -67,7 +67,7 @@ export function FileEditor(p: { w: Workbench }) {
       true,
     );
   }
-  shortcut("save", save);
+  shortcut("save", save, undefined, () => !!original() && dirty() && !blocked() && !reload());
   const start = w.editorPath();
   if (start) show({ path: start, status: "", source: "work" });
   void w.read("Working files", workFiles, (rows) => files.set(rows));

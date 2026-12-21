@@ -235,13 +235,16 @@ function SessionToolbar(
   function bind(id: Parameters<typeof shortcut>[0], run: () => void) {
     shortcut(
       id,
-      () => {
-        if (ready() && (!activity() || id === "activity")) run();
-      },
+      run,
       { when: "notEditing" },
+      () =>
+        ready() &&
+        (!activity() || id === "activity") &&
+        (id !== "switchBranch" || !w.pending()) &&
+        (id !== "snapshot" || (!!w.selected() && !w.selectedStash() && w.picked().length <= 1)),
     );
   }
-  shortcut("refresh", refresh);
+  shortcut("refresh", refresh, undefined, () => available() && !refreshing());
   bind("sidebar", sidebar);
   bind("switchBranch", branch);
   bind("activity", toggleActivity);

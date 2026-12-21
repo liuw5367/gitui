@@ -12,7 +12,7 @@ function App() {
   installMenu(() => {
     visible.set(true);
     Window.get("main")?.focus();
-  });
+  }, openGallery);
   keymap.bind("mod+shift+d", () => {
     if (!settingsOpen()) openGallery();
   });

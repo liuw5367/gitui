@@ -72,12 +72,13 @@ function Preview(p: {
       actions.reset();
     }
   });
+  const canJump = () =>
+    !w.version() && !w.stashAction() && !!w.preview().patch && !w.filtering() && !w.lines();
   function jump(forward: boolean) {
-    if (!w.version() && !w.stashAction() && w.preview().patch && !w.filtering() && !w.lines())
-      void nav.jump(forward);
+    if (canJump()) void nav.jump(forward);
   }
-  shortcut("next", () => jump(true), { when: "notEditing" });
-  shortcut("previous", () => jump(false), { when: "notEditing" });
+  shortcut("next", () => jump(true), { when: "notEditing" }, canJump);
+  shortcut("previous", () => jump(false), { when: "notEditing" }, canJump);
   const options = w.diffOptions;
   let previous = options(),
     alive = true;

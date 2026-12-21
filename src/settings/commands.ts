@@ -1,4 +1,4 @@
-import { cleanup, signal } from "nsh";
+import { cleanup, keymap, signal } from "nsh";
 import { actions, type Action } from "./actions";
 import { settings } from "./store";
 import { chinese } from "./i18n";
@@ -37,15 +37,22 @@ export function command(
   handlers.update((list) => [item, ...list]);
   cleanup(() => handlers.update((list) => list.filter((entry) => entry !== item)));
 }
+// NSH 0.10.1 的 macOS 菜单会把带 Shift 的自定义组合误匹配到不带 Shift 的按键。
+// 这些组合由 keymap 精确匹配，菜单只显示键位。普通组合保留原生快捷键列。
+export function keyTitle(label: string, key?: string) {
+  return key?.includes("shift+")
+    ? { label: label + "    " + keymap.label(key) }
+    : { label, shortcut: key || undefined };
+}
 export function menuItems(blocked: boolean) {
   return (id: Command, en?: string, zh?: string): MenuItem => {
     const handler = handlers().find((entry) => entry.id === id);
     const action = id in actions ? (id as Action) : null;
     const label = action ? actions[action][chinese() ? 2 : 1] : chinese() ? zh : en;
     return {
-      label,
+      ...keyTitle(label!, action ? settings().keys[action] : undefined),
       disabled: blocked || !handler?.enabled(),
-      shortcut: action ? settings().keys[action] || undefined : undefined,
+
       when: handler?.when,
       onSelect: () => {
         if (!blocked && handler && handlers().includes(handler) && handler.enabled()) handler.run();

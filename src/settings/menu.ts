@@ -1,9 +1,9 @@
-import { menuItems } from "./commands";
+import { menuItems, keyTitle } from "./commands";
 import { cleanup, effect, signal } from "nsh";
 import { Menu, type MenuItem } from "nsh/desktop";
 import { chinese } from "./i18n";
 import { settings } from "./store";
-import { settingsOpen } from "./shortcuts";
+import { settingsOpen, shortcut } from "./shortcuts";
 
 export const initialPage = signal("General");
 export const pendingOpen = signal<"open" | "settings" | "Shortcuts" | "Updates" | null>(null);
@@ -17,7 +17,7 @@ type BrowserMenu = {
 };
 export const browserMenu = signal<BrowserMenu | null>(null);
 
-export function installMenu(reopen: () => void) {
+export function installMenu(reopen: () => void, gallery: () => void) {
   function launch(id: "open" | "settings" | "Shortcuts" | "Updates") {
     const browser = browserMenu();
     if (!browser) {
@@ -29,6 +29,8 @@ export function installMenu(reopen: () => void) {
     if (id === "open") browser.open();
     else browser.preferences(id === "settings" ? "General" : id);
   }
+  shortcut("settings", () => launch("settings"));
+  shortcut("open", () => launch("open"));
   effect(() => {
     const browser = browserMenu();
     const disabled = settingsOpen() || !!browser?.locked();
@@ -46,9 +48,9 @@ export function installMenu(reopen: () => void) {
           },
           divider,
           {
-            label: title("Settings…", "设置…"),
+            ...keyTitle(title("Settings…", "设置…"), keys.settings),
             disabled,
-            shortcut: keys.settings || undefined,
+
             onSelect: () => launch("settings"),
           },
           {
@@ -68,9 +70,9 @@ export function installMenu(reopen: () => void) {
         label: title("File", "文件"),
         submenu: [
           {
-            label: title("Open Repository…", "打开仓库…"),
+            ...keyTitle(title("Open Repository…", "打开仓库…"), keys.open),
             disabled,
-            shortcut: keys.open || undefined,
+
             onSelect: () => launch("open"),
           },
           {
@@ -78,6 +80,10 @@ export function installMenu(reopen: () => void) {
             disabled: disabled || !browser?.recent().length,
             submenu: browser?.recent() ?? [],
           },
+          divider,
+          item("switcher"),
+          item("refresh"),
+          item("save"),
           divider,
           { role: "close" },
         ],
@@ -92,6 +98,20 @@ export function installMenu(reopen: () => void) {
           { role: "copy" },
           { role: "paste" },
           { role: "selectAll" },
+        ],
+      },
+      {
+        label: title("View", "视图"),
+        submenu: [
+          item("sidebar"),
+          item("changes"),
+          item("branches"),
+          item("snapshot"),
+          divider,
+          item("previous"),
+          item("next"),
+          item("previousConflict"),
+          item("nextConflict"),
         ],
       },
       {
@@ -125,6 +145,16 @@ export function installMenu(reopen: () => void) {
       {
         label: title("Window", "窗口"),
         submenu: [{ role: "minimize" }, { role: "zoom" }, { role: "toggleFullScreen" }],
+      },
+      {
+        label: title("Help", "帮助"),
+        submenu: [
+          {
+            ...keyTitle(title("Component Gallery", "组件示例"), "mod+shift+d"),
+            disabled: settingsOpen(),
+            onSelect: gallery,
+          },
+        ],
       },
     ]);
   });
