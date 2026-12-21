@@ -19,3 +19,15 @@ test("search reveals matches without changing per-group folder state",()=>{
   expect(refRows(refs,closed,"Favorites",false).length).toBe(2);
   expect(refRows(refs,closed,"Local",false).length).toBe(1);
 });
+
+import { groupBadges, visibleBadges } from "./src/ui/RefBadges";
+
+test("history reserves space for a tag alongside the current branch",()=>{
+  const head={...local("main"),current:true};
+  const tag:Ref={...local("v1"),full:"refs/tags/v1",kind:"Tags"};
+  const items=groupBadges([local("topic"),tag,head]).get(head.sha)!;
+  for(const wide of [true,false])
+    expect(visibleBadges(items,wide).map(r=>r.full).join()).toBe("refs/heads/main,refs/tags/v1");
+  expect(items.length).toBe(3);
+  expect(visibleBadges([tag],false)[0].kind).toBe("Tags");
+});

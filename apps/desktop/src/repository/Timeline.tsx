@@ -4,6 +4,7 @@ import { settings } from "../settings/store";
 import { formatDate } from "../settings/format";
 import { context } from "./BranchMenu";
 import { graph } from "../git/graph";
+import { groupBadges, RefBadges } from "../ui/RefBadges";
 import { Graph } from "../ui/Graph";
 import { ShortSha } from "../ui/Sha";
 import { cleanup, computed, effect, List, signal, View } from "nsh";
@@ -46,15 +47,7 @@ export function Timeline(p: {w: Workbench}) {
   const picked = computed(()=>new Set(p.w.picked().map(item=>item.sha)));
   const lanes = computed(() => graph(showGraph()?p.w.history():[]));
   const graphWidth = computed(() => Math.min(wide()?100:48,16+12*Math.max(0,...Array.from(lanes().values(),l => l.column))));
-  const badges = computed(() => {
-    const map = new Map<string,string[]>();
-    for (const r of p.w.refs()) {
-      const names=map.get(r.sha) ?? [];
-      if(r.current) names.unshift(r.name); else names.push(r.name);
-      map.set(r.sha,names);
-    }
-    return map;
-  });
+  const badges=computed(()=>groupBadges(p.w.refs()));
   // 新查询与刷新回到首行，防止旧滚动位置在新列表底部立即触发翻页。
   effect(()=>{
     void p.w.historyReset();
@@ -156,12 +149,9 @@ export function Timeline(p: {w: Workbench}) {
           else={<Icon name={c().parents.length > 1 ? "GitMerge":"GitCommitHorizontal"} color={colors().accent} />}>
           <Graph row={lanes().get(c().sha)!} width={graphWidth()} />
         </If>
-        <If when={wide() && badges().has(c().sha)}>
-          <View tooltip={<Hint label={badges().get(c().sha)?.join(", ") ?? ""}/>} class="flex-row rounded px-1 py-0.5" style={{maxWidth:120,backgroundColor:colors().selected}}>
-            <Label text={badges().get(c().sha)?.[0] ?? ""} tone="accent" size="small" bold />
-            <If when={(badges().get(c().sha)?.length ?? 0)>1}><Label text={" +"+((badges().get(c().sha)?.length ?? 1)-1)} size="small" tone="accent"/></If>
-          </View>
-        </If>
+        <If when={badges().get(c().sha)}>{items=>
+          <RefBadges items={items()} wide={wide()}/>
+        }</If>
         <Label text={c().title || "(no subject)"} size="meta" grow />
         <If when={wide()}><View style={{width:author.value()}}><Label text={c().author} size="meta" tone="muted"/></View></If>
         <View style={{width:dateWidth()}}><Label text={formatDate(c().time)} size="meta" tone="muted"/></View>

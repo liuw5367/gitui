@@ -1,3 +1,4 @@
+import { RefBadges } from "./RefBadges";
 import { CommitBar } from "./CommitBar";
 import { MergeGallery } from "./diff/MergeGallery";
 import { DiffGallery } from "./diff/DiffGallery";
@@ -90,7 +91,9 @@ function GitExamples() {
   return <View>
     <Section name="Commit">
       <View class="flex-row items-center gap-2">
-        <Label text="History" grow /><ShortSha value={sha} />
+        <Label text="History" grow />
+        <RefBadges wide items={[{kind:"Local",name:"main",full:"refs/heads/main"},{kind:"Tags",name:"v1.0",full:"refs/tags/v1.0"}]}/>
+        <ShortSha value={sha} />
       </View>
       <View class="flex-row items-center gap-2">
         <Label text="main" tone="accent" /><Sha value={sha} />
