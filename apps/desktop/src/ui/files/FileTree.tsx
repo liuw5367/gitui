@@ -124,14 +124,15 @@ export function FileTree(p: { groups: Group[]; select: (file: Change) => void; c
           choose(hit,{platform:false,shift:false});
           list?.scrollToIndex({index:items.indexOf(hit),animated:false,viewPosition:0.5});
         }} onChange={e => search(e.value)} style={searchStyle()} />
+      
+      <Button label="Expand all" icon="Maximize2" compact action={() => { search(""); rootOnly.set(false); closed.set(new Set()); }} />
+      <Button label="Collapse all" icon="Minimize2" compact action={() => { search(""); rootOnly.set(false); collapse(); }} />
+      <Button label="Toggle statistics" icon="SlidersHorizontal" compact action={() => stats.set(!stats())} />
       <MenuButton tooltip={<Hint label="File view"/>} accessibilityLabel="File view" class="items-center justify-center rounded-md hover:bg-black/5 dark:hover:bg-white/10"
         style={{width:layout.button,height:layout.button}} items={["List","Tree","Compact"].map(id => ({id,label:t(id),checked:mode()===id}))}
         onSelect={e => { transition("control"); mode.set(e.id as Mode); }}>
         <Icon name={mode()==="List" ? "List" : mode()==="Tree" ? "FolderTree" : "ListTree"} color={colors().ink} />
       </MenuButton>
-      <Button label="Expand all" icon="Maximize2" compact action={() => { search(""); rootOnly.set(false); closed.set(new Set()); }} />
-      <Button label="Collapse all" icon="Minimize2" compact action={() => { search(""); rootOnly.set(false); collapse(); }} />
-      <Button label="Toggle statistics" icon="SlidersHorizontal" compact action={() => stats.set(!stats())} />
     </View>
     <If when={!visible().length}><Label text={query() ? t("No matching files") : p.empty ?? t("No changes")} tone="muted" /></If>
     <List class="flex-1" each={visible()} estimatedItemSize={layout.fileRow+2} separator={<View style={{height:2}}/>} ref={ref => {list = ref;}} keyExtractor={r => r.id}>
