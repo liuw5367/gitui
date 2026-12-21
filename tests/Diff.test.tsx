@@ -96,6 +96,7 @@ test("floating actions avoid neighbouring edits and follow scrolled wrapped rows
     140,
   );
   expect(rows.length).toBe(2);
+  expect(toolbarTop([{ index: 0, top: -10, bottom: 201 }], 0, 140)).toBe(null);
   expect(toolbarTop(rows, 1, 140)).toBe(100);
   expect(toolbarTop(rows, 2, 140)).toBe(100);
   expect(toolbarTop([{ index: 0, top: 45, bottom: 80 }], 0, 140)).toBe(15);

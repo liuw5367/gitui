@@ -16,10 +16,10 @@ export function visibleChanges(rows: DiffHunkBounds[], offset: number, height: n
 
 export type ChangeBox = ReturnType<typeof visibleChanges>[number];
 
-// 优先用相邻上下文。相邻块太密时寻找最近的空隙，最后才贴右上角。
+// 优先用相邻上下文。相邻块太密时寻找最近的空隙，放不下时交给文件标题栏。
 export function toolbarTop(rows: ChangeBox[], index: number, height: number) {
   const row = rows.find((r) => r.index === index);
-  if (!row) return 0;
+  if (!row) return null;
   let start = 0,
     best = 0,
     distance = Infinity;
@@ -37,5 +37,5 @@ export function toolbarTop(rows: ChangeBox[], index: number, height: number) {
     start = box.bottom;
   }
   gap(height);
-  return best;
+  return distance === Infinity ? null : best;
 }

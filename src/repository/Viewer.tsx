@@ -64,7 +64,8 @@ function Preview(p: {
   const { width, height, ratio, top } = p;
   const w = p.w;
   const actions = diffActions(w);
-  const ActionBar = actions.Bar;
+  const Floating = actions.Floating;
+  const HeaderActions = actions.HeaderActions;
   const nav = navigation((message) => w.errors.update((errors) => ({ ...errors, Diff: message })));
   effect(() => {
     if (!w.preview().patch) {
@@ -222,6 +223,7 @@ function Preview(p: {
               />
               <Button compact label="Close diff" icon="X" action={() => w.showFile(null)} />
             </View>
+            <HeaderActions />
             <If when={w.preview().info}>
               {(info) => (
                 <View class="px-3 py-1" style={{ backgroundColor: colors().sidebar }}>
@@ -281,27 +283,24 @@ function Preview(p: {
                     <Label text={t(sides()[1])} size="small" tone="muted" grow />
                   </View>
                 </If>
-                <View class="flex-1 flex-row">
+                <View
+                  class="flex-1 flex-row overflow-hidden"
+                  onLayout={(e) => actions.size.set(e.bounds.size)}
+                  onMouseMove={(e) => {
+                    if (!e.pressedButton) actions.hover(e.position.y);
+                  }}
+                  onMouseLeave={actions.leave}
+                >
+                  <If when={actions.rail()}>
+                    <View style={{ width: 22, backgroundColor: colors().sidebar }} />
+                  </If>
                   <Each of={[options().size]}>
                     {(size) => (
                       <DiffView
                         accessibilityLabel="Code diff"
                         selectLineOnPress
                         onLineSelectionChange={(e) => actions.line(e.range)}
-                        renderHunkActions={(h) => (
-                          <If when={actions.regular()}>
-                            <View
-                              role="button"
-                              accessibilityLabel={"Select change " + (h.index + 1)}
-                              class="items-center justify-center rounded-md hover:bg-black/5 dark:hover:bg-white/10"
-                              tooltip={<Hint label="Change actions" />}
-                              style={{ width: 21, height: 18 }}
-                              onPress={() => actions.hunk(h)}
-                            >
-                              <Icon name="Ellipsis" size={14} color={colors().accent} />
-                            </View>
-                          </If>
-                        )}
+                        onHunkBoundsChange={(e) => actions.bounds.set(e.hunkBounds)}
                         ref={(node) => {
                           actions.attach(node);
                           nav.attach(
@@ -313,9 +312,10 @@ function Preview(p: {
                             ]),
                           );
                         }}
-                        onScroll={(e) =>
-                          nav.scroll(e.offset.y, e.size.height, e.contentSize.height)
-                        }
+                        onScroll={(e) => {
+                          actions.scroll(e.offset.y);
+                          nav.scroll(e.offset.y, e.size.height, e.contentSize.height);
+                        }}
                         contextLines={w.expandedDiff() ? 2097152 : options().context}
                         class="flex-1"
                         patch={w.preview().patch}
@@ -352,8 +352,8 @@ function Preview(p: {
                       )}
                     </Each>
                   </View>
+                  <Floating />
                 </View>
-                <ActionBar />
               </If>
             </If>
           </View>
