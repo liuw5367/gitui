@@ -153,7 +153,13 @@ export class Workbench extends Session {
   writing = signal("");
   notice = signal("");
   async write(label: string, run: (git: Git) => Promise<void>, preserveChecks = false) {
-    if (this.writing() || this.busy().includes("Changes") || writes.has(this.repo.root)) return;
+    if (
+      this.disposed ||
+      this.writing() ||
+      this.busy().includes("Changes") ||
+      writes.has(this.repo.root)
+    )
+      return;
     let done!: () => void;
     writes.set(
       this.repo.root,
@@ -167,21 +173,24 @@ export class Workbench extends Session {
     // 读取可随视图销毁。写入必须等待 Git 退出，避免取消时留下不确定的索引状态。
     const git = new Git(
       this.repo.root,
-      (entry) => this.entries.update((old) => [entry, ...old.slice(0, 59)]),
+      (entry) => {
+        if (!this.disposed) this.entries.update((old) => [entry, ...old.slice(0, 59)]);
+      },
       true,
     );
     try {
       await run(git);
+      if (this.disposed) return;
       this.notice.set(label + " succeeded");
       if (!preserveChecks) this.checkFiles(new Set());
     } catch (e) {
-      this.errors.update((old) => ({ ...old, Write: String(e) }));
+      if (!this.disposed) this.errors.update((old) => ({ ...old, Write: String(e) }));
     } finally {
       writes.delete(this.repo.root);
       done();
       this.pushing.set(null);
       this.writing.set("");
-      this.refresh();
+      if (!this.disposed) this.refresh();
     }
   }
   // 写入完成回调可能继续持有工作台。关窗或切库时先断开大对象引用，不等待子进程退出。
@@ -192,6 +201,8 @@ export class Workbench extends Session {
     this.mergeDrafts.clear();
     this.fileDrafts.clear();
     super.dispose();
+    this.version.set(null);
+    this.editorPath.set(null);
     this.selectedStash.set(null);
     this.pages = [];
     this.history.set([]);

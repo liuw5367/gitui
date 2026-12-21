@@ -83,3 +83,47 @@ test("late diff cannot restore a disposed workspace after switching repositories
   expect(previous.busy().length).toBe(0);
   current.dispose();
 });
+
+test("replacing reads keeps busy stable and closing ignores late write errors", async () => {
+  const w = new Workbench({ root: "/tmp/session-release", name: "test", version: "" });
+  const idle = w.busy();
+  w.cancel("missing");
+  expect(w.busy() === idle).toBe(true);
+  let resolve!: () => void;
+  const old = w.read(
+    "Preview",
+    () =>
+      new Promise<void>((done) => {
+        resolve = done;
+      }),
+    () => {},
+  );
+  const busy = w.busy();
+  const newer = w.read(
+    "Preview",
+    async () => true,
+    () => {},
+  );
+  expect(w.busy() === busy).toBe(true);
+  resolve();
+  await Promise.all([old, newer]);
+  let fail!: (e: Error) => void;
+  const writing = w.write(
+    "Save",
+    () =>
+      new Promise<void>((_, reject) => {
+        fail = reject;
+      }),
+  );
+  w.dispose();
+  fail(Error("late error"));
+  await writing;
+  expect(w.errors().Write).toBe(undefined);
+  expect(w.writing()).toBe("");
+  expect(pendingWrite(w.repo.root)).toBe(undefined);
+  let ran = false;
+  await w.write("stale", async () => {
+    ran = true;
+  });
+  expect(ran).toBe(false);
+});
