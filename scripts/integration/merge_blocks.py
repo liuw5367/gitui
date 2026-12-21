@@ -26,12 +26,50 @@ await app.wait(300)
     subprocess.run(["/opt/homebrew/bin/nsh","test","--target","macos","App.tsx"],
                    text=True,input=start+actions,env=env,check=True)
 
-for style in sys.argv[1:] or ["merge","diff3","zdiff3","rebase","cherry-pick","stash"]:
+for style in sys.argv[1:] or ["merge","diff3","zdiff3","rebase","cherry-pick","stash","auto","auto-diff3"]:
     with tempfile.TemporaryDirectory(dir="/private/tmp",prefix="gitui-blocks-") as folder:
         repo=Path(folder)
         git("init","-qb","main")
-        git("config","merge.conflictStyle",style if style in ["diff3","zdiff3"] else "merge")
+        git("config","merge.conflictStyle","diff3" if style=="auto-diff3" else style if style in ["diff3","zdiff3"] else "merge")
         file=repo/"例 test.txt"
+        if style.startswith("auto"):
+            file.write_text("title\na\nb\nlast\n")
+            git("add",".")
+            git("commit","-qm","Seed")
+            git("switch","-qc","topic")
+            file.write_text("title\na\nB\nlast\n")
+            git("commit","-qam","Right")
+            git("switch","-q","main")
+            file.write_text("title\nA\nb\nlast\n")
+            git("commit","-qam","Left")
+            assert subprocess.run(["/usr/bin/git","merge","topic"],cwd=repo,env=env).returncode==1
+            original=file.read_bytes()
+            Path("files.local/shots").mkdir(parents=True,exist_ok=True)
+            review="""
+await app.press("Review conflicts")
+await app.waitFor("Resolve blocks")
+await app.press("Resolve blocks")
+await app.waitUntil(()=>app.texts().includes("Auto merged"))
+await app.waitUntil(()=>app.texts().includes("0 unresolved"))
+"""
+            drive(review+"""
+await app.press("Maximize")
+await app.wait(400)
+await app.screenshot("files.local/shots/merge-auto.png")
+await app.press("Reset block")
+await app.waitUntil(()=>app.texts().includes("1 unresolved"))
+await app.press("Auto merge")
+await app.waitUntil(()=>app.texts().includes("0 unresolved"))
+""","Conflicts")
+            assert file.read_bytes()==original and git("ls-files","-u")
+            drive(review+"""
+await app.press("Apply result")
+await app.press("Confirm result")
+await app.waitUntil(()=>app.texts().includes("Apply result succeeded"))
+""","Conflicts")
+            assert file.read_bytes()==b"title\nA\nB\nlast\n"
+            assert git("show",":"+file.name)=="title\nA\nB\nlast" and not git("ls-files","-u")
+            continue
         def content(a,b):
             return ("prefix\n"+a+"\n"+"".join(f"line {i}\n" for i in range(15))+b+"\nend").encode()
         file.write_bytes(content("a","b"))

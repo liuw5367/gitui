@@ -1,11 +1,12 @@
+import { MergeSide } from "../ui/diff/MergeSide";
 import { shortcut } from "../settings/shortcuts";
-import { t } from "../settings/i18n";
+import { chinese, t } from "../settings/i18n";
 import { signal, View } from "nsh";
 import { Editor } from "nsh/base";
 import { colors } from "../design/theme";
 import { Button, Label } from "../ui/Controls";
 import { applyBlocks, type Conflict } from "../git/conflicts";
-import { assemble, type MergeSource, type Selection, type PickSide } from "../git/mergeBlocks";
+import { assemble, autoPick, type MergeSource, type Selection } from "../git/mergeBlocks";
 import type { Workbench } from "./workbench";
 
 export function MergeViewer(p: {
@@ -20,7 +21,7 @@ export function MergeViewer(p: {
   const stale = signal(!!saved && (saved.text !== source.text || saved.stages !== conflict.stages));
   const draft = stale() ? undefined : saved;
   const index = signal(draft?.index ?? 0);
-  const picks = signal<Selection[]>(draft?.picks ?? []);
+  const picks = signal<Selection[]>(draft?.picks ?? source.blocks.map(autoPick));
   const full = signal<string | undefined>(draft?.full);
   function remember() {
     w.mergeDrafts.set(path, {
@@ -59,7 +60,7 @@ export function MergeViewer(p: {
         ? block().right
         : selected === "Both"
           ? block().left + block().right
-          : source.text.slice(block().start, block().end);
+          : (block().base ?? source.text.slice(block().start, block().end));
   }
   function apply() {
     if (remaining() || busy() || w.preview().conflict !== conflict) return;
@@ -79,44 +80,84 @@ export function MergeViewer(p: {
       remember();
     } else choose({ text: value });
   }
-  function pane(title: string, get: () => string, side: "left" | "right" | "result") {
-    const center = side === "result";
-    function marks() {
-      const text = get();
-      if (!text || complete()) return [];
-      const lines = text.split("\n");
-      const line = lines.length - 1;
-      const c = colors();
-      return [
-        {
-          range: { start: { line: 0, column: 0 }, end: { line, column: lines[line].length } },
-          lineStyle: {
-            backgroundColor:
-              side === "left"
-                ? c.removal
-                : side === "right"
-                  ? c.addition
-                  : picks()[index()]
-                    ? c.addition
-                    : c.chip,
-          },
-        },
-      ];
-    }
+  function side(left: boolean) {
+    const choice = left ? "Left" : "Right";
     return (
-      <View class="flex-1 gap-1" style={{ backgroundColor: colors().sidebar }}>
-        <View class="px-2 py-1">
-          <Label text={title} bold size="meta" />
+      <MergeSide
+        left={left}
+        title={left ? (rebase ? "Rebase base" : "Yours") : rebase ? "Replayed commit" : "Theirs"}
+        path={path}
+        prefs={w.diffOptions()}
+        text={left ? block().left : block().right}
+        base={block().base}
+        selected={picks()[index()] === choice}
+        disabled={busy() || confirm()}
+        take={() => choose(choice)}
+      />
+    );
+  }
+  function resolution() {
+    const value = picks()[index()];
+    if (!value) return block().base === undefined ? "Unresolved" : "Base";
+    if (typeof value === "object") return value.automatic ? "Auto merged" : "Edited";
+    return "Take " + value;
+  }
+  function marks() {
+    const c = colors(),
+      value = picks()[index()],
+      text = result();
+    if (!text || complete()) return [];
+    const lines = text.split("\n"),
+      last = lines.length - 1;
+    return [
+      {
+        range: { start: { line: 0, column: 0 }, end: { line: last, column: lines[last].length } },
+        lineStyle: {
+          backgroundColor: !value
+            ? c.selected
+            : value === "Left" && block().base === undefined
+              ? c.removal
+              : c.addition,
+        },
+        gutter: { style: { backgroundColor: value ? c.positive : c.modified } },
+      },
+    ];
+  }
+  function center(whole: boolean) {
+    const title = whole ? "Full result" : "Result";
+    return (
+      <View class="flex-1" style={{ backgroundColor: colors().canvas }}>
+        <View
+          class="flex-row items-center px-2 gap-1"
+          style={{ height: 32, backgroundColor: colors().sidebar }}
+        >
+          <Label text={t(title)} bold size="meta" grow />
+          <If when={!whole}>
+            <Button
+              small
+              label="Take Both"
+              primary={picks()[index()] === "Both"}
+              action={() => choose("Both")}
+              disabled={busy()}
+            />
+            <Button
+              compact
+              small
+              label="Reset block"
+              icon="RotateCcwClock"
+              disabled={!picks()[index()] || busy()}
+              action={() => choose()}
+            />
+          </If>
         </View>
         <Editor
           class="flex-1"
           accessibilityLabel={title}
-          readOnly={!center || busy() || confirm() || (complete() && !!remaining())}
+          activeLine={false}
+          readOnly={busy() || confirm() || (complete() && !!remaining())}
           placeholder={t("Empty")}
-          value={get()}
-          onChange={(e) => {
-            if (center) edit(e.value);
-          }}
+          value={result()}
+          onChange={(e) => edit(e.value)}
           decorations={marks()}
           language={path}
           softWrap={w.diffOptions().wrap}
@@ -152,7 +193,7 @@ export function MergeViewer(p: {
             compact
             label="Previous conflict"
             icon="ArrowUp"
-            disabled={complete() || index() === 0}
+            disabled={busy() || complete() || index() === 0}
             action={() => index.set(index() - 1)}
           />
           <Label
@@ -164,12 +205,12 @@ export function MergeViewer(p: {
             compact
             label="Next conflict"
             icon="ArrowDown"
-            disabled={complete() || index() === source.blocks.length - 1}
+            disabled={busy() || complete() || index() === source.blocks.length - 1}
             action={() => index.set(index() + 1)}
           />
           <Label
             grow
-            text={remaining() + " unresolved"}
+            text={remaining() + (chinese() ? " 个未解决" : " unresolved")}
             tone={remaining() ? "modified" : "accent"}
           />
           <Button
@@ -182,14 +223,14 @@ export function MergeViewer(p: {
         <If
           when={complete()}
           else={
-            <View class="flex-row flex-1 gap-1">
-              {pane(rebase ? "Rebase base" : "Yours", () => block().left, "left")}
-              {pane("Result", result, "result")}
-              {pane(rebase ? "Replayed commit" : "Theirs", () => block().right, "right")}
+            <View class="flex-row flex-1" style={{ gap: 1, backgroundColor: colors().line }}>
+              {side(true)}
+              {center(false)}
+              {side(false)}
             </View>
           }
         >
-          {pane("Full result", result, "result")}
+          {center(true)}
         </If>
         <View
           class="flex-row items-center p-1"
@@ -200,22 +241,20 @@ export function MergeViewer(p: {
             else={
               <>
                 <If when={!complete()}>
-                  <Each of={["Left", "Both", "Right"] as PickSide[]}>
-                    {(item) => (
-                      <Button
-                        label={"Take " + item()}
-                        primary={picks()[index()] === item()}
-                        action={() => choose(item())}
-                      />
-                    )}
-                  </Each>
-                  <Button
-                    compact
-                    label="Reset block"
-                    icon="RotateCcwClock"
-                    disabled={!picks()[index()]}
-                    action={() => choose()}
+                  <Label
+                    text={t(resolution())}
+                    size="meta"
+                    bold
+                    tone={picks()[index()] ? "positive" : "modified"}
                   />
+                  <If when={!picks()[index()] && !!autoPick(block()) && !busy()}>
+                    <Button
+                      small
+                      label="Auto merge"
+                      disabled={!!picks()[index()]}
+                      action={() => choose(autoPick(block()))}
+                    />
+                  </If>
                 </If>
                 <If when={complete() && full() !== undefined}>
                   <Button
