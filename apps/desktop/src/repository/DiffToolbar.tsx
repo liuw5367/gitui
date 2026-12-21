@@ -21,7 +21,7 @@ export function DiffToolbar(p:{options:Preferences;save:(value:Partial<Preferenc
     <If when={p.wide} else={
       <MenuButton tooltip={<Hint label="Diff layout"/>} accessibilityLabel="Diff layout" style={{width:28,height:28}} class="items-center justify-center"
         items={["Unified","Split"].map(id=>({id,label:t(id),checked:p.options.mode===id}))} onSelect={e=>mode(e.id)}>
-        <Icon name={p.options.mode==="Split"?"Columns2":"List"} size={14} color={colors().ink}/>
+        <Icon name={p.options.mode==="Split"?"Columns2":"Rows2"} size={14} color={colors().ink}/>
       </MenuButton>}>
       <View style={{width:138}}><Segments label="Diff layout" options={["Unified","Split"]} value={p.options.mode} change={mode}/></View>
     </If>

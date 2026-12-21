@@ -25,7 +25,7 @@ export function Navigation(p:{page:string;change:(name:string)=>void}) {
             <View class="px-2 pb-1"><Label size="small" bold tone="muted" text={zh()?"应用":"Application"}/></View>
             {item("General","Settings2")}
             {item("Appearance","Palette")}
-            {item("Shortcuts","List")}
+            {item("Shortcuts","Keyboard")}
             {item("Updates","RefreshCw")}
             <View class="px-2 pt-2 pb-1"><Label size="small" bold tone="muted" text={zh()?"代码":"Code"}/></View>
             {item("Editor","FileCode")}

@@ -32,6 +32,7 @@ const glyphs: IconName[][] = [
   ["ArrowDown", "ArrowUp", "RefreshCw", "Check"],
   ["PanelLeft", "Maximize2", "Minimize2", "Columns2"],
   ["Folder", "FileCode", "FileText", "Copy"],
+  ["Keyboard", "Rows2"],
 ];
 const tones: Tone[] = ["canvas", "sidebar", "ink", "muted", "accent", "selected", "positive", "negative", "modified"];
 
