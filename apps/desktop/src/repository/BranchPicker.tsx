@@ -14,7 +14,7 @@ export function Favorite(p:{w:Workbench;full:string}) {
   const label=()=>active()?"Remove favorite":"Add favorite";
   return <View role="button" accessibilityLabel={label()+" "+p.full} tooltip={<Hint label={label()}/>}
     class="items-center justify-center" style={{width:24,height:layout.field}} onPress={()=>void p.w.favorite(p.full)}>
-    <Icon name="Star" size={14} color={active()?colors().modified:colors().muted}/>
+    <Icon name={active()?"StarFilled":"Star"} size={14} color={active()?colors().modified:colors().muted}/>
   </View>;
 }
 
@@ -38,7 +38,7 @@ export function BranchPicker(p:{w:Workbench}) {
     <Input accessibilityLabel="Find branch" placeholder={t("Find branch")} value={query()} onChange={e=>query.set(e.value)}
       style={fieldStyle()}/>
     <If when={!matches().length}><Label tone="muted" text={t("No results")}/></If>
-    <List class="flex-1" estimatedItemSize={layout.field} keyExtractor={r=>r.full}
+    <List class="flex-1" estimatedItemSize={layout.field+2} separator={<View style={{height:2}}/>} keyExtractor={r=>r.full}
       each={matches()}>
       {r => <View class="flex-row items-center" onContextMenu={e=>context(w,r(),e)}>
         <View role="button" accessibilityLabel={"Switch to "+r().name}
@@ -51,6 +51,7 @@ export function BranchPicker(p:{w:Workbench}) {
         <Label text={r().name} grow bold={r().current}/>
         </View>
         <Favorite w={w} full={r().full}/>
+        <Button compact label="Locate in history" icon="Locate" action={()=>{w.dialog.set(null);w.locate(r());}}/>
         <MenuButton tooltip={<Hint label="Branch actions"/>} accessibilityLabel={"Actions "+r().name} items={options(r())}
           style={{width:30,height:30}} class="items-center justify-center" onSelect={e=>w.request(e.id as Action,r())}>
           <Icon name="Ellipsis" color={colors().muted}/>
@@ -116,12 +117,12 @@ export function BranchDialog(p:{w:Workbench;left:number}) {
   const w = p.w;
   const pickerHeight=()=>{
     const rows=Math.max(2,w.refs().filter(r=>r.kind!=="Tags").length);
-    return Math.min(360,56+layout.button+layout.field*(1+rows));
+    return Math.min(360,50+layout.button+layout.field+(layout.field+2)*rows);
   };
   return <If when={w.dialog()}>{value => <>
     <View class="absolute inset-0" style={{backgroundColor:value()==="picker"?undefined:"#00000018"}} onPress={() => w.dialog.set(null)}/>
     <View class="absolute self-center p-4 rounded-xl shadow-lg"
-      style={{top:value()==="picker"?layout.toolbar:52,left:value()==="picker"?p.left:undefined,
+      style={{paddingTop:value()==="picker"?10:16,top:value()==="picker"?layout.toolbar:52,left:value()==="picker"?p.left:undefined,
         width:value()==="picker"?324:428,height:value()==="picker"?pickerHeight():undefined,
         backgroundColor:colors().canvas,borderColor:colors().line,borderWidth:1}}>
       <If when={value()==="picker"}><BranchPicker w={w}/></If>

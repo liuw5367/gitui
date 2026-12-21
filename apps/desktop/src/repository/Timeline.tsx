@@ -16,7 +16,6 @@ import type { Workbench } from "./workbench";
 
 export function Timeline(p: {w: Workbench}) {
 
-  const multi = signal(false);
   function openFilter(tab:string) {
     p.w.filterTab.set(tab);
     p.w.filtering.set(true);
@@ -41,7 +40,6 @@ export function Timeline(p: {w: Workbench}) {
   effect(()=>{
     // 会话改变时重置多选，并取消上一仓库的搜索延时。
     void p.w;
-    multi.set(false);
     return ()=>clearTimeout(delay);
   });
   const showGraph = () => !p.w.fileScope() && !p.w.search() && !p.w.authors().length && p.w.tab()!=="Branches";
@@ -57,12 +55,17 @@ export function Timeline(p: {w: Workbench}) {
     }
     return map;
   });
+  let scrolled: ReturnType<typeof p.w.target> = null;
   effect(() => {
     const target = p.w.target();
-    if (!target || p.w.tab() !== "Branches") return;
+    if (!target) return;
     const index = p.w.history().findIndex(c => c.sha === target.sha);
     if (index >= 0) {
-      const timer = setTimeout(() => ref?.scrollToIndex({index,viewPosition:0.35,animated:false}),40);
+      if (scrolled===target) return;
+      const timer = setTimeout(() => {
+        ref?.scrollToIndex({index,viewPosition:0.35,animated:false});
+        scrolled=target;
+      },40);
       return () => clearTimeout(timer);
     }
   });
@@ -98,7 +101,6 @@ export function Timeline(p: {w: Workbench}) {
         </View>
       }</If>
       <Label text={p.w.busy().includes("History") ? t("Loading…") : p.w.range()} tone="muted" size="meta" grow />
-      <Button label="Select commits" compact icon="SquareCheck" primary={multi()} action={() => multi.set(!multi())}/>
       <If when={!p.w.fileScope()}>
       <Each of={["Branches","Authors"]}>{tab=>{
         const count=()=>tab()==="Branches"?p.w.branches().length:p.w.authors().length;
@@ -133,13 +135,7 @@ export function Timeline(p: {w: Workbench}) {
     <If when={!p.w.history().length && !p.w.busy().includes("History")}>
       <View class="items-center py-8"><Label text={p.w.errors().History || t("No matching commits")} tone="muted"/></View>
     </If>
-    <If when={p.w.start()}>
-      <View class="flex-row justify-center">
-        <Button label="Latest" action={() => p.w.loadHistory()} />
-        <Button label="Load newer" action={() => p.w.loadHistory(false,true)} />
-      </View>
-    </If>
-    <List class="flex-1" maintainVisibleContentPosition={{}} each={p.w.history()} estimatedItemSize={layout.historyRow} keyExtractor={item => item.sha}
+    <List testID="history-list" onLoadMoreAtStart={()=>p.w.loadHistory(false,true)} class="flex-1" maintainVisibleContentPosition={{}} each={p.w.history()} estimatedItemSize={layout.historyRow} keyExtractor={item => item.sha}
       ref={node => {ref=node;}} onLoadMore={() => p.w.loadHistory(true)} loadMoreThreshold={1}
       onKeyDown={e => {
         if(p.w.filtering()) return;
@@ -148,7 +144,7 @@ export function Timeline(p: {w: Workbench}) {
       {c => <View class="flex-row items-center px-4 gap-3 hover:bg-black/5 dark:hover:bg-white/10"
         style={{height:layout.historyRow,backgroundColor:(picked().size ? picked().has(c().sha) : p.w.selected()?.sha === c().sha) ? colors().selected : undefined}}
         onContextMenu={e=>currentRow(c().sha) && context(p.w,{kind:"Commit",name:c().title,sha:c().sha,current:false},e)}
-        tooltip={<Hint label={c().title+" · "+c().author+" <"+c().email+">"}/>} role="button" focusable onPress={e => currentRow(c().sha) && p.w.select(c(),{platform:multi() || e.modifiers.platform,shift:e.modifiers.shift})}>
+        tooltip={<Hint label={c().title+" · "+c().author+" <"+c().email+">"}/>} role="button" focusable onPress={e => currentRow(c().sha) && p.w.select(c(),{platform:e.modifiers.platform,shift:e.modifiers.shift})}>
         <If when={showGraph() && lanes().get(c().sha) && lanes().get(c().sha)!.column*12+12 <= graphWidth()}
           else={<Icon name={c().parents.length > 1 ? "GitMerge":"GitCommitHorizontal"} color={colors().accent} />}>
           <Graph row={lanes().get(c().sha)!} width={graphWidth()} />
@@ -165,7 +161,6 @@ export function Timeline(p: {w: Workbench}) {
         <View style={{width:shaWidth()}}><ShortSha value={c().sha} /></View>
       </View>}
     </List>
-    <If when={p.w.more()}><Button label="Load more" action={() => p.w.loadHistory(true)} /></If>
     </View>
   </View>;
 }

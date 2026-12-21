@@ -257,20 +257,15 @@ export class Workbench extends Session {
     this.sidebar.set(true);
     this.showTab("Commit");
   }
-  openParent(sha:string) {
-    const row=this.history().find(c=>c.sha===sha);
-    if(row) return this.select(row);
-    void this.read("Locate",git=>commitById(git,sha),parent=>{
-      if(parent && this.tab()==="Commit" && this.selected()?.parents.includes(sha)) this.select(parent);
-    });
-  }
   locate(ref: Ref) {
     this.filtering.set(false);
     this.anchor = "";
     this.picked.set([]);
     this.tree.set(false);
     this.comparing.set(false);
-    this.target.set(ref);
+    this.full.set(false);
+    this.showTab("Branches");
+    this.target.set({...ref});
     this.cancel("Locate");
     if (this.search() || this.filtered() || this.fileScope()) { this.fileScope.set(null); this.branches.set([]); this.authors.set([]); this.search.set(""); this.loadHistory(); }
     this.selected.set(this.history().find(c => c.sha === ref.sha) ?? null);

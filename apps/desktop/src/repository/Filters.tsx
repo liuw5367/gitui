@@ -38,11 +38,11 @@ export function Filters(p:{w:Workbench;width:number;height:number;close:()=>void
     return [...new Set([...values,...chosen()])].filter(value => value.toLowerCase().includes(search));
   });
   const selected=computed(()=>new Set(chosen()));
-  const canAdd=computed(()=>!branch() && options().some(value=>!selected().has(value)));
+  const canAdd=computed(()=>options().some(value=>!selected().has(value)));
   function selectMatches() {
     if (!canAdd()) return;
-    // 只合并当前匹配的完整身份，保留此前其他搜索中选中的作者和邮箱。
-    authors.set([...new Set([...authors(),...options()])]);
+    // 只合并当前匹配的完整身份，保留此前其他搜索中选中的项目。
+    (branch()?branches:authors).set([...new Set([...chosen(),...options()])]);
   }
   function toggle(value:string) {
     const next = chosen().includes(value) ? chosen().filter(v => v!==value) : [...chosen(),value];
@@ -58,15 +58,13 @@ export function Filters(p:{w:Workbench;width:number;height:number;close:()=>void
     <View class="flex-row items-center gap-1">
       <Input class="flex-1" accessibilityLabel="Filter options" value={query()} onChange={e=>query.set(e.value)}
         placeholder={t(branch()?"Find branch":"Find author or email")} style={fieldStyle()}/>
-      <If when={!branch()}>
-        <Button label="Select all" disabled={!canAdd() || w.busy().includes("Authors")} action={selectMatches}/>
-      </If>
+      <Button label="Select all" disabled={!canAdd() || (!branch() && w.busy().includes("Authors"))} action={selectMatches}/>
     </View>
     <If when={!branch() && !!w.errors().Authors}><Label text={w.errors().Authors} tone="negative"/></If>
     <If when={!options().length && (branch() || !w.errors().Authors)}>
       <Label text={t(!branch() && w.busy().includes("Authors")?"Loading authors…":"No results")} tone="muted"/>
     </If>
-    <List class="flex-1" each={options()} keyExtractor={v=>v} estimatedItemSize={layout.button}>
+    <List class="flex-1" each={options()} keyExtractor={v=>v} estimatedItemSize={layout.button+2} separator={<View style={{height:2}}/>}>
       {value => <View role="button" focusable accessibilityLabel={"Filter "+value()}
         class="flex-row items-center px-2 gap-2 rounded-md hover:bg-black/5 dark:hover:bg-white/10"
         style={{height:layout.button,backgroundColor:selected().has(value())?colors().selected:undefined}}

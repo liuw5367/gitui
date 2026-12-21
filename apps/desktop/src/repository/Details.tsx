@@ -34,17 +34,12 @@ export function Details(p: { w: Workbench }) {
           <If when={commit().author !== commit().committer || commit().authored !== commit().time}>
             <Label text={commit().committer+" · "+formatDate(commit().time,true)} size="small" />
           </If>
+          <If when={w.refs().some(r=>r.sha===commit().sha)}>
+          <Label text={w.refs().filter(r => r.sha === commit().sha).map(r => r.name).join(", ")} size="meta" tone="accent" />
+          </If>
         </Selectable>
-        <Each of={commit().parents}>{(id,index)=>
-          <Button label={(chinese()?"父提交 ":"Parent ")+(index()+1)+" · "+shortSha(id())}
-            action={()=>w.openParent(id())}/>
-        }</Each>
-        <If when={commit().parents.length>1 && !w.tree()}>
-          <Label text={chinese()?"与首个父提交比较":"First parent diff"} size="small"/>
-        </If>
       </Scroll>
       <View class="flex-row items-center gap-1">
-        <Label text={w.refs().filter(r => r.sha === commit().sha).map(r => r.name).join(", ")} size="meta" tone="accent" />
         <Sha value={commit().sha} toggle={() => expanded.set(expanded()===commit().sha ? "" : commit().sha)} />
         <View class="flex-1" />
         <If when={!w.tree()}>
