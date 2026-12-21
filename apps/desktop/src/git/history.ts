@@ -7,7 +7,7 @@ export interface HistoryQuery { file?:{path:string;revision:string} | null; text
 // 与默认历史使用同一拓扑顺序。只流式统计对象 ID，不保留整仓提交内容。
 export async function historyOffset(git:Git,sha:string,pageSize:number) {
   let tail="",position=0,offset=-1;
-  await git.run(["rev-list","--topo-order","--all","--"],{chunk:text=>{
+  await git.run(["rev-list","--topo-order","--exclude=refs/stash","--all","--"],{chunk:text=>{
     if(offset>=0) return;
     const lines=(tail+text).split("\n");
     tail=lines.pop()!;
@@ -29,7 +29,7 @@ const isSha=(text:string)=>/^[0-9a-f]{4,64}$/i.test(text);
 function filters(query:HistoryQuery) {
   const args=(query.authors ?? []).map(author=>"--author="+author);
   if(query.text.trim()) args.push("--grep="+query.text.trim());
-  return [...args,...(query.branches?.length ? query.branches : ["--all"]),"--"];
+  return [...args,...(query.branches?.length ? query.branches : ["--exclude=refs/stash","--all"]),"--"];
 }
 
 export async function historyCount(git:Git,query:HistoryQuery,pinned?:string) {

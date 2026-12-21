@@ -1,3 +1,4 @@
+import { stashMenu } from "./StashManager";
 import { splitPreference } from "../ui/split";
 import { t } from "../settings/i18n";
 import { settings } from "../settings/store";
@@ -45,7 +46,13 @@ export function Timeline(p: {w: Workbench}) {
   });
   const showGraph = () => !p.w.fileScope() && !p.w.search() && !p.w.authors().length;
   const picked = computed(()=>new Set(p.w.picked().map(item=>item.sha)));
-  const lanes = computed(() => graph(showGraph()?p.w.history():[]));
+  const stashRows=computed(()=>!p.w.start() && !p.w.filtered() && showGraph()?p.w.stashes().map(stash=>({
+    sha:"stash:"+stash.index+":"+stash.oid,parents:stash.parent?[stash.parent]:[],title:stash.title,author:"",email:"",
+    committer:"",authored:stash.time ?? 0,time:stash.time ?? 0,stash,
+  })):[]);
+  const historyRows=computed(()=>[...stashRows(),...p.w.history()]);
+  const stashes=computed(()=>new Map(stashRows().map(row=>[row.sha,row.stash])));
+  const lanes = computed(() => graph(showGraph()?historyRows():[]));
   const graphWidth = computed(() => Math.min(wide()?100:48,16+12*Math.max(0,...Array.from(lanes().values(),l => l.column))));
   const badges=computed(()=>groupBadges(p.w.refs()));
   // 新查询与刷新回到首行，防止旧滚动位置在新列表底部立即触发翻页。
@@ -60,7 +67,7 @@ export function Timeline(p: {w: Workbench}) {
     const index = p.w.history().findIndex(c => c.sha === target.sha);
     if (index >= 0) {
       const timer = setTimeout(() => {
-        ref?.scrollToIndex({index,viewPosition:0.35,animated:false});
+        ref?.scrollToIndex({index:index+stashRows().length,viewPosition:0.35,animated:false});
         scrolled=target;
       },40);
       return () => clearTimeout(timer);
@@ -73,7 +80,7 @@ export function Timeline(p: {w: Workbench}) {
     if (i===current) return;
     if (p.w.history()[i]) {
       p.w.select(p.w.history()[i],{platform:false,shift});
-      ref?.scrollToIndex({index:i,viewPosition:0.5,animated:false});
+      ref?.scrollToIndex({index:i+stashRows().length,viewPosition:0.5,animated:false});
     }
   }
   const versionIndex=()=>p.w.history().findIndex(c=>c.sha===p.w.selected()?.sha);
@@ -83,7 +90,7 @@ export function Timeline(p: {w: Workbench}) {
     const row=p.w.history()[next];
     if(!row || p.w.busy().includes("History")) return;
     p.w.select(row);
-    ref?.scrollToIndex({index:next,viewPosition:0.5,animated:false});
+    ref?.scrollToIndex({index:next+stashRows().length,viewPosition:0.5,animated:false});
   }
   // 原生列表可能刚切换数据源，丢弃仍指向旧行的点击和右键事件。
   const currentRow=(sha:string)=>p.w.history().some(row=>row.sha===sha);
@@ -135,7 +142,7 @@ export function Timeline(p: {w: Workbench}) {
     <If when={!p.w.history().length && !p.w.busy().includes("History")}>
       <View class="items-center py-8"><Label text={p.w.errors().History || t("No matching commits")} tone="muted"/></View>
     </If>
-    <List testID="history-list" accessibilityLabel={t("Loaded commits")+" "+(p.w.start()+1)+"–"+(p.w.start()+p.w.history().length)} onLoadMoreAtStart={()=>p.w.loadHistory(false,true)} class="flex-1" maintainVisibleContentPosition={{}} each={p.w.history()} estimatedItemSize={layout.historyRow} keyExtractor={item => item.sha}
+    <List testID="history-list" accessibilityLabel={t("Loaded commits")+" "+(p.w.start()+1)+"–"+(p.w.start()+p.w.history().length)} onLoadMoreAtStart={()=>p.w.loadHistory(false,true)} class="flex-1" maintainVisibleContentPosition={{}} each={historyRows()} estimatedItemSize={layout.historyRow} keyExtractor={item => item.sha}
       ref={node => {ref=node;}} onLoadMore={() => p.w.loadHistory(true)} loadMoreThreshold={1}
       onKeyDown={e => {
         if(p.w.filtering()) return;
@@ -143,19 +150,22 @@ export function Timeline(p: {w: Workbench}) {
         if(step) move(step,e.modifiers.shift); }}>
       {c => <View class="flex-row items-center px-4 gap-3 hover:bg-black/5 dark:hover:bg-white/10"
         style={{height:layout.historyRow,backgroundColor:(picked().size ? picked().has(c().sha) : p.w.selected()?.sha === c().sha) ? colors().selected : undefined}}
-        onContextMenu={e=>currentRow(c().sha) && context(p.w,{kind:"Commit",name:c().title,sha:c().sha,current:false},e)}
-        tooltip={<Hint label={c().title+" · "+c().author+" <"+c().email+">"}/>} role="button" focusable onPress={e => currentRow(c().sha) && p.w.select(c(),{platform:e.modifiers.platform,shift:e.modifiers.shift})}>
+        onContextMenu={e=>{const stash=stashes().get(c().sha); if(stash) stashMenu(p.w,stash,e);
+          else if(currentRow(c().sha)) context(p.w,{kind:"Commit",name:c().title,sha:c().sha,current:false},e);}}
+        tooltip={<Hint label={c().title+" · "+c().author+" <"+c().email+">"}/>} role="button" focusable onPress={e => {const stash=stashes().get(c().sha); if(stash) p.w.inspectStash(stash);
+          else if(currentRow(c().sha)) p.w.select(c(),{platform:e.modifiers.platform,shift:e.modifiers.shift});}}>
         <If when={showGraph() && lanes().get(c().sha) && lanes().get(c().sha)!.column*12+12 <= graphWidth()}
           else={<Icon name={c().parents.length > 1 ? "GitMerge":"GitCommitHorizontal"} color={colors().accent} />}>
-          <Graph row={lanes().get(c().sha)!} width={graphWidth()} />
+          <View accessibilityLabel="Commit graph" role="image"><Graph row={lanes().get(c().sha)!} width={graphWidth()} /></View>
         </If>
         <If when={c().sha===p.w.headSha() || badges().has(c().sha)}>
           <RefBadges head={c().sha===p.w.headSha()} items={badges().get(c().sha) ?? []} wide={wide()}/>
         </If>
+        <If when={stashes().get(c().sha)}>{stash=><Label text={"stash@{"+stash().index+"}"} tone="accent" size="small" bold/>}</If>
         <Label text={c().title || "(no subject)"} size="meta" grow />
         <If when={wide()}><View style={{width:author.value()}}><Label text={c().author} size="meta" tone="muted"/></View></If>
         <View style={{width:dateWidth()}}><Label text={formatDate(c().time)} size="meta" tone="muted"/></View>
-        <View style={{width:shaWidth()}}><ShortSha value={c().sha} /></View>
+        <View style={{width:shaWidth()}}><ShortSha value={stashes().get(c().sha)?.oid ?? c().sha} /></View>
       </View>}
     </List>
     </View>

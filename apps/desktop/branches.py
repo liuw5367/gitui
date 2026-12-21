@@ -144,6 +144,36 @@ await app.waitUntil(()=>app.texts().some(t=>t.includes("stale info")))
         git("update-ref","refs/heads/topic",git("rev-parse","HEAD"),cwd=remote)
         git("branch","-d","topic")
 
+    if suite("remotes"):
+        second=root/"second.git"
+        git("remote","add","backup",str(remote))
+        drive(f"""
+await app.press("Branches")
+await app.waitFor("Remote actions backup")
+await app.press("Remote actions backup")
+await app.chooseMenuItem("Edit remote URLs…")
+await app.waitFor("Fetch URL")
+await app.clear("Fetch URL")
+await app.type("Fetch URL","{second}")
+await app.clear("Push URL")
+await app.type("Push URL","{second}")
+await app.press("Save")
+await app.waitUntil(()=>app.texts().includes("Edit remote succeeded"))
+await app.waitUntil(()=>app.texts().some(t=>t.includes("second.git")))
+""")
+        assert git("remote","get-url","backup")==str(second)
+        assert git("remote","get-url","origin")==str(remote)
+        drive("""
+await app.press("Branches")
+await app.waitFor("Remote actions backup")
+await app.press("Remote actions backup")
+await app.chooseMenuItem("Remove remote…")
+await app.waitFor("Remove remote")
+await app.press("Remove remote")
+await app.waitUntil(()=>app.texts().includes("Remove remote succeeded"))
+""")
+        assert git("remote")=="origin"
+
     if suite("delete"):
         git("switch","-qc","unmerged")
         git("commit","--allow-empty","-qm","Unmerged work")

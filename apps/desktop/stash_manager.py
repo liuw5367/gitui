@@ -58,6 +58,20 @@ await app.waitUntil(()=>app.texts().includes("Save stash succeeded"))
     file.write_text("newer")
     git("stash","push","-m","Keep this")
     top=git("rev-parse","refs/stash")
+    drive("""
+await app.waitUntil(()=>app.texts().includes("stash@{1}"))
+await app.press("stash@{1}")
+await app.waitUntil(()=>app.texts().includes("extra.txt"))
+await app.press("Close stashes")
+await app.press("Branches")
+await app.waitFor("View stash 1")
+await app.rightClick("View stash 1")
+await app.chooseMenuItem("Pop…")
+await app.waitFor("Confirm Pop")
+await app.press("Cancel")
+await app.press("Close stashes")
+""")
+    assert len(git("stash","list").splitlines())==2
     for action in ["Apply","Pop"]:
         drive(menu+f"""
 await app.wait(500)

@@ -6,6 +6,7 @@ import { conflictPreview } from "../git/conflicts";
 import { binaryDetails, imagePreview, type Preview } from "../git/media";
 import type { Rewrite, RestorePoint } from "../git/rewrite";
 import { pending, type Pending } from "../git/operation";
+import type { Remote } from "../git/remotes";
 import { remotes, type SyncRequest } from "../git/sync";
 import type { Action, Request, Target } from "../git/branches";
 import { snapshot, contents } from "../git/snapshot";
@@ -56,6 +57,13 @@ export class Workbench extends Session {
     this.saveBranches("recent",this.recentBranches());
   }
   stashOpen=signal(false);
+  stashes=signal<Stash[]>([]);
+  stashTarget=signal<{stash:Stash;action?:"Apply"|"Pop"|"Drop"}|null>(null);
+  inspectStash(stash:Stash,action?:"Apply"|"Pop"|"Drop") {
+    if (this.writing()) return;
+    this.stashTarget.set({stash,action});
+    this.stashOpen.set(true);
+  }
   recoveryStash=signal<Stash|null>(null);
   autoStash=()=>settings().git.autoStash;
   stash = signal<Stash|null>(null);
@@ -64,6 +72,7 @@ export class Workbench extends Session {
   rewrite = signal<Rewrite|null>(null);
   pending = signal<Pending|null>(null);
   remotes = signal<string[]>([]);
+  remoteDialog=signal<{remote:Remote;remove:boolean}|null>(null);
   syncDialog = signal<SyncRequest|null>(null);
   dialog = signal<"picker"|Request|null>(null);
   current() { return this.refs().find(r=>r.current); }
@@ -130,6 +139,9 @@ export class Workbench extends Session {
     this.files.set([]);
     this.refs.set([]);
     this.stash.set(null);
+    this.stashes.set([]);
+    this.stashTarget.set(null);
+    this.remoteDialog.set(null);
     this.recoveryStash.set(null);
     this.target.set(null);
     this.undo.set(null);
@@ -391,6 +403,7 @@ export class Workbench extends Session {
       if (settings().performance.statistics) void this.read("Statistics", git => statistics(git,rows), files => this.files.set(files));
     });
     void this.read("Stash",stashHistory,rows=>{
+      this.stashes.set(rows);
       this.stash.set(rows[0] ?? null);
       this.recoveryStash.set(rows.find(row=>row.title.includes(": GitUI · Auto · ")) ?? null);
     });

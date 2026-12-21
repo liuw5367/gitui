@@ -1,4 +1,4 @@
-import { Image, View } from "nsh";
+import { Image } from "nsh";
 import type { Lane } from "../git/graph";
 import { colors, layout } from "../design/theme";
 
@@ -18,7 +18,5 @@ function drawing(row:Lane, width:number) {
 }
 
 export function Graph(p:{row:Lane;width:number}) {
-  return <View testID="commit-graph" style={{width:p.width,height:layout.historyRow}}>
-    <Image src={drawing(p.row,p.width)} style={{width:p.width,height:layout.historyRow}} />
-  </View>;
+  return <Image src={drawing(p.row,p.width)} style={{width:p.width,height:layout.historyRow}} />;
 }

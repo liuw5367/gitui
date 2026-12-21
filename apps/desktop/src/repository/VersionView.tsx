@@ -53,8 +53,8 @@ export function VersionView(p:{w:Workbench;request:Request}) {
   let compared:{id:string;path:string}|undefined;
   const path=signal(file.path);
   const choose=mode==="Compare with Commit…";
-  function compareCommit(revision=target().trim(), other=path()) {
-    const id=revision, diffFlags=flags();
+  function compareCommit(revisionId=target().trim(), other=path()) {
+    const id=revisionId, diffFlags=flags();
     compared={id,path:other};
     patch.set("");
     caption.set("");
@@ -137,7 +137,7 @@ export function VersionView(p:{w:Workbench;request:Request}) {
     <View class="flex-row items-center px-3 gap-2 h-10" style={{backgroundColor:colors().toolbar}}>
       <Label text={t(mode)} bold/>
       <Label text={file.path} grow/>
-      <If when={patch() && mode!=="Restore file…"}><DiffToolbar options={options()} save={save} nav={nav} expanded={expanded()}
+      <If when={patch()}><DiffToolbar options={options()} save={save} nav={nav} expanded={expanded()} fixedPatch={mode==="Restore file…"}
         expand={mode==="Restore file…"?undefined:()=>expanded.set(true)} collapse={()=>expanded.set(false)}/></If>
       <Button label="Close versions" compact icon="X" action={close}/>
     </View>

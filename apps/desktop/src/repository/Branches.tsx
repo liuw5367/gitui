@@ -1,3 +1,5 @@
+import { RemotePanel } from "./RemotePanel";
+import { stashMenu } from "./StashManager";
 import { Favorite } from "./BranchPicker";
 import { t } from "../settings/i18n";
 import { refRows } from "./refTree";
@@ -30,6 +32,7 @@ export function Branches(p: { w: Workbench; gutter:number }) {
       ...["Local","Remotes","Tags"].map(kind=>[kind,matches.filter(r=>r.kind===kind)] as const),
     ]);
   });
+  const stashes=()=>p.w.stashes().filter(row=>row.title.toLowerCase().includes(query().trim().toLowerCase()));
   const refs=(group:string)=>groups().get(group) ?? [];
   return <View class="flex-1 gap-2">
     <Input accessibilityLabel="Search branches and tags" placeholder={t("Search branches and tags")} value={query()} onChange={e => query.set(e.value)}
@@ -72,6 +75,21 @@ export function Branches(p: { w: Workbench; gutter:number }) {
           </If>
         </If>
       }</Each>
+      <If when={stashes().length || !searching()}>
+        <View role="button" class="flex-row items-center gap-1 py-2" onPress={()=>toggle("Stashes")}>
+          <Icon name={closed().has("Stashes") && !searching()?"ChevronRight":"ChevronDown"} color={colors().muted} size={13}/>
+          <Label text={t("Stashes")+" · "+stashes().length} tone="muted" size="meta" bold/>
+        </View>
+        <If when={searching() || !closed().has("Stashes")}>
+          <Each of={stashes()}>{stash=><View role="button" accessibilityLabel={"View stash "+stash().index} focusable
+            onPress={()=>p.w.inspectStash(stash())} onContextMenu={e=>stashMenu(p.w,stash(),e)}
+            class="flex-row gap-2 items-center px-1 py-1 rounded-md hover:bg-black/5 dark:hover:bg-white/10">
+            <Icon name="FolderGit2" size={14} color={colors().accent}/>
+            <Label text={"stash@{"+stash().index+"} · "+stash().title} size="meta" grow/>
+          </View>}</Each>
+        </If>
+      </If>
+      <RemotePanel w={p.w} query={query()}/>
       </View>
     </Scroll>
   </View>;

@@ -10,7 +10,7 @@ import { defaults, type Preferences } from "../ui/diff/preferences";
 import type { navigation } from "../ui/diff/navigation";
 
 export function DiffToolbar(p:{options:Preferences;save:(value:Partial<Preferences>)=>void;wide?:boolean;
-  nav:ReturnType<typeof navigation>;expanded?:boolean;expand?:()=>void;collapse?:()=>void;lines?:MenuButtonItem;selectLines?:()=>void}) {
+  nav:ReturnType<typeof navigation>;fixedPatch?:boolean;expanded?:boolean;expand?:()=>void;collapse?:()=>void;lines?:MenuButtonItem;selectLines?:()=>void}) {
   const mode=(value:string)=>p.save({mode:value==="Split"?"Split":"Unified"});
   return <>
     <If when={p.nav.stats().hunks}>
@@ -27,11 +27,11 @@ export function DiffToolbar(p:{options:Preferences;save:(value:Partial<Preferenc
     </If>
     <MenuButton tooltip={<Hint label="Diff options"/>} accessibilityLabel="Diff options" class="items-center justify-center" style={{width:24,height:28}}
       items={[
-        {id:"context",label:"",inline:true,items:[
+        ...(!p.fixedPatch?[{id:"context",label:"",inline:true,items:[
           ...(p.expand?[{id:"expand",label:t("Full file"),checked:!!p.expanded}]:[]),
           ...[3,10,30].map(n=>({id:String(n),label:n+" "+t("context lines"),checked:!p.expanded && p.options.context===n})),
           {id:"ignore",label:t("Ignore whitespace"),checked:p.options.ignore},
-        ]},
+        ]}]:[]),
         ...(p.lines?[p.lines]:[]),
         {id:"display",label:"",inline:true,items:displayMenu(p.options)},
         {id:"reset",label:t("Reset Diff settings")},

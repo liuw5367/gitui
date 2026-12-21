@@ -1,4 +1,5 @@
 import { shortcut, settingsOpen } from "../settings/shortcuts";
+import { RemoteDialog } from "./RemotePanel";
 import { FileEditor } from "./FileEditor";
 import { StashManager } from "./StashManager";
 import { RewriteDialog, RestoreDialog } from "./RewriteDialog";
@@ -51,6 +52,7 @@ export function Workspace(p: { w: Workbench; settings:()=>void; switcher: () => 
         <If when={w.editorPath()!==null}><FileEditor w={w}/></If>
         <If when={w.stashOpen()}><StashManager w={w} /></If>
         <SyncDialog w={w}/>
+        <If when={w.remoteDialog()}>{request=><RemoteDialog w={w} request={request()}/>}</If>
         <BranchDialog w={w} left={Math.min(width()-336,layout.repositoryLeft+repositoryWidth()+17)} />
         <RestoreDialog w={w}/>
         <If when={w.lines()}><LinePicker w={w}/></If>
@@ -75,7 +77,7 @@ function SessionToolbar(p:Parameters<typeof Workspace>[0] & {narrow:boolean;meas
   function toggleActivity() { activity.set(!activity()); }
   function panel(tab:string) { w.sidebar.set(true); w.showTab(tab); }
   function ready() {
-    return !w.version() && !p.picking && !w.writing() && !w.dialog() && !w.syncDialog() && !w.stashOpen() &&
+    return !w.version() && !p.picking && !w.writing() && !w.dialog() && !w.syncDialog() && !w.remoteDialog() && !w.stashOpen() &&
       !w.filtering() && !w.rewrite() && !w.restoring() && !w.lines() && !w.discard().length && w.editorPath()===null;
   }
   function bind(id:Parameters<typeof shortcut>[0],run:()=>void) {
@@ -99,6 +101,7 @@ function SessionToolbar(p:Parameters<typeof Workspace>[0] & {narrow:boolean;meas
     else if (w.lines()) w.lines.set(false);
     else if (w.restoring()) w.restoring.set(false);
     else if (w.rewrite()) w.rewrite.set(null);
+    else if (w.remoteDialog()) w.remoteDialog.set(null);
     else if (w.syncDialog()) w.syncDialog.set(null);
     else if (w.dialog()) w.dialog.set(null);
     else if (w.filtering()) { transition(); w.filtering.set(false); }
@@ -149,7 +152,7 @@ function SessionToolbar(p:Parameters<typeof Workspace>[0] & {narrow:boolean;meas
     <If when={!w.pending() && !w.files().some(f=>f.source==="conflict") ? w.recoveryStash() : null}>{entry=>
       <View class="flex-row items-center gap-2 px-3 py-1" style={{backgroundColor:colors().chip}}>
         <Label text={"Saved edits · "+entry().title} tone="modified" grow/>
-        <Button label="Review stash" disabled={!!w.writing()} action={()=>w.stashOpen.set(true)}/>
+        <Button label="Review stash" disabled={!!w.writing()} action={()=>w.inspectStash(entry())}/>
       </View>
     }</If>
   </>;

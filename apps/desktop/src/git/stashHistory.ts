@@ -5,13 +5,13 @@ import { pending } from "./operation";
 import { commits, format, type Commit } from "./parse";
 import type { Stash } from "./stash";
 
-export const historyFormat="--format=%H%x00%gs";
+export const historyFormat="--format=%H%x00%gs%x00%P%x00%ct";
 export async function stashHistory(git:Git) {
   const raw=await git.run(["stash","list","-z",historyFormat]);
   const parts=raw.split("\0");
   const rows:Stash[]=[];
-  for (let i=0;i+1<parts.length;i+=2)
-    rows.push({oid:parts[i],title:parts[i+1],index:rows.length});
+  for (let i=0;i+3<parts.length;i+=4)
+    rows.push({oid:parts[i],title:parts[i+1],index:rows.length,parent:parts[i+2].split(" ")[0],time:Number(parts[i+3])});
   return rows;
 }
 

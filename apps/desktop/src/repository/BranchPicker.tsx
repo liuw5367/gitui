@@ -37,7 +37,7 @@ export function BranchPicker(p:{w:Workbench}) {
       <Button label="New branch" icon="Plus" disabled={!w.headSha()} action={()=>w.request("Create",
         {kind:"Commit",name:w.head(),sha:w.headSha(),current:false})}/>
     </View>
-    <Input autoFocus accessibilityLabel="Find branch" placeholder={t("Find branch")} value={query()} onChange={e=>query.set(e.value)}
+    <Input autoFocus onKeyDown={e=>{if(e.key==="Escape") w.dialog.set(null);}} accessibilityLabel="Find branch" placeholder={t("Find branch")} value={query()} onChange={e=>query.set(e.value)}
       style={fieldStyle()}/>
     <If when={!matches().length}><Label tone="muted" text={t("No results")}/></If>
     <List class="flex-1" estimatedItemSize={layout.field+2} separator={<View style={{height:2}}/>} keyExtractor={r=>r.full}
