@@ -1,3 +1,5 @@
+import { Image } from "nsh";
+import { imagePath, imagePreview } from "../git/media";
 import { blameLines } from "../git/blame";
 import { editorMarks } from "../ui/diff/editorMarks";
 import { QuickFile } from "./QuickFile";
@@ -29,6 +31,7 @@ import type { Workbench } from "./workbench";
 export function FileEditor(p: { w: Workbench }) {
   const w = p.w;
   const notify = FeedbackContext();
+  const picture = signal("");
   const unsupported = signal("");
   async function external(finder: boolean) {
     const file = current();
@@ -132,6 +135,8 @@ export function FileEditor(p: { w: Workbench }) {
     text.set("");
     note.set("");
     unsupported.set("");
+    picture.set("");
+    w.cancel("Editor picture");
     preview.set(false);
     reload.set(false);
     find.visible.set(false);
@@ -160,6 +165,8 @@ export function FileEditor(p: { w: Workbench }) {
     preview.set(false);
     find.visible.set(false);
     unsupported.set("");
+    picture.set("");
+    w.cancel("Editor picture");
     if (!tabs().some((t) => t.path === file.path)) tabs.set([...tabs(), file]);
     current.set(file);
     cursor.set(1);
@@ -175,7 +182,21 @@ export function FileEditor(p: { w: Workbench }) {
           throw error;
         }),
       (disk) => {
-        if (disk instanceof UnsupportedDocument) return unsupported.set(disk.message);
+        if (disk instanceof UnsupportedDocument) {
+          unsupported.set(disk.message);
+          if (imagePath(file.path))
+            void w.read(
+              "Editor picture",
+              async (git) => {
+                const result = await imagePreview(git, { ...file, status: "A" }, null).catch(
+                  () => undefined,
+                );
+                return result?.media?.[0]?.src ?? "";
+              },
+              (src) => picture.set(src),
+            );
+          return;
+        }
         const draft = w.fileDrafts.get(file.path);
         text.set(draft?.text ?? disk.text);
         original.set(draft?.original ?? disk);
@@ -220,6 +241,7 @@ export function FileEditor(p: { w: Workbench }) {
   cleanup(() => {
     w.cancel("Document");
     w.cancel("Working files");
+    w.cancel("Editor picture");
   });
   return (
     <View
@@ -397,13 +419,30 @@ export function FileEditor(p: { w: Workbench }) {
                       class="items-center gap-2 px-3"
                       style={{ maxWidth: "100%" }}
                     >
-                      <Icon
-                        name={fileIcon({ ...file(), binary: true })}
-                        size={38}
-                        color={colors().muted}
-                      />
+                      <If
+                        when={picture()}
+                        else={
+                          <Icon
+                            name={fileIcon({ ...file(), binary: true })}
+                            size={38}
+                            color={colors().muted}
+                          />
+                        }
+                      >
+                        <Image
+                          testID="editor-picture"
+                          src={picture()}
+                          style={{
+                            width: Math.min(480, width() - treeWidth() - 60),
+                            height: 190,
+                            objectFit: "contain",
+                          }}
+                        />
+                      </If>
                       <Label bold text={file().path.split("/").pop()!} />
-                      <Label text={t(unsupported())} tone="muted" />
+                      <If when={!picture()}>
+                        <Label text={t(unsupported())} tone="muted" />
+                      </If>
                       <View class="flex-row flex-wrap justify-center items-center gap-2 pt-2">
                         <Button
                           dialog
