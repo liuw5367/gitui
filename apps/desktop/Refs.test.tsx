@@ -31,3 +31,9 @@ test("history reserves space for a tag alongside the current branch",()=>{
   expect(items.length).toBe(3);
   expect(visibleBadges([tag],false)[0].kind).toBe("Tags");
 });
+
+test("distinct branches use available colors across commits before reusing one",()=>{
+  const refs=["feat/a","feat/b","fix/ui","main"].map(name=>({...local(name),sha:name}));
+  const badges=groupBadges(refs);
+  expect(new Set(refs.map(ref=>badges.get(ref.sha)![0].slot)).size).toBe(4);
+});

@@ -18,20 +18,30 @@ const branchColors = [
 ];
 const tagColors = ["#835000","#FFEBB8","#FFDA81","#513D0E"];
 
-type Badge = Pick<Ref,"name"|"full"|"kind">;
+type Badge = Pick<Ref,"name"|"full"|"kind"> & {slot?:number};
 function branchColor(full:string) {
   // 用完整引用名稳定分配颜色，翻页、筛选或切换主题不会改变所属色系。
   let value=0;
   for(let i=0;i<full.length;i++) value=(Math.imul(value,31)+full.charCodeAt(i))>>>0;
-  return (value^(value>>>16))>>>0;
+  return ((value^(value>>>16))>>>0)%branchColors.length;
 }
 
 export function groupBadges(refs:Ref[]) {
   const result=new Map<string,Badge[]>();
+  // for-each-ref 按完整名称排序。每轮先用完全部颜色，再允许复用。
+  const used=new Set<number>();
   for(const ref of refs) {
     const items=result.get(ref.sha) ?? [];
-    if(ref.current) items.unshift(ref);
-    else items.push(ref);
+    let badge:Badge=ref;
+    if(ref.kind!=="Tags") {
+      if(used.size===branchColors.length) used.clear();
+      let slot=branchColor(ref.full);
+      while(used.has(slot)) slot=(slot+1)%branchColors.length;
+      used.add(slot);
+      badge={name:ref.name,full:ref.full,kind:ref.kind,slot};
+    }
+    if(ref.current) items.unshift(badge);
+    else items.push(badge);
     result.set(ref.sha,items);
   }
   return result;
@@ -61,9 +71,9 @@ export function RefBadges(p:{items:Badge[];wide:boolean;head:boolean}) {
     <Each of={visible()}>{(ref,i)=>{
       const palette=()=>{
         if(ref().kind==="Tags") return tagColors;
-        let slot=branchColor(ref().full)%branchColors.length;
+        let slot=ref().slot ?? branchColor(ref().full);
         // 同行两条分支散列碰撞时，将第二条挪到相邻色。
-        if(i() && slot===branchColor(p.items[0].full)%branchColors.length) slot=(slot+1)%branchColors.length;
+        if(i() && slot===p.items[0].slot) slot=(slot+1)%branchColors.length;
         return branchColors[slot];
       };
       return <View class="flex-row items-center gap-1 rounded px-1 py-0.5"
