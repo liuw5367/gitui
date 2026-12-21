@@ -46,7 +46,9 @@ nsh package --target macos --sign - -o .nsh/package
 codesign --verify --deep --strict .nsh/package/GitUI.app
 ```
 
-GitHub Actions 只监听 `main`。创建发布分支时会检查首版；之后只有 `nsh.json` 的 `version` 增加才会打包，普通提交不发版。工作流为 Apple Silicon 生成临时签名包，上传至对应的 GitHub Release，并提供客户端更新清单。临时签名不等于 Apple 公证，其他 Mac 的 Gatekeeper 可能拦截安装。
+NSH 在打包机有可用工具时按应用功能裁剪宿主，缺少工具时可回退到完整预构建宿主。使用者无需安装 Rust。
+
+macOS 发布工作流只监听 `main`。创建发布分支时会检查首版；之后只有 `nsh.json` 的 `version` 增加才会打包，普通提交不发版。工作流为 Apple Silicon 生成临时签名包，上传至对应的 GitHub Release，并提供客户端更新清单。临时签名不等于 Apple 公证，其他 Mac 的 Gatekeeper 可能拦截安装。
 
 启用前需要配置 `GITUI_UPDATE_SECRET`。本地可用 `bash scripts/release/package-release.sh` 生成签名清单和归档，不会上传。设置、产物和失败重试见[更新与发布流程](docs/SETTINGS_DESIGN.md#github-actions-发布)。
 
