@@ -3,7 +3,7 @@ import { CommitPreview } from "./CommitPreview";
 import { Hint } from "../ui/Controls";
 import { t } from "../settings/i18n";
 import { shortSha } from "../git/parse";
-import { View, signal, effect } from "nsh";
+import { Scroll, View, signal, effect } from "nsh";
 import { Input, MenuButton } from "nsh/base";
 import { colors } from "../design/theme";
 import { fieldStyle, Button, Label } from "../ui/Controls";
@@ -88,17 +88,14 @@ function run(w:Workbench,req:SyncRequest) {
 
 export function SyncDialog(p:{w:Workbench}) {
   const w=p.w;
-  const typed=signal("");
   const preview=signal<Awaited<ReturnType<typeof previewSync>>|null>(null);
   effect(()=>{
     const req=w.syncDialog();
-    typed.set("");
     preview.set(null);
     if(!req || req.action==="Push to" || req.action.startsWith("Fetch")) return;
     void w.read("Sync preview",git=>previewSync(git,req.sha,req.lease),result=>preview.set(result));
     return ()=>w.cancel("Sync preview");
   });
-  const target=()=>w.syncDialog()?.ref?.destination?.slice("refs/heads/".length) ?? "";
   return <If when={w.syncDialog()}>{req => <If when={req().action!=="Push to"} else={<PushDialog w={w} request={req()}/>}>
     <View class="absolute inset-0 bg-black/10" onPress={()=>w.syncDialog.set(null)}/>
     <View class="absolute self-center p-4 gap-3 rounded-xl shadow-lg"
@@ -120,13 +117,6 @@ export function SyncDialog(p:{w:Workbench}) {
         }</If>
       </If>
       <If when={req().action==="Fetch & prune"}><Label text={t("Remove stale remote-tracking references.")} tone="modified"/></If>
-      <If when={req().action==="Force push"}>
-        <Label text={"Replace "+req().ref?.upstream+" with "+req().head} tone="negative" bold/>
-        <Label text={shortSha(req().lease ?? "")+" → "+shortSha(req().sha)+" · Force with lease"} mono/>
-        <Label text={"Type the remote branch name: "+target()} size="meta"/>
-        <Input accessibilityLabel="Confirm remote branch" value={typed()} onChange={e=>typed.set(e.value)}
-          style={fieldStyle()}/>
-      </If>
       <If when={req().action==="Publish"}>
         <Label text={req().head+" → "+req().remote+"/"+req().head} tone="accent"/>
         <Label text={t("Set this remote branch as upstream.")} tone="muted"/>
@@ -141,8 +131,7 @@ export function SyncDialog(p:{w:Workbench}) {
       </If>
       <View class="flex-row justify-end gap-2">
         <Button label="Cancel" action={()=>w.syncDialog.set(null)}/>
-        <Button label={req().action} primary disabled={req().action==="Force push" && (!preview() || !target() || typed()!==target())}
-          action={()=>{ typed.set(""); run(w,req()); }}/>
+        <Button label={req().action} primary action={()=>run(w,req())}/>
       </View>
     </View>
   </If>}</If>;
@@ -156,6 +145,9 @@ function PushDialog(p:{w:Workbench;request:SyncRequest}) {
   const initialTarget=(ref:NonNullable<SyncRequest["source"]>,name:string)=>
     ref.remote===name && ref.destination?.startsWith("refs/heads/") ? ref.destination.slice(11) : ref.name;
   const targetBranch=signal(source()?initialTarget(source(),remote()):"");
+  const force=signal(false);
+  const typed=signal("");
+  const forcePreview=signal<Awaited<ReturnType<typeof previewSync>>|null>(null);
   const destinations=()=>w.refs().flatMap(r=>{
     const to=refDestinations(r,w.remotes())[0];
     return r.kind==="Remotes" && to?.remote===remote()?[to.ref.slice(11)]:[];
@@ -163,16 +155,27 @@ function PushDialog(p:{w:Workbench;request:SyncRequest}) {
   const close=()=>w.syncDialog.set(null);
   const disabled=()=>!source() || !targetBranch().trim() || !w.remotes().includes(remote()) || !!w.writing() || !!w.pending();
   const current=w.current();
+  const forceTarget=()=>current?.destination?.startsWith("refs/heads/") ? current.destination.slice("refs/heads/".length) : "";
+  const canForce=()=>!!p.request.lease && !!current?.trackingRef && current.remote===remote() &&
+    source()?.full===current.full && !!forceTarget() && targetBranch().trim()===forceTarget();
+  effect(()=>{
+    if(!force() || !canForce()) {forcePreview.set(null);return;}
+    void w.read("Sync preview",git=>previewSync(git,p.request.sha,p.request.lease),result=>forcePreview.set(result));
+    return ()=>w.cancel("Sync preview");
+  });
+  const resetForce=()=>{force.set(false);typed.set("");};
+  const forceDisabled=()=>disabled() || !forcePreview() || !forceTarget() || typed()!==forceTarget();
   return <>
     <View class="absolute inset-0 bg-black/10" onPress={close}/>
-    <View class="absolute self-center p-4 gap-3 rounded-xl shadow-lg"
-      style={{top:52,width:460,backgroundColor:colors().canvas,borderColor:colors().line,borderWidth:1}}>
+    <View class="absolute self-center p-4 gap-3 rounded-xl shadow-lg shrink"
+      style={{top:52,width:460,maxHeight:"84%",backgroundColor:colors().canvas,borderColor:colors().line,borderWidth:1}}>
       <Label text={t("Push to remote")} bold size="title"/>
+      <Scroll class="shrink"><View class="gap-3">
       <Label text={t("Source branch")} size="meta" tone="muted"/>
       <MenuButton accessibilityLabel="Source branch" style={fieldStyle()} class="flex-row items-center gap-2"
         items={branches().map(r=>({id:r.full,label:r.name,checked:r.full===source()?.full}))} onSelect={e=>{
           const ref=branches().find(r=>r.full===e.id);
-          if (ref) {source.set(ref);targetBranch.set(initialTarget(ref,remote()));}
+          if (ref) {source.set(ref);targetBranch.set(initialTarget(ref,remote()));resetForce();}
         }}>
         <Label grow text={source()?.name ?? ""}/><Icon name="ChevronDown" size={12} color={colors().muted}/>
       </MenuButton>
@@ -181,30 +184,51 @@ function PushDialog(p:{w:Workbench;request:SyncRequest}) {
         items={w.remotes().map(name=>({id:name,label:name,checked:name===remote()}))} onSelect={e=>{
           remote.set(e.id);
           if (source()) targetBranch.set(initialTarget(source(),e.id));
+          resetForce();
         }}>
         <Label grow text={remote()}/><Icon name="ChevronDown" size={12} color={colors().muted}/>
       </MenuButton>
       <Label text={t("Target branch")} size="meta" tone="muted"/>
       <View class="flex-row items-center gap-2">
-        <Input autoFocus class="flex-1" style={fieldStyle()} accessibilityLabel="Target branch"
-          value={targetBranch()} onChange={e=>targetBranch.set(e.value)}/>
-        <MenuButton accessibilityLabel="Choose target branch" style={{width:28,height:30}} class="items-center justify-center" disabled={!destinations().length}
-          items={destinations().map(name=>({id:name,label:name,checked:name===targetBranch()}))} onSelect={e=>targetBranch.set(e.id)}>
-          <Icon name="ChevronDown" size={14} color={colors().muted}/>
+        <MenuButton accessibilityLabel="Choose target branch" style={{...fieldStyle(),width:190,flexShrink:0}} class="flex-row items-center gap-2"
+          disabled={!destinations().length} items={destinations().map(name=>({id:name,label:name,checked:name===targetBranch()}))} onSelect={e=>{
+            targetBranch.set(e.id);resetForce();
+          }}>
+          <Label grow text={targetBranch()}/><Icon name="ChevronDown" size={12} color={colors().muted}/>
         </MenuButton>
+        <Input autoFocus class="flex-1" style={fieldStyle()} accessibilityLabel="Target branch"
+          value={targetBranch()} onChange={e=>{targetBranch.set(e.value);resetForce();}}/>
       </View>
       <Label text={t("Type a new name to create a remote branch.")} size="meta" tone="muted"/>
-      <View class="flex-row items-center gap-2">
-        <If when={current?.remote && p.request.lease && current.destination?.startsWith("refs/heads/")}>
-          <Button label="Force push with lease…" action={()=>w.syncDialog.set({...p.request,action:"Force push"})}/>
+      <If when={canForce()}>
+        <View class="flex-row"><Button label="Force push with lease" icon={force()?"SquareCheck":"Square"}
+          action={()=>{force.set(!force());typed.set("");}}/></View>
+        <If when={force()}>
+          <If when={forcePreview()} else={<Label text={w.errors()["Sync preview"] || t("Loading…")} tone="muted"/>}>{data=>
+            <>
+              <Label text={t("Local only")+" · "+(data().counts[0] || p.request.head)} tone="accent" bold size="meta"/>
+              <If when={data().tips.length}><CommitPreview rows={data().tips}/></If>
+              <If when={data().outgoing.length}><CommitPreview rows={data().outgoing}/></If>
+              <Label text={t("Remote commits to replace")+" · "+data().counts[1]} tone="negative" bold size="meta"/>
+              <If when={data().incoming.length}><CommitPreview rows={data().incoming}/></If>
+            </>
+          }</If>
+          <Label text={shortSha(p.request.lease ?? "")+" → "+shortSha(p.request.sha)+" · Force with lease"} mono/>
+          <Label text={"Type the remote branch name: "+forceTarget()} size="meta"/>
+          <Input accessibilityLabel="Confirm remote branch" value={typed()} onChange={e=>typed.set(e.value)} style={fieldStyle()}/>
         </If>
+      </If>
+      </View></Scroll>
+      <View class="flex-row items-center gap-2">
         <If when={current && !current.trackingRef && !current.remote && source()?.full===current.full && targetBranch().trim()===current.name}>
           <Button label="Publish with upstream" disabled={disabled()} action={()=>w.syncDialog.set({...p.request,remote:remote(),action:"Publish"})}/>
         </If>
         <View class="flex-1"/>
         <Button label="Cancel" action={close}/>
-        <Button label="Push" primary disabled={disabled()} action={()=>{
-          if (!disabled()) run(w,{...p.request,remote:remote(),source:source(),targetBranch:targetBranch().trim()});
+        <Button label={force()?"Force push":"Push"} primary disabled={force()?forceDisabled():disabled()} action={()=>{
+          if (force()) {
+            if (!forceDisabled()) run(w,{...p.request,action:"Force push",remote:remote(),source:source(),targetBranch:targetBranch().trim()});
+          } else if (!disabled()) run(w,{...p.request,remote:remote(),source:source(),targetBranch:targetBranch().trim()});
         }}/>
       </View>
     </View>

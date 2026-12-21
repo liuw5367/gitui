@@ -338,9 +338,11 @@ await app.waitUntil(()=>app.texts().includes("Push to succeeded"))
         def force(result):
             drive(f"""
 await app.rightClick("Push actions")
-await app.waitFor("Force push with lease…")
-await app.press("Force push with lease…")
+await app.waitFor("Force push with lease")
+await app.setViewport(650,440)
+await app.press("Force push with lease")
 await app.wait(250)
+await app.waitUntil(()=>app.texts().includes("Source branch") && app.texts().includes("Target branch"))
 await app.waitUntil(()=>app.texts().includes("Remote commits to replace · 1") && app.texts().includes("Local only · 1"))
 await app.type("Confirm remote branch","lease-demo")
 await app.press("Force push")
