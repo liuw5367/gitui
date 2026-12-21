@@ -28,12 +28,19 @@ export function context(w:Workbench,target:Target,e:ContextMenuEvent) {
   const rewrite=(mode:"Edit message"|"Squash"|"Interactive rebase") => w.rewrite.set({
     mode,head:w.head(),sha:w.headSha(),ref:w.current(),selected:mode==="Squash"?[...picked].reverse():commits
   });
+  const action=(id:Action,label:string)=>({label,onSelect:()=>w.request(id,target)});
+  const separator={type:"separator"} as const;
+  const items=options(target).flatMap(({id,label})=>{
+    if(target.kind!=="Commit") return [action(id,label)];
+    if(id==="Create") return [action(id,label),action("Tag",t("New tag…")),separator];
+    return [action(id,label)];
+  });
   void Menu.popup([
+    ...items,
+    target.kind==="Commit" && separator,
     target.kind==="Commit" && {label:t("Edit commit message…"),onSelect:()=>rewrite("Edit message")},
     target.kind==="Commit" && multiple && {label:t("Squash commits…"),onSelect:()=>rewrite("Squash")},
     target.kind==="Commit" && {label:t("Interactive rebase…"),onSelect:()=>rewrite("Interactive rebase")},
     target.kind==="Commit" && w.undo()?.sha===target.sha && {label:t("Undo last rewrite…"),onSelect:()=>w.restoring.set(true)},
-    ...options(target).map(item => ({
-    label:item.label,onSelect:()=>w.request(item.id,target)
-  }))],e.pagePosition).catch(err => w.errors.update(old=>({...old,Menu:String(err)})));
+  ],e.pagePosition).catch(err => w.errors.update(old=>({...old,Menu:String(err)})));
 }

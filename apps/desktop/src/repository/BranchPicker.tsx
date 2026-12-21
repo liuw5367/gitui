@@ -67,14 +67,14 @@ function Confirm(p:{w:Workbench;request:Request}) {
   const parent = signal(0);
   const merge = req.commits?.find(c=>c.parents.length>1);
   const stash = signal(w.autoStash());
-  const input = ["Track","Create","Rename"].includes(req.action);
+  const input = ["Track","Create","Rename","Tag"].includes(req.action);
   const name = signal(req.action==="Track"?req.target.name.split("/").slice(1).join("/"):"");
   function execute() {
     if (w.writing() || w.busy().includes("Changes")) return;
     w.dialog.set(null);
     void w.write(req.action,async git => {
       await branchAction(git,{...req,mainline:parent()},name().trim(),stash());
-      w.resetNavigation();
+      if(req.action!=="Tag") w.resetNavigation();
     });
   }
   return <View class="gap-3">
@@ -96,14 +96,14 @@ function Confirm(p:{w:Workbench;request:Request}) {
     <If when={req.action==="Merge" || req.action==="Rebase"}>
       <Label text={req.action==="Merge" ? "Merge selected revision into "+req.head : "Replay "+req.head+" onto selected revision"} tone="modified"/>
     </If>
-    <If when={!["Rename","Delete"].includes(req.action)}>
+    <If when={!["Rename","Delete","Tag"].includes(req.action)}>
       <Button label="Auto stash" icon={stash()?"SquareCheck":"Square"} action={()=>stash.set(!stash())}/>
     </If>
     <If when={req.action==="Detach"}><Label text={t("Detached HEAD · create a branch to keep new commits.")} tone="modified" size="meta"/></If>
     <If when={req.action==="Delete"}><Label text={t("Delete this merged local branch?")} tone="negative"/></If>
     <If when={req.action==="Create"}><Label text={t("Create and switch to a new local branch.")} tone="muted"/></If>
     <If when={input}>
-      <Input accessibilityLabel="Branch name" placeholder={t("New branch name")} value={name()} onChange={e=>name.set(e.value)}
+      <Input accessibilityLabel={req.action==="Tag"?"Tag name":"Branch name"} placeholder={t(req.action==="Tag"?"Tag name":"New branch name")} value={name()} onChange={e=>name.set(e.value)}
         style={fieldStyle()} />
     </If>
     <View class="flex-row justify-end">

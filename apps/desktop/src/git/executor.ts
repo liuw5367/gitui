@@ -36,7 +36,7 @@ export class Git {
     const inspectStash=operation==="stash" && args.length===4 && args[1]==="list" && (args[2]==="-1" || args[2]==="-z") && args[3]==="--format=%H%x00%gs";
     if (operation==="stash" && !inspectStash && !["push","apply","drop"].includes(args[1]))
       throw Error("Unavailable stash operation");
-    if (this.closed || (!inspectStash && !inspectRebase && !reads.includes(operation) && !(this.path && this.writable && ["stash","commit","add","reset","push","rm","restore","apply","switch","branch","fetch","pull","merge","rebase","cherry-pick","hash-object"].includes(operation)))) throw Error("Unavailable Git operation");
+    if (this.closed || (!inspectStash && !inspectRebase && !reads.includes(operation) && !(this.path && this.writable && ["stash","commit","add","reset","push","rm","restore","apply","switch","branch","tag","fetch","pull","merge","rebase","cherry-pick","hash-object"].includes(operation)))) throw Error("Unavailable Git operation");
     if (opts.rewrite && (!this.writable || operation!=="rebase" || args[1]!=="-i"))
       throw Error("Unexpected editor request");
 

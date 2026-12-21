@@ -8,7 +8,7 @@ import { references, type Ref } from "./refs";
 
 export interface Base { head:string; sha:string; ref?:Ref }
 export type Target = Ref | {kind:"Commit";name:string;sha:string;current:false};
-export type Action = "Switch" | "Track" | "Create" | "Rename" | "Delete" | "Detach" | "Merge" | "Rebase" | "Cherry-pick";
+export type Action = "Tag" | "Switch" | "Track" | "Create" | "Rename" | "Delete" | "Detach" | "Merge" | "Rebase" | "Cherry-pick";
 export interface Request extends Base { action:Action; target:Target; commits?:Commit[]; mainline?:number }
 
 export async function verify(git:Git, request:Base) {
@@ -25,6 +25,11 @@ export async function branchAction(git:Git, request:Request, name:string, autoSt
   const {target,action} = request;
   if (target.kind!=="Commit" && !now.refs.some(r => r.full===target.full && r.sha===target.sha))
     throw Error("Target moved. Refresh and retry.");
+  if (action==="Tag") {
+    if (target.kind!=="Commit" || !name || name.startsWith("-")) throw Error("Invalid tag name");
+    await git.run(["check-ref-format","refs/tags/"+name]);
+    return git.run(["tag","--no-sign","--",name,target.sha]);
+  }
   if (autoStash && ["Switch","Track","Create","Detach","Cherry-pick"].includes(action)) {
     if (action==="Track" || action==="Create") await checkName(git,name);
     return withStash(git,action,()=>branchAction(git,request,name,false));
