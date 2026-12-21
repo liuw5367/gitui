@@ -12,7 +12,7 @@ def git(*args):
 
 def version(value):
     # 正式版本只接受三个非负整数，不允许前导零及版本后缀。
-    if not isinstance(value, str) or not re.fullmatch(r"(?:0|[1-9][0-9]*).(?:0|[1-9][0-9]*).(?:0|[1-9][0-9]*)", value):
+    if not isinstance(value, str) or not re.fullmatch(r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)", value):
         raise ValueError(f"Invalid stable version: {value!r}")
     return tuple(map(int, value.split(".")))
 
@@ -28,7 +28,10 @@ def previous_version(before):
 def plan(candidate, before, releases):
     current = version(candidate)
     previous = previous_version(before)
-    if previous is not None and current < previous:
+    if previous is None or current == previous:
+        print("Skip: no version increase against an existing main version")
+        return None
+    if current < previous:
         raise ValueError("Version decreased compared with the previous main tip")
 
     stable = []
@@ -50,14 +53,10 @@ def plan(candidate, before, releases):
         if current < latest:
             raise ValueError(f"{tag} is older than published {base}")
         if current == latest:
-            if previous != current and git("rev-parse", f"refs/tags/{tag}^{{commit}}") != git("rev-parse", "HEAD"):
+            if git("rev-parse", f"refs/tags/{tag}^{{commit}}") != git("rev-parse", "HEAD"):
                 raise ValueError(f"Published {tag} points to a different commit")
             print(f"Skip: {tag} has already been published")
             return None
-
-    if current == previous:
-        print(f"Skip: version did not change; rerun the original workflow to retry {tag}")
-        return None
 
     if git("tag", "--list", tag) and git("rev-parse", f"refs/tags/{tag}^{{commit}}") != git("rev-parse", "HEAD"):
         raise ValueError(f"Existing {tag} points to a different commit")
