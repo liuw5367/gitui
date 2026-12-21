@@ -62,36 +62,7 @@ export function Branches(p: { w: Workbench; gutter:number }) {
   });
   const stashes=()=>p.w.stashes().filter(row=>row.title.toLowerCase().includes(query().trim().toLowerCase()));
   const refs=(group:string)=>groups().get(group) ?? [];
-  return <View class="flex-1 gap-2">
-    <Input accessibilityLabel="Search branches and tags" placeholder={t("Search branches and tags")} value={query()} onChange={e => query.set(e.value)}
-      style={searchStyle()} />
-    <Scroll class="flex-1" style={{marginRight:-p.gutter}}>
-      <View style={{paddingRight:p.gutter}}>
-      <Each of={["Favorites","Recent branches","Local","Tags"]}>{group =>
-        <If when={refs(group()).length || (!query() && group()==="Tags")}>
-          <View role="button" class="flex-row items-center gap-1 py-2" onPress={()=>toggle(group())}>
-            <Icon name={!searching() && closed().has(group()) ? "ChevronRight" : "ChevronDown"} color={colors().muted} size={13}/>
-            <Label text={t(group())+" · "+refs(group()).length} tone="muted" size="meta" bold />
-          </View>
-          <If when={searching() || !closed().has(group())}>
-            <RefTree w={p.w} rows={refRows(refs(group()),expanded(),group(),searching())} expanded={expanded()} searching={searching()} toggle={toggleFolder}/>
-          </If>
-        </If>
-      }</Each>
-      <If when={stashes().length || !searching()}>
-        <View role="button" class="flex-row items-center gap-1 py-2" onPress={()=>toggle("Stashes")}>
-          <Icon name={closed().has("Stashes") && !searching()?"ChevronRight":"ChevronDown"} color={colors().muted} size={13}/>
-          <Label text={t("Stashes")+" · "+stashes().length} tone="muted" size="meta" bold/>
-        </View>
-        <If when={searching() || !closed().has("Stashes")}>
-          <Each of={stashes()}>{stash=><View role="button" accessibilityLabel={"View stash "+stash().index} focusable
-            onPress={()=>p.w.inspectStash(stash())} onContextMenu={e=>stashMenu(p.w,stash(),e)}
-            class="flex-row gap-2 items-center px-1 py-1 rounded-md hover:bg-black/5 dark:hover:bg-white/10">
-            <Icon name="FolderGit2" size={14} color={colors().accent}/>
-            <Label text={"stash@{"+stash().index+"} · "+stash().title} size="meta" grow/>
-          </View>}</Each>
-        </If>
-      </If>
+  const remoteSection=()=>
       <If when={remotes().length || !searching()}>
         <View role="button" class="flex-row items-center gap-1 py-2" onPress={()=>toggle("Remotes")}>
           <Icon name={closed().has("Remotes") && !searching()?"ChevronRight":"ChevronDown"} color={colors().muted} size={13}/>
@@ -123,7 +94,40 @@ export function Branches(p: { w: Workbench; gutter:number }) {
             </>;
           }}</Each>
         </If>
+      </If>;
+  return <View class="flex-1 gap-2">
+    <Input accessibilityLabel="Search branches and tags" placeholder={t("Search branches and tags")} value={query()} onChange={e => query.set(e.value)}
+      style={searchStyle()} />
+    <Scroll class="flex-1" style={{marginRight:-p.gutter}}>
+      <View style={{paddingRight:p.gutter}}>
+      <Each of={["Favorites","Recent branches","Local","Remotes","Tags"]}>{group =>
+        <If when={group()!=="Remotes"} else={remoteSection()}>
+        <If when={refs(group()).length || (!query() && group()==="Tags")}>
+          <View role="button" class="flex-row items-center gap-1 py-2" onPress={()=>toggle(group())}>
+            <Icon name={!searching() && closed().has(group()) ? "ChevronRight" : "ChevronDown"} color={colors().muted} size={13}/>
+            <Label text={t(group())+" · "+refs(group()).length} tone="muted" size="meta" bold />
+          </View>
+          <If when={searching() || !closed().has(group())}>
+            <RefTree w={p.w} rows={refRows(refs(group()),expanded(),group(),searching())} expanded={expanded()} searching={searching()} toggle={toggleFolder}/>
+          </If>
+        </If>
+        </If>
+      }</Each>
+      <If when={stashes().length || !searching()}>
+        <View role="button" class="flex-row items-center gap-1 py-2" onPress={()=>toggle("Stashes")}>
+          <Icon name={closed().has("Stashes") && !searching()?"ChevronRight":"ChevronDown"} color={colors().muted} size={13}/>
+          <Label text={t("Stashes")+" · "+stashes().length} tone="muted" size="meta" bold/>
+        </View>
+        <If when={searching() || !closed().has("Stashes")}>
+          <Each of={stashes()}>{stash=><View role="button" accessibilityLabel={"View stash "+stash().index} focusable
+            onPress={()=>p.w.inspectStash(stash())} onContextMenu={e=>stashMenu(p.w,stash(),e)}
+            class="flex-row gap-2 items-center px-1 py-1 rounded-md hover:bg-black/5 dark:hover:bg-white/10">
+            <Icon name="FolderGit2" size={14} color={colors().accent}/>
+            <Label text={"stash@{"+stash().index+"} · "+stash().title} size="meta" grow/>
+          </View>}</Each>
+        </If>
       </If>
+
       </View>
     </Scroll>
   </View>;
