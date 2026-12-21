@@ -158,3 +158,24 @@ export function rows(
   }
   return out;
 }
+
+// 按 Tree 的“目录在前、同级按路径排序”选首个文本文件，避免仅为自动预览再构造整棵树。
+export function firstTextFile(files: Change[]) {
+  function before(a: string, b: string) {
+    let offset = 0;
+    while (true) {
+      const i = a.indexOf("/", offset),
+        j = b.indexOf("/", offset);
+      if (i < 0 || j < 0) return i === j ? a.localeCompare(b) < 0 : i >= 0;
+      const left = a.slice(0, i + 1),
+        right = b.slice(0, j + 1);
+      if (left !== right) return left.localeCompare(right) < 0;
+      offset = i + 1;
+    }
+  }
+  let first: Change | undefined;
+  for (const file of files) {
+    if (!file.binary && (!first || before(file.path, first.path))) first = file;
+  }
+  return first;
+}

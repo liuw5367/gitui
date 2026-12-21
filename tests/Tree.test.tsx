@@ -1,5 +1,5 @@
 import { test, expect } from "nsh/test";
-import { collapsedIds, rows } from "../src/ui/files/tree";
+import { collapsedIds, firstTextFile, rows } from "../src/ui/files/tree";
 import { status } from "../src/git/parse";
 
 test("tree chains stop at files and search preserves collapsed IDs", () => {
@@ -101,4 +101,17 @@ test("collapsed directories keep all selectable members with lazy traversal", ()
   expect(show().map((row) => row.title)).toEqual(["Changes", "src", "a", "b", "README"]);
   expect(show()[2].members?.length).toBe(2);
   expect(rows(groups, "Compact", "", open, true, true)[1].members?.length).toBe(2);
+});
+
+test("automatic preview follows tree order even with binary folders and root files", () => {
+  const files = status(
+    " M README\0 M a/z.ts\0 M a/a/b.ts\0 M a/a/a.ts\0 M b/a.ts\0 M a-x/b.ts\0 M a/aaa.ts\0",
+  );
+  for (let i = 0; i <= files.length; i++) {
+    const expected = rows([{ title: "Commit", files }], "Tree", "", new Set(), false).find(
+      (r) => r.file && !r.file.binary,
+    )?.file;
+    expect(firstTextFile(files)?.path).toBe(expected?.path);
+    if (expected) expected.binary = true;
+  }
 });

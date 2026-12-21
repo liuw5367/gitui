@@ -25,7 +25,7 @@ import { Storage, signal } from "nsh";
 import { changes, statistics } from "../git/changes";
 import type { Change } from "../git/parse";
 import { Session } from "./session";
-import { identity, rows, type Group } from "../ui/files/tree";
+import { firstTextFile, identity, type Group } from "../ui/files/tree";
 
 // 同一工作树关闭后立即重开时，等上一笔 Git 写操作结束再加载，避免两次写入并发。
 const writes = new Map<string, Promise<void>>();
@@ -407,19 +407,9 @@ export class Workbench extends Session {
           selected.length > 1 ? combined(git, selected, this.comparing()) : details(git, c),
         (value) => {
           this.detail.set(value);
-          const first = rows(
-            [{ title: "Changed files", files: value.files }],
-            "Tree",
-            "",
-            new Set(),
-            false,
-          ).find((r) => r.file && !r.file.binary);
-          this.showFile(
-            value.files.find((f) => f.path === c.historicalPath) ??
-              first?.file ??
-              value.files[0] ??
-              null,
-          );
+          const historical =
+            c.historicalPath && value.files.find((f) => f.path === c.historicalPath);
+          this.showFile(historical || firstTextFile(value.files) || value.files[0] || null);
         },
       );
   }
@@ -438,8 +428,8 @@ export class Workbench extends Session {
     this.selectedStash.set(null);
     this.target.set(null);
     const all = this.history();
-    const start = all.findIndex((row) => row.sha === this.anchor);
-    const end = all.findIndex((row) => row.sha === c.sha);
+    const start = mods?.shift ? all.findIndex((row) => row.sha === this.anchor) : -1;
+    const end = mods?.shift ? all.findIndex((row) => row.sha === c.sha) : -1;
     let selected = [c];
     if (mods?.shift && start >= 0 && end >= 0) {
       selected = all.slice(Math.min(start, end), Math.max(start, end) + 1);
@@ -519,23 +509,24 @@ export class Workbench extends Session {
     const state = this.lists();
     if (!state.staging) {
       const owners = new Map(state.assignments);
-      const tracked = this.files().filter(
-        (f) =>
-          f.source === "work" ||
-          f.source === "index" ||
-          (f.source === "untracked" && owners.has(f.path)),
-      );
+      const conflicts: Change[] = [],
+        untracked: Change[] = [];
+      const lists = state.lists.map((list) => ({
+        custom: list.id !== "default" || list.title !== "Default Changelist",
+        title: list.title,
+        files: [] as Change[],
+      }));
+      const buckets = new Map(state.lists.map((list, i) => [list.id, lists[i].files]));
+      for (const file of this.files()) {
+        if (file.source === "conflict") conflicts.push(file);
+        else if (file.source === "untracked" && !owners.has(file.path)) untracked.push(file);
+        else if (file.source !== "commit")
+          buckets.get(owners.get(file.path) ?? "default")?.push(file);
+      }
       return [
-        { title: names.conflict, files: this.files().filter((f) => f.source === "conflict") },
-        ...state.lists.map((list) => ({
-          custom: list.id !== "default" || list.title !== "Default Changelist",
-          title: list.title,
-          files: tracked.filter((f) => (owners.get(f.path) ?? "default") === list.id),
-        })),
-        {
-          title: names.untracked,
-          files: this.files().filter((f) => f.source === "untracked" && !owners.has(f.path)),
-        },
+        { title: names.conflict, files: conflicts },
+        ...lists,
+        { title: names.untracked, files: untracked },
       ];
     }
     return Object.entries(names).map(([source, title]) => ({

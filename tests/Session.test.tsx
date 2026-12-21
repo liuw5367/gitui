@@ -127,3 +127,30 @@ test("replacing reads keeps busy stable and closing ignores late write errors", 
   });
   expect(ran).toBe(false);
 });
+
+test("one-pass groups keep staged and work paths together, with unassigned files last", () => {
+  const w = new Workbench({ root: "/tmp/groups", name: "groups", version: "" });
+  w.lists.set({
+    ...w.lists(),
+    lists: [...w.lists().lists, { id: "topic", title: "Topic" }],
+    assignments: [
+      ["both", "topic"],
+      ["assigned", "topic"],
+    ],
+  });
+  w.files.set([
+    { path: "a", status: "M", source: "work" },
+    { path: "both", status: "M", source: "index" },
+    { path: "both", status: "M", source: "work" },
+    { path: "assigned", status: "?", source: "untracked" },
+    { path: "other", status: "?", source: "untracked" },
+    { path: "conflict", status: "U", source: "conflict" },
+  ]);
+  expect(w.groups().map((group) => group.files.map((file) => file.path))).toEqual([
+    ["conflict"],
+    ["a"],
+    ["both", "both", "assigned"],
+    ["other"],
+  ]);
+  w.dispose();
+});
