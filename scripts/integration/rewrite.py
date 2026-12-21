@@ -226,6 +226,28 @@ await app.waitUntil(()=>app.texts().includes("Edit message succeeded"))
     git("restore","--staged","--worktree","tracked")
 
 
+def dense():
+    file=repo/"dense.txt"
+    file.write_text("before\n"*90)
+    git("add",file.name)
+    git("commit","-qm","Dense")
+    file.write_text("after\n"*90)
+    drive("""
+await app.setViewport(760,480)
+await app.press("dense.txt")
+await app.waitFor("Select change 1")
+await app.hover("Select change 1")
+await app.waitFor("Stage")
+await app.hover("Stage")
+await app.wait(350)
+const code = app.layout("Code diff")!
+const bar = app.layout("Change actions")!
+if (bar.y + bar.height > code.y || bar.x < code.x) throw Error("Toolbar covers edits or sidebar " + JSON.stringify({code,bar}))
+await app.press("Clear selection")
+""","Default Changelist")
+    git("restore",file.name)
+
+
 def direct_line():
     Path("files.local/shots").mkdir(parents=True,exist_ok=True)
     file=repo/"selected.txt"
@@ -237,10 +259,12 @@ def direct_line():
 await app.press("selected.txt")
 await app.wait(600)
 await app.press("Select change 1")
-await app.press("Select additions")
+await app.press("More change actions")
+await app.chooseMenuItem("Select additions")
 await app.wait(250)
 await app.screenshot("files.local/shots/diff-line.png")
-await app.press("Copy text")
+await app.press("More change actions")
+await app.chooseMenuItem("Copy text")
 await app.waitUntil(()=>app.clipboard()==="first")
 await app.press("Dismiss")
 await app.press("Stage")
@@ -266,9 +290,12 @@ await app.press("part.txt")
 await app.wait(600)
 """+actions,"Default Changelist")
     show("""
+await app.hover("Select change 2")
+await app.waitFor("More change actions")
 await app.press("Select change 2")
-await app.press("Copy patch")
-await app.waitUntil(()=>app.clipboard().includes("+updated"))
+await app.press("More change actions")
+await app.chooseMenuItem("Copy patch")
+await app.waitUntil(()=>!!app.clipboard()?.includes("+updated"))
 if (app.clipboard().includes("+inserted")) throw Error("unrelated change")
 await app.press("Dismiss")
 await app.screenshot("files.local/shots/diff-direct.png")
@@ -277,7 +304,19 @@ await app.waitUntil(()=>app.texts().includes("Stage lines succeeded"))
 """)
     assert git("show",":part.txt")==before.replace("18\n","updated\n").strip()
     assert file.read_text()==after
-    git("add",file.name)
+    git("restore","--staged",file.name)
+    show("""
+await app.press("Switch to split diff")
+await app.waitFor("Switch to unified diff")
+await app.wait(350)
+await app.press("Select change 1")
+await app.press("Select change 2")
+await app.screenshot("files.local/shots/diff-checked.png")
+await app.press("More change actions")
+await app.chooseMenuItem("Stage checked")
+await app.waitUntil(()=>app.texts().includes("Stage lines succeeded"))
+""")
+    assert git("show",":part.txt")==after.strip()
     show("""
 await app.press("Select change 2")
 await app.press("Unstage")
@@ -400,7 +439,7 @@ await app.waitUntil(()=>app.texts().includes("Reset {mode} succeeded"))
             if mode=="soft": git("reset","-q","--","extra")
             extra.unlink()
 
-for case in [revert_reset,edges,cherry,conflict,reword,squash,interactive,undo,merge_pick,blocked,partial_lines,direct,direct_line]:
+for case in [revert_reset,edges,cherry,conflict,reword,squash,interactive,undo,merge_pick,blocked,partial_lines,dense,direct,direct_line]:
     if len(sys.argv)>1 and case.__name__ not in sys.argv[1:]:
         continue
     with tempfile.TemporaryDirectory(dir="/private/tmp",prefix="gitui-history-") as folder:
