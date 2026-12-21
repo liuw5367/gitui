@@ -79,7 +79,7 @@ export function Panel(p: { w: Workbench; width:number }) {
       <FileTree gutter={gutter} actions={commit() && !w.selectedStash()?versionActions:undefined} run={(file,id)=>w.inspectVersion(file,id)} context={changes()?context:undefined} resetKey={commit() && w.selectedStash()?"stash:"+w.selectedStash()!.oid:commit()?w.picked().map(c=>c.sha).join(",")+String(w.comparing())+String(w.tree()):changes()?"work":"hidden"}
         checked={changes()?w.checked():undefined} check={changes()?check:undefined}
         groups={groups()} root={w.repo.root} error={Menu=>w.errors.update(old=>({...old,Menu}))} current={w.active()}
-        select={f=>w.showFile(f)} clean={changes() && !w.files().length && !w.busy().includes("Changes") && !w.errors().Changes} empty={changes()?
+        select={f=>w.showFile(f)} loading={changes() && w.busy().includes("Changes")} clean={changes() && !w.files().length && !w.busy().includes("Changes") && !w.errors().Changes} empty={changes()?
           (w.busy().includes("Changes")?t("Loading…"):w.errors().Changes || t("Working tree clean")):
           (w.busy().includes("Details")?t("Loading…"):w.errors().Details || t("Empty commit"))}/>
     </View>

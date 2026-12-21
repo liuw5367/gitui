@@ -24,7 +24,7 @@ async function reveal(paths:string[]) {
 export function FileTree(p: { groups: Group[]; select: (file: Change) => void; current?: Change | null;
   actions?:string[]; run?:(file:Change,id:string)=>void;
   context?: (file:Change|undefined,files:Change[])=>MenuItem[]; error?:(message:string)=>void;
-  gutter?: number; rootOnly?:boolean; resetKey?: string; checked?: Set<string>; check?: (ids:Set<string>) => void; empty?: string; clean?:boolean; root?: string }) {
+  gutter?: number; rootOnly?:boolean; resetKey?: string; checked?: Set<string>; check?: (ids:Set<string>) => void; empty?: string; clean?:boolean; loading?:boolean; root?: string }) {
   const copy=useCopy();
   const mode = signal<Mode>("Tree");
   const query = signal("");
@@ -138,13 +138,13 @@ export function FileTree(p: { groups: Group[]; select: (file: Change) => void; c
       </MenuButton>
     </View>
     <If when={!visible().length}>
-      <If when={p.clean && !query().trim()} else={<Label text={query() ? t("No matching files") : p.empty ?? t("No changes")} tone="muted"/>}>
-        <View class="items-center gap-2 py-5" accessibilityLabel="Clean working tree">
-          <View class="items-center justify-center rounded-lg" style={{width:32,height:32,backgroundColor:colors().addition}}>
-            <Icon name="CircleCheck" size={18} color={colors().positive}/>
+      <If when={p.loading || p.clean && !query().trim()} else={<Label text={query() ? t("No matching files") : p.empty ?? t("No changes")} tone="muted"/>}>
+        <View class="items-center gap-2 py-5" accessibilityLabel={p.loading?"Loading working tree":"Clean working tree"}>
+          <View class="items-center justify-center rounded-lg" style={{width:32,height:32,backgroundColor:p.loading?colors().chip:colors().addition}}>
+            <Icon name={p.loading?"RefreshCw":"CircleCheck"} size={18} color={p.loading?colors().muted:colors().positive}/>
           </View>
-          <Label text={p.empty ?? t("Working tree clean")} bold size="meta"/>
-          <Label text={t("No local changes")} tone="muted" size="small"/>
+          <Label text={p.loading?t("Loading…"):p.empty ?? t("Working tree clean")} bold size="meta"/>
+          <View style={{height:16}}><If when={!p.loading}><Label text={t("No local changes")} tone="muted" size="small"/></If></View>
         </View>
       </If>
     </If>
