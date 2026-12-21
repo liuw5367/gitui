@@ -1,6 +1,5 @@
 import { editorSearch } from "../ui/EditorSearch";
 import { diffStyles } from "../ui/diff/display";
-import { shade, surface } from "../ui/Dialog";
 import { shortcut, shortcutLabel } from "../settings/shortcuts";
 import { t } from "../settings/i18n";
 import { EditorOptions } from "./EditorOptions";
@@ -8,7 +7,7 @@ import { cleanup, effect, keymap, signal, View } from "nsh";
 import { Editor, DiffView } from "nsh/base";
 import { openDocument, saveDocument, workFiles, type Document } from "../git/editor";
 import type { Change } from "../git/parse";
-import { colors } from "../design/theme";
+import { colors, layout } from "../design/theme";
 import { Button, Label } from "../ui/Controls";
 import { FileTree } from "../ui/files/FileTree";
 import type { Workbench } from "./workbench";
@@ -98,11 +97,27 @@ export function FileEditor(p: { w: Workbench }) {
     w.cancel("Working files");
   });
   return (
-    <View class="absolute inset-0 p-3" style={shade()}>
-      <View class="flex-1 gap-2 p-3 shadow-lg" style={{ ...surface("panel") }}>
-        <View class="flex-row items-center gap-2">
+    <View
+      testID="editor-surface"
+      class="absolute inset-0"
+      style={{ backgroundColor: colors().canvas }}
+    >
+      <View
+        desktop={{ windowDrag: true }}
+        class="flex-row items-center gap-2 pr-2"
+        style={{
+          height: layout.toolbar,
+          paddingLeft: layout.repositoryLeft,
+          backgroundColor: colors().toolbar,
+          borderBottomWidth: 1,
+          borderColor: colors().line,
+        }}
+      >
+        <View testID="editor-title" class="flex-row flex-1 items-center gap-2">
           <Label text={t("Working tree")} bold />
           <Label text={(dirty() ? "● " : "") + (current()?.path ?? "")} grow mono />
+        </View>
+        <View desktop={{ windowDrag: false }} class="flex-row gap-1 items-center">
           <Button
             compact
             icon="Search"
@@ -145,83 +160,83 @@ export function FileEditor(p: { w: Workbench }) {
           </If>
           <Button compact label="Close editor" icon="X" action={() => w.editorPath.set(null)} />
         </View>
-        <View class="flex-1 flex-row gap-2">
-          <View style={{ width: 246 }}>
-            <FileTree
-              rootOnly
-              groups={[{ title: "Files", files: files() }]}
-              select={show}
-              current={current()}
-              empty={w.errors()["Working files"] || "No files"}
-            />
-          </View>
-          <View testID="file-editor-divider" style={{ width: 1, backgroundColor: colors().line }} />
-          <View class="flex-1 gap-1">
+      </View>
+      <View class="flex-1 flex-row">
+        <View class="p-2" style={{ width: 246, backgroundColor: colors().sidebar }}>
+          <FileTree
+            rootOnly
+            groups={[{ title: "Files", files: files() }]}
+            select={show}
+            current={current()}
+            empty={w.errors()["Working files"] || "No files"}
+          />
+        </View>
+        <View testID="file-editor-divider" style={{ width: 1, backgroundColor: colors().line }} />
+        <View class="flex-1 gap-1 p-2">
+          <If
+            when={original()}
+            else={
+              <Label
+                text={w.errors().Document || (current() ? "Loading…" : "Choose a file")}
+                tone="muted"
+              />
+            }
+          >
+            <FindBar />
             <If
-              when={original()}
+              when={preview()}
               else={
-                <Label
-                  text={w.errors().Document || (current() ? "Loading…" : "Choose a file")}
-                  tone="muted"
-                />
-              }
-            >
-              <FindBar />
-              <If
-                when={preview()}
-                else={
-                  <Editor
-                    ref={find.attach}
-                    search={find.search()}
-                    onSearchChange={(e) => find.report(e.result)}
-                    class="flex-1"
-                    accessibilityLabel="File contents"
-                    value={text()}
-                    readOnly={!!w.writing()}
-                    language={current()?.path}
-                    onChange={(e) => edit(e.value)}
-                    fontFamily={prefs().family}
-                    fontSize={prefs().size}
-                    lineHeight={prefs().size + prefs().spacing}
-                    lineNumbers={prefs().numbers}
-                    softWrap={prefs().wrap}
-                    highlighting={prefs().syntax}
-                  />
-                }
-              >
-                <View class="flex-row items-center gap-2">
-                  <Label grow text={t("Opened version")} size="meta" tone="muted" />
-                  <Label grow text={t("Unsaved draft")} size="meta" tone="accent" />
-                </View>
-                <DiffView
+                <Editor
+                  ref={find.attach}
+                  search={find.search()}
+                  onSearchChange={(e) => find.report(e.result)}
                   class="flex-1"
-                  accessibilityLabel="Draft diff"
-                  styles={diffStyles()}
-                  layout="split"
+                  accessibilityLabel="File contents"
+                  value={text()}
+                  readOnly={!!w.writing()}
                   language={current()?.path}
-                  oldValue={original()?.text}
-                  newValue={text()}
+                  onChange={(e) => edit(e.value)}
                   fontFamily={prefs().family}
                   fontSize={prefs().size}
                   lineHeight={prefs().size + prefs().spacing}
                   lineNumbers={prefs().numbers}
                   softWrap={prefs().wrap}
-                  inline={prefs().inline}
                   highlighting={prefs().syntax}
                 />
-              </If>
-            </If>
-            <Label
-              text={
-                note() ||
-                (dirty()
-                  ? "Draft · kept in this repository session until closed"
-                  : [shortcutLabel("save"), "Save without staging"].filter(Boolean).join(" · "))
               }
-              tone="muted"
-              size="meta"
-            />
-          </View>
+            >
+              <View class="flex-row items-center gap-2">
+                <Label grow text={t("Opened version")} size="meta" tone="muted" />
+                <Label grow text={t("Unsaved draft")} size="meta" tone="accent" />
+              </View>
+              <DiffView
+                class="flex-1"
+                accessibilityLabel="Draft diff"
+                styles={diffStyles()}
+                layout="split"
+                language={current()?.path}
+                oldValue={original()?.text}
+                newValue={text()}
+                fontFamily={prefs().family}
+                fontSize={prefs().size}
+                lineHeight={prefs().size + prefs().spacing}
+                lineNumbers={prefs().numbers}
+                softWrap={prefs().wrap}
+                inline={prefs().inline}
+                highlighting={prefs().syntax}
+              />
+            </If>
+          </If>
+          <Label
+            text={
+              note() ||
+              (dirty()
+                ? "Draft · kept in this repository session until closed"
+                : [shortcutLabel("save"), "Save without staging"].filter(Boolean).join(" · "))
+            }
+            tone="muted"
+            size="meta"
+          />
         </View>
       </View>
     </View>

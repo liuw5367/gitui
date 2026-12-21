@@ -49,6 +49,10 @@ with tempfile.TemporaryDirectory(dir="/private/tmp",prefix="gitui-edit-") as fol
 await app.press("Open file editor")
 await app.waitUntil(()=>app.texts().includes("empty") && app.count("nested >> nth=1")>0)
 await app.waitFor("id:file-editor-divider")
+const surface=app.layout("id:editor-surface")!
+const title=app.layout("id:editor-title")!
+if(surface.x!==0||surface.y!==0||surface.width!==1100||surface.height!==720||title.x<70)
+  throw Error("Editor title bar bounds "+JSON.stringify({surface,title}))
 if (app.count("hidden.txt")) throw Error("Editor expanded nested folder by default")
 await app.press("nested >> nth=1")
 await app.waitFor("hidden.txt")
