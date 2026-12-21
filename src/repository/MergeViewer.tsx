@@ -61,7 +61,38 @@ export function MergeViewer(p: {
   }
   shortcut("nextConflict", () => move(1));
   shortcut("previousConflict", () => move(-1));
+  type Step = { i: number; before: Selection; after: Selection };
+  const undo = signal<Step[]>([]),
+    redo = signal<Step[]>([]),
+    last = signal(-1);
+  const locked = () => busy() || confirm() || full() !== undefined || stale();
+  function replay(forward: boolean) {
+    const from = forward ? redo : undo,
+      to = forward ? undo : redo;
+    const step = from().at(-1);
+    if (!step || locked()) return;
+    from.set(from().slice(0, -1));
+    to.set([...to(), step]);
+    const next = picks().slice();
+    next[step.i] = forward ? step.after : step.before;
+    picks.set(next);
+    last.set(step.i);
+    jump(step.i);
+  }
+  let typedAt = 0;
   function choose(value?: Selection) {
+    const i = index(),
+      before = picks()[i];
+    if (before === value || locked()) return;
+    const typing = typeof value === "object" && !value.automatic;
+    const previous = undo().at(-1);
+    const combine =
+      typing && previous?.i === i && previous.after === before && Date.now() - typedAt < 800;
+    typedAt = typing ? Date.now() : 0;
+    const step = { i, before: combine ? previous.before : before, after: value };
+    undo.set([...(combine ? undo().slice(0, -1) : undo()).slice(-49), step]);
+    redo.set([]);
+    last.set(i);
     const next = picks().slice();
     next[index()] = value;
     picks.set(next);
@@ -338,6 +369,27 @@ export function MergeViewer(p: {
               busy() || confirm() || full() !== undefined || index() === source.blocks.length - 1
             }
             action={() => move(1)}
+          />
+          <Button
+            compact
+            icon="RotateCcwClock"
+            label="Undo block"
+            disabled={locked() || !undo().length}
+            action={() => replay(false)}
+          />
+          <Button
+            compact
+            icon="RefreshCw"
+            label="Redo block"
+            disabled={locked() || !redo().length}
+            action={() => replay(true)}
+          />
+          <Button
+            compact
+            icon="Locate"
+            label="Last changed block"
+            disabled={locked() || last() < 0}
+            action={() => jump(last())}
           />
           <If when={remaining() > 0 && source.blocks.length > 1}>
             <Button compact small label="Next unresolved" icon="ChevronRight" action={unresolved} />
