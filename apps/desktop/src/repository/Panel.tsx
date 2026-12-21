@@ -64,12 +64,14 @@ export function Panel(p: { w: Workbench; width:number }) {
     <ConfirmDiscard w={w} />
     <If when={!w.discard().length}>
     <View class="flex-row items-center">
-      <Label text={t(w.lists().staging ? "Git Staging Area" : "Changelists")} bold grow />
+      <Label text={t(manage()?"Manage lists":w.lists().staging ? "Git Staging Area" : "Changelists")} bold grow />
+      <If when={!manage()}>
       <StashActions w={w} />
       <FileActions w={w} />
+      </If>
       <Button compact icon={manage() ? "X" : "Settings2"} label="Manage lists" disabled={!!w.writing()} action={() => manage.set(!manage())} />
-      <Button compact={p.width < 24 + 20*type.body} icon="Layers" label={w.lists().staging ? "Changelists" : "Staging"}
-        action={() => w.setMode(!w.lists().staging)} />
+      <If when={!manage()}><Button compact={p.width < 24 + 20*type.body} icon="Layers" label={w.lists().staging ? "Changelists" : "Staging"}
+        action={() => w.setMode(!w.lists().staging)} /></If>
     </View>
     <If when={manage()}><ListManager w={w} gutter={gutter} close={() => manage.set(false)} /></If>
     </If>
