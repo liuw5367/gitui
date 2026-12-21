@@ -3,6 +3,8 @@ import { addedText, replacementPatch } from "./mergeBlocks";
 import { paths } from "./write";
 import type { Change } from "./parse";
 
+export class UnsupportedDocument extends Error {}
+
 export interface Document {
   path: string;
   text: string;
@@ -49,28 +51,40 @@ export async function openDocument(git: Git, path: string): Promise<Document> {
       (!meta.startsWith("100") || !meta.endsWith(" 0") || row[0].slice(meta.length + 1) !== path))
   )
     throw Error("Open a regular file without conflicts.");
-  const patch = await git.run(
-    [
-      "diff",
-      "--no-index",
-      "--no-ext-diff",
-      "--no-textconv",
-      "--no-color",
-      "--src-prefix=a/",
-      "--dst-prefix=b/",
-      "--",
-      "/dev/null",
-      path,
-    ],
-    { limit: 2097152 },
-  );
+  const patch = await git
+    .run(
+      [
+        "diff",
+        "--no-index",
+        "--no-ext-diff",
+        "--no-textconv",
+        "--no-color",
+        "--src-prefix=a/",
+        "--dst-prefix=b/",
+        "--",
+        "/dev/null",
+        path,
+      ],
+      { limit: 2097152 },
+    )
+    .catch((error) => {
+      if (String(error).includes("Output exceeds preview limit"))
+        throw new UnsupportedDocument("File exceeds the editor limit");
+      throw error;
+    });
   const mode = patch.split("\n", 2)[1];
   if (!mode?.startsWith("new file mode 100")) throw Error("Only regular files can be edited.");
   const data = addedText(patch);
   if (data) return { path, mode, ...data };
   if (patch.trimEnd().split("\n").length === 3 && !patch.includes("Binary files "))
     return { path, mode, text: "", pathHeader: JSON.stringify("b/" + path) };
-  throw Error("Cannot edit binary, non-UTF-8 or oversized text.");
+  throw new UnsupportedDocument(
+    patch.includes("Binary files ") || patch.includes("\0")
+      ? "Binary file"
+      : patch.includes("\uFFFD")
+        ? "Unsupported text encoding"
+        : "File exceeds the editor limit",
+  );
 }
 
 export async function saveDocument(git: Git, original: Document, text: string) {

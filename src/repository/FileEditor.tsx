@@ -1,3 +1,7 @@
+import { run } from "process";
+import { fileIcon } from "../ui/files/appearance";
+import { Icon } from "../ui/Icon";
+import { FeedbackContext } from "../ui/Feedback";
 import { editorSearch } from "../ui/EditorSearch";
 import { diffStyles } from "../ui/diff/display";
 import { shortcut, shortcutLabel } from "../settings/shortcuts";
@@ -5,15 +9,35 @@ import { t } from "../settings/i18n";
 import { EditorOptions } from "./EditorOptions";
 import { cleanup, effect, keymap, signal, View } from "nsh";
 import { Editor, DiffView } from "nsh/base";
-import { openDocument, saveDocument, workFiles, type Document } from "../git/editor";
+import {
+  UnsupportedDocument,
+  openDocument,
+  saveDocument,
+  workFiles,
+  type Document,
+} from "../git/editor";
 import type { Change } from "../git/parse";
 import { colors, layout } from "../design/theme";
 import { Button, Label } from "../ui/Controls";
-import { FileTree } from "../ui/files/FileTree";
+import { FileTree, reveal } from "../ui/files/FileTree";
 import type { Workbench } from "./workbench";
 
 export function FileEditor(p: { w: Workbench }) {
   const w = p.w;
+  const notify = FeedbackContext();
+  const unsupported = signal("");
+  async function external(finder: boolean) {
+    const file = current();
+    if (!file || !unsupported()) return;
+    const path = w.repo.root + "/" + file.path;
+    try {
+      if (finder) return await reveal([path]);
+      const result = await run("/usr/bin/open", [path], { timeoutMs: 10000 });
+      if (result.code !== 0) throw Error(result.stderr || t("Could not open file"));
+    } catch (error) {
+      notify(String(error), true);
+    }
+  }
   const files = signal<Change[]>([]),
     current = signal<Change | null>(null);
   const original = signal<Document | null>(null),
@@ -43,14 +67,20 @@ export function FileEditor(p: { w: Workbench }) {
     if (w.writing()) return;
     preview.set(false);
     find.visible.set(false);
+    unsupported.set("");
     current.set(file);
     original.set(null);
     reload.set(false);
     note.set("");
     void w.read(
       "Document",
-      (git) => openDocument(git, file.path),
+      (git) =>
+        openDocument(git, file.path).catch((error) => {
+          if (error instanceof UnsupportedDocument) return error;
+          throw error;
+        }),
       (disk) => {
+        if (disk instanceof UnsupportedDocument) return unsupported.set(disk.message);
         const draft = w.fileDrafts.get(file.path);
         text.set(draft?.text ?? disk.text);
         original.set(draft?.original ?? disk);
@@ -176,10 +206,47 @@ export function FileEditor(p: { w: Workbench }) {
           <If
             when={original()}
             else={
-              <Label
-                text={w.errors().Document || (current() ? "Loading…" : "Choose a file")}
-                tone="muted"
-              />
+              <View testID="editor-placeholder" class="flex-1 items-center justify-center gap-2">
+                <If
+                  when={unsupported() ? current() : null}
+                  else={
+                    <Label
+                      text={w.errors().Document || t(current() ? "Loading…" : "Choose a file")}
+                      tone="muted"
+                    />
+                  }
+                >
+                  {(file) => (
+                    <View
+                      testID="editor-unsupported"
+                      class="items-center gap-2 px-3"
+                      style={{ maxWidth: "100%" }}
+                    >
+                      <Icon
+                        name={fileIcon({ ...file(), binary: true })}
+                        size={38}
+                        color={colors().muted}
+                      />
+                      <Label bold text={file().path.split("/").pop()!} />
+                      <Label text={t(unsupported())} tone="muted" />
+                      <View class="flex-row flex-wrap justify-center items-center gap-2 pt-2">
+                        <Button
+                          dialog
+                          label="Reveal in Finder"
+                          icon="FolderOpen"
+                          action={() => void external(true)}
+                        />
+                        <Button
+                          dialog
+                          primary
+                          label="Open with default app"
+                          action={() => void external(false)}
+                        />
+                      </View>
+                    </View>
+                  )}
+                </If>
+              </View>
             }
           >
             <FindBar />
@@ -227,16 +294,18 @@ export function FileEditor(p: { w: Workbench }) {
               />
             </If>
           </If>
-          <Label
-            text={
-              note() ||
-              (dirty()
-                ? "Draft · kept in this repository session until closed"
-                : [shortcutLabel("save"), "Save without staging"].filter(Boolean).join(" · "))
-            }
-            tone="muted"
-            size="meta"
-          />
+          <If when={original()}>
+            <Label
+              text={
+                note() ||
+                (dirty()
+                  ? "Draft · kept in this repository session until closed"
+                  : [shortcutLabel("save"), "Save without staging"].filter(Boolean).join(" · "))
+              }
+              tone="muted"
+              size="meta"
+            />
+          </If>
         </View>
       </View>
     </View>

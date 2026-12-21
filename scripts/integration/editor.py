@@ -44,6 +44,7 @@ with tempfile.TemporaryDirectory(dir="/private/tmp",prefix="gitui-edit-") as fol
     (repo/"nested"/"hidden.txt").write_text("nested content")
     (repo/"empty").touch()
     (repo/"link").symlink_to(path)
+    (repo/"nested"/"图 片.png").write_bytes(b"\x89PNG\r\n\x1a\n\0test")
     Path("files.local/shots").mkdir(parents=True,exist_ok=True)
     drive("""
 await app.press("Open file editor")
@@ -56,6 +57,15 @@ if(surface.x!==0||surface.y!==0||surface.width!==1100||surface.height!==720||tit
 if (app.count("hidden.txt")) throw Error("Editor expanded nested folder by default")
 await app.press("nested >> nth=1")
 await app.waitFor("hidden.txt")
+await app.press("图 片.png")
+await app.waitFor("Open with default app")
+await app.waitFor("Reveal in Finder")
+await app.setViewport(760,480)
+await app.wait(250)
+const area=app.layout("id:editor-placeholder")!, card=app.layout("id:editor-unsupported")!
+if(Math.abs(area.x+area.width/2-card.x-card.width/2)>2||Math.abs(area.y+area.height/2-card.y-card.height/2)>2||app.count("File contents"))throw Error("Binary preview layout")
+await app.screenshot("files.local/shots/editor-binary.png")
+await app.setViewport(1100,720)
 await app.press("例 file.txt >> nth=2")
 await app.wait(450)
 await app.press("Editor options")

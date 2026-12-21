@@ -17,7 +17,7 @@ import { collapsedIds, identity, rows, type Group, type Mode, type Row } from ".
 import type { Change } from "../../git/parse";
 
 // 只将绝对路径作为独立参数传入固定脚本，不拼接文件名到脚本中。
-async function reveal(paths: string[]) {
+export async function reveal(paths: string[]) {
   const script =
     'function run(paths) { ObjC.import("AppKit"); const urls=paths.map(path=>$.NSURL.fileURLWithPath(path)); $.NSWorkspace.sharedWorkspace.activateFileViewerSelectingURLs(urls); }';
   const result = await run("osascript", ["-l", "JavaScript", "-e", script, ...paths], {
