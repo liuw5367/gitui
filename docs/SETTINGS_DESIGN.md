@@ -73,13 +73,14 @@
 ### GitHub Actions 发布
 
 1. 在 GitHub 仓库 Settings → Secrets and variables → Actions 添加 `GITUI_UPDATE_SECRET`，值为当前 `updater.publicKey` 对应的 NSH `.secret` 文件内容。不要重新生成一对密钥来替换旧客户端已信任的公钥，也不要把私钥提交到 Git 或上传为附件。发布使用 Actions 自带的 `GITHUB_TOKEN`，发布任务需要 `contents: write`。
-2. 发布分支是 `main`，`main1` 不触发。首次创建 `main` 时可发布 `0.1.0`；之后要发布时在 `nsh.json` 提高 `version`，并同步更新 `build`。仅改 `build` 或不改版本会跳过。版本格式为 `主版本.次版本.修订号`。
-3. 工作流在 `macos-15` ARM64 上使用 NSH 0.10.1 和临时签名，不使用 Developer ID 或 Apple 公证。发布说明取上一正式版到当前提交的 Git 提交标题和短 SHA，首版使用截至该提交的历史。说明同时出现在 GitHub Release 和客户端更新提示中。
-4. 工作流创建 `v<版本>` 草稿，上传 `GitUI-<版本>-macos-aarch64.tar.gz`、`latest.json` 和 `latest.json.sig` 后才公开为 Latest Release。上传失败时重跑原 Actions 运行，同一提交的草稿可继续使用；已经公开的版本不会被覆盖。
+2. `Release GitUI` 只监听 `main`。比较推送前后的 `nsh.json.version`，只接受递增的三段正式版本。首次建分支、之前没有配置文件、版本相同或只改 `build` 时跳过。版本回退、非法版本和指向其他提交的同名标签会阻止发布。首版也需要在已有 `main` 上提高版本。
+3. 两个只读打包任务使用 NSH 0.10.1 并执行类型检查。macOS 15 ARM64 校验临时签名，Windows Server 2022 检查 ZIP 完整性、应用 ID、资源、版本和 PE x64 架构。任一任务失败都不会进入发布。中间归档保留七天。
+4. 发布任务取回两个归档，复核 macOS 签名、架构和版本及 Windows 包。发布说明取上一正式版到当前提交的标题和短 SHA，首版使用截至该提交的历史。仅在合并清单签名步骤读取更新密钥。
+5. 同一份 `v<版本>` 草稿上传 `GitUI-<版本>-macos-aarch64.tar.gz`、`GitUI-<版本>-windows-x86_64.zip`、`latest.json`、`latest.json.sig` 和 `SHA256SUMS`。全部上传成功后公开为 Latest。失败时重跑原工作流，过期归档需重跑所有任务。同一提交可继续使用草稿，已公开版本不覆盖。
 
 客户端从 Latest Release 获取清单，验证签名，再下载固定版本标签下的归档。对外测试时，先安装旧版，在设置中点击「检查更新」，确认能发现新版、安装并重启。临时签名的应用在其他 Mac 上可能被 Gatekeeper 拦截；此工作流不调整 Gatekeeper 设置。
 
-本地验证可运行 `bash scripts/release/package-release.sh`，默认读取 `~/.config/gitui/update-signing/release.secret`，也可由 `GITUI_UPDATE_KEY` 指定文件路径。传入一个 Markdown 文件路径可把发布说明写进更新清单。产物在 `.nsh/package/v<版本>/`，脚本本身不上传。再运行 `python3 scripts/release/update_probe.py`，确认旧版本探针发现新版本并拒绝被修改的清单；该探针不下载或安装更新。
+本地仅打包 macOS 可运行 `bash scripts/release/package-release.sh --archive-only`。在 `.nsh/package/v<版本>/` 放入两个同版本归档后，运行 `bash scripts/release/manifest.sh .nsh/package/v<版本>` 生成双平台更新清单。签名默认读取 `~/.config/gitui/update-signing/release.secret`，也可由 `GITUI_UPDATE_KEY` 指定文件路径。将 Markdown 文件路径作为第二个参数可把发布说明写进更新清单。产物在 `.nsh/package/v<版本>/`，脚本本身不上传。再运行 `python3 scripts/release/update_probe.py`，确认旧版本探针发现新版本并拒绝被修改的清单；该探针不下载或安装更新。
 
 ## 回归
 

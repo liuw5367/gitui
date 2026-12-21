@@ -48,9 +48,11 @@ codesign --verify --deep --strict .nsh/package/GitUI.app
 
 NSH 在打包机有可用工具时按应用功能裁剪宿主，缺少工具时可回退到完整预构建宿主。使用者无需安装 Rust。
 
-macOS 发布工作流只监听 `main`。创建发布分支时会检查首版；之后只有 `nsh.json` 的 `version` 增加才会打包，普通提交不发版。工作流为 Apple Silicon 生成临时签名包，上传至对应的 GitHub Release，并提供客户端更新清单。临时签名不等于 Apple 公证，其他 Mac 的 Gatekeeper 可能拦截安装。
+## GitHub Release
 
-启用前需要配置 `GITUI_UPDATE_SECRET`。本地可用 `bash scripts/release/package-release.sh` 生成签名清单和归档，不会上传。设置、产物和失败重试见[更新与发布流程](docs/SETTINGS_DESIGN.md#github-actions-发布)。
+[Release GitUI](.github/workflows/release.yml) 仅检查 `main` 推送。将 `nsh.json` 的 `version` 从已有版本提高后，工作流并行打包 macOS Apple Silicon 和 Windows x64，校验两个归档，签名同一份更新清单，再发布一个 GitHub Release。新建分支、仅改 `build` 或推送到 `develop` 不发版。
+
+仓库需配置 `GITUI_UPDATE_SECRET`。签名、产物和失败重试见[更新与发布流程](docs/SETTINGS_DESIGN.md#github-actions-发布)。macOS 使用临时签名，未经 Apple 公证，其他 Mac 的 Gatekeeper 可能拦截安装。
 
 ## 脚本目录
 
@@ -62,4 +64,4 @@ macOS 发布工作流只监听 `main`。创建发布分支时会检查首版；�
 
 ## Windows x64 试用包
 
-推送到 develop、main 或手动运行 Package Windows x64 工作流后，可从 Actions 下载 GitUI-windows-x64。解压其中的 GitUI.zip 并保留 GitUI.exe 旁的 nsh 目录。工作流只校验 ZIP 完整性、资源与 PE 架构，不启动客户端，不发布 Release。当前仓库的 Git 路径、访达和系统集成仍以 macOS 为主，Windows 运行兼容性待验证。
+从 GitHub Release 下载 `GitUI-<版本>-windows-x86_64.zip`，解压并保留 `GitUI.exe` 旁的 `nsh` 目录。工作流检查 ZIP、资源、版本和可执行文件架构，不启动客户端。Git 路径、访达等系统集成仍以 macOS 为主，Windows 运行兼容性待验证。

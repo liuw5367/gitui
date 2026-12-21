@@ -1,5 +1,6 @@
 """校验 NSH 便携包，不启动 Windows 客户端。"""
 import hashlib
+import json
 from pathlib import Path
 import sys
 import zipfile
@@ -12,6 +13,10 @@ with zipfile.ZipFile(archive) as bundle:
     for item in ("GitUI/nsh/bundle.nshc", "GitUI/nsh/app.json", "GitUI/nsh/capabilities.json"):
         if not bundle.getinfo(item).file_size:
             raise SystemExit(f"Empty entry: {item}")
+    config = json.loads(Path("nsh.json").read_text(encoding="utf-8"))
+    app = json.loads(bundle.read("GitUI/nsh/app.json"))
+    if any(app.get(key) != config[key] for key in ("id", "version")):
+        raise SystemExit("Windows archive does not match nsh.json")
     with bundle.open("GitUI/GitUI.exe") as exe:
         header = exe.read(64)
         if header[:2] != b"MZ":

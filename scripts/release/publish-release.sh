@@ -6,13 +6,15 @@ commit="$2"
 notes="$3"
 out="$4"
 archive="$out/GitUI-${tag#v}-macos-aarch64.tar.gz"
-assets=("$archive" "$out/latest.json" "$out/latest.json.sig")
+assets=("$archive" "$out/GitUI-${tag#v}-windows-x86_64.zip" "$out/SHA256SUMS" "$out/latest.json" "$out/latest.json.sig")
 for file in "$notes" "${assets[@]}"; do test -s "$file"; done
+
+(cd "$out" && shasum -a 256 -c SHA256SUMS)
 
 # 草稿保留目标提交，即使 GitHub 尚未创建标签。
 releases="$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100")"
 existing="$(jq -c --arg tag "$tag" 'map(.[]) | map(select(.tag_name == $tag)) | first // empty' <<< "$releases")"
-refs="$(git ls-remote --tags origin "refs/tags/$tag" "refs/tags/$tag^{}")"
+refs="$(git -c 'credential.helper=!gh auth git-credential' ls-remote --tags origin "refs/tags/$tag" "refs/tags/$tag^{}")"
 remote_tag="$(awk -v tag="refs/tags/$tag" '$2==tag {id=$1} $2==tag "^{}" {peeled=$1} END {print (peeled ? peeled : id)}' <<< "$refs")"
 if [[ -n "$remote_tag" && "$remote_tag" != "$commit" ]]; then
   echo "Refusing to move $tag from $remote_tag to $commit" >&2

@@ -1,0 +1,142 @@
+name: Release GitUI
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gitui-release
+  queue: max
+
+env:
+  NSH_VERSION: "0.10.1"
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      publish: ${{ steps.version.outputs.publish }}
+      tag: ${{ steps.version.outputs.tag }}
+      base: ${{ steps.version.outputs.base }}
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: python3 scripts/release/test_plan.py
+      - name: Check release version
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" > "$RUNNER_TEMP/releases.json"
+          python3 scripts/release/plan-release.py "$BEFORE" --releases "$RUNNER_TEMP/releases.json" --output "$GITHUB_OUTPUT"
+
+  package:
+    needs: plan
+    if: needs.plan.outputs.publish == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            platform: macos-aarch64
+            ext: tar.gz
+          - runner: windows-2022
+            platform: windows-x86_64
+            ext: zip
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: native-shell/setup-nsh@1c198b17b9d7af36855917cf8c1934652c70e54c # v1.0.0
+        with:
+          version: ${{ env.NSH_VERSION }}
+      - run: nsh check
+      - name: Package macOS ARM64
+        if: runner.os == 'macOS'
+        run: bash scripts/release/package-release.sh --archive-only
+      - name: Package Windows x64
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $out = ".nsh/package/v$env:VERSION"
+          nsh package --target windows -o $out
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python scripts/release/windows-zip.py "$out/GitUI-${env:VERSION}-windows-x86_64.zip"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: GitUI-${{ matrix.platform }}
+          path: .nsh/package/v${{ env.VERSION }}/GitUI-${{ env.VERSION }}-${{ matrix.platform }}.${{ matrix.ext }}
+          include-hidden-files: true
+          if-no-files-found: error
+          compression-level: 0
+          overwrite: true
+          retention-days: 7
+
+  release:
+    needs: [plan, package]
+    runs-on: macos-15
+    timeout-minutes: 25
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ needs.plan.outputs.tag }}
+      BASE: ${{ needs.plan.outputs.base }}
+      VERSION: ${{ needs.plan.outputs.version }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: native-shell/setup-nsh@1c198b17b9d7af36855917cf8c1934652c70e54c # v1.0.0
+        with:
+          version: ${{ env.NSH_VERSION }}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: GitUI-*
+          merge-multiple: true
+          path: .nsh/package/v${{ env.VERSION }}
+      - name: Verify both archives
+        run: |
+          out=".nsh/package/v$VERSION"
+          python3 scripts/release/windows-zip.py "$out/GitUI-$VERSION-windows-x86_64.zip"
+          tar -xzf "$out/GitUI-$VERSION-macos-aarch64.tar.gz" -C "$RUNNER_TEMP"
+          app="$RUNNER_TEMP/GitUI.app"
+          codesign --verify --strict --deep "$app"
+          lipo "$app/Contents/MacOS/GitUI" -verify_arch arm64
+          test "$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")" = "$VERSION"
+      - name: Write release notes
+        shell: bash
+        run: |
+          range=HEAD
+          if [[ -n "$BASE" ]]; then range="refs/tags/$BASE..HEAD"; fi
+          git log --format='- %s (%h)' "$range" > "$RUNNER_TEMP/release-notes.md"
+      - name: Sign combined update manifest
+        shell: bash
+        env:
+          GITUI_UPDATE_SECRET: ${{ secrets.GITUI_UPDATE_SECRET }}
+        run: |
+          test "$GITHUB_REPOSITORY" = "$(plutil -extract updater.github raw nsh.json)"
+          : "${GITUI_UPDATE_SECRET:?Configure the GITUI_UPDATE_SECRET repository secret}"
+          umask 077
+          key=$(mktemp "$RUNNER_TEMP/gitui-update.XXXXXX")
+          trap 'rm -f -- "$key"' EXIT
+          printf '%s\n' "$GITUI_UPDATE_SECRET" > "$key"
+          unset GITUI_UPDATE_SECRET
+          GITUI_UPDATE_KEY="$key" bash scripts/release/manifest.sh ".nsh/package/v$VERSION" "$RUNNER_TEMP/release-notes.md"
+      - name: Upload assets and publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          bash scripts/release/publish-release.sh "$TAG" "$GITHUB_SHA" "$RUNNER_TEMP/release-notes.md" ".nsh/package/v$VERSION"
