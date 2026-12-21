@@ -59,13 +59,21 @@ export function FileEditor(p: { w: Workbench }) {
     if (!annotate() || !doc || preview()) return;
     const line = cursor(),
       input = text();
-    if (!input || line > input.split("\n").length - Number(input.endsWith("\n"))) return;
+    if (!input) return;
     const timer = setTimeout(
       () =>
         void w.read(
           "Editor blame",
           async (git) => {
             try {
+              // 末尾空行没有可追溯的内容。停稳后再检查，不在每次移动光标时拆分全文。
+              if (input.endsWith("\n")) {
+                let start = 0;
+                for (let n = 1; n < line; n++) {
+                  start = input.indexOf("\n", start) + 1;
+                  if (!start || start === input.length) return "";
+                }
+              }
               const raw = await git.run(
                 [
                   "blame",

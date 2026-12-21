@@ -12,16 +12,17 @@ import { fileIcon } from "../ui/files/appearance";
 export function fileMatches(files: Change[], value: string) {
   const q = value.toLowerCase().trim();
   if (!q) return files.slice(0, 10);
+  const chars = Array.from(q);
   const buckets: Change[][] = [[], [], [], []];
   for (const file of files) {
     const path = file.path.toLowerCase(),
       name = path.slice(path.lastIndexOf("/") + 1);
-    let rank = name.startsWith(q) ? 0 : name.includes(q) ? 1 : path.includes(q) ? 2 : 3;
+    const rank = name.startsWith(q) ? 0 : name.includes(q) ? 1 : path.includes(q) ? 2 : 3;
     if (buckets[rank].length === 10) continue;
     if (rank === 3) {
       let pos = 0;
-      for (const char of path) if (char === q[pos]) pos++;
-      if (pos !== q.length) continue;
+      for (const char of path) if (char === chars[pos]) pos++;
+      if (pos !== chars.length) continue;
     }
     buckets[rank].push(file);
     if (buckets[0].length === 10) break;
