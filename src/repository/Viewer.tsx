@@ -11,7 +11,6 @@ import { ImagePreview } from "../ui/diff/ImagePreview";
 import { diffActions } from "./DiffActions";
 import { shortSha } from "../git/parse";
 import { splitPreference } from "../ui/split";
-import { Sha } from "../ui/Sha";
 import { Icon } from "../ui/Icon";
 import { diffStyles } from "../ui/diff/display";
 import { defaults, type Preferences } from "../ui/diff/preferences";
@@ -21,7 +20,7 @@ import { cleanup, effect, untracked, signal, View } from "nsh";
 import { DiffView, Editor, MenuButton } from "nsh/base";
 import { colors, transition } from "../design/theme";
 import { Button, Label } from "../ui/Controls";
-import { CopyButton } from "../ui/Copy";
+import { CopyPath } from "../ui/Copy";
 import { Timeline } from "./Timeline";
 import type { Workbench } from "./workbench";
 
@@ -80,7 +79,6 @@ function Preview(p: {
   shortcut("next", () => jump(true), { when: "notEditing" });
   shortcut("previous", () => jump(false), { when: "notEditing" });
   const options = w.diffOptions;
-  const wide = () => width() >= 740;
   let previous = options(),
     alive = true;
   cleanup(() => {
@@ -147,23 +145,23 @@ function Preview(p: {
                 borderColor: colors().line,
               }}
             >
-              <If
-                when={file().source === "commit"}
-                else={
-                  <Label
-                    text={t(file().source === "index" ? "Index" : "Local")}
-                    size="small"
-                    tone="accent"
-                  />
-                }
-              >
-                <Sha value={file().revision?.sha ?? w.selected()!.sha} label="Copy diff SHA" />
+              <If when={w.preview().patch && nav.stats().hunks}>
+                <View
+                  testID="diff-line-stats"
+                  class="flex-row items-center gap-1"
+                  style={{ flexShrink: 0 }}
+                >
+                  <ChangeStats summary added={nav.stats().added} deleted={nav.stats().deleted} />
+                </View>
               </If>
-              <Label
-                text={file().oldPath ? file().oldPath + " → " + file().path : file().path}
-                bold
-                grow
-              />
+              <If when={file().source !== "commit"}>
+                <Label
+                  text={t(file().source === "index" ? "Index" : "Local")}
+                  size="small"
+                  tone="accent"
+                />
+              </If>
+              <CopyPath path={file().path} oldPath={file().oldPath} bold />
               <If when={!w.selectedStash() && file().source !== "untracked" && !file().submodule}>
                 <Button
                   compact
@@ -181,18 +179,13 @@ function Preview(p: {
                   items={versionActions.map((id) => ({ id, label: t(id) }))}
                   onSelect={(e) => w.inspectVersion(file(), e.id)}
                 >
-                  <Icon name="Ellipsis" color={colors().ink} />
+                  <Icon name="Layers" color={colors().ink} />
                 </MenuButton>
-              </If>
-              <CopyButton label="Copy path" text={file().path} />
-              <If when={wide() && w.preview().patch && nav.stats().hunks}>
-                <ChangeStats summary added={nav.stats().added} deleted={nav.stats().deleted} />
               </If>
               <If when={file().source !== "conflict" && !file().object && !w.preview().media}>
                 <DiffToolbar
                   options={options()}
                   save={save}
-                  wide={wide()}
                   nav={nav}
                   expanded={w.expandedDiff()}
                   expand={() => w.showFile(file(), true)}

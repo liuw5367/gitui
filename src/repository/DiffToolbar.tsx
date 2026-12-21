@@ -1,9 +1,9 @@
-import { View } from "nsh";
 import { MenuButton, type MenuButtonItem } from "nsh/base";
 import { shortcutLabel } from "../settings/shortcuts";
 import { t } from "../settings/i18n";
 import { colors } from "../design/theme";
-import { Button, Hint, Label, Segments } from "../ui/Controls";
+import { Button, Hint, Label } from "../ui/Controls";
+import { LayoutButton } from "../ui/diff/LayoutButton";
 import { Icon } from "../ui/Icon";
 import { displayChange, displayMenu } from "../ui/diff/display";
 import { defaults, type Preferences } from "../ui/diff/preferences";
@@ -12,7 +12,6 @@ import type { navigation } from "../ui/diff/navigation";
 export function DiffToolbar(p: {
   options: Preferences;
   save: (value: Partial<Preferences>) => void;
-  wide?: boolean;
   nav: ReturnType<typeof navigation>;
   fixedPatch?: boolean;
   expanded?: boolean;
@@ -21,7 +20,6 @@ export function DiffToolbar(p: {
   lines?: MenuButtonItem;
   selectLines?: () => void;
 }) {
-  const mode = (value: string) => p.save({ mode: value === "Split" ? "Split" : "Unified" });
   return (
     <>
       <If when={p.nav.stats().hunks}>
@@ -31,6 +29,13 @@ export function DiffToolbar(p: {
           shortcut={shortcutLabel("previous")}
           icon="ArrowUp"
           action={() => void p.nav.jump(false)}
+        />
+        <Button
+          compact
+          label="Next change"
+          shortcut={shortcutLabel("next")}
+          icon="ArrowDown"
+          action={() => void p.nav.jump(true)}
         />
         <Label
           text={
@@ -42,46 +47,8 @@ export function DiffToolbar(p: {
           mono
           tone="muted"
         />
-        <Button
-          compact
-          label="Next change"
-          shortcut={shortcutLabel("next")}
-          icon="ArrowDown"
-          action={() => void p.nav.jump(true)}
-        />
       </If>
-      <If
-        when={p.wide}
-        else={
-          <MenuButton
-            tooltip={<Hint label="Diff layout" />}
-            accessibilityLabel="Diff layout"
-            style={{ width: 28, height: 28 }}
-            class="items-center justify-center"
-            items={["Unified", "Split"].map((id) => ({
-              id,
-              label: t(id),
-              checked: p.options.mode === id,
-            }))}
-            onSelect={(e) => mode(e.id)}
-          >
-            <Icon
-              name={p.options.mode === "Split" ? "Columns2" : "Rows2"}
-              size={14}
-              color={colors().ink}
-            />
-          </MenuButton>
-        }
-      >
-        <View style={{ width: 138 }}>
-          <Segments
-            label="Diff layout"
-            options={["Unified", "Split"]}
-            value={p.options.mode}
-            change={mode}
-          />
-        </View>
-      </If>
+      <LayoutButton mode={p.options.mode} change={(mode) => p.save({ mode })} />
       <MenuButton
         tooltip={<Hint label="Diff options" />}
         accessibilityLabel="Diff options"

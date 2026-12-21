@@ -87,6 +87,8 @@ const zh: Record<string, string> = {
   "Recent messages": "最近提交信息",
   "Editor options": "编辑器选项",
   "Diff layout": "差异布局",
+  "Switch to split diff": "切换到分栏差异",
+  "Switch to unified diff": "切换到统一差异",
   "Diff options": "差异选项",
   "Branch actions": "分支操作",
   Dismiss: "关闭提示",

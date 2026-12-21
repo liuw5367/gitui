@@ -1,9 +1,11 @@
-import { CopyButton } from "../ui/Copy";
+import { CopyPath } from "../ui/Copy";
+import { LayoutButton } from "../ui/diff/LayoutButton";
+import type { Preferences } from "../ui/diff/preferences";
 import { effect, Scroll, signal, View } from "nsh";
 import type { ScrollRef } from "nsh/types";
 import { DiffView, Input } from "nsh/base";
 import { colors, transition, type } from "../design/theme";
-import { Button, Label, Segments } from "../ui/Controls";
+import { Button, Label } from "../ui/Controls";
 import { Icon } from "../ui/Icon";
 import type { Workspace } from "./model";
 
@@ -12,7 +14,7 @@ export function History(p: { model: Workspace }) {
   const size = signal({ width: 850, height: 660 });
   const split = signal(0.51);
   const historyHeight = () => Math.max(145, Math.min(size().height - 154, size().height * split()));
-  const mode = signal("Unified");
+  const mode = signal<Preferences["mode"]>("Unified");
   const compact = () => size().width < 640;
   let start = 0;
   let scroll: ScrollRef | undefined;
@@ -170,16 +172,8 @@ export function History(p: { model: Workspace }) {
             </If>
             <View class="flex-row items-center pl-4 pr-2 gap-2 h-10">
               <Icon name="FileCode" color={colors().muted} />
-              <Label text={file().path} bold grow />
-              <CopyButton label="Copy path" text={file().path} />
-              <View style={{ width: 146 }}>
-                <Segments
-                  label="Diff layout"
-                  options={["Unified", "Split"]}
-                  value={mode()}
-                  change={(v) => mode.set(v)}
-                />
-              </View>
+              <CopyPath path={file().path} bold />
+              <LayoutButton mode={mode()} change={mode.set} />
               <Button
                 label={w.full() ? "Restore" : "Maximize"}
                 icon={w.full() ? "Minimize2" : "Maximize2"}

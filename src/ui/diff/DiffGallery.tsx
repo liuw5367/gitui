@@ -2,6 +2,8 @@ import { diffStyles } from "./display";
 import { signal, View } from "nsh";
 import { DiffView, type DiffViewRef } from "nsh/base";
 import { Button, Label, Segments } from "../Controls";
+import { LayoutButton } from "./LayoutButton";
+import type { Preferences } from "./preferences";
 
 const patch = `diff --git a/theme.ts b/theme.ts
 --- a/theme.ts
@@ -21,7 +23,7 @@ const patch = `diff --git a/theme.ts b/theme.ts
 
 export function DiffGallery() {
   let view: DiffViewRef | undefined;
-  const layout = signal("Split");
+  const layout = signal<Preferences["mode"]>("Split");
   const inline = signal("Word");
   const source = signal("Patch");
   const note = signal("Select line numbers or inspect the changes");
@@ -85,14 +87,7 @@ export function DiffGallery() {
             }}
           />
         </View>
-        <View style={{ width: 144 }}>
-          <Segments
-            label="Layout"
-            options={["Unified", "Split"]}
-            value={layout()}
-            change={(v) => layout.set(v)}
-          />
-        </View>
+        <LayoutButton mode={layout()} change={layout.set} />
         <Button label="Inspect" action={() => void inspect()} />
       </View>
       <View style={{ width: 235 }}>

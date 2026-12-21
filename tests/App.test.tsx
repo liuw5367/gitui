@@ -32,7 +32,8 @@ test("history opens the first diff and restores the workspace", async () => {
   await app.press("Restore workspace state on launch");
   expect(app.texts()).toContain("Changed files");
   expect(app.texts()).toContain("src/workspace.ts");
-  await app.press("Split");
+  await app.press("Switch to split diff");
+  await app.waitFor("Switch to unified diff");
   await app.press("Maximize");
   await app.press("Restore");
   await app.press("Close diff");
@@ -46,7 +47,7 @@ test("copy the selected SHA and file path", async () => {
   await app.press("Keep search results in sync");
   await app.press("Copy SHA");
   expect(app.clipboard()).toBe("ea9c26e".padEnd(40, "0"));
-  await app.press("Copy path");
+  await app.press("Copy path: src/workspace.ts");
   expect(app.clipboard()).toBe("src/workspace.ts");
   await app.waitUntil(() =>
     app.texts().some((t) => t === "Copied to clipboard" || t === "Copy requested"),

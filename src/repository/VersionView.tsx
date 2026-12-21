@@ -14,6 +14,7 @@ import { shortSha } from "../git/parse";
 import { readPreview } from "../git/previewLimit";
 import { t } from "../settings/i18n";
 import { Button, Label, fieldStyle } from "../ui/Controls";
+import { CopyPath } from "../ui/Copy";
 import { diffStyles } from "../ui/diff/display";
 import type { Workbench } from "./workbench";
 
@@ -199,7 +200,7 @@ export function VersionView(p: { w: Workbench; request: Request }) {
         style={{ backgroundColor: colors().toolbar }}
       >
         <Label text={t(mode)} bold />
-        <Label text={file.path} grow />
+        <CopyPath path={file.path} />
         <If when={patch()}>
           <DiffToolbar
             options={options()}

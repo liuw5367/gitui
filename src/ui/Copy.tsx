@@ -1,7 +1,8 @@
 import { FeedbackContext } from "./Feedback";
 import { Clipboard, effect, keymap, signal, View } from "nsh";
 import type { JSX } from "nsh/types";
-import { Button } from "./Controls";
+import { Button, Hint, Label } from "./Controls";
+import { t } from "../settings/i18n";
 
 export function useCopy() {
   const notify = FeedbackContext();
@@ -50,5 +51,20 @@ export function CopyButton(p: { label: string; text: string }) {
         void copyText(p.text);
       }}
     />
+  );
+}
+
+export function CopyPath(p: { path: string; oldPath?: string; bold?: boolean }) {
+  const copyText = useCopy();
+  return (
+    <View
+      role="button"
+      accessibilityLabel={t("Copy path") + ": " + p.path}
+      tooltip={<Hint label={t("Copy path") + ": " + p.path} />}
+      class="flex-1 justify-center h-7 rounded-md hover:bg-black/5 dark:hover:bg-white/10 active:opacity-60"
+      onPress={() => void copyText(p.path)}
+    >
+      <Label text={p.oldPath ? p.oldPath + " → " + p.path : p.path} bold={p.bold} />
+    </View>
   );
 }

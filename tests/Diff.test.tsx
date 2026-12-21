@@ -9,7 +9,8 @@ test("native patch coordinates and complete text coordinates", async () => {
     '+3 −2 · 2 changes · L19 · title: "GitUI · 仓库",',
   );
   await app.press("Texts");
-  await app.press("Unified");
+  await app.press("Switch to unified diff");
+  await app.waitFor("Switch to split diff");
   await app.press("Inspect");
   await app.wait(400);
   expect(app.texts().find((t) => t.startsWith("+"))).toBe(
