@@ -118,7 +118,7 @@ const zh:Record<string,string>={
   "No matching commits":"无匹配提交","Loading…":"加载中…","Loading changes…":"正在加载变更…","Working tree clean":"工作区干净",
   Changelists:"变更列表",Staging:"暂存区","Git Staging Area":"Git 暂存区","Default Changelist":"默认变更列表",
   "Unversioned Files":"未跟踪文件",Conflicts:"冲突",Staged:"已暂存",Unstaged:"未暂存",Untracked:"未跟踪",
-  "Filter files":"筛选文件","No matching files":"无匹配文件","No changes":"没有变更",List:"列表",Tree:"树形",
+  "Filter files":"筛选文件","No matching files":"无匹配文件","No local changes":"没有本地修改","No changes":"没有变更",List:"列表",Tree:"树形",
   "Commit message":"提交信息",Amend:"修订","No-verify":"跳过钩子","Amend commit":"修订提交","Commit checked":"提交所选",
   "Commit & Push":"提交并推送",Create:"新建",Delete:"删除",Rename:"重命名","New name":"新名称","Set active":"设为当前",
   Active:"当前","Move checked here":"移入勾选文件","Move selected here":"移入所选文件","Deleting a list returns files to Default.":"删除列表后文件将回到默认列表。",

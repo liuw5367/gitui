@@ -24,7 +24,7 @@ async function reveal(paths:string[]) {
 export function FileTree(p: { groups: Group[]; select: (file: Change) => void; current?: Change | null;
   actions?:string[]; run?:(file:Change,id:string)=>void;
   context?: (file:Change|undefined,files:Change[])=>MenuItem[]; error?:(message:string)=>void;
-  gutter?: number; rootOnly?:boolean; resetKey?: string; checked?: Set<string>; check?: (ids:Set<string>) => void; empty?: string; root?: string }) {
+  gutter?: number; rootOnly?:boolean; resetKey?: string; checked?: Set<string>; check?: (ids:Set<string>) => void; empty?: string; clean?:boolean; root?: string }) {
   const copy=useCopy();
   const mode = signal<Mode>("Tree");
   const query = signal("");
@@ -112,6 +112,8 @@ export function FileTree(p: { groups: Group[]; select: (file: Change) => void; c
   }
   return <View class="flex-1 gap-1">
     <View class="flex-row items-center">
+      <View class="flex-row flex-1 items-center gap-1 px-1.5 rounded-md" style={{backgroundColor:p.check?colors().canvas:undefined}}>
+      <If when={p.check}><Icon name="Search" size={glyph.small} color={colors().muted}/></If>
       <Input accessibilityLabel="Filter files" placeholder={t("Filter files")} class="flex-1" value={query()}
         onSubmit={()=>{
           if(!query().trim()) return;
@@ -124,8 +126,8 @@ export function FileTree(p: { groups: Group[]; select: (file: Change) => void; c
           if(!hit) return;
           choose(hit,{platform:false,shift:false});
           list?.scrollToIndex({index:items.indexOf(hit),animated:false,viewPosition:0.5});
-        }} onChange={e => search(e.value)} style={{...searchStyle(),backgroundColor:p.check?colors().canvas:undefined,borderRadius:layout.radius}} />
-      
+        }} onChange={e => search(e.value)} style={searchStyle()} />
+      </View>
       <Button label="Expand all" icon="Maximize2" compact action={() => { search(""); rootOnly.set(false); closed.set(new Set()); }} />
       <Button label="Collapse all" icon="Minimize2" compact action={() => { search(""); rootOnly.set(false); collapse(); }} />
       <Button label="Toggle statistics" icon="SlidersHorizontal" compact action={() => stats.set(!stats())} />
@@ -135,7 +137,17 @@ export function FileTree(p: { groups: Group[]; select: (file: Change) => void; c
         <Icon name={mode()==="List" ? "List" : mode()==="Tree" ? "FolderTree" : "ListTree"} color={colors().ink} />
       </MenuButton>
     </View>
-    <If when={!visible().length}><Label text={query() ? t("No matching files") : p.empty ?? t("No changes")} tone="muted" /></If>
+    <If when={!visible().length}>
+      <If when={p.clean && !query().trim()} else={<Label text={query() ? t("No matching files") : p.empty ?? t("No changes")} tone="muted"/>}>
+        <View class="items-center gap-2 py-5" accessibilityLabel="Clean working tree">
+          <View class="items-center justify-center rounded-lg" style={{width:32,height:32,backgroundColor:colors().addition}}>
+            <Icon name="CircleCheck" size={18} color={colors().positive}/>
+          </View>
+          <Label text={p.empty ?? t("Working tree clean")} bold size="meta"/>
+          <Label text={t("No local changes")} tone="muted" size="small"/>
+        </View>
+      </If>
+    </If>
     <List class="flex-1" style={{marginRight:-(p.gutter ?? 0)}} each={visible()} estimatedItemSize={layout.fileRow+2} separator={<View style={{height:2}}/>} ref={ref => {list = ref;}} keyExtractor={r => r.id}>
       {row => <View class="flex-row items-center" style={{paddingRight:p.gutter}}>
         <If when={p.check && row().members?.length}>
