@@ -190,7 +190,7 @@ with tempfile.TemporaryDirectory(dir="/private/tmp", prefix="gitui-perf-") as di
             }
           }""".replace("POINT",point).replace("SAMPLES",json.dumps(samples)).replace("ROOT",directory))
     if args.no_details or args.timeline_only:
-        inject("src/repository/Panel.tsx","<Details w={w} />","<View />")
+        inject("src/repository/Panel.tsx","<Details w={w} gutter={gutter} />","<View />")
         inject("src/repository/Panel.tsx",'const commit = () => w.tab()','const commit = () => false && w.tab()')
     if args.timeline_only:
         workspace="src/repository/Workspace.tsx"
