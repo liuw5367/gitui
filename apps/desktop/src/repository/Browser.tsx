@@ -121,7 +121,7 @@ export function Browser() {
         <If when={!matches().length}><Label text={t("No recent repositories")} tone="muted" /></If>
         <Scroll style={{ flexShrink: 1 }}>
           <Each of={matches().slice(0,60)}>{path =>
-            <View class="flex-row items-center gap-2">
+            <View class="flex-row items-center gap-2 mb-0.5">
               <View class="flex-1 py-2 px-2 rounded-md hover:bg-black/5 dark:hover:bg-white/10" style={{backgroundColor:path()===current()?.root?colors().selected:undefined}} role="button" onPress={() => activate(path())}>
                 <Label text={path().split("/").pop()!} bold />
                 <Label text={path()} size="meta" tone="muted"/>

@@ -25,7 +25,7 @@ export function fieldStyle(surface: "sidebar" | "canvas" = "sidebar") {
 }
 
 export function Hint(p:{label:string}) {
-  return <Tooltip><Label text={t(p.label)} size="meta"/></Tooltip>;
+  return <Tooltip><View class="px-2 py-1 rounded-md" style={{backgroundColor:colors().toolbar,borderWidth:1,borderColor:colors().line}}><Label text={t(p.label)} size="meta"/></View></Tooltip>;
 }
 
 export function Button(p: {

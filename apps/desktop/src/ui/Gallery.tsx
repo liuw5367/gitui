@@ -86,7 +86,6 @@ const samples: Change[] = [
 ];
 
 function GitExamples() {
-  const feedback = signal("Select a status for details");
   const sha = "1a527a90123456789abcdef0123456789abcdef0";
   return <View>
     <Section name="Commit">
@@ -99,10 +98,9 @@ function GitExamples() {
       </View>
     </Section>
     <Section name="Operations">
-      <StatusLine state="reading" message="History · Branches…" count={2} open={() => feedback.set("Reading repository")} />
-      <StatusLine state="success" message="Commit succeeded" count={0} open={() => feedback.set("Commit complete")} />
-      <StatusLine state="error" message="Push rejected" count={0} open={() => feedback.set("Remote branch changed")} />
-      <Label text={feedback()} size="meta" tone="muted" />
+      <StatusLine state="reading" message="History · Branches…" count={2} />
+      <StatusLine state="success" message="Commit succeeded" count={0} />
+      <StatusLine state="error" message="Push rejected" count={0} />
     </Section>
     <Section name="File status">
       <Each of={samples}>{file =>

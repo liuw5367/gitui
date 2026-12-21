@@ -12,7 +12,7 @@ function running(w: Workbench) {
   return w.writing() ? [w.writing(), ...w.busy()] : w.busy();
 }
 
-export function StatusBar(p: { w: Workbench; open: () => void }) {
+export function StatusBar(p: { w: Workbench }) {
   const w = p.w;
   const error = () => w.errors().Write || Object.values(w.errors()).find(Boolean);
   const message = () => w.writing() ? t(w.writing())+"…" : error() || t(w.notice()) ||
@@ -22,7 +22,7 @@ export function StatusBar(p: { w: Workbench; open: () => void }) {
     const timer = setTimeout(() => w.notice.set(""), 4000);
     return () => clearTimeout(timer);
   });
-  return <StatusLine message={message()} count={running(w).length} open={p.open}
+  return <StatusLine message={message()} count={running(w).length}
     state={w.writing()?"writing":error()?"error":w.notice()?"success":w.busy().length?"reading":"idle"}
     cancelPush={w.pushing()?() => w.pushing()?.cancel():undefined} />;
 }

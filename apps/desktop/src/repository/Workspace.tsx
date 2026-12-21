@@ -35,7 +35,7 @@ export function Workspace(p: { w: Workbench; settings:()=>void; switcher: () => 
       <Each of={[p.w]}>{item=><If when={item().sidebar()}>
         <Panel w={item()} width={panelWidth()} />
         <View accessibilityLabel="Resize sidebar" class="items-center hover:bg-black/5 dark:hover:bg-white/10"
-          style={{width:6,cursor:"col-resize"}}
+          hitSlop={{left:3,right:3}} style={{width:1,cursor:"col-resize"}}
           onTouchStart={e => { sidebar.begin(); origin=panelWidth()-e.pageX; }}
           onTouchMove={e => sidebar.move(Math.min(width()-482,Math.round(origin+e.pageX)))}
           onTouchEnd={() => sidebar.save()}>
@@ -47,7 +47,7 @@ export function Workspace(p: { w: Workbench; settings:()=>void; switcher: () => 
     <Each of={[p.w]}>{item=>{
       const w=item();
       return <>
-        <StatusBar w={w} open={() => activity.set(true)} />
+        <StatusBar w={w} />
         <If when={w.editorPath()!==null}><FileEditor w={w}/></If>
         <If when={w.stashOpen()}><StashManager w={w} /></If>
         <SyncDialog w={w}/>

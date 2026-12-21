@@ -89,7 +89,7 @@ function Preview(p:{w:Workbench;width:()=>number;height:()=>number;top:()=>numbe
     <If when={w.active()}>{file =>
       <View class="flex-1">
         <If when={!w.full()}>
-          <View accessibilityLabel="Resize history" class="hover:bg-black/5 dark:hover:bg-white/10" style={{height:7,cursor:"row-resize",justifyContent:"center"}}
+          <View accessibilityLabel="Resize history" class="hover:bg-black/5 dark:hover:bg-white/10" hitSlop={{top:3,bottom:3}} style={{height:1,cursor:"row-resize",justifyContent:"center"}}
             onTouchStart={e => {ratio.begin(); start=top()-e.pageY;}}
             onTouchMove={e => ratio.move((start+e.pageY)/height())}
             onTouchEnd={() => ratio.save()}>
