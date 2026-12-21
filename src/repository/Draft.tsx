@@ -5,12 +5,11 @@ import { settings } from "../settings/store";
 import { uiFamily } from "../design/appearance";
 import { chinese, t } from "../settings/i18n";
 import { commit, push, upstream } from "../git/write";
-import { MenuButton } from "nsh/base";
+import { Checkbox, Input, MenuButton } from "nsh/base";
 import { Button, Label } from "../ui/Controls";
 import { Icon } from "../ui/Icon";
 import { cleanup, View, signal, Storage } from "nsh";
-import { Input } from "nsh/base";
-import { colors, type } from "../design/theme";
+import { colors, glyph, layout, type } from "../design/theme";
 import type { Workbench } from "./workbench";
 
 // 目录、分组组成稳定键，快速切换时不能把迟到结果写给其他分组。
@@ -63,6 +62,8 @@ export function Draft(p: { w: Workbench; group: string }) {
   const w = p.w;
   const amend = signal("");
   const skip = signal(false);
+  const pushAfterCommit = signal(false);
+  const draftFocused = signal(false);
   let previous = "";
   function toggleAmend() {
     if (w.writing() || w.busy().includes("Amend")) return;
@@ -80,6 +81,7 @@ export function Draft(p: { w: Workbench; group: string }) {
         const [sha, body] = raw.split("\0");
         previous = before;
         amend.set(sha);
+        pushAfterCommit.set(false);
         edit(body.trimEnd());
       },
     );
@@ -98,19 +100,21 @@ export function Draft(p: { w: Workbench; group: string }) {
     !text().trim() ||
     w.busy().includes("Amend") ||
     (!amend() && !w.checked().size);
-  function submit(sync = false) {
+  function submit() {
     if (disabled()) return;
     const message = text();
     const files = w.included();
     flush();
     const target = amend(),
       bypass = skip();
+    const sync = !target && pushAfterCommit();
     void w.write(sync ? "Commit & Push" : target ? "Amend" : "Commit", async (git) => {
       const destination = sync ? await upstream(git) : null;
       await commit(git, files, message, target, bypass);
       w.focusAfterWrite();
       amend.set("");
       skip.set(false);
+      pushAfterCommit.set(false);
       if (!closed && text() === message) {
         if (settings().git.clearMessage) {
           edit("");
@@ -142,7 +146,8 @@ export function Draft(p: { w: Workbench; group: string }) {
       }
     });
   }
-  shortcut("commit", () => submit());
+  shortcut("commit", submit);
+  shortcut("commit", submit, { when: "always", overFocused: true }, draftFocused);
   return (
     <View class="gap-1">
       <View class="flex-row items-center">
@@ -176,7 +181,11 @@ export function Draft(p: { w: Workbench; group: string }) {
         accessibilityLabel="Draft"
         placeholder={t("Commit message")}
         value={text()}
-        onBlur={flush}
+        onFocus={() => draftFocused.set(true)}
+        onBlur={() => {
+          draftFocused.set(false);
+          flush();
+        }}
         onChange={(e) => edit(e.value)}
         style={{
           height: 64,
@@ -205,6 +214,23 @@ export function Draft(p: { w: Workbench; group: string }) {
           disabled={!!w.writing()}
           action={() => skip.set(!skip())}
         />
+        <Checkbox
+          accessibilityLabel="Push after commit"
+          checked={pushAfterCommit()}
+          disabled={!!amend() || !!w.writing()}
+          class="flex-row items-center gap-1.5 px-2 hover:bg-black/5 dark:hover:bg-white/10 disabled:opacity-50"
+          style={{ height: layout.search, borderRadius: layout.radius }}
+          indicator={
+            <Icon
+              name={pushAfterCommit() ? "SquareCheck" : "Square"}
+              size={glyph.small}
+              color={colors().ink}
+            />
+          }
+          onChange={(e) => pushAfterCommit.set(e.checked)}
+        >
+          <Label text={t("Push")} size="meta" />
+        </Checkbox>
       </View>
       <CommitBar amend={!!amend()} disabled={disabled()} submit={submit} />
     </View>

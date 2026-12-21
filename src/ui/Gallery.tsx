@@ -72,11 +72,7 @@ function Examples() {
     <View>
       <Section name="Buttons">
         <View style={{ width: 252 }}>
-          <CommitBar
-            amend={false}
-            disabled={false}
-            submit={(push) => feedback.set(push ? "Commit & Push" : "Commit")}
-          />
+          <CommitBar amend={false} disabled={false} submit={() => feedback.set("Commit checked")} />
         </View>
         <View class="flex-row items-center gap-3">
           <Button

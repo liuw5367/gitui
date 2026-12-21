@@ -114,7 +114,6 @@ const zh: Record<string, string> = {
   "Reset block": "重置块",
   "Loading authors\u2026": "正在加载作者…",
   "No results": "没有匹配项",
-  "Commit actions": "提交操作",
   Diff: "差异",
   Locate: "定位",
   Snapshot: "快照",
