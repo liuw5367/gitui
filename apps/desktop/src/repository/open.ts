@@ -32,3 +32,26 @@ export async function recent(): Promise<string[]> {
 export function remember(paths: string[]) {
   return Storage.setItem(key, JSON.stringify(paths));
 }
+
+// 批量解析目录别名，无需为每条仓库路径启动 Git，也不改变保存的显示路径。
+const resolvePaths=[
+  'ObjC.import("Foundation");',
+  'function run(paths) {',
+  '  return JSON.stringify(paths.map(path => {',
+  '    const url = $.NSURL.fileURLWithPathIsDirectory(path, true);',
+  '    return ObjC.unwrap(url.URLByResolvingSymlinksInPath.path) || path;',
+  '  }));',
+  '}',
+ ].join("\n");
+
+export async function repositoryPathKeys(paths:string[]) {
+  const keys=new Map<string,string>();
+  for(let i=0;i<paths.length;i+=64) {
+    const batch=paths.slice(i,i+64);
+    const result=await run("osascript",["-l","JavaScript","-e",resolvePaths,...batch],{timeoutMs:6000});
+    if (result.code!==0) throw Error("Could not resolve repository paths");
+    const resolved:string[]=JSON.parse(result.stdout);
+    batch.forEach((path,j)=>keys.set(path,resolved[j] ?? path));
+  }
+  return keys;
+}

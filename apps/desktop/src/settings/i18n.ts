@@ -109,7 +109,7 @@ const zh:Record<string,string>={
   "Reset paths":"重置路径",Detect:"检测",Scan:"扫描","Clear scan":"清空扫描结果","Browse…":"浏览…",
   "Check for updates":"检查更新","Open Repository…":"打开仓库…","Tag":"创建标签","New tag":"新建标签","Tag name":"标签名称","Add to selection":"添加到选区","Copy names":"复制名称","Copy relative paths":"复制相对路径","Copy absolute paths":"复制绝对路径","Reveal in Finder":"在访达中显示",
   "Full file":"完整文件","Locate in history":"在历史中定位","Switch repository":"切换仓库",
-  "Recent repositories":"最近仓库","Scanned repositories":"扫描到的仓库","No scanned repositories":"暂无扫描到的仓库","No recent repositories":"暂无最近仓库",
+  "Recent repositories":"最近仓库","Scanned repositories":"扫描到的仓库","No matching repositories":"没有匹配的仓库","No recent repositories":"暂无最近仓库",
   "Search or paste an absolute path":"搜索或粘贴绝对路径","Opening repository…":"正在打开仓库…",
   Open:"打开",Close:"关闭",Save:"保存",Clear:"清除",Ready:"就绪",Gallery:"组件库",Refresh:"刷新","Refreshing…":"刷新中…",
   "View errors":"查看错误",Activity:"活动",Details:"详情","Git operations":"Git 操作","Recent commands":"最近命令","Cancel push":"取消推送",

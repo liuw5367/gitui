@@ -12,7 +12,7 @@ import { colors, layout, type } from "../design/theme";
 import { Git } from "../git/executor";
 import { fieldStyle, Button, Label } from "../ui/Controls";
 import { Icon } from "../ui/Icon";
-import { chooseFolder, discover, recent, remember } from "./open";
+import { chooseFolder, discover, recent, remember, repositoryPathKeys } from "./open";
 
 export function Browser() {
   const preferences=settingsOpen;
@@ -94,11 +94,33 @@ export function Browser() {
     if (preferences()) return;
     if (picker()) return keymap.bind("escape",toggle);
   });
-  const matches=(path:string)=>path.toLowerCase().includes(query().toLowerCase());
+  const term=()=>query().trim().toLowerCase();
+  const keys=signal<Map<string,string>|null>(null);
+  effect(()=>{
+    const visible=!current() || picker();
+    const recent=paths(), scanned=settings().repositories;
+    if (!visible || !recent.length || !scanned.length) return;
+    let active=true;
+    keys.set(null);
+    void repositoryPathKeys([...new Set([...recent,...scanned])]).then(
+      resolved=>{if(active) keys.set(resolved);},
+      ()=>{if(active) keys.set(new Map());},
+    );
+    return ()=>{active=false;};
+  });
+  const matches=(path:string)=>path.toLowerCase().includes(term());
   const recentMatches=()=>[...new Set(paths())].filter(matches);
   const scannedMatches=()=>{
-    const recent=new Set(paths());
-    return [...new Set(settings().repositories)].filter(path=>!recent.has(path) && matches(path));
+    if (paths().length && (!term() || !keys())) return [];
+    const key=(path:string)=>keys()?.get(path) ?? path;
+    const seen=new Set(paths().map(key));
+    const rows=settings().repositories.filter(path=>{
+      const id=key(path);
+      if (seen.has(id) || !matches(path)) return false;
+      seen.add(id);
+      return true;
+    });
+    return term()?rows:rows.slice(0,10);
   };
   const firstMatch=()=>recentMatches()[0] ?? scannedMatches()[0] ?? "";
   return <View class="flex-1" style={{ backgroundColor: colors().sidebar }}>
@@ -127,12 +149,12 @@ export function Browser() {
         <If when={settingsError() || error()}><View selectable><Text style={{ color: colors().negative, fontFamily:uiFamily(),fontSize: type.meta }}>{settingsError() || t(error())}</Text></View></If>
         <Scroll style={{flexShrink:1,marginRight:-12}}>
           <View class="gap-2" style={{paddingRight:12}}>
+            <If when={!firstMatch()}><Label text={t(term()?"No matching repositories":"No recent repositories")} size="meta" tone="muted"/></If>
             <Each of={["Recent repositories","Scanned repositories"]}>{section=>{
               const recent=()=>section()==="Recent repositories";
               const rows=()=>recent()?recentMatches():scannedMatches();
-              return <If when={recent() || settings().repositories.length}>
+              return <If when={rows().length}>
                 <Label text={t(section())} size="meta" bold tone="muted"/>
-                <If when={!rows().length}><Label text={t(recent()?"No recent repositories":"No scanned repositories")} size="meta" tone="muted"/></If>
                 <View>
                   <Each of={rows()}>{path =>
                     <View class="flex-row items-center gap-2 mb-0.5">

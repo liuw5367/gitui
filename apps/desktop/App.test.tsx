@@ -96,3 +96,16 @@ test("Gallery controls and Git details share desktop components", async () => {
   expect(app.texts()).toContain("−45");
   expect(app.texts()).toContain("头像.png");
 });
+
+test("repository picker caps scanned fallback but not search results", async () => {
+  const repositories=Array.from({length:12},(_,i)=>"/fixture/scan-"+(i+10));
+  const app=await open("./App.tsx", {platform:"macos",width:920,height:600,storage:{
+    "gitui.settings.1":JSON.stringify({repositories}),
+  }});
+  await app.waitFor("Scanned repositories");
+  expect(app.texts()).toContain("scan-19");
+  expect(app.texts()).not.toContain("scan-20");
+  await app.type("Repository path","scan-");
+  await app.waitFor("scan-21");
+  expect(app.texts()).toContain("scan-20");
+});
