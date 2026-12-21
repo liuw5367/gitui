@@ -22,7 +22,7 @@ export function RemoteDialog(p:{w:Workbench;request:NonNullable<ReturnType<Workb
   return <>
     <View class="absolute inset-0 bg-black/10" onPress={close}/>
     <View class="absolute self-center gap-3 p-4 rounded-xl shadow-lg" style={{top:52,width:460,backgroundColor:colors().canvas,borderWidth:1,borderColor:colors().line}}>
-      <Label text={t(remove?"Remove remote…":"Edit remote URL…")+" · "+remote.name} bold size="title"/>
+      <Label text={t(remove?"Remove remote":"Edit remote URL")+" · "+remote.name} bold size="title"/>
       <If when={!remove} else={<Label text={t("Remove local remote configuration and tracking branches?")} tone="negative"/>}>
         <Label text={t("Remote URL")} size="meta"/>
         <Input autoFocus accessibilityLabel="Remote URL" style={fieldStyle()} value={url()} onChange={e=>url.set(e.value)}/>

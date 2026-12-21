@@ -82,7 +82,7 @@ export function Branches(p: { w: Workbench; gutter:number }) {
                   <Label text={remote().name} bold grow/>
                 </View>
                 <MenuButton accessibilityLabel={"Remote actions "+remote().name} tooltip={<Hint label="Remote actions"/>} disabled={!!p.w.writing()}
-                  items={[{id:"edit",label:t("Edit remote URL…")},{id:"remove",label:t("Remove remote…")}]}
+                  items={[{id:"edit",label:t("Edit remote URL")},{id:"remove",label:t("Remove remote")}]}
                   onSelect={e=>p.w.remoteDialog.set({remote:remote(),remove:e.id==="remove"})}>
                   <Icon name="Ellipsis" color={colors().muted}/>
                 </MenuButton>
@@ -121,7 +121,7 @@ export function Branches(p: { w: Workbench; gutter:number }) {
         <If when={searching() || !closed().has("Stashes")}>
           <Each of={stashes()}>{stash=><View role="button" accessibilityLabel={"View stash "+stash().index} focusable
             onPress={()=>p.w.inspectStash(stash())} onContextMenu={e=>stashMenu(p.w,stash(),e)}
-            class="flex-row gap-2 items-center px-1 py-1 rounded-md hover:bg-black/5 dark:hover:bg-white/10">
+            class="flex-row gap-2 items-center px-1 rounded-md hover:bg-black/5 dark:hover:bg-white/10" style={{height:24}}>
             <Icon name="FolderGit2" size={14} color={colors().accent}/>
             <Label text={"stash@{"+stash().index+"} · "+stash().title} size="meta" grow/>
           </View>}</Each>
@@ -144,20 +144,30 @@ function RefTree(p:{w:Workbench;rows:ReturnType<typeof refRows>;expanded:Readonl
             <Label text={row().name} grow/>
           </View>
         }</If>
-        <If when={row().ref}>{r=>
-          <View onContextMenu={e=>context(p.w,r(),e)} class="flex-row items-center px-1 rounded-md hover:bg-black/5 dark:hover:bg-white/10"
+        <If when={row().ref}>{r=>{
+          const stacked=()=>r().kind==="Local" && !!r().upstream;
+          // Git 的 tracking 字段用英文 ahead/behind 标识两个提交计数。
+          const ahead=()=>r().tracking.match(/ahead (\d+)/)?.[1];
+          const behind=()=>r().tracking.match(/behind (\d+)/)?.[1];
+          return           <View onContextMenu={e=>context(p.w,r(),e)} class="flex-row items-center px-1 rounded-md hover:bg-black/5 dark:hover:bg-white/10"
             style={{backgroundColor:p.w.target()?.full===r().full?colors().selected:undefined}}>
-            <View class="flex-row items-center flex-1 gap-2 py-1" role="button" focusable
+            <View class="flex-row items-center flex-1 gap-2" style={{height:stacked()?36:24}} role="button" focusable
               accessibilityLabel={"Locate "+r().full} tooltip={<Hint label={r().name}/>} onPress={()=>p.w.locate(r())}>
-              <Icon name={r().current?"Check":r().kind==="Remotes"?"Cloud":r().kind==="Tags"?"Tag":"GitBranch"} color={colors().accent} size={14}/>
+              <Icon name={r().kind==="Remotes"?"GitBranch":r().current?"Check":r().kind==="Tags"?"Tag":"GitBranch"} color={colors().accent} size={14}/>
               <View class="flex-1">
                 <Label text={row().name} bold={r().current}/>
-                <If when={r().upstream}><Label text={r().upstream+"  "+r().tracking} tone="muted" size="small"/></If>
+                <If when={stacked()}><Label text={r().upstream+(r().tracking==="gone"?" · "+t("Gone"):"")} tone="muted" size="small"/></If>
               </View>
             </View>
-            <If when={r().kind!=="Tags"}><Favorite w={p.w} full={r().full}/></If>
-          </View>
-        }</If>
+            <If when={r().kind==="Local" && (ahead() || behind())}>
+              <View class="flex-row items-center gap-1" tooltip={<Hint label={r().tracking}/>}>
+                <If when={ahead()}><Label text={ahead()+"↑"} tone="muted" size="small"/></If>
+                <If when={behind()}><Label text={behind()+"↓"} tone="muted" size="small"/></If>
+              </View>
+            </If>
+            <If when={r().kind!=="Tags"}><Favorite w={p.w} full={r().full} dense={!stacked()}/></If>
+          </View>;
+        }}</If>
       </View>
     }</Each>;
 }

@@ -34,7 +34,7 @@ await app.wait(300)
     git("commit","-qm","Seed")
     drive("""
 await app.rightClick("Seed")
-await app.chooseMenuItem("New tag…")
+await app.chooseMenuItem("New tag")
 await app.wait(300)
 await app.type("Tag name","test/seed")
 await app.press("Tag")
@@ -49,7 +49,7 @@ await app.waitUntil(()=>app.texts().includes("HEAD") && app.texts().includes("te
     git("push","-q","origin","main:topic")
     drive("""
 await app.rightClick("Seed")
-await app.chooseMenuItem("New tag…")
+await app.chooseMenuItem("New tag")
 await app.wait(300)
 await app.type("Tag name","test/annotated")
 await app.type("Tag message","Release notes")
@@ -97,18 +97,18 @@ await app.waitUntil(()=>app.texts().includes("Fetch succeeded"))
 await app.rightClick("Seed")
 await app.waitUntil(()=>!!app.menu()?.length)
 const labels=app.menu().map(item=>item.label)
-for (const expected of ["local > Push branch…", "main · Local > Push branch…", "origin/topic > Delete remote branch…", "main · Tags > Push tag…", "test/seed > Delete tag…", "New tag…"]) {
+for (const expected of ["local > Push branch", "main · Local > Push branch", "origin/topic > Delete remote branch", "main · Tags > Push tag", "test/seed > Delete tag", "New tag"]) {
   if (!labels.includes(expected)) throw Error("Missing menu item: "+expected+" in "+labels.join(", "))
 }
-if (labels.indexOf("local > Push branch…") >= labels.indexOf("origin/topic > Delete remote branch…") ||
-    labels.indexOf("origin/topic > Delete remote branch…") >= labels.indexOf("test/seed > Delete tag…") ||
-    labels.indexOf("test/seed > Delete tag…") >= labels.indexOf("New tag…")) throw Error("Bad menu group order")
-await app.chooseMenuItem("local > Push branch…")
+if (labels.indexOf("local > Push branch") >= labels.indexOf("origin/topic > Delete remote branch") ||
+    labels.indexOf("origin/topic > Delete remote branch") >= labels.indexOf("test/seed > Delete tag") ||
+    labels.indexOf("test/seed > Delete tag") >= labels.indexOf("New tag")) throw Error("Bad menu group order")
+await app.chooseMenuItem("local > Push branch")
 await app.waitFor("Push")
 await app.press("Push")
 await app.waitUntil(()=>app.texts().includes("Push ref succeeded"))
 await app.rightClick("Seed")
-await app.chooseMenuItem("main · Tags > Push tag…")
+await app.chooseMenuItem("main · Tags > Push tag")
 await app.waitFor("Push")
 await app.press("Push")
 await app.waitUntil(()=>app.count("Cancel push")===0 && app.texts().includes("Push ref succeeded"))
@@ -117,12 +117,12 @@ await app.rightClick("Locate refs/tags/main")
 await app.waitUntil(()=>!!app.menu()?.length)
 const tagActions=labels.filter(label=>label.startsWith("main · Tags > ")).map(label=>label.slice("main · Tags > ".length))
 if (JSON.stringify(app.menu().map(item=>item.label))!==JSON.stringify(tagActions)) throw Error("Sidebar and History menus differ")
-await app.chooseMenuItem("Delete tag…")
+await app.chooseMenuItem("Delete tag")
 await app.waitFor("Delete tag")
 await app.press("Delete tag")
 await app.waitUntil(()=>app.texts().includes("Delete tag succeeded"))
 await app.rightClick("Seed")
-await app.chooseMenuItem("origin/topic > Delete remote branch…")
+await app.chooseMenuItem("origin/topic > Delete remote branch")
 await app.waitFor("Delete remote branch")
 await app.press("Delete remote branch")
 await app.waitUntil(()=>app.texts().includes("Delete remote branch succeeded"))
@@ -138,7 +138,7 @@ await app.waitUntil(()=>app.texts().includes("Delete remote branch succeeded"))
         git("update-ref","refs/heads/topic",changed,cwd=remote)
         drive("""
 await app.rightClick("Seed")
-await app.chooseMenuItem("origin/topic > Delete remote branch…")
+await app.chooseMenuItem("origin/topic > Delete remote branch")
 await app.waitFor("Delete remote branch")
 await app.press("Delete remote branch")
 await app.waitUntil(()=>app.texts().some(t=>t.includes("stale info")))
@@ -163,11 +163,12 @@ await app.waitFor("Locate refs/heads/folder/collapsed-leaf")
 await app.press("Remote origin")
 await app.waitFor("Locate refs/remotes/origin/topic")
 await app.rightClick("Locate refs/remotes/origin/topic")
-await app.waitUntil(()=>!!app.menu()?.some(item=>item.label==="Delete remote branch…"))
-if (app.menu()?.some(item=>item.label==="Remove remote…")) throw Error("Remote repository action on branch")
+await app.waitUntil(()=>!!app.menu()?.some(item=>item.label==="Delete remote branch"))
+if (app.menu()?.some(item=>item.label==="Remove remote")) throw Error("Remote repository action on branch")
 await app.closeMenu()
 await app.press("Remote actions backup")
-await app.chooseMenuItem("Edit remote URL…")
+await app.waitUntil(()=>!!app.menu()?.some(item=>item.label==="Edit remote URL"))
+await app.chooseMenuItem("Edit remote URL")
 await app.waitFor("Remote URL")
 await app.clear("Remote URL")
 await app.type("Remote URL","{second}")
@@ -184,7 +185,7 @@ if (app.texts().some(t=>t.includes("second.git"))) throw Error("URL visible in t
 await app.press("Branches")
 await app.waitFor("Remote actions backup")
 await app.press("Remote actions backup")
-await app.chooseMenuItem("Remove remote…")
+await app.chooseMenuItem("Remove remote")
 await app.waitFor("Remove remote")
 await app.press("Remove remote")
 await app.waitUntil(()=>app.texts().includes("Remove remote succeeded"))
@@ -198,7 +199,7 @@ await app.waitUntil(()=>app.texts().includes("Remove remote succeeded"))
         git("switch","-q","main")
         drive("""
 await app.rightClick("Unmerged work")
-await app.chooseMenuItem("unmerged > Delete branch…")
+await app.chooseMenuItem("unmerged > Delete branch")
 await app.waitUntil(()=>app.texts().includes("origin · refs/heads/feature/remote-name"))
 await app.press("Confirm deletion")
 await app.press("Delete remote")
@@ -230,7 +231,7 @@ await app.waitUntil(() => app.texts().includes("Track succeeded"))
             return f"""
 await app.press("Switch branch")
 await app.press("Actions {branch}")
-await app.chooseMenuItem("{title}…")
+await app.chooseMenuItem("{title}")
 await app.wait(240)
 {enter}
 {checkout}
@@ -239,19 +240,19 @@ await app.press("{action}")
 await app.waitUntil(() => app.texts().includes("{action} succeeded"))
 await app.wait(350)
 """
-        drive(menu("topic","New branch from here","Create","feature/ui")+
+        drive(menu("topic","New branch","Create","feature/ui")+
               menu("feature/ui","Rename branch","Rename","feature/new")+
               menu("local","Delete branch","Delete"))
         assert git("branch","--show-current")=="feature/new"
         assert not git("branch","--list","local","feature/ui")
         drive("""
 await app.rightClick("Seed")
-await app.chooseMenuItem("Checkout commit…")
+await app.chooseMenuItem("Checkout commit")
 await app.wait(250)
 await app.press("Detach")
 await app.waitUntil(() => app.texts().includes("Detached") && app.count("Current HEAD")===1)
 await app.rightClick("Seed")
-await app.chooseMenuItem("New branch from here…")
+await app.chooseMenuItem("New branch")
 await app.wait(250)
 await app.type("Branch name","from-history")
 await app.keyboard.press("Enter")
@@ -356,7 +357,7 @@ await app.waitUntil(() => app.texts().some(t => t.includes("{result}")))
         assert git("rev-parse","lease-demo",cwd=remote)==base
 
     def integrate(branch, action):
-        title = "Merge into current…" if action=="Merge" else "Rebase current onto…"
+        title = "Merge into current" if action=="Merge" else "Rebase current onto"
         return f"""
 await app.press("Switch branch")
 await app.press("Actions {branch}")

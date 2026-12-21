@@ -11,11 +11,11 @@ import { branchAction, type Action, type Request } from "../git/branches";
 import { deleteUpstream, pushTag, refDestinations, syncRef } from "../git/sync";
 import type { Workbench } from "./workbench";
 
-export function Favorite(p:{w:Workbench;full:string}) {
+export function Favorite(p:{w:Workbench;full:string;dense?:boolean}) {
   const active=()=>p.w.favorites().includes(p.full);
   const label=()=>active()?"Remove favorite":"Add favorite";
   return <View role="button" accessibilityLabel={label()+" "+p.full} tooltip={<Hint label={label()}/>}
-    class="items-center justify-center" style={{width:24,height:layout.field}} onPress={()=>void p.w.favorite(p.full)}>
+    class="items-center justify-center" style={{width:24,height:p.dense?24:layout.field}} onPress={()=>void p.w.favorite(p.full)}>
     <Icon name={active()?"StarFilled":"Star"} size={14} color={active()?colors().modified:colors().muted}/>
   </View>;
 }

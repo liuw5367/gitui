@@ -15,19 +15,19 @@ function grouped<T>(groups:T[][]): (T | typeof separator)[] {
 
 export function options(target:Ref,remotes:string[]):Option[][] {
   const checkout:Option[]=target.kind==="Local" ? (target.current?[]:[{id:"Switch",label:t("Switch")}]) :
-    target.kind==="Remotes" ? [{id:"Track",label:t("Checkout tracking branch…")}] : [{id:"Detach",label:t("Checkout commit…")}];
-  const integrate:Option[]=target.current?[]:[{id:"Merge",label:t("Merge into current…")},{id:"Rebase",label:t("Rebase current onto…")}];
+    target.kind==="Remotes" ? [{id:"Track",label:t("Checkout tracking branch")}] : [{id:"Detach",label:t("Checkout commit")}];
+  const integrate:Option[]=target.current?[]:[{id:"Merge",label:t("Merge into current")},{id:"Rebase",label:t("Rebase current onto")}];
   const manage:Option[]=[];
-  if (target.kind!=="Remotes") manage.push({id:"Push ref",label:t(target.kind==="Tags"?"Push tag…":"Push branch…"),disabled:!refDestinations(target,remotes).length});
+  if (target.kind!=="Remotes") manage.push({id:"Push ref",label:t(target.kind==="Tags"?"Push tag":"Push branch"),disabled:!refDestinations(target,remotes).length});
   if (target.kind==="Local") {
-    manage.push({id:"Rename",label:t("Rename branch…")});
-    if (!target.current) manage.push({id:"Delete",label:t("Delete branch…")});
+    manage.push({id:"Rename",label:t("Rename branch")});
+    if (!target.current) manage.push({id:"Delete",label:t("Delete branch")});
   } else {
     manage.push({id:target.kind==="Tags"?"Delete tag":"Delete remote branch",
-      label:t(target.kind==="Tags"?"Delete tag…":"Delete remote branch…"),
+      label:t(target.kind==="Tags"?"Delete tag":"Delete remote branch"),
       disabled:target.kind==="Remotes" && !refDestinations(target,remotes).length});
   }
-  checkout.push({id:"Create",label:t("New branch from here…")});
+  checkout.push({id:"Create",label:t("New branch")});
   return [checkout,integrate,manage].filter(group=>group.length);
 }
 
@@ -65,12 +65,12 @@ export function context(w:Workbench,target:Target,e:ContextMenuEvent) {
     commits.length>0 && picked.length>0 && !picked.some(c=>c.sha===target.sha) && {
       label:t("Add to selection"),onSelect:()=>w.select(commits[0],{platform:true,shift:false})
     },
-    action("Create",t("New branch from here…")),action("Tag",t("New tag…")),separator,
-    action("Cherry-pick",t("Cherry-pick…")),action("Detach",t("Checkout commit…")),
-    action("Merge",t("Merge into current…")),action("Rebase",t("Rebase current onto…")),separator,
-    {label:t("Edit commit message…"),onSelect:()=>rewrite("Edit message")},
-    multiple && {label:t("Squash commits…"),onSelect:()=>rewrite("Squash")},
-    {label:t("Interactive rebase…"),onSelect:()=>rewrite("Interactive rebase")},
-    w.undo()?.sha===target.sha && {label:t("Undo last rewrite…"),onSelect:()=>w.restoring.set(true)},
+    action("Create",t("New branch")),action("Tag",t("New tag")),separator,
+    action("Cherry-pick",t("Cherry-pick")),action("Detach",t("Checkout commit")),
+    action("Merge",t("Merge into current")),action("Rebase",t("Rebase current onto")),separator,
+    {label:t("Edit commit message"),onSelect:()=>rewrite("Edit message")},
+    multiple && {label:t("Squash commits"),onSelect:()=>rewrite("Squash")},
+    {label:t("Interactive rebase"),onSelect:()=>rewrite("Interactive rebase")},
+    w.undo()?.sha===target.sha && {label:t("Undo last rewrite"),onSelect:()=>w.restoring.set(true)},
   ]);
 }

@@ -80,7 +80,7 @@ export function RefBadges(p:{items:Badge[];wide:boolean;head:boolean}) {
         accessibilityLabel={ref().full}
         style={{maxWidth:p.wide?(visible().length>1?90:124):(visible().length>1?62:88),backgroundColor:palette()[index()+1]}}>
         <Icon name={ref().kind==="Tags"?"Tag":ref().kind==="Remotes"?"Cloud":"GitBranch"} size={11} color={palette()[index()]}/>
-        <Text style={{color:palette()[index()],fontFamily:uiFamily(),fontSize:type.small,fontWeight:600,flexShrink:1,numberOfLines:1,textOverflow:"ellipsis"}}>{ref().name}</Text>
+        <Text style={{color:palette()[index()],fontFamily:uiFamily(),fontSize:type.small,fontWeight:600,flexShrink:1,numberOfLines:1,textOverflow:"ellipsis"}}>{ref().kind==="Remotes"?ref().name.slice(ref().name.indexOf("/")+1):ref().name}</Text>
       </View>;
     }}</Each>
     <If when={extra()>0}><Label text={"+"+extra()} tone="muted" size="small" bold/></If>
