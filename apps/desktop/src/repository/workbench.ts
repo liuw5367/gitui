@@ -92,7 +92,7 @@ export class Workbench extends Session {
     if (this.pending() || this.writing()) return;
     // 历史按拓扑逆序显示，重放时先应用祖先。右键未选行仅操作该行。
     const commits = target.kind==="Commit" ?
-      (this.picked().some(c=>c.sha===target.sha) ? [...this.picked()].reverse() :
+      (action==="Cherry-pick" && this.picked().some(c=>c.sha===target.sha) ? [...this.picked()].reverse() :
         this.history().filter(c=>c.sha===target.sha)) : [];
     this.dialog.set({action,target,commits,head:this.head(),sha:this.headSha(),ref:this.current()});
   }

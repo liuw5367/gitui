@@ -54,7 +54,7 @@ export function Recovery(p:{w:Workbench}) {
         <View class="flex-1"/>
         <View class="flex-row items-center gap-2">
           <Button label="Abort" disabled={!!w.writing()} action={()=>confirm.set({state:state(),action:"Abort"})}/>
-          <If when={state().kind!=="Merge"}><Button label="Skip" disabled={!!w.writing()} action={()=>confirm.set({state:state(),action:"Skip"})}/></If>
+          <If when={state().kind!=="Merge" && state().kind!=="Revert"}><Button label="Skip" disabled={!!w.writing()} action={()=>confirm.set({state:state(),action:"Skip"})}/></If>
           <If when={conflicts().length} else={<Button primary label="Continue" disabled={!!w.writing()} action={()=>confirm.set({state:state(),action:"Continue"})}/>}>
             <MenuButton accessibilityLabel="Resolved files" items={conflicts().map(f=>({id:f.path,label:f.path}))}
               onSelect={e=>confirm.set({state:state(),action:"Mark resolved",path:e.id})}>

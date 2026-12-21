@@ -42,7 +42,7 @@ export class Git {
     const inspectStash=operation==="stash" && args.length===4 && args[1]==="list" && (args[2]==="-1" && args[3]==="--format=%H%x00%gs" || args[2]==="-z" && args[3]==="--format=%H%x00%gs%x00%P%x00%ct");
     if (operation==="stash" && !inspectStash && !["push","apply","drop"].includes(args[1]))
       throw Error("Unavailable stash operation");
-    if (this.closed || (!inspectStash && !inspectRebase && !inspectFetchRefspec && !inspectRemote && !reads.includes(operation) && !(this.path && this.writable && (changeRemote || ["stash","commit","add","reset","push","rm","restore","apply","switch","branch","tag","update-ref","fetch","pull","merge","rebase","cherry-pick","hash-object"].includes(operation))))) throw Error("Unavailable Git operation");
+    if (this.closed || (!inspectStash && !inspectRebase && !inspectFetchRefspec && !inspectRemote && !reads.includes(operation) && !(this.path && this.writable && (changeRemote || ["stash","commit","add","reset","push","rm","restore","apply","switch","branch","tag","update-ref","fetch","pull","merge","rebase","cherry-pick","revert","hash-object"].includes(operation))))) throw Error("Unavailable Git operation");
     if (opts.rewrite && (!this.writable || operation!=="rebase" || args[1]!=="-i"))
       throw Error("Unexpected editor request");
 
@@ -52,7 +52,7 @@ export class Git {
         ...(operation==="stash" && args.length===5 && args[1]==="push" && args[2]==="--include-untracked" && args[3]==="-m"?[]:["--literal-pathspecs"]),
         "-c", "core.fsmonitor=false", "-c", "color.ui=false", "-c", "core.quotePath=false",
         // 继续合并或变基时保留原提交消息，避免在无终端的 GUI 内等待编辑器。
-        ...(args[1]==="--continue" && (operation==="merge" || operation==="rebase" || operation==="cherry-pick") ? ["-c","core.editor=true"] : []),
+        ...(args[1]==="--continue" && (operation==="merge" || operation==="rebase" || operation==="cherry-pick" || operation==="revert") ? ["-c","core.editor=true"] : []),
         ...(opts.rewrite ? ["-c","sequence.editor="+editor(opts.rewrite.plan),"-c",
           "core.editor="+(opts.rewrite.editor?editor(opts.rewrite.editor):"true"),"-c",opts.rewrite.editor?"commit.cleanup=verbatim":"commit.cleanup=strip"] : []),
         ...(this.path ? ["-C", this.path] : []), ...args],opts,operation==="diff" && args[1]==="--no-index");

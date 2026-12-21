@@ -8,7 +8,12 @@ import { references, type Ref } from "./refs";
 
 export interface Base { head:string; sha:string; ref?:Ref }
 export type Target = Ref | {kind:"Commit";name:string;sha:string;current:false};
-export type Action = "Tag" | "Switch" | "Track" | "Create" | "Rename" | "Delete" | "Detach" | "Merge" | "Rebase" | "Cherry-pick" | "Push ref" | "Delete tag" | "Delete remote branch";
+export const resetModes = [
+  {action:"Reset soft",label:"Soft: Keep staged and working changes",description:"Move the current branch; keep the index and working tree unchanged."},
+  {action:"Reset mixed",label:"Mixed: Unstage changes, keep working files",description:"Move the current branch and reset the index; keep working files."},
+  {action:"Reset hard",label:"Hard: Discard staged and working changes",description:"Overwrite the index and working tree. Untracked files in the way may also be deleted."},
+] as const;
+export type Action = typeof resetModes[number]["action"] | "Revert" | "Tag" | "Switch" | "Track" | "Create" | "Rename" | "Delete" | "Detach" | "Merge" | "Rebase" | "Cherry-pick" | "Push ref" | "Delete tag" | "Delete remote branch";
 export interface Request extends Base { action:Action; target:Target; commits?:Commit[]; mainline?:number; switchAfterCreate?:boolean; tagMessage?:string; confirmDelete?:boolean }
 
 export async function verify(git:Git, request:Base) {
@@ -35,6 +40,20 @@ export async function branchAction(git:Git, request:Request, name:string, autoSt
   if (autoStash && (["Switch","Track","Detach","Cherry-pick"].includes(action) || (action==="Create" && request.switchAfterCreate))) {
     if (action==="Track" || action==="Create") await checkName(git,name);
     return withStash(git,action,()=>branchAction(git,request,name,false));
+  }
+  const reset=resetModes.find(mode=>mode.action===action);
+  if (reset || action==="Revert") {
+    if (!request.ref || target.kind!=="Commit") throw Error("Select a commit and check out a local branch first.");
+    const files=await changes(git);
+    if (files.some(f=>f.source==="conflict")) throw Error("Resolve conflicts first.");
+    if (reset) {
+      if (action==="Reset hard" && !request.confirmDelete) throw Error("Confirm hard reset first.");
+      return git.run(["reset","--"+reset.action.slice(6),target.sha,"--"]);
+    }
+    const commit=request.commits?.find(c=>c.sha===target.sha);
+    const mainline=request.mainline ?? 0;
+    if (!commit || (commit.parents.length>1 && !commit.parents[mainline-1])) throw Error("Choose a mainline parent for the merge commit.");
+    return git.run(["revert","--no-edit",...(commit.parents.length>1?["-m",String(mainline)]:[]),"--",target.sha],{timeout:120000});
   }
   if (action==="Cherry-pick") {
     const commits=request.commits ?? [];

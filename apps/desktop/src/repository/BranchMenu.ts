@@ -3,7 +3,7 @@ import { Menu, type MenuItem } from "nsh/desktop";
 import type { Ref } from "../git/refs";
 import { refDestinations } from "../git/sync";
 import type { ContextMenuEvent } from "nsh/types";
-import type { Action, Target } from "../git/branches";
+import { resetModes, type Action, type Target } from "../git/branches";
 import type { Workbench } from "./workbench";
 
 const separator={type:"separator"} as const;
@@ -68,6 +68,8 @@ export function context(w:Workbench,target:Target,e:ContextMenuEvent) {
     action("Create",t("New branch")),action("Tag",t("New tag")),separator,
     action("Cherry-pick",t("Cherry-pick")),action("Detach",t("Checkout commit")),
     action("Merge",t("Merge into current")),action("Rebase",t("Rebase current onto")),separator,
+    {label:t("Revert"),disabled:!w.current(),onSelect:()=>w.request("Revert",target)},
+    {label:t("Reset"),disabled:!w.current(),submenu:resetModes.map(mode=>action(mode.action,t(mode.label)))},separator,
     {label:t("Edit commit message"),onSelect:()=>rewrite("Edit message")},
     multiple && {label:t("Squash commits"),onSelect:()=>rewrite("Squash")},
     {label:t("Interactive rebase"),onSelect:()=>rewrite("Interactive rebase")},

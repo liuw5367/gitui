@@ -1,13 +1,13 @@
 import { GitFailure, type Git } from "./executor";
 
 export interface Pending {
-  kind:"Merge"|"Rebase"|"Cherry-pick";
+  kind:"Merge"|"Rebase"|"Cherry-pick"|"Revert";
   target:string;
   head:string;
 }
 
 export async function pending(git:Git):Promise<Pending|null> {
-  for (const kind of ["Merge","Rebase","Cherry-pick"] as const) {
+  for (const kind of ["Merge","Rebase","Cherry-pick","Revert"] as const) {
     try {
       const target = (await git.run(["rev-parse","--verify","--quiet",kind==="Cherry-pick" ? "CHERRY_PICK_HEAD" : kind.toUpperCase()+"_HEAD"])).trim();
       // 某些 Git 版本在 --continue 完成后仍保留 REBASE_HEAD。让变基后端确认是否仍有当前补丁。

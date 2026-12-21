@@ -367,7 +367,40 @@ await app.waitUntil(()=>app.texts().includes("Stage lines succeeded"))
     assert file.read_bytes()==after
     git("restore","--staged","--worktree","--",file.name)
 
-for case in [edges,cherry,conflict,reword,squash,interactive,undo,merge_pick,blocked,partial_lines,direct,direct_line]:
+def revert_reset():
+    add("extra","Add extra")
+    tip=git("rev-parse","HEAD")
+    drive('''
+await app.rightClick("Add extra")
+await app.chooseMenuItem("Revert")
+await app.waitFor("Revert")
+await app.press("Revert")
+await app.waitUntil(()=>app.texts().includes("Revert succeeded"))
+''')
+    assert git("rev-parse","HEAD^")==tip
+    assert not (repo/"extra").exists()
+    for mode, label in [("soft","Soft: Keep staged and working changes"),
+                        ("mixed","Mixed: Unstage changes, keep working files"),
+                        ("hard","Hard: Discard staged and working changes")]:
+        add("extra","Restore extra")
+        extra=repo/"extra"
+        confirm='await app.press("Confirm hard reset")' if mode=="hard" else ""
+        drive(f'''
+await app.rightClick("Seed")
+await app.chooseMenuItem("Reset > {label}")
+await app.waitFor("Reset {mode}")
+{confirm}
+await app.press("Reset {mode}")
+await app.waitUntil(()=>app.texts().includes("Reset {mode} succeeded"))
+''')
+        assert git("log","-1","--format=%s")=="Seed"
+        assert extra.exists()==(mode!="hard")
+        assert bool(git("diff","--cached","--name-only"))==(mode=="soft")
+        if extra.exists():
+            if mode=="soft": git("reset","-q","--","extra")
+            extra.unlink()
+
+for case in [revert_reset,edges,cherry,conflict,reword,squash,interactive,undo,merge_pick,blocked,partial_lines,direct,direct_line]:
     if len(sys.argv)>1 and case.__name__ not in sys.argv[1:]:
         continue
     with tempfile.TemporaryDirectory(dir="/private/tmp",prefix="gitui-history-") as folder:

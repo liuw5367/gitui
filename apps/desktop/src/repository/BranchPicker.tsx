@@ -7,7 +7,7 @@ import { fieldStyle, Button, Hint, Label } from "../ui/Controls";
 import { Icon } from "../ui/Icon";
 import { shortSha, commits, format, type Commit } from "../git/parse";
 import { CommitPreview } from "./CommitPreview";
-import { branchAction, type Action, type Request } from "../git/branches";
+import { branchAction, resetModes, type Action, type Request } from "../git/branches";
 import { deleteUpstream, pushTag, refDestinations, syncRef } from "../git/sync";
 import type { Workbench } from "./workbench";
 
@@ -67,9 +67,11 @@ function Confirm(p:{w:Workbench;request:Request}) {
   const w = p.w;
   const req = p.request;
   const parent = signal(0);
+  const reset=resetModes.find(mode=>mode.action===req.action);
+  const applyCommit=req.action==="Cherry-pick" || req.action==="Revert";
   const merge = req.commits?.find(c=>c.parents.length>1);
   const preview=signal<Commit[]>([]);
-  if (req.action!=="Cherry-pick") {
+  if (!applyCommit) {
     void w.read("Commit preview",async git=>{
       const integrate=(req.action==="Merge" || req.action==="Rebase") && req.sha;
       const range=req.action==="Merge"?req.sha+".."+req.target.sha:req.target.sha+".."+req.sha;
@@ -94,7 +96,7 @@ function Confirm(p:{w:Workbench;request:Request}) {
   const selectedRemote=signal(choices()[0]?.remote ?? "");
   const destination=()=>choices().find(d=>d.remote===selectedRemote());
   const disabled=()=> (!!local && !confirmDelete()) || (network && !destination()) ||!!w.writing() || w.busy().includes("Changes") || (input && !name().trim()) ||
-    (req.action==="Cherry-pick" && !!merge && (req.commits?.length!==1 || !parent()));
+    (req.action==="Reset hard" && !confirmDelete()) || (applyCommit && !!merge && (req.commits?.length!==1 || !parent()));
   function execute(remote?:string) {
     if (disabled() || (remote && !w.remotes().includes(remote))) return;
     const tag=name().trim();
@@ -122,15 +124,15 @@ function Confirm(p:{w:Workbench;request:Request}) {
         try { await pushTag(git,tag,remote); }
         catch (err) { throw Error("Tag created locally. Push did not complete; verify remote status. "+String(err)); }
       }
-      if (["Merge","Rebase","Cherry-pick"].includes(req.action)) w.focusAfterWrite();
+      if (reset || ["Merge","Rebase","Cherry-pick","Revert"].includes(req.action)) w.focusAfterWrite();
       else if (remote) w.focusAfterWrite(req.target.sha);
       else if (!["Tag","Delete tag"].includes(req.action) && (req.action!=="Create" || switchAfterCreate())) w.resetNavigation();
     },network || req.action==="Delete tag");
   }
   return <View class="gap-3">
     <Label text={t(req.action==="Push ref"?"Push":req.action)+" · "+(network || req.action==="Delete tag"?req.target.name:req.head)} bold size="title"/>
-    <If when={req.action==="Cherry-pick"} else={<Label text={req.target.name+"  "+shortSha(req.target.sha)} tone="accent" />}>
-      <Label text={"Apply "+req.commits?.length+" commits in this order"} tone="muted"/>
+    <If when={applyCommit} else={<Label text={req.target.name+"  "+shortSha(req.target.sha)} tone="accent" />}>
+      <Label text={req.action==="Revert"?t("Create a new commit that reverses the selected commit."):"Apply "+req.commits?.length+" commits in this order"} tone="muted"/>
       <If when={merge}>{m =>
         <If when={req.commits?.length===1} else={<Label text={t("Select merge commits separately.")} tone="negative"/>}>
           <MenuButton accessibilityLabel="Choose mainline" items={m().parents.map((id,i)=>({id:String(i+1),label:"Parent "+(i+1)+" · "+shortSha(id),checked:parent()===i+1}))}
@@ -141,10 +143,14 @@ function Confirm(p:{w:Workbench;request:Request}) {
       }</If>
       <CommitPreview rows={req.commits ?? []}/>
     </If>
-    <If when={req.action!=="Cherry-pick"}>
+    <If when={!applyCommit}>
       <If when={preview().length} else={<Label text={w.errors()["Commit preview"] || t("Loading…")} tone="muted" size="meta"/>}>
         <CommitPreview rows={preview()}/>
       </If>
+    </If>
+    <If when={reset}>{mode=><Text style={{color:req.action==="Reset hard"?colors().negative:colors().muted}}>{t(mode().description)}</Text>}</If>
+    <If when={req.action==="Reset hard"}>
+      <View class="flex-row"><Button label="Confirm hard reset" icon={confirmDelete()?"SquareCheck":"Square"} action={()=>confirmDelete.set(!confirmDelete())}/></View>
     </If>
     <If when={req.action==="Merge" || req.action==="Rebase"}>
       <Label text={req.action==="Merge" ? "Merge selected revision into "+req.head : "Replay "+req.head+" onto selected revision"} tone="modified"/>
@@ -177,7 +183,7 @@ function Confirm(p:{w:Workbench;request:Request}) {
     <If when={req.action==="Tag"}>
       <Input accessibilityLabel="Tag message" placeholder={t("Tag message (optional)")} value={message()} onChange={e=>message.set(e.value)} style={fieldStyle()}/>
     </If>
-    <If when={!network && !["Rename","Delete","Delete tag","Tag"].includes(req.action)}>
+    <If when={!network && !reset && !["Rename","Delete","Delete tag","Tag","Revert"].includes(req.action)}>
       <View class="flex-row"><Button label="Auto stash" icon={stash()?"SquareCheck":"Square"} action={()=>stash.set(!stash())}/></View>
     </If>
     <If when={req.action==="Create"}>
