@@ -26,7 +26,7 @@ export function installMenu(reopen: () => void) {
     }
     if (settingsOpen() || browser.locked()) return;
     if (id === "open") browser.open();
-    else browser.preferences(id === "settings" ? "General" : "Shortcuts");
+    else browser.preferences(id === "settings" ? "General" : id);
   }
   effect(() => {
     const browser = browserMenu();
