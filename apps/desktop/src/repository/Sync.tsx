@@ -1,3 +1,4 @@
+import { Menu } from "nsh/desktop";
 import { CommitPreview } from "./CommitPreview";
 import { Hint } from "../ui/Controls";
 import { t } from "../settings/i18n";
@@ -7,55 +8,64 @@ import { Input, MenuButton } from "nsh/base";
 import { colors } from "../design/theme";
 import { fieldStyle, Button, Label } from "../ui/Controls";
 import { Icon } from "../ui/Icon";
-import { previewSync, sync, type SyncAction, type SyncRequest } from "../git/sync";
+import { previewSync, refDestinations, sync, type SyncAction, type SyncRequest } from "../git/sync";
 import type { Workbench } from "./workbench";
+
+function request(w:Workbench,action:SyncAction,remote:string):SyncRequest {
+  const ref=w.current();
+  const tracking=ref?.trackingRef;
+  return {action,remote,ref,head:w.head(),sha:w.headSha(),autoStash:w.autoStash(),
+    lease:remote===ref?.remote?w.refs().find(r=>r.kind==="Remotes" && r.full===tracking)?.sha:undefined};
+}
 
 export function SyncMenu(p:{w:Workbench}) {
   const w=p.w;
-  function items() {
-    const tracking=w.current()?.remote;
-    const choices:{label:string;action:SyncAction;remote:string}[] = [];
-    if (tracking && w.remotes().includes(tracking)) {
-      choices.push({label:t("Push…"),action:"Push",remote:tracking});
-      choices.push({label:t("Pull…"),action:"Pull",remote:tracking},
-        {label:t("Pull with rebase…"),action:"Pull with rebase",remote:tracking});
-    }
-    for (const remote of w.remotes()) {
-      if (w.current() && !tracking && !w.current()?.trackingRef)
-        choices.push({label:"Publish to "+remote+"…",action:"Publish",remote});
-      choices.push({label:"Fetch "+remote,action:"Fetch",remote},
-        {label:"Fetch & prune "+remote+"…",action:"Fetch & prune",remote});
-    }
-    choices.push({label:t("Fetch all"),action:"Fetch all",remote:""});
-    if (tracking && w.remotes().includes(tracking) && w.refs().some(r=>r.kind==="Remotes" && r.full===w.current()?.trackingRef))
-      choices.push({label:t("Force push with lease…"),action:"Force push",remote:tracking});
-    return choices.map(item=>({...item,id:JSON.stringify([item.action,item.remote])}));
-  }
   const locked=()=>!!w.writing() || !!w.pending() || w.busy().includes("Changes") || !w.remotes().length;
-  const buttons=[
-    {label:"Fetch",icon:"Fetch"},
-    {label:"Pull",icon:"ArrowDown"},
-    {label:"Push",icon:"ArrowUp"},
-  ] as const;
+  const upstream=()=>w.remotes().find(remote=>remote===w.current()?.remote);
+  const target=()=>w.current()?.destination?.startsWith("refs/heads/") && upstream();
+  function advanced() {
+    if (!w.refs().some(r=>r.kind==="Local")) return;
+    w.syncDialog.set(request(w,"Push to",upstream() ?? w.remotes()[0]));
+  }
+  const buttons=[{label:"Fetch",icon:"Fetch"},{label:"Pull",icon:"ArrowDown"},{label:"Push",icon:"ArrowUp"}] as const;
   return <Each of={buttons}>{button=>{
-    const choices=()=>items().filter(({action})=>{
-      if(action.startsWith("Fetch")) return button().label==="Fetch";
-      if(action.startsWith("Pull")) return button().label==="Pull";
-      return button().label==="Push";
-    });
-    const disabled=()=>locked() || !choices().length;
-    return <MenuButton tooltip={<Hint label={button().label}/>} accessibilityLabel={button().label+" actions"} disabled={disabled()}
-      items={choices().map(({id,label})=>({id,label}))} class="items-center justify-center rounded-md hover:bg-black/5 dark:hover:bg-white/10"
-      style={{width:28,height:30,opacity:disabled()?0.4:1}} onSelect={e=>{
-        const option=choices().find(i=>i.id===e.id);
-        if (!option || locked()) return;
-        const tracking=option.action==="Publish"?"refs/remotes/"+option.remote+"/"+w.head():w.current()?.trackingRef;
-        const req={...option,lease:w.refs().find(r=>r.full===tracking)?.sha,ref:w.current(),head:w.head(),sha:w.headSha()};
-        if (req.action==="Fetch" || req.action==="Fetch all") run(w,req);
-        else w.syncDialog.set({...req,autoStash:w.autoStash()});
+    const label=button().label;
+    const disabled=()=>locked() || (label==="Pull" && !target()) ||
+      (label==="Push" && !w.refs().some(r=>r.kind==="Local"));
+    return <View role="button" focusable accessibilityLabel={label+" actions"} disabled={disabled()}
+      tooltip={<Hint label={label}/>} class="items-center justify-center rounded-md hover:bg-black/5 dark:hover:bg-white/10"
+      style={{width:28,height:30,opacity:disabled()?0.4:1}} onPress={()=>{
+        if (disabled()) return;
+        const remote=upstream();
+        if (label==="Push" && !target()) return advanced();
+        if (!remote) {
+          w.notice.set("No upstream remote. Right-click Fetch to choose one.");
+          return;
+        }
+        run(w,request(w,label,remote));
+      }} onContextMenu={e=>{
+        if (disabled()) return;
+        if (label==="Push") return advanced();
+        const choose=(action:SyncAction,remote:string)=>{
+          if (locked()) return;
+          const req=request(w,action,remote);
+          if (action==="Fetch" || action==="Fetch all") run(w,req);
+          else w.syncDialog.set(req);
+        };
+        const items=label==="Fetch"?[
+          ...w.remotes().flatMap(remote=>[
+            {label:"Fetch "+remote,onSelect:()=>choose("Fetch",remote)},
+            {label:"Fetch & prune "+remote+"…",onSelect:()=>choose("Fetch & prune",remote)},
+          ]),
+          {type:"separator" as const},{label:t("Fetch all"),onSelect:()=>choose("Fetch all","")},
+        ]:[
+          {label:t("Pull…"),onSelect:()=>choose("Pull",upstream() ?? "")},
+          {label:t("Pull with rebase…"),onSelect:()=>choose("Pull with rebase",upstream() ?? "")},
+        ];
+        void Menu.popup(items,e.pagePosition).catch(err=>w.errors.update(old=>({...old,Menu:String(err)})));
       }}>
       <Icon name={button().icon} color={colors().ink}/>
-    </MenuButton>;
+    </View>;
   }}</Each>;
 }
 
@@ -64,7 +74,7 @@ function run(w:Workbench,req:SyncRequest) {
   w.syncDialog.set(null);
   const pull=req.action.startsWith("Pull");
   void w.write(req.action,async git => {
-    const pushing=req.action==="Force push" || req.action==="Push" || req.action==="Publish";
+    const pushing=req.action==="Force push" || req.action==="Push" || req.action==="Publish" || req.action==="Push to";
     if (pushing) w.pushing.set(git);
     try { await sync(git,req); }
     catch (e) {
@@ -72,7 +82,7 @@ function run(w:Workbench,req:SyncRequest) {
       throw e;
     }
     if (pull) w.focusAfterWrite();
-    if (pushing) w.focusAfterWrite(req.sha);
+    if (pushing) w.focusAfterWrite(req.source?.sha ?? req.sha);
   },!pull);
 }
 
@@ -84,12 +94,12 @@ export function SyncDialog(p:{w:Workbench}) {
     const req=w.syncDialog();
     typed.set("");
     preview.set(null);
-    if(!req || req.action.startsWith("Fetch")) return;
+    if(!req || req.action==="Push to" || req.action.startsWith("Fetch")) return;
     void w.read("Sync preview",git=>previewSync(git,req.sha,req.lease),result=>preview.set(result));
     return ()=>w.cancel("Sync preview");
   });
   const target=()=>w.syncDialog()?.ref?.destination?.slice("refs/heads/".length) ?? "";
-  return <If when={w.syncDialog()}>{req => <>
+  return <If when={w.syncDialog()}>{req => <If when={req().action!=="Push to"} else={<PushDialog w={w} request={req()}/>}>
     <View class="absolute inset-0 bg-black/10" onPress={()=>w.syncDialog.set(null)}/>
     <View class="absolute self-center p-4 gap-3 rounded-xl shadow-lg"
       style={{top:52,width:460,maxHeight:"84%",backgroundColor:colors().canvas,borderColor:colors().line,borderWidth:1}}>
@@ -135,5 +145,68 @@ export function SyncDialog(p:{w:Workbench}) {
           action={()=>{ typed.set(""); run(w,req()); }}/>
       </View>
     </View>
-  </>}</If>;
+  </If>}</If>;
+}
+
+function PushDialog(p:{w:Workbench;request:SyncRequest}) {
+  const w=p.w;
+  const branches=()=>w.refs().filter(r=>r.kind==="Local");
+  const source=signal(w.current() ?? branches()[0]);
+  const remote=signal(p.request.remote);
+  const initialTarget=(ref:NonNullable<SyncRequest["source"]>,name:string)=>
+    ref.remote===name && ref.destination?.startsWith("refs/heads/") ? ref.destination.slice(11) : ref.name;
+  const targetBranch=signal(source()?initialTarget(source(),remote()):"");
+  const destinations=()=>w.refs().flatMap(r=>{
+    const to=refDestinations(r,w.remotes())[0];
+    return r.kind==="Remotes" && to?.remote===remote()?[to.ref.slice(11)]:[];
+  });
+  const close=()=>w.syncDialog.set(null);
+  const disabled=()=>!source() || !targetBranch().trim() || !w.remotes().includes(remote()) || !!w.writing() || !!w.pending();
+  const current=w.current();
+  return <>
+    <View class="absolute inset-0 bg-black/10" onPress={close}/>
+    <View class="absolute self-center p-4 gap-3 rounded-xl shadow-lg"
+      style={{top:52,width:460,backgroundColor:colors().canvas,borderColor:colors().line,borderWidth:1}}>
+      <Label text={t("Push to remote")} bold size="title"/>
+      <Label text={t("Source branch")} size="meta" tone="muted"/>
+      <MenuButton accessibilityLabel="Source branch" style={fieldStyle()} class="flex-row items-center gap-2"
+        items={branches().map(r=>({id:r.full,label:r.name,checked:r.full===source()?.full}))} onSelect={e=>{
+          const ref=branches().find(r=>r.full===e.id);
+          if (ref) {source.set(ref);targetBranch.set(initialTarget(ref,remote()));}
+        }}>
+        <Label grow text={source()?.name ?? ""}/><Icon name="ChevronDown" size={12} color={colors().muted}/>
+      </MenuButton>
+      <Label text={t("Remote")} size="meta" tone="muted"/>
+      <MenuButton accessibilityLabel="Push remote" style={fieldStyle()} class="flex-row items-center gap-2"
+        items={w.remotes().map(name=>({id:name,label:name,checked:name===remote()}))} onSelect={e=>{
+          remote.set(e.id);
+          if (source()) targetBranch.set(initialTarget(source(),e.id));
+        }}>
+        <Label grow text={remote()}/><Icon name="ChevronDown" size={12} color={colors().muted}/>
+      </MenuButton>
+      <Label text={t("Target branch")} size="meta" tone="muted"/>
+      <View class="flex-row items-center gap-2">
+        <Input autoFocus class="flex-1" style={fieldStyle()} accessibilityLabel="Target branch"
+          value={targetBranch()} onChange={e=>targetBranch.set(e.value)}/>
+        <MenuButton accessibilityLabel="Choose target branch" style={{width:28,height:30}} class="items-center justify-center" disabled={!destinations().length}
+          items={destinations().map(name=>({id:name,label:name,checked:name===targetBranch()}))} onSelect={e=>targetBranch.set(e.id)}>
+          <Icon name="ChevronDown" size={14} color={colors().muted}/>
+        </MenuButton>
+      </View>
+      <Label text={t("Type a new name to create a remote branch.")} size="meta" tone="muted"/>
+      <View class="flex-row items-center gap-2">
+        <If when={current?.remote && p.request.lease && current.destination?.startsWith("refs/heads/")}>
+          <Button label="Force push with lease…" action={()=>w.syncDialog.set({...p.request,action:"Force push"})}/>
+        </If>
+        <If when={current && !current.trackingRef && !current.remote && source()?.full===current.full && targetBranch().trim()===current.name}>
+          <Button label="Publish with upstream" disabled={disabled()} action={()=>w.syncDialog.set({...p.request,remote:remote(),action:"Publish"})}/>
+        </If>
+        <View class="flex-1"/>
+        <Button label="Cancel" action={close}/>
+        <Button label="Push" primary disabled={disabled()} action={()=>{
+          if (!disabled()) run(w,{...p.request,remote:remote(),source:source(),targetBranch:targetBranch().trim()});
+        }}/>
+      </View>
+    </View>
+  </>;
 }

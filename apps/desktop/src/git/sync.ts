@@ -4,10 +4,11 @@ import { checkRestore } from "./recovery";
 import { verify, type Base, type Request } from "./branches";
 import type { Ref } from "./refs";
 
-export type SyncAction = "Fetch" | "Fetch all" | "Fetch & prune" | "Pull" | "Pull with rebase" | "Push" | "Publish" | "Force push";
+export type SyncAction = "Push to" | "Fetch" | "Fetch all" | "Fetch & prune" | "Pull" | "Pull with rebase" | "Push" | "Publish" | "Force push";
 export interface SyncRequest extends Base {
   action:SyncAction;
   lease?:string;
+  source?:Ref; targetBranch?:string;
   remote:string; autoStash?:boolean;
 }
 
@@ -79,6 +80,15 @@ export async function sync(git:Git,req:SyncRequest):Promise<string|void> {
   if (action==="Fetch all") return git.run(["fetch","--all","--no-prune","--no-prune-tags"],network);
   if (action==="Fetch" || action==="Fetch & prune")
     return git.run(["fetch",action==="Fetch"?"--no-prune":"--prune","--no-prune-tags","--",remote],network);
+  if (action==="Push to") {
+    const source=now.refs.find(r=>r.kind==="Local" && r.full===req.source?.full && r.sha===req.source.sha);
+    const name=req.targetBranch?.trim();
+    if (!source) throw Error("Source branch changed. Refresh and retry.");
+    if (!name || name.startsWith("-") || name.includes("\uFFFD")) throw Error("Invalid remote branch name.");
+    const target="refs/heads/"+name;
+    await git.run(["check-ref-format",target]);
+    return git.run(["push","--no-mirror","--no-follow-tags","--recurse-submodules=no","--",remote,source.sha+":"+target],network);
+  }
   const current = now.refs.find(r=>r.current);
   if (action==="Publish") {
     if (!current || current.trackingRef || current.remote) throw Error("Expected a local branch without upstream");
@@ -95,7 +105,7 @@ export async function sync(git:Git,req:SyncRequest):Promise<string|void> {
     return git.run(["push","--no-follow-tags","--recurse-submodules=no",
       "--force-with-lease="+current.destination+":"+req.lease,"--",remote,req.sha+":"+current.destination],network);
   }
-  if (action==="Push") return git.run(["push","--no-follow-tags","--recurse-submodules=no","--",
+  if (action==="Push") return git.run(["push","--no-mirror","--no-follow-tags","--recurse-submodules=no","--",
     remote,req.sha+":"+current.destination],network);
   if (action==="Pull" || action==="Pull with rebase") {
     if (req.autoStash && await hasStaged(git)) return withStash(git,action,()=>sync(git,{...req,autoStash:false}));

@@ -69,7 +69,7 @@ await app.waitUntil(()=>app.texts().includes("Create & Push succeeded"))
         menu = "Fetch" if action.startswith("Fetch") else "Pull" if action.startswith("Pull") else "Push"
         button = f'await app.press("{action}")' if confirm else ""
         return f"""
-await app.press("{menu} actions")
+await app.rightClick("{menu} actions")
 await app.chooseMenuItem("{label}")
 await app.wait(250)
 {button}
@@ -80,7 +80,10 @@ await app.wait(350)
     if suite("fetch"):
         git("branch","incoming",cwd=remote)
         git("branch","-d","topic",cwd=remote)
-        drive(sync_action("Fetch origin","Fetch",False)+sync_action("Fetch all","Fetch all",False))
+        drive('''
+await app.press("Fetch actions")
+await app.waitUntil(()=>app.texts().includes("Fetch succeeded"))
+'''+sync_action("Fetch all","Fetch all",False))
         assert git("branch","-r","--list","origin/topic")
         assert git("branch","-r","--list","origin/incoming")
         drive(sync_action("Fetch & prune origin…","Fetch & prune"))
@@ -271,7 +274,8 @@ await app.waitUntil(() => app.texts().includes("Create succeeded"))
             (repo/"readme").write_text("index edit")
             git("add","readme")
             (repo/"readme").write_text("local edit")
-            drive(sync_action(action+"…",action),"Default Changelist")
+            direct='await app.press("Pull actions")\nawait app.waitUntil(()=>app.texts().includes("Pull succeeded"))'
+            drive(direct if action=="Pull" else sync_action(action+"…",action),"Default Changelist")
             assert git("show",":readme")=="index edit"
             assert (repo/"readme").read_text()=="local edit"
             assert not git("stash","list")
@@ -288,16 +292,42 @@ await app.waitUntil(() => app.texts().includes("Create succeeded"))
 
     if suite("push"):
         git("switch","-qc","publish-me")
-        drive(sync_action("Publish to origin…","Publish"))
+        drive("""
+await app.press("Push actions")
+await app.waitFor("Target branch")
+await app.press("Publish with upstream")
+await app.waitFor("Publish")
+await app.press("Publish")
+await app.waitUntil(()=>app.texts().includes("Publish succeeded"))
+""")
         assert git("rev-parse","--abbrev-ref","@{u}")=="origin/publish-me"
         advance("published","Published",repo)
         drive('''
 await app.type("Search commits","Seed")
 await app.waitUntil(()=>!app.texts().includes("Published"))
-'''+sync_action("Push…","Push")+'''
+await app.press("Push actions")
+await app.waitUntil(()=>app.texts().includes("Push succeeded"))
 await app.waitUntil(()=>app.texts().includes("Published"))
 ''')
         assert git("rev-parse","HEAD")==git("rev-parse","publish-me",cwd=remote)
+        drive("""
+await app.rightClick("Push actions")
+await app.waitFor("Target branch")
+await app.press("Source branch")
+await app.chooseMenuItem("local")
+await app.waitUntil(()=>app.value("Target branch")==="local")
+await app.wait(300)
+await app.press("Choose target branch")
+await app.waitUntil(()=>!!app.menu()?.length)
+await app.chooseMenuItem("topic")
+await app.waitUntil(()=>app.value("Target branch")==="topic")
+await app.clear("Target branch")
+await app.type("Target branch","new/from-ui")
+await app.press("Push")
+await app.waitUntil(()=>app.texts().includes("Push to succeeded"))
+""")
+        assert git("rev-parse","local")==git("rev-parse","refs/heads/new/from-ui",cwd=remote)
+        assert git("branch","--show-current")=="publish-me"
 
     if suite("lease"):
         git("switch","-qc","lease-demo")
@@ -307,8 +337,9 @@ await app.waitUntil(()=>app.texts().includes("Published"))
         git("commit","--amend","-qm","Replacement")
         def force(result):
             drive(f"""
-await app.press("Push actions")
-await app.chooseMenuItem("Force push with lease…")
+await app.rightClick("Push actions")
+await app.waitFor("Force push with lease…")
+await app.press("Force push with lease…")
 await app.wait(250)
 await app.waitUntil(()=>app.texts().includes("Remote commits to replace · 1") && app.texts().includes("Local only · 1"))
 await app.type("Confirm remote branch","lease-demo")
