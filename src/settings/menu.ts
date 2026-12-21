@@ -129,6 +129,8 @@ export function installMenu(reopen: () => void, gallery: () => void) {
           divider,
           item("stash", "Stash Changes…", "储藏更改…"),
           item("stashes", "Show Stashes", "显示储藏"),
+          divider,
+          item("activity"),
         ],
       },
       {

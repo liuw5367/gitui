@@ -1,0 +1,82 @@
+"""在临时副本为原生菜单分配测试键，测试宿主不支持直接点击系统菜单栏。"""
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+
+os.chdir(Path(__file__).resolve().parents[2])
+env = dict(os.environ, GIT_ALLOW_PROTOCOL="file", GIT_CONFIG_GLOBAL="/dev/null",
+           GIT_CONFIG_NOSYSTEM="1", GIT_AUTHOR_NAME="Test", GIT_COMMITTER_NAME="Test",
+           GIT_AUTHOR_EMAIL="test@example.invalid", GIT_COMMITTER_EMAIL="test@example.invalid")
+
+with tempfile.TemporaryDirectory(dir="/private/tmp", prefix="gitui-menu-") as temp:
+    root = Path(temp)
+    app, repo = root/"probe", root/"work"
+    shutil.copytree("src",app/"src")
+    for name in ["App.tsx","nsh.lock","nsh.json","icon.png","tsconfig.json"]:
+        shutil.copy(name,app/name)
+    # 只改副本的快捷键，保留原生菜单的注册、可用状态与回调。
+    # 只验证调用到 NSH 更新入口，不发起外部请求。
+    release = app/"src/settings/release.ts"
+    source = release.read_text()
+    prompt = 'await promptForUpdate({ locale: chinese ? "zh-CN" : "en", quiet });'
+    assert prompt in source
+    release.write_text(source.replace(prompt, 'await Storage.setItem("manualCheck",String(!quiet));'))
+    keys = {"Check for Updates…":"mod+alt+u","Keyboard Shortcuts…":"mod+5","Fetch":"mod+6","Pull…":"mod+7",
+            "Push…":"mod+8","Stash Changes…":"mod+9","Force Push with Lease…":"mod+0"}
+    file = app/"src/settings/menu.ts"
+    code = file.read_text()
+    assert "Menu.setApplicationMenu([" in code
+    file.write_text(code.replace("Menu.setApplicationMenu([","publish([") + """
+function publish(items:MenuItem[]) {
+  const keys:Record<string,string> = KEYS;
+  for (const group of items) if ("submenu" in group)
+    for (const entry of group.submenu ?? []) if(entry && "label" in entry && entry.label && keys[entry.label])
+      entry.shortcut=keys[entry.label];
+  Menu.setApplicationMenu(items);
+}
+""".replace("KEYS",json.dumps(keys,ensure_ascii=False)))
+    repo.mkdir()
+    def git(*args):
+        return subprocess.check_output(["/usr/bin/git",*args],cwd=repo,env=env)
+    git("init","-qb","main")
+    git("init","-q","--bare",str(root/"remote.git"))
+    (repo/"sample").write_text("seed")
+    git("add",".")
+    git("commit","-qm","Seed")
+    git("remote","add","origin",str(root/"remote.git"))
+    git("push","-qu","origin","main")
+    steps="""
+await app.setViewport(1100,720)
+await app.keyboard.press("mod+alt+u")
+await app.waitUntil(()=>app.count("Check for updates")>0 && app.storage().manualCheck==="true")
+await app.press("Close")
+await app.keyboard.press("mod+5")
+await app.waitFor("Search shortcuts")
+await app.press("Close")
+await app.type("Repository path","ROOT")
+await app.press("Open")
+await app.waitUntil(()=>app.texts().includes("Seed") && app.texts().includes("Working tree clean"))
+await app.wait(350)
+await app.keyboard.press("mod+9")
+await app.waitUntil(()=>app.texts().includes("No changes to stash"))
+await app.keyboard.press("mod+6")
+await app.waitUntil(()=>app.texts().includes("Fetch succeeded"))
+await app.wait(350)
+for(const [key,field] of [["mod+7","Auto stash"],["mod+8","Source branch"],["mod+0","Force push"]]) {
+  await app.keyboard.press(key)
+  await app.waitFor(field)
+  await app.press("Cancel")
+  await app.wait(250)
+}
+await app.keyboard.press("mod+shift+l")
+await app.waitFor("Close activity")
+await app.press("Close activity")
+await app.keyboard.press("mod+b")
+await app.waitFor("Find branch")
+await app.keyboard.press("Escape")
+"""
+    subprocess.run(["/opt/homebrew/bin/nsh","test","--target","macos","App.tsx"],
+                   cwd=app,env=env,input=steps.replace("ROOT",str(repo)),text=True,check=True)
