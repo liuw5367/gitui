@@ -45,11 +45,13 @@ function run(args) {
     return JSON.stringify({size,message:"Image dimensions exceed preview limit"});
   const png=$.NSMutableData.data;
   const output=$.CGImageDestinationCreateWithData(png,$("public.png"),1,null);
-  const reduced=args[3]==="fit" && Math.max(width,height)>1024;
+  // 双栏默认按缩略图显示，限制原生图片缓存占用。手动缩放时仍读取原图。
+  const previewLimit=args[3]==="pair"?512:1024;
+  const reduced=(args[3]==="fit" || args[3]==="pair") && Math.max(width,height)>previewLimit;
   if (reduced) {
     const options=$.NSMutableDictionary.dictionary;
     options.setObjectForKey($(true),ObjC.castRefToObject($.kCGImageSourceCreateThumbnailFromImageAlways));
-    options.setObjectForKey($(1024),ObjC.castRefToObject($.kCGImageSourceThumbnailMaxPixelSize));
+    options.setObjectForKey($(previewLimit),ObjC.castRefToObject($.kCGImageSourceThumbnailMaxPixelSize));
     const thumb=$.CGImageSourceCreateThumbnailAtIndex(source,0,options);
     if (!thumb) return JSON.stringify({size,message:"Cannot generate preview"});
     $.CGImageDestinationAddImage(output,thumb,null);

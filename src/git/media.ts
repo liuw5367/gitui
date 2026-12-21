@@ -48,7 +48,11 @@ export function targets(f: Change, revision: Commit | null): Target[] {
   return result;
 }
 
-async function side(git: Git, t: Target, mode: "size" | "fit" | "image"): Promise<MediaSide> {
+async function side(
+  git: Git,
+  t: Target,
+  mode: "size" | "fit" | "pair" | "image",
+): Promise<MediaSide> {
   const { label, path, ref } = t;
   let oid = t.oid ?? "";
   if (ref) {
@@ -95,8 +99,10 @@ export async function imagePreview(
     return;
   const media: MediaSide[] = [];
   // 顺序读取两侧以限制解码峰值。链接交还给普通 Git 补丁展示，不解析目标文件。
-  for (const target of targets(f, revision)) {
-    const item = await side(git, target, zoom < 0 ? "fit" : "image");
+  const sides = targets(f, revision);
+  const mode = zoom >= 0 ? "image" : sides.length === 2 ? "pair" : "fit";
+  for (const target of sides) {
+    const item = await side(git, target, mode);
     if (item.message === "Not a regular file") return;
     media.push(item);
   }

@@ -188,7 +188,7 @@ export class Git {
     );
   }
 
-  async mediaInfo(path: string, oid: string, mode: "size" | "fit" | "image") {
+  async mediaInfo(path: string, oid: string, mode: "size" | "fit" | "pair" | "image") {
     if (
       !this.path ||
       path.split("/").some((part) => !part || part === "." || part === "..") ||
