@@ -83,3 +83,20 @@ test("installed local fonts survive reload and missing fonts fall back without l
   expect(parsePreferences(raw, []).family).toBe("Menlo");
   expect(parsePreferences(raw, []).size).toBe(16);
 });
+
+import { toolbarTop, visibleChanges } from "../src/ui/diff/floating";
+
+test("floating actions avoid neighbouring edits and follow scrolled wrapped rows", () => {
+  const rows = visibleChanges(
+    [0, 60, 90, 210].map((y, index) => ({
+      index,
+      bounds: { origin: { x: 0, y }, size: { width: 400, height: index === 2 ? 60 : 20 } },
+    })),
+    50,
+    140,
+  );
+  expect(rows.length).toBe(2);
+  expect(toolbarTop(rows, 1, 140)).toBe(100);
+  expect(toolbarTop(rows, 2, 140)).toBe(100);
+  expect(toolbarTop([{ index: 0, top: 45, bottom: 80 }], 0, 140)).toBe(15);
+});
