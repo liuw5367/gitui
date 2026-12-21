@@ -11,7 +11,7 @@ import { appearance, standard } from "../design/appearance";
 import { AppearancePage } from "./pages/Appearance";
 import { Theme } from "./pages/Theme";
 import { chinese, t } from "./i18n";
-import { List, signal, cleanup, setColorScheme, View, Scroll, windowSize } from "nsh";
+import { computed, List, signal, cleanup, setColorScheme, View, Scroll, windowSize } from "nsh";
 import { Input } from "nsh/base";
 import { Navigation } from "./Navigation";
 import { Icon } from "../ui/Icon";
@@ -31,8 +31,18 @@ export function SettingsPanel(p:{close:()=>void; open:(path:string)=>void}) {
   const code=signal(codeStyle());
   const changeCode=(v:Partial<Preferences>)=>code.set({...code(),...v});
   cleanup(()=>{setColorScheme(settings().scheme);appearance.set(settings().appearance);});
-  const folder=signal(settings().roots[0] ?? "");
-  const results=signal<string[]>(settings().repositories);
+  const initial=settings();
+  // 旧扫描目录也按末尾斜杠归一化。
+  const roots=[...new Set(initial.roots.map(root=>root.replace(/\/+$/, "") || "/"))];
+  // 旧配置只保存扁平结果，按最长匹配目录归入扫描行。
+  const legacy=initial.repositories.filter(path=>!roots.some(root=>path===root || path.startsWith(root==="/"?root:root+"/")));
+  let nextFolder=0;
+  const folderRow=(path:string,found:string[]=[])=>({id:nextFolder++,path:signal(path),found:signal(found)});
+  const folders=signal(roots.length?roots.map(root=>folderRow(root,initial.scanResults?.[root] ?? initial.repositories.filter(path=>
+    (path===root || path.startsWith(root==="/"?root:root+"/")) && !roots.some(other=>other.length>root.length &&
+      (path===other || path.startsWith(other+"/")))))):[folderRow("")]);
+  const unassigned=signal(legacy);
+  const results=computed(()=>[...new Set([...unassigned(),...folders().flatMap(row=>row.found())])].sort());
   const report=signal<string[]>([]);
   const busy=signal(false);
   const note=signal(settingsError());
@@ -53,15 +63,26 @@ export function SettingsPanel(p:{close:()=>void; open:(path:string)=>void}) {
     return value;
   }
   async function save() {
-    const data=draft(),value=await detect(data.tools);
+    const scanResults:Record<string,string[]>=Object.create(null);
+    for (const row of folders()) {
+      const root=folderPath(row.path());
+      if (root.startsWith("/") && !root.includes("\0")) scanResults[root]=[...new Set([...(scanResults[root] ?? []),...row.found()])];
+    }
+    const data={...draft(),roots:Object.keys(scanResults),repositories:results(),scanResults},value=await detect(data.tools);
     if (code()!==codeStyle()) await saveCodeStyle(code());
     await saveSettings(data,value); p.close();
   }
-  async function search() {
-    const root=folder().trim();
+  // 去掉末尾斜杠，避免同一目录因输入形式不同而重复扫描。
+  const folderPath=(input:string)=>input.trim().replace(/\/+$/, "") || (input.trim()?"/":"");
+  function changeFolder(row:ReturnType<typeof folderRow>,path:string) {
+    if (folderPath(path)!==folderPath(row.path())) row.found.set([]);
+    row.path.set(path);
+  }
+  async function search(row:ReturnType<typeof folderRow>) {
+    const root=folderPath(row.path());
     const reply=await scan(root);
-    results.set(reply.found.sort());
-    patch({repositories:reply.found,roots:[root,...draft().roots.filter(r=>r!==root)].slice(0,10)});
+    row.path.set(root);
+    row.found.set(reply.found);
     warning.set(!!reply.skipped || reply.limited);
     const messages=[zh()?"扫描完成":"Scan complete"];
     if (reply.skipped) messages.push(reply.skipped+(zh()?" 个目录无法访问":" inaccessible"));
@@ -121,25 +142,27 @@ export function SettingsPanel(p:{close:()=>void; open:(path:string)=>void}) {
             </View></Scroll>
           </If>
           <If when={page()==="Repositories"}>
-            <View class="gap-2 p-3" style={box()}>
-              <Label text={zh()?"扫描目录":"Scan folder"} bold/>
-              <View class="flex-row gap-2 items-center">
-                <Input class="flex-1" accessibilityLabel="Scan folder" placeholder={t("/Users/…/Projects")} value={folder()} onChange={e=>folder.set(e.value)} style={fieldStyle()}/>
-                <Button label="Browse…" disabled={busy()} action={()=>void task(async()=>{const path=await chooseFolder();if(path) folder.set(path);})}/>
-                <Button label="Scan" primary disabled={busy() || !folder()} action={()=>void task(search)}/>
+            <View class="gap-2 p-3" style={{...box(),flexShrink:1}}>
+              <View class="flex-row items-center">
+                <Label grow text={t("Scan folders")} bold/>
+                <Button compact icon="Plus" label="Add scan folder" disabled={busy()} action={()=>folders.update(rows=>[...rows,folderRow("")])}/>
               </View>
+              <Scroll style={{maxHeight:180,flexShrink:1}}><View class="gap-2">
+                <Each of={folders()}>{(row,i)=><View class="flex-row gap-2 items-center">
+                  <Input class="flex-1" accessibilityLabel={i()?"Scan folder "+(i()+1):"Scan folder"} placeholder="/Users/…/Projects"
+                    readonly={busy()} value={row().path()} onChange={e=>changeFolder(row(),e.value)} style={fieldStyle()}/>
+                  <Button label="Browse…" disabled={busy()} action={()=>void task(async()=>{const path=await chooseFolder();if(path) changeFolder(row(),path);})}/>
+                  <Button label="Scan" primary disabled={busy() || !folderPath(row().path()).startsWith("/")} action={()=>void task(()=>search(row()))}/>
+                  <If when={folders().length>1}><Button compact icon="X" label={"Remove scan folder "+(i()+1)} disabled={busy()}
+                    action={()=>folders.update(rows=>rows.filter(item=>item.id!==row().id))}/></If>
+                </View>}</Each>
+              </View></Scroll>
             </View>
-            <If when={results().length}>
+            <If when={results().length} else={<Label tone="muted" size="meta" text={t("Choose a project folder to find Git repositories.")}/>}>
               <View class="flex-row items-center">
                 <Label grow bold text={t("Repositories")+" · "+results().length}/>
-                <Button label="Clear scan" action={()=>{results.set([]);patch({repositories:[]});}}/>
+                <Button label="Clear scan" disabled={busy()} action={()=>{unassigned.set([]);for(const row of folders()) row.found.set([]);}}/>
               </View>
-            </If>
-            <If when={!results().length}>
-              <Label tone="muted" size="meta" text={draft().roots.length?(zh()?"最近扫描":"Recently scanned"):(zh()?"选择项目目录以查找 Git 仓库。":"Choose a project folder to find Git repositories.")}/>
-              <Each of={draft().roots.slice(0,4)}>{path=>
-                <Button icon="Folder" label={path()} action={()=>folder.set(path())}/>
-              }</Each>
             </If>
             <List class="flex-1" each={results()} estimatedItemSize={34} keyExtractor={row=>row}>
               {path=><View class="flex-row items-center gap-2" style={{height:34,borderTopWidth:1,borderColor:colors().line}}>

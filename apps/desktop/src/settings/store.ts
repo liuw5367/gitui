@@ -21,6 +21,7 @@ export type Settings={
   tools:Tools;
   roots:string[];
   repositories:string[];
+  scanResults?:Record<string,string[]>;
 };
 export const defaults:Settings={
   performance:historyDefaults, git:gitDefaults, keys:defaultKeys, appearance:standard,
@@ -60,6 +61,8 @@ export async function loadSettings() {
       language:data.language==="中文"?"中文":"English",
       date:["Absolute","Relative"].includes(data.date)?data.date:"Compact",
       roots:paths(data.roots),repositories:paths(data.repositories),tools:{...system,...data.tools},
+      scanResults:data.scanResults && typeof data.scanResults==="object" ?
+        Object.fromEntries(Object.entries(data.scanResults).filter(([root])=>root.startsWith("/")).map(([root,found])=>[root,paths(found)])) : undefined,
     });
     appearance.set(settings().appearance);
     setColorScheme(settings().scheme);
