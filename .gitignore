@@ -11,4 +11,4 @@ files.local
 .idea/
 .DS_Store
 /dist
-apps/desktop/dist
+**/dist
