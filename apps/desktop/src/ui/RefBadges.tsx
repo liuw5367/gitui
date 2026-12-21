@@ -18,7 +18,7 @@ const branchColors = [
 ];
 const tagColors = ["#835000","#FFEBB8","#FFDA81","#513D0E"];
 
-type Badge = Pick<Ref,"name"|"full"|"kind"> & {slot?:number};
+type Badge = Pick<Ref,"name"|"full"|"kind"> & {slot?:number; trackingRef?:string; mergedRemote?:string};
 function branchColor(full:string) {
   // 用完整引用名稳定分配颜色，翻页、筛选或切换主题不会改变所属色系。
   let value=0;
@@ -38,11 +38,22 @@ export function groupBadges(refs:Ref[]) {
       let slot=branchColor(ref.full);
       while(used.has(slot)) slot=(slot+1)%branchColors.length;
       used.add(slot);
-      badge={name:ref.name,full:ref.full,kind:ref.kind,slot};
+      badge={name:ref.name,full:ref.full,kind:ref.kind,trackingRef:ref.trackingRef,slot};
     }
     if(ref.current) items.unshift(badge);
     else items.push(badge);
     result.set(ref.sha,items);
+  }
+  for (const [sha,items] of result) {
+    const remotes=new Set(items.filter(item=>item.kind==="Remotes").map(item=>item.full));
+    const merged=new Set<string>();
+    const badges=items.map(item=>{
+      const remote=item.trackingRef;
+      if (item.kind!=="Local" || !remote || !remotes.has(remote) || merged.has(remote)) return item;
+      merged.add(remote);
+      return {...item,mergedRemote:remote};
+    });
+    if (merged.size) result.set(sha,badges.filter(item=>item.kind!=="Remotes" || !merged.has(item.full)));
   }
   return result;
 }
@@ -61,7 +72,7 @@ export function RefBadges(p:{items:Badge[];wide:boolean;head:boolean}) {
   const visible=computed(()=>visibleBadges(p.items,p.wide));
   const extra=()=>p.items.length-visible().length;
   const index=()=>colorScheme()==="dark"?2:0;
-  const names=()=>[...(p.head?["HEAD"]:[]),...p.items.map(r=>r.full)].join(", ");
+  const names=()=>[...(p.head?["HEAD"]:[]),...p.items.flatMap(r=>r.mergedRemote?[r.full,r.mergedRemote]:[r.full])].join(", ");
   return <View class="flex-row items-center gap-1" tooltip={<Hint label={names()}/>}>
     <If when={p.head}>
       <View class="rounded px-1 py-0.5" accessibilityLabel="Current HEAD" style={{backgroundColor:colors().ink}}>
@@ -77,8 +88,9 @@ export function RefBadges(p:{items:Badge[];wide:boolean;head:boolean}) {
         return branchColors[slot];
       };
       return <View class="flex-row items-center gap-1 rounded px-1 py-0.5"
-        accessibilityLabel={ref().full}
+        accessibilityLabel={ref().mergedRemote?ref().full+" · "+ref().mergedRemote:ref().full}
         style={{maxWidth:p.wide?(visible().length>1?90:124):(visible().length>1?62:88),backgroundColor:palette()[index()+1]}}>
+        <If when={ref().mergedRemote}><Icon name="Cloud" size={11} color={palette()[index()]}/></If>
         <Icon name={ref().kind==="Tags"?"Tag":ref().kind==="Remotes"?"Cloud":"GitBranch"} size={11} color={palette()[index()]}/>
         <Text style={{color:palette()[index()],fontFamily:uiFamily(),fontSize:type.small,fontWeight:600,flexShrink:1,numberOfLines:1,textOverflow:"ellipsis"}}>{ref().kind==="Remotes"?ref().name.slice(ref().name.indexOf("/")+1):ref().name}</Text>
       </View>;

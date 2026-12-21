@@ -97,7 +97,7 @@ await app.waitUntil(()=>app.texts().includes("Fetch succeeded"))
 await app.rightClick("Seed")
 await app.waitUntil(()=>!!app.menu()?.length)
 const labels=app.menu().map(item=>item.label)
-for (const expected of ["local > Push branch", "main · Local > Push branch", "origin/topic > Delete remote branch", "main · Tags > Push tag", "test/seed > Delete tag", "New tag"]) {
+for (const expected of ["local > Push branch", "main · Local > Push branch", "origin/main > Delete remote branch", "origin/topic > Delete remote branch", "main · Tags > Push tag", "test/seed > Delete tag", "New tag"]) {
   if (!labels.includes(expected)) throw Error("Missing menu item: "+expected+" in "+labels.join(", "))
 }
 if (labels.indexOf("local > Push branch") >= labels.indexOf("origin/topic > Delete remote branch") ||

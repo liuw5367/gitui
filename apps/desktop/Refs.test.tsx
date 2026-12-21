@@ -44,3 +44,16 @@ test("remote prefixes are hidden without changing the full branch identity",()=>
   expect(refRows([ref],new Set(),group,false,"team/origin/".length).map(row=>row.name)).toEqual(["feature"]);
   expect(refRows([ref],new Set([group+"/feature"]),group,false,"team/origin/".length)[1].ref?.full).toBe(ref.full);
 });
+
+test("history merges a local branch only with its upstream on the same commit",()=>{
+  const remote:Ref={...local("origin/main"),full:"refs/remotes/origin/main",kind:"Remotes"};
+  const tracked={...local("main"),trackingRef:remote.full};
+  const unrelated={...remote,name:"backup/main",full:"refs/remotes/backup/main"};
+  const items=groupBadges([tracked,remote,unrelated]).get(tracked.sha)!;
+  expect(items.map(item=>item.full)).toEqual([tracked.full,unrelated.full]);
+  expect(items[0].mergedRemote).toBe(remote.full);
+  for (const wide of [true,false])
+    expect(visibleBadges(groupBadges([tracked,remote]).get(tracked.sha)!,wide).length).toBe(1);
+  expect(groupBadges([tracked,{...remote,sha:"old"}]).get(tracked.sha)![0].mergedRemote).toBe(undefined);
+  expect(groupBadges([local("main"),remote]).get(remote.sha)!.length).toBe(2);
+});
