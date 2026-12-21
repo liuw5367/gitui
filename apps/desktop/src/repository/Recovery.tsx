@@ -52,18 +52,17 @@ export function Recovery(p:{w:Workbench}) {
             size="meta" tone={conflicts().length?"modified":"positive"} bold/>
         </View>
         <View class="flex-1"/>
+        <Button label="Abort" disabled={!!w.writing()} action={()=>confirm.set({state:state(),action:"Abort"})}/>
+        <If when={state().kind!=="Merge"}><Button label="Skip" disabled={!!w.writing()} action={()=>confirm.set({state:state(),action:"Skip"})}/></If>
         <If when={conflicts().length}>
-          <Button label="Review conflicts" primary action={review}/>
           <MenuButton accessibilityLabel="Resolved files" items={conflicts().map(f=>({id:f.path,label:f.path}))}
             onSelect={e=>confirm.set({state:state(),action:"Mark resolved",path:e.id})}>
             <Label text={t("Mark resolved…")} tone="accent"/>
           </MenuButton>
         </If>
-        <If when={!conflicts().length}><Button primary label="Continue" disabled={!!w.writing()} action={()=>confirm.set({state:state(),action:"Continue"})}/></If>
-        <If when={state().kind!=="Merge"}><Button label="Skip" disabled={!!w.writing()} action={()=>confirm.set({state:state(),action:"Skip"})}/></If>
-        <Button label="Abort" disabled={!!w.writing()} action={()=>confirm.set({state:state(),action:"Abort"})}/>
+        <If when={conflicts().length} else={<Button primary label="Continue" disabled={!!w.writing()} action={()=>confirm.set({state:state(),action:"Continue"})}/>}><Button label="Review conflicts" primary action={review}/></If>
       </View>
-      <If when={confirm()}>{choice => <>
+      <If when={confirm()}>{choice => <View class="pt-1 gap-1" style={{borderTopWidth:1,borderColor:colors().line}}>
         <If when={commits().length}><CommitPreview rows={commits()}/></If>
         <View class="flex-row items-center gap-2">
           <Label grow size="meta" tone="negative" text={choice().path ? "Stage edited file: "+choice().path :
@@ -72,7 +71,7 @@ export function Recovery(p:{w:Workbench}) {
           <Button label="Cancel" action={()=>confirm.set(null)}/>
           <Button primary label={"Confirm "+choice().action} action={execute}/>
         </View>
-      </>}</If>
+      </View>}</If>
     </View>
   }</If>;
 }
