@@ -65,7 +65,12 @@ function Preview(p: {
 }) {
   const { width, height, ratio, top } = p;
   const w = p.w;
-  const actions = diffActions(w);
+  const actions = diffActions(w, () => {
+    const file = w.active();
+    if (!file) return;
+    if (w.diffOptions().ignore) save({ ignore: false });
+    else if (w.expandedDiff()) w.showFile(file);
+  });
   const Floating = actions.Floating;
   const HeaderActions = actions.HeaderActions;
   const nav = navigation((message) => w.errors.update((errors) => ({ ...errors, Diff: message })));

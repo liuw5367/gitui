@@ -22,7 +22,7 @@ import type { Workbench } from "./workbench";
 
 type Target = { rows: DiffLineRange[]; hunk?: number };
 
-export function diffActions(w: Workbench) {
+export function diffActions(w: Workbench, restoreActions: () => void) {
   const copy = useCopy(),
     notify = FeedbackContext();
   const target = signal<Target | null>(null);
@@ -95,10 +95,12 @@ export function diffActions(w: Workbench) {
   function attach(node: DiffViewRef) {
     reset();
     view = node;
-    void node
-      .hunks()
-      .then((data) => {
-        if (view === node) hunks.set(data);
+    // 初次布局事件可能早于 ref 回调。重新读取边界，避免 reset 清掉首屏可点击区域。
+    void Promise.all([node.hunks(), node.hunkBounds()])
+      .then(([data, boxes]) => {
+        if (view !== node) return;
+        hunks.set(data);
+        if (!bounds().length) bounds.set(boxes);
       })
       .catch((error) => {
         if (view === node) notify(String(error), true);
@@ -163,13 +165,7 @@ export function diffActions(w: Workbench) {
     timer = undefined;
   }
   function hover(y: number) {
-    if (
-      overTools ||
-      !writable() ||
-      confirm() ||
-      busy() ||
-      (target() && target()?.hunk === undefined)
-    )
+    if (overTools || !rail() || confirm() || busy() || (target() && target()?.hunk === undefined))
       return;
     const row = visible().find((r) => y >= r.top && y < r.bottom);
     if (!row) {
@@ -334,20 +330,18 @@ export function diffActions(w: Workbench) {
           <Each of={visible()}>
             {(row) => (
               <Checkbox
-                disabled={!writable() || busy()}
+                disabled={busy() || !!w.pending()}
                 checked={state(row().index) === true}
                 indeterminate={state(row().index) === "mixed"}
                 accessibilityLabel={checkLabel() + " " + (row().index + 1)}
                 class="absolute items-center justify-center rounded hover:bg-black/5 dark:hover:bg-white/10"
-                tooltip={
-                  <Hint
-                    label={writable() ? checkLabel() : "Change actions unavailable in this preview"}
-                  />
-                }
+                tooltip={<Hint label={writable() ? checkLabel() : "Restore change actions"} />}
                 style={{ left: 0, top: Math.max(0, row().top), width: 22, height: 20 }}
                 onChange={() => {
                   const h = hunks()[row().index];
-                  if (h && writable() && !busy()) toggle(h);
+                  if (!h || busy() || w.pending()) return;
+                  if (writable()) toggle(h);
+                  else restoreActions();
                 }}
                 indicatorClass="items-center justify-center"
                 indicatorStyle={boxStyle(state(row().index))}
@@ -406,6 +400,14 @@ export function diffActions(w: Workbench) {
               />
             </If>
             <If when={!confirm()}>
+              <If when={rail() && !writable() && !w.pending()}>
+                <Button
+                  small
+                  icon="RotateCcwClock"
+                  label="Restore change actions"
+                  action={restoreActions}
+                />
+              </If>
               <If when={writable()}>
                 <Button
                   small

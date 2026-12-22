@@ -429,7 +429,7 @@ const zh: Record<string, string> = {
   "Select change": "选择修改块",
   "Select additions": "选择新增行",
   "Select deletions": "选择删除行",
-  "Change actions unavailable in this preview": "当前预览无法执行局部操作",
+  "Restore change actions": "恢复改动操作",
   "Select for staging": "选择待暂存的改动",
   "Select for unstaging": "选择待取消暂存的改动",
   "Include in commit": "纳入提交",
