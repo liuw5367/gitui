@@ -65,7 +65,16 @@ jobs:
       - run: nsh check
       - name: Package macOS ARM64
         if: runner.os == 'macOS'
-        run: bash scripts/release/package-release.sh --archive-only
+        run: |
+          bash scripts/release/package-release.sh --archive-only
+          out=".nsh/package/v$VERSION"
+          archive="GitUI-$VERSION-macos-aarch64.tar.gz"
+          tar -xzf "$out/$archive" -C "$RUNNER_TEMP"
+          app="$RUNNER_TEMP/GitUI.app"
+          codesign --verify --strict --deep "$app"
+          lipo "$app/Contents/MacOS/GitUI" -verify_arch arm64
+          test "$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")" = "$VERSION"
+          (cd "$out" && shasum -a 256 "$archive" > "$archive.sha256")
       - name: Package Windows x64
         if: runner.os == 'Windows'
         shell: pwsh
@@ -77,7 +86,9 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: GitUI-${{ matrix.platform }}
-          path: .nsh/package/v${{ env.VERSION }}/GitUI-${{ env.VERSION }}-${{ matrix.platform }}.${{ matrix.ext }}
+          path: |
+            .nsh/package/v${{ env.VERSION }}/GitUI-${{ env.VERSION }}-${{ matrix.platform }}.${{ matrix.ext }}
+            .nsh/package/v${{ env.VERSION }}/GitUI-${{ env.VERSION }}-${{ matrix.platform }}.${{ matrix.ext }}.sha256
           include-hidden-files: true
           if-no-files-found: error
           compression-level: 0
@@ -86,7 +97,7 @@ jobs:
 
   release:
     needs: [plan, package]
-    runs-on: macos-15
+    runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions:
       contents: write
@@ -110,12 +121,8 @@ jobs:
       - name: Verify both archives
         run: |
           out=".nsh/package/v$VERSION"
+          (cd "$out" && shasum -a 256 -c "GitUI-$VERSION-macos-aarch64.tar.gz.sha256" "GitUI-$VERSION-windows-x86_64.zip.sha256")
           python3 scripts/release/windows-zip.py "$out/GitUI-$VERSION-windows-x86_64.zip"
-          tar -xzf "$out/GitUI-$VERSION-macos-aarch64.tar.gz" -C "$RUNNER_TEMP"
-          app="$RUNNER_TEMP/GitUI.app"
-          codesign --verify --strict --deep "$app"
-          lipo "$app/Contents/MacOS/GitUI" -verify_arch arm64
-          test "$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")" = "$VERSION"
       - name: Write release notes
         shell: bash
         run: |
@@ -127,7 +134,7 @@ jobs:
         env:
           GITUI_UPDATE_SECRET: ${{ secrets.GITUI_UPDATE_SECRET }}
         run: |
-          test "$GITHUB_REPOSITORY" = "$(plutil -extract updater.github raw nsh.json)"
+          test "$GITHUB_REPOSITORY" = "$(jq -er '.updater.github' nsh.json)"
           : "${GITUI_UPDATE_SECRET:?Configure the GITUI_UPDATE_SECRET repository secret}"
           umask 077
           key=$(mktemp "$RUNNER_TEMP/gitui-update.XXXXXX")

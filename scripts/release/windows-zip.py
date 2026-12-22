@@ -30,5 +30,6 @@ with archive.open("rb") as file:
     for chunk in iter(lambda: file.read(1024 * 1024), b""):
         digest.update(chunk)
 line = f"{digest.hexdigest()}  {archive.name}"
-archive.with_suffix(".zip.sha256").write_text(line + "\n", encoding="ascii")
+# 固定使用 LF，避免 Ubuntu 上的 shasum 将 Windows 回车符当作文件名的一部分。
+archive.with_suffix(".zip.sha256").write_bytes((line + "\n").encode("ascii"))
 print(line)

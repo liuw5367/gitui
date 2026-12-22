@@ -74,8 +74,8 @@
 
 1. 在 GitHub 仓库 Settings → Secrets and variables → Actions 添加 `GITUI_UPDATE_SECRET`，值为当前 `updater.publicKey` 对应的 NSH `.secret` 文件内容。不要重新生成一对密钥来替换旧客户端已信任的公钥，也不要把私钥提交到 Git 或上传为附件。发布使用 Actions 自带的 `GITHUB_TOKEN`，发布任务需要 `contents: write`。
 2. `Release GitUI` 只监听 `main`。比较推送前后的 `nsh.json.version`，只接受递增的三段正式版本。首次建分支、之前没有配置文件、版本相同或只改 `build` 时跳过。版本回退、非法版本和指向其他提交的同名标签会阻止发布。首版也需要在已有 `main` 上提高版本。
-3. 两个只读打包任务使用 NSH 0.10.1 并执行类型检查。macOS 15 ARM64 校验临时签名，Windows Server 2022 检查 ZIP 完整性、应用 ID、资源、版本和 PE x64 架构。任一任务失败都不会进入发布。中间归档保留七天。
-4. 发布任务取回两个归档，复核 macOS 签名、架构和版本及 Windows 包。发布说明取上一正式版到当前提交的标题和短 SHA，首版使用截至该提交的历史。仅在合并清单签名步骤读取更新密钥。
+3. 两个只读打包任务使用 NSH 0.10.1 并执行类型检查。macOS 15 ARM64 解压最终归档，校验临时签名、ARM64 架构和版本，Windows Server 2022 检查 ZIP 完整性、应用 ID、资源、版本和 PE x64 架构。任一任务失败都不会进入发布。归档及各自的 SHA-256 校验文件保留七天。
+4. Ubuntu 发布任务取回两个归档，核对打包时生成的 SHA-256 摘要并复查 Windows 包。发布说明取上一正式版到当前提交的标题和短 SHA，首版使用截至该提交的历史。仅在合并清单签名步骤读取更新密钥。
 5. 同一份 `v<版本>` 草稿上传 `GitUI-<版本>-macos-aarch64.tar.gz`、`GitUI-<版本>-windows-x86_64.zip`、`latest.json`、`latest.json.sig` 和 `SHA256SUMS`。全部上传成功后公开为 Latest。失败时重跑原工作流，过期归档需重跑所有任务。同一提交可继续使用草稿，已公开版本不覆盖。
 
 客户端从 Latest Release 获取清单，验证签名，再下载固定版本标签下的归档。对外测试时，先安装旧版，在设置中点击「检查更新」，确认能发现新版、安装并重启。临时签名的应用在其他 Mac 上可能被 Gatekeeper 拦截；此工作流不调整 Gatekeeper 设置。

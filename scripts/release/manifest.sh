@@ -2,8 +2,8 @@
 set -euo pipefail
 out="$1"
 notes="${2:-}"
-version="$(plutil -extract version raw nsh.json)"
-repo="$(plutil -extract updater.github raw nsh.json)"
+version="$(jq -er '.version' nsh.json)"
+repo="$(jq -er '.updater.github' nsh.json)"
 key="${GITUI_UPDATE_KEY:-$HOME/.config/gitui/update-signing/release.secret}"
 [[ -s "$key" ]] || { echo "Missing NSH signing key. Set GITUI_UPDATE_KEY." >&2; exit 1; }
 mac="GitUI-$version-macos-aarch64.tar.gz"
