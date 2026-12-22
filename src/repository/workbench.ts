@@ -232,6 +232,7 @@ export class Workbench extends Session {
     this.active.set(null);
     this.detail.set({ body: "", files: [] });
     this.preview.set({});
+    this.stagingDiff.set(null);
     this.otherDiff.set(null);
     this.lineSelection.set(null);
     this.checkFiles(new Set());
@@ -629,9 +630,13 @@ export class Workbench extends Session {
     );
   }
   preview = signal<Preview>({});
+  stagingDiff = signal<string | null>(null);
   otherDiff = signal<{ file: Change; preview: Preview; error?: string } | null>(null);
   lineSelection = signal<{ file: Change; patch: string } | null>(null);
   showFile(file: Change | null, expanded = false, zoom = -1) {
+    const stable = !!file && this.lists().staging && ["index", "work"].includes(file.source);
+    this.cancel("Staging Diff");
+    if (!stable || file.path !== this.active()?.path) this.stagingDiff.set(null);
     this.cancel("Compare source");
     this.version.set(null);
     this.expandedDiff.set(expanded);
@@ -649,6 +654,25 @@ export class Workbench extends Session {
     if (file) {
       const revision = file.revision ?? this.selected();
       const { context, ignore } = this.diffOptions();
+      if (stable)
+        void this.read(
+          "Staging Diff",
+          async (git) => {
+            const head = await git.run(["rev-parse", "--verify", "HEAD"]).catch(() => "");
+            const baseline =
+              head.trim() ||
+              (await git.run(["hash-object", "-t", "tree", "--stdin"], { input: "" })).trim();
+            const result = await diff(
+              git,
+              { ...file, source: "work", baseline },
+              revision,
+              expanded ? 2097152 : context,
+              ignore,
+            );
+            return result.patch ?? (result.message === "No text changes" ? "" : null);
+          },
+          (patch) => this.stagingDiff.set(patch),
+        );
       const load = async (git: Git, row: Change) => {
         if (row.source === "conflict") return conflictPreview(git, row);
         const image = await imagePreview(git, row, revision, zoom);
@@ -737,6 +761,7 @@ export class Workbench extends Session {
             rows.find((f) => f.source === active.source && f.path === active.path) ??
               rows.find((f) => f.path === active.path && f.source !== "conflict") ??
               null,
+            lists.staging && this.expandedDiff(),
           );
         if (rows.length)
           void this.read(

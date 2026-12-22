@@ -1,5 +1,4 @@
 import { ExternalFileActions } from "../ui/files/ExternalFileActions";
-import { combinedPatch, matchingCombinedChanges } from "../ui/diff/combined";
 import { matchingChanges } from "../ui/diff/search";
 import { DiffToolbar } from "./DiffToolbar";
 import { VersionView, localVersionActions, versionActions } from "./VersionView";
@@ -13,7 +12,7 @@ import { ConflictViewer } from "./ConflictViewer";
 import { ImagePreview } from "../ui/diff/ImagePreview";
 import { diffActions } from "./DiffActions";
 import type { Preview as PreviewData } from "../git/media";
-import { shortSha, type Change } from "../git/parse";
+import { shortSha } from "../git/parse";
 import { splitPreference } from "../ui/split";
 import { Icon } from "../ui/Icon";
 import { diffStyles } from "../ui/diff/display";
@@ -67,30 +66,29 @@ function Preview(p: {
 }) {
   const { width, height, ratio, top } = p;
   const w = p.w;
+  const net = () => w.stagingDiff() != null;
+  const loadingNet = () => !net() && w.busy().includes("Staging Diff");
   const parts = computed(() => {
+    if (!net()) return [];
     const file = w.active();
     const patch = w.preview().patch;
     const other = w.otherDiff();
-    if (!file || !patch || !other?.preview.patch) return [];
-    const pair = [
-      { file, patch },
-      { file: other.file, patch: other.preview.patch },
+    // 另一侧读取失败时不能把缺失补丁当成没有改动。
+    if (other && !other.preview.patch) return [];
+    return [
+      ...(file && patch ? [{ file, patch }] : []),
+      ...(other?.preview.patch ? [{ file: other.file, patch: other.preview.patch }] : []),
     ];
-    return file.source === "index" ? pair : pair.reverse();
   });
-  const mixed = () => parts().length > 0;
-  const loadingPair = () =>
-    !mixed() &&
-    !!w.otherDiff() &&
-    w.busy().some((task) => task === "Diff" || task === "Other Diff");
-  const dual = () => !!w.otherDiff() && !mixed() && !loadingPair();
-  const primaryPreview = computed(() => {
-    const preview = w.preview();
-    return mixed() ? { ...preview, patch: combinedPatch(parts()) } : preview;
+  const preview = computed<PreviewData>(() => {
+    const patch = w.stagingDiff();
+    if (patch != null) return { patch, message: "No text changes" };
+    return loadingNet() ? {} : w.preview();
   });
+  const file = w.active;
+  const patch = () => preview().patch;
   const covered = () => w.editorPath() !== null || !!w.version();
   const shortcutEnabled = () => !covered() && !w.stashAction() && !w.filtering() && !w.lines();
-  const focused = signal<Change["source"] | null>(null);
   const searchOpen = signal(false);
   const query = signal("");
   function restoreActions() {
@@ -99,65 +97,19 @@ function Preview(p: {
     if (w.diffOptions().ignore) save({ ignore: false });
     else if (w.expandedDiff()) w.showFile(file);
   }
-  const primary = previewPane(w.active, primaryPreview, "Diff", parts);
-  const other = previewPane(
-    () => w.otherDiff()?.file ?? null,
-    () => w.otherDiff()?.preview,
-    "Other Diff",
-  );
-  const current = () => (dual() && focused() === other.file()?.source ? other : primary);
+  const actions = diffActions(w, file, patch, shortcutEnabled, restoreActions, parts, net);
+  const { Floating, HeaderActions } = actions;
+  const nav = navigation((message) => w.errors.update((errors) => ({ ...errors, Diff: message })));
   effect(() => {
-    const file = w.active();
-    focused.set(file?.source ?? null);
+    if (covered() || !patch()) {
+      nav.reset();
+      actions.reset();
+    }
   });
-  function previewPane(
-    file: () => Change | null,
-    data: () => PreviewData | undefined,
-    errorKey: string,
-    partsForPane?: typeof parts,
-  ) {
-    const empty: PreviewData = {};
-    const preview = () => data() ?? empty;
-    const patch = () => preview().patch;
-    const active = () => current().file === file;
-    const activate = () => {
-      const source = file()?.source;
-      if (dual() && source && !active()) {
-        current().actions.clear();
-        searchOpen.set(false);
-        query.set("");
-        focused.set(source);
-      }
-    };
-    const actions = diffActions(
-      w,
-      file,
-      patch,
-      () => active() && shortcutEnabled(),
-      restoreActions,
-      partsForPane,
-    );
-    const fail = (message: string) =>
-      w.errors.update((errors) => ({ ...errors, [errorKey]: message }));
-    const nav = navigation(fail);
-    effect(() => {
-      if (covered() || loadingPair() || !patch()) {
-        nav.reset();
-        actions.reset();
-      }
-    });
-    return { file, preview, patch, nav, actions, active, activate };
-  }
-  const results = computed(() => {
-    const pane = current();
-    return mixed()
-      ? matchingCombinedChanges(parts(), query(), pane.actions.hunks())
-      : matchingChanges(pane.patch() ?? "", query(), pane.actions.hunks());
-  });
+  const results = computed(() => matchingChanges(patch() ?? "", query(), actions.hunks()));
   function findChange(direction: number) {
     const ids = results();
     if (!ids.length) return;
-    const nav = current().nav;
     const from = nav.current() ?? -1;
     const target =
       direction > 0
@@ -165,9 +117,9 @@ function Preview(p: {
         : (ids.findLast((id) => id < from) ?? ids.at(-1)!);
     nav.go(target);
   }
-  const canJump = () => shortcutEnabled() && !loadingPair() && !!current().patch();
-  shortcut("next", () => void current().nav.jump(true), { when: "notEditing" }, canJump);
-  shortcut("previous", () => void current().nav.jump(false), { when: "notEditing" }, canJump);
+  const canJump = () => shortcutEnabled() && !!patch();
+  shortcut("next", () => void nav.jump(true), { when: "notEditing" }, canJump);
+  shortcut("previous", () => void nav.jump(false), { when: "notEditing" }, canJump);
   const options = w.diffOptions;
   let previous = options(),
     alive = true;
@@ -190,16 +142,19 @@ function Preview(p: {
     });
   }
   function linePart() {
-    const pane = current();
-    if (mixed())
-      return pane.actions.selectedPart() ?? parts().find((part) => part.file === pane.file());
-    const file = pane.file();
-    const patch = pane.patch();
+    if (net()) {
+      const selected = actions.selectedPart();
+      return (
+        selected &&
+        parts().find(({ file, patch }) => file === selected.file && patch === selected.patch)
+      );
+    }
+    const file = w.active();
+    const patch = preview().patch;
     return file && patch ? { file, patch } : undefined;
   }
   const maySelectLines = () => {
-    const pane = current();
-    const file = pane.actions.selectedPart()?.file ?? pane.file();
+    const file = actions.selectedPart()?.file ?? w.active();
     return file?.status === "M" && (file.source === "index" || file.source === "work");
   };
   function canSelectLines() {
@@ -207,7 +162,6 @@ function Preview(p: {
       !w.expandedDiff() &&
       maySelectLines() &&
       !!linePart() &&
-      !loadingPair() &&
       !options().ignore &&
       !w.writing() &&
       !w.pending() &&
@@ -215,16 +169,13 @@ function Preview(p: {
     );
   }
   const pending = () => w.holdDiff() && !w.active() && w.busy().includes("Details");
-  const otherError = () => w.otherDiff()?.error || w.errors()["Other Diff"];
-  const PrimaryHeaderActions = primary.actions.HeaderActions;
-  function DiffPane(p: { pane: typeof primary; error?: string; title?: "Staged" | "Unstaged" }) {
-    const { file, preview, patch, nav, actions, active, activate } = p.pane;
-    const { Floating, HeaderActions } = actions;
-    const renderKey = computed(() => ({
-      file: file(),
-      patch: patch(),
-      geometry: options().size + ":" + options().mode,
-    }));
+  function DiffPane(p: { error?: string }) {
+    const geometry = () => options().size + ":" + options().mode;
+    const renderKey = computed(() =>
+      net()
+        ? JSON.stringify([file()?.path, patch(), geometry()])
+        : { file: file(), patch: patch(), geometry: geometry() },
+    );
     function reloadImage(zoom: number) {
       const selected = w.active();
       if (selected) w.showFile(selected, false, zoom);
@@ -260,33 +211,7 @@ function Preview(p: {
       return [change?.source === "untracked" ? "Empty" : "Index", "Working Tree"];
     }
     return (
-      <View class="flex-1 min-h-0" onFocusIn={activate}>
-        <If when={p.title}>
-          <View
-            class="flex-row items-center gap-2 px-3"
-            style={{
-              height: 30,
-              flexShrink: 0,
-              backgroundColor: colors().toolbar,
-              borderBottomWidth: 1,
-              borderColor: colors().line,
-            }}
-          >
-            <View
-              role="button"
-              class="justify-center h-full rounded hover:bg-black/5 dark:hover:bg-white/10"
-              accessibilityLabel={p.title}
-              accessibilityState={{ selected: active() }}
-              onPress={activate}
-            >
-              <Label text={t(p.title!)} bold size="small" tone={active() ? "accent" : "ink"} />
-            </View>
-            <If when={patch() && nav.stats().hunks}>
-              <ChangeStats summary added={nav.stats().added} deleted={nav.stats().deleted} />
-            </If>
-            <HeaderActions />
-          </View>
-        </If>
+      <View class="flex-1 min-h-0">
         <If when={preview().info}>
           {(info) => (
             <View class="px-3 py-1" style={{ backgroundColor: colors().sidebar }}>
@@ -339,7 +264,7 @@ function Preview(p: {
               </View>
             }
           >
-            <If when={options().mode === "Split" && !mixed()}>
+            <If when={options().mode === "Split" && !net()}>
               <View
                 class="flex-row items-center px-2"
                 style={{ height: 21, backgroundColor: colors().sidebar }}
@@ -360,26 +285,22 @@ function Preview(p: {
                 <View style={{ width: 22, backgroundColor: colors().sidebar }} />
               </If>
               <Each of={[renderKey()]}>
-                {(layoutKey) => (
+                {() => (
                   <DiffView
-                    accessibilityLabel={p.title ? p.title + " code diff" : "Code diff"}
-                    onMouseUp={activate}
+                    accessibilityLabel="Code diff"
                     selectLineOnPress
-                    onLineSelectionChange={(e) => {
-                      if (e.range) activate();
-                      actions.line(e.range);
-                    }}
+                    onLineSelectionChange={(e) => actions.line(e.range)}
                     onHunkBoundsChange={(e) => actions.bounds.set(e.hunkBounds)}
                     ref={(node) => {
                       actions.attach(node);
                       nav.attach(
                         node,
                         JSON.stringify([
-                          mixed() ? "mixed" : file()?.source,
+                          net() ? "net" : file()?.source,
                           file()?.path,
-                          file()?.revision?.sha ?? w.selected()?.sha,
+                          net() ? null : (file()?.revision?.sha ?? w.selected()?.sha),
                         ]),
-                        layoutKey().geometry +
+                        geometry() +
                           ":" +
                           options().wrap +
                           ":" +
@@ -395,28 +316,6 @@ function Preview(p: {
                     contextLines={w.expandedDiff() ? 2097152 : options().context}
                     class="flex-1"
                     patch={preview().patch}
-                    renderFileHeader={
-                      mixed()
-                        ? (section) => (
-                            <View
-                              class="flex-1 flex-row items-center gap-2 px-2"
-                              style={{ backgroundColor: colors().sidebar }}
-                            >
-                              <Label
-                                text={t(section.index === 0 ? "Staged" : "Unstaged")}
-                                size="small"
-                                tone="muted"
-                                bold
-                              />
-                              <ChangeStats
-                                summary
-                                added={section.added}
-                                deleted={section.deleted}
-                              />
-                            </View>
-                          )
-                        : undefined
-                    }
                     styles={diffStyles()}
                     language={file()?.path}
                     inline={options().inline}
@@ -437,10 +336,7 @@ function Preview(p: {
                       role="button"
                       tooltip={<Hint label="Jump to change" />}
                       accessibilityLabel={"Jump to change " + (mark().index + 1)}
-                      onPress={() => {
-                        activate();
-                        nav.go(mark().index);
-                      }}
+                      onPress={() => nav.go(mark().index)}
                       class="absolute"
                       style={{
                         top: mark().top,
@@ -495,20 +391,16 @@ function Preview(p: {
                 borderColor: colors().line,
               }}
             >
-              <If when={!dual() && primary.patch() && primary.nav.stats().hunks}>
+              <If when={patch() && nav.stats().hunks}>
                 <View
                   testID="diff-line-stats"
                   class="flex-row items-center gap-1"
                   style={{ flexShrink: 0 }}
                 >
-                  <ChangeStats
-                    summary
-                    added={primary.nav.stats().added}
-                    deleted={primary.nav.stats().deleted}
-                  />
+                  <ChangeStats summary added={nav.stats().added} deleted={nav.stats().deleted} />
                 </View>
               </If>
-              <If when={!w.otherDiff() && file().source !== "commit"}>
+              <If when={!net() && !w.otherDiff() && file().source !== "commit"}>
                 <View class="px-2" style={{ flexShrink: 0 }}>
                   <Label
                     text={t(file().source === "index" ? "Index" : "Local")}
@@ -523,14 +415,12 @@ function Preview(p: {
               >
                 <CopyPath path={file().path} oldPath={file().oldPath} bold textWidth />
               </View>
-              <If
-                when={file().source !== "conflict" && !file().object && !current().preview().media}
-              >
+              <If when={file().source !== "conflict" && !file().object && !preview().media}>
                 <Button
                   compact
                   label="Find in changes"
                   icon="Search"
-                  disabled={loadingPair() || !current().patch()}
+                  disabled={!patch()}
                   action={() => searchOpen.set(!searchOpen())}
                 />
               </If>
@@ -575,13 +465,11 @@ function Preview(p: {
                   <Icon name="GitBranch" color={colors().ink} />
                 </MenuButton>
               </If>
-              <If
-                when={file().source !== "conflict" && !file().object && !current().preview().media}
-              >
+              <If when={file().source !== "conflict" && !file().object && !preview().media}>
                 <DiffToolbar
                   options={options()}
                   save={save}
-                  nav={current().nav}
+                  nav={nav}
                   expanded={w.expandedDiff()}
                   expand={() => w.showFile(file(), true)}
                   collapse={() => w.showFile(file())}
@@ -617,10 +505,8 @@ function Preview(p: {
               />
               <Button compact label="Close diff" icon="X" action={() => w.showFile(null)} />
             </View>
-            <If when={!dual() && !loadingPair()}>
-              <PrimaryHeaderActions />
-            </If>
-            <If when={searchOpen() && !!current().patch() && !covered() && !loadingPair()}>
+            <HeaderActions />
+            <If when={searchOpen() && !!patch() && !covered()}>
               <View
                 class="flex-row items-center gap-1 px-3 py-1"
                 style={{ backgroundColor: colors().toolbar }}
@@ -665,32 +551,7 @@ function Preview(p: {
                 />
               </View>
             </If>
-            <If when={loadingPair() && !covered()}>
-              <View class="flex-1 items-center justify-center px-4">
-                <Label text={t("Loading diff…")} tone="muted" />
-              </View>
-            </If>
-            <If when={!loadingPair() && !dual()}>
-              <DiffPane pane={primary} error={w.errors().Diff} />
-            </If>
-            <If when={dual()}>
-              <Each of={[file().source === "index"]}>
-                {(stagedFirst) => (
-                  <>
-                    <DiffPane
-                      pane={stagedFirst() ? primary : other}
-                      error={stagedFirst() ? w.errors().Diff : otherError()}
-                      title="Staged"
-                    />
-                    <DiffPane
-                      pane={stagedFirst() ? other : primary}
-                      error={stagedFirst() ? otherError() : w.errors().Diff}
-                      title="Unstaged"
-                    />
-                  </>
-                )}
-              </Each>
-            </If>
+            <DiffPane error={!net() && !loadingNet() ? w.errors().Diff : undefined} />
           </View>
         )}
       </If>

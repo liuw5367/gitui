@@ -19,10 +19,10 @@ import { FeedbackContext } from "../ui/Feedback";
 import { editGroups, ranges, selectedIds } from "../ui/diff/selection";
 import { parsePatch, selectedPatch, type PartialAction } from "../git/partial";
 import type { Change } from "../git/parse";
-import type { DiffPart } from "../ui/diff/combined";
+import { stagingLineMap, type DiffPart } from "../ui/diff/combined";
 import type { Workbench } from "./workbench";
 
-type Target = { rows: DiffLineRange[]; hunk?: number; part?: number };
+type Target = { rows: DiffLineRange[]; hunk?: number; part?: DiffPart };
 
 export function diffActions(
   w: Workbench,
@@ -31,6 +31,7 @@ export function diffActions(
   activeTools: () => boolean,
   restoreActions: () => void,
   parts: () => DiffPart[] = () => [],
+  combined: () => boolean = () => false,
 ) {
   const copy = useCopy(),
     notify = FeedbackContext();
@@ -51,22 +52,41 @@ export function diffActions(
   const size = signal({ width: 0, height: 0 }),
     offset = signal(0);
   const visible = computed(() => visibleChanges(bounds(), offset(), size().height));
-  const combined = () => parts().length > 1;
-  const partFor = (hunk: number) => parts()[hunks().find((h) => h.index === hunk)?.file ?? -1];
+  const mapping = computed(() => {
+    const patch = patchForSide();
+    if (!combined() || !patch || !parts().length || !hunks().length) return null;
+    try {
+      const display = parsePatch(patch);
+      return {
+        display,
+        map: stagingLineMap(display, parts()),
+        groups: editGroups(display, hunks()).groups,
+      };
+    } catch {
+      return null;
+    }
+  });
+  function source(ids: Iterable<number> | undefined) {
+    const map = mapping()?.map;
+    if (!map || !ids) return null;
+    let part: DiffPart | undefined;
+    const original = new Set<number>();
+    for (const id of ids) {
+      const entry = map.get(id);
+      if (!entry || (part && entry.part !== part)) return null;
+      part = entry.part;
+      original.add(entry.id);
+    }
+    return part ? { part, ids: original } : null;
+  }
+  const partEdit = (index: number) => source(mapping()?.groups[index]);
   const selectedPart = () => {
     const item = target();
-    return combined() && item ? (parts()[item.part ?? -1] ?? null) : null;
+    if (!combined() || !item) return null;
+    return item.hunk === undefined ? (item.part ?? null) : (partEdit(item.hunk)?.part ?? null);
   };
   const selectedFile = () => selectedPart()?.file ?? fileForSide();
   const selectedPatchText = () => selectedPart()?.patch ?? patchForSide();
-  const partEdits = (h: DiffHunk) => {
-    const part = parts()[h.file];
-    if (!part || part.file.status !== "M") throw Error("Use whole-file actions for this patch.");
-    const local = hunks().filter((row) => row.file === h.file);
-    return editGroups(parsePatch(part.patch), local).groups[
-      local.findIndex((row) => row.index === h.index)
-    ];
-  };
   const rail = () =>
     combined() ||
     (!!patchForSide() &&
@@ -92,7 +112,14 @@ export function diffActions(
     return new Set(w.checked().has(id) ? edits().ids : []);
   });
   function state(hunk: number) {
-    if (w.lists().staging) return combined() ? partFor(hunk)?.file.source === "index" : index();
+    if (w.lists().staging)
+      return combined()
+        ? partEdit(hunk)?.part.file.source === "index"
+          ? true
+          : partEdit(hunk)
+            ? false
+            : "mixed"
+        : index();
     const ids = edits().groups[hunk] ?? [];
     return selectionState(ids.filter((id) => checked().has(id)).length, ids.length);
   }
@@ -141,49 +168,23 @@ export function diffActions(
     view?.setSelectedLines(null);
     select(null);
   }
+  effect(() => {
+    const item = target();
+    if (combined() && item?.part && !parts().includes(item.part)) clear();
+  });
   async function resolveCombinedLine(node: DiffViewRef, range: DiffLineRange, item: Target) {
+    const snapshot = mapping();
+    if (!snapshot) return;
     try {
-      const [first, last] = await Promise.all([
-        node.lineInfo(range.side, range.start),
-        node.lineInfo(range.side, range.end),
-      ]);
-      if (
-        node !== view ||
-        target() !== item ||
-        !first ||
-        !last ||
-        first.file == null ||
-        first.file !== last.file
-      )
-        return;
-      const part = parts()[first.file];
-      if (!part || part.file.status !== "M") return;
-      let offset = 0;
-      for (const prior of parts().slice(0, first.file)) {
-        const parsed = parsePatch(prior.patch);
-        offset += parsed.blocks
-          .flatMap((b) => b.lines)
-          .filter((l) =>
-            range.side === "old" ? l.before !== undefined : l.after !== undefined,
-          ).length;
+      const ids = await selectedIds(node, snapshot.display, [range]);
+      if (node !== view || target() !== item || snapshot !== mapping()) return;
+      const result = source(ids);
+      if (result) {
+        target.set({ ...item, part: result.part });
+        lineIds.set(result.ids);
       }
-      const local = { ...range, start: range.start - offset, end: range.end - offset };
-      const ids = await selectedIds(
-        {
-          lineInfo: async (side, line) => {
-            const info = await node.lineInfo(side, line + offset);
-            return info && info.file === first.file ? { ...info, file: 0, line } : null;
-          },
-        },
-        parsePatch(part.patch),
-        [local],
-      );
-      if (node === view && target() === item) {
-        target.set({ ...item, part: first.file });
-        lineIds.set(ids);
-      }
-    } catch (error) {
-      if (node === view && target() === item) notify(String(error), true);
+    } catch {
+      // 上下文或跨基线选区不提供写操作。
     }
   }
   function line(range: DiffLineRange | null) {
@@ -227,21 +228,21 @@ export function diffActions(
   function hunk(h: DiffHunk) {
     if (target()?.hunk === h.index) return;
     if (target() && target()?.hunk === undefined) view?.setSelectedLines(null);
-    select({ rows: ranges({ ...h, file: 0 }), hunk: h.index, part: h.file });
+    select({ rows: ranges(h), hunk: h.index });
   }
   function toggle(h: DiffHunk) {
     hold();
     if (combined()) {
       try {
-        const part = partFor(h.index);
-        const ids = partEdits(h);
-        if (!part || !ids?.length) return;
+        const edit = partEdit(h.index);
+        if (!edit) return;
+        const { part, ids } = edit;
         clear();
         void w.applyPartial(
           part.file,
           part.patch,
           w.diffOptions().context,
-          new Set(ids),
+          ids,
           part.file.source === "index" ? "Unstage lines" : "Stage lines",
         );
       } catch (error) {
@@ -302,7 +303,11 @@ export function diffActions(
     (!combined() || !!selectedPart()) &&
     (index() || selectedFile()?.source === "work") &&
     !w.pending();
-  const busy = () => !!w.writing() || w.busy().includes("Changes") || w.lines();
+  const busy = () =>
+    !!w.writing() ||
+    w.busy().includes("Changes") ||
+    w.lines() ||
+    (combined() && w.busy().some((task) => ["Diff", "Other Diff", "Staging Diff"].includes(task)));
   async function run(action: PartialAction | "Copy patch" | "Copy text") {
     const node = view,
       item = target(),
@@ -322,7 +327,7 @@ export function diffActions(
       const parsed = parsePatch(patch);
       const ids = combined()
         ? item.hunk !== undefined
-          ? new Set(partEdits(hunks().find((h) => h.index === item.hunk)!))
+          ? partEdit(item.hunk)?.ids
           : lineIds()
         : await selectedIds(node, parsed, item.rows);
       if (!ids?.size) return;
@@ -360,9 +365,9 @@ export function diffActions(
   const narrow = () => size().width < 330;
   const stage = () => (index() ? "Unstage lines" : "Stage lines");
   function editorRow(item: Target) {
-    if (combined()) return undefined;
     const file = fileForSide();
-    return file?.source === "work" &&
+    return file &&
+      (file.source === "work" || (combined() && file.source === "index")) &&
       file.status !== "D" &&
       !file.binary &&
       !file.submodule &&
@@ -437,7 +442,7 @@ export function diffActions(
     check(next);
   }
   const stageLabel = (hunk?: number) =>
-    (hunk !== undefined && combined() ? partFor(hunk)?.file.source === "index" : index())
+    (hunk !== undefined && combined() ? partEdit(hunk)?.part.file.source === "index" : index())
       ? "Unstage"
       : "Stage";
   function Floating() {
@@ -447,11 +452,7 @@ export function diffActions(
           <Each of={visible()}>
             {(row) => (
               <Checkbox
-                disabled={
-                  busy() ||
-                  !!w.pending() ||
-                  (combined() && partFor(row().index)?.file.status !== "M")
-                }
+                disabled={busy() || !!w.pending() || (combined() && !partEdit(row().index))}
                 checked={state(row().index) === true}
                 indeterminate={state(row().index) === "mixed"}
                 accessibilityLabel={

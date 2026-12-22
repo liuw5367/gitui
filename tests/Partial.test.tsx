@@ -1,5 +1,24 @@
 import { expect, test } from "nsh/test";
 import { partial, parsePatch, selectedPatch } from "../src/git/partial";
+import { stagingLineMap, type DiffPart } from "../src/ui/diff/combined";
+
+test("net diff keeps original edit order after staging changes at shifted lines", () => {
+  const header = "diff --git a/a b/a\nindex 123..456 100644\n--- a/a\n+++ b/a\n";
+  const display = parsePatch(header + "@@ -0,0 +1 @@\n+first\n@@ -8 +9 @@\n-old\n+last\n");
+  const early = header + "@@ -0,0 +1 @@\n+first\n";
+  const edit = (old: number, next: number) => header + `@@ -${old} +${next} @@\n-old\n+last\n`;
+  function part(source: "index" | "work", patch: string): DiffPart {
+    return { file: { path: "a", source, status: "M" }, patch };
+  }
+  const first = stagingLineMap(display, [part("index", early), part("work", edit(9, 9))]);
+  expect([...first.values()].map((row) => row.part.file.source)).toEqual(["index", "work", "work"]);
+  const second = stagingLineMap(display, [part("index", edit(8, 8)), part("work", early)]);
+  expect([...second.values()].map((row) => row.part.file.source)).toEqual([
+    "work",
+    "index",
+    "index",
+  ]);
+});
 
 test("partially selected edits preserve the untouched source on each side", () => {
   const patch = parsePatch(

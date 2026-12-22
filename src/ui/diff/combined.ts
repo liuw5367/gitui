@@ -1,37 +1,55 @@
 import type { Change } from "../../git/parse";
-import type { DiffHunk } from "nsh/base";
-import { matchingChanges } from "./search";
+import { changed, parsePatch, type PartialPatch, type PatchLine } from "../../git/partial";
 
 export type DiffPart = { file: Change; patch: string };
 
-// 仅用于渲染。两份真实补丁以独立的文件索引进入同一个原生滚动视图，写入时仍使用原补丁。
-export function combinedPatch(parts: DiffPart[]) {
-  return parts
-    .map(({ patch, file }, i) => {
-      const name = `gitui-${i}-${file.source}`;
-      const lines = patch.split("\n");
-      const first = lines.findIndex((line) => line.startsWith("@@ "));
-      const display = lines
-        .map((line, n) => {
-          if (n === 0 && line.startsWith("diff --git ")) return `diff --git a/${name} b/${name}`;
-          if (first >= 0 && n < first && line.startsWith("--- ") && line !== "--- /dev/null")
-            return `--- a/${name}`;
-          if (first >= 0 && n < first && line.startsWith("+++ ") && line !== "+++ /dev/null")
-            return `+++ b/${name}`;
-          return line;
-        })
-        .join("\n");
-      return display.endsWith("\n") ? display : display + "\n";
-    })
-    .join("");
+// 只映射在另一份补丁中没有被替换的行；补丁上下文之外按累计行数偏移。
+function translate(patch: PartialPatch | undefined, number: number, reverse: boolean) {
+  let delta = 0;
+  for (const block of patch?.blocks ?? []) {
+    const from = reverse ? "after" : "before";
+    const to = reverse ? "before" : "after";
+    const start = reverse ? block.next : block.old;
+    const rows = block.lines.filter((line) => line[from] !== undefined);
+    if (number < start || (!rows.length && number === start)) break;
+    if (number < start + rows.length) return rows[number - start]?.[to];
+    delta += block.lines.filter((line) => line[to] !== undefined).length - rows.length;
+  }
+  return number + delta;
 }
 
-export function matchingCombinedChanges(parts: DiffPart[], query: string, hunks: DiffHunk[]) {
-  return parts.flatMap((part, file) =>
-    matchingChanges(
-      part.patch,
-      query,
-      hunks.filter((h) => h.file === file).map((h) => ({ ...h, file: 0 })),
-    ),
+export function stagingLineMap(display: PartialPatch, parts: DiffPart[]) {
+  const parsed = parts.map((part) => parsePatch(part.patch));
+  const staged = parsed[parts.findIndex((part) => part.file.source === "index")];
+  const work = parsed[parts.findIndex((part) => part.file.source === "work")];
+  const byLine = new Map<string, { part: DiffPart; id: number }[]>();
+  const key = (line: PatchLine, number: number) => JSON.stringify([number, line.raw]);
+  for (const [i, part] of parts.entries()) {
+    if (part.file.status !== "M" || !["work", "index"].includes(part.file.source)) continue;
+    for (const line of parsed[i].blocks.flatMap((block) => block.lines).filter(changed)) {
+      const stagedSide = part.file.source === "index";
+      const number =
+        line.before !== undefined
+          ? stagedSide
+            ? line.before
+            : translate(staged, line.before, true)
+          : stagedSide
+            ? translate(work, line.after!, false)
+            : line.after;
+      if (number === undefined) continue;
+      const id = key(line, number);
+      const found = byLine.get(id) ?? [];
+      found.push({ part, id: line.id });
+      byLine.set(id, found);
+    }
+  }
+  return new Map(
+    display.blocks
+      .flatMap((block) => block.lines)
+      .filter(changed)
+      .flatMap((line) => {
+        const found = byLine.get(key(line, line.before ?? line.after!));
+        return found?.length === 1 ? [[line.id, found[0]] as const] : [];
+      }),
   );
 }
