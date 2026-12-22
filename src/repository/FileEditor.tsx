@@ -307,11 +307,19 @@ export function FileEditor(p: { w: Workbench }) {
             else={
               <>
                 <Button
+                  compact
+                  icon="RefreshCw"
                   label="Reload"
                   disabled={!current() || !!w.writing()}
                   action={() => (dirty() ? reload.set(true) : show(current()!))}
                 />
-                <Button label="Save" primary disabled={blocked() || !dirty()} action={save} />
+                <Button
+                  compact
+                  icon="Save"
+                  label="Save"
+                  disabled={blocked() || !dirty()}
+                  action={save}
+                />
               </>
             }
           >
@@ -332,6 +340,7 @@ export function FileEditor(p: { w: Workbench }) {
           <View class="p-2" style={{ width: treeWidth(), backgroundColor: colors().sidebar }}>
             <FileTree
               rootOnly
+              revealCurrent
               groups={[{ title: "Files", files: files() }]}
               select={show}
               current={current()}

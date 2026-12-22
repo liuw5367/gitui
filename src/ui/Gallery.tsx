@@ -39,7 +39,7 @@ const pages = [
 ] as const;
 const glyphs: IconName[][] = [
   ["GitBranch", "GitCommitHorizontal", "GitMerge", "FolderGit2"],
-  ["ArrowDown", "ArrowUp", "RefreshCw", "Check"],
+  ["ArrowDown", "ArrowUp", "RefreshCw", "Save", "Check"],
   ["PanelLeft", "Maximize2", "Minimize2", "Columns2"],
   ["Folder", "FileCode", "FileText", "Copy"],
   ["Keyboard", "Rows2"],

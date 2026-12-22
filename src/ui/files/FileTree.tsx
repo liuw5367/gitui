@@ -41,6 +41,7 @@ export function FileTree(p: {
   error?: (message: string) => void;
   gutter?: number;
   rootOnly?: boolean;
+  revealCurrent?: boolean;
   resetKey?: string;
   checked?: Set<string>;
   mixed?: Set<string>;
@@ -93,6 +94,49 @@ export function FileTree(p: {
     selected.set(new Set());
     cursor.set("");
     anchor.set("");
+  });
+  // 只在编辑器切换文件时定位，允许用户随后自由滚动、筛选或折叠目录。
+  let revealed = "";
+  let scrollTimer: number | undefined;
+  cleanup(() => clearTimeout(scrollTimer));
+  effect(() => {
+    if (!p.revealCurrent) return;
+    const path = p.current?.path ?? "";
+    if (path === revealed) return;
+    clearTimeout(scrollTimer);
+    if (!path) {
+      revealed = "";
+      selected.set(new Set());
+      cursor.set("");
+      anchor.set("");
+      return;
+    }
+    const group = p.groups.find((g) => g.files.some((file) => file.path === path));
+    if (!group) return;
+    revealed = path;
+    if (!path.toLowerCase().includes(query().trim().toLowerCase())) search("");
+    const groupId = "group:" + group.title;
+    const next = new Set(closed());
+    let changed = next.delete(groupId);
+    // 默认折叠时集合记录展开的目录，全部展开后则记录折叠的目录。
+    for (let i = path.indexOf("/"); i >= 0; i = path.indexOf("/", i + 1)) {
+      const key = groupId + "/" + path.slice(0, i + 1);
+      if (next.has(key) === rootOnly()) continue;
+      if (rootOnly()) next.add(key);
+      else next.delete(key);
+      changed = true;
+    }
+    if (changed) closed.set(next);
+    const row = visible().find((item) => item.file?.path === path);
+    if (!row || (cursor() === row.id && selected().has(row.id))) return;
+    selected.set(new Set([row.id]));
+    cursor.set(row.id);
+    anchor.set(row.id);
+    // 等待虚拟列表应用展开后的行，再按最新索引滚动。
+    scrollTimer = setTimeout(() => {
+      const index = visible().findIndex((item) => item.id === row.id);
+      if (index >= 0) list?.scrollToIndex({ index, animated: false, viewPosition: 0.5 });
+    }, 0);
   });
   function collapse() {
     closed.set(collapsedIds(p.groups, mode()));
@@ -322,6 +366,11 @@ export function FileTree(p: {
               />
             </If>
             <View
+              testID={
+                p.revealCurrent && selected().has(row().id)
+                  ? "editor-selected:" + row().file?.path
+                  : undefined
+              }
               role="button"
               focusable
               accessibilityLabel={row().file?.path ?? row().title}
