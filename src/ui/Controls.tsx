@@ -72,6 +72,8 @@ export function Hint(p: { label: string; shortcut?: string }) {
 export function Button(p: {
   label: string;
   icon?: IconName;
+  iconSize?: number;
+  labelSize?: keyof typeof type;
   compact?: boolean;
   small?: boolean;
   primary?: boolean;
@@ -104,7 +106,7 @@ export function Button(p: {
         {(icon) => (
           <Icon
             name={icon()}
-            size={p.compact || p.small ? glyph.small : glyph.normal}
+            size={p.iconSize ?? (p.compact || p.small ? glyph.small : glyph.normal)}
             color={p.primary ? colors().contrast : colors().ink}
           />
         )}
@@ -112,7 +114,7 @@ export function Button(p: {
       <If when={!p.compact}>
         <Label
           text={t(p.label)}
-          size={p.small ? "meta" : undefined}
+          size={p.labelSize ?? (p.small ? "meta" : undefined)}
           bold={p.primary}
           tone={p.primary ? "contrast" : "ink"}
         />

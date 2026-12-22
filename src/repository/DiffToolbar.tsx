@@ -24,6 +24,7 @@ export function DiffToolbar(p: {
     <>
       <If when={p.nav.stats().hunks}>
         <Button
+          iconSize={12}
           compact
           label="Previous change"
           shortcut={shortcutLabel("previous")}
@@ -31,6 +32,7 @@ export function DiffToolbar(p: {
           action={() => void p.nav.jump(false)}
         />
         <Button
+          iconSize={12}
           compact
           label="Next change"
           shortcut={shortcutLabel("next")}
@@ -95,7 +97,7 @@ export function DiffToolbar(p: {
       >
         <Icon
           name="SlidersHorizontal"
-          size={14}
+          size={12}
           color={
             p.expanded || p.options.ignore || p.options.context !== 3
               ? colors().accent

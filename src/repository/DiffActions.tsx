@@ -392,6 +392,8 @@ export function diffActions(w: Workbench, restoreActions: () => void) {
           >
             <If when={confirm()}>
               <Button
+                iconSize={12}
+                labelSize="small"
                 small
                 label="Confirm discard"
                 icon="RotateCcwClock"
@@ -402,6 +404,8 @@ export function diffActions(w: Workbench, restoreActions: () => void) {
             <If when={!confirm()}>
               <If when={rail() && !writable() && !w.pending()}>
                 <Button
+                  iconSize={12}
+                  labelSize="small"
                   small
                   icon="RotateCcwClock"
                   label="Restore change actions"
@@ -410,6 +414,8 @@ export function diffActions(w: Workbench, restoreActions: () => void) {
               </If>
               <If when={writable()}>
                 <Button
+                  iconSize={12}
+                  labelSize="small"
                   small
                   label={
                     w.lists().staging
@@ -436,6 +442,8 @@ export function diffActions(w: Workbench, restoreActions: () => void) {
                 />
                 <If when={!w.lists().staging}>
                   <Button
+                    iconSize={12}
+                    labelSize="small"
                     small
                     label={index() ? "Unstage" : "Stage"}
                     icon={index() ? "Minus" : "Plus"}
@@ -445,6 +453,8 @@ export function diffActions(w: Workbench, restoreActions: () => void) {
                 </If>
                 <If when={!index() && !narrow()}>
                   <Button
+                    iconSize={12}
+                    labelSize="small"
                     small
                     label="Discard…"
                     icon="RotateCcwClock"
@@ -461,13 +471,21 @@ export function diffActions(w: Workbench, restoreActions: () => void) {
                 style={{ height: layout.search }}
                 tooltip={<Hint label="More" />}
               >
-                <Icon name="Ellipsis" size={14} color={colors().ink} />
+                <Icon name="Ellipsis" size={12} color={colors().ink} />
                 <If when={!narrow()}>
-                  <Label text={t("More")} size="meta" />
+                  <Label text={t("More")} size="small" />
                 </If>
               </MenuButton>
             </If>
-            <Button compact small label="Clear selection" icon="X" action={clear} />
+            <Button
+              iconSize={12}
+              labelSize="small"
+              compact
+              small
+              label="Clear selection"
+              icon="X"
+              action={clear}
+            />
           </View>
         )}
       </If>

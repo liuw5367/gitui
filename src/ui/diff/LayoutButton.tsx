@@ -8,6 +8,7 @@ export function LayoutButton(p: {
   const split = () => p.mode === "Split";
   return (
     <Button
+      iconSize={12}
       compact
       label={split() ? "Switch to unified diff" : "Switch to split diff"}
       icon={split() ? "Columns2" : "Rows2"}
