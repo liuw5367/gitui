@@ -32,6 +32,7 @@ export function Browser() {
   const error = signal("");
   const writing = signal(false);
   const busy = signal(false);
+  const starting = signal(true);
   let pending: Git | undefined;
   let alive = true;
   let generation = 0;
@@ -70,17 +71,21 @@ export function Browser() {
       }
     }
   }
-  void loadSettings().then(() => {
-    if (alive) void checkOnLaunch(settings().updates, settings().language === "中文");
-    return recent()
-      .then((items) => {
-        if (!alive || generation) return;
-        paths.set(items);
-        if (settingsError()) return;
-        if (items.length && settings().git.reopen) void activate(items[0]);
-      })
-      .catch(() => error.set("Unable to read recent repositories"));
-  });
+  void loadSettings()
+    .then(async () => {
+      if (alive) void checkOnLaunch(settings().updates, settings().language === "中文");
+      await recent()
+        .then(async (items) => {
+          if (!alive || generation) return;
+          paths.set(items);
+          if (settingsError()) return;
+          if (items.length && settings().startupPage === "Repository") await activate(items[0]);
+        })
+        .catch(() => error.set("Unable to read recent repositories"));
+    })
+    .finally(() => {
+      if (alive) starting.set(false);
+    });
   async function browse() {
     if (writing()) return;
     const token = ++generation;
@@ -159,7 +164,13 @@ export function Browser() {
   const firstMatch = () => recentMatches()[0] ?? scannedMatches()[0] ?? "";
   return (
     <View class="flex-1" style={{ backgroundColor: colors().sidebar }}>
-      <If when={!session()}>
+      <If when={starting() && !session()}>
+        <TitleBar accessibilityLabel="Startup title bar" style={{ height: layout.toolbar }} />
+        <View class="flex-1 items-center justify-center">
+          <Label text={t("Loading…")} tone="muted" />
+        </View>
+      </If>
+      <If when={!starting() && !session()}>
         <TitleBar accessibilityLabel="Welcome title bar" style={{ height: layout.toolbar }} />
       </If>
       <If when={!!session()}>
@@ -174,7 +185,7 @@ export function Browser() {
       <If when={picker() && current()}>
         <View class="absolute inset-0" onPress={toggle} />
       </If>
-      <If when={!current() || picker()}>
+      <If when={!starting() && (!current() || picker())}>
         <View
           class="absolute self-center p-3 gap-2 shadow-lg"
           style={{

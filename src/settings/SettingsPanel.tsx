@@ -220,6 +220,19 @@ export function SettingsPanel(p: { close: () => void; open: (path: string) => vo
                   />
                   <View class="px-4" style={box()}>
                     <View class="flex-row items-center py-3">
+                      <Label grow text={t("Startup page")} />
+                      <View style={{ width: 218 }}>
+                        <Segments
+                          label="Startup page"
+                          options={["Welcome", "Repository"]}
+                          value={draft().startupPage}
+                          change={(v) =>
+                            patch({ startupPage: v === "Welcome" ? "Welcome" : "Repository" })
+                          }
+                        />
+                      </View>
+                    </View>
+                    <View class="flex-row items-center py-3" style={footer()}>
                       <Label grow text={zh() ? "界面语言" : "Language"} />
                       <View style={{ width: 218 }}>
                         <Segments

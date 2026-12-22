@@ -55,6 +55,14 @@ test("keyboard mapping rejects reserved and duplicate combinations and preserves
 });
 
 import { gitDefaults, parseGit } from "../src/settings/git";
+import { parseStartupPage } from "../src/settings/store";
+
+test("startup page preserves the old reopen preference unless explicitly set", () => {
+  expect(parseStartupPage(undefined, false)).toBe("Welcome");
+  expect(parseStartupPage(undefined, true)).toBe("Repository");
+  expect(parseStartupPage("Repository", false)).toBe("Repository");
+  expect(parseStartupPage("Welcome", true)).toBe("Welcome");
+});
 test("git settings preserve legacy auto stash without silently changing new repositories", () => {
   expect(parseGit()).toEqual(gitDefaults);
   expect(parseGit(undefined, true).autoStash).toBe(true);

@@ -6,7 +6,7 @@ import type { GitPreferences } from "../git";
 
 export function GitPage(p: { value: GitPreferences; change: (git: GitPreferences) => void }) {
   const patch = (v: Partial<GitPreferences>) => p.change({ ...p.value, ...v });
-  function toggle(key: "autoStash" | "reopen" | "clearMessage", en: string, cn: string) {
+  function toggle(key: "autoStash" | "clearMessage", en: string, cn: string) {
     return (
       <View class="flex-row items-center">
         <Label grow text={zh() ? cn : en} />
@@ -25,7 +25,6 @@ export function GitPage(p: { value: GitPreferences; change: (git: GitPreferences
     <Scroll class="flex-1">
       <View class="gap-3">
         <View class="gap-3 p-3 rounded-lg" style={{ backgroundColor: colors().canvas }}>
-          {toggle("reopen", "Reopen last repository", "启动时打开上次仓库")}
           {toggle("autoStash", "Auto stash by default", "默认自动储藏并恢复")}
           <Label
             size="meta"

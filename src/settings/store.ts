@@ -11,6 +11,7 @@ import * as Storage from "./storage";
 import { configure, detect, system, type Tools, type Runtime } from "./tools";
 
 export type Settings = {
+  startupPage: "Welcome" | "Repository";
   performance: Performance;
   git: GitPreferences;
   keys: Bindings;
@@ -25,6 +26,7 @@ export type Settings = {
   scanResults?: Record<string, string[]>;
 };
 export const defaults: Settings = {
+  startupPage: "Repository",
   performance: historyDefaults,
   git: gitDefaults,
   keys: defaultKeys,
@@ -40,6 +42,10 @@ export const defaults: Settings = {
 export const settings = signal<Settings>(defaults);
 export const settingsError = signal("");
 const key = "gitui.settings.1";
+export function parseStartupPage(value: unknown, reopen: unknown): Settings["startupPage"] {
+  if (value === "Welcome" || value === "Repository") return value;
+  return reopen === false ? "Welcome" : defaults.startupPage;
+}
 export async function saveSettings(next: Settings, value: Runtime) {
   await Storage.setItem(key, JSON.stringify(next));
   configure(value);
@@ -65,6 +71,7 @@ export async function loadSettings() {
     if (style.family && !(await installed()).some((f) => f.family === style.family))
       style.family = "";
     settings.set({
+      startupPage: parseStartupPage(data.startupPage, data.git?.reopen),
       performance: parsePerformance(data.performance),
       git: parseGit(data.git, stash == null ? undefined : stash === "true"),
       keys: parseKeys(data.keys),

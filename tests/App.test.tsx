@@ -130,6 +130,21 @@ test("repository picker caps scanned fallback but not search results", async () 
   expect(app.texts()).toContain("scan-20");
 });
 
+test("startup page chooses welcome explicitly or falls back after an unavailable repository", async () => {
+  for (const startupPage of ["Welcome", "Repository"]) {
+    const app = await open("./DesktopPreview.tsx", {
+      platform: "macos",
+      storage: {
+        "gitui.settings.1": JSON.stringify({ startupPage }),
+        "recent.v1": JSON.stringify(["/fixture/no-such-repository"]),
+      },
+    });
+    await app.waitFor("Welcome title bar");
+    expect(app.texts()).toContain("Recent repositories");
+    expect(app.count("Repository path")).toBe(1);
+  }
+});
+
 test("Gallery checkboxes have compact labels and native mixed state", async () => {
   const app = await open("./GalleryPreview.tsx", { platform: "macos", width: 850, height: 700 });
   const state = () => app.accessibility("Select all")?.checked;
