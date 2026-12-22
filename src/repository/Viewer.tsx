@@ -1,4 +1,5 @@
 import { ExternalFileActions } from "../ui/files/ExternalFileActions";
+import { combinedPatch, matchingCombinedChanges } from "../ui/diff/combined";
 import { matchingChanges } from "../ui/diff/search";
 import { DiffToolbar } from "./DiffToolbar";
 import { VersionView, localVersionActions, versionActions } from "./VersionView";
@@ -66,7 +67,27 @@ function Preview(p: {
 }) {
   const { width, height, ratio, top } = p;
   const w = p.w;
-  const dual = () => w.otherDiff() !== null;
+  const parts = computed(() => {
+    const file = w.active();
+    const patch = w.preview().patch;
+    const other = w.otherDiff();
+    if (!file || !patch || !other?.preview.patch) return [];
+    const pair = [
+      { file, patch },
+      { file: other.file, patch: other.preview.patch },
+    ];
+    return file.source === "index" ? pair : pair.reverse();
+  });
+  const mixed = () => parts().length > 0;
+  const loadingPair = () =>
+    !mixed() &&
+    !!w.otherDiff() &&
+    w.busy().some((task) => task === "Diff" || task === "Other Diff");
+  const dual = () => !!w.otherDiff() && !mixed() && !loadingPair();
+  const primaryPreview = computed(() => {
+    const preview = w.preview();
+    return mixed() ? { ...preview, patch: combinedPatch(parts()) } : preview;
+  });
   const covered = () => w.editorPath() !== null || !!w.version();
   const shortcutEnabled = () => !covered() && !w.stashAction() && !w.filtering() && !w.lines();
   const focused = signal<Change["source"] | null>(null);
@@ -78,7 +99,7 @@ function Preview(p: {
     if (w.diffOptions().ignore) save({ ignore: false });
     else if (w.expandedDiff()) w.showFile(file);
   }
-  const primary = previewPane(w.active, w.preview, "Diff");
+  const primary = previewPane(w.active, primaryPreview, "Diff", parts);
   const other = previewPane(
     () => w.otherDiff()?.file ?? null,
     () => w.otherDiff()?.preview,
@@ -93,6 +114,7 @@ function Preview(p: {
     file: () => Change | null,
     data: () => PreviewData | undefined,
     errorKey: string,
+    partsForPane?: typeof parts,
   ) {
     const empty: PreviewData = {};
     const preview = () => data() ?? empty;
@@ -113,21 +135,25 @@ function Preview(p: {
       patch,
       () => active() && shortcutEnabled(),
       restoreActions,
+      partsForPane,
     );
     const fail = (message: string) =>
       w.errors.update((errors) => ({ ...errors, [errorKey]: message }));
     const nav = navigation(fail);
     effect(() => {
-      if (covered() || !patch()) {
+      if (covered() || loadingPair() || !patch()) {
         nav.reset();
         actions.reset();
       }
     });
     return { file, preview, patch, nav, actions, active, activate };
   }
-  const results = computed(() =>
-    matchingChanges(current().patch() ?? "", query(), current().actions.hunks()),
-  );
+  const results = computed(() => {
+    const pane = current();
+    return mixed()
+      ? matchingCombinedChanges(parts(), query(), pane.actions.hunks())
+      : matchingChanges(pane.patch() ?? "", query(), pane.actions.hunks());
+  });
   function findChange(direction: number) {
     const ids = results();
     if (!ids.length) return;
@@ -139,7 +165,7 @@ function Preview(p: {
         : (ids.findLast((id) => id < from) ?? ids.at(-1)!);
     nav.go(target);
   }
-  const canJump = () => shortcutEnabled() && !!current().patch();
+  const canJump = () => shortcutEnabled() && !loadingPair() && !!current().patch();
   shortcut("next", () => void current().nav.jump(true), { when: "notEditing" }, canJump);
   shortcut("previous", () => void current().nav.jump(false), { when: "notEditing" }, canJump);
   const options = w.diffOptions;
@@ -163,10 +189,25 @@ function Preview(p: {
       if (alive) w.errors.update((e) => ({ ...e, DiffSettings: "Could not save Diff settings" }));
     });
   }
+  function linePart() {
+    const pane = current();
+    if (mixed())
+      return pane.actions.selectedPart() ?? parts().find((part) => part.file === pane.file());
+    const file = pane.file();
+    const patch = pane.patch();
+    return file && patch ? { file, patch } : undefined;
+  }
+  const maySelectLines = () => {
+    const pane = current();
+    const file = pane.actions.selectedPart()?.file ?? pane.file();
+    return file?.status === "M" && (file.source === "index" || file.source === "work");
+  };
   function canSelectLines() {
     return (
       !w.expandedDiff() &&
-      !!current().patch() &&
+      maySelectLines() &&
+      !!linePart() &&
+      !loadingPair() &&
       !options().ignore &&
       !w.writing() &&
       !w.pending() &&
@@ -298,7 +339,7 @@ function Preview(p: {
               </View>
             }
           >
-            <If when={options().mode === "Split"}>
+            <If when={options().mode === "Split" && !mixed()}>
               <View
                 class="flex-row items-center px-2"
                 style={{ height: 21, backgroundColor: colors().sidebar }}
@@ -334,7 +375,7 @@ function Preview(p: {
                       nav.attach(
                         node,
                         JSON.stringify([
-                          file()?.source,
+                          mixed() ? "mixed" : file()?.source,
                           file()?.path,
                           file()?.revision?.sha ?? w.selected()?.sha,
                         ]),
@@ -354,6 +395,28 @@ function Preview(p: {
                     contextLines={w.expandedDiff() ? 2097152 : options().context}
                     class="flex-1"
                     patch={preview().patch}
+                    renderFileHeader={
+                      mixed()
+                        ? (section) => (
+                            <View
+                              class="flex-1 flex-row items-center gap-2 px-2"
+                              style={{ backgroundColor: colors().sidebar }}
+                            >
+                              <Label
+                                text={t(section.index === 0 ? "Staged" : "Unstaged")}
+                                size="small"
+                                tone="muted"
+                                bold
+                              />
+                              <ChangeStats
+                                summary
+                                added={section.added}
+                                deleted={section.deleted}
+                              />
+                            </View>
+                          )
+                        : undefined
+                    }
                     styles={diffStyles()}
                     language={file()?.path}
                     inline={options().inline}
@@ -445,7 +508,7 @@ function Preview(p: {
                   />
                 </View>
               </If>
-              <If when={!dual() && file().source !== "commit"}>
+              <If when={!w.otherDiff() && file().source !== "commit"}>
                 <View class="px-2" style={{ flexShrink: 0 }}>
                   <Label
                     text={t(file().source === "index" ? "Index" : "Local")}
@@ -467,7 +530,7 @@ function Preview(p: {
                   compact
                   label="Find in changes"
                   icon="Search"
-                  disabled={!current().patch()}
+                  disabled={loadingPair() || !current().patch()}
                   action={() => searchOpen.set(!searchOpen())}
                 />
               </If>
@@ -523,8 +586,7 @@ function Preview(p: {
                   expand={() => w.showFile(file(), true)}
                   collapse={() => w.showFile(file())}
                   lines={
-                    (current().file()?.source === "index" || current().file()?.source === "work") &&
-                    current().file()?.status === "M"
+                    maySelectLines()
                       ? {
                           id: "lines",
                           label: t("Select changes…"),
@@ -533,11 +595,9 @@ function Preview(p: {
                       : undefined
                   }
                   selectLines={() => {
-                    const pane = current();
-                    const source = pane.file();
-                    const patch = pane.patch();
-                    if (source && patch && canSelectLines()) {
-                      w.lineSelection.set({ file: source, patch });
+                    const part = linePart();
+                    if (part && canSelectLines()) {
+                      w.lineSelection.set(part);
                       w.lines.set(true);
                     }
                   }}
@@ -557,10 +617,10 @@ function Preview(p: {
               />
               <Button compact label="Close diff" icon="X" action={() => w.showFile(null)} />
             </View>
-            <If when={!dual()}>
+            <If when={!dual() && !loadingPair()}>
               <PrimaryHeaderActions />
             </If>
-            <If when={searchOpen() && !!current().patch() && !covered()}>
+            <If when={searchOpen() && !!current().patch() && !covered() && !loadingPair()}>
               <View
                 class="flex-row items-center gap-1 px-3 py-1"
                 style={{ backgroundColor: colors().toolbar }}
@@ -605,7 +665,15 @@ function Preview(p: {
                 />
               </View>
             </If>
-            <If when={dual()} else={<DiffPane pane={primary} error={w.errors().Diff} />}>
+            <If when={loadingPair() && !covered()}>
+              <View class="flex-1 items-center justify-center px-4">
+                <Label text={t("Loading diff…")} tone="muted" />
+              </View>
+            </If>
+            <If when={!loadingPair() && !dual()}>
+              <DiffPane pane={primary} error={w.errors().Diff} />
+            </If>
+            <If when={dual()}>
               <Each of={[file().source === "index"]}>
                 {(stagedFirst) => (
                   <>
