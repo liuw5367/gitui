@@ -42,6 +42,7 @@ const zh: Record<string, string> = {
   "Previous page": "上一页",
   "Next page": "下一页",
   "Binary file": "二进制文件",
+  "Diff exceeds preview limit": "差异内容过大，无法预览",
   "Too many lines to preview": "文件行数过多，无法预览",
   "Line too long to preview": "单行过长，无法预览",
   "Empty commit": "本次提交没有文件变更",

@@ -1,3 +1,4 @@
+import { ExternalFileActions } from "../ui/files/ExternalFileActions";
 import { matchingChanges } from "../ui/diff/search";
 import { DiffToolbar } from "./DiffToolbar";
 import { VersionView, localVersionActions, versionActions } from "./VersionView";
@@ -84,6 +85,25 @@ function Preview(p: {
     nav.go(target);
   }
   // 编辑器与历史版本覆盖工作区时保留导航位置，不保留被遮挡的原生 Diff 控件。
+  const externalFallback = () => {
+    const file = w.active();
+    if (
+      !file ||
+      file.status === "D" ||
+      file.submodule ||
+      (file.source !== "work" && file.source !== "untracked")
+    )
+      return false;
+    const preview = w.preview();
+    if (preview.media?.length) return preview.media.every((side) => !side.src);
+    return [
+      "Binary file",
+      "Diff exceeds preview limit",
+      "Too many lines to preview",
+      "Line too long to preview",
+      "Non-UTF-8 content · preview unavailable",
+    ].includes(preview.message ?? "");
+  };
   const covered = () => w.editorPath() !== null || !!w.version();
   effect(() => {
     if (covered() || !w.preview().patch) {
@@ -353,6 +373,9 @@ function Preview(p: {
                 />
               )}
             </If>
+            <If when={w.preview().media && externalFallback() && !covered()}>
+              <ExternalFileActions root={w.repo.root} path={file().path} />
+            </If>
             <If
               when={!covered() && !w.preview().conflict && !w.preview().text && !w.preview().media}
             >
@@ -364,6 +387,9 @@ function Preview(p: {
                       text={w.errors().Diff || t(w.preview().message || "Loading diff…")}
                       tone={w.errors().Diff ? "negative" : "muted"}
                     />
+                    <If when={externalFallback()}>
+                      <ExternalFileActions root={w.repo.root} path={file().path} />
+                    </If>
                   </View>
                 }
               >

@@ -4,10 +4,9 @@ import { blameLines } from "../git/blame";
 import { editorMarks } from "../ui/diff/editorMarks";
 import { QuickFile } from "./QuickFile";
 import { splitPreference } from "../ui/split";
-import { run } from "process";
+import { ExternalFileActions } from "../ui/files/ExternalFileActions";
 import { fileIcon } from "../ui/files/appearance";
 import { Icon } from "../ui/Icon";
-import { FeedbackContext } from "../ui/Feedback";
 import { editorSearch } from "../ui/EditorSearch";
 import { diffStyles } from "../ui/diff/display";
 import { shortcut, shortcutLabel } from "../settings/shortcuts";
@@ -25,26 +24,13 @@ import {
 import type { Change } from "../git/parse";
 import { colors, layout } from "../design/theme";
 import { Button, Label, Hint } from "../ui/Controls";
-import { FileTree, reveal } from "../ui/files/FileTree";
+import { FileTree } from "../ui/files/FileTree";
 import type { Workbench } from "./workbench";
 
 export function FileEditor(p: { w: Workbench }) {
   const w = p.w;
-  const notify = FeedbackContext();
   const picture = signal("");
   const unsupported = signal("");
-  async function external(finder: boolean) {
-    const file = current();
-    if (!file || !unsupported()) return;
-    const path = w.repo.root + "/" + file.path;
-    try {
-      if (finder) return await reveal([path]);
-      const result = await run("/usr/bin/open", [path], { timeoutMs: 10000 });
-      if (result.code !== 0) throw Error(result.stderr || t("Could not open file"));
-    } catch (error) {
-      notify(String(error), true);
-    }
-  }
   const files = signal<Change[]>([]),
     current = signal<Change | null>(null);
   const original = signal<Document | null>(null),
@@ -456,20 +442,7 @@ export function FileEditor(p: { w: Workbench }) {
                       <If when={!picture()}>
                         <Label text={t(unsupported())} tone="muted" />
                       </If>
-                      <View class="flex-row flex-wrap justify-center items-center gap-2 pt-2">
-                        <Button
-                          dialog
-                          label="Reveal in Finder"
-                          icon="FolderOpen"
-                          action={() => void external(true)}
-                        />
-                        <Button
-                          dialog
-                          primary
-                          label="Open with default app"
-                          action={() => void external(false)}
-                        />
-                      </View>
+                      <ExternalFileActions root={w.repo.root} path={file().path} />
                     </View>
                   )}
                 </If>

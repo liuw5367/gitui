@@ -25,12 +25,20 @@ export function previewLimit(text: string) {
 // 触及排版限制时立即终止当前读取，保留其他 Git 错误及正常取消语义。
 export async function readPreview(git: Git, args: string[]) {
   const scan = previewScanner();
+  const limit = 2 * 1024 * 1024;
+  let length = 0;
   let message: string | undefined;
   try {
     const text = await git.run(args, {
-      limit: 2 * 1024 * 1024,
+      limit,
       inspect: (chunk) => {
-        message = chunk.includes("\0") ? "Binary file" : scan(chunk);
+        length += chunk.length;
+        message =
+          length > limit
+            ? "Diff exceeds preview limit"
+            : chunk.includes("\0")
+              ? "Binary file"
+              : scan(chunk);
         if (message) throw Error(message);
       },
     });
