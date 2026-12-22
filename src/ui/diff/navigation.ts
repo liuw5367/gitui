@@ -17,7 +17,8 @@ export function navigation(fail: (message: string) => void) {
   let timer: number | undefined;
   let location = "",
     anchor: number | null = null,
-    offset = 0;
+    offset = 0,
+    geometry = "";
   let height = 0,
     content = 0,
     generation = 0,
@@ -32,7 +33,7 @@ export function navigation(fail: (message: string) => void) {
     height = content = 0;
   }
   cleanup(reset);
-  function attach(node: DiffViewRef, key: string) {
+  function attach(node: DiffViewRef, key: string, layoutKey = "") {
     reset();
     view = node;
     if (location !== key) {
@@ -40,6 +41,9 @@ export function navigation(fail: (message: string) => void) {
       anchor = null;
       offset = 0;
     }
+    // 同一补丁和排版恢复像素偏移。布局变化时使用修改块的位置重新定位。
+    const sameGeometry = geometry === layoutKey;
+    geometry = layoutKey;
     const token = generation;
     const restore = anchor,
       y = offset;
@@ -48,7 +52,8 @@ export function navigation(fail: (message: string) => void) {
       .then((value) => {
         if (generation !== token) return;
         stats.set(value);
-        if (restore !== null && value.hunks) node.goToHunk(Math.min(restore, value.hunks - 1));
+        if (sameGeometry && y) node.setScrollOffset({ x: 0, y });
+        else if (restore !== null && value.hunks) node.goToHunk(Math.min(restore, value.hunks - 1));
         else if (y) node.setScrollOffset({ x: 0, y });
         schedule(true);
       })
@@ -98,6 +103,7 @@ export function navigation(fail: (message: string) => void) {
   }
   function scroll(y: number, h: number, total: number) {
     const resize = height !== h || content !== total;
+    if (!view) return;
     offset = y;
     height = h;
     content = total;
@@ -117,6 +123,7 @@ export function navigation(fail: (message: string) => void) {
   function go(index: number) {
     if (!view || index >= stats().hunks) return;
     moving++;
+    offset = 0;
     view.goToHunk(index);
     current.set((anchor = index));
   }

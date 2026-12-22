@@ -366,8 +366,8 @@ function Preview(p: {
                   <If when={actions.rail()}>
                     <View style={{ width: 22, backgroundColor: colors().sidebar }} />
                   </If>
-                  <Each of={[options().size]}>
-                    {(size) => (
+                  <Each of={[options().size + ":" + options().mode]}>
+                    {(layoutKey) => (
                       <DiffView
                         accessibilityLabel="Code diff"
                         selectLineOnPress
@@ -382,6 +382,13 @@ function Preview(p: {
                               file().path,
                               file().revision?.sha ?? w.selected()?.sha,
                             ]),
+                            layoutKey() +
+                              ":" +
+                              options().wrap +
+                              ":" +
+                              options().context +
+                              ":" +
+                              w.expandedDiff(),
                           );
                         }}
                         onScroll={(e) => {
@@ -398,8 +405,8 @@ function Preview(p: {
                         highlighting={options().syntax}
                         softWrap={options().wrap}
                         fontFamily={options().family}
-                        fontSize={size()}
-                        lineHeight={size() + options().spacing}
+                        fontSize={options().size}
+                        lineHeight={options().size + options().spacing}
                         layout={options().mode === "Split" ? "split" : "unified"}
                       />
                     )}
