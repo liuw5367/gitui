@@ -39,11 +39,19 @@ function serialized<T>(work: () => Promise<T>) {
   return next;
 }
 
+// 测试入口显式使用 NSH 提供的独立存储实例，避免读取或修改本机配置。
+let testStorage: typeof LegacyStorage | undefined;
+export function useTestStorage(storage: typeof LegacyStorage) {
+  testStorage = storage;
+}
+
 export function getItem(key: string) {
+  if (testStorage) return testStorage.getItem(key);
   return serialized(async () => (await load())[key] ?? null);
 }
 
 export function setItem(key: string, value: string) {
+  if (testStorage) return testStorage.setItem(key, value);
   return serialized(async () => {
     (await load())[key] = value;
     await flush();
@@ -51,6 +59,7 @@ export function setItem(key: string, value: string) {
 }
 
 export function removeItem(key: string) {
+  if (testStorage) return testStorage.removeItem(key);
   return serialized(async () => {
     delete (await load())[key];
     await flush();
@@ -58,6 +67,7 @@ export function removeItem(key: string) {
 }
 
 export function keys() {
+  if (testStorage) return testStorage.keys();
   return serialized(async () => Object.keys(await load()));
 }
 

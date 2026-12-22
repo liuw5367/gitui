@@ -67,7 +67,12 @@ test("repository switches keep only independent input drafts", async () => {
 });
 
 test("Welcome and invalid path", async () => {
-  const app = await open("../App.tsx", { platform: "macos", width: 920, height: 600, storage: {} });
+  const app = await open("./DesktopPreview.tsx", {
+    platform: "macos",
+    width: 920,
+    height: 600,
+    storage: {},
+  });
   await app.type("Repository path", "/missing-gitui-test");
   await app.press("Open");
   await app.waitUntil(() => app.texts().some((t) => t.includes("Error")));
@@ -109,7 +114,7 @@ test("Gallery controls and Git details share desktop components", async () => {
 
 test("repository picker caps scanned fallback but not search results", async () => {
   const repositories = Array.from({ length: 12 }, (_, i) => "/fixture/scan-" + (i + 10));
-  const app = await open("../App.tsx", {
+  const app = await open("./DesktopPreview.tsx", {
     platform: "macos",
     width: 920,
     height: 600,
