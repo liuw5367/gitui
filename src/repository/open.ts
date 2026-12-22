@@ -1,4 +1,4 @@
-import { Storage } from "nsh";
+import * as Storage from "../settings/storage";
 import { run } from "process";
 import { Git } from "../git/executor";
 

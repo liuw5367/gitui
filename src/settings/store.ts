@@ -6,7 +6,8 @@ import { standard, appearance, parseAppearance, type Appearance } from "../desig
 import { localFonts } from "./fonts";
 import type { Scheme } from "./pages/Theme";
 import { frequency, type Frequency } from "./schedule";
-import { signal, Storage, setColorScheme } from "nsh";
+import { signal, setColorScheme } from "nsh";
+import * as Storage from "./storage";
 import { configure, detect, system, type Tools, type Runtime } from "./tools";
 
 export type Settings = {

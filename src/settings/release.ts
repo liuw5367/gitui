@@ -1,4 +1,5 @@
-import { appInfo, Storage } from "nsh";
+import { appInfo } from "nsh";
+import * as Storage from "./storage";
 import { promptForUpdate, shellInfo } from "nsh/updater";
 import { due, type Frequency } from "./schedule";
 

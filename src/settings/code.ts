@@ -1,4 +1,5 @@
-import { signal, Storage } from "nsh";
+import { signal } from "nsh";
+import * as Storage from "./storage";
 import {
   defaults,
   families,

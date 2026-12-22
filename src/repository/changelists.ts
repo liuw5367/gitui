@@ -1,4 +1,4 @@
-import { Storage } from "nsh";
+import * as Storage from "../settings/storage";
 import type { Change } from "../git/parse";
 
 export interface Lists {

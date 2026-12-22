@@ -1,4 +1,5 @@
-import { cleanup, signal, Storage } from "nsh";
+import { cleanup, signal } from "nsh";
+import * as Storage from "../settings/storage";
 
 // 拖动时只更新当前窗口，松开后才保存。迟到的读取不能覆盖已经开始的拖动。
 export function splitPreference(key: string, initial: number, min: number, max: number) {

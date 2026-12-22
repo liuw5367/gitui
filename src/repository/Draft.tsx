@@ -10,7 +10,8 @@ import { commit, push, upstream } from "../git/write";
 import { Input, MenuButton } from "nsh/base";
 import { Button, Label } from "../ui/Controls";
 import { Icon } from "../ui/Icon";
-import { cleanup, View, signal, Storage } from "nsh";
+import { cleanup, View, signal } from "nsh";
+import * as Storage from "../settings/storage";
 import { colors, type } from "../design/theme";
 import type { Workbench } from "./workbench";
 

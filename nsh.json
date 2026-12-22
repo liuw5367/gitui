@@ -10,6 +10,11 @@
   },
   "capabilities": {
     "clipboard": true,
+    "homeDir": true,
+    "fs": {
+      "read": ["${homeDir}/.config/gitui"],
+      "write": ["${homeDir}/.config/gitui"]
+    },
     "application": true,
     "windows": true,
     "process": { "execute": ["git", "osascript", "env", "/usr/bin/open", "/bin/rm"] }
