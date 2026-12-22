@@ -195,13 +195,29 @@ function Preview(p: {
                 </View>
               </If>
               <If when={file().source !== "commit"}>
-                <Label
-                  text={t(file().source === "index" ? "Index" : "Local")}
-                  size="small"
-                  tone="accent"
+                <View class="px-2" style={{ flexShrink: 0 }}>
+                  <Label
+                    text={t(file().source === "index" ? "Index" : "Local")}
+                    size="small"
+                    tone="accent"
+                  />
+                </View>
+              </If>
+              <View
+                class="flex-row flex-1 min-w-0 items-center"
+                style={{ paddingLeft: file().source === "commit" ? 8 : 0 }}
+              >
+                <CopyPath path={file().path} oldPath={file().oldPath} bold textWidth />
+              </View>
+              <If when={file().source !== "conflict" && !file().object && !w.preview().media}>
+                <Button
+                  compact
+                  label="Find in changes"
+                  icon="Search"
+                  disabled={!w.preview().patch}
+                  action={() => searchOpen.set(!searchOpen())}
                 />
               </If>
-              <CopyPath path={file().path} oldPath={file().oldPath} bold />
               <If when={!w.selectedStash() && file().source !== "untracked" && !file().submodule}>
                 <Button
                   compact
@@ -219,7 +235,7 @@ function Preview(p: {
                   items={versionActions.map((id) => ({ id, label: t(id) }))}
                   onSelect={(e) => w.inspectVersion(file(), e.id)}
                 >
-                  <Icon name="Layers" color={colors().ink} />
+                  <Icon name="GitBranch" color={colors().ink} />
                 </MenuButton>
               </If>
               <If
@@ -244,13 +260,6 @@ function Preview(p: {
                 </MenuButton>
               </If>
               <If when={file().source !== "conflict" && !file().object && !w.preview().media}>
-                <Button
-                  compact
-                  label="Find in changes"
-                  icon="Search"
-                  disabled={!w.preview().patch}
-                  action={() => searchOpen.set(!searchOpen())}
-                />
                 <DiffToolbar
                   options={options()}
                   save={save}

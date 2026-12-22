@@ -54,14 +54,23 @@ export function CopyButton(p: { label: string; text: string }) {
   );
 }
 
-export function CopyPath(p: { path: string; oldPath?: string; bold?: boolean }) {
+export function CopyPath(p: {
+  path: string;
+  oldPath?: string;
+  bold?: boolean;
+  textWidth?: boolean;
+}) {
   const copyText = useCopy();
   return (
     <View
       role="button"
       accessibilityLabel={t("Copy path") + ": " + p.path}
       tooltip={<Hint label={t("Copy path") + ": " + p.path} />}
-      class="flex-1 justify-center h-7 rounded-md hover:bg-black/5 dark:hover:bg-white/10 active:opacity-60"
+      class={
+        p.textWidth
+          ? "justify-center h-7 min-w-0 shrink active:opacity-60"
+          : "flex-1 justify-center h-7 rounded-md hover:bg-black/5 dark:hover:bg-white/10 active:opacity-60"
+      }
       onPress={() => void copyText(p.path)}
     >
       <Label text={p.oldPath ? p.oldPath + " → " + p.path : p.path} bold={p.bold} />
