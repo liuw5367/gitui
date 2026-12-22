@@ -261,7 +261,7 @@ function Preview(p: {
                   }))}
                   onSelect={(e) => w.compareLocal(file(), e.id)}
                 >
-                  <Icon name="Layers" color={colors().ink} />
+                  <Icon name="GitBranch" color={colors().ink} />
                 </MenuButton>
               </If>
               <If when={file().source !== "conflict" && !file().object && !w.preview().media}>
