@@ -40,11 +40,12 @@ export function diffActions(w: Workbench) {
   const size = signal({ width: 0, height: 0 }),
     offset = signal(0);
   const visible = computed(() => visibleChanges(bounds(), offset(), size().height));
-  const rail = () => regular() && (index() || w.active()?.source === "work");
+  const rail = () =>
+    !!w.preview().patch && w.active()?.status === "M" && (index() || w.active()?.source === "work");
   const local = signal(new Set<number>());
   const edits = computed(() => {
     const patch = w.preview().patch;
-    if (patch && hunks().length && rail()) {
+    if (patch && hunks().length && writable()) {
       try {
         return editGroups(parsePatch(patch), hunks());
       } catch (error) {
@@ -110,8 +111,17 @@ export function diffActions(w: Workbench) {
     select(null);
   }
   function line(range: DiffLineRange | null) {
-    pinned = !!range;
-    select(range ? { rows: [range] } : null);
+    const changed =
+      range &&
+      hunks().some(
+        (h) =>
+          h.file === 0 &&
+          ranges(h).some(
+            (r) => r.side === range.side && r.start <= range.end && range.start <= r.end,
+          ),
+      );
+    pinned = !!changed;
+    select(range && changed ? { rows: [range] } : null);
   }
   effect(() => {
     if (target()) return keymap.bind("escape", clear);
@@ -320,19 +330,24 @@ export function diffActions(w: Workbench) {
   function Floating() {
     return (
       <>
-        <If when={writable()}>
+        <If when={rail()}>
           <Each of={visible()}>
             {(row) => (
               <Checkbox
+                disabled={!writable() || busy()}
                 checked={state(row().index) === true}
                 indeterminate={state(row().index) === "mixed"}
                 accessibilityLabel={checkLabel() + " " + (row().index + 1)}
                 class="absolute items-center justify-center rounded hover:bg-black/5 dark:hover:bg-white/10"
-                tooltip={<Hint label={checkLabel()} />}
+                tooltip={
+                  <Hint
+                    label={writable() ? checkLabel() : "Change actions unavailable in this preview"}
+                  />
+                }
                 style={{ left: 0, top: Math.max(0, row().top), width: 22, height: 20 }}
                 onChange={() => {
                   const h = hunks()[row().index];
-                  if (h) toggle(h);
+                  if (h && writable() && !busy()) toggle(h);
                 }}
                 indicatorClass="items-center justify-center"
                 indicatorStyle={boxStyle(state(row().index))}
@@ -417,6 +432,15 @@ export function diffActions(w: Workbench) {
                     }
                   }}
                 />
+                <If when={!w.lists().staging}>
+                  <Button
+                    small
+                    label={index() ? "Unstage" : "Stage"}
+                    icon={index() ? "Minus" : "Plus"}
+                    disabled={busy()}
+                    action={() => void run(stage())}
+                  />
+                </If>
                 <If when={!index() && !narrow()}>
                   <Button
                     small
