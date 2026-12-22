@@ -28,7 +28,7 @@ await app.press("Open")
 await app.waitUntil(() => app.texts().includes("Seed") && app.texts().includes("{ready}"))
 await app.wait(300)
 """
-    subprocess.run(["/opt/homebrew/bin/nsh","test","--target","macos","App.tsx"],
+    subprocess.run(["/opt/homebrew/bin/nsh","test","--target","macos","tests/DesktopPreview.tsx"],
                    text=True,input=start+actions,env=env,check=True)
 
 
@@ -87,7 +87,7 @@ const area=app.layout("id:editor-placeholder")!, card=app.layout("id:editor-unsu
 if(Math.abs(area.x+area.width/2-card.x-card.width/2)>2||Math.abs(area.y+area.height/2-card.y-card.height/2)>2||app.count("File contents"))throw Error("Binary preview layout")
 await app.screenshot("files.local/shots/editor-binary.png")
 await app.setViewport(1100,720)
-await app.press("例 file.txt >> nth=2")
+await app.press("例 file.txt >> nth=1")
 await app.waitFor("File contents")
 await app.press("Line blame")
 await app.waitFor("Uncommitted line")
@@ -122,6 +122,15 @@ await app.press("empty >> nth=1")
 await app.wait(400)
 await app.press("Tab 例 file.txt")
 await app.waitUntil(()=>app.texts().some(t=>t.startsWith("Draft ·")))
+for (const [width,height] of [[1100,720],[760,480]]) {
+  await app.setViewport(width,height)
+  const area=app.layout("id:editor-content")!, tabs=app.layout("id:editor-tabs")!, body=app.layout("id:editor-body")!
+  if(Math.abs(area.x-tabs.x)>1 || Math.abs(area.x-body.x)>1 || Math.abs(tabs.y+tabs.height-body.y)>1 || Math.abs(area.width-body.width)>1) throw Error("Editor content has outer padding: "+JSON.stringify({area,tabs,body}))
+  const a=app.layout("id:editor-tab:例 file.txt")!, b=app.layout("id:editor-tab:empty")!
+  if(Math.abs(a.x+a.width-b.x)>1) throw Error("Tabs have a gap")
+}
+await app.screenshot("files.local/shots/editor-flush.png")
+await app.setViewport(1100,720)
 await app.press("Close tab empty")
 if(app.count("Tab empty"))throw Error("Tab did not close")
 await app.press("Save")
@@ -134,10 +143,13 @@ await app.press("Open file editor")
 await app.wait(400)
 await app.press("empty >> nth=1")
 await app.wait(400)
+await app.waitFor("Tab empty")
+await app.clear("File contents")
 await app.type("File contents","hello")
+await app.waitUntil(()=>app.value("File contents")==="hello")
 await app.press("Save")
 await app.waitUntil(()=>app.texts().includes("Saved to working tree"))
 await app.press("link >> nth=1")
 await app.waitUntil(()=>app.texts().some(t=>t.includes("regular file")))
 ""","Changes")
-    assert (repo/"empty").read_text()=="hello" and path.read_text()=="new text"
+    assert (repo/"empty").read_text()=="hello" and path.read_text()=="new text", ((repo/"empty").read_text(), path.read_text())

@@ -351,17 +351,29 @@ export function FileEditor(p: { w: Workbench }) {
             onTouchEnd={() => tree.save()}
           />
         </If>
-        <View class="flex-1 gap-1 p-2">
+        <View testID="editor-content" class="flex-1 min-w-0">
           <If when={tabs().length > 0}>
-            <View style={{ height: 30, borderBottomWidth: 1, borderColor: colors().line }}>
+            <View
+              testID="editor-tabs"
+              style={{
+                height: 30,
+                flexShrink: 0,
+                borderBottomWidth: 1,
+                borderColor: colors().line,
+                backgroundColor: colors().sidebar,
+              }}
+            >
               <Scroll horizontal>
-                <View class="flex-row gap-1">
+                <View class="flex-row">
                   <Each of={tabs()}>
                     {(tab) => (
                       <View
-                        class="flex-row items-center pl-2 rounded-md"
+                        testID={"editor-tab:" + tab().path}
+                        class="flex-row items-center pl-2"
                         style={{
-                          height: 28,
+                          height: 29,
+                          borderRightWidth: 1,
+                          borderColor: colors().line,
                           backgroundColor:
                             current()?.path === tab().path ? colors().selected : colors().sidebar,
                         }}
@@ -374,7 +386,7 @@ export function FileEditor(p: { w: Workbench }) {
                           class="flex-row items-center gap-1"
                           accessibilityLabel={"Tab " + tab().path}
                           tooltip={<Hint label={tab().path} />}
-                          style={{ maxWidth: 190, height: 28 }}
+                          style={{ maxWidth: 190, height: 29 }}
                           onPress={() => {
                             if (current()?.path !== tab().path) show(tab());
                           }}
@@ -475,6 +487,7 @@ export function FileEditor(p: { w: Workbench }) {
                   search={find.search()}
                   onSearchChange={(e) => find.report(e.result)}
                   class="flex-1"
+                  testID="editor-body"
                   accessibilityLabel="File contents"
                   gutterDecorationsWidth={4}
                   decorations={marks().map(({ line, kind }) => ({
@@ -496,7 +509,7 @@ export function FileEditor(p: { w: Workbench }) {
                 />
               }
             >
-              <View class="flex-row items-center gap-2">
+              <View class="flex-row items-center gap-2 px-2">
                 <Label grow text={t("Opened version")} size="meta" tone="muted" />
                 <Label grow text={t("Unsaved draft")} size="meta" tone="accent" />
               </View>
@@ -519,17 +532,19 @@ export function FileEditor(p: { w: Workbench }) {
             </If>
           </If>
           <If when={original()}>
-            <Label
-              text={
-                note() ||
-                attribution() ||
-                (dirty()
-                  ? "Draft · kept in this repository session until closed"
-                  : [shortcutLabel("save"), "Save without staging"].filter(Boolean).join(" · "))
-              }
-              tone="muted"
-              size="meta"
-            />
+            <View class="px-2 py-1" style={{ borderTopWidth: 1, borderColor: colors().line }}>
+              <Label
+                text={
+                  note() ||
+                  attribution() ||
+                  (dirty()
+                    ? "Draft · kept in this repository session until closed"
+                    : [shortcutLabel("save"), "Save without staging"].filter(Boolean).join(" · "))
+                }
+                tone="muted"
+                size="meta"
+              />
+            </View>
           </If>
         </View>
       </View>
