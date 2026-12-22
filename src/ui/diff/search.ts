@@ -5,7 +5,8 @@ export function matchingChanges(patch: string, query: string, hunks: DiffHunk[])
   const needle = query.trim().toLowerCase();
   if (!needle) return [];
   const old = new Set<number>(),
-    next = new Set<number>();
+    next = new Set<number>(),
+    context: number[] = [];
   let left = 0,
     right = 0,
     inside = false;
@@ -17,6 +18,7 @@ export function matchingChanges(patch: string, query: string, hunks: DiffHunk[])
     if (!inside) continue;
     const kind = line[0];
     if (kind === " ") {
+      if (line.slice(1).toLowerCase().includes(needle)) context.push(right);
       left++;
       right++;
     } else if (kind === "-") {
@@ -31,11 +33,22 @@ export function matchingChanges(patch: string, query: string, hunks: DiffHunk[])
     for (let i = start; i < start + count; i++) if (lines.has(i)) return true;
     return false;
   };
-  return hunks
-    .filter(
-      (hunk) =>
-        hunk.file === 0 &&
-        (matches(old, hunk.oldStart, hunk.oldLines) || matches(next, hunk.newStart, hunk.newLines)),
-    )
-    .map((hunk) => hunk.index);
+  const changes = hunks.filter((hunk) => hunk.file === 0);
+  const matched = new Set<number>();
+  for (const hunk of changes) {
+    if (matches(old, hunk.oldStart, hunk.oldLines) || matches(next, hunk.newStart, hunk.newLines))
+      matched.add(hunk.index);
+  }
+  // NSH 可跳到修改块。上下文命中关联到新侧最近的修改块，同距时选后一个以显示前置上下文。
+  let index = 0;
+  for (const line of context) {
+    while (index + 1 < changes.length && changes[index + 1].newStart <= line) index++;
+    const before = changes[index],
+      after = changes[index + 1];
+    if (!before) break;
+    const end = before.newStart + Math.max(0, before.newLines - 1);
+    const nearest = after && after.newStart - line <= Math.max(0, line - end) ? after : before;
+    matched.add(nearest.index);
+  }
+  return changes.filter((hunk) => matched.has(hunk.index)).map((hunk) => hunk.index);
 }

@@ -103,7 +103,7 @@ test("floating actions avoid neighbouring edits and follow scrolled wrapped rows
   expect(toolbarTop([{ index: 0, top: 45, bottom: 80 }], 0, 140)).toBe(15);
 });
 
-test("search maps added and deleted text to native change blocks across patch gaps", () => {
+test("search maps added, deleted and context text to native change blocks across patch gaps", () => {
   const patch = [
     "--- a/file",
     "+++ b/file",
@@ -126,5 +126,7 @@ test("search maps added and deleted text to native change blocks across patch ga
   }));
   expect(matchingChanges(patch, " old ", hunks)).toEqual([0, 1]);
   expect(matchingChanges(patch, "new", hunks)).toEqual([0]);
-  expect(matchingChanges(patch, "context", hunks)).toEqual([]);
+  expect(matchingChanges(patch, "context", hunks)).toEqual([1]);
+  expect(matchingChanges(patch, "same", hunks)).toEqual([0]);
+  expect(matchingChanges(patch, "a/file", hunks)).toEqual([]);
 });
