@@ -295,10 +295,7 @@ function Confirm(p: { w: Workbench; request: Request }) {
           (network || req.action === "Delete tag" ? req.target.name : req.head)
         }
       />
-      <If
-        when={applyCommit}
-        else={<Label text={req.target.name + "  " + shortSha(req.target.sha)} tone="accent" />}
-      >
+      <If when={applyCommit}>
         <Label
           text={
             req.action === "Revert"
@@ -340,10 +337,28 @@ function Confirm(p: { w: Workbench; request: Request }) {
         <If
           when={preview().length}
           else={
-            <Label text={w.errors()["Commit preview"] || t("Loading…")} tone="muted" size="meta" />
+            <View class="gap-1">
+              <Label
+                text={shortSha(req.target.sha) + " · " + req.target.name}
+                tone="muted"
+                size="meta"
+              />
+              <Label
+                text={w.errors()["Commit preview"] || t("Loading…")}
+                tone="muted"
+                size="meta"
+              />
+            </View>
           }
         >
-          <CommitPreview rows={preview()} />
+          <CommitPreview
+            rows={preview()}
+            target={
+              req.target.kind === "Commit"
+                ? undefined
+                : { sha: req.target.sha, name: req.target.name }
+            }
+          />
         </If>
       </If>
       <If when={reset}>

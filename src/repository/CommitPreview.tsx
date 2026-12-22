@@ -3,7 +3,10 @@ import { colors } from "../design/theme";
 import { shortSha, type Commit } from "../git/parse";
 import { Label } from "../ui/Controls";
 
-export function CommitPreview(p: { rows: Pick<Commit, "sha" | "title">[] }) {
+export function CommitPreview(p: {
+  rows: Pick<Commit, "sha" | "title">[];
+  target?: { sha: string; name: string };
+}) {
   return (
     <List
       accessibilityLabel="Commits in operation"
@@ -20,7 +23,11 @@ export function CommitPreview(p: { rows: Pick<Commit, "sha" | "title">[] }) {
       {(row) => (
         <View class="flex-row items-center gap-2 px-2" style={{ height: 25 }}>
           <Label text={shortSha(row().sha)} mono tone="muted" size="small" />
-          <Label text={row().title} grow size="meta" />
+          <Label
+            text={p.target?.sha === row().sha ? p.target.name + " · " + row().title : row().title}
+            grow
+            size="meta"
+          />
         </View>
       )}
     </List>
