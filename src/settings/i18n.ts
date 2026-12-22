@@ -18,6 +18,7 @@ const zh: Record<string, string> = {
   "Remote commits to replace": "将被替换的远端提交",
   "Filter by directory": "按目录筛选",
   "File versions": "文件版本",
+  "Compare with": "对比来源",
   "Compare with Local": "与工作区比较",
   "Close versions": "关闭版本视图",
   "No differences": "没有差异",

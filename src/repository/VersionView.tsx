@@ -25,6 +25,11 @@ export const versionActions = [
   "Blame",
   "Restore file…",
 ];
+export const localVersionActions = [
+  "HEAD → Working Tree",
+  "HEAD → Index",
+  "Index → Working Tree",
+] as const;
 type Request = NonNullable<ReturnType<Workbench["version"]>>;
 export function VersionView(p: { w: Workbench; request: Request }) {
   const w = p.w;
@@ -71,6 +76,21 @@ export function VersionView(p: { w: Workbench; request: Request }) {
         if (result.message) w.errors.update((e) => ({ ...e, Version: t(result.message!) }));
       },
     );
+  }
+  const local = localVersionActions.find((action) => action === mode);
+  function compareLocal() {
+    if (!local) return;
+    caption.set(local.split(" → ").map(t).join(" → "));
+    const paths = file.oldPath ? [file.oldPath, file.path] : [file.path];
+    compare([
+      ...(local === "HEAD → Index"
+        ? ["--cached", revision.sha]
+        : local === "HEAD → Working Tree"
+          ? [revision.sha]
+          : []),
+      "--",
+      ...paths,
+    ]);
   }
   const target = signal("");
   let compared: { id: string; path: string } | undefined;
@@ -167,7 +187,8 @@ export function VersionView(p: { w: Workbench; request: Request }) {
         patch.set(plan.patch);
       },
     );
-  } else if (choose) resetResult();
+  } else if (local) compareLocal();
+  else if (choose) resetResult();
   else compare([revision.sha, "--", file.path]);
   let previous = JSON.stringify(flags());
   effect(() => {
@@ -175,7 +196,8 @@ export function VersionView(p: { w: Workbench; request: Request }) {
     if (current === previous) return;
     previous = current;
     untracked(() => {
-      if (mode === "Compare with Local") compare([revision.sha, "--", file.path]);
+      if (local) compareLocal();
+      else if (mode === "Compare with Local") compare([revision.sha, "--", file.path]);
       else if (compared && !restore()) compareCommit(compared.id, compared.path);
     });
   });

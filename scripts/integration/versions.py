@@ -28,6 +28,19 @@ await app.setViewport(1140,740)
 await app.type("Repository path","ROOT")
 await app.press("Open")
 await app.waitUntil(()=>app.texts().includes("Revision"))
+await app.waitFor("demo.ts")
+await app.press("demo.ts >> nth=1")
+for (const [mode,from,to] of [
+  ["HEAD → Working Tree","const second = 2;","const local = 4;"],
+  ["HEAD → Index","const second = 2;","const staged = 3;"],
+  ["Index → Working Tree","const staged = 3;","const local = 4;"]
+]) {
+  await app.press("Compare with")
+  await app.chooseMenuItem(mode)
+  await app.waitFor("Close versions")
+  await app.waitUntil(()=>app.texts().includes(from) && app.texts().includes(to))
+  await app.press("Close versions")
+}
 await app.press("Revision")
 await app.waitUntil(()=>app.texts().includes("Changed files"))
 await app.press("Repository tree")

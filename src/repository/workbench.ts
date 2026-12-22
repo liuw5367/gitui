@@ -17,7 +17,7 @@ import { codeStyle } from "../settings/code";
 import { diff } from "../git/diff";
 import { combined, details } from "../git/details";
 import { transition } from "../design/theme";
-import { history, historyCount, historyOffset } from "../git/history";
+import { commitById, history, historyCount, historyOffset } from "../git/history";
 import type { Commit } from "../git/parse";
 import { references, type Ref } from "../git/refs";
 import { defaults, loadLists, reconcile, saveLists } from "./changelists";
@@ -545,8 +545,21 @@ export class Workbench extends Session {
     if (revision && file.source === "commit" && !this.writing())
       this.version.set({ file, revision, mode });
   }
+  compareLocal(file: Change, mode: string) {
+    const head = this.headSha();
+    if (!head || file !== this.active() || this.writing()) return;
+    void this.read(
+      "Compare source",
+      (git) => commitById(git, head),
+      (revision) => {
+        if (revision && file === this.active() && !this.writing())
+          this.version.set({ file, revision, mode });
+      },
+    );
+  }
   preview = signal<Preview>({});
   showFile(file: Change | null, expanded = false, zoom = -1) {
+    this.cancel("Compare source");
     this.version.set(null);
     this.expandedDiff.set(expanded);
     // 切换文件或刷新同一补丁时保持面板静止。

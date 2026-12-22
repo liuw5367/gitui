@@ -1,6 +1,6 @@
 import { matchingChanges } from "../ui/diff/search";
 import { DiffToolbar } from "./DiffToolbar";
-import { VersionView, versionActions } from "./VersionView";
+import { VersionView, localVersionActions, versionActions } from "./VersionView";
 import { Filters } from "./Filters";
 import { Hint } from "../ui/Controls";
 import { shortcut } from "../settings/shortcuts";
@@ -198,6 +198,27 @@ function Preview(p: {
                   class="items-center justify-center"
                   items={versionActions.map((id) => ({ id, label: t(id) }))}
                   onSelect={(e) => w.inspectVersion(file(), e.id)}
+                >
+                  <Icon name="Layers" color={colors().ink} />
+                </MenuButton>
+              </If>
+              <If
+                when={
+                  !!w.headSha() &&
+                  !file().submodule &&
+                  (file().source === "work" || file().source === "index")
+                }
+              >
+                <MenuButton
+                  accessibilityLabel="Compare with"
+                  tooltip={<Hint label="Compare with" />}
+                  style={{ width: 26, height: 28 }}
+                  class="items-center justify-center"
+                  items={localVersionActions.map((id) => ({
+                    id,
+                    label: id.split(" → ").map(t).join(" → "),
+                  }))}
+                  onSelect={(e) => w.compareLocal(file(), e.id)}
                 >
                   <Icon name="Layers" color={colors().ink} />
                 </MenuButton>
