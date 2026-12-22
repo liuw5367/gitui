@@ -8,7 +8,7 @@ import {
   type DiffLineRange,
   type DiffViewRef,
 } from "nsh/base";
-import { colors } from "../design/theme";
+import { colors, layout } from "../design/theme";
 import { boxStyle, Mark, selectionState } from "../ui/Check";
 import { Icon } from "../ui/Icon";
 import { t } from "../settings/i18n";
@@ -252,6 +252,7 @@ export function diffActions(w: Workbench) {
       entries.push("Include lines", "Exclude lines");
     if (regular()) entries.push("Copy patch");
     if (writable() && !index() && narrow()) entries.push("Discard…");
+    if (writable() && !w.lists().staging) entries.push(stage());
     if (writable() && checked().size) entries.push(index() ? "Unstage checked" : "Stage checked");
     if (checked().size) entries.push("Clear checked");
     return entries.map((id) => ({ id, label: t(id) }));
@@ -261,6 +262,7 @@ export function diffActions(w: Workbench) {
     pinned = true;
     if (id === "Clear checked") return void check(new Set());
     if (id === "Stage checked" || id === "Unstage checked") return void run(stage(), true);
+    if (id === "Stage lines" || id === "Unstage lines") return void run(id);
     if (id === "Discard…") return void run("Discard lines");
     if (
       id === "Copy patch" ||
@@ -272,10 +274,20 @@ export function diffActions(w: Workbench) {
     const r = item.rows.find((r) => r.side === (id === "Select additions" ? "new" : "old"));
     if (r) selectSide(r);
   }
+  const toolbarHeight = () => Math.max(barHeight, layout.search + 2);
   const position = computed(() => {
     const item = target();
-    return item ? toolbarTop(visible(), anchor(item), size().height) : null;
+    return item ? toolbarTop(visible(), anchor(item), size().height, toolbarHeight()) : null;
   });
+  const checkLabel = () =>
+    w.lists().staging
+      ? index()
+        ? "Select for unstaging"
+        : "Select for staging"
+      : "Include in commit";
+  function allIncluded(item: Target) {
+    return item.hunk !== undefined && state(item.hunk) === true;
+  }
   function Floating() {
     return (
       <>
@@ -285,9 +297,9 @@ export function diffActions(w: Workbench) {
               <Checkbox
                 checked={state(row().index) === true}
                 indeterminate={state(row().index) === "mixed"}
-                accessibilityLabel={"Select change " + (row().index + 1)}
+                accessibilityLabel={checkLabel() + " " + (row().index + 1)}
                 class="absolute items-center justify-center rounded hover:bg-black/5 dark:hover:bg-white/10"
-                tooltip={<Hint label="Select change" />}
+                tooltip={<Hint label={checkLabel()} />}
                 style={{ left: 0, top: Math.max(0, row().top), width: 22, height: 20 }}
                 onChange={() => {
                   const h = hunks()[row().index];
@@ -319,7 +331,7 @@ export function diffActions(w: Workbench) {
       <If when={target()}>
         {(item) => (
           <View
-            class="absolute flex-row items-center px-1"
+            class="absolute flex-row items-center"
             accessibilityLabel="Change actions"
             onMouseEnter={() => {
               overTools = true;
@@ -332,8 +344,9 @@ export function diffActions(w: Workbench) {
             style={{
               right: position() === null ? 38 : 13,
               top: position() ?? 5,
-              height: barHeight,
+              height: toolbarHeight(),
               borderRadius: 8,
+              overflow: "hidden",
               backgroundColor: colors().canvas,
               borderColor: colors().line,
               borderWidth: 1,
@@ -352,10 +365,28 @@ export function diffActions(w: Workbench) {
               <If when={writable()}>
                 <Button
                   small
-                  label={index() ? "Unstage" : "Stage"}
-                  icon={index() ? "Minus" : "Plus"}
+                  label={
+                    w.lists().staging
+                      ? checked().size
+                        ? index()
+                          ? "Unstage checked"
+                          : "Stage checked"
+                        : index()
+                          ? "Unstage"
+                          : "Stage"
+                      : allIncluded(item())
+                        ? "Exclude from commit"
+                        : "Include in commit"
+                  }
+                  icon={w.lists().staging ? (index() ? "Minus" : "Plus") : "Check"}
                   disabled={busy()}
-                  action={() => void run(stage())}
+                  action={() => {
+                    if (w.lists().staging) {
+                      void run(stage(), checked().size > 0);
+                    } else {
+                      void run(allIncluded(item()) ? "Exclude lines" : "Include lines");
+                    }
+                  }}
                 />
                 <If when={!index() && !narrow()}>
                   <Button
@@ -372,6 +403,7 @@ export function diffActions(w: Workbench) {
                 items={menu(item())}
                 onSelect={(e) => choose(e.id, item())}
                 class="flex-row items-center gap-1 px-2 rounded hover:bg-black/5 dark:hover:bg-white/10"
+                style={{ height: layout.search }}
                 tooltip={<Hint label="More" />}
               >
                 <Icon name="Ellipsis" size={14} color={colors().ink} />

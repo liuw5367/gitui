@@ -17,16 +17,21 @@ export function visibleChanges(rows: DiffHunkBounds[], offset: number, height: n
 export type ChangeBox = ReturnType<typeof visibleChanges>[number];
 
 // 优先用相邻上下文。相邻块太密时寻找最近的空隙，放不下时交给文件标题栏。
-export function toolbarTop(rows: ChangeBox[], index: number, height: number) {
+export function toolbarTop(
+  rows: ChangeBox[],
+  index: number,
+  height: number,
+  toolbarHeight = barHeight,
+) {
   const row = rows.find((r) => r.index === index);
   if (!row) return null;
   let start = 0,
     best = 0,
     distance = Infinity;
   function gap(end: number) {
-    if (end - start < barHeight) return;
-    const y = Math.max(start, Math.min(row!.top - barHeight, end - barHeight));
-    const d = Math.max(row!.top - y - barHeight, y - row!.bottom, 0);
+    if (end - start < toolbarHeight) return;
+    const y = Math.max(start, Math.min(row!.top - toolbarHeight, end - toolbarHeight));
+    const d = Math.max(row!.top - y - toolbarHeight, y - row!.bottom, 0);
     if (d < distance) {
       best = y;
       distance = d;
