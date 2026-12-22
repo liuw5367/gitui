@@ -89,6 +89,8 @@ export function Draft(p: { w: Workbench; group: string }) {
       },
     );
   }
+  const included = () =>
+    w.lists().staging ? w.files().filter((f) => f.source === "index") : w.included();
   const disabled = () =>
     w.lines() ||
     w.files().some((f) => f.source === "conflict") ||
@@ -102,15 +104,15 @@ export function Draft(p: { w: Workbench; group: string }) {
     w.busy().includes("Changes") ||
     !text().trim() ||
     w.busy().includes("Amend") ||
-    (!amend() && !w.checked().size);
+    (!amend() && !included().length);
   function submit() {
     submitMode(false);
   }
   function submitMode(pushOverride: boolean) {
     if (disabled()) return;
     const message = text();
-    const files = w.included();
-    const parts = w.parts();
+    const files = included();
+    const parts = w.lists().staging ? new Map() : w.parts();
     flush();
     const target = amend(),
       bypass = skip();
@@ -172,8 +174,14 @@ export function Draft(p: { w: Workbench; group: string }) {
               ? t("Default Changelist")
               : (p.w.lists().lists.find((l) => l.id === p.group)?.title ?? "")) +
             " · " +
-            p.w.checked().size +
-            (chinese() ? " 项选中" : " checked")
+            included().length +
+            (w.lists().staging
+              ? chinese()
+                ? " 项已暂存"
+                : " staged"
+              : chinese()
+                ? " 项已纳入"
+                : " included")
           }
         />
         <MenuButton

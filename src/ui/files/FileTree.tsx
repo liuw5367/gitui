@@ -65,7 +65,7 @@ export function FileTree(p: {
   const cursor = signal("");
   const anchor = signal("");
   const visible = computed(() =>
-    rows(p.groups, mode(), filter(), closed(), !!p.check, rootOnly(), !p.rootOnly),
+    rows(p.groups, mode(), filter(), closed(), !!(p.check || p.context), rootOnly(), !p.rootOnly),
   );
   const byId = computed(() => {
     const index = new Map<string, Change>();
@@ -429,7 +429,7 @@ function TreeCheck(p: {
     <Checkbox
       checked={state() === true}
       indeterminate={state() === "mixed"}
-      tooltip={<Hint label={state() === true ? "Uncheck" : "Check"} />}
+      tooltip={<Hint label={state() === true ? "Exclude" : "Include"} />}
       accessibilityLabel={"Include " + p.id}
       class="items-center justify-center"
       style={{ width: 20, height: layout.fileRow }}

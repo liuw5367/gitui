@@ -42,7 +42,6 @@ export function diffActions(w: Workbench, restoreActions: () => void) {
   const visible = computed(() => visibleChanges(bounds(), offset(), size().height));
   const rail = () =>
     !!w.preview().patch && w.active()?.status === "M" && (index() || w.active()?.source === "work");
-  const local = signal(new Set<number>());
   const edits = computed(() => {
     const patch = w.preview().patch;
     if (patch && hunks().length && writable()) {
@@ -56,7 +55,7 @@ export function diffActions(w: Workbench, restoreActions: () => void) {
   });
   const checked = computed(() => {
     const file = w.active();
-    if (!file || w.lists().staging) return local();
+    if (!file || w.lists().staging) return new Set<number>();
     const id = identity(file),
       part = w.parts().get(id);
     if (part) return part.preview === w.preview().patch ? part.ids : new Set<number>();
@@ -67,7 +66,7 @@ export function diffActions(w: Workbench, restoreActions: () => void) {
     return selectionState(ids.filter((id) => checked().has(id)).length, ids.length);
   }
   function check(next: Set<number>) {
-    if (w.lists().staging) return local.set(next);
+    if (w.lists().staging) return;
     const file = w.active(),
       preview = w.preview().patch;
     if (!file || !preview || busy()) return;
@@ -84,7 +83,6 @@ export function diffActions(w: Workbench, restoreActions: () => void) {
   function reset() {
     hold();
     pinned = false;
-    local.set(new Set());
     bounds.set([]);
     hunks.set([]);
     offset.set(0);
@@ -188,7 +186,6 @@ export function diffActions(w: Workbench, restoreActions: () => void) {
   const busy = () => !!w.writing() || w.busy().includes("Changes") || w.lines();
   async function run(
     action: PartialAction | "Copy patch" | "Copy text" | "Include lines" | "Exclude lines",
-    batch = false,
   ) {
     const node = view,
       item = target(),
@@ -205,7 +202,7 @@ export function diffActions(w: Workbench, restoreActions: () => void) {
       }
       if (!regular()) return;
       const parsed = parsePatch(patch);
-      const ids = batch ? checked() : await selectedIds(node, parsed, item.rows);
+      const ids = await selectedIds(node, parsed, item.rows);
       if (serial !== token || file !== w.active() || patch !== w.preview().patch || !regular())
         return;
       if (action === "Copy patch") return await copy(selectedPatch(parsed, ids, false));
@@ -286,18 +283,12 @@ export function diffActions(w: Workbench, restoreActions: () => void) {
     if (editorRow(item)) entries.push("Open line in editor");
     if (regular()) entries.push("Copy patch");
     if (writable() && !index() && narrow()) entries.push("Discard…");
-    if (writable() && !w.lists().staging) entries.push(stage());
-    if (writable() && checked().size) entries.push(index() ? "Unstage checked" : "Stage checked");
-    if (checked().size) entries.push("Clear checked");
     return entries.map((id) => ({ id, label: t(id) }));
   }
   function choose(id: string, item: Target) {
     hold();
     pinned = true;
     if (id === "Open line in editor") return void openEditor(item);
-    if (id === "Clear checked") return void check(new Set());
-    if (id === "Stage checked" || id === "Unstage checked") return void run(stage(), true);
-    if (id === "Stage lines" || id === "Unstage lines") return void run(id);
     if (id === "Discard…") return void run("Discard lines");
     if (
       id === "Copy patch" ||
@@ -314,28 +305,32 @@ export function diffActions(w: Workbench, restoreActions: () => void) {
     const item = target();
     return item ? toolbarTop(visible(), anchor(item), size().height, toolbarHeight()) : null;
   });
-  const checkLabel = () =>
-    w.lists().staging
-      ? index()
-        ? "Select for unstaging"
-        : "Select for staging"
-      : "Include in commit";
   function allIncluded(item: Target) {
     return item.hunk !== undefined && state(item.hunk) === true;
   }
   function Floating() {
     return (
       <>
-        <If when={rail()}>
+        <If when={rail() && !w.lists().staging}>
           <Each of={visible()}>
             {(row) => (
               <Checkbox
                 disabled={busy() || !!w.pending()}
                 checked={state(row().index) === true}
                 indeterminate={state(row().index) === "mixed"}
-                accessibilityLabel={checkLabel() + " " + (row().index + 1)}
+                accessibilityLabel={"Include " + (row().index + 1)}
                 class="absolute items-center justify-center rounded hover:bg-black/5 dark:hover:bg-white/10"
-                tooltip={<Hint label={writable() ? checkLabel() : "Restore change actions"} />}
+                tooltip={
+                  <Hint
+                    label={
+                      writable()
+                        ? state(row().index) === true
+                          ? "Exclude"
+                          : "Include"
+                        : "Restore change actions"
+                    }
+                  />
+                }
                 style={{ left: 0, top: Math.max(0, row().top), width: 22, height: 20 }}
                 onChange={() => {
                   const h = hunks()[row().index];
@@ -419,38 +414,28 @@ export function diffActions(w: Workbench, restoreActions: () => void) {
                   small
                   label={
                     w.lists().staging
-                      ? checked().size
-                        ? index()
-                          ? "Unstage checked"
-                          : "Stage checked"
-                        : index()
-                          ? "Unstage"
-                          : "Stage"
+                      ? index()
+                        ? "Unstage"
+                        : "Stage"
                       : allIncluded(item())
-                        ? "Exclude from commit"
-                        : "Include in commit"
+                        ? "Exclude"
+                        : "Include"
                   }
-                  icon={w.lists().staging ? (index() ? "Minus" : "Plus") : "Check"}
+                  icon={
+                    w.lists().staging
+                      ? index()
+                        ? "Minus"
+                        : "Plus"
+                      : allIncluded(item())
+                        ? "Minus"
+                        : "Check"
+                  }
                   disabled={busy()}
                   action={() => {
-                    if (w.lists().staging) {
-                      void run(stage(), checked().size > 0);
-                    } else {
-                      void run(allIncluded(item()) ? "Exclude lines" : "Include lines");
-                    }
+                    if (w.lists().staging) void run(stage());
+                    else void run(allIncluded(item()) ? "Exclude lines" : "Include lines");
                   }}
                 />
-                <If when={!w.lists().staging}>
-                  <Button
-                    iconSize={12}
-                    labelSize="small"
-                    small
-                    label={index() ? "Unstage" : "Stage"}
-                    icon={index() ? "Minus" : "Plus"}
-                    disabled={busy()}
-                    action={() => void run(stage())}
-                  />
-                </If>
                 <If when={!index() && !narrow()}>
                   <Button
                     iconSize={12}

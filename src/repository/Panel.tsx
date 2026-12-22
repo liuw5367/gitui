@@ -61,17 +61,21 @@ export function Panel(p: { w: Workbench; width: number }) {
         );
     }
     return [
-      {
-        label: t(clear ? "Uncheck" : "Check") + " · " + ids.length,
-        onSelect: () => {
-          const next = new Set(w.checked());
-          for (const id of ids)
-            if (clear) next.delete(id);
-            else next.add(id);
-          check(next, ids);
-        },
-      },
-      ...(!w.pending() && (stage.length || unstage.length)
+      ...(!w.lists().staging
+        ? [
+            {
+              label: t(clear ? "Exclude" : "Include") + " · " + ids.length,
+              onSelect: () => {
+                const next = new Set(w.checked());
+                for (const id of ids)
+                  if (clear) next.delete(id);
+                  else next.add(id);
+                check(next, ids);
+              },
+            },
+          ]
+        : []),
+      ...(w.lists().staging && !w.pending() && (stage.length || unstage.length)
         ? [
             { type: "separator" } as const,
             ...(stage.length
@@ -92,7 +96,7 @@ export function Panel(p: { w: Workbench; width: number }) {
               : []),
           ]
         : []),
-      ...lists.map((list) => ({
+      ...(!w.lists().staging ? lists : []).map((list) => ({
         label:
           t("Move to") +
           " " +
@@ -160,7 +164,7 @@ export function Panel(p: { w: Workbench; width: number }) {
               bold
               grow
             />
-            <If when={!manage()}>
+            <If when={!manage() && !w.lists().staging}>
               <FileActions w={w} />
             </If>
             <Button
@@ -209,8 +213,8 @@ export function Panel(p: { w: Workbench; width: number }) {
                   : "hidden"
           }
           mixed={changes() ? mixed() : undefined}
-          checked={changes() ? w.checked() : undefined}
-          check={changes() ? check : undefined}
+          checked={changes() && !w.lists().staging ? w.checked() : undefined}
+          check={changes() && !w.lists().staging ? check : undefined}
           groups={groups()}
           root={w.repo.root}
           error={(Menu) => w.errors.update((old) => ({ ...old, Menu }))}

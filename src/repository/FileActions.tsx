@@ -21,8 +21,8 @@ export function FileActions(p: { w: Workbench }) {
   return (
     <>
       <MenuButton
-        tooltip={<Hint label="Checked file actions" />}
-        accessibilityLabel="Checked file actions"
+        tooltip={<Hint label="Included file actions" />}
+        accessibilityLabel="Included file actions"
         disabled={
           w.files().some((f) => f.source === "conflict") ||
           !w.checked().size ||
@@ -32,16 +32,6 @@ export function FileActions(p: { w: Workbench }) {
         style={{ width: 26, height: 28 }}
         class="items-center justify-center"
         items={[
-          {
-            id: "Stage",
-            label: t("Stage"),
-            disabled: w.included().some((f) => f.source === "index"),
-          },
-          {
-            id: "Unstage",
-            label: t("Unstage"),
-            disabled: w.included().some((f) => f.source !== "index"),
-          },
           {
             id: "Ignore",
             label: t("Add to .gitignore"),

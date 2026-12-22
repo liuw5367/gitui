@@ -273,7 +273,9 @@ function Preview(p: {
                   expand={() => w.showFile(file(), true)}
                   collapse={() => w.showFile(file())}
                   lines={
-                    (file().source === "index" || file().source === "work") && file().status === "M"
+                    w.lists().staging &&
+                    (file().source === "index" || file().source === "work") &&
+                    file().status === "M"
                       ? {
                           id: "lines",
                           label: t("Select changes…"),
@@ -424,7 +426,7 @@ function Preview(p: {
                   }}
                   onMouseLeave={actions.leave}
                 >
-                  <If when={actions.rail()}>
+                  <If when={actions.rail() && !w.lists().staging}>
                     <View style={{ width: 22, backgroundColor: colors().sidebar }} />
                   </If>
                   <Each of={[options().size + ":" + options().mode]}>
