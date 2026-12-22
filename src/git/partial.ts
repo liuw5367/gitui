@@ -99,6 +99,12 @@ export function selectedPatch(patch: PartialPatch, ids: Set<number>, reverse: bo
   return result;
 }
 
+export class StalePartialPreview extends Error {
+  constructor() {
+    super("File changed. Refresh before applying a partial patch.");
+  }
+}
+
 export async function partial(
   git: Git,
   file: Change,
@@ -110,8 +116,7 @@ export async function partial(
   if (file.status !== "M" || file.source !== (action === "Unstage lines" ? "index" : "work"))
     throw Error("Select a modified tracked file");
   const current = await diff(git, file, null, context, false);
-  if (current.patch !== preview)
-    throw Error("File changed. Refresh before applying a partial patch.");
+  if (current.patch !== preview) throw new StalePartialPreview();
   const input = selectedPatch(parsePatch(preview), ids, action !== "Stage lines");
   const args = [
     "apply",

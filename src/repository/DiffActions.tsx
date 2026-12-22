@@ -17,7 +17,7 @@ import { Button, Label, Hint } from "../ui/Controls";
 import { useCopy } from "../ui/Copy";
 import { FeedbackContext } from "../ui/Feedback";
 import { editGroups, ranges, selectedIds } from "../ui/diff/selection";
-import { parsePatch, partial, selectedPatch, type PartialAction } from "../git/partial";
+import { parsePatch, selectedPatch, type PartialAction } from "../git/partial";
 import type { Workbench } from "./workbench";
 
 type Target = { rows: DiffLineRange[]; hunk?: number };
@@ -217,14 +217,7 @@ export function diffActions(w: Workbench) {
         return;
       }
       clear();
-      await w.write(
-        action,
-        async (git) => {
-          await partial(git, file, patch, context, ids, action);
-          if (w.parts().has(identity(file))) w.setPart(identity(file));
-        },
-        true,
-      );
+      await w.applyPartial(file, patch, context, ids, action);
     } catch (error) {
       if (serial === token) notify(String(error), true);
     }

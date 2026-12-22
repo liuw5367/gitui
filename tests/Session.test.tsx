@@ -1,4 +1,5 @@
 import { test, expect } from "nsh/test";
+import { Git } from "../src/git/executor";
 import { Workbench, pendingWrite } from "../src/repository/workbench";
 import { Session } from "../src/repository/session";
 
@@ -152,5 +153,29 @@ test("one-pass groups keep staged and work paths together, with unassigned files
     ["both", "both", "assigned"],
     ["other"],
   ]);
+  w.dispose();
+});
+
+test("an externally changed patch clears only the obsolete partial inclusion", async () => {
+  const w = new Workbench({ root: "/tmp/phase22-partial", name: "test", version: "" });
+  const file = { path: "a.txt", source: "work" as const, status: "M" };
+  const patch =
+    "diff --git a/a.txt b/a.txt\nindex 111..222 100644\n--- a/a.txt\n+++ b/a.txt\n@@ -1 +1 @@\n-old\n+new\n";
+  const ids = new Set([0]);
+  const selection = { preview: patch, context: 3, ids, total: 2 };
+  w.setPart("work:a.txt", selection);
+  w.setPart("work:b.txt", selection);
+  const git = new Git(".");
+  const calls: string[] = [];
+  git.run = async (args) => {
+    calls.push(args[0]);
+    return patch.replace("+new", "+external");
+  };
+  w.write = async (_, apply) => apply(git);
+  await expect(w.applyPartial(file, patch, 3, ids, "Stage lines")).rejects.toThrow();
+  expect(calls).toEqual(["diff"]);
+  expect(w.checked().has("work:a.txt")).toBe(false);
+  expect(w.parts().has("work:a.txt")).toBe(false);
+  expect(w.parts().get("work:b.txt")).toBe(selection);
   w.dispose();
 });

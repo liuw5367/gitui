@@ -5,7 +5,7 @@ import { colors } from "../design/theme";
 import { Checkbox } from "nsh/base";
 import { Mark, boxStyle, selectionState } from "../ui/Check";
 import { Label, Button } from "../ui/Controls";
-import { changed, parsePatch, partial, type PartialAction } from "../git/partial";
+import { changed, parsePatch, type PartialAction } from "../git/partial";
 import type { Workbench } from "./workbench";
 
 export function LinePicker(p: { w: Workbench }) {
@@ -62,14 +62,7 @@ export function LinePicker(p: { w: Workbench }) {
     if (!checked().size || w.busy().includes("Changes") || w.writing()) return;
     const ids = checked();
     close();
-    void w.write(
-      action,
-      async (git) => {
-        await partial(git, file, patch, context, ids, action);
-        if (w.parts().has(identity(file))) w.setPart(identity(file));
-      },
-      true,
-    );
+    void w.applyPartial(file, patch, context, ids, action);
   }
   return (
     <>

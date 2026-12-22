@@ -1,3 +1,4 @@
+import { partial, StalePartialPreview, type PartialAction } from "../git/partial";
 import type { Part } from "../git/commitParts";
 import type { DraftFile } from "../git/editor";
 import { stashFiles, stashHistory } from "../git/stashHistory";
@@ -258,6 +259,34 @@ export class Workbench extends Session {
     }
     this.parts.set(parts);
     this.checked.set(next);
+  }
+  async applyPartial(
+    file: Change,
+    preview: string,
+    context: number,
+    ids: Set<number>,
+    action: PartialAction,
+  ) {
+    const id = identity(file);
+    const selection = this.parts().get(id);
+    await this.write(
+      action,
+      async (git) => {
+        try {
+          await partial(git, file, preview, context, ids, action);
+        } catch (error) {
+          if (
+            error instanceof StalePartialPreview &&
+            selection?.preview === preview &&
+            this.parts().get(id) === selection
+          )
+            this.setPart(id);
+          throw error;
+        }
+        if (selection && this.parts().get(id) === selection) this.setPart(id);
+      },
+      true,
+    );
   }
   included() {
     return this.files().filter((f) => this.checked().has(identity(f)));
@@ -592,7 +621,19 @@ export class Workbench extends Session {
           if (result.message !== "Binary file") return result;
           return binaryDetails(git, file, revision).catch(() => result);
         },
-        (data) => this.preview.set(data),
+        (data) => {
+          const id = identity(file);
+          const selection = this.parts().get(id);
+          // 展开或忽略空白会改变补丁形状，只有相同设置的常规预览能判定旧勾选过期。
+          if (
+            !expanded &&
+            !ignore &&
+            selection?.context === context &&
+            selection.preview !== data.patch
+          )
+            this.setPart(id);
+          this.preview.set(data);
+        },
       );
     }
   }
