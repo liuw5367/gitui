@@ -29,7 +29,7 @@ await app.press("Open")
 await app.waitUntil(() => app.texts().includes("{latest}") && app.texts().includes("{ready}"))
 await app.wait(300)
 """
-    subprocess.run(["/opt/homebrew/bin/nsh","test","--target","macos","App.tsx"],
+    subprocess.run(["/opt/homebrew/bin/nsh","test","--target","macos","tests/DesktopPreview.tsx"],
                    text=True,input=start+actions,env=env,check=True)
 
 
@@ -246,7 +246,7 @@ await app.press("Include work:push.txt")
 await app.press("Include 2")
 await app.press("Push after commit")
 await app.type("Draft","First part only")
-await app.press("Commit checked")
+await app.press("Commit changes")
 await app.waitUntil(()=>app.texts().includes("Commit & Push succeeded"))
 ""","Default Changelist")
         assert git("--git-dir="+str(remote),"rev-parse","main")==git("rev-parse","HEAD")
@@ -273,7 +273,7 @@ await app.press("Diff options")
 await app.chooseMenuItem("Select changes…")
 await app.waitFor("Line 6")
 await app.press("Line 6")
-await app.press("Use for commit")
+await app.press("Include")
 await app.waitUntil(()=>app.texts().some(t=>t.includes("1 included")))
 await app.press("Amend")
 await app.waitUntil(()=>app.value("Draft")==="Before")
@@ -308,7 +308,7 @@ await app.waitFor("Include 2")
 await app.press("Include 2")
 await app.waitUntil(()=>app.texts().some(t=>t.includes("1 included")))
 await app.type("Draft","Partial")
-await app.press("Commit checked")
+await app.press("Commit changes")
 """
     tree=git("write-tree")
     drive(pick+"""
@@ -372,7 +372,6 @@ await app.press("Clear selection")
 
 
 def direct_line():
-    Path("files.local/shots").mkdir(parents=True,exist_ok=True)
     file=repo/"selected.txt"
     file.write_text("base\n")
     git("add",file.name)
@@ -380,20 +379,24 @@ def direct_line():
     file.write_text("first\nbase\nsecond\n")
     drive("""
 await app.press("selected.txt")
-await app.wait(600)
-await app.press("Include 1")
+await app.waitFor("Include 1")
+await app.hover("Include 1")
+await app.waitFor("More change actions")
 await app.press("More change actions")
-await app.chooseMenuItem("Select additions")
-await app.wait(250)
-await app.screenshot("files.local/shots/diff-line.png")
-await app.press("More change actions")
-await app.chooseMenuItem("Copy text")
-await app.waitUntil(()=>app.clipboard()==="first")
-await app.press("Dismiss")
-await app.press("Stage")
+if (app.menu()?.some(item=>["Include","Exclude","Select additions","Select deletions"].includes(item.label))) throw Error("Redundant More actions")
+await app.chooseMenuItem("Copy patch")
+await app.waitUntil(()=>!!app.clipboard()?.includes("+first"))
+await app.press("Staging")
+await app.waitFor("Stage 1")
+await app.press("Stage 1")
 await app.waitUntil(()=>app.texts().includes("Stage lines succeeded"))
+await app.waitFor("Staged")
+await app.press("Staged")
+await app.waitFor("Unstage 1")
+await app.press("Unstage 1")
+await app.waitUntil(()=>app.texts().includes("Unstage lines succeeded"))
 ""","Default Changelist")
-    assert git("show",":selected.txt")=="first\nbase"
+    assert git("show",":selected.txt")=="base"
     assert file.read_text()=="first\nbase\nsecond\n"
     git("restore","--staged","--worktree",file.name)
 
@@ -499,6 +502,7 @@ def partial_lines():
     file.write_text(after)
     def select(action,selector,finish=""):
         drive(f"""
+if (app.count("Staging")) await app.press("Staging")
 await app.press("part.txt")
 await app.wait(500)
 await app.press("Diff options")
@@ -523,9 +527,10 @@ await app.waitUntil(() => app.texts().includes("{action} succeeded"))
     file.write_text(after)
     select("Stage lines","Line 6")
     drive("""
-await app.press("Include index:part.txt")
+if (app.count("Staging")) await app.press("Staging")
+if (app.count("Include index:part.txt")) throw Error("Staging mode shows a commit checkbox")
 await app.type("Draft","Partial commit")
-await app.press("Commit checked")
+await app.press("Commit changes")
 await app.waitUntil(() => app.texts().includes("Commit succeeded"))
 ""","Default Changelist")
     assert git("show","HEAD:part.txt")=="inserted\n"+before.strip()
@@ -537,6 +542,71 @@ await app.waitUntil(() => app.texts().includes("Commit succeeded"))
     assert git("show",":part.txt")=="inserted\n"+before.strip()
     git("restore","part.txt")
 
+
+def rollback_groups():
+    file=repo/"rollback.txt"
+    add(file.name,"Rollback base")
+    base=file.read_text()
+    file.write_text("staged body\n")
+    git("add",file.name)
+    file.write_text("work body\n")
+    drive("""
+if (app.count("Staging")) await app.press("Staging")
+await app.waitFor("Git Staging Area")
+await app.rightClick("rollback.txt")
+await app.chooseMenuItem("Rollback Changes… > Unstaged · 1")
+await app.waitFor("Rollback Changes")
+await app.press("Rollback Changes")
+await app.waitUntil(() => app.texts().includes("Rollback Changes succeeded"))
+""","Default Changelist")
+    assert file.read_text()=="staged body\n"
+    assert git("show",":rollback.txt")=="staged body"
+    drive("""
+if (app.count("Staging")) await app.press("Staging")
+await app.waitFor("Git Staging Area")
+await app.rightClick("rollback.txt")
+await app.chooseMenuItem("Rollback Changes…")
+await app.waitFor("Rollback Changes")
+await app.press("Rollback Changes")
+await app.waitUntil(() => app.texts().includes("Rollback Changes succeeded"))
+""","Default Changelist")
+    assert file.read_text()==base
+    assert git("diff","--cached","--",file.name)==""
+    base="".join(f"line {i}\n" for i in range(30))
+    file.write_text(base)
+    git("add",file.name)
+    git("commit","-qm","Separate rollback edits")
+    staged=base.replace("line 1\n","staged\n")
+    work=staged.replace("line 25\n","working\n")
+    file.write_text(staged)
+    git("add",file.name)
+    file.write_text(work)
+    drive("""
+if (app.count("Staging")) await app.press("Staging")
+await app.rightClick("rollback.txt")
+await app.chooseMenuItem("Rollback Changes… > Staged · 1")
+await app.waitFor("Rollback Changes")
+await app.press("Rollback Changes")
+await app.waitFor("Rollback Changes succeeded")
+""","Default Changelist")
+    assert file.read_text()==base.replace("line 25\n","working\n")
+    assert git("diff","--cached","--",file.name)==""
+    git("restore",file.name)
+    file.write_text(staged)
+    git("add",file.name)
+    overlapping=staged.replace("staged\n","overlap\n")
+    file.write_text(overlapping)
+    drive("""
+if (app.count("Staging")) await app.press("Staging")
+await app.rightClick("rollback.txt")
+await app.chooseMenuItem("Rollback Changes… > Staged · 1")
+await app.waitFor("Rollback Changes")
+await app.press("Rollback Changes")
+await app.waitUntil(() => app.texts().some(t => t.includes("Cannot safely roll back staged changes")))
+""","Default Changelist")
+    assert file.read_text()==overlapping
+    assert git("show",":rollback.txt")==staged.strip()
+    git("restore","--source=HEAD","--staged","--worktree",file.name)
 
 def edges():
     file=repo/"示例 🐈.txt"
@@ -592,7 +662,7 @@ await app.waitUntil(()=>app.texts().includes("Reset {mode} succeeded"))
             if mode=="soft": git("reset","-q","--","extra")
             extra.unlink()
 
-for case in [revert_reset,edges,cherry,conflict,reword,squash,interactive,undo,merge_pick,blocked,partial_lines,commit_parts,amend_lines,push_parts,dense,direct,direct_line]:
+for case in [rollback_groups,revert_reset,edges,cherry,conflict,reword,squash,interactive,undo,merge_pick,blocked,partial_lines,commit_parts,amend_lines,push_parts,dense,direct,direct_line]:
     if len(sys.argv)>1 and case.__name__ not in sys.argv[1:]:
         continue
     with tempfile.TemporaryDirectory(dir="/private/tmp",prefix="gitui-history-") as folder:

@@ -1,6 +1,6 @@
 import { run } from "process";
 import { commitParts, type Part } from "./commitParts";
-import { changes } from "./changes";
+import { changes, diffFlags } from "./changes";
 import { pending } from "./operation";
 import { GitFailure, type Git } from "./executor";
 import type { Change } from "./parse";
@@ -155,11 +155,86 @@ export function ignoreRule(path: string) {
   return "/" + [...path].map((c) => ("\\*?[] ".includes(c) ? "\\" + c : c)).join("");
 }
 
-export async function changeFiles(git: Git, files: Change[], action: string) {
+export function canRollback(file: Change) {
+  return (
+    !file.submodule &&
+    ((file.source === "work" && ["M", "D", "T"].includes(file.status)) ||
+      (file.source === "index" && ["A", "M", "D", "R", "T"].includes(file.status)))
+  );
+}
+
+export async function changeFiles(git: Git, files: Change[], action: string, directory?: string) {
   if (!files.length) throw Error("Check files first");
-  if ((action === "Delete" || action === "Reset") && (await pending(git)))
+  if (
+    (action === "Delete" || action === "Reset" || action === "Rollback Changes") &&
+    (await pending(git))
+  )
     throw Error("Finish the current Git operation first.");
-  const names = validate(await changes(git), files);
+  const current = await changes(git);
+  const names = validate(current, files);
+  if (action === "Rollback Changes") {
+    if (!files.every(canRollback)) throw Error("Action unavailable for these files");
+    const staged = files.filter((f) => f.source === "index");
+    const working = files.filter((f) => f.source === "work");
+    const selected = new Set(working.map((f) => f.path));
+    const ordinary: Change[] = [],
+      mixed: Change[] = [];
+    const unsafe = "Cannot safely roll back staged changes with unstaged changes in the same file.";
+    if (staged.length) await git.run(["rev-parse", "--verify", "HEAD"]);
+    for (const f of staged) {
+      const names = paths([f]);
+      const touches = (path: string) =>
+        names.some(
+          (name) => path === name || path.startsWith(name + "/") || name.startsWith(path + "/"),
+        );
+      const overlap = current.filter(
+        (row) =>
+          row.source !== "index" && (touches(row.path) || (row.oldPath && touches(row.oldPath))),
+      );
+      if (
+        !overlap.length ||
+        overlap.every((row) => row.source === "work" && selected.has(row.path))
+      )
+        ordinary.push(f);
+      else if (
+        f.status === "M" &&
+        overlap.every((row) => row.source === "work" && row.status === "M" && row.path === f.path)
+      )
+        mixed.push(f);
+      else throw Error(unsafe);
+    }
+    // 先检查反向暂存补丁能否同时应用到工作树和索引。上下文交叠时不写入任何文件。
+    const reverse = ["apply", "--reverse", "--whitespace=nowarn"];
+    let patch = "";
+    if (mixed.length) {
+      patch = await git.run([
+        "diff",
+        "--cached",
+        ...diffFlags,
+        "--binary",
+        "--full-index",
+        "--",
+        ...paths(mixed),
+      ]);
+      if (!patch || patch.includes("\uFFFD")) throw Error("Cannot safely decode staged changes");
+      try {
+        await git.run([...reverse, "--check"], { input: patch });
+        await git.run([...reverse, "--cached", "--check"], { input: patch });
+      } catch {
+        throw Error(unsafe);
+      }
+    }
+    if (patch) {
+      await git.run(reverse, { input: patch });
+      await git.run([...reverse, "--cached"], { input: patch });
+    }
+    const restored = new Set(paths(ordinary));
+    if (ordinary.length)
+      await git.run(["restore", "--source=HEAD", "--staged", "--worktree", "--", ...restored]);
+    const remaining = working.filter((f) => !restored.has(f.path));
+    if (remaining.length) return git.run(["restore", "--worktree", "--", ...paths(remaining)]);
+    return "";
+  }
   if (
     action === "Delete" &&
     git.path.startsWith("/") &&
@@ -186,9 +261,17 @@ export async function changeFiles(git: Git, files: Change[], action: string) {
   )
     return git.run(["restore", "--worktree", "--", ...names]);
   if (action === "Ignore" && files.every((f) => f.source === "untracked")) {
+    if (directory) {
+      if (!directory.endsWith("/") || !names.every((name) => name.startsWith(directory)))
+        throw Error("Invalid ignore directory");
+      const tracked = await git.run(["ls-files", "-z", "--", directory]);
+      if (tracked || current.some((f) => f.source !== "untracked" && f.path.startsWith(directory)))
+        throw Error("Cannot ignore a directory with tracked files.");
+    }
     // 使用 Git 自己的补丁检查和路径保护，只写工作树根目录的 .gitignore。
-    const lines = names.map((name) => "+" + ignoreRule(name) + "\n").join("");
-    const patch = "@@ -0,0 +1," + names.length + " @@\n" + lines;
+    const rules = (directory ? [directory] : names).map(ignoreRule);
+    const lines = rules.map((rule) => "+" + rule + "\n").join("");
+    const patch = "@@ -0,0 +1," + rules.length + " @@\n" + lines;
     const existing = "--- a/.gitignore\n+++ b/.gitignore\n" + patch;
     const create = "--- /dev/null\n+++ b/.gitignore\n" + patch;
     const args = ["apply", "--unidiff-zero", "--whitespace=nowarn"];

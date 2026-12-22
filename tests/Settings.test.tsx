@@ -65,9 +65,9 @@ test("git settings preserve legacy auto stash without silently changing new repo
 import { historyDefaults, parsePerformance } from "../src/settings/performance";
 test("history pagination accepts bounded page sizes and counts", () => {
   expect(parsePerformance({ pages: 0, pageSize: 999999 })).toEqual(historyDefaults);
-  expect(parsePerformance({ pages: 2, pageSize: 100, statistics: false })).toEqual({
+  const old = { pages: 2, pageSize: 100, statistics: false };
+  expect(parsePerformance(old)).toEqual({
     pages: 2,
     pageSize: 100,
-    statistics: false,
   });
 });

@@ -32,7 +32,12 @@ export function FileTree(p: {
   current?: Change | null;
   actions?: string[];
   run?: (file: Change, id: string) => void;
-  context?: (file: Change | undefined, files: Change[]) => MenuItem[];
+  context?: (row: Row, files: Change[]) => MenuItem[];
+  moveToList?: (paths: string[], id: string) => void;
+  owner?: (path: string) => string | undefined;
+  staging?: boolean;
+  samePath?: boolean;
+  disableCheck?: boolean;
   error?: (message: string) => void;
   gutter?: number;
   rootOnly?: boolean;
@@ -59,7 +64,7 @@ export function FileTree(p: {
       timer = setTimeout(() => filter.set(text), 120);
     else filter.set(text);
   }
-  const rootOnly = signal(p.rootOnly ?? p.resetKey === "work");
+  const rootOnly = signal(p.rootOnly ?? (p.resetKey === "work" || p.resetKey === "staging"));
   const closed = signal(new Set<string>());
   const selected = signal(new Set<string>());
   const cursor = signal("");
@@ -83,7 +88,7 @@ export function FileTree(p: {
     if (p.resetKey === undefined) return;
     search("");
     mode.set("Tree");
-    rootOnly.set(p.rootOnly ?? p.resetKey === "work");
+    rootOnly.set(p.rootOnly ?? (p.resetKey === "work" || p.resetKey === "staging"));
     closed.set(new Set());
     selected.set(new Set());
     cursor.set("");
@@ -92,9 +97,32 @@ export function FileTree(p: {
   function collapse() {
     closed.set(collapsedIds(p.groups, mode()));
   }
+  function selection(row: Row) {
+    return selected().has(row.id)
+      ? visible().flatMap((r) => (r.file && selected().has(r.id) ? [r.file] : []))
+      : row.file
+        ? [row.file]
+        : [];
+  }
+  function drag(row: Row) {
+    return p.moveToList && row.file && row.file.source !== "conflict"
+      ? {
+          gituiPaths: selection(row)
+            .filter((f) => f.source !== "conflict")
+            .map((f) => f.path),
+        }
+      : undefined;
+  }
+  function dropPaths(value: unknown, id: string) {
+    const paths = (value as { gituiPaths?: unknown } | null)?.gituiPaths;
+    return Array.isArray(paths) && paths.every((path) => typeof path === "string")
+      ? paths.filter((path) => p.owner?.(path) !== id)
+      : [];
+  }
   function choose(row: Row, mods: Pick<Modifiers, "platform" | "shift">) {
     cursor.set(row.id);
     if (!row.file) {
+      if (row.open === undefined) return;
       const hidden = new Set(closed());
       const inverted = rootOnly() && !!row.directory;
       if (row.open !== inverted) hidden.add(row.id);
@@ -150,11 +178,9 @@ export function FileTree(p: {
       <View class="flex-row items-center">
         <View
           class="flex-row flex-1 items-center gap-1 px-1.5 rounded-md"
-          style={{ backgroundColor: p.check ? colors().canvas : undefined }}
+          style={{ backgroundColor: colors().canvas }}
         >
-          <If when={p.check}>
-            <Icon name="Search" size={glyph.small} color={colors().muted} />
-          </If>
+          <Icon name="Search" size={glyph.small} color={colors().muted} />
           <Input
             accessibilityLabel="Filter files"
             placeholder={t("Filter files")}
@@ -232,7 +258,7 @@ export function FileTree(p: {
           />
         </MenuButton>
       </View>
-      <If when={!visible().length}>
+      <If when={visible().every((row) => row.count === 0)}>
         <If
           when={p.loading || (p.clean && !query().trim())}
           else={
@@ -287,13 +313,36 @@ export function FileTree(p: {
         {(row) => (
           <View class="flex-row items-center" style={{ paddingRight: p.gutter }}>
             <If when={p.check && row().members?.length}>
-              <TreeCheck state={() => mark(row())} id={row().id} toggle={() => toggle(row())} />
+              <TreeCheck
+                state={() => mark(row())}
+                id={row().id}
+                toggle={() => toggle(row())}
+                staging={p.staging}
+                disabled={p.disableCheck}
+              />
             </If>
             <View
               role="button"
               focusable
               accessibilityLabel={row().file?.path ?? row().title}
-              class="flex-1 flex-row items-center gap-1 rounded-md hover:bg-black/5 dark:hover:bg-white/10"
+              class="flex-1 flex-row items-center gap-1 rounded-md hover:bg-black/5 dark:hover:bg-white/10 data-drag-over:bg-blue-500/20"
+              dragValue={drag(row())}
+              canDrop={
+                p.moveToList && row().listId
+                  ? (value) => dropPaths(value, row().listId!).length > 0
+                  : undefined
+              }
+              onDrop={
+                p.moveToList && row().listId
+                  ? ({ value }) => {
+                      const id = row().listId;
+                      if (id) {
+                        const paths = dropPaths(value, id);
+                        if (paths.length) p.moveToList?.(paths, id);
+                      }
+                    }
+                  : undefined
+              }
               style={{
                 height: layout.fileRow,
                 paddingLeft: Math.min(row().depth, 4) * 10 + 3,
@@ -301,8 +350,12 @@ export function FileTree(p: {
                 backgroundColor:
                   (row().file &&
                     (selected().size
-                      ? selected().has(row().id)
-                      : p.current && identity(p.current) === row().id)) ||
+                      ? selected().has(row().id) ||
+                        (p.samePath && p.current?.path === row().file!.path)
+                      : p.current &&
+                        (p.samePath
+                          ? p.current.path === row().file!.path
+                          : identity(p.current) === row().id))) ||
                   (!row().file && cursor() === row().id)
                     ? colors().selected
                     : undefined,
@@ -313,14 +366,11 @@ export function FileTree(p: {
               onContextMenu={(e) => {
                 const file = row().file;
                 const path = file?.path ?? row().directory;
-                const files =
-                  file && selected().has(row().id)
-                    ? visible().flatMap((r) => (r.file && selected().has(r.id) ? [r.file] : []))
-                    : file
-                      ? [file]
-                      : (row().members ?? []).flatMap((id) => byId().get(id) ?? []);
+                const files = file
+                  ? selection(row())
+                  : (row().members ?? []).flatMap((id) => byId().get(id) ?? []);
                 const actions =
-                  p.context?.(file, files) ??
+                  p.context?.(row(), files) ??
                   (file && !file.submodule
                     ? (p.actions ?? []).map((id) => ({
                         label: t(id),
@@ -375,7 +425,13 @@ export function FileTree(p: {
             >
               <Icon
                 name={
-                  row().file ? fileIcon(row().file!) : row().open ? "ChevronDown" : "ChevronRight"
+                  row().file
+                    ? fileIcon(row().file!)
+                    : row().open === undefined
+                      ? "List"
+                      : row().open
+                        ? "ChevronDown"
+                        : "ChevronRight"
                 }
                 size={glyph.file}
                 color={colors().muted}
@@ -392,15 +448,15 @@ export function FileTree(p: {
                   <Label text={row().folder!} tone="muted" size="small" />
                 </View>
               </If>
-              <If when={row().count}>
+              <If when={row().active}>
+                <Label text={t("Active")} size="small" tone="accent" />
+              </If>
+              <If when={row().count !== undefined}>
                 <Label text={String(row().count)} size="small" tone="muted" />
               </If>
               <If when={row().file}>
                 {(file) => (
                   <>
-                    <If when={file().source === "index"}>
-                      <Label text={t("Index")} size="small" tone="muted" />
-                    </If>
                     <ChangeStats added={file().added} deleted={file().deleted} />
                     <Label
                       text={file().status}
@@ -423,14 +479,31 @@ function TreeCheck(p: {
   state: () => ReturnType<typeof selectionState>;
   id: string;
   toggle: () => void;
+  staging?: boolean;
+  disabled?: boolean;
 }) {
   const state = computed(p.state);
   return (
     <Checkbox
+      disabled={p.disabled}
       checked={state() === true}
       indeterminate={state() === "mixed"}
-      tooltip={<Hint label={state() === true ? "Exclude" : "Include"} />}
-      accessibilityLabel={"Include " + p.id}
+      tooltip={
+        <Hint
+          label={
+            p.staging
+              ? state() === true
+                ? "Unstage"
+                : "Stage"
+              : state() === true
+                ? "Exclude"
+                : "Include"
+          }
+        />
+      }
+      accessibilityLabel={
+        (p.staging ? (state() === true ? "Unstage " : "Stage ") : "Include ") + p.id
+      }
       class="items-center justify-center"
       style={{ width: 20, height: layout.fileRow }}
       onChange={p.toggle}

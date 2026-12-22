@@ -119,7 +119,7 @@ export function LinePicker(p: { w: Workbench }) {
           <If when={!w.lists().staging && !discard()}>
             <Button
               dialog
-              label="Use for commit"
+              label="Include"
               disabled={!checked().size || !!error || !!w.writing()}
               action={() => {
                 w.setPart(identity(file), {
@@ -140,13 +140,15 @@ export function LinePicker(p: { w: Workbench }) {
               action={() => (discard() ? apply("Discard lines") : discard.set(true))}
             />
           </If>
-          <Button
-            dialog
-            label={index ? "Unstage lines" : "Stage lines"}
-            primary
-            disabled={!checked().size || !!error}
-            action={() => apply(index ? "Unstage lines" : "Stage lines")}
-          />
+          <If when={w.lists().staging}>
+            <Button
+              dialog
+              label={index ? "Unstage lines" : "Stage lines"}
+              primary
+              disabled={!checked().size || !!error}
+              action={() => apply(index ? "Unstage lines" : "Stage lines")}
+            />
+          </If>
         </View>
       </View>
     </>

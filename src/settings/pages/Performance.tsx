@@ -42,20 +42,6 @@ export function PerformancePage(p: { value: Performance; change: (v: Performance
             }
           />
         </View>
-        <View
-          class="flex-row items-center rounded-lg p-3"
-          style={{ backgroundColor: colors().canvas }}
-        >
-          <Label grow text={zh() ? "统计工作区文件增删行数" : "Working tree line counts"} />
-          <View style={{ width: 132 }}>
-            <Segments
-              label="Working tree statistics"
-              options={["Off", "On"]}
-              value={p.value.statistics ? "On" : "Off"}
-              change={(v) => patch({ statistics: v === "On" })}
-            />
-          </View>
-        </View>
         <Label
           tone="muted"
           size="meta"

@@ -99,8 +99,8 @@ test("Gallery file statistics and tree controls", async () => {
 
 test("Gallery controls and Git details share desktop components", async () => {
   const app = await open("./GalleryPreview.tsx", { platform: "macos", width: 850, height: 640 });
-  await app.press("Commit checked");
-  expect(app.texts()).toContain("Commit checked");
+  await app.press("Commit changes");
+  expect(app.texts()).toContain("Committed");
   await app.press("Refresh");
   expect(app.texts()).toContain("Refreshed");
   await app.type("Gallery search", "App.tsx");

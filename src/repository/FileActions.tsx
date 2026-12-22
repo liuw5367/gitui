@@ -1,72 +1,15 @@
-import { Hint } from "../ui/Controls";
 import { t } from "../settings/i18n";
 import { View } from "nsh";
-import { MenuButton } from "nsh/base";
 import { changeFiles } from "../git/write";
-import type { Change } from "../git/parse";
 import { colors } from "../design/theme";
-import { Icon } from "../ui/Icon";
 import { Button, Label } from "../ui/Controls";
 import type { Workbench } from "./workbench";
-
-export function FileActions(p: { w: Workbench }) {
-  const w = p.w;
-  const pending = w.discard;
-  function execute(action: string, files: Change[]) {
-    pending.set([]);
-    void w.write(action, async (git) => {
-      await changeFiles(git, files, action);
-    });
-  }
-  return (
-    <>
-      <MenuButton
-        tooltip={<Hint label="Included file actions" />}
-        accessibilityLabel="Included file actions"
-        disabled={
-          w.files().some((f) => f.source === "conflict") ||
-          !w.checked().size ||
-          !!w.writing() ||
-          w.parts().size > 0
-        }
-        style={{ width: 26, height: 28 }}
-        class="items-center justify-center"
-        items={[
-          {
-            id: "Ignore",
-            label: t("Add to .gitignore"),
-            disabled: w.included().some((f) => f.source !== "untracked"),
-          },
-          {
-            id: "Discard",
-            label: t("Discard unstaged changes…"),
-            destructive: true,
-            disabled: w
-              .included()
-              .some((f) => f.source !== "work" || !["M", "D", "T"].includes(f.status)),
-          },
-        ]}
-        onSelect={(e) => {
-          if (e.id !== "Discard") return execute(e.id, w.included());
-          w.discardAction.set("Discard");
-          pending.set(w.included());
-        }}
-      >
-        <Icon name="Ellipsis" color={w.checked().size ? colors().ink : colors().muted} />
-      </MenuButton>
-    </>
-  );
-}
 
 export function ConfirmDiscard(p: { w: Workbench }) {
   const pending = p.w.discard;
   const action = p.w.discardAction;
   const description = () =>
-    action() === "Delete"
-      ? t("Delete untracked files?")
-      : action() === "Reset"
-        ? t("Reset unstaged changes to the index?")
-        : "Discard " + pending().length + " unstaged changes?";
+    action() === "Delete" ? t("Delete untracked files?") : t("Rollback selected changes?");
   return (
     <If when={pending().length}>
       <View
@@ -76,19 +19,25 @@ export function ConfirmDiscard(p: { w: Workbench }) {
         <Label text={description()} bold tone="negative" />
         <Label
           text={pending()
-            .map((file) => file.path)
+            .map((file) =>
+              action() === "Rollback Changes"
+                ? file.path + " · " + t(file.source === "index" ? "Staged" : "Unstaged")
+                : file.path,
+            )
             .join(", ")}
         />
+        <If when={action() === "Rollback Changes"}>
+          <If when={pending().some((f) => f.source === "work")}>
+            <Label text={t("Unstaged files will be restored from the index.")} />
+          </If>
+          <If when={pending().some((f) => f.source === "index")}>
+            <Label text={t("Unselected changes will be kept, or rollback will stop.")} />
+          </If>
+        </If>
         <Label text={t("Cannot be undone.")} />
         <Button label="Cancel" action={() => pending.set([])} />
         <Button
-          label={
-            action() === "Delete"
-              ? "Delete files"
-              : action() === "Reset"
-                ? "Reset files"
-                : "Discard changes"
-          }
+          label={action() === "Delete" ? "Delete files" : "Rollback Changes"}
           primary
           disabled={!!p.w.writing() || !!p.w.pending() || p.w.busy().includes("Changes")}
           action={() => {

@@ -8,7 +8,7 @@ export function CommitBar(p: { amend: boolean; disabled: boolean; submit: () => 
     <View
       role="button"
       disabled={p.disabled}
-      accessibilityLabel={p.amend ? "Amend commit" : "Commit checked"}
+      accessibilityLabel={p.amend ? "Amend commit" : "Commit changes"}
       class="items-center justify-center hover:opacity-90 active:opacity-70"
       style={{
         height: layout.button,

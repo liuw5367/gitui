@@ -21,7 +21,7 @@ import { navigation } from "../ui/diff/navigation";
 import { cleanup, computed, effect, untracked, signal, View } from "nsh";
 import { DiffView, Editor, Input, MenuButton } from "nsh/base";
 import { colors, transition } from "../design/theme";
-import { Button, Label, searchStyle } from "../ui/Controls";
+import { Button, Label, searchStyle, Segments } from "../ui/Controls";
 import { CopyPath } from "../ui/Copy";
 import { Timeline } from "./Timeline";
 import type { Workbench } from "./workbench";
@@ -145,6 +145,21 @@ function Preview(p: {
     });
   }
   const pending = () => w.holdDiff() && !w.active() && w.busy().includes("Details");
+  const otherSide = computed(() => {
+    const file = w.active();
+    if (!w.lists().staging || !file || file.object) return undefined;
+    if (file.source !== "index" && file.source !== "work" && file.source !== "untracked")
+      return undefined;
+    return w
+      .files()
+      .find(
+        (row) =>
+          row.path === file.path &&
+          (file.source === "index"
+            ? row.source === "work" || row.source === "untracked"
+            : row.source === "index"),
+      );
+  });
   function sides() {
     const file = w.active();
     const revision = file?.revision ?? w.selected();
@@ -199,7 +214,22 @@ function Preview(p: {
                   <ChangeStats summary added={nav.stats().added} deleted={nav.stats().deleted} />
                 </View>
               </If>
-              <If when={file().source !== "commit"}>
+              <If when={otherSide()}>
+                {(other) => (
+                  <View style={{ width: 128, flexShrink: 0 }}>
+                    <Segments
+                      label="Diff source"
+                      options={["Staged", "Unstaged"]}
+                      value={file().source === "index" ? "Staged" : "Unstaged"}
+                      change={(side) => {
+                        if (side === (other().source === "index" ? "Staged" : "Unstaged"))
+                          w.showFile(other());
+                      }}
+                    />
+                  </View>
+                )}
+              </If>
+              <If when={!otherSide() && file().source !== "commit"}>
                 <View class="px-2" style={{ flexShrink: 0 }}>
                   <Label
                     text={t(file().source === "index" ? "Index" : "Local")}
@@ -273,9 +303,7 @@ function Preview(p: {
                   expand={() => w.showFile(file(), true)}
                   collapse={() => w.showFile(file())}
                   lines={
-                    w.lists().staging &&
-                    (file().source === "index" || file().source === "work") &&
-                    file().status === "M"
+                    (file().source === "index" || file().source === "work") && file().status === "M"
                       ? {
                           id: "lines",
                           label: t("Select changes…"),
@@ -426,7 +454,7 @@ function Preview(p: {
                   }}
                   onMouseLeave={actions.leave}
                 >
-                  <If when={actions.rail() && !w.lists().staging}>
+                  <If when={actions.rail()}>
                     <View style={{ width: 22, backgroundColor: colors().sidebar }} />
                   </If>
                   <Each of={[options().size + ":" + options().mode]}>

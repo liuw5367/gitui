@@ -26,6 +26,7 @@ export function diffActions(w: Workbench, restoreActions: () => void) {
   const copy = useCopy(),
     notify = FeedbackContext();
   const target = signal<Target | null>(null);
+  const lineIds = signal<Set<number> | null>(null);
   const confirm = signal(false);
   let view: DiffViewRef | undefined;
   let serial = 0;
@@ -33,6 +34,7 @@ export function diffActions(w: Workbench, restoreActions: () => void) {
     overTools = false;
     serial++;
     confirm.set(false);
+    lineIds.set(null);
     target.set(next);
   }
   const bounds = signal<DiffHunkBounds[]>([]),
@@ -61,8 +63,9 @@ export function diffActions(w: Workbench, restoreActions: () => void) {
     if (part) return part.preview === w.preview().patch ? part.ids : new Set<number>();
     return new Set(w.checked().has(id) ? edits().ids : []);
   });
-  function state(index: number) {
-    const ids = edits().groups[index] ?? [];
+  function state(hunk: number) {
+    if (w.lists().staging) return index();
+    const ids = edits().groups[hunk] ?? [];
     return selectionState(ids.filter((id) => checked().has(id)).length, ids.length);
   }
   function check(next: Set<number>) {
@@ -121,7 +124,22 @@ export function diffActions(w: Workbench, restoreActions: () => void) {
           ),
       );
     pinned = !!changed;
-    select(range && changed ? { rows: [range] } : null);
+    const item = range && changed ? { rows: [range] } : null;
+    select(item);
+    const node = view,
+      file = w.active(),
+      patch = w.preview().patch;
+    if (!item || !node || !patch || !writable()) return;
+    const current = () =>
+      item === target() && node === view && file === w.active() && patch === w.preview().patch;
+    void (async () => {
+      try {
+        const ids = await selectedIds(node, parsePatch(patch), item.rows);
+        if (current()) lineIds.set(ids);
+      } catch (error) {
+        if (current()) notify(String(error), true);
+      }
+    })();
   }
   effect(() => {
     if (target()) return keymap.bind("escape", clear);
@@ -133,15 +151,17 @@ export function diffActions(w: Workbench, restoreActions: () => void) {
   }
   function toggle(h: DiffHunk) {
     hold();
-    const next = new Set(checked());
-    const rows = edits();
-    if (!rows.groups[h.index])
-      return notify(("error" in rows && rows.error) || "Unsupported patch", true);
-    const remove = state(h.index) === true;
-    for (const id of rows.groups[h.index])
-      if (remove) next.delete(id);
-      else next.add(id);
-    check(next);
+    const rows = edits(),
+      ids = rows.groups[h.index];
+    if (!ids?.length) return notify(("error" in rows && rows.error) || "Unsupported patch", true);
+    if (w.lists().staging) {
+      const file = w.active(),
+        patch = w.preview().patch;
+      if (!file || !patch) return;
+      clear();
+      return void w.applyPartial(file, patch, w.diffOptions().context, new Set(ids), stage());
+    }
+    toggleIncluded(ids);
     pinned = true;
     hunk(h);
   }
@@ -176,17 +196,11 @@ export function diffActions(w: Workbench, restoreActions: () => void) {
     const h = hunks()[row.index];
     if (h) hunk(h);
   }
-  function selectSide(range: DiffLineRange) {
-    view?.setSelectedLines(range);
-    line(range);
-  }
   const regular = () => !w.expandedDiff() && !w.diffOptions().ignore && w.active()?.status === "M";
   const index = () => w.active()?.source === "index";
   const writable = () => regular() && (index() || w.active()?.source === "work") && !w.pending();
   const busy = () => !!w.writing() || w.busy().includes("Changes") || w.lines();
-  async function run(
-    action: PartialAction | "Copy patch" | "Copy text" | "Include lines" | "Exclude lines",
-  ) {
+  async function run(action: PartialAction | "Copy patch" | "Copy text") {
     const node = view,
       item = target(),
       file = w.active(),
@@ -207,14 +221,6 @@ export function diffActions(w: Workbench, restoreActions: () => void) {
         return;
       if (action === "Copy patch") return await copy(selectedPatch(parsed, ids, false));
       if (!writable() || busy()) return;
-      if (action === "Include lines" || action === "Exclude lines") {
-        const next = new Set(checked());
-        for (const id of ids)
-          if (action === "Include lines") next.add(id);
-          else next.delete(id);
-        check(next);
-        return;
-      }
       if (action === "Discard lines" && !confirm()) {
         confirm.set(true);
         return;
@@ -275,59 +281,70 @@ export function diffActions(w: Workbench, restoreActions: () => void) {
   function menu(item: Target) {
     const entries: string[] = [];
     if (item.hunk === undefined) entries.push("Copy text");
-    else
-      for (const r of item.rows)
-        entries.push(r.side === "old" ? "Select deletions" : "Select additions");
-    if (item.hunk === undefined && writable() && !w.lists().staging)
-      entries.push("Include lines", "Exclude lines");
     if (editorRow(item)) entries.push("Open line in editor");
     if (regular()) entries.push("Copy patch");
     if (writable() && !index() && narrow()) entries.push("Discard…");
     return entries.map((id) => ({ id, label: t(id) }));
   }
+  const menuItems = computed(() => {
+    const item = target();
+    return item ? menu(item) : [];
+  });
   function choose(id: string, item: Target) {
     hold();
     pinned = true;
     if (id === "Open line in editor") return void openEditor(item);
     if (id === "Discard…") return void run("Discard lines");
-    if (
-      id === "Copy patch" ||
-      id === "Copy text" ||
-      id === "Include lines" ||
-      id === "Exclude lines"
-    )
-      return void run(id);
-    const r = item.rows.find((r) => r.side === (id === "Select additions" ? "new" : "old"));
-    if (r) selectSide(r);
+    if (id === "Copy patch" || id === "Copy text") void run(id);
   }
   const toolbarHeight = () => Math.max(barHeight, layout.search + 2);
   const position = computed(() => {
     const item = target();
     return item ? toolbarTop(visible(), anchor(item), size().height, toolbarHeight()) : null;
   });
-  function allIncluded(item: Target) {
-    return item.hunk !== undefined && state(item.hunk) === true;
+  function includedIds(item: Target) {
+    return item.hunk === undefined ? lineIds() : edits().groups[item.hunk];
   }
+  function allIncluded(ids: Set<number> | number[] | null | undefined) {
+    if (!ids) return false;
+    const current = checked();
+    for (const id of ids) if (!current.has(id)) return false;
+    return true;
+  }
+  function toggleIncluded(ids: Set<number> | number[] | null | undefined) {
+    if (!ids || !writable() || busy() || w.lists().staging) return;
+    const next = new Set(checked());
+    const remove = allIncluded(ids);
+    for (const id of ids)
+      if (remove) next.delete(id);
+      else next.add(id);
+    check(next);
+  }
+  const stageLabel = () => (index() ? "Unstage" : "Stage");
   function Floating() {
     return (
       <>
-        <If when={rail() && !w.lists().staging}>
+        <If when={rail()}>
           <Each of={visible()}>
             {(row) => (
               <Checkbox
                 disabled={busy() || !!w.pending()}
                 checked={state(row().index) === true}
                 indeterminate={state(row().index) === "mixed"}
-                accessibilityLabel={"Include " + (row().index + 1)}
+                accessibilityLabel={
+                  (w.lists().staging ? stageLabel() : "Include") + " " + (row().index + 1)
+                }
                 class="absolute items-center justify-center rounded hover:bg-black/5 dark:hover:bg-white/10"
                 tooltip={
                   <Hint
                     label={
-                      writable()
-                        ? state(row().index) === true
-                          ? "Exclude"
-                          : "Include"
-                        : "Restore change actions"
+                      !writable()
+                        ? "Restore change actions"
+                        : w.lists().staging
+                          ? stageLabel()
+                          : state(row().index) === true
+                            ? "Exclude"
+                            : "Include"
                     }
                   />
                 }
@@ -414,10 +431,8 @@ export function diffActions(w: Workbench, restoreActions: () => void) {
                   small
                   label={
                     w.lists().staging
-                      ? index()
-                        ? "Unstage"
-                        : "Stage"
-                      : allIncluded(item())
+                      ? stageLabel()
+                      : allIncluded(includedIds(item()))
                         ? "Exclude"
                         : "Include"
                   }
@@ -426,14 +441,14 @@ export function diffActions(w: Workbench, restoreActions: () => void) {
                       ? index()
                         ? "Minus"
                         : "Plus"
-                      : allIncluded(item())
+                      : allIncluded(includedIds(item()))
                         ? "Minus"
                         : "Check"
                   }
-                  disabled={busy()}
+                  disabled={busy() || (!w.lists().staging && !includedIds(item()))}
                   action={() => {
                     if (w.lists().staging) void run(stage());
-                    else void run(allIncluded(item()) ? "Exclude lines" : "Include lines");
+                    else toggleIncluded(includedIds(item()));
                   }}
                 />
                 <If when={!index() && !narrow()}>
@@ -448,19 +463,21 @@ export function diffActions(w: Workbench, restoreActions: () => void) {
                   />
                 </If>
               </If>
-              <MenuButton
-                accessibilityLabel="More change actions"
-                items={menu(item())}
-                onSelect={(e) => choose(e.id, item())}
-                class="flex-row items-center gap-1 px-2 rounded hover:bg-black/5 dark:hover:bg-white/10"
-                style={{ height: layout.search }}
-                tooltip={<Hint label="More" />}
-              >
-                <Icon name="Ellipsis" size={12} color={colors().ink} />
-                <If when={!narrow()}>
-                  <Label text={t("More")} size="small" />
-                </If>
-              </MenuButton>
+              <If when={menuItems().length}>
+                <MenuButton
+                  accessibilityLabel="More change actions"
+                  items={menuItems()}
+                  onSelect={(e) => choose(e.id, item())}
+                  class="flex-row items-center gap-1 px-2 rounded hover:bg-black/5 dark:hover:bg-white/10"
+                  style={{ height: layout.search }}
+                  tooltip={<Hint label="More" />}
+                >
+                  <Icon name="Ellipsis" size={12} color={colors().ink} />
+                  <If when={!narrow()}>
+                    <Label text={t("More")} size="small" />
+                  </If>
+                </MenuButton>
+              </If>
             </If>
             <Button
               iconSize={12}

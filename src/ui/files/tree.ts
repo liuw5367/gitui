@@ -1,11 +1,15 @@
 import type { Change } from "../../git/parse";
 export type Mode = "List" | "Tree" | "Compact";
 export interface Group {
+  listId?: string;
+  active?: boolean;
   custom?: boolean;
   title: string;
   files: Change[];
 }
 export interface Row {
+  listId?: string;
+  active?: boolean;
   custom?: boolean;
   id: string;
   title: string;
@@ -73,7 +77,8 @@ export function collapsedIds(groups: Group[], mode: Mode) {
   const ids = new Set<string>();
   for (const group of groups) {
     if (!group.files.length) continue;
-    const id = "group:" + group.title;
+    const id =
+      "group:" + (group.listId === "default" ? group.title : (group.listId ?? group.title));
     ids.add(id);
     if (mode === "List") continue;
     function collect(node: Dir) {
@@ -106,16 +111,19 @@ export function rows(
     const files = !query
       ? group.files
       : group.files.filter((f) => f.path.toLowerCase().includes(query));
-    if (!files.length) continue;
-    const id = "group:" + group.title;
+    if (!files.length && !group.listId) continue;
+    const id =
+      "group:" + (group.listId === "default" ? group.title : (group.listId ?? group.title));
     out.push({
       id,
+      listId: group.listId,
+      active: group.active,
       custom: group.custom,
       title: group.title,
       depth: 0,
       members: selectable ? files.filter((f) => f.source !== "conflict").map(identity) : undefined,
       count: files.length,
-      open: open(id),
+      open: files.length ? open(id) : undefined,
     });
     if (!open(id)) continue;
     const prune = !query && (!mergeChains || mode === "Compact") && (rootOnly || closed.size > 0);

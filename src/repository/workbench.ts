@@ -150,7 +150,7 @@ export class Workbench extends Session {
     this.historyAfterWrite = revision;
   }
   discard = signal<Change[]>([]);
-  discardAction = signal<"Discard" | "Reset" | "Delete">("Discard");
+  discardAction = signal<"Delete" | "Rollback Changes">("Rollback Changes");
   pushing = signal<Git | null>(null);
   writing = signal("");
   notice = signal("");
@@ -539,8 +539,7 @@ export class Workbench extends Session {
   groups(): Group[] {
     const names = {
       conflict: "Conflicts",
-      work: "Unstaged",
-      index: "Staged",
+      work: "Changes",
       untracked: "Unversioned Files",
     };
     const state = this.lists();
@@ -549,6 +548,8 @@ export class Workbench extends Session {
       const conflicts: Change[] = [],
         untracked: Change[] = [];
       const lists = state.lists.map((list) => ({
+        listId: list.id,
+        active: state.active === list.id,
         custom: list.id !== "default" || list.title !== "Default Changelist",
         title: list.title,
         files: [] as Change[],
@@ -566,10 +567,40 @@ export class Workbench extends Session {
         { title: names.untracked, files: untracked },
       ];
     }
-    return Object.entries(names).map(([source, title]) => ({
-      title,
-      files: this.files().filter((f) => f.source === source),
-    }));
+    const tracked = new Map<string, Change>();
+    const index = new Map(
+      this.files()
+        .filter((f) => f.source === "index")
+        .map((f) => [f.path, f]),
+    );
+    for (const file of this.files())
+      if (file.source === "work" || (file.source === "untracked" && index.has(file.path))) {
+        const staged = index.get(file.path);
+        tracked.set(
+          file.path,
+          staged && !file.binary && !staged.binary
+            ? {
+                ...file,
+                added:
+                  file.added === undefined && staged.added === undefined
+                    ? undefined
+                    : (file.added ?? 0) + (staged.added ?? 0),
+                deleted:
+                  file.deleted === undefined && staged.deleted === undefined
+                    ? undefined
+                    : (file.deleted ?? 0) + (staged.deleted ?? 0),
+              }
+            : file,
+        );
+      } else if (file.source === "index" && !tracked.has(file.path)) tracked.set(file.path, file);
+    return [
+      { title: names.conflict, files: this.files().filter((f) => f.source === "conflict") },
+      { title: names.work, files: [...tracked.values()] },
+      {
+        title: names.untracked,
+        files: this.files().filter((f) => f.source === "untracked" && !index.has(f.path)),
+      },
+    ];
   }
   expandedDiff = signal(false);
   diffOptions = codeStyle;
@@ -663,9 +694,13 @@ export class Workbench extends Session {
         const active = this.active();
         if (active && active.source !== "commit")
           this.showFile(
-            rows.find((f) => f.source === active.source && f.path === active.path) ?? null,
+            rows.find((f) => f.source === active.source && f.path === active.path) ??
+              (lists.staging
+                ? rows.find((f) => f.path === active.path && f.source !== "conflict")
+                : undefined) ??
+              null,
           );
-        if (settings().performance.statistics)
+        if (rows.length)
           void this.read(
             "Statistics",
             (git) => statistics(git, rows),

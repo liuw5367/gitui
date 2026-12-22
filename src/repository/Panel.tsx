@@ -1,11 +1,12 @@
 import { versionActions } from "./VersionView";
 import type { MenuItem } from "nsh/desktop";
-import { changeFiles } from "../git/write";
+import { canRollback, changeFiles, ignoreRule } from "../git/write";
 import type { Change } from "../git/parse";
-import { identity } from "../ui/files/tree";
+import { identity, type Row } from "../ui/files/tree";
 import { t } from "../settings/i18n";
-import { FileActions, ConfirmDiscard } from "./FileActions";
-import { ListManager } from "./ListManager";
+import { ConfirmDiscard } from "./FileActions";
+import { Input } from "nsh/base";
+import { dialogField } from "../ui/Dialog";
 import { Draft } from "./Draft";
 import { Details } from "./Details";
 import { Branches } from "./Branches";
@@ -16,10 +17,18 @@ import { FileTree } from "../ui/files/FileTree";
 import type { Workbench } from "./workbench";
 
 export function Panel(p: { w: Workbench; width: number }) {
-  const manage = signal(false);
   const w = p.w;
-  const changes = () => w.tab() === "Changes" && !manage() && !w.discard().length;
+  const changes = () => w.tab() === "Changes" && !w.discard().length && !prompt();
   const commit = () => w.tab() === "Commit" && w.selected();
+  const staging = () => w.lists().staging;
+  const owners = computed(() => new Map(w.lists().assignments));
+  const prompt = signal<{
+    kind: "Add" | "Rename" | "Delete" | "Ignore";
+    id?: string;
+    files?: Change[];
+    directory?: string;
+  } | null>(null);
+  const name = signal("");
   const groups = computed(() =>
     changes()
       ? w.groups()
@@ -29,109 +38,263 @@ export function Panel(p: { w: Workbench; width: number }) {
           ])
         : [],
   );
-  const mixed = () =>
-    new Set([...w.parts()].filter(([, p]) => p.ids.size < p.total).map(([id]) => id));
-  function check(ids: Set<string>, touched: string[]) {
-    if (changes() && !w.writing()) w.checkFiles(ids, touched);
+  const stagedPaths = computed(
+    () =>
+      new Set(
+        w
+          .files()
+          .filter((f) => f.source === "index")
+          .map((f) => f.path),
+      ),
+  );
+  const checked = computed(() =>
+    staging()
+      ? new Set(
+          w
+            .files()
+            .filter((f) => f.source === "index")
+            .map(identity),
+        )
+      : w.checked(),
+  );
+  const mixed = computed(() =>
+    staging()
+      ? new Set(
+          w
+            .files()
+            .filter(
+              (f) => (f.source === "work" || f.source === "untracked") && stagedPaths().has(f.path),
+            )
+            .map(identity),
+        )
+      : new Set([...w.parts()].filter(([, p]) => p.ids.size < p.total).map(([id]) => id)),
+  );
+  function actual(files: Change[]) {
+    if (!staging()) return files;
+    const ids = new Set(files.map(identity));
+    const paths = new Set(
+      files.filter((f) => f.source === "work" || stagedPaths().has(f.path)).map((f) => f.path),
+    );
+    return w
+      .files()
+      .filter((f) => ids.has(identity(f)) || (f.source !== "conflict" && paths.has(f.path)));
   }
-  function context(file: Change | undefined, files: Change[]): MenuItem[] {
-    if (!changes() || w.writing() || !files.length || file?.source === "conflict") return [];
-    const ids = files.filter((f) => f.source !== "conflict").map(identity);
-    const clear = ids.every((id) => w.checked().has(id) && !mixed().has(id));
-    const paths = [...new Set(files.filter((f) => f.source !== "conflict").map((f) => f.path))];
-    const lists = w.lists().lists;
+  function write(action: "Stage" | "Unstage" | "Ignore", selection: Change[], directory?: string) {
+    if (!selection.length || w.pending() || w.writing()) return;
+    void w.write(
+      action,
+      async (git) => {
+        await changeFiles(git, selection, action, directory);
+      },
+      true,
+    );
+  }
+  function check(ids: Set<string>, touched: string[]) {
+    if (!changes() || w.writing()) return;
+    if (!staging()) return w.checkFiles(ids, touched);
+    const selected = new Set(touched);
+    const files = actual(w.files().filter((f) => selected.has(identity(f))));
+    const include = touched.some((id) => ids.has(id));
+    write(
+      include ? "Stage" : "Unstage",
+      files.filter((f) =>
+        include ? f.source === "work" || f.source === "untracked" : f.source === "index",
+      ),
+    );
+  }
+  function edit(kind: "Add" | "Rename" | "Delete", id?: string) {
+    name.set(
+      kind === "Rename" ? (w.lists().lists.find((list) => list.id === id)?.title ?? "") : "",
+    );
+    prompt.set({ kind, id });
+  }
+  function validName() {
+    const title = name().trim().toLowerCase();
+    return (
+      !!title &&
+      ![
+        "Conflicts",
+        "Unversioned Files",
+        "Changes",
+        "Default Changelist",
+        ...w.lists().lists.map((list) => list.title),
+      ].some((value) => value.toLowerCase() === title)
+    );
+  }
+  function finish() {
+    const request = prompt();
+    if (!request || w.writing()) return;
+    const state = w.lists();
+    if (request.kind === "Ignore") write("Ignore", request.files ?? [], request.directory);
+    else if (request.kind === "Delete" && request.id !== "default") {
+      w.updateLists({
+        ...state,
+        lists: state.lists.filter((list) => list.id !== request.id),
+        active: state.active === request.id ? "default" : state.active,
+        assignments: state.assignments.map(([path, id]) => [
+          path,
+          id === request.id ? "default" : id,
+        ]),
+      });
+    } else if (request.kind === "Add" && validName()) {
+      let id = Date.now();
+      while (state.lists.some((list) => list.id === String(id))) id++;
+      w.updateLists({
+        ...state,
+        lists: [...state.lists, { id: String(id), title: name().trim() }],
+      });
+    } else if (request.kind === "Rename" && request.id !== "default" && validName()) {
+      w.updateLists({
+        ...state,
+        lists: state.lists.map((list) =>
+          list.id === request.id ? { ...list, title: name().trim() } : list,
+        ),
+      });
+    }
+    prompt.set(null);
+  }
+  function context(row: Row, shown: Change[]): MenuItem[] {
+    const file = row.file;
+    if (!changes() || w.writing() || file?.source === "conflict") return [];
+    const files = actual(shown);
+    const ids = shown.filter((f) => f.source !== "conflict").map(identity);
+    const paths = [...new Set(shown.filter((f) => f.source !== "conflict").map((f) => f.path))];
+    const state = w.lists();
     const stage = files.filter((f) => f.source === "work" || f.source === "untracked");
     const unstage = files.filter((f) => f.source === "index");
-    const reset = files.filter((f) => f.source === "work" && ["M", "D", "T"].includes(f.status));
-    const fresh = files.filter((f) => f.source === "untracked");
-    function confirm(action: "Reset" | "Delete", selection: Change[]) {
-      if (changes() && !w.pending() && !w.writing()) {
-        w.discardAction.set(action);
-        w.discard.set(selection);
-      }
+    const actions: MenuItem[][] = [];
+    function entry(label: string, onSelect: () => void): MenuItem {
+      return { label: t(label), onSelect };
     }
-    function write(action: "Stage" | "Unstage", selection: Change[]) {
-      if (changes() && !w.pending())
-        void w.write(
-          action,
-          async (git) => {
-            await changeFiles(git, selection, action);
+    function include(on: boolean) {
+      const next = new Set(w.checked());
+      for (const id of ids)
+        if (on) next.add(id);
+        else next.delete(id);
+      check(next, ids);
+    }
+    if (!staging()) {
+      actions.push([
+        ...(ids.some((id) => !w.checked().has(id) || mixed().has(id))
+          ? [{ label: t("Include") + " · " + ids.length, onSelect: () => include(true) }]
+          : []),
+        ...(ids.some((id) => w.checked().has(id))
+          ? [{ label: t("Exclude") + " · " + ids.length, onSelect: () => include(false) }]
+          : []),
+      ]);
+      const targets = state.lists.filter(
+        (list) => list.id !== row.listId && paths.some((path) => owners().get(path) !== list.id),
+      );
+      if (targets.length)
+        actions.push([
+          {
+            label: t("Move to Changelist"),
+            submenu: targets.map((list) => ({
+              label:
+                (list.id === "default" ? t(list.title) : list.title) +
+                " · " +
+                paths.filter((path) => owners().get(path) !== list.id).length,
+              onSelect: () => {
+                if (changes() && !staging()) w.moveFiles(paths, list.id);
+              },
+            })),
           },
-          true,
-        );
+        ]);
+      if (row.listId) {
+        const id = row.listId;
+        actions.push([
+          {
+            ...entry("Set Active", () => w.updateLists({ ...w.lists(), active: id })),
+            disabled: state.active === id,
+          },
+          entry("Add Changelist…", () => edit("Add")),
+          { ...entry("Rename…", () => edit("Rename", id)), disabled: id === "default" },
+          {
+            ...entry("Delete Changelist…", () => edit("Delete", id)),
+            disabled: id === "default",
+            destructive: true,
+          },
+        ]);
+      }
+    } else if (!w.pending()) {
+      actions.push([
+        ...(stage.length
+          ? [{ label: t("Stage") + " · " + stage.length, onSelect: () => write("Stage", stage) }]
+          : []),
+        ...(unstage.length
+          ? [
+              {
+                label: t("Unstage") + " · " + unstage.length,
+                onSelect: () => write("Unstage", unstage),
+              },
+            ]
+          : []),
+      ]);
     }
-    return [
-      ...(!w.lists().staging
-        ? [
-            {
-              label: t(clear ? "Exclude" : "Include") + " · " + ids.length,
-              onSelect: () => {
-                const next = new Set(w.checked());
-                for (const id of ids)
-                  if (clear) next.delete(id);
-                  else next.add(id);
-                check(next, ids);
-              },
-            },
-          ]
-        : []),
-      ...(w.lists().staging && !w.pending() && (stage.length || unstage.length)
-        ? [
-            { type: "separator" } as const,
-            ...(stage.length
-              ? [
-                  {
-                    label: t("Stage") + " · " + stage.length,
-                    onSelect: () => write("Stage", stage),
-                  },
-                ]
-              : []),
-            ...(unstage.length
-              ? [
-                  {
-                    label: t("Unstage") + " · " + unstage.length,
-                    onSelect: () => write("Unstage", unstage),
-                  },
-                ]
-              : []),
-          ]
-        : []),
-      ...(!w.lists().staging ? lists : []).map((list) => ({
-        label:
-          t("Move to") +
-          " " +
-          (list.id === "default" && list.title === "Default Changelist"
-            ? t(list.title)
-            : list.title) +
-          " · " +
-          paths.length,
-        onSelect: () => {
-          if (changes()) w.moveFiles(paths, list.id);
-        },
-      })),
-      ...(!w.pending() && file && (fresh.length || reset.length)
-        ? [
-            { type: "separator" } as const,
-            ...(fresh.length
-              ? [{ label: t("Delete"), onSelect: () => confirm("Delete", fresh) }]
-              : []),
-            ...(reset.length
-              ? [{ label: t("Reset"), onSelect: () => confirm("Reset", reset) }]
-              : []),
-          ]
-        : []),
-      ...(file
-        ? [
-            { type: "separator" } as const,
-            {
-              label: t("File history"),
-              onSelect: () => {
-                if (changes()) w.follow(file);
-              },
-            },
-          ]
-        : []),
-    ];
+    function confirm(action: "Rollback Changes" | "Delete", selection: Change[]) {
+      if (!changes() || w.pending() || w.writing()) return;
+      w.discardAction.set(action);
+      w.discard.set(selection);
+    }
+    if (!w.pending()) {
+      const fresh = files.filter((f) => f.source === "untracked");
+      const directory = row.directory;
+      const ignore =
+        shown.length &&
+        fresh.length === files.length &&
+        (file ||
+          (directory &&
+            !w.files().some((f) => f.source !== "untracked" && f.path.startsWith(directory)))) &&
+        (directory ? [directory] : fresh.map((f) => f.path)).every((path) => {
+          try {
+            ignoreRule(path);
+            return true;
+          } catch {
+            return false;
+          }
+        });
+      actions.push([
+        ...(ignore
+          ? [
+              entry("Add to .gitignore", () =>
+                prompt.set({ kind: "Ignore", files: fresh, directory }),
+              ),
+            ]
+          : []),
+        ...(file && fresh.length
+          ? [{ ...entry("Delete", () => confirm("Delete", fresh)), destructive: true }]
+          : []),
+      ]);
+      const rollback = files.filter(canRollback);
+      const sides = [
+        rollback.filter((f) => f.source === "index"),
+        rollback.filter((f) => f.source === "work"),
+      ];
+      if (rollback.length)
+        actions.push([
+          {
+            label: t("Rollback Changes…"),
+            destructive: true,
+            ...(staging() && sides.every((part) => part.length)
+              ? {
+                  submenu: sides.map((part, i) => ({
+                    label: t(i ? "Unstaged" : "Staged") + " · " + part.length,
+                    onSelect: () => confirm("Rollback Changes", part),
+                  })),
+                }
+              : { onSelect: () => confirm("Rollback Changes", rollback) }),
+          },
+        ]);
+    }
+    if (file)
+      actions.push([
+        entry("File history", () => {
+          if (changes()) w.follow(file);
+        }),
+      ]);
+    return actions
+      .filter((items) => items.length)
+      .flatMap((items, i) => (i ? [{ type: "separator" } as const, ...items] : items));
   }
   // 滚动容器延伸到分隔线，内容在容器内保留与工具栏相同的右边距。
   const gutter = 12;
@@ -155,37 +318,78 @@ export function Panel(p: { w: Workbench; width: number }) {
       </If>
       <If when={w.tab() === "Changes"}>
         <ConfirmDiscard w={w} />
-        <If when={!w.discard().length}>
-          <View class="flex-row items-center">
-            <Label
-              text={t(
-                manage() ? "Manage lists" : w.lists().staging ? "Git Staging Area" : "Changelists",
-              )}
-              bold
-              grow
-            />
-            <If when={!manage() && !w.lists().staging}>
-              <FileActions w={w} />
-            </If>
-            <Button
-              compact
-              icon={manage() ? "X" : "Settings2"}
-              label="Manage lists"
-              disabled={!!w.writing()}
-              action={() => manage.set(!manage())}
-            />
-            <If when={!manage()}>
-              <Button
-                compact={p.width < 24 + 20 * type.body}
-                icon="Layers"
-                label={w.lists().staging ? "Changelists" : "Staging"}
-                action={() => w.setMode(!w.lists().staging)}
+        <If when={prompt()}>
+          {(request) => (
+            <View class="p-3 gap-2 rounded-md" style={{ backgroundColor: colors().canvas }}>
+              <Label
+                bold
+                text={t(
+                  request().kind === "Ignore"
+                    ? "Add to .gitignore"
+                    : request().kind === "Add"
+                      ? "Add Changelist…"
+                      : request().kind === "Rename"
+                        ? "Rename…"
+                        : "Delete Changelist…",
+                )}
               />
-            </If>
+              <If when={request().kind === "Add" || request().kind === "Rename"}>
+                <Input
+                  autoFocus
+                  accessibilityLabel="List name"
+                  value={name()}
+                  style={dialogField()}
+                  onChange={(e) => name.set(e.value)}
+                  onSubmit={() => {
+                    if (validName()) finish();
+                  }}
+                />
+              </If>
+              <If when={request().kind === "Delete"}>
+                <Label
+                  text={
+                    t("Deleting a list returns files to Default.") +
+                    " · " +
+                    w.lists().assignments.filter(([, id]) => id === request().id).length
+                  }
+                />
+              </If>
+              <If when={request().kind === "Ignore"}>
+                <Label
+                  mono
+                  text={(request().directory
+                    ? [request().directory!]
+                    : (request().files ?? []).map((f) => f.path)
+                  )
+                    .map(ignoreRule)
+                    .join(", ")}
+                />
+              </If>
+              <View class="flex-row gap-2 justify-end">
+                <Button label="Cancel" action={() => prompt.set(null)} />
+                <Button
+                  primary
+                  label={request().kind}
+                  disabled={
+                    (request().kind === "Add" || request().kind === "Rename") && !validName()
+                  }
+                  action={finish}
+                />
+              </View>
+            </View>
+          )}
+        </If>
+        <If when={changes()}>
+          <View class="flex-row items-center">
+            <Label text={t(staging() ? "Git Staging Area" : "Changelists")} bold grow />
+            <Button
+              compact={p.width < 24 + 20 * type.body}
+              icon="Layers"
+              label={staging() ? "Changelists" : "Staging"}
+              disabled={!!w.writing()}
+              action={() => w.setMode(!staging())}
+            />
           </View>
-          <If when={manage()}>
-            <ListManager w={w} gutter={gutter} close={() => manage.set(false)} />
-          </If>
         </If>
       </If>
       {/* 只复用当前仓库的虚拟列表；通过清空数据和重置键隔离工作区与只读历史。 */}
@@ -209,12 +413,25 @@ export function Panel(p: { w: Workbench; width: number }) {
                   String(w.comparing()) +
                   String(w.tree())
                 : changes()
-                  ? "work"
+                  ? staging()
+                    ? "staging"
+                    : "work"
                   : "hidden"
           }
           mixed={changes() ? mixed() : undefined}
-          checked={changes() && !w.lists().staging ? w.checked() : undefined}
-          check={changes() && !w.lists().staging ? check : undefined}
+          checked={changes() ? checked() : undefined}
+          check={changes() ? check : undefined}
+          staging={changes() && staging()}
+          samePath={changes() && staging()}
+          disableCheck={
+            !!w.writing() || (staging() && (!!w.pending() || w.busy().includes("Changes")))
+          }
+          owner={(path) => owners().get(path)}
+          moveToList={
+            changes() && !staging() && !w.writing()
+              ? (paths, id) => w.moveFiles(paths, id)
+              : undefined
+          }
           groups={groups()}
           root={w.repo.root}
           error={(Menu) => w.errors.update((old) => ({ ...old, Menu }))}
