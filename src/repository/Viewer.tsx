@@ -216,7 +216,6 @@ function Preview(p: {
               </View>
               <If when={file().source !== "conflict" && !file().object && !w.preview().media}>
                 <Button
-                  iconSize={12}
                   compact
                   label="Find in changes"
                   icon="Search"
@@ -226,7 +225,6 @@ function Preview(p: {
               </If>
               <If when={!w.selectedStash() && file().source !== "untracked" && !file().submodule}>
                 <Button
-                  iconSize={12}
                   compact
                   icon="RotateCcwClock"
                   label="File history"
@@ -242,7 +240,7 @@ function Preview(p: {
                   items={versionActions.map((id) => ({ id, label: t(id) }))}
                   onSelect={(e) => w.inspectVersion(file(), e.id)}
                 >
-                  <Icon size={12} name="GitBranch" color={colors().ink} />
+                  <Icon name="GitBranch" color={colors().ink} />
                 </MenuButton>
               </If>
               <If
@@ -263,7 +261,7 @@ function Preview(p: {
                   }))}
                   onSelect={(e) => w.compareLocal(file(), e.id)}
                 >
-                  <Icon size={12} name="GitBranch" color={colors().ink} />
+                  <Icon name="GitBranch" color={colors().ink} />
                 </MenuButton>
               </If>
               <If when={file().source !== "conflict" && !file().object && !w.preview().media}>
@@ -295,7 +293,6 @@ function Preview(p: {
                 <EditorOptions w={w} />
               </If>
               <Button
-                iconSize={12}
                 compact
                 label={w.full() ? "Restore" : "Maximize"}
                 icon={w.full() ? "Minimize2" : "Maximize2"}
@@ -304,13 +301,7 @@ function Preview(p: {
                   w.full.set(!w.full());
                 }}
               />
-              <Button
-                iconSize={12}
-                compact
-                label="Close diff"
-                icon="X"
-                action={() => w.showFile(null)}
-              />
+              <Button compact label="Close diff" icon="X" action={() => w.showFile(null)} />
             </View>
             <HeaderActions />
             <If when={searchOpen() && !!w.preview().patch && !covered()}>

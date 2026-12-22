@@ -73,11 +73,7 @@ export function CopyPath(p: {
       }
       onPress={() => void copyText(p.path)}
     >
-      <Label
-        text={p.oldPath ? p.oldPath + " → " + p.path : p.path}
-        bold={p.bold}
-        size={p.textWidth ? "meta" : undefined}
-      />
+      <Label text={p.oldPath ? p.oldPath + " → " + p.path : p.path} bold={p.bold} />
     </View>
   );
 }
