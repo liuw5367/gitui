@@ -462,6 +462,21 @@ await app.press("Confirm discard")
 await app.waitUntil(()=>app.texts().includes("Discard lines succeeded"))
 """)
     assert file.read_text()=="inserted\n"+before
+    file.write_text(after)
+    show("""
+await app.press("Include in commit 2")
+await app.press("More change actions")
+await app.chooseMenuItem("Open line in editor")
+await app.waitFor("File contents")
+await app.wait(250)
+await app.type("File contents", "CHECK")
+await app.wait(200)
+await app.press("Save")
+await app.waitUntil(()=>app.texts().includes("Saved to working tree"))
+await app.press("Close editor")
+await app.waitFor("Code diff")
+""")
+    assert file.read_text()==after.replace("updated\n","CHECKupdated\n")
     git("restore",file.name)
 
 

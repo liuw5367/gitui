@@ -247,6 +247,8 @@ export function FileEditor(p: { w: Workbench }) {
   }
   shortcut("save", save, undefined, () => !!original() && dirty() && !blocked() && !reload());
   const start = w.editorPath();
+  let startLine = w.editorLine();
+  w.editorLine.set(null);
   if (start) show({ path: start, status: "", source: "work" });
   void w.read("Working files", workFiles, (rows) => files.set(rows));
   cleanup(() => {
@@ -479,7 +481,24 @@ export function FileEditor(p: { w: Workbench }) {
               when={preview()}
               else={
                 <Editor
-                  ref={find.attach}
+                  ref={(node) => {
+                    find.attach(node);
+                    if (startLine === null || current()?.path !== start) return;
+                    let offset = 0,
+                      line = 0;
+                    while (line < startLine - 1) {
+                      const end = text().indexOf("\n", offset);
+                      if (end < 0) break;
+                      offset = end + 1;
+                      line++;
+                    }
+                    startLine = null;
+                    const point = { line, column: 0 };
+                    node.setSelections([{ anchor: point, head: point }]);
+                    node.scrollToLine(line);
+                    cursor.set(line + 1);
+                    node.focus();
+                  }}
                   search={find.search()}
                   onSearchChange={(e) => find.report(e.result)}
                   class="flex-1"

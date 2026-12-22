@@ -197,6 +197,12 @@ export class Workbench extends Session {
   // 写入完成回调可能继续持有工作台。关窗或切库时先断开大对象引用，不等待子进程退出。
   fileDrafts = new Map<string, DraftFile>();
   editorPath = signal<string | null>(null);
+  editorLine = signal<number | null>(null);
+  openEditor(path: string, line: number | null = null) {
+    if (this.writing() || this.editorPath() !== null) return;
+    this.editorLine.set(line);
+    this.editorPath.set(path);
+  }
   mergeDrafts = new Map<string, MergeDraft>();
   override dispose() {
     this.mergeDrafts.clear();
@@ -204,6 +210,7 @@ export class Workbench extends Session {
     super.dispose();
     this.version.set(null);
     this.editorPath.set(null);
+    this.editorLine.set(null);
     this.selectedStash.set(null);
     this.pages = [];
     this.history.set([]);

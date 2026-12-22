@@ -242,6 +242,40 @@ export function diffActions(w: Workbench) {
   }
   const narrow = () => size().width < 330;
   const stage = () => (index() ? "Unstage lines" : "Stage lines");
+  function editorRow(item: Target) {
+    const file = w.active();
+    return file?.source === "work" &&
+      file.status !== "D" &&
+      !file.binary &&
+      !file.submodule &&
+      !w.fileDrafts.has(file.path) &&
+      !busy()
+      ? item.rows.find((row) => row.side === "new")
+      : undefined;
+  }
+  async function openEditor(item: Target) {
+    const row = editorRow(item),
+      node = view,
+      file = w.active(),
+      patch = w.preview().patch;
+    if (!row || !node || !file) return;
+    try {
+      const line = await node.lineInfo("new", row.start);
+      // Diff 内部下标不含补丁偏移。只接受仍属于当前预览的新侧实际文件行号。
+      if (
+        node !== view ||
+        file !== w.active() ||
+        patch !== w.preview().patch ||
+        target() !== item ||
+        !editorRow(item)
+      )
+        return;
+      if (line?.file === 0 && line.side === "new" && line.number > 0)
+        w.openEditor(file.path, line.number);
+    } catch (error) {
+      if (node === view && file === w.active()) notify(String(error), true);
+    }
+  }
   function menu(item: Target) {
     const entries: string[] = [];
     if (item.hunk === undefined) entries.push("Copy text");
@@ -250,6 +284,7 @@ export function diffActions(w: Workbench) {
         entries.push(r.side === "old" ? "Select deletions" : "Select additions");
     if (item.hunk === undefined && writable() && !w.lists().staging)
       entries.push("Include lines", "Exclude lines");
+    if (editorRow(item)) entries.push("Open line in editor");
     if (regular()) entries.push("Copy patch");
     if (writable() && !index() && narrow()) entries.push("Discard…");
     if (writable() && !w.lists().staging) entries.push(stage());
@@ -260,6 +295,7 @@ export function diffActions(w: Workbench) {
   function choose(id: string, item: Target) {
     hold();
     pinned = true;
+    if (id === "Open line in editor") return void openEditor(item);
     if (id === "Clear checked") return void check(new Set());
     if (id === "Stage checked" || id === "Unstage checked") return void run(stage(), true);
     if (id === "Stage lines" || id === "Unstage lines") return void run(id);

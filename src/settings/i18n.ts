@@ -99,6 +99,7 @@ const zh: Record<string, string> = {
   "Diff layout": "差异布局",
   "Switch to split diff": "切换到分栏差异",
   "Switch to unified diff": "切换到统一差异",
+  "Open line in editor": "在编辑器中打开此行",
   "Find in changes": "搜索增删内容",
   "Matching change blocks": "匹配的修改块",
   "Previous matching change": "上一个匹配的修改块",
