@@ -11,7 +11,7 @@ export function surface(kind: "dialog" | "popover" | "panel" = "dialog") {
     borderColor: colorScheme() === "dark" ? "#FFFFFF30" : "#15192324",
     borderRadius: kind === "popover" ? 11 : 14,
     ...(kind === "dialog"
-      ? { top: layout.toolbar + 36, paddingHorizontal: 18, paddingVertical: 16 }
+      ? { top: layout.toolbar + 52, paddingHorizontal: 18, paddingVertical: 16 }
       : {}),
   };
 }
