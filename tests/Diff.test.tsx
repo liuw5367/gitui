@@ -1,4 +1,5 @@
 import { expect, open, test } from "nsh/test";
+import { matchingChanges } from "../src/ui/diff/search";
 
 test("native patch coordinates and complete text coordinates", async () => {
   const app = await open("./GalleryPreview.tsx", { platform: "macos", width: 980, height: 640 });
@@ -100,4 +101,30 @@ test("floating actions avoid neighbouring edits and follow scrolled wrapped rows
   expect(toolbarTop(rows, 1, 140)).toBe(100);
   expect(toolbarTop(rows, 2, 140)).toBe(100);
   expect(toolbarTop([{ index: 0, top: 45, bottom: 80 }], 0, 140)).toBe(15);
+});
+
+test("search maps added and deleted text to native change blocks across patch gaps", () => {
+  const patch = [
+    "--- a/file",
+    "+++ b/file",
+    "@@ -10,2 +10,2 @@",
+    " same",
+    "-OLD",
+    "+New",
+    "@@ -40,2 +40,2 @@",
+    " context",
+    "-another",
+    "+old again",
+  ].join("\n");
+  const hunks = [1, 3].map((start, index) => ({
+    index,
+    file: 0,
+    oldStart: start,
+    newStart: start,
+    oldLines: 1,
+    newLines: 1,
+  }));
+  expect(matchingChanges(patch, " old ", hunks)).toEqual([0, 1]);
+  expect(matchingChanges(patch, "new", hunks)).toEqual([0]);
+  expect(matchingChanges(patch, "context", hunks)).toEqual([]);
 });

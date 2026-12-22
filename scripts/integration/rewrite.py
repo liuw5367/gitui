@@ -337,6 +337,11 @@ def dense():
     drive("""
 await app.setViewport(760,480)
 await app.press("dense.txt")
+await app.press("Find in changes")
+await app.type("Find in changes", "AFTER")
+await app.waitUntil(() => app.texts().includes("1 · Matching change blocks"))
+await app.press("Next matching change")
+await app.press("Close diff search")
 await app.waitFor("Include in commit 1")
 await app.hover("Include in commit 1")
 await app.waitFor("Include in commit")

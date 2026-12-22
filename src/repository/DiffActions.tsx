@@ -419,6 +419,7 @@ export function diffActions(w: Workbench) {
     );
   }
   return {
+    hunks,
     attach,
     reset,
     line,

@@ -1,3 +1,4 @@
+import { matchingChanges } from "../ui/diff/search";
 import { DiffToolbar } from "./DiffToolbar";
 import { VersionView, versionActions } from "./VersionView";
 import { Filters } from "./Filters";
@@ -16,10 +17,10 @@ import { diffStyles } from "../ui/diff/display";
 import { defaults, type Preferences } from "../ui/diff/preferences";
 import { ChangeStats } from "../ui/files/ChangeStats";
 import { navigation } from "../ui/diff/navigation";
-import { cleanup, effect, untracked, signal, View } from "nsh";
-import { DiffView, Editor, MenuButton } from "nsh/base";
+import { cleanup, computed, effect, untracked, signal, View } from "nsh";
+import { DiffView, Editor, Input, MenuButton } from "nsh/base";
 import { colors, transition } from "../design/theme";
-import { Button, Label } from "../ui/Controls";
+import { Button, Label, searchStyle } from "../ui/Controls";
 import { CopyPath } from "../ui/Copy";
 import { Timeline } from "./Timeline";
 import type { Workbench } from "./workbench";
@@ -67,6 +68,21 @@ function Preview(p: {
   const Floating = actions.Floating;
   const HeaderActions = actions.HeaderActions;
   const nav = navigation((message) => w.errors.update((errors) => ({ ...errors, Diff: message })));
+  const searchOpen = signal(false);
+  const query = signal("");
+  const results = computed(() =>
+    matchingChanges(w.preview().patch ?? "", query(), actions.hunks()),
+  );
+  function findChange(direction: number) {
+    const ids = results();
+    if (!ids.length) return;
+    const current = nav.current() ?? -1;
+    const target =
+      direction > 0
+        ? (ids.find((id) => id > current) ?? ids[0])
+        : (ids.findLast((id) => id < current) ?? ids.at(-1)!);
+    nav.go(target);
+  }
   // 编辑器与历史版本覆盖工作区时保留导航位置，不保留被遮挡的原生 Diff 控件。
   const covered = () => w.editorPath() !== null || !!w.version();
   effect(() => {
@@ -187,6 +203,13 @@ function Preview(p: {
                 </MenuButton>
               </If>
               <If when={file().source !== "conflict" && !file().object && !w.preview().media}>
+                <Button
+                  compact
+                  label="Find in changes"
+                  icon="Search"
+                  disabled={!w.preview().patch}
+                  action={() => searchOpen.set(!searchOpen())}
+                />
                 <DiffToolbar
                   options={options()}
                   save={save}
@@ -226,6 +249,51 @@ function Preview(p: {
               <Button compact label="Close diff" icon="X" action={() => w.showFile(null)} />
             </View>
             <HeaderActions />
+            <If when={searchOpen() && !!w.preview().patch && !covered()}>
+              <View
+                class="flex-row items-center gap-1 px-3 py-1"
+                style={{ backgroundColor: colors().toolbar }}
+              >
+                <Input
+                  autoFocus
+                  class="flex-1"
+                  style={searchStyle()}
+                  value={query()}
+                  accessibilityLabel="Find in changes"
+                  placeholder={t("Find in changes")}
+                  onChange={(e) => query.set(e.value)}
+                  onSubmit={() => findChange(1)}
+                />
+                <Label
+                  text={String(results().length) + " · " + t("Matching change blocks")}
+                  size="meta"
+                  tone="muted"
+                />
+                <Button
+                  compact
+                  icon="ArrowUp"
+                  label="Previous matching change"
+                  disabled={!results().length}
+                  action={() => findChange(-1)}
+                />
+                <Button
+                  compact
+                  icon="ArrowDown"
+                  label="Next matching change"
+                  disabled={!results().length}
+                  action={() => findChange(1)}
+                />
+                <Button
+                  compact
+                  icon="X"
+                  label="Close diff search"
+                  action={() => {
+                    searchOpen.set(false);
+                    query.set("");
+                  }}
+                />
+              </View>
+            </If>
             <If when={w.preview().info}>
               {(info) => (
                 <View class="px-3 py-1" style={{ backgroundColor: colors().sidebar }}>
