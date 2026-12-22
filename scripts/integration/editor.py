@@ -127,7 +127,7 @@ if(app.count("Tab empty"))throw Error("Tab did not close")
 await app.press("Save")
 await app.waitUntil(()=>app.texts().includes("Saved to working tree"))
 await app.press("Close editor")
-""","Default Changelist")
+""","Changes")
     assert path.read_text()=="new text" and git("show",":"+path.name)=="staged"
     drive("""
 await app.press("Open file editor")
@@ -139,5 +139,5 @@ await app.press("Save")
 await app.waitUntil(()=>app.texts().includes("Saved to working tree"))
 await app.press("link >> nth=1")
 await app.waitUntil(()=>app.texts().some(t=>t.includes("regular file")))
-""","Default Changelist")
+""","Changes")
     assert (repo/"empty").read_text()=="hello" and path.read_text()=="new text"

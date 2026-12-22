@@ -1,5 +1,7 @@
 export type Source = "index" | "work" | "untracked" | "conflict" | "commit";
 export interface Change {
+  baseline?: string;
+  netRecreated?: boolean;
   revision?: Commit;
   object?: string;
   mode?: string;

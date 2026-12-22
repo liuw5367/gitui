@@ -18,11 +18,18 @@ import { useCopy } from "../ui/Copy";
 import { FeedbackContext } from "../ui/Feedback";
 import { editGroups, ranges, selectedIds } from "../ui/diff/selection";
 import { parsePatch, selectedPatch, type PartialAction } from "../git/partial";
+import type { Change } from "../git/parse";
 import type { Workbench } from "./workbench";
 
 type Target = { rows: DiffLineRange[]; hunk?: number };
 
-export function diffActions(w: Workbench, restoreActions: () => void) {
+export function diffActions(
+  w: Workbench,
+  fileForSide: () => Change | null,
+  patchForSide: () => string | undefined,
+  activeTools: () => boolean,
+  restoreActions: () => void,
+) {
   const copy = useCopy(),
     notify = FeedbackContext();
   const target = signal<Target | null>(null);
@@ -43,9 +50,11 @@ export function diffActions(w: Workbench, restoreActions: () => void) {
     offset = signal(0);
   const visible = computed(() => visibleChanges(bounds(), offset(), size().height));
   const rail = () =>
-    !!w.preview().patch && w.active()?.status === "M" && (index() || w.active()?.source === "work");
+    !!patchForSide() &&
+    fileForSide()?.status === "M" &&
+    (index() || fileForSide()?.source === "work");
   const edits = computed(() => {
-    const patch = w.preview().patch;
+    const patch = patchForSide();
     if (patch && hunks().length && writable()) {
       try {
         return editGroups(parsePatch(patch), hunks());
@@ -56,11 +65,11 @@ export function diffActions(w: Workbench, restoreActions: () => void) {
     return { groups: [], ids: [] };
   });
   const checked = computed(() => {
-    const file = w.active();
+    const file = fileForSide();
     if (!file || w.lists().staging) return new Set<number>();
     const id = identity(file),
       part = w.parts().get(id);
-    if (part) return part.preview === w.preview().patch ? part.ids : new Set<number>();
+    if (part) return part.preview === patchForSide() ? part.ids : new Set<number>();
     return new Set(w.checked().has(id) ? edits().ids : []);
   });
   function state(hunk: number) {
@@ -70,8 +79,8 @@ export function diffActions(w: Workbench, restoreActions: () => void) {
   }
   function check(next: Set<number>) {
     if (w.lists().staging) return;
-    const file = w.active(),
-      preview = w.preview().patch;
+    const file = fileForSide(),
+      preview = patchForSide();
     if (!file || !preview || busy()) return;
     w.setPart(
       identity(file),
@@ -127,11 +136,11 @@ export function diffActions(w: Workbench, restoreActions: () => void) {
     const item = range && changed ? { rows: [range] } : null;
     select(item);
     const node = view,
-      file = w.active(),
-      patch = w.preview().patch;
+      file = fileForSide(),
+      patch = patchForSide();
     if (!item || !node || !patch || !writable()) return;
     const current = () =>
-      item === target() && node === view && file === w.active() && patch === w.preview().patch;
+      item === target() && node === view && file === fileForSide() && patch === patchForSide();
     void (async () => {
       try {
         const ids = await selectedIds(node, parsePatch(patch), item.rows);
@@ -142,7 +151,7 @@ export function diffActions(w: Workbench, restoreActions: () => void) {
     })();
   }
   effect(() => {
-    if (target()) return keymap.bind("escape", clear);
+    if (target() && activeTools()) return keymap.bind("escape", clear);
   });
   function hunk(h: DiffHunk) {
     if (target()?.hunk === h.index) return;
@@ -155,8 +164,8 @@ export function diffActions(w: Workbench, restoreActions: () => void) {
       ids = rows.groups[h.index];
     if (!ids?.length) return notify(("error" in rows && rows.error) || "Unsupported patch", true);
     if (w.lists().staging) {
-      const file = w.active(),
-        patch = w.preview().patch;
+      const file = fileForSide(),
+        patch = patchForSide();
       if (!file || !patch) return;
       clear();
       return void w.applyPartial(file, patch, w.diffOptions().context, new Set(ids), stage());
@@ -196,28 +205,36 @@ export function diffActions(w: Workbench, restoreActions: () => void) {
     const h = hunks()[row.index];
     if (h) hunk(h);
   }
-  const regular = () => !w.expandedDiff() && !w.diffOptions().ignore && w.active()?.status === "M";
-  const index = () => w.active()?.source === "index";
-  const writable = () => regular() && (index() || w.active()?.source === "work") && !w.pending();
+  const regular = () =>
+    !w.expandedDiff() && !w.diffOptions().ignore && fileForSide()?.status === "M";
+  const index = () => fileForSide()?.source === "index";
+  const writable = () => regular() && (index() || fileForSide()?.source === "work") && !w.pending();
   const busy = () => !!w.writing() || w.busy().includes("Changes") || w.lines();
   async function run(action: PartialAction | "Copy patch" | "Copy text") {
     const node = view,
       item = target(),
-      file = w.active(),
-      patch = w.preview().patch;
-    if (!node || !item || !file || !patch) return;
+      file = fileForSide(),
+      patch = patchForSide();
+    if (!node || !item || !file || !patch || !activeTools()) return;
     const token = ++serial;
     const context = w.diffOptions().context;
     try {
       if (action === "Copy text") {
         const text = await node.selectedText();
-        if (token === serial) await copy(text);
+        if (token === serial && file === fileForSide() && patch === patchForSide())
+          await copy(text);
         return;
       }
       if (!regular()) return;
       const parsed = parsePatch(patch);
       const ids = await selectedIds(node, parsed, item.rows);
-      if (serial !== token || file !== w.active() || patch !== w.preview().patch || !regular())
+      if (
+        serial !== token ||
+        file !== fileForSide() ||
+        patch !== patchForSide() ||
+        !regular() ||
+        !activeTools()
+      )
         return;
       if (action === "Copy patch") return await copy(selectedPatch(parsed, ids, false));
       if (!writable() || busy()) return;
@@ -245,7 +262,7 @@ export function diffActions(w: Workbench, restoreActions: () => void) {
   const narrow = () => size().width < 330;
   const stage = () => (index() ? "Unstage lines" : "Stage lines");
   function editorRow(item: Target) {
-    const file = w.active();
+    const file = fileForSide();
     return file?.source === "work" &&
       file.status !== "D" &&
       !file.binary &&
@@ -258,16 +275,16 @@ export function diffActions(w: Workbench, restoreActions: () => void) {
   async function openEditor(item: Target) {
     const row = editorRow(item),
       node = view,
-      file = w.active(),
-      patch = w.preview().patch;
+      file = fileForSide(),
+      patch = patchForSide();
     if (!row || !node || !file) return;
     try {
       const line = await node.lineInfo("new", row.start);
       // Diff 内部下标不含补丁偏移。只接受仍属于当前预览的新侧实际文件行号。
       if (
         node !== view ||
-        file !== w.active() ||
-        patch !== w.preview().patch ||
+        file !== fileForSide() ||
+        patch !== patchForSide() ||
         target() !== item ||
         !editorRow(item)
       )
@@ -275,7 +292,7 @@ export function diffActions(w: Workbench, restoreActions: () => void) {
       if (line?.file === 0 && line.side === "new" && line.number > 0)
         w.openEditor(file.path, line.number);
     } catch (error) {
-      if (node === view && file === w.active()) notify(String(error), true);
+      if (node === view && file === fileForSide()) notify(String(error), true);
     }
   }
   function menu(item: Target) {
@@ -362,7 +379,7 @@ export function diffActions(w: Workbench, restoreActions: () => void) {
             )}
           </Each>
         </If>
-        <If when={position() !== null}>
+        <If when={activeTools() && position() !== null}>
           <Tools />
         </If>
       </>
@@ -371,7 +388,7 @@ export function diffActions(w: Workbench, restoreActions: () => void) {
   // 整屏都是修改时借用文件标题栏，避免盖住任何一行增删内容。
   function HeaderActions() {
     return (
-      <If when={position() === null && target()}>
+      <If when={activeTools() && position() === null && target()}>
         <Tools />
       </If>
     );

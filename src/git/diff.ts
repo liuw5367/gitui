@@ -36,6 +36,7 @@ export function describePatch(patch: string, status: string) {
 }
 
 export async function diff(git: Git, f: Change, commit: Commit | null, lines = 3, ignore = false) {
+  if (f.netRecreated) return { message: "Use Staging mode for a deleted and recreated file." };
   if (f.binary) return { message: "Binary file" };
   if (f.source === "conflict") return { message: "Unresolved conflict" };
   if (f.path.includes("\uFFFD") || f.oldPath?.includes("\uFFFD"))
@@ -45,7 +46,9 @@ export async function diff(git: Git, f: Change, commit: Commit | null, lines = 3
       ? comparison(commit!)
       : f.source === "index"
         ? ["diff", "--cached"]
-        : ["diff"];
+        : f.baseline
+          ? ["diff", f.baseline]
+          : ["diff"];
   const paths = f.oldPath ? [f.oldPath, f.path] : [f.path];
   const options = [
     "--src-prefix=a/",

@@ -1,6 +1,6 @@
 import { run } from "process";
 import { commitParts, type Part } from "./commitParts";
-import { changes, diffFlags } from "./changes";
+import { changes, diffFlags, workingChanges } from "./changes";
 import { pending } from "./operation";
 import { GitFailure, type Git } from "./executor";
 import type { Change } from "./parse";
@@ -64,6 +64,7 @@ export async function commit(
   amend = "",
   skip = false,
   parts = new Map<string, Part>(),
+  independent = false,
 ) {
   if (!message.trim() || (!files.length && !amend)) throw Error("Check files and enter a message");
   if (amend && (await git.run(["rev-parse", "HEAD"])).trim() !== amend)
@@ -88,6 +89,12 @@ export async function commit(
     ...(amend ? ["--amend"] : []),
     ...(skip ? ["--no-verify"] : []),
   ];
+  if (independent) {
+    if (files.some((f) => f.netRecreated))
+      throw Error("Use Staging mode for a deleted and recreated file.");
+    validate(await workingChanges(git, all), files);
+    return commitParts(git, all, files, parts, args, message, amend, true);
+  }
   if (parts.size) {
     validate(all, files);
     return commitParts(git, all, files, parts, args, message, amend);
@@ -171,7 +178,28 @@ export async function changeFiles(git: Git, files: Change[], action: string, dir
   )
     throw Error("Finish the current Git operation first.");
   const current = await changes(git);
-  const names = validate(current, files);
+  const net = files.some((f) => f.baseline);
+  const names = validate(net ? await workingChanges(git, current) : current, files);
+  if (net && action === "Rollback Changes") {
+    if (!files.every(canRollback)) throw Error("Action unavailable for these files");
+    if (
+      current.some(
+        (f) =>
+          f.source === "index" &&
+          names.some((name) =>
+            [f.path, f.oldPath].some(
+              (path) =>
+                path &&
+                (name === path || name.startsWith(path + "/") || path.startsWith(name + "/")),
+            ),
+          ),
+      )
+    )
+      throw Error(
+        "Selected changes overlap externally staged changes. Use Staging mode or unstage them first.",
+      );
+    return git.run(["restore", "--source=HEAD", "--worktree", "--", ...names]);
+  }
   if (action === "Rollback Changes") {
     if (!files.every(canRollback)) throw Error("Action unavailable for these files");
     const staged = files.filter((f) => f.source === "index");

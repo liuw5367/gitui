@@ -10,7 +10,7 @@ export interface Lists {
 
 export function defaults(): Lists {
   return {
-    lists: [{ id: "default", title: "Default Changelist" }],
+    lists: [{ id: "default", title: "Changes" }],
     active: "default",
     assignments: [],
     staging: false,
@@ -49,7 +49,12 @@ export async function loadLists(root: string, staging = false) {
         data.assignments.every((a) => Array.isArray(a) && a.length === 2) &&
         typeof data.staging === "boolean"
       )
-        return data;
+        return {
+          ...data,
+          lists: data.lists.map((list) =>
+            list.id === "default" ? { ...list, title: "Changes" } : list,
+          ),
+        };
     } catch {
       /* 损坏的配置回退到默认分组。 */
     }

@@ -69,6 +69,10 @@ export class Git {
 
   async run(args: string[], opts: Options = {}): Promise<string> {
     const operation = args[0];
+    const emptyTree =
+      operation === "hash-object" &&
+      args.join(" ") === "hash-object -t tree --stdin" &&
+      opts.input === "";
     const inspectRemote = operation === "remote" && (args.length === 1 || args[1] === "get-url");
     const changeRemote = operation === "remote" && (args[1] === "set-url" || args[1] === "remove");
     const inspectFetchRefspec =
@@ -100,6 +104,7 @@ export class Git {
         !inspectFetchRefspec &&
         !inspectRemote &&
         !reads.includes(operation) &&
+        !emptyTree &&
         !(
           this.path &&
           this.writable &&

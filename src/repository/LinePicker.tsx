@@ -10,8 +10,8 @@ import type { Workbench } from "./workbench";
 
 export function LinePicker(p: { w: Workbench }) {
   const w = p.w;
-  const file = w.active()!;
-  const patch = w.preview().patch!;
+  const file = w.lineSelection()?.file ?? w.active()!;
+  const patch = w.lineSelection()?.patch ?? w.preview().patch!;
   const context = w.diffOptions().context;
   const checked = signal(new Set<number>());
   const discard = signal(false);

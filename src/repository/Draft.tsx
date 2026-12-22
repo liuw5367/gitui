@@ -113,13 +113,14 @@ export function Draft(p: { w: Workbench; group: string }) {
     const message = text();
     const files = included();
     const parts = w.lists().staging ? new Map() : w.parts();
+    const independent = !w.lists().staging;
     flush();
     const target = amend(),
       bypass = skip();
     const sync = !target && (pushOverride || pushAfterCommit());
     void w.write(sync ? "Commit & Push" : target ? "Amend" : "Commit", async (git) => {
       const destination = sync ? await upstream(git) : null;
-      await commit(git, files, message, target, bypass, parts);
+      await commit(git, files, message, target, bypass, parts, independent);
       w.focusAfterWrite();
       amend.set("");
       skip.set(false);
@@ -169,9 +170,8 @@ export function Draft(p: { w: Workbench; group: string }) {
           grow
           size="meta"
           text={
-            (p.group === "default" &&
-            p.w.lists().lists.find((l) => l.id === p.group)?.title === "Default Changelist"
-              ? t("Default Changelist")
+            (p.group === "default"
+              ? t("Changes")
               : (p.w.lists().lists.find((l) => l.id === p.group)?.title ?? "")) +
             " · " +
             included().length +

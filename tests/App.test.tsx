@@ -88,7 +88,7 @@ test("Gallery file statistics and tree controls", async () => {
   });
   await app.press("File Tree");
   await app.waitUntil(() => app.texts().includes("+36"));
-  await app.press("Include group:Default Changelist");
+  await app.press("Include group:Changes");
   await app.press("Collapse all");
   expect(app.texts().includes("Sidebar.tsx")).toBe(false);
   await app.press("Expand all");

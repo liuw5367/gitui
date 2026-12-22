@@ -207,7 +207,7 @@ await app.chooseMenuItem("Edit commit message")
 await app.waitUntil(()=>app.texts().includes("Auto stash"))
 await app.press("Auto stash")
 await app.waitUntil(() => app.texts().some(t=>t.includes("stash tracked changes")))
-""","Default Changelist")
+""","Changes")
     assert git("rev-parse","HEAD")==original
     assert (repo/"tracked").read_text()=="unsaved"
     drive("""
@@ -218,7 +218,7 @@ await app.clear("New commit message")
 await app.type("New commit message","New seed")
 await app.press("Edit message")
 await app.waitUntil(()=>app.texts().includes("Edit message succeeded"))
-""","Default Changelist")
+""","Changes")
     assert git("log","-1","--format=%s","HEAD^")=="New seed"
     assert not git("stash","list")
     assert (repo/"tracked").read_text()=="unsaved"
@@ -248,7 +248,7 @@ await app.press("Push after commit")
 await app.type("Draft","First part only")
 await app.press("Commit changes")
 await app.waitUntil(()=>app.texts().includes("Commit & Push succeeded"))
-""","Default Changelist")
+""","Changes")
         assert git("--git-dir="+str(remote),"rev-parse","main")==git("rev-parse","HEAD")
         assert git("show","HEAD:push.txt")=="inserted\n"+lines.strip()
         assert git("show",":push.txt")==git("show","HEAD:push.txt")
@@ -265,7 +265,6 @@ def amend_lines():
     git("commit","-qm","Before")
     parent=git("rev-parse","HEAD^")
     f.write_text("first\nsecond\nbase\n")
-    git("add",f.name)
     drive("""
 await app.press("lines.txt")
 await app.waitFor("Include 1")
@@ -279,11 +278,12 @@ await app.press("Amend")
 await app.waitUntil(()=>app.value("Draft")==="Before")
 await app.press("Amend commit")
 await app.waitUntil(()=>app.texts().includes("Amend succeeded"))
-""","Default Changelist")
+""","Changes")
     assert git("rev-parse","HEAD^")==parent
     assert git("show","HEAD:lines.txt")=="first\nbase"
-    assert git("show",":lines.txt")=="first\nsecond\nbase"
+    assert git("show",":lines.txt")=="first\nbase"
     assert f.read_text()=="first\nsecond\nbase\n"
+    git("add",f.name)
     git("commit","-qm","Remaining")
 
 
@@ -313,19 +313,53 @@ await app.press("Commit changes")
     tree=git("write-tree")
     drive(pick+"""
 await app.waitUntil(()=>app.texts().some(t=>t.includes("rejected")))
-""","Default Changelist")
+""","Changes")
     assert git("write-tree")==tree and f.read_text()==after and git("show","HEAD:part.txt")==before.strip()
     assert not list((repo/".git").glob("gitui-partial-*"))
     hook.unlink()
     drive(pick+"""
 await app.waitUntil(()=>app.texts().includes("Commit succeeded"))
-""","Default Changelist")
+""","Changes")
     assert git("show","HEAD:part.txt")==before.replace("28\n","updated\n").strip()
     assert git("diff","--cached","--name-only")==other.name
     assert git("show",":other.txt")=="already staged" and f.read_text()==after
     assert not list((repo/".git").glob("gitui-partial-*"))
     git("restore",f.name)
     git("commit","-qm","Other")
+
+
+def independent_commit():
+    file=repo/"both.txt"
+    add(file.name,"Both sides base")
+    base=file.read_text()
+    file.write_text("external staged\n")
+    git("add",file.name)
+    file.write_text("working version\n")
+    other=repo/"new.txt"
+    other.write_text("new content\n")
+    tree=git("write-tree")
+    drive("""
+await app.waitFor("Include work:both.txt")
+if (app.count("Include index:both.txt")) throw Error("External staging leaked into Changelists")
+await app.press("both.txt")
+await app.waitUntil(()=>app.texts().includes("working version") && !app.texts().includes("external staged"))
+await app.press("Include work:both.txt")
+await app.type("Draft","Unsafe overlap")
+await app.press("Commit changes")
+await app.waitUntil(()=>app.texts().some(t=>t.includes("overlap externally staged")))
+""","Changelists")
+    assert git("write-tree")==tree and file.read_text()=="working version\n"
+    assert git("show","HEAD:both.txt")==base.strip()
+    drive("""
+await app.press("Include untracked:new.txt")
+await app.type("Draft","Independent new file")
+await app.press("Commit changes")
+await app.waitUntil(()=>app.texts().includes("Commit succeeded"))
+""","Changelists")
+    assert git("diff","--cached","--name-only")==file.name
+    assert git("show",":both.txt")=="external staged" and file.read_text()=="working version\n"
+    assert git("show","HEAD:new.txt")=="new content"
+    git("restore","--source=HEAD","--staged","--worktree",file.name)
 
 
 def dense():
@@ -367,7 +401,7 @@ await app.waitFor("Exclude")
 await app.press("Exclude")
 await app.waitFor("Include")
 await app.press("Clear selection")
-""","Default Changelist")
+""","Changes")
     git("restore",file.name)
 
 
@@ -390,12 +424,12 @@ await app.press("Staging")
 await app.waitFor("Stage 1")
 await app.press("Stage 1")
 await app.waitUntil(()=>app.texts().includes("Stage lines succeeded"))
-await app.waitFor("Staged")
-await app.press("Staged")
+await app.waitFor("Staged code diff")
+await app.waitFor("Unstaged code diff")
 await app.waitFor("Unstage 1")
 await app.press("Unstage 1")
 await app.waitUntil(()=>app.texts().includes("Unstage lines succeeded"))
-""","Default Changelist")
+""","Changes")
     assert git("show",":selected.txt")=="base"
     assert file.read_text()=="first\nbase\nsecond\n"
     git("restore","--staged","--worktree",file.name)
@@ -414,7 +448,7 @@ def direct():
         drive("""
 await app.press("part.txt")
 await app.wait(600)
-"""+actions,"Default Changelist")
+"""+actions,"Changes")
     show("""
 await app.press("Find in changes")
 await app.type("Find in changes", "17")
@@ -512,7 +546,7 @@ await app.press("{selector}")
 await app.press("{action}")
 {finish}
 await app.waitUntil(() => app.texts().includes("{action} succeeded"))
-""","Default Changelist")
+""","Changes")
     select("Stage lines","Line 6")
     assert git("show",":part.txt")=="inserted\n"+before.strip()
     assert file.read_text()==after
@@ -532,7 +566,7 @@ if (app.count("Include index:part.txt")) throw Error("Staging mode shows a commi
 await app.type("Draft","Partial commit")
 await app.press("Commit changes")
 await app.waitUntil(() => app.texts().includes("Commit succeeded"))
-""","Default Changelist")
+""","Changes")
     assert git("show","HEAD:part.txt")=="inserted\n"+before.strip()
     assert file.read_text()==after
     file.write_text("")
@@ -558,7 +592,7 @@ await app.chooseMenuItem("Rollback Changes… > Unstaged · 1")
 await app.waitFor("Rollback Changes")
 await app.press("Rollback Changes")
 await app.waitUntil(() => app.texts().includes("Rollback Changes succeeded"))
-""","Default Changelist")
+""","Changes")
     assert file.read_text()=="staged body\n"
     assert git("show",":rollback.txt")=="staged body"
     drive("""
@@ -569,7 +603,7 @@ await app.chooseMenuItem("Rollback Changes…")
 await app.waitFor("Rollback Changes")
 await app.press("Rollback Changes")
 await app.waitUntil(() => app.texts().includes("Rollback Changes succeeded"))
-""","Default Changelist")
+""","Changes")
     assert file.read_text()==base
     assert git("diff","--cached","--",file.name)==""
     base="".join(f"line {i}\n" for i in range(30))
@@ -588,7 +622,7 @@ await app.chooseMenuItem("Rollback Changes… > Staged · 1")
 await app.waitFor("Rollback Changes")
 await app.press("Rollback Changes")
 await app.waitFor("Rollback Changes succeeded")
-""","Default Changelist")
+""","Changes")
     assert file.read_text()==base.replace("line 25\n","working\n")
     assert git("diff","--cached","--",file.name)==""
     git("restore",file.name)
@@ -603,7 +637,7 @@ await app.chooseMenuItem("Rollback Changes… > Staged · 1")
 await app.waitFor("Rollback Changes")
 await app.press("Rollback Changes")
 await app.waitUntil(() => app.texts().some(t => t.includes("Cannot safely roll back staged changes")))
-""","Default Changelist")
+""","Changes")
     assert file.read_text()==overlapping
     assert git("show",":rollback.txt")==staged.strip()
     git("restore","--source=HEAD","--staged","--worktree",file.name)
@@ -624,7 +658,7 @@ await app.press("Include 1")
 await app.press("More change actions")
 await app.chooseMenuItem("Stage lines")
 await app.waitUntil(()=>app.texts().includes("Stage lines succeeded"))
-""","Default Changelist")
+""","Changes")
     assert subprocess.check_output(["/usr/bin/git","show",":"+file.name],cwd=repo,env=env)==b"new\r\n"+middle+b"end"
     assert file.read_bytes()==after
     git("restore","--staged","--worktree","--",file.name)
@@ -662,7 +696,7 @@ await app.waitUntil(()=>app.texts().includes("Reset {mode} succeeded"))
             if mode=="soft": git("reset","-q","--","extra")
             extra.unlink()
 
-for case in [rollback_groups,revert_reset,edges,cherry,conflict,reword,squash,interactive,undo,merge_pick,blocked,partial_lines,commit_parts,amend_lines,push_parts,dense,direct,direct_line]:
+for case in [independent_commit,rollback_groups,revert_reset,edges,cherry,conflict,reword,squash,interactive,undo,merge_pick,blocked,partial_lines,commit_parts,amend_lines,push_parts,dense,direct,direct_line]:
     if len(sys.argv)>1 and case.__name__ not in sys.argv[1:]:
         continue
     with tempfile.TemporaryDirectory(dir="/private/tmp",prefix="gitui-history-") as folder:

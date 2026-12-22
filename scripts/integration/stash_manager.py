@@ -63,7 +63,7 @@ await app.waitUntil(()=>app.texts().includes("Save stash succeeded") && app.text
 await app.press("Stash changes…")
 await app.waitUntil(()=>app.texts().includes("No changes to stash"))
 if(app.count("Stash name")) throw Error("Unexpected stash dialog")
-""","Default Changelist")
+""","Changes")
     assert not extra.exists() and "Example" in git("stash","list"), (extra.exists(),git("stash","list"),git("status","--short"))
     file.write_text("newer")
     git("stash","push","-m","Keep this")

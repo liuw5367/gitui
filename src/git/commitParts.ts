@@ -1,5 +1,5 @@
 import { run } from "process";
-import type { Git } from "./executor";
+import { GitFailure, type Git } from "./executor";
 import type { Change } from "./parse";
 import { diff } from "./diff";
 import { parsePatch, selectedPatch } from "./partial";
@@ -20,6 +20,7 @@ export async function commitParts(
   args: string[],
   message: string,
   amend: string,
+  independent = false,
 ) {
   const work = files.filter((f) => f.source !== "index");
   const staged = files.filter((f) => f.source === "index");
@@ -32,10 +33,17 @@ export async function commitParts(
     const base = all.find(
       (s) => s.source === "index" && (s.path === f.path || s.oldPath === f.path),
     );
-    if (base && (!fullIndex.some((s) => s.path === base.path) || base.oldPath))
+    if (!independent && base && (!fullIndex.some((s) => s.path === base.path) || base.oldPath))
       throw Error("Include the complete staged version first: " + f.path);
   }
-  const head = async () => (await git.run(["rev-parse", "--verify", "HEAD"])).trim();
+  const head = async () => {
+    try {
+      return (await git.run(["rev-parse", "--verify", "HEAD"])).trim();
+    } catch (error) {
+      if (error instanceof GitFailure && error.code === 128) return "";
+      throw error;
+    }
+  };
   const tree = async () => (await git.run(["write-tree"])).trim();
   const before = await head(),
     original = await tree();
@@ -47,7 +55,7 @@ export async function commitParts(
   const temp = (command: string[], input?: string) =>
     git.run(command, { indexFile, input, timeout: 120000 });
   try {
-    await temp(["read-tree", before]);
+    await temp(before ? ["read-tree", before] : ["read-tree", "--empty"]);
     // 完整暂存项从索引树复制，不能用磁盘内容覆盖同路径的未暂存修改。
     if (fullIndex.length)
       await temp([
@@ -60,7 +68,10 @@ export async function commitParts(
         ),
       ]);
     const whole = work.filter((f) => !parts.has(key(f)));
-    if (whole.length) await temp(["add", "-A", "--", ...whole.map((f) => f.path)]);
+    const names = (rows: Change[]) => [
+      ...new Set(rows.flatMap((f) => (f.oldPath ? [f.oldPath, f.path] : [f.path]))),
+    ];
+    if (whole.length) await temp(["add", "-A", "--", ...names(whole)]);
     for (const f of [...staged, ...work]) {
       const part = parts.get(key(f));
       if (!part) continue;
@@ -71,12 +82,29 @@ export async function commitParts(
     }
     if ((await head()) !== before || (await tree()) !== original)
       throw Error("HEAD or index changed. Refresh and select again.");
+    const touched = names(work);
+    const externallyStaged = new Set(
+      all.filter((f) => f.source === "index").flatMap((f) => names([f])),
+    );
+    const overlap = [...externallyStaged].filter((path) =>
+      touched.some(
+        (name) => name === path || name.startsWith(path + "/") || path.startsWith(name + "/"),
+      ),
+    );
+    // 同路径已有外部暂存时，只在本次提交内容与真实索引一致时允许提交，避免丢失外部暂存。
+    if (independent && overlap.length) {
+      const proposed = (await temp(["write-tree"])).trim();
+      if (await git.run(["diff", "--name-only", "-z", original, proposed, "--", ...overlap]))
+        throw Error(
+          "Selected changes overlap externally staged changes. Use Staging mode or unstage them first.",
+        );
+    }
     await temp(args, message);
     // 只有工作区来源需要推进真实索引。部分暂存项保留原索引，剩余差异自然留在 Staged。
     if (work.length) {
       try {
         if ((await tree()) !== original) throw Error("Index changed externally");
-        await git.run(["reset", "-q", "HEAD", "--", ...work.map((f) => f.path)]);
+        await git.run(["reset", "-q", "HEAD", "--", ...touched]);
       } catch (error) {
         throw Error("Committed locally. Check the index before continuing: " + String(error));
       }

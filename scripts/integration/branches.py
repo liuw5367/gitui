@@ -308,7 +308,7 @@ await app.waitUntil(() => app.texts().includes("Create succeeded"))
             git("add","readme")
             (repo/"readme").write_text("local edit")
             direct='await app.press("Pull actions")\nawait app.waitUntil(()=>app.texts().includes("Pull succeeded"))'
-            drive(direct if action=="Pull" else sync_action(action+"…",action),"Default Changelist")
+            drive(direct if action=="Pull" else sync_action(action+"…",action),"Changes")
             assert git("show",":readme")=="index edit"
             assert (repo/"readme").read_text()=="local edit"
             assert not git("stash","list")
@@ -410,7 +410,7 @@ await app.press("{action}")
         (repo/"readme").write_text("keep edits\n")
         drive(integrate("source","Merge")+"""
 await app.waitUntil(() => app.texts().includes("Merge succeeded"))
-""","Default Changelist")
+""","Changes")
         assert (repo/"readme").read_text()=="keep edits\n"
         assert git("show",":readme")=="index only"
         assert git("rev-parse","HEAD^2")==git("rev-parse","source")
@@ -424,7 +424,7 @@ await app.type("Search commits","Seed")
 await app.waitUntil(()=>app.count("Loaded commits 1–1")>0)
 '''+integrate("source","Rebase")+"""
 await app.waitUntil(() => app.texts().includes("Rebase succeeded") && app.texts().includes("First local"))
-""","Default Changelist")
+""","Changes")
         assert (repo/"readme").read_text()=="keep edits\n"
         assert git("show",":readme")=="index only"
         assert git("rev-parse","HEAD^")==git("rev-parse","source")

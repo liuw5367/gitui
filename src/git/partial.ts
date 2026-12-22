@@ -1,5 +1,6 @@
 import type { Change } from "./parse";
 import { diff } from "./diff";
+import { changes } from "./changes";
 import type { Git } from "./executor";
 
 export interface PatchLine {
@@ -115,6 +116,16 @@ export async function partial(
 ) {
   if (file.status !== "M" || file.source !== (action === "Unstage lines" ? "index" : "work"))
     throw Error("Select a modified tracked file");
+  if (
+    file.baseline &&
+    (action !== "Discard lines" ||
+      (await changes(git)).some(
+        (f) => f.source === "index" && (f.path === file.path || f.oldPath === file.path),
+      ))
+  )
+    throw Error(
+      "Selected changes overlap externally staged changes. Use Staging mode or unstage them first.",
+    );
   const current = await diff(git, file, null, context, false);
   if (current.patch !== preview) throw new StalePartialPreview();
   const input = selectedPatch(parsePatch(preview), ids, action !== "Stage lines");

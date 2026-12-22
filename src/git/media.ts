@@ -35,7 +35,12 @@ export function targets(f: Change, revision: Commit | null): Target[] {
   if (f.object) return [{ label: shortSha(revision!.sha), path: f.path, oid: f.object }];
   const result: Target[] = [];
   if (f.status !== "A" && f.source !== "untracked") {
-    const ref = f.source === "commit" ? revision?.parents[0] : f.source === "index" ? "HEAD" : ":";
+    const ref =
+      f.source === "commit"
+        ? revision?.parents[0]
+        : f.source === "index"
+          ? "HEAD"
+          : (f.baseline ?? ":");
     if (ref)
       result.push({ label: ref === ":" ? "Index" : shortSha(ref), path: f.oldPath ?? f.path, ref });
   }

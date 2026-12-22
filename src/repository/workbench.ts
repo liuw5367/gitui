@@ -24,7 +24,7 @@ import { references, type Ref } from "../git/refs";
 import { defaults, loadLists, reconcile, saveLists } from "./changelists";
 import { signal } from "nsh";
 import * as Storage from "../settings/storage";
-import { changes, statistics } from "../git/changes";
+import { changes, statistics, workingChanges } from "../git/changes";
 import type { Change } from "../git/parse";
 import { Session } from "./session";
 import { firstTextFile, identity, type Group } from "../ui/files/tree";
@@ -232,6 +232,8 @@ export class Workbench extends Session {
     this.active.set(null);
     this.detail.set({ body: "", files: [] });
     this.preview.set({});
+    this.otherDiff.set(null);
+    this.lineSelection.set(null);
     this.checkFiles(new Set());
     this.discard.set([]);
     this.dialog.set(null);
@@ -527,9 +529,11 @@ export class Workbench extends Session {
     this.persist();
   }
   setMode(staging: boolean) {
-    this.checkFiles(new Set([...this.checked()].filter((id) => !this.parts().has(id))));
+    if (this.writing() || this.busy().includes("Changes")) return;
+    this.checkFiles(new Set());
     this.lists.set({ ...this.lists(), staging });
     this.persist();
+    this.refresh();
   }
   private persist() {
     void saveLists(this.repo.root, this.lists()).catch(() =>
@@ -550,7 +554,7 @@ export class Workbench extends Session {
       const lists = state.lists.map((list) => ({
         listId: list.id,
         active: state.active === list.id,
-        custom: list.id !== "default" || list.title !== "Default Changelist",
+        custom: list.id !== "default",
         title: list.title,
         files: [] as Change[],
       }));
@@ -625,6 +629,8 @@ export class Workbench extends Session {
     );
   }
   preview = signal<Preview>({});
+  otherDiff = signal<{ file: Change; preview: Preview; error?: string } | null>(null);
+  lineSelection = signal<{ file: Change; patch: string } | null>(null);
   showFile(file: Change | null, expanded = false, zoom = -1) {
     this.cancel("Compare source");
     this.version.set(null);
@@ -633,25 +639,53 @@ export class Workbench extends Session {
     if (!!file !== !!this.active() && !this.holdDiff()) transition();
     if (file) this.holdDiff.set(false);
     this.lines.set(false);
+    this.lineSelection.set(null);
     this.cancel("Diff");
+    this.cancel("Other Diff");
+    this.otherDiff.set(null);
     this.preview.set({});
     if (!file) this.full.set(false);
     this.active.set(file);
     if (file) {
       const revision = file.revision ?? this.selected();
       const { context, ignore } = this.diffOptions();
+      const load = async (git: Git, row: Change) => {
+        if (row.source === "conflict") return conflictPreview(git, row);
+        const image = await imagePreview(git, row, revision, zoom);
+        if (image) return image;
+        const result = row.object
+          ? await contents(git, row)
+          : await diff(git, row, revision, expanded ? 2097152 : context, ignore);
+        return result.message === "Binary file"
+          ? binaryDetails(git, row, revision).catch(() => result)
+          : result;
+      };
+      if (this.lists().staging && ["index", "work", "untracked"].includes(file.source)) {
+        const other = this.files().find(
+          (row) =>
+            row.path === file.path &&
+            (file.source === "index"
+              ? row.source === "work" || row.source === "untracked"
+              : row.source === "index"),
+        );
+        if (other) {
+          this.otherDiff.set({ file: other, preview: {} });
+          void this.read(
+            "Other Diff",
+            async (git) => {
+              try {
+                return { file: other, preview: await load(git, other) };
+              } catch (error) {
+                return { file: other, preview: {}, error: String(error) };
+              }
+            },
+            (data) => this.otherDiff.set(data),
+          );
+        }
+      }
       void this.read<Preview>(
         "Diff",
-        async (git) => {
-          if (file.source === "conflict") return conflictPreview(git, file);
-          const image = await imagePreview(git, file, revision, zoom);
-          if (image) return image;
-          const result = file.object
-            ? await contents(git, file)
-            : await diff(git, file, revision, expanded ? 2097152 : context, ignore);
-          if (result.message !== "Binary file") return result;
-          return binaryDetails(git, file, revision).catch(() => result);
-        },
+        (git) => load(git, file),
         (data) => {
           const id = identity(file);
           const selection = this.parts().get(id);
@@ -678,7 +712,13 @@ export class Workbench extends Session {
     this.cancel("Statistics");
     void this.read(
       "Changes",
-      async (git) => Promise.all([changes(git), loadLists(this.repo.root, settings().git.staging)]),
+      async (git) => {
+        const [raw, lists] = await Promise.all([
+          changes(git),
+          loadLists(this.repo.root, settings().git.staging),
+        ]);
+        return [lists.staging ? raw : await workingChanges(git, raw), lists] as const;
+      },
       ([rows, lists]) => {
         this.lists.set(reconcile(lists, rows));
         this.persist();
@@ -695,9 +735,7 @@ export class Workbench extends Session {
         if (active && active.source !== "commit")
           this.showFile(
             rows.find((f) => f.source === active.source && f.path === active.path) ??
-              (lists.staging
-                ? rows.find((f) => f.path === active.path && f.source !== "conflict")
-                : undefined) ??
+              rows.find((f) => f.path === active.path && f.source !== "conflict") ??
               null,
           );
         if (rows.length)

@@ -1,5 +1,6 @@
 import type { Git } from "./executor";
-import { status, withStats, type Change } from "./parse";
+import { changedPaths, status, withStats, type Change } from "./parse";
+import { GitFailure } from "./executor";
 
 export const diffFlags = ["--no-ext-diff", "--no-textconv", "--no-color", "--find-renames"];
 export async function changes(git: Git) {
@@ -12,6 +13,43 @@ export async function changes(git: Git) {
   ]);
   return status(data);
 }
+// Changelists 只看 HEAD 与磁盘的净变化；真实索引仅用于识别新文件和冲突。
+export async function workingChanges(git: Git, rows: Change[]) {
+  let base = "HEAD";
+  try {
+    await git.run(["rev-parse", "--verify", "HEAD"]);
+  } catch (error) {
+    if (!(error instanceof GitFailure) || error.code !== 128) throw error;
+    base = (await git.run(["hash-object", "-t", "tree", "--stdin"], { input: "" })).trim();
+  }
+  const raw = await git.run([
+    "diff",
+    ...diffFlags,
+    "--ignore-submodules=dirty",
+    "--name-status",
+    "-z",
+    base,
+    "--",
+  ]);
+  const conflicts = rows.filter((f) => f.source === "conflict");
+  const blocked = new Set(conflicts.map((f) => f.path));
+  const net: Change[] = changedPaths(raw)
+    .filter((f) => !blocked.has(f.path))
+    .map((f) => ({ ...f, source: "work", baseline: base }));
+  const known = new Set(net.map((f) => f.path));
+  // 暂存删除后重新创建的文件是工作树中实际存在的文件，不能同时显示删除记录。
+  for (const f of rows.filter((f) => f.source === "untracked")) {
+    if (!known.has(f.path)) net.push(f);
+    else {
+      const i = net.findIndex((row) => row.path === f.path && row.status === "D");
+      if (i >= 0) {
+        // 当前索引已删除此路径，无法直接用普通 diff 读取净补丁；拒绝误把重建文件当新增。
+        net[i] = { ...net[i], status: "M", netRecreated: true };
+      }
+    }
+  }
+  return [...conflicts, ...net];
+}
 export async function statistics(git: Git, files: Change[]) {
   const result = new Map<Change, Change>();
   for (const source of ["index", "work"]) {
@@ -23,6 +61,7 @@ export async function statistics(git: Git, files: Change[]) {
       "--numstat",
       "-z",
       ...(source === "index" ? ["--cached"] : []),
+      ...(rows[0].baseline ? [rows[0].baseline] : []),
       "--",
     ]);
     withStats(rows, data).forEach((row, i) => result.set(rows[i], row));

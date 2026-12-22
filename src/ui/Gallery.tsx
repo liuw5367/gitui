@@ -320,7 +320,7 @@ export function Gallery() {
                     select={() => {}}
                     groups={[
                       {
-                        title: "Default Changelist",
+                        title: "Changes",
                         files: [
                           {
                             path: "src/shell/App.tsx",
