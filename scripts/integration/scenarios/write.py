@@ -107,7 +107,7 @@ if (!errorBox || !fetchBox || errorBox.x >= fetchBox.x) throw Error("Error butto
 await app.press("Copy error")
 await app.waitUntil(() => app.clipboard()?.includes("rejected"))
 await app.press("OK")
-await app.waitUntil(() => !app.count("View errors") && app.count("Activity") === 1)
+await app.waitUntil(() => !app.count("View errors") && app.count("Git output") === 1)
 await app.waitUntil(() => app.value("Draft") === "Blocked new file")
 """,
         )

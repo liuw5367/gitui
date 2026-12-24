@@ -10,7 +10,7 @@ import { LinePicker } from "./LinePicker";
 import { Recovery } from "./Recovery";
 import { SyncMenu, SyncDialog } from "./Sync";
 import { BranchDialog } from "./BranchPicker";
-import { Activity } from "./Activity";
+import { OutputLog } from "./OutputLog";
 import { ErrorDialog } from "./Errors";
 import { Viewer } from "./Viewer";
 import { cleanup, effect, keymap, lifecycle, signal, untracked, View } from "nsh";
@@ -35,7 +35,7 @@ export function Workspace(p: {
   const sidebar = splitPreference("layout.sidebar", layout.sidebar, 264, 480);
   const panelWidth = () => Math.min(sidebar.value(), Math.max(264, width() - 482));
   let origin = 0;
-  const activity = signal(false);
+  const output = signal(false);
   const errorsOpen = signal(false);
   // 工作台会话独立销毁，只有历史列表跨仓库保持挂载。
   return (
@@ -54,7 +54,7 @@ export function Workspace(p: {
             onWriting={p.onWriting}
             narrow={narrow()}
             measure={(v) => repositoryWidth.set(v)}
-            activity={activity}
+            output={output}
             errorsOpen={errorsOpen}
           />
         )}
@@ -107,8 +107,8 @@ export function Workspace(p: {
                 <LinePicker w={w} />
               </If>
               <If when={w.rewrite()}>{(req) => <RewriteDialog w={w} request={req()} />}</If>
-              <If when={activity()}>
-                <Activity w={w} close={() => activity.set(false)} />
+              <If when={output()}>
+                <OutputLog w={w} close={() => output.set(false)} />
               </If>
               <If when={errorsOpen()}>
                 <ErrorDialog w={w} close={() => errorsOpen.set(false)} />
@@ -125,14 +125,14 @@ function SessionToolbar(
   p: Parameters<typeof Workspace>[0] & {
     narrow: boolean;
     measure: (width: number) => void;
-    activity: ReturnType<typeof signal<boolean>>;
+    output: ReturnType<typeof signal<boolean>>;
     errorsOpen: ReturnType<typeof signal<boolean>>;
   },
 ) {
   const w = p.w;
-  const activity = p.activity;
+  const output = p.output;
   const errorsOpen = p.errorsOpen;
-  activity.set(false);
+  output.set(false);
   errorsOpen.set(false);
   effect(() => {
     p.onWriting(!!w.writing());
@@ -160,8 +160,8 @@ function SessionToolbar(
   function branch() {
     if (!w.writing() && !w.pending()) w.dialog.set("picker");
   }
-  function toggleActivity() {
-    activity.set(!activity());
+  function toggleOutput() {
+    output.set(!output());
   }
   function panel(tab: string) {
     w.sidebar.set(true);
@@ -208,7 +208,7 @@ function SessionToolbar(
       w.editorPath() === null
     );
   }
-  const available = () => ready() && !activity();
+  const available = () => ready() && !output();
   const branchReady = () => available() && !w.pending() && !!w.headSha();
   command("stash", stash, () => available() && !stashBusy());
   command(
@@ -260,7 +260,7 @@ function SessionToolbar(
       { when: "notEditing" },
       () =>
         ready() &&
-        (!activity() || id === "activity") &&
+        (!output() || id === "activity") &&
         (id !== "switchBranch" || !w.pending()) &&
         (id !== "snapshot" || (!!w.selected() && !w.selectedStash() && w.picked().length <= 1)),
     );
@@ -268,7 +268,7 @@ function SessionToolbar(
   shortcut("refresh", refresh, undefined, () => available() && !refreshing());
   bind("sidebar", sidebar);
   bind("switchBranch", branch);
-  bind("activity", toggleActivity);
+  bind("activity", toggleOutput);
   bind("changes", () => panel("Changes"));
   bind("branches", () => panel("Branches"));
   bind("snapshot", () => {
@@ -285,7 +285,7 @@ function SessionToolbar(
         else if (w.version()) w.version.set(null);
         else if (w.editorPath() !== null) w.editorPath.set(null);
         else if (w.stashAction()) w.stashAction.set(null);
-        else if (activity()) activity.set(false);
+        else if (output()) output.set(false);
         else if (w.lines()) w.lines.set(false);
         else if (w.restoring()) w.restoring.set(false);
         else if (w.rewrite()) w.rewrite.set(null);
@@ -376,7 +376,7 @@ function SessionToolbar(
               compact
               tone="negative"
               action={() => {
-                activity.set(false);
+                output.set(false);
                 errorsOpen.set(true);
               }}
             />
@@ -416,7 +416,7 @@ function SessionToolbar(
               w.editorPath.set(w.active()?.source === "commit" ? "" : (w.active()?.path ?? ""))
             }
           />
-          <Button label="Activity" icon="RotateCcwClock" compact action={toggleActivity} />
+          <Button label="Git output" icon="RotateCcwClock" compact action={toggleOutput} />
           <Button
             label="Settings"
             compact

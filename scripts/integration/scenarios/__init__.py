@@ -1,9 +1,10 @@
 """原生页面测试场景注册表。"""
-from . import diff, file_menu, history, navigation, repos, stress, toolbar, workspace, write
+from . import diff, file_menu, history, navigation, output, repos, stress, toolbar, workspace, write
 
 SCENARIOS = {
     "workspace": ("工作区、暂存与提交详情", workspace.run),
-    "diff": ("差异视图、工具栏与活动面板", diff.run),
+    "diff": ("差异视图、工具栏与输出日志入口", diff.run),
+    "output": ("Git 输出日志", output.run),
     "repos": ("多仓库切换与历史导航", repos.run),
     "history": ("历史筛选、对比与文件历史", history.history),
     "history-paging": ("大仓库历史分页与作者筛选", history.paging),

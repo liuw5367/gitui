@@ -1,12 +1,11 @@
 import { signal } from "nsh";
-import { Git, type Entry } from "../git/executor";
+import { Git } from "../git/executor";
 import type { Repository } from "./open";
 
 // 同一类读取只有最新一轮可以更新视图。取消进程与丢弃迟到结果分别处理。
 export class Session {
   private tasks = new Map<string, Git>();
   protected disposed = false;
-  entries = signal<Entry[]>([]);
   busy = signal<string[]>([]);
   errors = signal<Record<string, string>>({});
   // 记录用户已确认的错误文本；同一任务的错误清除后重新出现时再次提示。
@@ -48,7 +47,6 @@ export class Session {
     for (const git of this.tasks.values()) git.cancel();
     this.tasks.clear();
     this.busy.set([]);
-    this.entries.set([]);
     this.errors.set({});
     this.acknowledged.set({});
   }
@@ -56,9 +54,8 @@ export class Session {
     if (this.disposed) return;
     const previous = this.tasks.get(key);
     previous?.cancel();
-    const git = new Git(this.repo.root, (entry) => {
-      if (!this.disposed) this.entries.update((old) => [entry, ...old.slice(0, 59)]);
-    });
+    // 读取会话不写操作日志；只有 Workbench.write 传入日志回调。
+    const git = new Git(this.repo.root);
     this.tasks.set(key, git);
     if (!previous) this.busy.set([...this.tasks.keys()]);
     this.clearError(key);

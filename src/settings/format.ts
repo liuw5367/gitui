@@ -30,3 +30,12 @@ export function formatDate(
     (detail || mode === "Absolute" ? ":" + two(d.getSeconds()) : "")
   );
 }
+
+// 日志时间始终显示完整日期与秒，不跟随日期显示偏好。
+export function formatTimestamp(at: number) {
+  return formatDate(at / 1000, true, "Absolute");
+}
+
+export function formatDuration(ms: number) {
+  return ms < 1000 ? Math.round(ms) + " ms" : (ms / 1000).toFixed(1) + " s";
+}

@@ -40,13 +40,14 @@ export function Selectable(p: { children?: JSX.Element }) {
   );
 }
 
-export function CopyButton(p: { label: string; text: string }) {
+export function CopyButton(p: { label: string; text: string; tiny?: boolean }) {
   const copyText = useCopy();
   return (
     <Button
       label={p.label}
       icon="Copy"
       compact
+      tiny={p.tiny}
       action={() => {
         void copyText(p.text);
       }}

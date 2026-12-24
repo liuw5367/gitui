@@ -9,7 +9,7 @@ GitUI 的启动、测试和打包命令见[根目录 README](../README.md)。
 - GitUI 菜单可检查更新、打开设置（⌘,）或直接进入快捷键设置。检查更新会打开更新页并调用 NSH 更新窗口。
 - 文件菜单可打开、切换、刷新仓库，选择最近仓库或保存当前编辑的文件。编辑、窗口操作使用系统菜单角色。
 - 视图菜单可切换侧栏、Changes、Branches 和提交快照，导航差异或冲突，并可打开组件示例（Gallery）。帮助菜单同样保留组件示例入口。
-- Git 菜单包含提交、提交并推送、Fetch、Fetch All、Pull、变基拉取、Push、带租约强推、Stash、查看储藏及活动记录。多个远端且没有上游时可选 Fetch All，或右键工具栏的 Fetch 选择远端。菜单中的拉取、推送先打开确认窗口。
+- Git 菜单包含提交、提交并推送、Fetch、Fetch All、Pull、变基拉取、Push、带租约强推、Stash、查看储藏及 Git 日志。多个远端且没有上游时可选 Fetch All，或右键工具栏的 Fetch 选择远端。菜单中的拉取、推送先打开确认窗口。
 - 分支菜单提供切换、新建、合并、变基与拣选。合并和变基先在 Branches 中定位目标分支，拣选先选择历史提交。操作不可用时对应菜单项变灰。
 
 ## 文件编辑与显示设置
@@ -53,7 +53,7 @@ History 宽屏下可拖动作者和日期列左侧分隔条，松开后保存。
 - 对已跟踪的普通文本修改，收起完整上下文并关闭忽略空白后可从 Diff options → Select changes… 勾选差异块或单行。工作区可暂存或二次确认后丢弃，Index 可取消暂存。Changelists 模式可用「用于提交」替换当前文件的提交范围，也可在行号选区的「更多」中增减所选行。切换到 Staging 时清空部分选择。含部分选择时禁用整文件批量操作，避免误丢弃未勾选行。包含末尾换行标记的块需要整块操作。写入前会重新读取并核对补丁，再运行 Git 应用检查。
 - 侧栏与 History / Diff 分隔线可拖动。左栏宽度和历史高度比例在本机跨仓库共用，窗口变窄时自动限制宽度。左栏滚动条贴近分隔线，内容保留原边距。
 - 底部不保留常驻状态栏。写入进行时 Fetch 左侧显示操作进度，推送时可在进度中取消；成功提示四秒后收起。失败时 Fetch 左侧显示警示图标，点击查看可复制详情的错误弹窗，点击确定关闭提示并移除警示图标，Esc 关闭弹窗但保留提示。
-- ⌘R 或重新激活应用后刷新。Activity 保留最近 60 条命令类型、耗时和退出码，错误详情可复制。关闭主窗口或切换工作树会取消读取任务。Dock 重开恢复最近仓库。
+- ⌘R 或重新激活应用后刷新。顶部 Git 日志只记录用户写入操作及其实际变更命令，不记录刷新、历史分页、差异、引用读取和操作内部的校验查询。每条操作显示固定日期时间、完整命令和 stdout/stderr 全文；最新操作在上，同一操作内按执行顺序排列。命令按子命令、选项和参数着色，URL 凭据脱敏。日志保存在内存中，保留最近 60 条操作，输出总预算 16 MB，切换仓库或关闭窗口会清空；超过 50 行的输出折叠为前 10 行，失败操作始终展开，操作头右侧的复制按钮复制整条操作内容（时间、命令、退出码与全部输出）；成功命令的 stdout/stderr 作为普通输出合并展示，失败命令才区分 stderr。错误详情仍可在错误弹窗中复制。关闭主窗口或切换工作树会取消读取任务。Dock 重开恢复最近仓库。
 - 最近仓库、工作树分组及草稿使用 NSH Storage，独立于旧客户端。Git 使用环境 PATH 中的 git，按参数数组传递 -C，关闭可选锁、fsmonitor、外部 diff 和 textconv。请只打开可信本地仓库。
 
 ## 储藏与还原
@@ -108,7 +108,8 @@ History 宽屏下可拖动作者和日期列左侧分隔条，松开后保存。
 ```sh
 python3 scripts/integration/run.py --list              # 查看页面场景、专项模块与子用例
 python3 scripts/integration/run.py workspace           # 工作区、暂存与提交详情
-python3 scripts/integration/run.py diff                # 差异视图、工具栏与活动面板
+python3 scripts/integration/run.py diff                # 差异视图、工具栏与输出日志入口
+python3 scripts/integration/run.py output              # Git 输出日志、完整命令与输出、失败输出
 python3 scripts/integration/run.py repos               # 多仓库切换与历史导航
 python3 scripts/integration/run.py history             # 历史筛选、对比与文件历史
 python3 scripts/integration/run.py history-paging      # 大仓库历史分页与作者筛选

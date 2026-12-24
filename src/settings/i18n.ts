@@ -123,7 +123,7 @@ const zh: Record<string, string> = {
   "Previous conflict": "上一个冲突",
   "Next unresolved": "下一个未解决冲突",
   "Next conflict": "下一个冲突",
-  "Close activity": "关闭活动",
+  "Close Git output": "关闭 Git 日志",
   "Close stashes": "关闭储藏",
   "Cancel stash": "取消储藏",
   "Zoom in": "放大",
@@ -226,10 +226,14 @@ const zh: Record<string, string> = {
   "View errors": "查看错误",
   "Operation failed": "操作失败",
   OK: "确定",
-  Activity: "活动",
+  "Git output": "Git 日志",
   Details: "详情",
-  "Git operations": "Git 操作",
-  "Recent commands": "最近命令",
+  "No Git operations yet": "暂无 Git 操作记录",
+  "Running…": "进行中…",
+  "Copy operation": "复制操作内容",
+  "Show full output": "显示全文",
+  "Collapse output": "收起输出",
+  "Output truncated": "输出已截断",
   "Cancel push": "取消推送",
   Changes: "变更",
   Branches: "分支",
@@ -524,5 +528,3 @@ export function failedLabel(label: string): string {
   if (!label) return t("Operation failed");
   return chinese() ? t(label) + "失败" : label + " failed";
 }
-
-export const activeCount = (count: number) => (chinese() ? count + " 项进行中" : count + " active");

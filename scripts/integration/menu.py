@@ -74,8 +74,8 @@ for(const [key,field] of [["mod+7","Auto stash"],["mod+8","Source branch"],["mod
   await app.wait(250)
 }
 await app.keyboard.press("mod+shift+l")
-await app.waitFor("Close activity")
-await app.press("Close activity")
+await app.waitFor("Close Git output")
+await app.press("Close Git output")
 await app.keyboard.press("mod+b")
 await app.waitFor("Find branch")
 await app.keyboard.press("Escape")

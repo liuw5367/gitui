@@ -1,4 +1,5 @@
 import { runtime } from "../settings/tools";
+import { commandOutputLimit, formatCommand, type CommandLog } from "./commandLog";
 import { imageScript } from "./imageScript";
 import { spawn } from "process";
 
@@ -12,11 +13,6 @@ export class GitFailure extends Error {
   }
 }
 
-export interface Entry {
-  operation: string;
-  ms: number;
-  code: number | null;
-}
 function editor(id: string) {
   // 仅允许完整的 SHA-1 或 SHA-256 对象名，拒绝额外字符或命令。
   if (!/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(id)) throw Error("Invalid editor object");
@@ -54,9 +50,11 @@ export class Git {
   private readonly tools = runtime;
   private tasks = new Set<() => void>();
   private closed = false;
+  private serial = 0;
+  // 只有写入会话传入日志回调；回调在命令开始和结束时各触发一次。
   constructor(
     readonly path: string,
-    private log: (entry: Entry) => void = () => {},
+    private log?: (entry: CommandLog, done: boolean) => void,
     private writable = false,
   ) {}
   get pending() {
@@ -146,6 +144,24 @@ export class Git {
     if (opts.rewrite && (!this.writable || operation !== "rebase" || args[1] !== "-i"))
       throw Error("Unexpected editor request");
 
+    // 日志只保留操作本身的变更命令；校验、状态、引用和临时索引查询不进入日志。
+    const query =
+      emptyTree ||
+      inspectRemote ||
+      inspectFetchRefspec ||
+      inspectRebase ||
+      inspectStash ||
+      reads.includes(operation) ||
+      operation === "hash-object" ||
+      operation === "write-tree" ||
+      operation === "read-tree" ||
+      (operation === "apply" && args.includes("--check")) ||
+      (operation === "remote" && !changeRemote);
+    // 临时索引只用于准备部分提交，只保留最终 commit 命令本身。
+    const command =
+      query || (opts.indexFile && operation !== "commit")
+        ? undefined
+        : formatCommand(this.path, args);
     // 目录只作为 Git 参数传递。不开启宿主对整个文件系统的写权限。
     return this.execute(
       operation,
@@ -190,6 +206,7 @@ export class Git {
       ],
       opts,
       operation === "diff" && args[1] === "--no-index",
+      command,
     );
   }
 
@@ -239,10 +256,13 @@ export class Git {
     args: string[],
     opts: Options,
     noIndex = false,
+    command?: string,
   ) {
     return new Promise<string>((resolve, reject) => {
       if (this.closed) return reject(Error("Cancelled"));
       const started = Date.now();
+      const id = ++this.serial;
+      if (command) this.log?.({ id, at: started, command }, false);
       const tools = executable === "git" ? this.tools : undefined;
       const child = spawn(
         tools || opts.indexFile ? "env" : executable,
@@ -261,10 +281,27 @@ export class Git {
       let output = "",
         error = "",
         failure = "";
+      let capturedOut = "",
+        capturedErr = "",
+        truncated = false;
+      // 日志输出独立于预览缓冲，不受 inspect、chunk 和预览上限影响。
+      const capture = (target: "out" | "err", text: string) => {
+        const remaining = commandOutputLimit - capturedOut.length - capturedErr.length;
+        if (remaining <= 0) {
+          if (text) truncated = true;
+          return;
+        }
+        const part = text.length <= remaining ? text : text.slice(0, remaining);
+        if (target === "out") capturedOut += part;
+        else capturedErr += part;
+        if (part.length < text.length) truncated = true;
+      };
       child.on("stderr", (text) => {
+        if (command) capture("err", text);
         error = (error + text).slice(0, 1024);
       });
       child.on("stdout", (text) => {
+        if (command) capture("out", text);
         if (failure || this.closed) return;
         try {
           opts.inspect?.(text);
@@ -280,8 +317,21 @@ export class Git {
       child.on("exit", (e) => {
         this.tasks.delete(stop);
         const code = e.code ?? null;
-        // 日志只记录命令种类、时长与退出码，绝不保留参数和文件内容。
-        this.log({ operation, ms: Date.now() - started, code });
+        // 命令日志只保存在内存中；完整命令在格式化时脱敏 URL 凭据，stdin 不记录。
+        if (command)
+          this.log?.(
+            {
+              id,
+              at: started,
+              command,
+              ms: Date.now() - started,
+              code,
+              stdout: capturedOut,
+              stderr: capturedErr,
+              truncated,
+            },
+            true,
+          );
         if (this.closed) reject(Error("Cancelled"));
         // --no-index 以 1 表示发现差异。
         else if ((code !== 0 && !(code === 1 && noIndex && output)) || failure || e.error)

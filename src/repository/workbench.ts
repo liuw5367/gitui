@@ -14,6 +14,12 @@ import type { Action, Request, Target } from "../git/branches";
 import { runBranch } from "./branchRun";
 import { snapshot, contents } from "../git/snapshot";
 import { Git } from "../git/executor";
+import {
+  retainOperations,
+  type CommandLog,
+  type OperationLog,
+  type OperationState,
+} from "../git/commandLog";
 import { settings } from "../settings/store";
 import { codeStyle } from "../settings/code";
 import { diff } from "../git/diff";
@@ -199,11 +205,24 @@ export class Workbench extends Session {
   pushing = signal<Git | null>(null);
   writing = signal("");
   notice = signal("");
+  // 仅记录用户写入操作及其完整命令输出；读取查询不进入日志。
+  operations = signal<OperationLog[]>([]);
+  private operationSerial = 0;
   // 最近一次失败的写入操作名称，用于错误入口和详情弹窗标题。
   failure = signal("");
   acknowledgeErrors() {
     super.acknowledgeErrors();
     this.failure.set("");
+  }
+  private updateOperation(id: number, update: (op: OperationLog) => OperationLog) {
+    if (this.disposed) return;
+    this.operations.update((old) => {
+      const next = old.map((op) => (op.id === id ? update(op) : op));
+      return retainOperations(next);
+    });
+  }
+  private finishOperation(id: number, state: OperationState, error?: string) {
+    this.updateOperation(id, (op) => ({ ...op, state, error }));
   }
   async write(label: string, run: (git: Git) => Promise<void>, preserveChecks = false) {
     if (
@@ -224,21 +243,36 @@ export class Workbench extends Session {
     this.notice.set("");
     this.failure.set("");
     this.clearError("Write");
+    const operationId = ++this.operationSerial;
+    const operation: OperationLog = {
+      id: operationId,
+      at: Date.now(),
+      label,
+      state: "Running",
+      commands: [],
+    };
+    this.operations.update((old) => retainOperations([operation, ...old]));
+    const log = (entry: CommandLog, done: boolean) => {
+      this.updateOperation(operationId, (op) => {
+        if (!done) return { ...op, commands: [...op.commands, entry] };
+        const index = op.commands.findIndex((command) => command.id === entry.id);
+        if (index < 0) return op;
+        const commands = op.commands.slice();
+        commands[index] = entry;
+        return { ...op, commands };
+      });
+    };
     // 读取可随视图销毁。写入必须等待 Git 退出，避免取消时留下不确定的索引状态。
-    const git = new Git(
-      this.repo.root,
-      (entry) => {
-        if (!this.disposed) this.entries.update((old) => [entry, ...old.slice(0, 59)]);
-      },
-      true,
-    );
+    const git = new Git(this.repo.root, log, true);
     try {
       await run(git);
       if (this.disposed) return;
+      this.finishOperation(operationId, "Succeeded");
       this.notice.set(label + " succeeded");
       if (!preserveChecks) this.checkFiles(new Set());
     } catch (e) {
       if (!this.disposed) {
+        this.finishOperation(operationId, "Failed", String(e));
         this.failure.set(label);
         this.setError("Write", String(e));
       }
@@ -264,6 +298,7 @@ export class Workbench extends Session {
     this.mergeDrafts.clear();
     this.fileDrafts.clear();
     super.dispose();
+    this.operations.set([]);
     this.failure.set("");
     this.version.set(null);
     this.editorPath.set(null);

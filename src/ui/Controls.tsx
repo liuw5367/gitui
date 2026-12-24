@@ -85,6 +85,7 @@ export function Button(p: {
   labelSize?: keyof typeof type;
   compact?: boolean;
   small?: boolean;
+  tiny?: boolean;
   primary?: boolean;
   dialog?: boolean;
   tone?: "negative";
@@ -100,10 +101,16 @@ export function Button(p: {
       disabled={p.disabled}
       class={iconButtonClass + " gap-1.5"}
       style={{
-        height: p.dialog ? layout.button - 2 : p.small ? layout.search : layout.button,
+        height: p.dialog
+          ? layout.button - 2
+          : p.tiny
+            ? 20
+            : p.small
+              ? layout.search
+              : layout.button,
         minWidth: p.dialog ? 72 : undefined,
-        width: p.compact ? layout.button : undefined,
-        paddingHorizontal: p.compact ? 0 : p.dialog ? 12 : 8,
+        width: p.tiny ? 20 : p.compact ? layout.button : undefined,
+        paddingHorizontal: p.compact || p.tiny ? 0 : p.dialog ? 12 : 8,
         borderRadius: layout.radius,
         opacity: p.disabled ? 0.48 : 1,
         backgroundColor: p.primary
@@ -122,7 +129,7 @@ export function Button(p: {
         {(icon) => (
           <Icon
             name={icon()}
-            size={p.iconSize ?? (p.compact || p.small ? glyph.small : glyph.normal)}
+            size={p.iconSize ?? (p.tiny ? 12 : p.compact || p.small ? glyph.small : glyph.normal)}
             color={colors()[p.primary ? "contrast" : (p.tone ?? "ink")]}
           />
         )}
