@@ -48,6 +48,8 @@ codesign --verify --deep --strict .nsh/package/GitUI.app
 
 NSH 在打包机有可用工具时按应用功能裁剪宿主，缺少工具时可回退到完整预构建宿主。使用者无需安装 Rust。
 
+打包机的 `PATH` 中有 `cargo` 和 `rustc` 时，NSH 会从自带的宿主源码编译裁剪版 macOS 宿主，并在仓库根目录生成 `target/` 缓存和 `target/runner/nsh-app--macos-app`；这不是应用层 Rust，也不影响运行时依赖。裁剪后的归档约 14–15 MiB，完整预构建宿主约 22 MiB。`target/` 已在 `.gitignore` 中，可安全删除，下次打包会重新编译；不想生成它时可让 `PATH` 中找不到 Cargo 以回退完整宿主，例如 `PATH=/usr/bin:/bin:/usr/sbin:/sbin nsh package --target macos --sign - -o .nsh/package`。
+
 ## GitHub Release
 
 [Release GitUI](.github/workflows/release.yml) 仅检查 `main` 推送。将 `nsh.json` 的 `version` 从已有版本提高后，工作流并行打包 macOS Apple Silicon 和 Windows x64，校验两个归档，签名同一份更新清单，再发布一个 GitHub Release。新建分支、仅改 `build` 或推送到 `develop` 不发版。
