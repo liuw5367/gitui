@@ -1,4 +1,4 @@
-import { test, expect } from "nsh/test";
+import { test, expect, open } from "nsh/test";
 import { collapsedIds, firstTextFile, rows } from "../src/ui/files/tree";
 import { status } from "../src/git/parse";
 
@@ -114,4 +114,18 @@ test("automatic preview follows tree order even with binary folders and root fil
     expect(firstTextFile(files)?.path).toBe(expected?.path);
     if (expected) expected.binary = true;
   }
+});
+
+test("refreshing changes keeps expanded folders", async () => {
+  const app = await open("./FileTreePreview.tsx", {
+    platform: "macos",
+    width: 600,
+    height: 500,
+  });
+  expect(app.texts()).not.toContain("leaf.ts");
+  await app.press("src/deep");
+  await app.waitFor("leaf.ts");
+  await app.press("Refresh changes");
+  await app.wait(50);
+  expect(app.texts()).toContain("leaf.ts");
 });

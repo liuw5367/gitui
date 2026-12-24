@@ -85,11 +85,15 @@ export function FileTree(p: {
     list = undefined;
   });
   // 提交切换时复用虚拟列表和工具栏，清空上一版本的搜索、折叠和选择状态。
+  // resetKey 表达式会订阅工作台状态；后台刷新只更新数据而键值不变，不能据此清空用户的展开状态。
+  let resetKey: string | undefined;
   effect(() => {
-    if (p.resetKey === undefined) return;
+    const key = p.resetKey;
+    if (key === undefined || key === resetKey) return;
+    resetKey = key;
     search("");
     mode.set("Tree");
-    rootOnly.set(p.rootOnly ?? (p.resetKey === "work" || p.resetKey === "staging"));
+    rootOnly.set(p.rootOnly ?? (key === "work" || key === "staging"));
     closed.set(new Set());
     selected.set(new Set());
     cursor.set("");
