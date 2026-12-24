@@ -13,7 +13,9 @@ import { shortcut, shortcutLabel } from "../settings/shortcuts";
 import { t } from "../settings/i18n";
 import { EditorOptions } from "./EditorOptions";
 import { cleanup, effect, keymap, signal, Scroll, View } from "nsh";
+import { Menu } from "nsh/desktop";
 import { Editor, DiffView } from "nsh/base";
+import type { ContextMenuEvent, ViewRef } from "nsh/types";
 import {
   UnsupportedDocument,
   openDocument,
@@ -115,14 +117,28 @@ export function FileEditor(p: { w: Workbench }) {
   const treeWidth = () => Math.min(tree.value(), Math.max(202, width() - 475));
   let origin = 0;
   const tabs = signal<Change[]>([]);
-  function closeTab(file: Change) {
-    if (w.writing()) return;
-    const i = tabs().findIndex((t) => t.path === file.path);
-    if (i === -1) return;
-    const next = tabs().filter((t) => t.path !== file.path);
-    tabs.set(next);
-    if (current()?.path !== file.path) return;
-    if (next.length) return show(next[Math.min(i, next.length - 1)]);
+  const tabRefs = new Map<string, ViewRef>();
+  // 当前标签或标签集合变化后确保活动标签完整可见，例如新开文件、切换或批量关闭。
+  let revealedTabs = "";
+  effect(() => {
+    const path = current()?.path ?? "";
+    const list = tabs();
+    if (!path || !list.length) {
+      revealedTabs = "";
+      return;
+    }
+    const key = path + "\u0000" + list.length;
+    if (key === revealedTabs) return;
+    revealedTabs = key;
+    const reveal = () => tabRefs.get(path)?.reveal({ horizontal: "nearest", animated: false });
+    if (tabRefs.has(path)) reveal();
+    else {
+      // 新标签在本轮提交后挂载，待布局完成再定位。
+      const timer = setTimeout(reveal, 0);
+      cleanup(() => clearTimeout(timer));
+    }
+  });
+  function resetDocument() {
     w.cancel("Document");
     current.set(null);
     original.set(null);
@@ -134,6 +150,74 @@ export function FileEditor(p: { w: Workbench }) {
     preview.set(false);
     reload.set(false);
     find.visible.set(false);
+  }
+  function closeTab(file: Change) {
+    if (w.writing()) return;
+    const i = tabs().findIndex((t) => t.path === file.path);
+    if (i === -1) return;
+    const next = tabs().filter((t) => t.path !== file.path);
+    tabs.set(next);
+    if (current()?.path !== file.path) return;
+    if (next.length) return show(next[Math.min(i, next.length - 1)]);
+    resetDocument();
+  }
+  // 批量关闭后若活动标签被移除，优先选中触发菜单的标签；否则保留当前文档。
+  function applyTabs(next: Change[], selected: Change) {
+    tabs.set(next);
+    if (next.some((t) => t.path === current()?.path)) return;
+    show(next.find((t) => t.path === selected.path) ?? next[0]);
+  }
+  function closeLeft(file: Change) {
+    if (w.writing()) return;
+    const list = tabs();
+    const i = list.findIndex((t) => t.path === file.path);
+    if (i <= 0) return;
+    applyTabs(list.slice(i), file);
+  }
+  function closeRight(file: Change) {
+    if (w.writing()) return;
+    const list = tabs();
+    const i = list.findIndex((t) => t.path === file.path);
+    if (i === -1 || i === list.length - 1) return;
+    applyTabs(list.slice(0, i + 1), file);
+  }
+  function closeOthers(file: Change) {
+    if (w.writing()) return;
+    const list = tabs();
+    const i = list.findIndex((t) => t.path === file.path);
+    if (i === -1 || list.length === 1) return;
+    applyTabs([list[i]], file);
+  }
+  function closeAll() {
+    if (w.writing() || !tabs().length) return;
+    tabs.set([]);
+    resetDocument();
+  }
+  function tabMenu(file: Change, e: ContextMenuEvent) {
+    const list = tabs();
+    const i = list.findIndex((t) => t.path === file.path);
+    if (i === -1) return;
+    const busy = !!w.writing();
+    void Menu.popup(
+      [
+        { label: t("Close"), disabled: busy, onSelect: () => closeTab(file) },
+        { type: "separator" },
+        { label: t("Close left"), disabled: busy || i === 0, onSelect: () => closeLeft(file) },
+        {
+          label: t("Close right"),
+          disabled: busy || i === list.length - 1,
+          onSelect: () => closeRight(file),
+        },
+        {
+          label: t("Close others"),
+          disabled: busy || list.length === 1,
+          onSelect: () => closeOthers(file),
+        },
+        { type: "separator" },
+        { label: t("Close all"), disabled: busy, onSelect: closeAll },
+      ],
+      e.pagePosition,
+    ).catch((err) => w.errors.update((old) => ({ ...old, Menu: String(err) })));
   }
   function modified(file: Change) {
     return current()?.path === file.path ? dirty() : w.fileDrafts.has(file.path);
@@ -372,13 +456,16 @@ export function FileEditor(p: { w: Workbench }) {
                 backgroundColor: colors().sidebar,
               }}
             >
-              <Scroll horizontal>
+              <Scroll horizontal scrollbar={false}>
                 <View class="flex-row">
                   <Each of={tabs()}>
                     {(tab) => (
                       <View
                         testID={"editor-tab:" + tab().path}
-                        class="flex-row items-center pl-2"
+                        ref={(node) => {
+                          tabRefs.set(tab().path, node);
+                        }}
+                        class="flex-row items-center pl-2 pr-1"
                         style={{
                           height: 29,
                           borderRightWidth: 1,
@@ -389,6 +476,7 @@ export function FileEditor(p: { w: Workbench }) {
                         onAuxClick={(e) => {
                           if (e.button === "middle") closeTab(tab());
                         }}
+                        onContextMenu={(e) => tabMenu(tab(), e)}
                       >
                         <View
                           role="button"
@@ -406,13 +494,16 @@ export function FileEditor(p: { w: Workbench }) {
                             text={(modified(tab()) ? "● " : "") + tab().path.split("/").pop()!}
                           />
                         </View>
-                        <Button
-                          compact
-                          small
-                          label={"Close tab " + tab().path}
-                          icon="X"
-                          action={() => closeTab(tab())}
-                        />
+                        <View
+                          role="button"
+                          accessibilityLabel={"Close tab " + tab().path}
+                          tooltip={<Hint label={"Close tab " + tab().path} />}
+                          class="items-center justify-center rounded-md hover:bg-black/5 dark:hover:bg-white/10 active:opacity-60"
+                          style={{ width: 18, height: 18, marginLeft: 2 }}
+                          onPress={() => closeTab(tab())}
+                        >
+                          <Icon name="X" size={11} color={colors().ink} />
+                        </View>
                       </View>
                     )}
                   </Each>
