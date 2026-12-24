@@ -1,9 +1,10 @@
 import { signal, Scroll, View } from "nsh";
-import { colors, type } from "../../design/theme";
+import { type } from "../../design/theme";
 import { densities, type Appearance } from "../../design/appearance";
 import { Button, Label, Segments } from "../../ui/Controls";
 import { chinese as zh } from "../i18n";
 import { FontPicker } from "./FontPicker";
+import { card } from "../card";
 
 export function AppearancePage(p: { value: Appearance; change: (v: Appearance) => void }) {
   const choosing = signal(false);
@@ -14,7 +15,7 @@ export function AppearancePage(p: { value: Appearance; change: (v: Appearance) =
       else={
         <Scroll class="flex-1">
           <View class="gap-3">
-            <View class="p-3 gap-3 rounded-lg" style={{ backgroundColor: colors().canvas }}>
+            <View class="p-3 gap-3" style={card()}>
               <View class="flex-row items-center gap-2">
                 <Label text={zh() ? "界面字体" : "Interface font"} />
                 <Label
@@ -74,7 +75,7 @@ export function AppearancePage(p: { value: Appearance; change: (v: Appearance) =
               </Each>
             </View>
             <Label bold size="meta" tone="muted" text={zh() ? "界面预览" : "Preview"} />
-            <View class="p-3 gap-2 rounded-lg" style={{ backgroundColor: colors().canvas }}>
+            <View class="p-3 gap-2" style={card()}>
               <Label bold text="GitUI · Aa 0123 中文" size="title" />
               <View class="flex-row gap-2">
                 <Label grow text="feat: 优化设置页面" size="meta" />

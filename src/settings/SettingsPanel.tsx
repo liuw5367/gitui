@@ -11,6 +11,7 @@ import { codeStyle, saveCodeStyle } from "./code";
 import { defaults as codeDefaults, type Preferences } from "../ui/diff/preferences";
 import { appearance, standard } from "../design/appearance";
 import { AppearancePage } from "./pages/Appearance";
+import { card } from "./card";
 import { Theme } from "./pages/Theme";
 import { chinese, t } from "./i18n";
 import {
@@ -91,12 +92,6 @@ export function SettingsPanel(p: { close: () => void; open: (path: string) => vo
   const zh = chinese;
   if (initialPage() === "Updates") void task(() => checkRelease(zh()));
   const sample = Math.floor(Date.now() / 1000) - 7200;
-  const box = () => ({
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: colors().line,
-    backgroundColor: colors().canvas,
-  });
   function patch(data: Partial<Settings>) {
     draft.set({ ...draft(), ...data });
   }
@@ -218,7 +213,7 @@ export function SettingsPanel(p: { close: () => void; open: (path: string) => vo
                       setColorScheme(scheme);
                     }}
                   />
-                  <View class="px-4" style={box()}>
+                  <View class="px-4" style={card()}>
                     <View class="flex-row items-center py-3">
                       <Label grow text={t("Startup page")} />
                       <View style={{ width: 218 }}>
@@ -306,7 +301,7 @@ export function SettingsPanel(p: { close: () => void; open: (path: string) => vo
                     tone="muted"
                     size="meta"
                   />
-                  <View class="p-3 gap-2" style={box()}>
+                  <View class="p-3 gap-2" style={card()}>
                     <Each of={names}>
                       {(name, i) => (
                         <View class="gap-1">
@@ -358,7 +353,7 @@ export function SettingsPanel(p: { close: () => void; open: (path: string) => vo
               </Scroll>
             </If>
             <If when={page() === "Repositories"}>
-              <View class="gap-2 p-3" style={{ ...box(), flexShrink: 1 }}>
+              <View class="gap-2 p-3" style={{ ...card(), flexShrink: 1 }}>
                 <View class="flex-row items-center">
                   <Label grow text={t("Scan folders")} bold />
                   <Button
@@ -471,7 +466,7 @@ export function SettingsPanel(p: { close: () => void; open: (path: string) => vo
             <If when={page() === "Updates"}>
               <Scroll class="flex-1">
                 <View class="gap-3">
-                  <View class="p-4 gap-3" style={box()}>
+                  <View class="p-4 gap-3" style={card()}>
                     <View class="flex-row items-center gap-3">
                       <Icon name="GitBranch" size={26} color={colors().accent} />
                       <View class="flex-1 gap-1">

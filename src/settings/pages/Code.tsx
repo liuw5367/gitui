@@ -1,11 +1,11 @@
 import { diffStyles } from "../../ui/diff/display";
 import { Scroll, signal, View } from "nsh";
 import { Editor, DiffView } from "nsh/base";
-import { colors } from "../../design/theme";
 import { Button, Label, Segments } from "../../ui/Controls";
 import { sizes, spacings, type Preferences } from "../../ui/diff/preferences";
 import { chinese as zh, t } from "../i18n";
 import { FontPicker } from "./FontPicker";
+import { card } from "../card";
 
 type Props = { value: Preferences; change: (v: Partial<Preferences>) => void };
 const example =
@@ -34,7 +34,7 @@ export function EditorPage(p: Props) {
       else={
         <Scroll class="flex-1">
           <View class="gap-3">
-            <View class="rounded-lg p-3 gap-2" style={{ backgroundColor: colors().canvas }}>
+            <View class="p-3 gap-2" style={card()}>
               <View class="flex-row items-center gap-3">
                 <Label text={t("Font family")} />
                 <Label grow text={p.value.family} tone="muted" />
@@ -60,10 +60,10 @@ export function EditorPage(p: Props) {
               </View>
             </View>
             <View
-              class="rounded-lg overflow-hidden"
+              class="overflow-hidden"
               style={{
+                ...card(),
                 height: Math.max(115, (p.value.size + p.value.spacing) * 4 + 20),
-                backgroundColor: colors().canvas,
               }}
             >
               <Editor
@@ -79,7 +79,7 @@ export function EditorPage(p: Props) {
                 softWrap={p.value.wrap}
               />
             </View>
-            <View class="rounded-lg p-3 gap-2" style={{ backgroundColor: colors().canvas }}>
+            <View class="p-3 gap-2" style={card()}>
               <Toggle
                 label="Line numbers"
                 value={p.value.numbers}
@@ -131,7 +131,7 @@ export function DiffPage(p: Props) {
   return (
     <Scroll class="flex-1">
       <View class="gap-3">
-        <View class="p-3 rounded-lg gap-2" style={{ backgroundColor: colors().canvas }}>
+        <View class="p-3 gap-2" style={card()}>
           <View class="flex-row items-center">
             <Label grow text={zh() ? "默认布局" : "Layout"} />
             <View style={{ width: 275 }}>
@@ -182,10 +182,7 @@ export function DiffPage(p: Props) {
             " pt"
           }
         />
-        <View
-          class="rounded-lg overflow-hidden"
-          style={{ height: 195, backgroundColor: colors().canvas }}
-        >
+        <View class="overflow-hidden" style={{ ...card(), height: 195 }}>
           <DiffView
             class="flex-1"
             language="sample.ts"

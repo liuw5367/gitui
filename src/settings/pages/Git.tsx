@@ -1,8 +1,8 @@
 import { Scroll, View } from "nsh";
-import { colors } from "../../design/theme";
 import { Label, Segments } from "../../ui/Controls";
 import { chinese as zh } from "../i18n";
 import type { GitPreferences } from "../git";
+import { card } from "../card";
 
 export function GitPage(p: { value: GitPreferences; change: (git: GitPreferences) => void }) {
   const patch = (v: Partial<GitPreferences>) => p.change({ ...p.value, ...v });
@@ -24,7 +24,7 @@ export function GitPage(p: { value: GitPreferences; change: (git: GitPreferences
   return (
     <Scroll class="flex-1">
       <View class="gap-3">
-        <View class="gap-3 p-3 rounded-lg" style={{ backgroundColor: colors().canvas }}>
+        <View class="gap-3 p-3" style={card()}>
           {toggle("autoStash", "Auto stash by default", "默认自动储藏并恢复")}
           <Label
             size="meta"
@@ -36,7 +36,7 @@ export function GitPage(p: { value: GitPreferences; change: (git: GitPreferences
             }
           />
         </View>
-        <View class="gap-3 p-3 rounded-lg" style={{ backgroundColor: colors().canvas }}>
+        <View class="gap-3 p-3" style={card()}>
           <Label bold text={zh() ? "新仓库的默认文件管理方式" : "Default for new repositories"} />
           <Segments
             label="Default file management"

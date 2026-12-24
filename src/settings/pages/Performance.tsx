@@ -1,15 +1,15 @@
 import { Scroll, View } from "nsh";
-import { colors } from "../../design/theme";
 import { Label, Segments } from "../../ui/Controls";
 import { pageCounts, pageSizes, type Performance } from "../performance";
 import { chinese as zh } from "../i18n";
+import { card } from "../card";
 
 export function PerformancePage(p: { value: Performance; change: (v: Performance) => void }) {
   const patch = (v: Partial<Performance>) => p.change({ ...p.value, ...v });
   return (
     <Scroll class="flex-1">
       <View class="gap-3">
-        <View class="rounded-lg p-3 gap-3" style={{ backgroundColor: colors().canvas }}>
+        <View class="p-3 gap-3" style={card()}>
           <View class="flex-row items-center">
             <Label grow text={zh() ? "每页提交数" : "Commits per page"} />
             <View style={{ width: 200 }}>
