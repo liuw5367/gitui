@@ -37,16 +37,19 @@ export function Recovery(p: { w: Workbench }) {
     borderBottomWidth: 1,
     borderColor: colors().line,
   });
-  function execute() {
-    const choice = confirm();
-    if (!choice || w.writing() || w.busy().includes("Changes")) return;
+  function perform(state: Pending, action: Resolution, path?: string) {
+    if (w.writing() || w.busy().includes("Changes")) return;
     confirm.set(null);
-    void w.write(choice.action, async (git) => {
-      await recover(git, choice.state, choice.action, choice.path);
-      if (choice.action === "Abort") w.resetNavigation();
-      if ((choice.action === "Continue" || choice.action === "Skip") && !(await pending(git)))
+    void w.write(action, async (git) => {
+      await recover(git, state, action, path);
+      if (action === "Abort") w.resetNavigation();
+      if ((action === "Continue" || action === "Skip") && !(await pending(git)))
         w.focusAfterWrite();
     });
+  }
+  function execute() {
+    const choice = confirm();
+    if (choice) perform(choice.state, choice.action, choice.path);
   }
   return (
     <If
@@ -118,16 +121,14 @@ export function Recovery(p: { w: Workbench }) {
                     primary
                     label="Continue"
                     disabled={!!w.writing()}
-                    action={() => confirm.set({ state: state(), action: "Continue" })}
+                    action={() => perform(state(), "Continue")}
                   />
                 }
               >
                 <MenuButton
                   accessibilityLabel="Resolved files"
                   items={conflicts().map((f) => ({ id: f.path, label: f.path }))}
-                  onSelect={(e) =>
-                    confirm.set({ state: state(), action: "Mark resolved", path: e.id })
-                  }
+                  onSelect={(e) => perform(state(), "Mark resolved", e.id)}
                 >
                   <Label text={t("Mark resolved…")} tone="accent" />
                 </MenuButton>

@@ -9,8 +9,9 @@ import { binaryDetails, imagePreview, type Preview } from "../git/media";
 import type { Rewrite, RestorePoint } from "../git/rewrite";
 import { pending, type Pending } from "../git/operation";
 import type { Remote } from "../git/remotes";
-import { remotes, type SyncRequest } from "../git/sync";
+import { refDestinations, remotes, type SyncRequest } from "../git/sync";
 import type { Action, Request, Target } from "../git/branches";
+import { runBranch } from "./branchRun";
 import { snapshot, contents } from "../git/snapshot";
 import { Git } from "../git/executor";
 import { settings } from "../settings/store";
@@ -123,14 +124,58 @@ export class Workbench extends Session {
           ? [...this.picked()].reverse()
           : this.history().filter((c) => c.sha === target.sha)
         : [];
-    this.dialog.set({
+    const request: Request = {
       action,
       target,
       commits,
       head: this.head(),
       sha: this.headSha(),
       ref: this.current(),
-    });
+    };
+    if (this.runDirect(action, request)) return;
+    this.dialog.set(request);
+  }
+  // 参数明确且可恢复的分支操作直接执行；需要输入、危险确认或冲突时才打开确认窗。
+  private runDirect(action: Action, request: Request) {
+    if (this.busy().includes("Changes")) return false;
+    const dirty = this.files().some((file) => file.source !== "untracked");
+    const stashable = ["Switch", "Track", "Detach", "Merge", "Rebase", "Cherry-pick"].includes(
+      action,
+    );
+    if (stashable && dirty && !this.autoStash()) return false;
+    if (
+      [
+        "Create",
+        "Rename",
+        "Tag",
+        "Delete",
+        "Delete tag",
+        "Delete remote branch",
+        "Reset hard",
+      ].includes(action)
+    )
+      return false;
+    if (action === "Push ref") {
+      if (request.target.kind === "Commit") return false;
+      const destinations = refDestinations(request.target, this.remotes());
+      if (destinations.length !== 1) return false;
+      runBranch(this, request, { destination: destinations[0], preserveChecks: true });
+      return true;
+    }
+    if (
+      (action === "Cherry-pick" || action === "Revert") &&
+      request.commits?.some((commit) => commit.parents.length > 1)
+    )
+      return false;
+    if (action === "Track") {
+      const name = request.target.name.split("/").slice(1).join("/");
+      if (!name || this.refs().some((ref) => ref.kind === "Local" && ref.name === name))
+        return false;
+      runBranch(this, request, { name, autoStash: true });
+      return true;
+    }
+    runBranch(this, request, { autoStash: stashable });
+    return true;
   }
   resetNavigation() {
     this.selectedStash.set(null);

@@ -9,8 +9,9 @@ import { Button, Hint, Label, iconButtonClass, iconButtonStyle } from "../ui/Con
 import { Icon } from "../ui/Icon";
 import { shortSha, commits, format, type Commit } from "../git/parse";
 import { CommitPreview } from "./CommitPreview";
-import { branchAction, resetModes, type Action, type Request } from "../git/branches";
-import { deleteUpstream, pushTag, refDestinations, syncRef } from "../git/sync";
+import { resetModes, type Action, type Request } from "../git/branches";
+import { refDestinations } from "../git/sync";
+import { runBranch } from "./branchRun";
 import type { Workbench } from "./workbench";
 
 export function Favorite(p: { w: Workbench; full: string; dense?: boolean }) {
@@ -188,10 +189,10 @@ function Confirm(p: { w: Workbench; request: Request }) {
     );
     cleanup(() => w.cancel("Commit preview"));
   }
-  const stash = signal(w.autoStash());
+  const stash = signal(true);
   const input = ["Track", "Create", "Rename", "Tag"].includes(req.action);
   const name = signal(req.action === "Track" ? req.target.name.split("/").slice(1).join("/") : "");
-  const switchAfterCreate = signal(false);
+  const switchAfterCreate = signal(true);
   const message = signal("");
   const confirmDelete = signal(false),
     removeRemote = signal(false);
@@ -217,65 +218,18 @@ function Confirm(p: { w: Workbench; request: Request }) {
     if (disabled() || (remote && !w.remotes().includes(remote))) return;
     const tag = name().trim();
     const to = destination();
-    const confirmed = confirmDelete(),
-      remoteBranch = confirmed && removeRemote() ? upstream : undefined;
-    w.dialog.set(null);
-    void w.write(
-      remote ? "Create & Push" : req.action,
-      async (git) => {
-        if (network && to) {
-          w.pushing.set(git);
-          try {
-            await syncRef(git, req, to);
-          } catch (err) {
-            if (String(err).includes("Cancelled"))
-              throw Error("Operation stopped. Verify remote status.");
-            throw err;
-          }
-          if (req.action === "Push ref") w.focusAfterWrite(req.target.sha);
-          return;
-        }
-        if (remoteBranch)
-          await deleteUpstream(git, { ...req, confirmDelete: confirmed }, remoteBranch);
-        try {
-          await branchAction(
-            git,
-            {
-              ...req,
-              confirmDelete: confirmed,
-              mainline: parent(),
-              switchAfterCreate: switchAfterCreate(),
-              tagMessage: message().trim(),
-            },
-            tag,
-            stash(),
-          );
-        } catch (err) {
-          if (remoteBranch)
-            throw Error("Remote branch deleted. Local deletion failed: " + String(err));
-          throw err;
-        }
-        if (remote) {
-          w.pushing.set(git);
-          try {
-            await pushTag(git, tag, remote);
-          } catch (err) {
-            throw Error(
-              "Tag created locally. Push did not complete; verify remote status. " + String(err),
-            );
-          }
-        }
-        if (reset || ["Merge", "Rebase", "Cherry-pick", "Revert"].includes(req.action))
-          w.focusAfterWrite();
-        else if (remote) w.focusAfterWrite(req.target.sha);
-        else if (
-          !["Tag", "Delete tag"].includes(req.action) &&
-          (req.action !== "Create" || switchAfterCreate())
-        )
-          w.resetNavigation();
-      },
-      network || req.action === "Delete tag",
-    );
+    runBranch(w, req, {
+      name: tag,
+      mainline: parent(),
+      switchAfterCreate: switchAfterCreate(),
+      tagMessage: message(),
+      confirmDelete: confirmDelete(),
+      removeRemote: removeRemote(),
+      upstream,
+      autoStash: stash(),
+      destination: to,
+      pushRemote: remote,
+    });
   }
   return (
     <View class="gap-3">

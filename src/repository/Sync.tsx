@@ -14,7 +14,12 @@ import { Icon } from "../ui/Icon";
 import { previewSync, refDestinations, sync, type SyncAction, type SyncRequest } from "../git/sync";
 import type { Workbench } from "./workbench";
 
-function request(w: Workbench, action: SyncAction, remote: string): SyncRequest {
+function request(
+  w: Workbench,
+  action: SyncAction,
+  remote: string,
+  autoStash = w.autoStash(),
+): SyncRequest {
   const ref = w.current();
   const tracking = ref?.trackingRef;
   return {
@@ -23,7 +28,7 @@ function request(w: Workbench, action: SyncAction, remote: string): SyncRequest 
     ref,
     head: w.head(),
     sha: w.headSha(),
-    autoStash: w.autoStash(),
+    autoStash,
     lease:
       remote === ref?.remote
         ? w.refs().find((r) => r.kind === "Remotes" && r.full === tracking)?.sha
@@ -49,10 +54,10 @@ export function SyncMenu(p: { w: Workbench; available: () => boolean }) {
     () => allowed() && (!!upstream() || w.remotes().length === 1),
   );
   command("fetchAll", () => run(w, request(w, "Fetch all", "")), allowed);
-  command("pull", () => w.syncDialog.set(request(w, "Pull", upstream()!)), canPull);
+  command("pull", () => w.syncDialog.set(request(w, "Pull", upstream()!, true)), canPull);
   command(
     "pullRebase",
-    () => w.syncDialog.set(request(w, "Pull with rebase", upstream()!)),
+    () => w.syncDialog.set(request(w, "Pull with rebase", upstream()!, true)),
     canPull,
   );
   command("push", advanced, () => allowed() && w.refs().some((r) => r.kind === "Local"));
@@ -98,7 +103,12 @@ export function SyncMenu(p: { w: Workbench; available: () => boolean }) {
               if (label === "Push") return advanced();
               const choose = (action: SyncAction, remote: string) => {
                 if (locked()) return;
-                const req = request(w, action, remote);
+                const req = request(
+                  w,
+                  action,
+                  remote,
+                  action.startsWith("Pull") ? true : undefined,
+                );
                 if (action === "Fetch" || action === "Fetch all") run(w, req);
                 else w.syncDialog.set(req);
               };

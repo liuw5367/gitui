@@ -60,6 +60,7 @@ SCRIPTS = {
             "integrate",
             "conflict",
             "sidebar",
+            "auto-stash",
             "tag-order",
         ],
     ),

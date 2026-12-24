@@ -31,8 +31,8 @@ export function GitPage(p: { value: GitPreferences; change: (git: GitPreferences
             tone="muted"
             text={
               zh()
-                ? "仅影响支持自动储藏的操作，可在确认时单独调整。"
-                : "For supported operations. Review before confirming."
+                ? "直接执行的操作自动储藏并恢复；确认窗仍默认勾选，可单独取消。"
+                : "Direct operations stash and restore automatically. Dialogs stay checked and can opt out."
             }
           />
         </View>

@@ -7,8 +7,8 @@ import { signal, View } from "nsh";
 import { Input } from "nsh/base";
 import { colors } from "../design/theme";
 import { Button, Label } from "../ui/Controls";
-import { changeStash } from "../git/stashHistory";
 import { saveStash, type Stash } from "../git/stash";
+import { runStash } from "./stashRun";
 import type { Workbench } from "./workbench";
 
 export function stashMenu(w: Workbench, stash: Stash, e: ContextMenuEvent) {
@@ -16,7 +16,8 @@ export function stashMenu(w: Workbench, stash: Stash, e: ContextMenuEvent) {
     (["Apply", "Pop", "Drop"] as const).map((action) => ({
       label: t(action),
       disabled: !!w.writing() || !!w.pending(),
-      onSelect: () => w.stashAction.set({ stash, action }),
+      onSelect: () =>
+        action === "Drop" ? w.stashAction.set({ stash, action }) : runStash(w, stash, action),
     })),
     e.pagePosition,
   ).catch((err) => w.errors.update((old) => ({ ...old, Menu: String(err) })));
@@ -42,12 +43,12 @@ export function StashConfirmation(p: {
   function execute() {
     if (disabled()) return;
     close();
-    void w.write(req.action + " stash", async (git) => {
-      if (req.action === "Save") {
+    if (req.action === "Save") {
+      void w.write("Save stash", async (git) => {
         const message = name().trim();
         await saveStash(git, "Manual" + (message ? " · " + message : ""), include());
-      } else await changeStash(git, req.stash, req.action);
-    });
+      });
+    } else runStash(w, req.stash, req.action);
   }
   return (
     <>

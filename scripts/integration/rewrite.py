@@ -47,8 +47,6 @@ await app.chooseMenuItem("Add to selection")
 await app.waitUntil(()=>app.texts().includes("2 commits"))
 await app.rightClick("First patch")
 await app.chooseMenuItem("Cherry-pick")
-await app.wait(250)
-await app.press("Cherry-pick")
 await app.waitUntil(() => app.texts().includes("Cherry-pick succeeded"))
 """)
     assert git("log","-3","--format=%s").splitlines()==["Second patch","First patch","Local only"]
@@ -65,8 +63,6 @@ def conflict():
         drive(f"""
 await app.rightClick("Conflicting patch")
 await app.chooseMenuItem("Cherry-pick")
-await app.wait(250)
-await app.press("Cherry-pick")
 await app.waitUntil(() => app.texts().includes("Cherry-pick in progress") && app.texts().includes("1 conflict"))
 await app.press("{action}")
 await app.press("Confirm {action}")
@@ -346,7 +342,10 @@ await app.waitUntil(()=>app.texts().includes("working version") && !app.texts().
 await app.press("Include work:both.txt")
 await app.type("Draft","Unsafe overlap")
 await app.press("Commit changes")
+await app.waitUntil(()=>app.count("View errors")===1)
+await app.press("View errors")
 await app.waitUntil(()=>app.texts().some(t=>t.includes("overlap externally staged")))
+await app.press("OK")
 ""","Changelists")
     assert git("write-tree")==tree and file.read_text()=="working version\n"
     assert git("show","HEAD:both.txt")==base.strip()
@@ -642,7 +641,10 @@ await app.rightClick("rollback.txt")
 await app.chooseMenuItem("Rollback Changes… > Staged · 1")
 await app.waitFor("Rollback Changes")
 await app.press("Rollback Changes")
+await app.waitUntil(()=>app.count("View errors")===1)
+await app.press("View errors")
 await app.waitUntil(() => app.texts().some(t => t.includes("Cannot safely roll back staged changes")))
+await app.press("OK")
 ""","Changes")
     assert file.read_text()==overlapping
     assert git("show",":rollback.txt")==staged.strip()
@@ -675,8 +677,6 @@ def revert_reset():
     drive('''
 await app.rightClick("Add extra")
 await app.chooseMenuItem("Revert Commit")
-await app.waitFor("Revert")
-await app.press("Revert")
 await app.waitUntil(()=>app.texts().includes("Revert succeeded"))
 ''')
     assert git("rev-parse","HEAD^")==tip
@@ -687,13 +687,13 @@ await app.waitUntil(()=>app.texts().includes("Revert succeeded"))
         add("extra","Restore extra")
         extra=repo/"extra"
         confirm='await app.press("Confirm hard reset")' if mode=="hard" else ""
+        submit=f'await app.waitFor("Reset {mode}")\n' if mode=="hard" else ""
+        press=f'await app.press("Reset {mode}")\n' if mode=="hard" else ""
         drive(f'''
 await app.rightClick("Seed")
 await app.chooseMenuItem("Reset to This Commit > {label}")
-await app.waitFor("Reset {mode}")
-{confirm}
-await app.press("Reset {mode}")
-await app.waitUntil(()=>app.texts().includes("Reset {mode} succeeded"))
+{submit}{confirm}
+{press}await app.waitUntil(()=>app.texts().includes("Reset {mode} succeeded"))
 ''')
         assert git("log","-1","--format=%s")=="Seed"
         assert extra.exists()==(mode!="hard")
