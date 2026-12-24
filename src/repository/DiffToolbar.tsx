@@ -2,7 +2,7 @@ import { MenuButton, type MenuButtonItem } from "nsh/base";
 import { shortcutLabel } from "../settings/shortcuts";
 import { t } from "../settings/i18n";
 import { colors } from "../design/theme";
-import { Button, Hint, Label } from "../ui/Controls";
+import { Button, Hint, Label, iconButtonClass, iconButtonStyle } from "../ui/Controls";
 import { LayoutButton } from "../ui/diff/LayoutButton";
 import { Icon } from "../ui/Icon";
 import { displayChange, displayMenu } from "../ui/diff/display";
@@ -52,8 +52,8 @@ export function DiffToolbar(p: {
       <MenuButton
         tooltip={<Hint label="Diff options" />}
         accessibilityLabel="Diff options"
-        class="items-center justify-center"
-        style={{ width: 24, height: 28 }}
+        class={iconButtonClass}
+        style={iconButtonStyle()}
         items={[
           ...(!p.fixedPatch
             ? [

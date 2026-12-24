@@ -31,6 +31,11 @@ export function installMenu(reopen: () => void, gallery: () => void) {
   }
   shortcut("settings", () => launch("settings"));
   shortcut("open", () => launch("open"));
+  const galleryItem = (): MenuItem => ({
+    ...keyTitle(title("Component Gallery", "组件示例"), "mod+shift+d"),
+    disabled: settingsOpen(),
+    onSelect: gallery,
+  });
   effect(() => {
     const browser = browserMenu();
     const disabled = settingsOpen() || !!browser?.locked();
@@ -112,6 +117,8 @@ export function installMenu(reopen: () => void, gallery: () => void) {
           item("next"),
           item("previousConflict"),
           item("nextConflict"),
+          divider,
+          galleryItem(),
         ],
       },
       {
@@ -150,13 +157,7 @@ export function installMenu(reopen: () => void, gallery: () => void) {
       },
       {
         label: title("Help", "帮助"),
-        submenu: [
-          {
-            ...keyTitle(title("Component Gallery", "组件示例"), "mod+shift+d"),
-            disabled: settingsOpen(),
-            onSelect: gallery,
-          },
-        ],
+        submenu: [galleryItem()],
       },
     ]);
   });

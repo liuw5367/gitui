@@ -22,7 +22,7 @@ import { navigation } from "../ui/diff/navigation";
 import { cleanup, computed, effect, untracked, signal, View } from "nsh";
 import { DiffView, Editor, Input, MenuButton } from "nsh/base";
 import { colors, transition } from "../design/theme";
-import { Button, Label, searchStyle } from "../ui/Controls";
+import { Button, Label, searchStyle, iconButtonClass, iconButtonStyle } from "../ui/Controls";
 import { CopyPath } from "../ui/Copy";
 import { Timeline } from "./Timeline";
 import type { Workbench } from "./workbench";
@@ -436,12 +436,12 @@ function Preview(p: {
                 <MenuButton
                   accessibilityLabel="File versions"
                   tooltip={<Hint label="File versions" />}
-                  style={{ width: 26, height: 28 }}
-                  class="items-center justify-center"
+                  style={iconButtonStyle()}
+                  class={iconButtonClass}
                   items={versionActions.map((id) => ({ id, label: t(id) }))}
                   onSelect={(e) => w.inspectVersion(file(), e.id)}
                 >
-                  <Icon name="GitBranch" color={colors().ink} />
+                  <Icon name="GitBranch" size={14} color={colors().ink} />
                 </MenuButton>
               </If>
               <If
@@ -454,15 +454,15 @@ function Preview(p: {
                 <MenuButton
                   accessibilityLabel="Compare with"
                   tooltip={<Hint label="Compare with" />}
-                  style={{ width: 26, height: 28 }}
-                  class="items-center justify-center"
+                  style={iconButtonStyle()}
+                  class={iconButtonClass}
                   items={localVersionActions.map((id) => ({
                     id,
                     label: id.split(" → ").map(t).join(" → "),
                   }))}
                   onSelect={(e) => w.compareLocal(file(), e.id)}
                 >
-                  <Icon name="GitBranch" color={colors().ink} />
+                  <Icon name="GitBranch" size={14} color={colors().ink} />
                 </MenuButton>
               </If>
               <If when={file().source !== "conflict" && !file().object && !preview().media}>

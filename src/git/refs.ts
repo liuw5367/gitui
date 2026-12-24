@@ -10,12 +10,14 @@ export interface Ref {
   current: boolean;
   upstream: string;
   tracking: string;
+  /** 引用对象的创建时间，Unix 秒；轻量标签取提交时间，附注标签取标签时间。 */
+  time: number;
   kind: "Local" | "Remotes" | "Tags";
 }
 export async function references(git: Git) {
   const data = await git.run([
     "for-each-ref",
-    "--format=%(refname)%00%(objectname)%00%(*objectname)%00%(HEAD)%00%(upstream:short)%00%(upstream:track,nobracket)%00%(symref)%00%(objecttype)%00%(*objecttype)%00%(upstream:remotename)%00%(upstream:remoteref)%00%(upstream)",
+    "--format=%(refname)%00%(objectname)%00%(*objectname)%00%(HEAD)%00%(upstream:short)%00%(upstream:track,nobracket)%00%(symref)%00%(objecttype)%00%(*objecttype)%00%(upstream:remotename)%00%(upstream:remoteref)%00%(upstream)%00%(creatordate:unix)",
     "refs/heads",
     "refs/remotes",
     "refs/tags",
@@ -35,6 +37,7 @@ export async function references(git: Git) {
       remote,
       destination,
       trackingRef,
+      created,
     ] = line.split("\0");
     if (!full || sym || (targetType || type) !== "commit") continue;
     const kind = full.startsWith("refs/heads/")
@@ -54,6 +57,7 @@ export async function references(git: Git) {
       current: head === "*",
       upstream,
       tracking,
+      time: Number(created) || 0,
     });
   }
   const active = refs.find((r) => r.current);

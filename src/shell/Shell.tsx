@@ -2,10 +2,9 @@ import { surface } from "../ui/Dialog";
 import { History } from "./History";
 import { keymap, signal, View, windowSize } from "nsh";
 import { Input } from "nsh/base";
-import { colors, layout, transition, type } from "../design/theme";
+import { colors, layout, type } from "../design/theme";
 import { Button, Label } from "../ui/Controls";
 import { Icon } from "../ui/Icon";
-import { openGallery } from "../ui/Gallery";
 
 import { Sidebar } from "./Sidebar";
 import { repositories, workspace } from "./model";
@@ -49,15 +48,6 @@ export function Shell() {
           borderColor: colors().line,
         }}
       >
-        <Button
-          label="Toggle sidebar"
-          icon="PanelLeft"
-          compact
-          action={() => {
-            transition();
-            model().sidebar.set(!model().sidebar());
-          }}
-        />
         <View
           role="button"
           accessibilityLabel="Switch repository"
@@ -83,7 +73,6 @@ export function Shell() {
             />
           )}
         </Each>
-        <Button label="Gallery" icon="Layers" compact action={openGallery} />
       </View>
       <View class="flex-row flex-1">
         <Each of={[model()]}>

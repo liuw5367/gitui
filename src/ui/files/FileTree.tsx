@@ -10,7 +10,7 @@ import { cleanup, computed, effect, List, signal, View } from "nsh";
 import { Input, MenuButton } from "nsh/base";
 import type { ListRef, Modifiers } from "nsh/types";
 import { colors, glyph, layout, transition } from "../../design/theme";
-import { searchStyle, Button, Label } from "../Controls";
+import { searchStyle, Button, Label, iconButtonClass, iconButtonStyle } from "../Controls";
 import { Icon } from "../Icon";
 import { useCopy } from "../Copy";
 import { collapsedIds, identity, rows, type Group, type Mode, type Row } from "./tree";
@@ -284,8 +284,8 @@ export function FileTree(p: {
         <MenuButton
           tooltip={<Hint label="File view" />}
           accessibilityLabel="File view"
-          class="items-center justify-center rounded-md hover:bg-black/5 dark:hover:bg-white/10"
-          style={{ width: layout.button, height: layout.button }}
+          class={iconButtonClass}
+          style={iconButtonStyle()}
           items={["List", "Tree", "Compact"].map((id) => ({
             id,
             label: t(id),

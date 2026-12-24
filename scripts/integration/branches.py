@@ -13,8 +13,9 @@ with tempfile.TemporaryDirectory(dir="/private/tmp",prefix="gitui-sync-") as fol
                GIT_AUTHOR_NAME="Fixture",GIT_COMMITTER_NAME="Fixture",
                GIT_AUTHOR_EMAIL="user@example.invalid",GIT_COMMITTER_EMAIL="user@example.invalid")
 
-    def git(*args, cwd=None):
-        return subprocess.check_output(["/usr/bin/git",*args],cwd=cwd or repo,env=env,text=True).strip()
+    def git(*args, cwd=None, date=None):
+        run_env = env if date is None else {**env, "GIT_AUTHOR_DATE": date, "GIT_COMMITTER_DATE": date}
+        return subprocess.check_output(["/usr/bin/git",*args],cwd=cwd or repo,env=run_env,text=True).strip()
 
     def drive(actions,ready="Working tree clean"):
         start = f"""
@@ -513,3 +514,23 @@ await app.press("Switch")
 await app.waitUntil(() => app.texts().includes("Switch succeeded"))
 """)
         assert git("branch","--show-current")=="main"
+
+    if suite("tag-order"):
+        git("switch","-q","main")
+        for name in git("tag","--list").splitlines():
+            git("tag","-d",name)
+        (repo/"tag-order").write_text("old\n")
+        git("add","tag-order")
+        git("commit","-qm","Older tag target",date="2024-01-01T00:00:00Z")
+        git("tag","v1")
+        (repo/"tag-order").write_text("new\n")
+        git("add","tag-order")
+        git("commit","-qm","Newer tag target",date="2024-02-01T00:00:00Z")
+        git("tag","-am","Release 2","v2",date="2024-02-01T00:00:00Z")
+        drive("""
+await app.press("Branches")
+await app.type("Search branches and tags","v")
+await app.waitFor("Locate refs/tags/v2")
+const newer=app.layout("Locate refs/tags/v2")!, older=app.layout("Locate refs/tags/v1")!
+if (!newer || !older || newer.y >= older.y) throw Error("Tags are not sorted newest first")
+""")

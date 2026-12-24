@@ -601,8 +601,12 @@ export function diffActions(
                   accessibilityLabel="More change actions"
                   items={menuItems()}
                   onSelect={(e) => choose(e.id, item())}
-                  class="flex-row items-center gap-1 px-2 rounded hover:bg-black/5 dark:hover:bg-white/10"
-                  style={{ height: layout.search }}
+                  class="flex-row items-center gap-1 px-2 hover:bg-black/5 dark:hover:bg-white/10 active:opacity-60"
+                  style={{
+                    height: layout.search,
+                    minWidth: layout.button,
+                    borderRadius: layout.radius,
+                  }}
                   tooltip={<Hint label="More" />}
                 >
                   <Icon name="Ellipsis" size={12} color={colors().ink} />

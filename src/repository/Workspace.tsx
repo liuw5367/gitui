@@ -20,8 +20,6 @@ import type { Workbench } from "./workbench";
 import { splitPreference } from "../ui/split";
 import { Panel } from "./Panel";
 
-import { openGallery } from "../ui/Gallery";
-
 export function Workspace(p: {
   w: Workbench;
   settings: () => void;
@@ -373,7 +371,6 @@ function SessionToolbar(
               w.editorPath.set(w.active()?.source === "commit" ? "" : (w.active()?.path ?? ""))
             }
           />
-          <Button label="Toggle sidebar" icon="PanelLeft" compact action={sidebar} />
           <Button
             label={failed() ? "View errors" : "Activity"}
             icon={failed() ? "CircleAlert" : "RotateCcwClock"}
@@ -387,7 +384,6 @@ function SessionToolbar(
             disabled={!!w.writing()}
             action={p.settings}
           />
-          <Button label="Gallery" icon="Layers" compact action={openGallery} />
         </View>
       </View>
       <Recovery w={w} />

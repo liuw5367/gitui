@@ -19,7 +19,12 @@ export function refRows(
   prefixLength = 0,
 ) {
   const root = folder();
-  for (const ref of refs) {
+  const tags = group === "Tags";
+  // 标签先按创建时间倒序插入；Map 和数组保留首次出现顺序，目录按最新后代标签排序。
+  const ordered = tags
+    ? [...refs].sort((a, b) => b.time - a.time || a.name.localeCompare(b.name))
+    : refs;
+  for (const ref of ordered) {
     let node = root;
     const name = ref.name.slice(prefixLength);
     for (const part of name.split("/").slice(0, -1)) {
@@ -30,12 +35,15 @@ export function refRows(
   }
   const rows: Row[] = [];
   function visit(node: Folder, parent: string, depth: number) {
-    for (const [name, child] of [...node.children].sort(([a], [b]) => a.localeCompare(b))) {
+    const children = [...node.children];
+    if (!tags) children.sort(([a], [b]) => a.localeCompare(b));
+    for (const [name, child] of children) {
       const path = parent + "/" + name;
       rows.push({ name, depth, path });
       if (searching || expanded.has(path)) visit(child, path, depth + 1);
     }
-    for (const ref of node.refs.sort((a, b) => a.name.localeCompare(b.name)))
+    const leaves = tags ? node.refs : [...node.refs].sort((a, b) => a.name.localeCompare(b.name));
+    for (const ref of leaves)
       rows.push({ name: ref.name.slice(ref.name.lastIndexOf("/") + 1), depth, ref });
   }
   visit(root, group, 0);

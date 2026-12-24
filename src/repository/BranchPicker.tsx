@@ -5,21 +5,13 @@ import { cleanup, computed, List, signal, Text, View } from "nsh";
 import { options, context } from "./BranchMenu";
 import { Input, MenuButton } from "nsh/base";
 import { colors, glyph, layout } from "../design/theme";
-import { Button, Hint, Label } from "../ui/Controls";
+import { Button, Hint, Label, iconButtonClass, iconButtonStyle } from "../ui/Controls";
 import { Icon } from "../ui/Icon";
 import { shortSha, commits, format, type Commit } from "../git/parse";
 import { CommitPreview } from "./CommitPreview";
 import { branchAction, resetModes, type Action, type Request } from "../git/branches";
 import { deleteUpstream, pushTag, refDestinations, syncRef } from "../git/sync";
 import type { Workbench } from "./workbench";
-
-const branchActionClass =
-  "items-center justify-center hover:bg-black/5 dark:hover:bg-white/10 active:opacity-60";
-const branchActionStyle = () => ({
-  width: layout.button,
-  height: layout.button,
-  borderRadius: layout.radius,
-});
 
 export function Favorite(p: { w: Workbench; full: string; dense?: boolean }) {
   const active = () => p.w.favorites().includes(p.full);
@@ -29,8 +21,8 @@ export function Favorite(p: { w: Workbench; full: string; dense?: boolean }) {
       role="button"
       accessibilityLabel={label() + " " + p.full}
       tooltip={<Hint label={label()} />}
-      class={branchActionClass}
-      style={p.dense ? { ...branchActionStyle(), width: 24, height: 24 } : branchActionStyle()}
+      class={iconButtonClass}
+      style={p.dense ? { ...iconButtonStyle(), width: 24, height: 24 } : iconButtonStyle()}
       onPress={() => void p.w.favorite(p.full)}
     >
       <Icon
@@ -145,8 +137,8 @@ export function BranchPicker(p: { w: Workbench }) {
                 inline: true,
                 items,
               }))}
-              style={branchActionStyle()}
-              class={branchActionClass}
+              style={iconButtonStyle()}
+              class={iconButtonClass}
               onSelect={(e) => w.request(e.id as Action, r())}
             >
               <Icon name="Ellipsis" size={glyph.small} color={colors().ink} />

@@ -69,6 +69,15 @@ export function Hint(p: { label: string; shortcut?: string }) {
   );
 }
 
+// 工具栏图标按钮共用相同悬停、按压反馈和紧凑尺寸，Button 与 MenuButton 不各自维护样式。
+export const iconButtonClass =
+  "flex-row items-center justify-center hover:bg-black/5 dark:hover:bg-white/10 active:opacity-60";
+export const iconButtonStyle = () => ({
+  width: layout.button,
+  height: layout.button,
+  borderRadius: layout.radius,
+});
+
 export function Button(p: {
   label: string;
   icon?: IconName;
@@ -88,7 +97,7 @@ export function Button(p: {
       accessibilityLabel={p.label}
       tooltip={p.compact ? <Hint label={p.label} shortcut={p.shortcut} /> : undefined}
       disabled={p.disabled}
-      class="flex-row items-center justify-center gap-1.5 hover:bg-black/5 dark:hover:bg-white/10 active:opacity-60"
+      class={iconButtonClass + " gap-1.5"}
       style={{
         height: p.dialog ? layout.button - 2 : p.small ? layout.search : layout.button,
         minWidth: p.dialog ? 72 : undefined,

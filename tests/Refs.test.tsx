@@ -2,7 +2,7 @@ import { test, expect } from "nsh/test";
 import type { Ref } from "../src/git/refs";
 import { refRows } from "../src/repository/refTree";
 
-function local(name: string): Ref {
+function local(name: string, time = 0): Ref {
   return {
     name,
     full: "refs/heads/" + name,
@@ -11,7 +11,11 @@ function local(name: string): Ref {
     kind: "Local",
     upstream: "",
     tracking: "",
+    time,
   };
+}
+function tag(name: string, time: number): Ref {
+  return { ...local(name, time), full: "refs/tags/" + name, kind: "Tags" };
 }
 test("reference tree sorts folders first at every level and retains full names", () => {
   const refs = ["z", "feat/z", "fix/a", "feat/b/c", "feat/a", "a"].map(local);
@@ -29,6 +33,19 @@ test("search reveals matches without changing per-group folder state", () => {
   expect(refRows(refs, expanded, "Local", true).length).toBe(2);
   expect(refRows(refs, expanded, "Favorites", false).length).toBe(2);
   expect(refRows(refs, expanded, "Local", false).length).toBe(1);
+});
+test("tags sort by creation time newest first and keep folders ahead of leaves", () => {
+  const refs = [
+    tag("v1.0", 100),
+    tag("archive/old", 50),
+    tag("v2.0", 300),
+    tag("archive/new", 200),
+  ];
+  const rows = refRows(refs, new Set(["Tags/archive"]), "Tags", false);
+  expect(rows.map((r) => r.depth + ":" + r.name).join()).toBe(
+    "0:archive,1:new,1:old,0:v2.0,0:v1.0",
+  );
+  expect(rows[1].ref?.full).toBe("refs/tags/archive/new");
 });
 
 import { groupBadges, visibleBadges } from "../src/ui/RefBadges";

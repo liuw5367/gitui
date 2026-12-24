@@ -1,4 +1,4 @@
-import { Hint } from "../ui/Controls";
+import { Hint, iconButtonClass, iconButtonStyle } from "../ui/Controls";
 import { saveCodeStyle } from "../settings/code";
 import { MenuButton } from "nsh/base";
 import { Icon } from "../ui/Icon";
@@ -19,8 +19,8 @@ export function EditorOptions(p: { w: Workbench }) {
     <MenuButton
       tooltip={<Hint label="Editor options" />}
       accessibilityLabel="Editor options"
-      class="items-center justify-center"
-      style={{ width: 26, height: 28 }}
+      class={iconButtonClass}
+      style={iconButtonStyle()}
       items={displayMenu(w.diffOptions()).filter((item) => item.id !== "inline")}
       onSelect={(e) => update(e.id)}
     >
