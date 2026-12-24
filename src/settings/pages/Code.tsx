@@ -28,6 +28,16 @@ function Toggle(p: { label: string; value: boolean; change: (v: boolean) => void
 
 export function EditorPage(p: Props) {
   const choosing = signal(false);
+  // 原生编辑器修改字号等排版属性后会丢失语法着色，按样式组合重建只读预览。
+  const previewKey = () =>
+    [
+      p.value.family,
+      p.value.size,
+      p.value.spacing,
+      p.value.numbers,
+      p.value.syntax,
+      p.value.wrap,
+    ].join("|");
   return (
     <If
       when={choosing()}
@@ -66,18 +76,22 @@ export function EditorPage(p: Props) {
                 height: Math.max(115, (p.value.size + p.value.spacing) * 4 + 20),
               }}
             >
-              <Editor
-                class="flex-1"
-                readOnly
-                value={example}
-                language="sample.ts"
-                fontFamily={p.value.family}
-                fontSize={p.value.size}
-                lineHeight={p.value.size + p.value.spacing}
-                lineNumbers={p.value.numbers}
-                highlighting={p.value.syntax}
-                softWrap={p.value.wrap}
-              />
+              <Each of={[previewKey()]}>
+                {() => (
+                  <Editor
+                    class="flex-1"
+                    readOnly
+                    value={example}
+                    language="sample.ts"
+                    fontFamily={p.value.family}
+                    fontSize={p.value.size}
+                    lineHeight={p.value.size + p.value.spacing}
+                    lineNumbers={p.value.numbers}
+                    highlighting={p.value.syntax}
+                    softWrap={p.value.wrap}
+                  />
+                )}
+              </Each>
             </View>
             <View class="p-3 gap-2" style={card()}>
               <Toggle
