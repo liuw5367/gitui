@@ -48,14 +48,14 @@ export function VersionView(p: { w: Workbench; request: Request }) {
   const close = () => w.version.set(null);
   function resetResult() {
     w.cancel("Version");
-    w.errors.update((errors) => ({ ...errors, Version: "" }));
+    w.clearError("Version");
     patch.set("");
     caption.set("");
     compared = undefined;
   }
   cleanup(() => {
     w.cancel("Version");
-    w.errors.update((errors) => ({ ...errors, Version: "" }));
+    w.clearError("Version");
   });
   const flags = () => [
     "--no-ext-diff",

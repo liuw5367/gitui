@@ -154,6 +154,12 @@ export class Workbench extends Session {
   pushing = signal<Git | null>(null);
   writing = signal("");
   notice = signal("");
+  // 最近一次失败的写入操作名称，用于错误入口和详情弹窗标题。
+  failure = signal("");
+  acknowledgeErrors() {
+    super.acknowledgeErrors();
+    this.failure.set("");
+  }
   async write(label: string, run: (git: Git) => Promise<void>, preserveChecks = false) {
     if (
       this.disposed ||
@@ -171,7 +177,8 @@ export class Workbench extends Session {
     );
     this.writing.set(label);
     this.notice.set("");
-    this.errors.update((old) => ({ ...old, Write: "" }));
+    this.failure.set("");
+    this.clearError("Write");
     // 读取可随视图销毁。写入必须等待 Git 退出，避免取消时留下不确定的索引状态。
     const git = new Git(
       this.repo.root,
@@ -186,7 +193,10 @@ export class Workbench extends Session {
       this.notice.set(label + " succeeded");
       if (!preserveChecks) this.checkFiles(new Set());
     } catch (e) {
-      if (!this.disposed) this.errors.update((old) => ({ ...old, Write: String(e) }));
+      if (!this.disposed) {
+        this.failure.set(label);
+        this.setError("Write", String(e));
+      }
     } finally {
       writes.delete(this.repo.root);
       done();
@@ -209,6 +219,7 @@ export class Workbench extends Session {
     this.mergeDrafts.clear();
     this.fileDrafts.clear();
     super.dispose();
+    this.failure.set("");
     this.version.set(null);
     this.editorPath.set(null);
     this.editorLine.set(null);

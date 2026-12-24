@@ -10,11 +10,13 @@ import { LinePicker } from "./LinePicker";
 import { Recovery } from "./Recovery";
 import { SyncMenu, SyncDialog } from "./Sync";
 import { BranchDialog } from "./BranchPicker";
-import { Activity, StatusBar } from "./Activity";
+import { Activity } from "./Activity";
+import { ErrorDialog } from "./Errors";
 import { Viewer } from "./Viewer";
 import { cleanup, effect, keymap, lifecycle, signal, View } from "nsh";
 import { colors, glyph, layout, transition } from "../design/theme";
 import { Button, Label } from "../ui/Controls";
+import { OperationStatus } from "../ui/OperationStatus";
 import { Icon } from "../ui/Icon";
 import type { Workbench } from "./workbench";
 import { splitPreference } from "../ui/split";
@@ -34,6 +36,7 @@ export function Workspace(p: {
   const panelWidth = () => Math.min(sidebar.value(), Math.max(264, width() - 482));
   let origin = 0;
   const activity = signal(false);
+  const errorsOpen = signal(false);
   // 工作台会话独立销毁，只有历史列表跨仓库保持挂载。
   return (
     <View
@@ -52,6 +55,7 @@ export function Workspace(p: {
             narrow={narrow()}
             measure={(v) => repositoryWidth.set(v)}
             activity={activity}
+            errorsOpen={errorsOpen}
           />
         )}
       </Each>
@@ -86,7 +90,6 @@ export function Workspace(p: {
           const w = item();
           return (
             <>
-              <StatusBar w={w} />
               <If when={w.editorPath() !== null}>
                 <FileEditor w={w} />
               </If>
@@ -107,6 +110,9 @@ export function Workspace(p: {
               <If when={activity()}>
                 <Activity w={w} close={() => activity.set(false)} />
               </If>
+              <If when={errorsOpen()}>
+                <ErrorDialog w={w} close={() => errorsOpen.set(false)} />
+              </If>
             </>
           );
         }}
@@ -120,16 +126,19 @@ function SessionToolbar(
     narrow: boolean;
     measure: (width: number) => void;
     activity: ReturnType<typeof signal<boolean>>;
+    errorsOpen: ReturnType<typeof signal<boolean>>;
   },
 ) {
   const w = p.w;
   const activity = p.activity;
+  const errorsOpen = p.errorsOpen;
   activity.set(false);
+  errorsOpen.set(false);
   effect(() => {
     p.onWriting(!!w.writing());
   });
   cleanup(() => w.dispose());
-  const failed = () => Object.values(w.errors()).some(Boolean);
+  const failed = () => w.pendingErrors().length > 0;
   const refreshing = () => w.busy().some((key) => ["Changes", "Branches", "History"].includes(key));
   const refresh = () => {
     if (!refreshing()) w.refresh();
@@ -159,6 +168,18 @@ function SessionToolbar(
     w.showTab(tab);
   }
   const notify = FeedbackContext();
+  effect(() => {
+    const text = w.notice();
+    if (!text) return;
+    notify(text, false, 4000);
+    const timer = setTimeout(() => {
+      if (w.notice() === text) w.notice.set("");
+    }, 4000);
+    return () => clearTimeout(timer);
+  });
+  effect(() => {
+    if (errorsOpen() && !w.pendingErrors().length) errorsOpen.set(false);
+  });
   const stashBusy = () => !!w.writing() || w.busy().includes("Changes");
   function stash() {
     if (!ready() || stashBusy()) return;
@@ -182,6 +203,7 @@ function SessionToolbar(
       !w.restoring() &&
       !w.lines() &&
       !w.discard().length &&
+      !errorsOpen() &&
       w.editorPath() === null
     );
   }
@@ -258,7 +280,8 @@ function SessionToolbar(
       "escape",
       () => {
         if (settingsOpen()) return;
-        if (w.version()) w.version.set(null);
+        if (errorsOpen()) errorsOpen.set(false);
+        else if (w.version()) w.version.set(null);
         else if (w.editorPath() !== null) w.editorPath.set(null);
         else if (w.stashAction()) w.stashAction.set(null);
         else if (activity()) activity.set(false);
@@ -331,11 +354,32 @@ function SessionToolbar(
             <Label text={w.head()} />
             <Icon name="ChevronDown" size={12} color={colors().muted} />
           </View>
-          <If when={p.narrow ? undefined : w.current()?.tracking}>
+          <If when={!p.narrow && !w.writing() ? w.current()?.tracking : undefined}>
             {(tracking) => <Label text={tracking()} tone="muted" size="small" />}
+          </If>
+          <If when={w.writing()}>
+            {(label) => (
+              <OperationStatus
+                label={label()}
+                narrow={p.narrow}
+                cancel={w.pushing() ? () => w.pushing()?.cancel() : undefined}
+              />
+            )}
           </If>
         </View>
         <View desktop={{ windowDrag: false }} class="flex-row items-center gap-1">
+          <If when={failed()}>
+            <Button
+              label="View errors"
+              icon="CircleAlert"
+              compact
+              tone="negative"
+              action={() => {
+                activity.set(false);
+                errorsOpen.set(true);
+              }}
+            />
+          </If>
           <SyncMenu w={w} available={available} />
           <Button
             label="Stash changes…"
@@ -371,12 +415,7 @@ function SessionToolbar(
               w.editorPath.set(w.active()?.source === "commit" ? "" : (w.active()?.path ?? ""))
             }
           />
-          <Button
-            label={failed() ? "View errors" : "Activity"}
-            icon={failed() ? "CircleAlert" : "RotateCcwClock"}
-            compact
-            action={toggleActivity}
-          />
+          <Button label="Activity" icon="RotateCcwClock" compact action={toggleActivity} />
           <Button
             label="Settings"
             compact

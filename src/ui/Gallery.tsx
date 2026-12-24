@@ -5,7 +5,7 @@ import { CommitBar } from "./CommitBar";
 import { MergeGallery } from "./diff/MergeGallery";
 import { DiffGallery } from "./diff/DiffGallery";
 import { Input } from "nsh/base";
-import { StatusLine } from "./StatusLine";
+import { OperationStatus } from "./OperationStatus";
 import { Sha, ShortSha } from "./Sha";
 import { ChangeStats } from "./files/ChangeStats";
 import { fileIcon, statusTone } from "./files/appearance";
@@ -210,10 +210,25 @@ function GitExamples() {
           <ChangeStats summary added={30} deleted={45} />
         </View>
       </Section>
-      <Section name="Operations">
-        <StatusLine state="reading" message="History · Branches…" count={2} />
-        <StatusLine state="success" message="Commit succeeded" count={0} />
-        <StatusLine state="error" message="Push rejected" count={0} />
+      <Section name="Toolbar status">
+        <View
+          class="flex-row items-center gap-2 p-2 rounded-md"
+          style={{
+            backgroundColor: colors().toolbar,
+            borderWidth: 1,
+            borderColor: colors().line,
+          }}
+        >
+          <OperationStatus label="Fetch" />
+          <OperationStatus label="Push" cancel={() => {}} />
+          <Button
+            label="View errors"
+            icon="CircleAlert"
+            compact
+            tone="negative"
+            action={() => {}}
+          />
+        </View>
       </Section>
       <Section name="File status">
         <Each of={samples}>

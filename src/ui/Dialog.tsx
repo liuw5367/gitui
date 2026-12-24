@@ -24,14 +24,23 @@ export function footer() {
 export function dialogField() {
   return { ...fieldStyle("canvas"), borderColor: colors().line, borderWidth: 1, borderRadius: 7 };
 }
-export function Heading(p: { icon: IconName; text: string }) {
+export function Heading(p: { icon: IconName; text: string; tone?: "accent" | "negative" }) {
   return (
     <View class="flex-row items-center gap-2" style={{ flexShrink: 0 }}>
       <View
         class="items-center justify-center"
-        style={{ width: 26, height: 26, borderRadius: 7, backgroundColor: colors().selected }}
+        style={{
+          width: 26,
+          height: 26,
+          borderRadius: 7,
+          backgroundColor: p.tone === "negative" ? colors().removal : colors().selected,
+        }}
       >
-        <Icon name={p.icon} color={colors().accent} size={16} />
+        <Icon
+          name={p.icon}
+          color={p.tone === "negative" ? colors().negative : colors().accent}
+          size={16}
+        />
       </View>
       <Label bold size="title" text={p.text} grow />
     </View>

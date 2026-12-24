@@ -87,6 +87,7 @@ export function Button(p: {
   small?: boolean;
   primary?: boolean;
   dialog?: boolean;
+  tone?: "negative";
   shortcut?: string;
   disabled?: boolean;
   action: () => void;
@@ -105,7 +106,13 @@ export function Button(p: {
         paddingHorizontal: p.compact ? 0 : p.dialog ? 12 : 8,
         borderRadius: layout.radius,
         opacity: p.disabled ? 0.48 : 1,
-        backgroundColor: p.primary ? colors().accent : p.dialog ? colors().chip : undefined,
+        backgroundColor: p.primary
+          ? colors().accent
+          : p.tone === "negative"
+            ? colors().removal
+            : p.dialog
+              ? colors().chip
+              : undefined,
       }}
       onPress={() => {
         if (!p.disabled) p.action();
@@ -116,7 +123,7 @@ export function Button(p: {
           <Icon
             name={icon()}
             size={p.iconSize ?? (p.compact || p.small ? glyph.small : glyph.normal)}
-            color={p.primary ? colors().contrast : colors().ink}
+            color={colors()[p.primary ? "contrast" : (p.tone ?? "ink")]}
           />
         )}
       </If>
@@ -125,7 +132,7 @@ export function Button(p: {
           text={t(p.label)}
           size={p.labelSize ?? (p.small ? "meta" : undefined)}
           bold={p.primary}
-          tone={p.primary ? "contrast" : "ink"}
+          tone={p.primary ? "contrast" : (p.tone ?? "ink")}
         />
       </If>
     </View>

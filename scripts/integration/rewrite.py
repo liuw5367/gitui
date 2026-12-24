@@ -312,7 +312,7 @@ await app.press("Commit changes")
 """
     tree=git("write-tree")
     drive(pick+"""
-await app.waitUntil(()=>app.texts().some(t=>t.includes("rejected")))
+await app.waitUntil(()=>app.count("View errors")===1)
 ""","Changes")
     assert git("write-tree")==tree and f.read_text()==after and git("show","HEAD:part.txt")==before.strip()
     assert not list((repo/".git").glob("gitui-partial-*"))

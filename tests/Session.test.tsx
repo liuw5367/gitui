@@ -85,6 +85,36 @@ test("late diff cannot restore a disposed workspace after switching repositories
   current.dispose();
 });
 
+test("acknowledged errors stay hidden until the task clears and fails again", async () => {
+  const s = new Session({ root: "/tmp/acknowledged-errors", name: "test", version: "" });
+  await s.read(
+    "Diff",
+    async () => {
+      throw Error("bad patch");
+    },
+    () => {},
+  );
+  expect(s.pendingErrors()).toEqual([["Diff", "Error: bad patch"]]);
+  s.acknowledgeErrors();
+  expect(s.pendingErrors().length).toBe(0);
+  expect(s.errors().Diff).toBe("Error: bad patch");
+  await s.read(
+    "Diff",
+    async () => "ok",
+    () => {},
+  );
+  expect(s.errors().Diff).toBe("");
+  await s.read(
+    "Diff",
+    async () => {
+      throw Error("bad patch");
+    },
+    () => {},
+  );
+  expect(s.pendingErrors()).toEqual([["Diff", "Error: bad patch"]]);
+  s.dispose();
+});
+
 test("replacing reads keeps busy stable and closing ignores late write errors", async () => {
   const w = new Workbench({ root: "/tmp/session-release", name: "test", version: "" });
   const idle = w.busy();

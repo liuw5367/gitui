@@ -6,12 +6,12 @@ import { colors } from "../design/theme";
 import { Icon } from "./Icon";
 import { Button, Label } from "./Controls";
 
-type Notify = (text: string, error?: boolean) => void;
+type Notify = (text: string, error?: boolean, duration?: number) => void;
 export const FeedbackContext = context<Notify>(() => {});
 
 export function Feedback(p: { render: () => JSX.Element }) {
   const Content = p.render;
-  const note = signal<{ text: string; error: boolean } | null>(null);
+  const note = signal<{ text: string; error: boolean; duration: number } | null>(null);
   let timer: number | undefined;
   function dismiss() {
     clearTimeout(timer);
@@ -19,10 +19,10 @@ export function Feedback(p: { render: () => JSX.Element }) {
   }
   function schedule() {
     clearTimeout(timer);
-    timer = setTimeout(dismiss, note()?.error ? 6000 : 2400);
+    timer = setTimeout(dismiss, note()?.duration ?? 2400);
   }
-  const notify: Notify = (text, error = false) => {
-    note.set({ text, error });
+  const notify: Notify = (text, error = false, duration) => {
+    note.set({ text, error, duration: duration ?? (error ? 6000 : 2400) });
     schedule();
   };
   cleanup(() => clearTimeout(timer));

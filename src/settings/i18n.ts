@@ -224,6 +224,8 @@ const zh: Record<string, string> = {
   Refresh: "刷新",
   "Refreshing…": "刷新中…",
   "View errors": "查看错误",
+  "Operation failed": "操作失败",
+  OK: "确定",
   Activity: "活动",
   Details: "详情",
   "Git operations": "Git 操作",
@@ -516,6 +518,11 @@ export function t(label: string): string {
   if (label.endsWith(" succeeded")) return t(label.slice(0, -10)) + "成功";
   if (label.startsWith("Confirm ")) return "确认" + t(label.slice(8));
   return label;
+}
+
+export function failedLabel(label: string): string {
+  if (!label) return t("Operation failed");
+  return chinese() ? t(label) + "失败" : label + " failed";
 }
 
 export const activeCount = (count: number) => (chinese() ? count + " 项进行中" : count + " active");
