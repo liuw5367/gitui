@@ -204,8 +204,8 @@ export function SettingsPanel(p: { close: () => void; open: (path: string) => vo
           <View class="flex-1 px-5 pt-5 pb-3 gap-3">
             <Label bold size="title" text={t(page())} />
             <If when={page() === "General"}>
-              <Scroll class="flex-1">
-                <View class="gap-3">
+              <Scroll class="flex-1" style={{ marginRight: -20 }}>
+                <View class="gap-3" style={{ paddingRight: 20 }}>
                   <Theme
                     value={draft().scheme}
                     change={(scheme) => {
@@ -290,8 +290,8 @@ export function SettingsPanel(p: { close: () => void; open: (path: string) => vo
               />
             </If>
             <If when={page() === "Tools"}>
-              <Scroll class="flex-1">
-                <View class="gap-3">
+              <Scroll class="flex-1" style={{ marginRight: -20 }}>
+                <View class="gap-3" style={{ paddingRight: 20 }}>
                   <Label
                     text={
                       zh()
@@ -464,8 +464,8 @@ export function SettingsPanel(p: { close: () => void; open: (path: string) => vo
               </List>
             </If>
             <If when={page() === "Updates"}>
-              <Scroll class="flex-1">
-                <View class="gap-3">
+              <Scroll class="flex-1" style={{ marginRight: -20 }}>
+                <View class="gap-3" style={{ paddingRight: 20 }}>
                   <View class="p-4 gap-3" style={card()}>
                     <View class="flex-row items-center gap-3">
                       <Icon name="GitBranch" size={26} color={colors().accent} />

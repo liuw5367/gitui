@@ -1,8 +1,8 @@
 import { DiffToolbar } from "./DiffToolbar";
-import { navigation } from "../ui/diff/navigation";
-import { shortcut } from "../settings/shortcuts";
 import { saveCodeStyle } from "../settings/code";
 import { defaults, type Preferences } from "../ui/diff/preferences";
+import { navigation } from "../ui/diff/navigation";
+import { shortcut } from "../settings/shortcuts";
 import { Blame } from "./Blame";
 import { planRestore, restoreVersion } from "../git/restoreVersion";
 import { commitById, history } from "../git/history";
@@ -37,13 +37,13 @@ export function VersionView(p: { w: Workbench; request: Request }) {
   const options = w.diffOptions;
   const patch = signal("");
   const expanded = signal(false);
-  const nav = navigation((message) => w.errors.update((e) => ({ ...e, Version: message })));
   function save(change: Partial<Preferences>) {
     if (change === defaults || change.context !== undefined) expanded.set(false);
     void saveCodeStyle({ ...options(), ...change }).catch((e) =>
       w.errors.update((old) => ({ ...old, Version: String(e) })),
     );
   }
+  const nav = navigation((message) => w.errors.update((e) => ({ ...e, Version: message })));
   const caption = signal(shortSha(revision.sha) + " → " + t("Working Tree"));
   const close = () => w.version.set(null);
   function resetResult() {

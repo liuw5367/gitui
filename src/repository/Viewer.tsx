@@ -7,7 +7,6 @@ import { Hint } from "../ui/Controls";
 import { shortcut } from "../settings/shortcuts";
 import { saveCodeStyle } from "../settings/code";
 import { t } from "../settings/i18n";
-import { EditorOptions } from "./EditorOptions";
 import { ConflictViewer } from "./ConflictViewer";
 import { ImagePreview } from "../ui/diff/ImagePreview";
 import { diffActions } from "./DiffActions";
@@ -473,15 +472,7 @@ function Preview(p: {
                   expanded={w.expandedDiff()}
                   expand={() => w.showFile(file(), true)}
                   collapse={() => w.showFile(file())}
-                  lines={
-                    maySelectLines()
-                      ? {
-                          id: "lines",
-                          label: t("Select changes…"),
-                          disabled: !canSelectLines(),
-                        }
-                      : undefined
-                  }
+                  lines={maySelectLines() ? { disabled: !canSelectLines() } : undefined}
                   selectLines={() => {
                     const part = linePart();
                     if (part && canSelectLines()) {
@@ -490,9 +481,6 @@ function Preview(p: {
                     }
                   }}
                 />
-              </If>
-              <If when={file().source === "conflict" || !!w.preview().text}>
-                <EditorOptions w={w} />
               </If>
               <Button
                 compact

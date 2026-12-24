@@ -11,7 +11,6 @@ import { editorSearch } from "../ui/EditorSearch";
 import { diffStyles } from "../ui/diff/display";
 import { shortcut, shortcutLabel } from "../settings/shortcuts";
 import { t } from "../settings/i18n";
-import { EditorOptions } from "./EditorOptions";
 import { cleanup, effect, keymap, signal, Scroll, View } from "nsh";
 import { Menu } from "nsh/desktop";
 import { Editor, DiffView } from "nsh/base";
@@ -385,7 +384,6 @@ export function FileEditor(p: { w: Workbench }) {
             disabled={!original() || preview()}
             action={() => annotate.set(!annotate())}
           />
-          <EditorOptions w={w} />
           <If
             when={reload()}
             else={

@@ -7,8 +7,8 @@ import { card } from "../card";
 export function PerformancePage(p: { value: Performance; change: (v: Performance) => void }) {
   const patch = (v: Partial<Performance>) => p.change({ ...p.value, ...v });
   return (
-    <Scroll class="flex-1">
-      <View class="gap-3">
+    <Scroll class="flex-1" style={{ marginRight: -20 }}>
+      <View class="gap-3" style={{ paddingRight: 20 }}>
         <View class="p-3 gap-3" style={card()}>
           <View class="flex-row items-center">
             <Label grow text={zh() ? "每页提交数" : "Commits per page"} />

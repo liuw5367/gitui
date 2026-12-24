@@ -1,6 +1,6 @@
 export const families = ["Menlo", "Monaco", "Courier New"];
-export const sizes = [10, 11, 12, 13, 14, 16, 18, 20, 24];
-export const spacings = [3, 5, 7, 9, 12];
+export const sizes = Array.from({ length: 25 }, (_, i) => i + 8);
+export const spacings = Array.from({ length: 17 }, (_, i) => i);
 export type Preferences = {
   mode: "Unified" | "Split";
   context: number;

@@ -1,15 +1,24 @@
 import { diffStyles } from "../../ui/diff/display";
-import { Scroll, signal, View } from "nsh";
+import { Scroll, View } from "nsh";
 import { Editor, DiffView } from "nsh/base";
-import { Button, Label, Segments } from "../../ui/Controls";
+import { Label, Segments, SelectControl } from "../../ui/Controls";
 import { sizes, spacings, type Preferences } from "../../ui/diff/preferences";
 import { chinese as zh, t } from "../i18n";
-import { FontPicker } from "./FontPicker";
+import { FontSelect } from "./FontSelect";
 import { card } from "../card";
 
 type Props = { value: Preferences; change: (v: Partial<Preferences>) => void };
-const example =
-  '// GitUI · 代码预览\nexport function branch(name: string) {\n  return name || "main";\n}';
+const example = [
+  "// GitUI · 代码预览",
+  'import { branch, type Repository } from "./repository";',
+  "",
+  "export function describe(repo: Repository, includeRemotes = false): string {",
+  '  const name = branch(repo.name || "main");',
+  '  const summary = `branch ${name}: ${repo.commits.length} commits on ${repo.head} (${repo.dirty ? "changes pending" : "clean working tree"})`;',
+  "  if (!includeRemotes) return summary;",
+  '  return summary + " · " + repo.remotes.map((remote) => remote.url).join(", ");',
+  "}",
+].join("\n");
 function Toggle(p: { label: string; value: boolean; change: (v: boolean) => void }) {
   return (
     <View class="flex-row items-center">
@@ -27,7 +36,6 @@ function Toggle(p: { label: string; value: boolean; change: (v: boolean) => void
 }
 
 export function EditorPage(p: Props) {
-  const choosing = signal(false);
   // 原生编辑器修改字号等排版属性后会丢失语法着色，按样式组合重建只读预览。
   const previewKey = () =>
     [
@@ -39,112 +47,120 @@ export function EditorPage(p: Props) {
       p.value.wrap,
     ].join("|");
   return (
-    <If
-      when={choosing()}
-      else={
-        <Scroll class="flex-1">
-          <View class="gap-3">
-            <View class="p-3 gap-2" style={card()}>
-              <View class="flex-row items-center gap-3">
-                <Label text={t("Font family")} />
-                <Label grow text={p.value.family} tone="muted" />
-                <Button label="Choose font" action={() => choosing.set(true)} />
-              </View>
-              <Label text={t("Font size") + " · " + p.value.size + " pt"} />
-              <Segments
-                label="Code size"
-                options={sizes.map(String)}
-                value={String(p.value.size)}
-                change={(v) => p.change({ size: Number(v) })}
-              />
-              <View class="flex-row items-center">
-                <Label grow text={t("Line spacing") + " · +" + p.value.spacing + " pt"} />
-                <View style={{ width: 232 }}>
-                  <Segments
-                    label="Code spacing"
-                    options={spacings.map(String)}
-                    value={String(p.value.spacing)}
-                    change={(v) => p.change({ spacing: Number(v) })}
-                  />
-                </View>
-              </View>
-            </View>
-            <View
-              class="overflow-hidden"
-              style={{
-                ...card(),
-                height: Math.max(115, (p.value.size + p.value.spacing) * 4 + 20),
-              }}
-            >
-              <Each of={[previewKey()]}>
-                {() => (
-                  <Editor
-                    class="flex-1"
-                    readOnly
-                    value={example}
-                    language="sample.ts"
-                    fontFamily={p.value.family}
-                    fontSize={p.value.size}
-                    lineHeight={p.value.size + p.value.spacing}
-                    lineNumbers={p.value.numbers}
-                    highlighting={p.value.syntax}
-                    softWrap={p.value.wrap}
-                  />
-                )}
-              </Each>
-            </View>
-            <View class="p-3 gap-2" style={card()}>
-              <Toggle
-                label="Line numbers"
-                value={p.value.numbers}
-                change={(numbers) => p.change({ numbers })}
-              />
-              <Toggle
-                label="Syntax highlighting"
-                value={p.value.syntax}
-                change={(syntax) => p.change({ syntax })}
-              />
-              <Toggle
-                label="Soft wrap"
-                value={p.value.wrap}
-                change={(wrap) => p.change({ wrap })}
-              />
-            </View>
-            <Label
-              size="meta"
-              tone="muted"
-              text={
-                zh()
-                  ? "差异查看器也会使用这些显示设置。"
-                  : "These settings also apply to the diff viewer."
-              }
+    <Scroll class="flex-1" style={{ marginRight: -20 }}>
+      <View class="gap-3" style={{ paddingRight: 20 }}>
+        <View class="p-3 gap-2" style={card()}>
+          <View class="flex-row items-center">
+            <Label grow text={t("Font family")} />
+            <FontSelect
+              label="Font family"
+              code
+              value={p.value.family}
+              width={180}
+              choose={(family) => p.change({ family })}
             />
           </View>
-        </Scroll>
-      }
-    >
-      <FontPicker
-        code
-        value={p.value.family}
-        choose={(family) => {
-          p.change({ family });
-          choosing.set(false);
-        }}
-        close={() => choosing.set(false)}
-      />
-    </If>
+          <View class="flex-row items-center">
+            <Label grow text={t("Font size")} />
+            <SelectControl
+              label="Font size"
+              value={String(p.value.size)}
+              items={sizes.map((size) => ({ value: String(size), title: size + " pt" }))}
+              width={180}
+              change={(v) => p.change({ size: Number(v) })}
+            />
+          </View>
+          <View class="flex-row items-center">
+            <Label grow text={t("Line spacing")} />
+            <SelectControl
+              label="Line spacing"
+              value={String(p.value.spacing)}
+              items={spacings.map((spacing) => ({
+                value: String(spacing),
+                title: "+" + spacing + " pt",
+              }))}
+              width={180}
+              change={(v) => p.change({ spacing: Number(v) })}
+            />
+          </View>
+        </View>
+        <View
+          class="overflow-hidden"
+          style={{
+            ...card(),
+            height: Math.max(190, (p.value.size + p.value.spacing) * 9 + 20),
+          }}
+        >
+          <Each of={[previewKey()]}>
+            {() => (
+              <Editor
+                class="flex-1"
+                readOnly
+                value={example}
+                language="sample.ts"
+                fontFamily={p.value.family}
+                fontSize={p.value.size}
+                lineHeight={p.value.size + p.value.spacing}
+                lineNumbers={p.value.numbers}
+                highlighting={p.value.syntax}
+                softWrap={p.value.wrap}
+              />
+            )}
+          </Each>
+        </View>
+        <View class="p-3 gap-2" style={card()}>
+          <Toggle
+            label="Line numbers"
+            value={p.value.numbers}
+            change={(numbers) => p.change({ numbers })}
+          />
+          <Toggle
+            label="Syntax highlighting"
+            value={p.value.syntax}
+            change={(syntax) => p.change({ syntax })}
+          />
+          <Toggle label="Soft wrap" value={p.value.wrap} change={(wrap) => p.change({ wrap })} />
+        </View>
+        <Label
+          size="meta"
+          tone="muted"
+          text={
+            zh()
+              ? "差异查看器也会使用这些显示设置。"
+              : "These settings also apply to the diff viewer."
+          }
+        />
+      </View>
+    </Scroll>
   );
 }
 
-const before = 'export const repo = {\n  name: "Git",\n  enabled: true,\n};\n';
-const after = 'export const repo = {\n  name: "GitUI",\n  enabled: true,\n  depth: 3,\n};\n';
+const before = [
+  'import { branch } from "./repository";',
+  "",
+  "export function summary(name: string) {",
+  '  const repo = branch(name || "main");',
+  "  return `${repo.name}: ${repo.commits} commits`;",
+  "}",
+  "",
+].join("\n");
+const after = [
+  'import { branch, type Repository } from "./repository";',
+  "",
+  "export function summary(name: string, repo: Repository) {",
+  '  const target = repo.branch || name || "main";',
+  '  const label = `${target}: ${repo.commits} commits (${repo.dirty ? "changes pending" : "clean working tree"})`;',
+  '  return repo.remotes.length ? label + " · " + repo.remotes.join(", ") : label;',
+  "}",
+  "",
+].join("\n");
 const highlights = ["Word", "Character", "None"];
 const inline = ["word", "char", "none"] as const;
 
 export function DiffPage(p: Props) {
   return (
-    <Scroll class="flex-1">
-      <View class="gap-3">
+    <Scroll class="flex-1" style={{ marginRight: -20 }}>
+      <View class="gap-3" style={{ paddingRight: 20 }}>
         <View class="p-3 gap-2" style={card()}>
           <View class="flex-row items-center">
             <Label grow text={zh() ? "默认布局" : "Layout"} />
@@ -196,7 +212,7 @@ export function DiffPage(p: Props) {
             " pt"
           }
         />
-        <View class="overflow-hidden" style={{ ...card(), height: 195 }}>
+        <View class="overflow-hidden" style={{ ...card(), height: 280 }}>
           <DiffView
             class="flex-1"
             language="sample.ts"

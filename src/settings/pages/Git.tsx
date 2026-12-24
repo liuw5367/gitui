@@ -22,8 +22,8 @@ export function GitPage(p: { value: GitPreferences; change: (git: GitPreferences
     );
   }
   return (
-    <Scroll class="flex-1">
-      <View class="gap-3">
+    <Scroll class="flex-1" style={{ marginRight: -20 }}>
+      <View class="gap-3" style={{ paddingRight: 20 }}>
         <View class="gap-3 p-3" style={card()}>
           {toggle("autoStash", "Auto stash by default", "默认自动储藏并恢复")}
           <Label

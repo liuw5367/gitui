@@ -135,46 +135,48 @@ export function Shortcuts(p: Props) {
             placeholder={zh() ? "搜索操作或快捷键…" : "Search actions or shortcuts…"}
             style={fieldStyle()}
           />
-          <Scroll class="flex-1">
-            <If when={!visible().length}>
-              <Label text={zh() ? "无匹配操作" : "No matching actions"} tone="muted" />
-            </If>
-            <Each of={visible()}>
-              {(id, i) => (
-                <View>
-                  <If when={!i() || actions[visible()[i() - 1]]?.[0] !== actions[id()][0]}>
-                    <View class="pt-3 pb-1">
-                      <Label text={t(actions[id()][0])} size="meta" bold tone="muted" />
-                    </View>
-                  </If>
-                  <View
-                    class="flex-row items-center gap-2"
-                    style={{ height: 38, borderBottomWidth: 1, borderColor: colors().line }}
-                  >
-                    <Label grow text={title(id())} />
-                    <If when={p.value[id()] !== defaultKeys[id()]}>
-                      <Button
-                        label="Reset"
-                        action={() => edit.set({ id: id(), initial: defaultKeys[id()] })}
-                      />
+          <Scroll class="flex-1" style={{ marginRight: -20 }}>
+            <View style={{ paddingRight: 20 }}>
+              <If when={!visible().length}>
+                <Label text={zh() ? "无匹配操作" : "No matching actions"} tone="muted" />
+              </If>
+              <Each of={visible()}>
+                {(id, i) => (
+                  <View>
+                    <If when={!i() || actions[visible()[i() - 1]]?.[0] !== actions[id()][0]}>
+                      <View class="pt-3 pb-1">
+                        <Label text={t(actions[id()][0])} size="meta" bold tone="muted" />
+                      </View>
                     </If>
                     <View
-                      role="button"
-                      focusable
-                      accessibilityLabel={"Edit " + id()}
-                      class="px-3 py-1 items-center rounded-md"
-                      style={{ minWidth: 94, backgroundColor: colors().chip }}
-                      onPress={() => edit.set({ id: id() })}
+                      class="flex-row items-center gap-2"
+                      style={{ height: 38, borderBottomWidth: 1, borderColor: colors().line }}
                     >
-                      <Label
-                        text={label(p.value[id()])}
-                        tone={p.value[id()] === defaultKeys[id()] ? "ink" : "accent"}
-                      />
+                      <Label grow text={title(id())} />
+                      <If when={p.value[id()] !== defaultKeys[id()]}>
+                        <Button
+                          label="Reset"
+                          action={() => edit.set({ id: id(), initial: defaultKeys[id()] })}
+                        />
+                      </If>
+                      <View
+                        role="button"
+                        focusable
+                        accessibilityLabel={"Edit " + id()}
+                        class="px-3 py-1 items-center rounded-md"
+                        style={{ minWidth: 94, backgroundColor: colors().chip }}
+                        onPress={() => edit.set({ id: id() })}
+                      >
+                        <Label
+                          text={label(p.value[id()])}
+                          tone={p.value[id()] === defaultKeys[id()] ? "ink" : "accent"}
+                        />
+                      </View>
                     </View>
                   </View>
-                </View>
-              )}
-            </Each>
+                )}
+              </Each>
+            </View>
           </Scroll>
         </View>
       }

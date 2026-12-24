@@ -1,4 +1,4 @@
-import { Tooltip } from "nsh/base";
+import { Select, Tooltip, type SelectItem } from "nsh/base";
 import { uiFamily } from "../design/appearance";
 import { t } from "../settings/i18n";
 import { Text, View } from "nsh";
@@ -143,6 +143,86 @@ export function Button(p: {
         />
       </If>
     </View>
+  );
+}
+
+export const selectTriggerClass =
+  "flex-row items-center justify-between gap-2 hover:bg-black/5 dark:hover:bg-white/10 focus:bg-black/5 dark:focus:bg-white/10 active:opacity-60";
+
+export function selectTriggerStyle(width?: number) {
+  return {
+    width,
+    height: layout.field,
+    paddingHorizontal: 8,
+    borderRadius: layout.radius,
+    borderWidth: 1,
+    borderColor: colors().line,
+    backgroundColor: colors().canvas,
+  };
+}
+
+function SelectEmpty(p: { text: string }) {
+  return (
+    <View class="items-center justify-center" style={{ height: 84, paddingHorizontal: 12 }}>
+      <Label text={p.text} size="meta" tone="muted" />
+    </View>
+  );
+}
+
+export function SelectControl(p: {
+  label: string;
+  value: string;
+  items: SelectItem[];
+  width?: number;
+  popupWidth?: number;
+  searchable?: boolean;
+  searchPlaceholder?: string;
+  searchAccessibilityLabel?: string;
+  emptyText?: string;
+  change: (value: string) => void;
+}) {
+  const title = () => p.items.find((item) => item.value === p.value)?.title ?? p.value;
+  return (
+    <Select
+      accessibilityLabel={p.label}
+      items={p.items}
+      value={p.value}
+      cover={false}
+      searchable={p.searchable}
+      searchPlaceholder={p.searchPlaceholder}
+      searchAccessibilityLabel={p.searchAccessibilityLabel}
+      searchClass="rounded-md mb-1"
+      searchStyle={{
+        height: 28,
+        paddingHorizontal: 12,
+        fontFamily: uiFamily(),
+        fontSize: type.body,
+        color: colors().ink,
+        placeholderColor: colors().muted,
+      }}
+      empty={<SelectEmpty text={p.emptyText ?? t("No matching options")} />}
+      onChange={(e) => {
+        if (e.value !== null) p.change(e.value);
+      }}
+      trigger={
+        <View class={selectTriggerClass} style={selectTriggerStyle(p.width)}>
+          <Label text={title()} grow />
+          <Icon name="ChevronDown" size={14} color={colors().muted} />
+        </View>
+      }
+      popupStyle={{
+        width: p.popupWidth,
+        padding: 6,
+        backgroundColor: colors().canvas,
+        borderWidth: 1,
+        borderColor: colors().line,
+        borderRadius: 10,
+      }}
+      listClass="p-1 gap-0.5"
+      listStyle={{ maxHeight: 176 }}
+      itemClass="flex-row items-center h-7 px-2 rounded-md focus:bg-black/5 dark:focus:bg-white/10 selected:bg-[#DCEBFF] dark:selected:bg-[#213E64]"
+      itemStyle={{ color: colors().ink, fontSize: type.body, fontFamily: uiFamily() }}
+    />
   );
 }
 
