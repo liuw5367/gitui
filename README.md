@@ -31,11 +31,13 @@ pnpm run hooks:install
 ```sh
 sh scripts/check-ui.sh                     # 类型检查、全部无头测试和 Release 构建
 sh scripts/check-ui.sh --target macos      # 类型检查、App 与 Diff 原生用例和 Release 构建
-python3 scripts/integration/integration.py # 在 macOS 原生宿主中验证实际应用
-sh scripts/integration/shots.sh            # 运行原生场景并写入 files.local/shots/
+python3 scripts/integration/run.py --list  # 查看按功能拆分的页面场景、专项模块与子用例
+python3 scripts/integration/run.py workspace # 只运行指定页面场景或模块
+python3 scripts/integration/run.py branches tag-order # 只运行模块内的指定子用例
+sh scripts/integration/shots.sh            # 运行截图场景并写入 files.local/shots/
 ```
 
-原生测试需要登录 macOS 图形桌面。集成测试使用一次性 Git 仓库；需要持久的手工验收样例时，可运行 `bash scripts/fixtures/gen-repo.sh`，默认生成到 `.tmp/fixtures/repo`。专项测试命令见[使用说明与验证](docs/usage.md#专项验证)。
+原生页面测试已按功能和模块拆分，每个场景使用独立临时仓库与内存测试存储，可按改动范围只运行相关部分，不会读取或改动本机 GitUI 配置。`python3 scripts/integration/run.py all` 运行全部常规原生测试，`python3 scripts/integration/integration.py --list` 列出页面场景。原生测试需要登录 macOS 图形桌面。集成测试使用一次性 Git 仓库；需要持久的手工验收样例时，可运行 `bash scripts/fixtures/gen-repo.sh`，默认生成到 `.tmp/fixtures/repo`。专项测试命令见[使用说明与验证](docs/usage.md#专项验证)。
 
 ## macOS 打包
 

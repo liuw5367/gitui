@@ -52,7 +52,7 @@ History 宽屏下可拖动作者和日期列左侧分隔条，松开后保存。
 - 行号左侧的复选框可勾选多个修改块，通过「更多」批量暂存或取消暂存。工具栏上的主按钮始终只处理当前块或选区。Changelists 模式会同步文件树和提交范围，部分选择时文件与父目录显示半选。Staging 模式的块勾选只用于当前预览批量操作。
 - 对已跟踪的普通文本修改，收起完整上下文并关闭忽略空白后可从 Diff options → Select changes… 勾选差异块或单行。工作区可暂存或二次确认后丢弃，Index 可取消暂存。Changelists 模式可用「用于提交」替换当前文件的提交范围，也可在行号选区的「更多」中增减所选行。切换到 Staging 时清空部分选择。含部分选择时禁用整文件批量操作，避免误丢弃未勾选行。包含末尾换行标记的块需要整块操作。写入前会重新读取并核对补丁，再运行 Git 应用检查。
 - 侧栏与 History / Diff 分隔线可拖动。左栏宽度和历史高度比例在本机跨仓库共用，窗口变窄时自动限制宽度。左栏滚动条贴近分隔线，内容保留原边距。
-- 底部不保留常驻状态栏。写入进行时顶部工具栏左侧显示操作进度，推送时可在进度中取消；成功提示四秒后收起。失败时 Fetch 左侧显示警示图标，点击查看可复制详情的错误弹窗，点击确定关闭提示并移除警示图标，Esc 关闭弹窗但保留提示。
+- 底部不保留常驻状态栏。写入进行时 Fetch 左侧显示操作进度，推送时可在进度中取消；成功提示四秒后收起。失败时 Fetch 左侧显示警示图标，点击查看可复制详情的错误弹窗，点击确定关闭提示并移除警示图标，Esc 关闭弹窗但保留提示。
 - ⌘R 或重新激活应用后刷新。Activity 保留最近 60 条命令类型、耗时和退出码，错误详情可复制。关闭主窗口或切换工作树会取消读取任务。Dock 重开恢复最近仓库。
 - 最近仓库、工作树分组及草稿使用 NSH Storage，独立于旧客户端。Git 使用环境 PATH 中的 git，按参数数组传递 -C，关闭可选锁、fsmonitor、外部 diff 和 textconv。请只打开可信本地仓库。
 
@@ -103,26 +103,36 @@ History 宽屏下可拖动作者和日期列左侧分隔条，松开后保存。
 
 ## 专项验证
 
-以下命令从仓库根目录运行。[组件设计](DESIGN.md)和 [Diff 设计](DIFF_DESIGN.md)列出 Gallery 的验收项。交互依赖由 `nsh.lock` 固定，Lucide SVG 常量和许可位于 `src/ui/`。
+以下命令从仓库根目录运行。页面测试按功能和模块拆分，每个场景使用独立临时仓库与内存测试存储，可按改动范围只运行相关部分，不会读取或改动本机 GitUI 配置。[组件设计](DESIGN.md)和 [Diff 设计](DIFF_DESIGN.md)列出 Gallery 的验收项。交互依赖由 `nsh.lock` 固定，Lucide SVG 常量和许可位于 `src/ui/`。
 
 ```sh
-python3 scripts/integration/menu.py
-python3 scripts/integration/integration.py --history
-python3 scripts/integration/integration.py --write
-python3 scripts/integration/branches.py
-python3 scripts/integration/rewrite.py
-python3 scripts/integration/conflicts.py
-python3 scripts/integration/merge_blocks.py
-python3 scripts/integration/stash.py
-python3 scripts/integration/stash_manager.py
-python3 scripts/integration/editor.py
-python3 scripts/integration/media.py
+python3 scripts/integration/run.py --list              # 查看页面场景、专项模块与子用例
+python3 scripts/integration/run.py workspace           # 工作区、暂存与提交详情
+python3 scripts/integration/run.py diff                # 差异视图、工具栏与活动面板
+python3 scripts/integration/run.py repos               # 多仓库切换与历史导航
+python3 scripts/integration/run.py history             # 历史筛选、对比与文件历史
+python3 scripts/integration/run.py history-paging      # 大仓库历史分页与作者筛选
+python3 scripts/integration/run.py write               # 全部写入场景（提交、钩子、修订、推送与文件操作）
+python3 scripts/integration/run.py write-hooks         # 只跑提交钩子错误弹窗与修订
+python3 scripts/integration/run.py toolbar             # 变更列表工具栏
+python3 scripts/integration/run.py file-menu           # 文件右键菜单
+python3 scripts/integration/run.py navigation          # 差异块导航
+python3 scripts/integration/run.py editor tabs         # 只跑编辑器标签交互
+python3 scripts/integration/run.py branches tag-order  # 只跑分支模块的标签排序
+python3 scripts/integration/run.py rewrite cherry conflict
+python3 scripts/integration/run.py all                 # 全部常规模块与页面场景
+python3 scripts/integration/run.py shots               # 生成 files.local/shots/ 截图
+python3 scripts/integration/run.py stress              # 连续切换提交与仓库压力
+```
+
+`integration.py` 也支持直接指定页面场景，或沿用 `--history`、`--write`、`--toolbar`、`--file-menu`、`--stress`、`--shots`。专项模块包括 `startup`、`menu`、`settings`、`versions`、`stash`、`stash-manager`、`media`、`editor`、`conflicts`、`merge-blocks`、`branches`、`rewrite`，均可通过 `run.py` 单独运行。性能验证保持独立：
+
+```sh
 python3 scripts/performance/diff_stress.py
 python3 scripts/performance/large.py 1000000 50000
 python3 scripts/performance/memory.py
 python3 scripts/performance/memory.py --images
 python3 scripts/performance/memory.py --cycles 30
-python3 scripts/integration/integration.py --stress
 ```
 
 集成测试直接驱动正式入口 `App.tsx`，验证工作区、历史、跨页搜索、切换与暂存区隔离。写入模式和分支测试只操作临时工作树与本地裸仓库。无头测试另有预览入口覆盖组件和窗口生命周期。

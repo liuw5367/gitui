@@ -13,7 +13,7 @@ import { BranchDialog } from "./BranchPicker";
 import { Activity } from "./Activity";
 import { ErrorDialog } from "./Errors";
 import { Viewer } from "./Viewer";
-import { cleanup, effect, keymap, lifecycle, signal, View } from "nsh";
+import { cleanup, effect, keymap, lifecycle, signal, untracked, View } from "nsh";
 import { colors, glyph, layout, transition } from "../design/theme";
 import { Button, Label } from "../ui/Controls";
 import { OperationStatus } from "../ui/OperationStatus";
@@ -171,7 +171,8 @@ function SessionToolbar(
   effect(() => {
     const text = w.notice();
     if (!text) return;
-    notify(text, false, 4000);
+    // 通知内部会读取提示状态；不追踪它，避免提示关闭后旧通知被重新显示。
+    untracked(() => notify(text, false, 4000));
     const timer = setTimeout(() => {
       if (w.notice() === text) w.notice.set("");
     }, 4000);
@@ -357,6 +358,8 @@ function SessionToolbar(
           <If when={!p.narrow && !w.writing() ? w.current()?.tracking : undefined}>
             {(tracking) => <Label text={tracking()} tone="muted" size="small" />}
           </If>
+        </View>
+        <View desktop={{ windowDrag: false }} class="flex-row items-center gap-1">
           <If when={w.writing()}>
             {(label) => (
               <OperationStatus
@@ -366,8 +369,6 @@ function SessionToolbar(
               />
             )}
           </If>
-        </View>
-        <View desktop={{ windowDrag: false }} class="flex-row items-center gap-1">
           <If when={failed()}>
             <Button
               label="View errors"

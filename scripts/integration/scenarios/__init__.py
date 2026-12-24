@@ -1,0 +1,23 @@
+"""原生页面测试场景注册表。"""
+from . import diff, file_menu, history, navigation, repos, stress, toolbar, workspace, write
+
+SCENARIOS = {
+    "workspace": ("工作区、暂存与提交详情", workspace.run),
+    "diff": ("差异视图、工具栏与活动面板", diff.run),
+    "repos": ("多仓库切换与历史导航", repos.run),
+    "history": ("历史筛选、对比与文件历史", history.history),
+    "history-paging": ("大仓库历史分页与作者筛选", history.paging),
+    "write-commit": write.CASES["write-commit"],
+    "write-hooks": write.CASES["write-hooks"],
+    "write-sync": write.CASES["write-sync"],
+    "write-actions": write.CASES["write-actions"],
+    "write-push-failure": write.CASES["write-push-failure"],
+    "toolbar": ("变更列表工具栏", toolbar.run),
+    "file-menu": ("文件右键菜单", file_menu.run),
+    "navigation": ("差异块导航", navigation.run),
+    "stress": ("连续切换提交与仓库压力", stress.run),
+}
+
+WRITE_SCENARIOS = list(write.CASES)
+DEFAULT_SCENARIOS = [name for name in SCENARIOS if name != "stress"]
+SHOTS_SCENARIOS = ["workspace", "diff", "navigation"]

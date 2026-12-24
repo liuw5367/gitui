@@ -1,0 +1,243 @@
+"""写入页面：键盘导航、暂存与变更列表、提交钩子、修订、推送与文件操作。"""
+from .common import Fixture, run_steps
+
+START = """
+await app.setViewport(1140,740)
+await app.type("Repository path","REPO")
+await app.press("Open")
+await app.waitUntil(() => app.texts().includes("Changes"))
+await app.press("Expand all")
+"""
+
+
+def drive(f, actions):
+    run_steps(START.replace("REPO", str(f.repo)) + actions, env=f.env)
+
+
+def make_remote(f):
+    remote = f.folder / "local.git"
+    f.git("init", "--bare", "-q", str(remote))
+    f.git("remote", "add", "origin", str(remote))
+    f.git("push", "-q", "-u", "origin", "main")
+    return remote
+
+
+def commit(shots=False):
+    """输入快捷键、暂存切换与变更列表提交。"""
+    with Fixture() as f:
+        drive(
+            f,
+            """
+await app.press("Switch repository")
+await app.waitFor("Repository path")
+await app.keyboard.press("x")
+await app.waitUntil(()=>app.value("Repository path")==="x")
+await app.clear("Repository path")
+await app.keyboard.press("Enter")
+await app.waitUntil(()=>!app.count("Repository path"))
+await app.press("Switch branch")
+await app.waitFor("Find branch")
+await app.keyboard.press("f")
+await app.waitUntil(()=>app.value("Find branch")==="f")
+await app.clear("Find branch")
+await app.press("Switch to main")
+await app.waitUntil(()=>!app.count("Find branch"))
+await app.press("Staging")
+await app.rightClick("src/shell >> nth=0")
+await app.chooseMenuItem("Stage · 1")
+await app.waitUntil(()=>app.texts().includes("Stage succeeded"))
+await app.rightClick("src/shell >> nth=0")
+await app.chooseMenuItem("Unstage · 1")
+await app.waitUntil(()=>app.texts().includes("Unstage succeeded"))
+await app.press("Changelists")
+""",
+        )
+        assert f.file.read_text() == "const value = 3;\nconst extra = true;\n"
+        f.file.write_text("const value = 2;\n")
+        f.git("add", "--", str(f.file))
+        f.file.write_text("const value = 3;\nconst extra = true;\n")
+        drive(
+            f,
+            """
+await app.press("Include untracked:new-file.txt")
+await app.rightClick("Changes >> nth=1")
+await app.chooseMenuItem("Add Changelist…")
+await app.waitFor("List name")
+await app.type("List name","Local edits")
+await app.press("Add")
+await app.waitFor("Local edits")
+await app.rightClick("new-file.txt")
+await app.chooseMenuItem("Move to Changelist > Local edits · 1")
+await app.waitUntil(() => app.texts().includes("Local edits"))
+await app.wait(180)
+await app.type("Draft","Only new file")
+await app.keyboard.press("Enter")
+await app.waitUntil(() => app.value("Draft") === "Only new file" + String.fromCharCode(10))
+await app.keyboard.press("mod+enter")
+await app.waitUntil(() => app.texts().includes("Commit succeeded") && app.texts().includes("Only new file"))
+""",
+        )
+        assert f.git_strip("show", "--pretty=", "--name-only", "HEAD") == "new-file.txt"
+        assert f.git("show", ":src/shell/App.tsx") == "const value = 2;\n"
+        assert "extra" in f.file.read_text()
+        assert f.git_strip("diff", "--name-only").splitlines() == ["logo.bin", "src/shell/App.tsx"]
+
+
+def hooks(shots=False):
+    """拒绝提交的错误弹窗、修订提交与跳过钩子。"""
+    with Fixture() as f:
+        f.git("add", "new-file.txt")
+        f.git("commit", "-qm", "Only new file", "--", "new-file.txt")
+        hook = f.repo / ".git/hooks/pre-commit"
+        hook.write_text("#!/bin/sh\necho rejected >&2\nexit 1\n")
+        hook.chmod(0o755)
+        f.git("config", "core.hooksPath", str(hook.parent))
+        parent = f.git_strip("rev-parse", "HEAD^")
+        drive(
+            f,
+            """
+await app.press("Include untracked:src/shell/Panel.tsx")
+await app.type("Draft","Blocked new file")
+await app.press("Commit changes")
+await app.waitUntil(() => app.count("View errors") === 1)
+await app.press("View errors")
+await app.waitUntil(() => app.texts().includes("Commit failed") && app.texts().some(t => t.includes("rejected")))
+const errorBox = app.layout("View errors"), fetchBox = app.layout("Fetch actions")
+if (!errorBox || !fetchBox || errorBox.x >= fetchBox.x) throw Error("Error button must precede Fetch")
+await app.press("Copy error")
+await app.waitUntil(() => app.clipboard()?.includes("rejected"))
+await app.press("OK")
+await app.waitUntil(() => !app.count("View errors") && app.count("Activity") === 1)
+await app.waitUntil(() => app.value("Draft") === "Blocked new file")
+""",
+        )
+        assert "?? src/shell/Panel.tsx" in f.git("status", "--porcelain")
+        drive(
+            f,
+            """
+await app.press("Amend")
+await app.waitUntil(() => app.value("Draft") === "Only new file")
+await app.type("Draft"," (edited)")
+await app.press("Amend commit")
+await app.waitUntil(() => app.count("View errors") === 1)
+await app.press("No-verify")
+await app.press("Amend commit")
+await app.waitUntil(() => app.texts().includes("Amend succeeded"))
+""",
+        )
+        assert f.git_strip("rev-parse", "HEAD^") == parent
+        assert "edited" in f.git_strip("log", "-1", "--format=%s")
+        assert f.git("show", ":src/shell/App.tsx") == "const value = 2;\n"
+        assert f.git("show", "HEAD:src/shell/App.tsx") == "const value = 1;\n"
+
+
+def sync(shots=False):
+    """提交并推送已暂存内容。"""
+    with Fixture() as f:
+        remote = make_remote(f)
+        drive(
+            f,
+            """
+await app.press("Staging")
+await app.waitFor("Git Staging Area")
+await app.press("Push after commit")
+await app.type("Draft","Push staged only")
+await app.keyboard.press("mod+enter")
+await app.waitUntil(() => app.texts().includes("Commit & Push succeeded"))
+""",
+        )
+        assert f.git_strip("--git-dir=" + str(remote), "rev-parse", "main") == f.git_strip(
+            "rev-parse", "HEAD"
+        )
+        assert f.git("show", "HEAD:src/shell/App.tsx") == "const value = 2;\n"
+        assert "extra" in f.file.read_text()
+
+
+def actions(shots=False):
+    """暂存、取消暂存、回滚与忽略文件。"""
+    with Fixture() as f:
+        # 先提交基础仓库里已暂存的 App.tsx，使后续暂存区断言只针对 logo.bin。
+        f.git("commit", "-qm", "Staged edit")
+        drive(
+            f,
+            """
+await app.press("Staging")
+await app.waitFor("Git Staging Area")
+await app.rightClick("logo.bin")
+await app.chooseMenuItem("Stage · 1")
+await app.waitFor("Stage succeeded")
+""",
+        )
+        assert f.git_strip("diff", "--cached", "--name-only") == "logo.bin"
+        drive(
+            f,
+            """
+await app.press("Staging")
+await app.waitFor("Git Staging Area")
+await app.rightClick("logo.bin")
+await app.chooseMenuItem("Unstage · 1")
+await app.waitFor("Unstage succeeded")
+""",
+        )
+        assert not f.git_strip("diff", "--cached", "--name-only")
+        drive(
+            f,
+            """
+await app.rightClick("logo.bin")
+await app.chooseMenuItem("Rollback Changes…")
+await app.waitFor("Rollback Changes")
+await app.press("Rollback Changes")
+await app.waitFor("Rollback Changes succeeded")
+""",
+        )
+        assert (f.repo / "logo.bin").read_bytes() == bytes(range(256))
+        for name in ["scratch.txt", "temp[1].txt"]:
+            (f.repo / name).write_text("local")
+            drive(
+                f,
+                f"""
+await app.rightClick("{name}")
+await app.chooseMenuItem("Add to .gitignore")
+await app.waitFor("Ignore")
+await app.press("Ignore")
+await app.waitUntil(() => app.texts().includes("Ignore succeeded"))
+""",
+            )
+            f.git("check-ignore", name)
+
+
+def push_failure(shots=False):
+    """远端拒绝推送时保留本地提交并显示错误详情。"""
+    with Fixture() as f:
+        # 先提交基础仓库里已暂存的 App.tsx，避免选中工作区修改时与暂存内容重叠。
+        f.git("commit", "-qm", "Staged edit")
+        remote = make_remote(f)
+        previous = f.git_strip("rev-parse", "HEAD")
+        reject = remote / "hooks/pre-receive"
+        reject.write_text("#!/bin/sh\nexit 1\n")
+        reject.chmod(0o755)
+        f.git("--git-dir=" + str(remote), "config", "core.hooksPath", str(reject.parent))
+        drive(
+            f,
+            """
+await app.press("Include work:src/shell/App.tsx")
+await app.type("Draft","Local only")
+await app.press("Push after commit")
+await app.press("Commit changes")
+await app.waitUntil(() => app.count("View errors") === 1)
+await app.press("View errors")
+await app.waitUntil(() => app.texts().some(t => t.includes("Committed locally. Push failed")) && app.texts().includes("Local only"))
+await app.press("OK")
+""",
+        )
+        assert f.git_strip("rev-parse", "HEAD^") == previous
+        assert f.git_strip("--git-dir=" + str(remote), "rev-parse", "main") == previous
+
+
+CASES = {
+    "write-commit": ("输入快捷键、暂存切换与变更列表提交", commit),
+    "write-hooks": ("拒绝提交的错误弹窗、修订提交与跳过钩子", hooks),
+    "write-sync": ("提交并推送已暂存内容", sync),
+    "write-actions": ("暂存、取消暂存、回滚与忽略文件", actions),
+    "write-push-failure": ("远端拒绝推送时保留本地提交并显示错误详情", push_failure),
+}

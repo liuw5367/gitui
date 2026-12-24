@@ -4,7 +4,7 @@ import { t } from "../settings/i18n";
 import { Hint, Label } from "./Controls";
 import { Icon } from "./Icon";
 
-// 顶部工具栏左侧的写入进度胶囊；等待状态不挤占右侧操作区。
+// 顶部工具栏 Fetch 左侧的写入进度胶囊；等待状态不挤占分支与同步操作。
 export function OperationStatus(p: { label: string; cancel?: () => void; narrow?: boolean }) {
   const motion = createMotion();
   effect(() => {

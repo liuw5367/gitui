@@ -28,7 +28,7 @@ await app.press("Open")
 await app.waitUntil(() => app.texts().includes("Seed") && app.texts().includes("{ready}"))
 await app.wait(300)
 """
-    subprocess.run(["/opt/homebrew/bin/nsh","test","--target","macos","App.tsx"],
+    subprocess.run(["/opt/homebrew/bin/nsh","test","--target","macos","tests/DesktopPreview.tsx"],
                    text=True,input=start+actions,env=env,check=True)
 
 
@@ -60,6 +60,7 @@ await app.type("Stash name","Example")
 await app.press("Include untracked")
 await app.press("Confirm Save")
 await app.waitUntil(()=>app.texts().includes("Save stash succeeded") && app.texts().includes("Working tree clean"))
+await app.wait(500)
 await app.press("Stash changes…")
 await app.waitUntil(()=>app.texts().includes("No changes to stash"))
 if(app.count("Stash name")) throw Error("Unexpected stash dialog")

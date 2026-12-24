@@ -1,0 +1,48 @@
+"""多仓库切换：草稿隔离、历史分页、提交搜索与分支定位。"""
+from .common import Fixture, render, run_steps
+
+STEPS = """
+await app.setViewport(1140,740)
+await app.type("Repository path","ROOT")
+await app.press("Open")
+await app.waitUntil(() => app.texts().includes("Update workspace"))
+await app.type("Draft","draft one")
+await app.wait(300)
+await app.press("Switch repository")
+await app.type("Repository path","BIG")
+await app.press("Open")
+await app.waitUntil(() => app.texts().includes("1200") && app.count("Loaded commits 1–200")>0)
+if (app.value("Draft")) throw Error("draft crossed repositories")
+await app.rightClick("Change 1199")
+await app.chooseMenuItem("Checkout commit")
+await app.waitFor("Detached HEAD · create a branch to keep new commits.")
+await app.press("Cancel")
+await app.scroll("id:history-list",5200)
+await app.waitUntil(() => app.texts().includes("1200") && app.count("Loaded commits 1–400")>0)
+await app.type("Search commits","Change 123")
+await app.waitUntil(() => app.texts().includes("Change 123"))
+await app.press("Change 123")
+await app.waitUntil(() => app.texts().includes("Empty commit"))
+await app.press("Switch branch")
+await app.type("Find branch","older")
+await app.press("Locate in history")
+await app.waitUntil(()=>app.texts().includes("Change 701") && app.texts().includes("Change 700") && app.texts().includes("Change 699"))
+await app.press("Switch repository")
+await app.type("Repository path","EMPTY")
+await app.press("Open")
+await app.waitUntil(() => app.texts().includes("main · no commits"))
+if(app.value("Search commits") || app.texts().includes("Change 123")) throw Error("History crossed repositories")
+await app.press("Switch repository")
+await app.waitUntil(()=>app.texts().includes("中文 repo"))
+await app.press("中文 repo")
+await app.waitUntil(() => app.texts().includes("Changes"))
+await app.waitUntil(() => app.value("Draft") === "draft one")
+"""
+
+
+def run(shots=False):
+    with Fixture(huge=True, empty=True) as f:
+        run_steps(
+            render(STEPS, {"ROOT": f.repo, "BIG": f.huge_repo, "EMPTY": f.empty_repo}, shots),
+            env=f.env,
+        )

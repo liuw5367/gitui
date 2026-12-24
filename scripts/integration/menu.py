@@ -17,6 +17,8 @@ with tempfile.TemporaryDirectory(dir="/private/tmp", prefix="gitui-menu-") as te
     shutil.copytree("src",app/"src")
     for name in ["App.tsx","nsh.lock","nsh.json","icon.png","tsconfig.json"]:
         shutil.copy(name,app/name)
+    (app/"tests").mkdir()
+    shutil.copy("tests/DesktopPreview.tsx",app/"tests/DesktopPreview.tsx")
     # 只改副本的快捷键，保留原生菜单的注册、可用状态与回调。
     # 只验证调用到 NSH 更新入口，不发起外部请求。
     release = app/"src/settings/release.ts"
@@ -78,5 +80,5 @@ await app.keyboard.press("mod+b")
 await app.waitFor("Find branch")
 await app.keyboard.press("Escape")
 """
-    subprocess.run(["/opt/homebrew/bin/nsh","test","--target","macos","App.tsx"],
+    subprocess.run(["/opt/homebrew/bin/nsh","test","--target","macos","tests/DesktopPreview.tsx"],
                    cwd=app,env=env,input=steps.replace("ROOT",str(repo)),text=True,check=True)

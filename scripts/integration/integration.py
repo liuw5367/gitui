@@ -1,747 +1,30 @@
-"""仅在临时仓库准备数据。原生驱动打开真实入口，结束后清理目录。"""
+"""原生页面测试入口：按场景选择运行，默认运行全部常规场景。
+
+示例：
+  python3 scripts/integration/integration.py --list
+  python3 scripts/integration/integration.py workspace
+  python3 scripts/integration/integration.py diff repos
+  python3 scripts/integration/integration.py write
+  python3 scripts/integration/integration.py --shots
+"""
 import os
 import sys
 from pathlib import Path
-import subprocess
-import tempfile
 
 os.chdir(Path(__file__).resolve().parents[2])
-with tempfile.TemporaryDirectory(prefix="gitui-", dir="/private/tmp") as folder:
-    repo = Path(folder) / "中文 repo"
-    repo.mkdir()
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-    def git(*args):
-        return subprocess.check_output(["/usr/bin/git",*args],cwd=repo)
+from scenarios import (  # noqa: E402
+    DEFAULT_SCENARIOS,
+    SCENARIOS,
+    SHOTS_SCENARIOS,
+    WRITE_SCENARIOS,
+)
+from scenarios.common import run_preview  # noqa: E402
 
-    git("init","-q","-b","main")
-    git("config","user.name","Test User")
-    git("config","user.email","fixture@example.invalid")
-    git("config","commit.gpgsign","false")
-    git("config","core.hooksPath","/dev/null")
-    file = repo / "src/shell/App.tsx"
-    file.parent.mkdir(parents=True)
-    file.write_text("const value = 0;\n")
-    if "--history" in sys.argv: (repo/"unchanged.ts").write_text("const snapshot = 42;")
-    (repo/"old.txt").write_text("rename me")
-    (repo/"logo.bin").write_bytes(bytes(range(256)))
-    if "--shots" in sys.argv:
-        sample=repo/"scroll.ts"
-        rows=[f"const value{i} = {i};\n" for i in range(300)]
-        sample.write_text("".join(rows))
-    git("add",".")
-    git("commit","-qm","Initial commit")
-    git("mv","old.txt","新名称.txt")
-    git("branch","feature/test")
-    file.write_text("const value = 1;\n")
-    git("commit","-qam","Update workspace")
-    if "--history" in sys.argv: (repo/"unchanged.ts").write_text("const snapshot = 99;")
-    file.write_text("const value = 2;\n")
-    git("add",".")
-    file.write_text("const value = 3;\nconst extra = true;\n")
-    (repo/"new-file.txt").write_text("untracked\n")
-    (repo/"logo.bin").write_bytes(bytes(range(255)))
-    (repo/"src/shell/Panel.tsx").write_text("export const Panel = true;")
-    if "--shots" in sys.argv:
-        for i in range(5,300,30):
-            rows[i]=f"const value{i} = 999;\n"
-        sample.write_text("".join(rows))
-    huge = Path(folder) / "history"
-    git("init","-q","-b","main",str(huge))
-    def generate():
-        for i in range(1200):
-            title = f"Change {i}"
-            author=["Ada <ada@team.invalid>","Ben <ben@team.invalid>","Ada <ada@other.invalid>","Lee <lee@other.invalid>"][i%4]
-            yield f"commit refs/heads/main\ncommitter {author} {1650000000+i} +0000\ndata {len(title)}\n{title}\n\n"
-        yield "done\n"
-    subprocess.run(["/usr/bin/git","fast-import","--quiet"],cwd=huge,input="".join(generate()),text=True,check=True)
-    subprocess.run(["/usr/bin/git","branch","older","HEAD~499"],cwd=huge,check=True)
-    empty = Path(folder)/"empty"
-    git("init","-q","-b","main",str(empty))
-    before = git("--no-optional-locks","status","--porcelain","-z")
-    index = (repo/".git/index").read_bytes()
-    steps = '''
+GALLERY = """
 await app.setViewport(1140,740)
-await app.type("Repository path","ROOT/src")
-await app.press("Open")
-await app.waitUntil(() => app.texts().includes("src/shell"))
-if(app.texts().includes("App.tsx")) throw Error("Working tree should start collapsed")
-await app.press("Expand all")
-await app.waitUntil(() => app.texts().includes("+2") && app.texts().includes("+1"))
-await app.waitUntil(() => app.texts().includes("new-file.txt"))
-await app.wait(250)
-SHOT workspace
-await app.type("Draft","draft one")
-await app.wait(300)
-await app.press("logo.bin")
-await app.waitUntil(() => app.texts().includes("Binary file"))
-await app.press("new-file.txt")
-await app.waitUntil(() => app.texts().includes("untracked"))
-await app.press("Close diff")
-await app.press("Staging")
-await app.press("Expand all")
-await app.press("App.tsx")
-await app.waitUntil(() => app.texts().includes("const extra = true;"))
-await app.waitFor("Code diff")
-if (app.count("Code diff")!==1) throw Error("Expected a single native DiffView")
-await app.waitUntil(() => app.texts().includes("const value = 1;"))
-await app.press("Close diff")
-await app.waitFor("Git Staging Area")
-await app.press("Changelists")
-await app.waitUntil(() => app.texts().includes("Changes"))
-await app.wait(250)
-await app.press("Branches")
-await app.waitUntil(()=>app.texts().includes("feature") && !app.count("Locate refs/heads/feature/test"))
-await app.press("Local/feature")
-await app.press("Locate refs/heads/feature/test")
-await app.waitUntil(() => app.texts().includes("Local · 2"))
-await app.waitUntil(() => app.texts().includes("Initial commit"))
-await app.press("Update workspace")
-await app.waitUntil(() => app.texts().includes("Changed files"))
-await app.waitUntil(() => app.texts().includes("const value = 0;"))
-await app.wait(300)
-SHOT commit
-await app.drag("Resize sidebar",{x:48})
-await app.waitUntil(() => Number(app.storage()["layout.sidebar"]) > 300)
-await app.drag("Resize history",{y:45})
-await app.waitUntil(() => Number(app.storage()["layout.historyRatio"]) > 0.53)
-SHOT resized
-await app.press("新名称.txt")
-await app.waitUntil(() => app.texts().includes("Renamed without text changes"))
-await app.press("App.tsx")
-await app.waitFor("Previous change")
-const pathButton = "Copy path: src/shell/App.tsx"
-for (const [width,height] of [[1140,740],[760,740],[1140,480],[760,480]]) {
-  await app.setViewport(width,height)
-  const path = app.layout(pathButton)
-  const previous = app.layout("Previous change")
-  const next = app.layout("Next change")
-  const stat = app.layout("id:diff-line-stats")
-  if (!path || !previous || !next || !stat || [path,previous,next,stat].some(v=>v.hidden || v.clipped) || stat.x >= path.x || next.x < previous.x + previous.width || next.x - previous.x - previous.width > 5 || app.count("Copy diff SHA")) throw Error(JSON.stringify({width,height,path,previous,next,stat}))
-  await app.press("Switch to split diff")
-  await app.waitFor("Switch to unified diff")
-  if (app.menu()?.length) throw Error("Layout switch must not open a menu")
-  await app.press("Switch to unified diff")
-  await app.waitFor("Switch to split diff")
-}
-await app.setViewport(1140,740)
-await app.press(pathButton)
-await app.waitUntil(() => app.clipboard() === "src/shell/App.tsx" && app.texts().includes("Copied to clipboard"))
-await app.press("Dismiss")
-await app.press("Switch to split diff")
-await app.waitFor("Switch to unified diff")
-await app.press("Diff options")
-await app.chooseMenuItem("Soft wrap")
-await app.waitUntil(() => JSON.parse(app.storage()["diff.preferences.v1"]).wrap)
-await app.wait(250)
-SHOT diff-split
-await app.press("Maximize")
-await app.press("Restore")
-await app.press("Maximize")
-await app.keyboard.press("Escape")
-await app.waitUntil(() => app.texts().includes("History"))
-await app.press("Toggle full SHA")
-await app.press("Copy full SHA")
-if (!app.texts().includes(app.clipboard() ?? "")) throw Error("full SHA display missing")
-await app.press("Toggle full SHA")
-if (app.clipboard()?.length !== 40) throw Error("full SHA missing")
-SHOT feedback
-await app.waitUntil(() => app.texts().includes("Copied to clipboard"))
-await app.press("Dismiss")
-await app.keyboard.press("mod+r")
-await app.wait(350)
-await app.press("Activity")
-await app.waitUntil(() => app.texts().includes("Git operations"))
-await app.waitUntil(() => app.texts().includes("Recent commands"))
-SHOT activity
-await app.press("Close activity")
-await app.press("Initial commit")
-await app.waitUntil(() => app.texts().includes("const value = 0;"))
-await app.setViewport(760,480)
-await app.setColorScheme("dark")
-await app.wait(400)
-SHOT narrow-dark
-await app.press("Switch to unified diff")
-await app.waitUntil(() => JSON.parse(app.storage()["diff.preferences.v1"]).mode === "Unified")
-if (Number(app.storage()["layout.sidebar"]) <= 300) throw Error("narrow window overwrote preferred width")
-await app.setViewport(1140,740)
-await app.setColorScheme("light")
-await app.press("Switch repository")
-await app.type("Repository path","BIG")
-await app.press("Open")
-await app.waitUntil(() => app.texts().includes("1200") && app.count("Loaded commits 1–200")>0)
-if (app.value("Draft")) throw Error("draft crossed repositories")
-await app.rightClick("Change 1199")
-await app.chooseMenuItem("Checkout commit")
-await app.waitUntil(()=>app.texts().some(t=>t.startsWith("Change 1199  ")))
-await app.press("Cancel")
-await app.scroll("id:history-list",5200)
-await app.waitUntil(() => app.texts().includes("1200") && app.count("Loaded commits 1–400")>0)
-await app.type("Search commits","Change 123")
-await app.waitUntil(() => app.texts().includes("Change 123"))
-await app.press("Change 123")
-await app.waitUntil(() => app.texts().includes("Empty commit"))
-await app.press("Switch branch")
-await app.type("Find branch","older")
-await app.press("Locate in history")
-await app.waitUntil(()=>app.texts().includes("Change 701") && app.texts().includes("Change 700") && app.texts().includes("Change 699"))
-await app.press("Switch repository")
-await app.type("Repository path","EMPTY")
-await app.press("Open")
-await app.waitUntil(() => app.texts().includes("main · no commits"))
-if(app.value("Search commits") || app.texts().includes("Change 123")) throw Error("History crossed repositories")
-await app.press("Switch repository")
-await app.waitUntil(()=>app.texts().includes("中文 repo"))
-await app.press("中文 repo")
-await app.waitUntil(() => app.texts().includes("Changes"))
-await app.waitUntil(() => app.value("Draft") === "draft one")
-'''
-    shots = "--shots" in sys.argv
-    def capture(line):
-        if not line.startswith("SHOT "):
-            return line
-        return f'await app.screenshot("files.local/shots/{line[5:]}.png")' if shots else ""
-    steps = "\n".join(map(capture, steps.splitlines())).replace("BIG",str(huge)).replace("EMPTY",str(empty))
-    if shots:
-        navigation = """
-await app.setViewport(1140,740)
-await app.type("Repository path","ROOT")
-await app.press("Open")
-await app.waitUntil(() => app.texts().includes("scroll.ts"))
-await app.press("scroll.ts")
-await app.waitUntil(() => app.texts().some(t => t.endsWith(" / 10")))
-await app.press("Next change")
-await app.press("Diff options")
-await app.chooseMenuItem("Full file")
-await app.waitUntil(() => app.texts().includes("const value20 = 20;"))
-await app.wait(400)
-await app.press("Jump to change 6")
-await app.waitUntil(() => app.texts().includes("6 / 10"))
-await app.wait(250)
-await app.screenshot("files.local/shots/diff-navigation.png")
-await app.press("Diff options")
-await app.chooseMenuItem("3 context lines")
-await app.waitUntil(() => app.texts().includes("6 / 10"))
-await app.press("Close diff")
-"""
-        steps += '\nawait app.keyboard.press("mod+shift+d")\nawait app.wait(500)\nawait app.window("gallery").screenshot("files.local/shots/gallery.png")\n'
-    command = ["/opt/homebrew/bin/nsh","test","--target","macos"]
-    if "--history" in sys.argv:
-        steps = """
-await app.setViewport(1140,740)
-await app.type("Repository path","ROOT")
-await app.press("Open")
-await app.waitUntil(() => app.texts().includes("Update workspace"))
-await app.waitUntil(()=>app.texts().includes("new-file.txt"))
-const header=app.layout("id:history-columns")
-for (const label of ["Resize author","Resize date"]) {
-  const handle=app.layout(label)
-  if (!header || !handle || Math.abs((header.y+header.height/2)-(handle.y+handle.height/2))>1)
-    throw Error(label+" is not vertically centered")
-}
-await app.drag("Resize author",{x:-25})
-await app.waitUntil(()=>Number(app.storage()["history.author"])>105)
-await app.drag("Resize date",{x:-20})
-await app.waitUntil(()=>Number(app.storage()["history.date.extra"])>0)
-await app.rightClick("new-file.txt")
-await app.chooseMenuItem("Copy relative paths")
-await app.waitUntil(()=>app.clipboard()==="new-file.txt")
-await app.rightClick("new-file.txt")
-await app.chooseMenuItem("Include · 1")
-await app.waitUntil(()=>app.texts().some(t=>t.includes("1 included")))
-await app.press("File view")
-await app.chooseMenuItem("Tree")
-await app.waitUntil(()=>app.texts().includes("src/shell"))
-await app.wait(250)
-await app.press("Collapse all")
-await app.waitUntil(()=>!app.texts().includes("new-file.txt"))
-await app.press("Expand all")
-await app.type("Filter files","new-file.txt")
-await app.press("Update workspace")
-await app.waitUntil(()=>app.texts().includes("Changed files") && app.texts().includes("新名称.txt"))
-if(app.value("Filter files") || app.count("Include group:Changed files")) throw Error("History inherited worktree controls")
-await app.keyboard.press("mod+4")
-await app.waitUntil(()=>app.texts().includes("Repository files"))
-await app.keyboard.press("mod+3")
-await app.waitUntil(()=>app.texts().includes("Local · 2"))
-await app.press("Local/feature")
-await app.press("Add favorite refs/heads/feature/test")
-await app.waitUntil(()=>app.texts().includes("Favorites · 1"))
-await app.press("Switch branch")
-await app.waitUntil(()=>app.count("Remove favorite refs/heads/feature/test")>=2)
-await app.press("Switch to main")
-await app.press("Changes")
-await app.waitUntil(()=>app.texts().includes("new-file.txt") && app.texts().some(t=>t.includes("1 included")))
-await app.press("Include untracked:new-file.txt")
-await app.waitUntil(()=>app.texts().some(t=>t.includes("0 included")))
-await app.press("Filter Branches")
-await app.type("Filter options","feature")
-await app.press("Select all")
-await app.waitUntil(()=>app.texts().includes("Branches 1 · Authors 0"))
-await app.press("Authors")
-await app.type("Filter options","fixture")
-await app.waitUntil(() => app.texts().includes("Test User <fixture@example.invalid>"))
-await app.press("Filter Test User <fixture@example.invalid>")
-await app.press("Apply")
-await app.waitUntil(() => !app.texts().includes("Update workspace") && app.texts().includes("Initial commit"))
-await app.press("Filter Authors")
-await app.waitUntil(()=>app.texts().includes("Test User <fixture@example.invalid>"))
-await app.press("Clear")
-await app.press("Apply")
-await app.waitUntil(() => app.texts().includes("Update workspace"))
-await app.press("Update workspace")
-await app.waitUntil(() => app.texts().includes("Changed files"))
-await app.type("Filter files","absent-path-for-reset-check")
-await app.waitUntil(() => app.texts().includes("No matching files"))
-await app.press("Initial commit")
-await app.waitUntil(() => app.texts().includes("old.txt") && !app.texts().includes("No matching files"))
-await app.press("Update workspace")
-await app.waitUntil(() => app.texts().includes("新名称.txt"))
-await app.wait(350)
-await app.rightClick("Initial commit")
-await app.chooseMenuItem("Add to selection")
-await app.waitUntil(()=>app.texts().includes("2 commits"))
-await app.waitUntil(()=>app.texts().includes("Changed files") && app.texts().includes("old.txt"))
-if(app.texts().filter(text=>text==="App.tsx").length!==1) throw Error("Duplicate file in combined tree")
-await app.press("Compare")
-await app.waitUntil(() => app.texts().includes("Separate") && app.texts().includes("新名称.txt"))
-await app.press("Update workspace")
-await app.press("Repository tree")
-await app.waitUntil(() => app.texts().includes("Repository files"))
-await app.press("unchanged.ts")
-await app.waitUntil(() => app.texts().includes("const snapshot = 42;"))
-if(app.texts().includes("const snapshot = 99;") || app.texts().includes("new-file.txt")) throw Error("Worktree leaked into snapshot")
-await app.press("File versions")
-await app.chooseMenuItem("Compare with Local")
-await app.waitFor("Next change")
-await app.press("Diff options")
-await app.waitUntil(()=>!!app.menu()?.length)
-const compareOptions=(app.menu() ?? []).map(item=>item.label)
-if (compareOptions[0]!=="Full file" || compareOptions.some(item=>item.startsWith("Next change") || item.startsWith("Previous change"))) throw Error("Incorrect Diff context group")
-await app.closeMenu()
-await app.press("Close versions")
-await app.press("Branches")
-await app.waitFor("Commit graph")
-await app.press("Update workspace")
-await app.press("Repository tree")
-await app.waitUntil(()=>app.texts().includes("Repository files"))
-await app.press("新名称.txt")
-await app.waitUntil(() => app.texts().includes("rename me"))
-await app.press("File versions")
-await app.chooseMenuItem("Compare previous version")
-await app.waitUntil(()=>app.texts().includes("No differences") && app.texts().some(text=>text.endsWith(" · old.txt")))
-await app.press("Close versions")
-await app.press("File history")
-await app.waitUntil(() => app.texts().includes("Initial commit") && !app.texts().includes("Loading…"))
-await app.press("Older version")
-await app.waitUntil(() => app.texts().includes("old.txt") && app.texts().includes("rename me"))
-await app.press("Newer version")
-await app.waitUntil(()=>app.texts().includes("新名称.txt"))
-await app.press("Exit file history")
-await app.press("Update workspace")
-await app.press("Repository tree")
-await app.waitUntil(() => app.texts().includes("Repository files"))
-await app.press("logo.bin")
-await app.waitUntil(() => app.texts().includes("Binary file"))
-await app.press("Show changes")
-await app.waitUntil(() => app.texts().includes("Changed files"))
-await app.wait(350)
-await app.press("Diff options")
-await app.waitUntil(()=>!!app.menu()?.some(item=>item.label==="10 context lines"))
-await app.chooseMenuItem("10 context lines")
-await app.waitUntil(() => app.texts().includes("const value = 0;"))
-await app.wait(350)
-await app.press("Diff options")
-await app.waitUntil(()=>!!app.menu()?.some(item=>item.label==="Ignore whitespace"))
-await app.chooseMenuItem("Ignore whitespace")
-await app.waitUntil(() => app.texts().includes("const value = 1;"))
-await app.keyboard.press("mod+]")
-await app.keyboard.press("mod+[")
-await app.setViewport(760,480)
-await app.press("Filter Branches")
-await app.waitUntil(() => app.texts().includes("Apply"))
-await app.keyboard.press("Escape")
-await app.waitUntil(() => app.texts().includes("const value = 1;"))
-await app.setViewport(1140,740)
-await app.press("Switch repository")
-await app.type("Repository path","LARGE")
-await app.press("Open")
-await app.waitUntil(() => app.texts().includes("1200") && app.count("Loaded commits 1–200")>0)
-for (const range of ["1–400","1–600","201–800","401–1000","601–1200"]) {
-  await app.scroll("id:history-list",5600)
-  if (!app.count("Loaded commits "+range)) await app.wait(350)
-  if (!app.count("Loaded commits "+range)) await app.scroll("id:history-list",5600)
-  await app.waitUntil(() => app.count("Loaded commits "+range)>0)
-}
-await app.scroll("id:history-list",-17000)
-// 长距离滚动可能连续触发多页，须确认至少回到上一页。
-await app.waitUntil(() => ["401–1000","201–800","1–600"].some(range=>app.count("Loaded commits "+range)>0))
-await app.press("Refresh")
-await app.waitUntil(() => app.texts().includes("1200") && app.count("Loaded commits 1–200")>0)
-await app.press("Settings")
-await app.press("Performance")
-await app.press("100")
-await app.press("2")
-await app.press("Close")
-await app.waitUntil(()=>!app.count("Settings pages"))
-await app.scroll("id:history-list",5200)
-await app.waitUntil(()=>app.texts().includes("1200") && app.count("Loaded commits 1–400")>0)
-await app.press("Refresh")
-await app.waitUntil(()=>app.texts().includes("1200") && app.count("Loaded commits 1–100")>0)
-for (const range of ["1–200","101–300"]) {
-  await app.scroll("id:history-list",2800)
-  await app.waitUntil(()=>app.count("Loaded commits "+range)>0)
-}
-await app.scroll("id:history-list",-5600)
-await app.waitUntil(()=>app.texts().includes("1200") && app.count("Loaded commits 1–200")>0)
-await app.press("Filter Authors")
-await app.type("Filter options","Ada")
-await app.waitUntil(()=>app.texts().includes("Ada <ada@other.invalid>"))
-await app.press("Select all")
-await app.waitUntil(()=>app.texts().includes("Branches 0 · Authors 2"))
-await app.clear("Filter options")
-await app.type("Filter options","@team.invalid")
-await app.waitUntil(()=>app.texts().includes("Ben <ben@team.invalid>"))
-await app.press("Select all")
-await app.waitUntil(()=>app.texts().includes("Branches 0 · Authors 3"))
-await app.press("Apply")
-await app.waitUntil(()=>app.texts().includes("900") && app.texts().includes("Change 1198") && !app.texts().includes("Change 1199"))
-await app.press("Filter Authors")
-await app.waitUntil(()=>app.texts().includes("Branches 0 · Authors 3"))
-await app.press("Select all")
-await app.waitUntil(()=>app.texts().includes("Branches 0 · Authors 4"))
-await app.press("Cancel")
-await app.press("Filter Authors")
-await app.waitUntil(()=>app.texts().includes("Branches 0 · Authors 3"))
-await app.press("Cancel")
-""".replace("LARGE",str(huge))
-    if "--toolbar" in sys.argv:
-        subprocess.run([*command,"tests/DesktopPreview.tsx"], text=True, input=f"""
-await app.setViewport(900,600)
-await app.type("Repository path","{repo}")
-await app.press("Open")
-await app.waitFor("Changes")
-if (app.count("Manage lists") || app.count("Included file actions")) throw Error("Legacy toolbar actions are present")
-await app.rightClick("Changes >> nth=1")
-await app.chooseMenuItem("Add Changelist…")
-await app.waitFor("List name")
-await app.type("List name","Rename me")
-await app.press("Add")
-await app.waitFor("Rename me")
-await app.type("Filter files","logo.bin")
-await app.waitFor("logo.bin")
-await app.drag("logo.bin","Rename me")
-await app.waitUntil(()=>Object.entries(app.storage()).some(([k,v])=>k.startsWith("lists.v1:") && JSON.parse(v).assignments.some(([path,id])=>path==="logo.bin" && id!=="default")))
-await app.rightClick("Rename me")
-await app.chooseMenuItem("Set Active")
-await app.waitUntil(()=>app.texts().some(t=>t.includes("Rename me ·")))
-await app.rightClick("Rename me")
-await app.waitUntil(()=>app.menu()?.some(item=>item.label==="Rename…"))
-await app.chooseMenuItem("Rename…")
-await app.waitFor("List name")
-await app.clear("List name")
-await app.type("List name","Renamed here")
-await app.press("Rename")
-await app.waitFor("Renamed here")
-await app.rightClick("Renamed here")
-await app.chooseMenuItem("Delete Changelist…")
-await app.waitFor("Delete")
-await app.press("Delete")
-await app.waitUntil(()=>!app.count("Renamed here"))
-""",check=True)
-        assert git("--no-optional-locks","status","--porcelain","-z")==before
-        assert (repo/".git/index").read_bytes()==index
-        sys.exit(0)
-    if "--file-menu" in sys.argv:
-        subprocess.run([*command,"tests/DesktopPreview.tsx"],text=True,input=f"""
-await app.setViewport(1140,740)
-await app.type("Repository path","{repo}")
-await app.press("Open")
-await app.waitFor("Changes")
-if (app.count("Toggle statistics")) throw Error("Statistics toggle should be hidden")
-await app.rightClick("Changes >> nth=1")
-await app.waitUntil(()=>app.menu()?.some(item=>item.label==="Rollback Changes…"))
-if (app.menu()?.some(item=>/^(Stage|Unstage) · /.test(item.label))) throw Error("Staging action in Changelists mode")
-await app.chooseMenuItem("Include · 2")
-await app.waitUntil(()=>app.texts().some(t=>t.includes("2 included")))
-await app.press("Staging")
-await app.waitFor("Git Staging Area")
-await app.press("Expand all")
-await app.waitFor("Stage work:src/shell/App.tsx")
-if (app.count("src/shell/App.tsx") !== 1) throw Error("Expected a single row for both sides")
-await app.rightClick("src/shell/App.tsx")
-await app.waitUntil(()=>!!app.menu()?.some(item=>item.label==="Unstage · 1") && !!app.menu()?.some(item=>item.label.startsWith("Rollback Changes…")))
-if (app.menu()?.some(item=>item.label.startsWith("Move to ") || item.label.startsWith("Include") || item.label.startsWith("Exclude"))) throw Error("Changelist action in staging mode")
-await app.closeMenu()
-await app.wait(300)
-await app.rightClick("src/shell/App.tsx")
-await app.waitUntil(()=>!!app.menu()?.some(item=>item.label.startsWith("Stage · ")))
-await app.closeMenu()
-await app.wait(300)
-await app.press("Expand all")
-await app.rightClick("new-file.txt")
-await app.chooseMenuItem("Delete")
-await app.waitFor("Delete files")
-await app.press("Cancel")
-await app.waitFor("new-file.txt")
-await app.rightClick("new-file.txt")
-await app.chooseMenuItem("Delete")
-await app.waitFor("Delete files")
-await app.press("Delete files")
-await app.waitUntil(()=>app.texts().includes("Delete succeeded") && !app.texts().includes("new-file.txt"))
-await app.press("Expand all")
-await app.rightClick("src/shell/App.tsx")
-await app.chooseMenuItem("Rollback Changes… > Unstaged · 1")
-await app.waitFor("Rollback Changes")
-await app.press("Rollback Changes")
-await app.waitUntil(()=>app.texts().includes("Rollback Changes succeeded"))
-""",check=True)
-        assert not (repo/"new-file.txt").exists()
-        assert (repo/"src/shell/Panel.tsx").exists()
-        assert git("show",":src/shell/App.tsx")==file.read_bytes()==b"const value = 2;\n"
-        scratch = repo / "scratch"
-        scratch.mkdir()
-        (scratch/"note.txt").write_text("one\ntwo\nthree\n")
-        subprocess.run([*command,"tests/DesktopPreview.tsx"],text=True,input=f"""
-await app.setViewport(1140,740)
-await app.type("Repository path","{repo}")
-await app.press("Open")
-await app.waitFor("Changes")
-await app.press("Expand all")
-await app.waitUntil(()=>app.texts().includes("+3"))
-await app.rightClick("scratch")
-await app.chooseMenuItem("Add to .gitignore")
-await app.waitFor("/scratch/")
-await app.press("Ignore")
-await app.waitFor("Ignore succeeded")
-await app.press("Staging")
-await app.waitFor("Git Staging Area")
-await app.press("Expand all")
-await app.waitFor("Unstage index:src/shell/App.tsx")
-await app.press("Unstage index:src/shell/App.tsx")
-await app.waitFor("Unstage succeeded")
-await app.press("Expand all")
-await app.waitFor("Stage work:src/shell/App.tsx")
-await app.press("Stage work:src/shell/App.tsx")
-await app.waitFor("Stage succeeded")
-await app.press("Expand all")
-await app.waitFor("Unstage index:src/shell/App.tsx")
-""",check=True)
-        assert (repo/".gitignore").read_text()=="/scratch/\n"
-        assert git("show",":src/shell/App.tsx")==file.read_bytes()==b"const value = 2;\n"
-        sys.exit(0)
-    if "--write" in sys.argv:
-        def drive(actions):
-            start = f"""
-await app.setViewport(1140,740)
-await app.type("Repository path","{repo}")
-await app.press("Open")
-await app.waitUntil(() => app.texts().includes("Changes"))
-await app.press("Expand all")
-"""
-            subprocess.run([*command,"App.tsx"], text=True, input=start+actions,check=True)
-        drive("""
-await app.press("Switch repository")
-await app.waitFor("Repository path")
-await app.keyboard.press("x")
-await app.waitUntil(()=>app.value("Repository path")==="x")
-await app.clear("Repository path")
-await app.keyboard.press("Enter")
-await app.waitUntil(()=>!app.count("Repository path"))
-await app.press("Switch branch")
-await app.waitFor("Find branch")
-await app.keyboard.press("f")
-await app.waitUntil(()=>app.value("Find branch")==="f")
-await app.clear("Find branch")
-await app.press("Switch to main")
-await app.waitUntil(()=>!app.count("Find branch"))
-await app.press("Staging")
-await app.rightClick("src/shell >> nth=0")
-await app.chooseMenuItem("Stage · 1")
-await app.waitUntil(()=>app.texts().includes("Stage succeeded"))
-await app.rightClick("src/shell >> nth=0")
-await app.chooseMenuItem("Unstage · 1")
-await app.waitUntil(()=>app.texts().includes("Unstage succeeded"))
-await app.press("Changelists")
-""")
-        assert file.read_text()=="const value = 3;\nconst extra = true;\n"
-        file.write_text("const value = 2;\n")
-        git("add","--",str(file))
-        file.write_text("const value = 3;\nconst extra = true;\n")
-        drive("""
-await app.press("Include untracked:new-file.txt")
-await app.rightClick("Changes >> nth=1")
-await app.chooseMenuItem("Add Changelist…")
-await app.waitFor("List name")
-await app.type("List name","Local edits")
-await app.press("Add")
-await app.waitFor("Local edits")
-await app.rightClick("new-file.txt")
-await app.chooseMenuItem("Move to Changelist > Local edits · 1")
-await app.waitUntil(() => app.texts().includes("Local edits"))
-await app.wait(180)
-await app.type("Draft","Only new file")
-await app.keyboard.press("Enter")
-await app.waitUntil(() => app.value("Draft") === "Only new file" + String.fromCharCode(10))
-await app.keyboard.press("mod+enter")
-await app.waitUntil(() => app.texts().includes("Commit succeeded") && app.texts().includes("Only new file"))
-""")
-        assert git("show","--pretty=","--name-only","HEAD").strip() == b"new-file.txt"
-        assert git("show",":src/shell/App.tsx") == b"const value = 2;\n"
-        assert "extra" in file.read_text()
-        assert git("diff","--name-only").splitlines() == [b"logo.bin",b"src/shell/App.tsx"]
-        hook = repo/".git/hooks/pre-commit"
-        hook.parent.mkdir(exist_ok=True)
-        hook.write_text("#!/bin/sh\necho rejected >&2\nexit 1\n")
-        hook.chmod(0o755)
-        git("config","core.hooksPath",str(hook.parent))
-        drive("""
-await app.press("Include untracked:src/shell/Panel.tsx")
-await app.type("Draft","Blocked new file")
-await app.press("Commit changes")
-await app.waitUntil(() => app.count("View errors") === 1)
-await app.press("View errors")
-await app.waitUntil(() => app.texts().includes("Commit failed") && app.texts().some(t => t.includes("rejected")))
-const errorBox = app.layout("View errors"), fetchBox = app.layout("Fetch actions")
-if (!errorBox || !fetchBox || errorBox.x >= fetchBox.x) throw Error("Error button must precede Fetch")
-await app.press("Copy error")
-await app.waitUntil(() => app.clipboard()?.includes("rejected"))
-await app.press("OK")
-await app.waitUntil(() => !app.count("View errors") && app.count("Activity") === 1)
-await app.waitUntil(() => app.value("Draft") === "Blocked new file")
-""")
-        assert b"?? src/shell/Panel.tsx" in git("status","--porcelain")
-        parent = git("rev-parse","HEAD^")
-        drive("""
-await app.press("Amend")
-await app.waitUntil(() => app.value("Draft") === "Only new file")
-await app.type("Draft"," (edited)")
-await app.press("Amend commit")
-await app.waitUntil(() => app.count("View errors") === 1)
-await app.press("No-verify")
-await app.press("Amend commit")
-await app.waitUntil(() => app.texts().includes("Amend succeeded"))
-""")
-        assert git("rev-parse","HEAD^") == parent
-        assert b"edited" in git("log","-1","--format=%s")
-        assert git("show",":src/shell/App.tsx") == b"const value = 2;\n"
-        assert git("show","HEAD:src/shell/App.tsx") == b"const value = 1;\n"
-        git("config","core.hooksPath","/dev/null")
-        remote = Path(folder)/"local.git"
-        git("init","--bare","-q",str(remote))
-        git("remote","add","origin",str(remote))
-        git("push","-q","-u","origin","main")
-        drive("""
-await app.press("Staging")
-await app.waitFor("Git Staging Area")
-await app.press("Push after commit")
-await app.type("Draft","Push staged only")
-await app.keyboard.press("mod+enter")
-await app.waitUntil(() => app.texts().includes("Commit & Push succeeded"))
-""")
-        assert git("--git-dir="+str(remote),"rev-parse","main") == git("rev-parse","HEAD")
-        assert git("show","HEAD:src/shell/App.tsx") == b"const value = 2;\n"
-        assert "extra" in file.read_text()
-        def action(row, label, result, extra=""):
-            drive(f"""
-await app.rightClick("{row.split(":",1)[-1]}")
-await app.chooseMenuItem("{label}")
-await app.waitFor("Ignore")
-await app.press("Ignore")
-{extra}
-await app.waitUntil(() => app.texts().includes("{result} succeeded"))
-""")
-        drive("""
-if (app.count("Staging")) await app.press("Staging")
-await app.rightClick("logo.bin")
-await app.chooseMenuItem("Stage · 1")
-await app.waitFor("Stage succeeded")
-""")
-        assert git("diff","--cached","--name-only").strip() == b"logo.bin"
-        drive("""
-if (app.count("Staging")) await app.press("Staging")
-await app.rightClick("logo.bin")
-await app.chooseMenuItem("Unstage · 1")
-await app.waitFor("Unstage succeeded")
-""")
-        assert not git("diff","--cached","--name-only")
-        drive("""
-if (app.count("Changelists")) await app.press("Changelists")
-await app.rightClick("logo.bin")
-await app.chooseMenuItem("Rollback Changes…")
-await app.waitFor("Rollback Changes")
-await app.press("Rollback Changes")
-await app.waitFor("Rollback Changes succeeded")
-""")
-        assert (repo/"logo.bin").read_bytes() == bytes(range(256))
-        for name in ["scratch.txt","temp[1].txt"]:
-            (repo/name).write_text("local")
-            action("untracked:"+name,"Add to .gitignore","Ignore")
-            git("check-ignore",name)
-        git("check-ignore","scratch.txt")
-        # 本地远程拒绝更新时，本地提交必须保留，不能自动重试或强推。
-        previous = git("rev-parse","HEAD")
-        reject = remote/"hooks/pre-receive"
-        reject.parent.mkdir(exist_ok=True)
-        reject.write_text("#!/bin/sh\nexit 1\n")
-        reject.chmod(0o755)
-        git("--git-dir="+str(remote),"config","core.hooksPath",str(reject.parent))
-        drive("""
-await app.press("Include work:src/shell/App.tsx")
-await app.type("Draft","Local only")
-await app.press("Push after commit")
-await app.press("Commit changes")
-await app.waitUntil(() => app.count("View errors") === 1)
-await app.press("View errors")
-await app.waitUntil(() => app.texts().some(t => t.includes("Committed locally. Push failed")) && app.texts().includes("Local only"))
-await app.press("OK")
-""")
-        assert git("rev-parse","HEAD^") == previous
-        assert git("--git-dir="+str(remote),"rev-parse","main") == previous
-        sys.exit(0)
-    if "--stress" in sys.argv:
-        command += ["--fps", "-v"]
-        steps = """
-await app.setViewport(1140,740)
-await app.type("Repository path","SMALL")
-await app.press("Open")
-await app.waitUntil(() => app.texts().includes("Update workspace"))
-await app.press("Switch repository")
-await app.type("Repository path","LARGE")
-await app.press("Open")
-await app.waitUntil(() => app.texts().includes("1200") && app.count("Loaded commits 1–200")>0)
-await app.press("Switch repository")
-await app.waitUntil(()=>app.texts().includes("中文 repo"))
-await app.press("中文 repo")
-await app.waitUntil(() => app.texts().includes("Changes"))
-for (let round = 0; round < 10; round++) {
-  for (let i = 0; i < 10; i++) {
-    await app.waitUntil(() => app.texts().includes("Update workspace"))
-    await app.press(i % 2 ? "Update workspace" : "Initial commit")
-    await app.waitUntil(() => app.texts().includes(i % 2 ? "const value = 1;" : "old.txt") && app.texts().includes("const value = 0;"))
-  }
-  await app.press("Switch repository")
-  await app.press("history")
-  await app.waitUntil(() => app.texts().includes("1200") && app.count("Loaded commits 1–200")>0)
-  await app.press("Switch repository")
-  await app.press("中文 repo")
-  await app.waitUntil(() => app.texts().includes("Changes"))
-}
-await app.window("main").pressClose()
-await app.wait(2500)
-""".replace("SMALL",str(repo)).replace("LARGE",str(huge))
-    # 原生滚动按帧执行，跨页场景和压力场景都需要超过默认 30 秒的测试预算。
-    steps=steps.replace("ROOT",str(repo))
-    with tempfile.NamedTemporaryFile(mode="w", dir=".", suffix=".test.tsx") as script:
-        script.write('''import { open, test } from "nsh/test";
-test("repository navigation", async () => {
-  const app = await open("./App.tsx", { platform: "macos", width: 1140, height: 740, storage: {} });
-''' + steps + "\n}, 180000);\n")
-        script.flush()
-        subprocess.run([*command, Path(script.name).name], check=True)
-    if shots:
-        subprocess.run([*command,"App.tsx"], text=True, input=navigation.replace("ROOT",str(repo)), check=True)
-        subprocess.run([*command,"tests/GalleryPreview.tsx"], text=True, check=True, input="""
-await app.setViewport(850,820)
+await app.screenshot("files.local/shots/gallery.png")
 await app.press("Git details")
 await app.waitUntil(() => app.texts().includes("1a527a90"))
 await app.waitUntil(() => app.texts().includes("Push…"))
@@ -757,6 +40,69 @@ await app.screenshot("files.local/shots/diff-char-dark.png")
 await app.press("File Tree")
 await app.waitUntil(() => app.texts().includes("+36"))
 await app.screenshot("files.local/shots/gallery-files-dark.png")
-""")
-    assert index == (repo/".git/index").read_bytes()
-    assert before == git("--no-optional-locks","status","--porcelain","-z")
+"""
+
+
+def usage():
+    print("用法: python3 scripts/integration/integration.py [--list] [--shots] [场景...]")
+    print()
+    print("场景:")
+    for name, (description, _) in SCENARIOS.items():
+        print(f"  {name:<20} {description}")
+    print()
+    print("组合别名: all（全部常规场景）, write（全部写入场景）, shots（截图场景）")
+    print("兼容参数: --history, --write, --toolbar, --file-menu, --stress, --shots")
+
+
+def main():
+    args = sys.argv[1:]
+    if "--list" in args:
+        usage()
+        return
+    if any(arg in ("--help", "-h") for arg in args):
+        usage()
+        return
+    shots = "--shots" in args
+    names = []
+    for arg in args:
+        if arg == "--shots":
+            continue
+        if arg == "--history":
+            names += ["history", "history-paging"]
+        elif arg == "--write":
+            names += WRITE_SCENARIOS
+        elif arg == "--toolbar":
+            names.append("toolbar")
+        elif arg == "--file-menu":
+            names.append("file-menu")
+        elif arg == "--stress":
+            names.append("stress")
+        elif arg in ("all", "write", "shots"):
+            names += (
+                WRITE_SCENARIOS
+                if arg == "write"
+                else SHOTS_SCENARIOS
+                if arg == "shots"
+                else DEFAULT_SCENARIOS
+            )
+        elif arg in SCENARIOS:
+            names.append(arg)
+        else:
+            raise SystemExit(f"未知场景或参数: {arg}\n运行 --list 查看可选场景。")
+    if shots and not names:
+        names = list(SHOTS_SCENARIOS)
+    if not names:
+        names = list(DEFAULT_SCENARIOS)
+    names = list(dict.fromkeys(names))
+    if shots:
+        names = list(dict.fromkeys([*names, *SHOTS_SCENARIOS]))
+    for name in names:
+        description, run = SCENARIOS[name]
+        print(f"==> {name}: {description}", flush=True)
+        run(shots=shots)
+    if shots:
+        run_preview("tests/GalleryPreview.tsx", GALLERY)
+
+
+if __name__ == "__main__":
+    main()

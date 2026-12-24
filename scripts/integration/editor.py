@@ -2,6 +2,7 @@
 from pathlib import Path
 import os
 import subprocess
+import sys
 import tempfile
 
 os.chdir(Path(__file__).resolve().parents[2])
@@ -10,46 +11,54 @@ env = dict(os.environ, GIT_ALLOW_PROTOCOL="", GIT_CONFIG_GLOBAL="/dev/null",
            GIT_AUTHOR_EMAIL="a@example.invalid", GIT_COMMITTER_EMAIL="a@example.invalid")
 
 
-def git(*args):
-    return subprocess.check_output(["/usr/bin/git", *args], cwd=repo, env=env, text=True).strip()
+def prepare(case):
+    folder = tempfile.TemporaryDirectory(dir="/private/tmp", prefix="gitui-edit-")
+    repo = Path(folder.name)
 
+    def git(*args):
+        return subprocess.check_output(["/usr/bin/git", *args], cwd=repo, env=env, text=True).strip()
 
-def add(name, subject):
-    (repo/name).write_text(name+" content "+subject.lower()+"\n")
-    git("add",name)
-    git("commit","-qm",subject)
+    def add(name, subject):
+        (repo / name).write_text(name + " content " + subject.lower() + "\n")
+        git("add", name)
+        git("commit", "-qm", subject)
 
+    git("init", "-qb", "main")
+    add("例 file.txt", "Seed")
+    path = repo / "例 file.txt"
+    path.write_text("staged")
+    git("add", path.name)
+    path.write_text("working")
+    (repo / "src" / "deep" / "child").mkdir(parents=True)
+    (repo / "src" / "deep" / "child" / "inner.ts").write_text("const nested = true")
+    (repo / "nested").mkdir()
+    (repo / "nested" / "hidden.txt").write_text("nested content")
+    (repo / "empty").touch()
+    (repo / "nested" / "picture.png").write_bytes(Path("icon.png").read_bytes())
+    (repo / "link").symlink_to(path)
+    (repo / "nested" / "图 片.png").write_bytes(b"\x89PNG\r\n\x1a\n\0test")
+    if case == "save":
+        path.write_text("new text")
+    if case == "tabs":
+        for index in range(80):
+            (repo / f"row-{index:02}.txt").touch()
+    Path("files.local/shots").mkdir(parents=True, exist_ok=True)
 
-def drive(actions, ready="Working tree clean"):
-    start = f"""
+    def drive(actions, ready="Working tree clean"):
+        start = f"""
 await app.setViewport(1100,720)
 await app.type("Repository path","{repo}")
 await app.press("Open")
 await app.waitUntil(() => app.texts().includes("Seed") && app.texts().includes("{ready}"))
 await app.wait(300)
 """
-    subprocess.run(["/opt/homebrew/bin/nsh","test","--target","macos","tests/DesktopPreview.tsx"],
-                   text=True,input=start+actions,env=env,check=True)
+        subprocess.run(["/opt/homebrew/bin/nsh", "test", "--target", "macos", "tests/DesktopPreview.tsx"],
+                       text=True, input=start + actions, env=env, check=True)
+
+    return folder, repo, path, git, drive
 
 
-with tempfile.TemporaryDirectory(dir="/private/tmp",prefix="gitui-edit-") as folder:
-    repo=Path(folder)
-    git("init","-qb","main")
-    add("例 file.txt","Seed")
-    path=repo/"例 file.txt"
-    path.write_text("staged")
-    git("add",path.name)
-    path.write_text("working")
-    (repo/"src"/"deep"/"child").mkdir(parents=True)
-    (repo/"src"/"deep"/"child"/"inner.ts").write_text("const nested = true")
-    (repo/"nested").mkdir()
-    (repo/"nested"/"hidden.txt").write_text("nested content")
-    (repo/"empty").touch()
-    (repo/"nested"/"picture.png").write_bytes(Path("icon.png").read_bytes())
-    (repo/"link").symlink_to(path)
-    (repo/"nested"/"图 片.png").write_bytes(b"\x89PNG\r\n\x1a\n\0test")
-    Path("files.local/shots").mkdir(parents=True,exist_ok=True)
-    drive("""
+BASICS = """
 await app.press("Open file editor")
 await app.waitUntil(()=>app.texts().includes("empty") && app.count("nested >> nth=1")>0)
 await app.waitFor("id:file-editor-divider")
@@ -137,9 +146,9 @@ if(app.count("Tab empty"))throw Error("Tab did not close")
 await app.press("Save")
 await app.waitUntil(()=>app.texts().includes("Saved to working tree"))
 await app.press("Close editor")
-""","Changes")
-    assert path.read_text()=="new text" and git("show",":"+path.name)=="staged"
-    drive("""
+"""
+
+SAVE = """
 await app.press("Open file editor")
 await app.wait(400)
 await app.press("empty >> nth=1")
@@ -152,12 +161,9 @@ await app.press("Save")
 await app.waitUntil(()=>app.texts().includes("Saved to working tree"))
 await app.press("link >> nth=1")
 await app.waitUntil(()=>app.texts().some(t=>t.includes("regular file")))
-""","Changes")
-    assert (repo/"empty").read_text()=="hello" and path.read_text()=="new text", ((repo/"empty").read_text(), path.read_text())
+"""
 
-    for index in range(80):
-        (repo / f"row-{index:02}.txt").touch()
-    drive("""
+TABS = """
 await app.press("Open file editor")
 await app.setViewport(760,480)
 for (const name of ["row-79.txt","row-00.txt"]) {
@@ -234,4 +240,49 @@ await app.rightClick("Tab row-79.txt")
 await app.chooseMenuItem("Close")
 await app.waitUntil(()=>!app.count("Tab row-79.txt"))
 await app.waitFor("Choose a file")
-""","Changes")
+"""
+
+
+def basics():
+    folder, repo, path, git, drive = prepare("basics")
+    try:
+        drive(BASICS, "Changes")
+        assert path.read_text() == "new text" and git("show", ":" + path.name) == "staged"
+    finally:
+        folder.cleanup()
+
+
+def save():
+    folder, repo, path, git, drive = prepare("save")
+    try:
+        drive(SAVE, "Changes")
+        assert (repo / "empty").read_text() == "hello" and path.read_text() == "new text", (
+            (repo / "empty").read_text(),
+            path.read_text(),
+        )
+    finally:
+        folder.cleanup()
+
+
+def tabs():
+    folder, repo, path, git, drive = prepare("tabs")
+    try:
+        drive(TABS, "Changes")
+    finally:
+        folder.cleanup()
+
+
+CASES = {
+    "basics": ("目录树、预览、查找替换与保存", basics),
+    "save": ("空文件保存与符号链接拒绝", save),
+    "tabs": ("大量文件快速打开、标签溢出滚动与批量关闭", tabs),
+}
+
+
+if __name__ == "__main__":
+    selected = sys.argv[1:] or list(CASES)
+    for name in selected:
+        if name not in CASES:
+            raise SystemExit(f"未知编辑器用例: {name}\n可选: {' '.join(CASES)}")
+        print(f"==> editor {name}: {CASES[name][0]}", flush=True)
+        CASES[name][1]()

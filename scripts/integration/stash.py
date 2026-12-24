@@ -28,7 +28,7 @@ await app.press("Open")
 await app.waitUntil(() => app.texts().includes("Seed") && app.texts().includes("{ready}"))
 await app.wait(300)
 """
-    subprocess.run(["/opt/homebrew/bin/nsh","test","--target","macos","App.tsx"],
+    subprocess.run(["/opt/homebrew/bin/nsh","test","--target","macos","tests/DesktopPreview.tsx"],
                    text=True,input=start+actions,env=env,check=True)
 
 
@@ -99,7 +99,7 @@ await app.rightClick("conflicting >> nth=0")
 await app.chooseMenuItem("Switch")
 await app.wait(300)
 await app.press("Switch")
-await app.waitUntil(()=>app.texts().some(t=>t.includes("Check stash")))
+await app.waitUntil(()=>app.texts().some(t=>t.includes("Unresolved files")))
 ""","Changes")
     assert git("branch","--show-current")=="conflicting"
     assert git("show","refs/stash:base")=="preserve me"

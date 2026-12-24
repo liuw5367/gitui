@@ -29,7 +29,9 @@ await app.type("Repository path","ROOT")
 await app.press("Open")
 await app.waitUntil(()=>app.texts().includes("Revision"))
 await app.waitFor("demo.ts")
-await app.press("demo.ts >> nth=1")
+await app.press("Staging")
+await app.waitFor("Git Staging Area")
+await app.press("demo.ts")
 for (const [mode,from,to] of [
   ["HEAD → Working Tree","const second = 2;","const local = 4;"],
   ["HEAD → Index","const second = 2;","const staged = 3;"],
@@ -75,6 +77,6 @@ await app.waitUntil(()=>app.texts().includes("// number 201"))
 await app.press("Line commit 201")
 await app.waitUntil(()=>app.texts().includes("Changed files") && app.texts().includes("const first = 1;"))
 """
-    subprocess.run(["/opt/homebrew/bin/nsh","test","--target","macos","App.tsx"],input=steps.replace("ROOT",root).replace("FIRST",sha[:8]),text=True,check=True)
+    subprocess.run(["/opt/homebrew/bin/nsh","test","--target","macos","tests/DesktopPreview.tsx"],input=steps.replace("ROOT",root).replace("FIRST",sha[:8]),text=True,check=True)
     assert f.read_bytes()==b"const second = 2;\n"
     assert git("show",":demo.ts")==b"const staged = 3;\n"
