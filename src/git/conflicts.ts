@@ -1,4 +1,6 @@
 import {
+  addedText,
+  hasConflictMarkers,
   recoverBase,
   mergeSource,
   mergePatch,
@@ -15,6 +17,8 @@ export type Choice = "Accept Yours" | "Accept Theirs" | "Mark resolved";
 type Version = { mode: string; oid: string; text?: string; message?: string };
 export type Conflict = {
   merge?: MergeSource;
+  workingText?: string;
+  ancestor?: string;
   file: Change;
   operation: Pending | null;
   stages: string;
@@ -62,7 +66,7 @@ async function inspect(git: Git, file: Change): Promise<Conflict> {
   return { file, operation, stages, working, ours, theirs };
 }
 
-async function readMerge(git: Git, path: string) {
+async function readWorking(git: Git, path: string) {
   const patch = await git.run(
     [
       "diff",
@@ -79,7 +83,7 @@ async function readMerge(git: Git, path: string) {
     { limit: 2097152 },
   );
   if (!patch.includes("\nnew file mode 100")) return;
-  return mergeSource(patch);
+  return patch;
 }
 
 export async function conflictPreview(git: Git, file: Change) {
@@ -103,12 +107,26 @@ export async function conflictPreview(git: Git, file: Change) {
     file.path !== "-" &&
     conflict.ours?.mode.startsWith("100") &&
     conflict.theirs?.mode.startsWith("100")
-  )
-    conflict.merge = await readMerge(git, file.path).catch(() => undefined);
+  ) {
+    const patch = await readWorking(git, file.path).catch(() => undefined);
+    if (patch) {
+      conflict.merge = mergeSource(patch);
+      if (!conflict.merge)
+        conflict.workingText =
+          addedText(patch)?.text ??
+          (patch.trimEnd().split("\n").length === 3 &&
+          patch.trimEnd().split("\n")[2].startsWith("index ")
+            ? ""
+            : undefined);
+    }
+  }
   const base = stage(conflict.stages, 1);
-  if (conflict.merge?.blocks.some((b) => b.base === undefined) && base?.mode.startsWith("100")) {
+  if (conflict.merge && base?.mode.startsWith("100")) {
     const data = await contents(git, { ...file, object: base.oid }).catch(() => undefined);
-    if (data?.text !== undefined) recoverBase(conflict.merge, data.text);
+    if (data?.text !== undefined) {
+      conflict.ancestor = data.text;
+      recoverBase(conflict.merge, data.text);
+    }
   }
   return { conflict };
 }
@@ -127,7 +145,8 @@ async function validateConflict(git: Git, preview: Conflict) {
 
 export async function applyBlocks(git: Git, preview: Conflict, picks: Selection[], full?: string) {
   const { file } = await validateConflict(git, preview);
-  const current = await readMerge(git, file.path);
+  const patch = await readWorking(git, file.path);
+  const current = patch ? mergeSource(patch) : undefined;
   if (
     !current ||
     current.text !== preview.merge?.text ||
@@ -150,6 +169,11 @@ export async function resolveFile(git: Git, preview: Conflict, action: Choice) {
   const current = await validateConflict(git, preview);
   const { operation, file } = current;
   if (action === "Mark resolved") {
+    if (
+      preview.merge ||
+      (preview.workingText !== undefined && hasConflictMarkers(preview.workingText))
+    )
+      throw Error("Remove conflict markers first.");
     await git.run(["diff", "--check", "--", file.path]);
     await git.run(["add", "--", file.path]);
     return;

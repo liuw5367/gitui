@@ -72,7 +72,7 @@ export function MergeHeaderTools(p: { state: MergeHeader }) {
             ? chinese()
               ? `${s.remaining()} 处未解决`
               : `${s.remaining()} unresolved`
-            : t("All conflicts resolved")
+            : t("Ready to apply")
         }
       />
       <Button compact icon="Undo2" label="Undo block" disabled={!s.canUndo()} action={s.undo} />
@@ -144,10 +144,12 @@ export function MergeViewer(p: { w: Workbench; conflict: Conflict; source: Merge
   const confirm = signal(false);
   const fileChoice = signal<Choice | null>(null);
   const compare = signal(true);
+  const previewMode = signal(w.compareConflict() ? "Compare sides" : "Merge view");
+  const inspecting = () => previewMode() !== "Merge view";
   const expanded = signal(true);
   const prefs = w.diffOptions;
   const busy = () => !!w.writing() || w.busy().includes("Changes");
-  const locked = () => busy() || confirm() || stale() || fileChoice() !== null;
+  const locked = () => inspecting() || busy() || confirm() || stale() || fileChoice() !== null;
 
   function resolvedAfter(i: number, list: (SidePicks | undefined)[], spans: BlockSpan[]) {
     return resultSelection(list[i], spans[i], full()) !== undefined;
@@ -167,6 +169,7 @@ export function MergeViewer(p: { w: Workbench; conflict: Conflict; source: Merge
 
   function remember() {
     w.mergeDrafts.set(path, {
+      remaining: remaining(),
       text: source.text,
       stages: conflict.stages,
       index: index(),
@@ -174,6 +177,7 @@ export function MergeViewer(p: { w: Workbench; conflict: Conflict; source: Merge
       full: full(),
       spans: fullSpans(),
     });
+    w.draftVersion.update((n) => n + 1);
   }
 
   const rebase = conflict.operation?.kind === "Rebase";
@@ -705,18 +709,14 @@ export function MergeViewer(p: { w: Workbench; conflict: Conflict; source: Merge
           />
         </If>
         <If when={conflict.operation}>
-          <Button
-            secondary
-            label="Accept left file"
+          <MenuButton
+            accessibilityLabel="Whole file"
             disabled={!canAcceptFile()}
-            action={() => startAccept(true)}
-          />
-          <Button
-            secondary
-            label="Accept right file"
-            disabled={!canAcceptFile()}
-            action={() => startAccept(false)}
-          />
+            items={["Accept left file", "Accept right file"].map((id) => ({ id, label: t(id) }))}
+            onSelect={(e) => startAccept(e.id === "Accept left file")}
+          >
+            <Label text={t("Whole file") + " ▾"} tone="accent" />
+          </MenuButton>
         </If>
         <Button
           primary
@@ -791,7 +791,7 @@ export function MergeViewer(p: { w: Workbench; conflict: Conflict; source: Merge
   };
   // 只在当前实例未过期时向 Viewer 标题栏提供工具栏，卸载或过期时让出位置。
   effect(() => {
-    if (stale()) {
+    if (stale() || inspecting()) {
       mergeHeader.set(null);
       return;
     }
@@ -810,6 +810,7 @@ export function MergeViewer(p: { w: Workbench; conflict: Conflict; source: Merge
             label="Discard old draft"
             action={() => {
               w.mergeDrafts.delete(path);
+              w.draftVersion.update((n) => n + 1);
               stale.set(false);
             }}
           />
@@ -817,13 +818,62 @@ export function MergeViewer(p: { w: Workbench; conflict: Conflict; source: Merge
       }
     >
       <View class="flex-1 gap-1">
-        <View class="flex-row flex-1" style={{ gap: 1, backgroundColor: colors().line }}>
-          <If when={compare()}>{contextSide(true)}</If>
-          {connector(true)}
-          {center()}
-          {connector(false)}
-          <If when={compare()}>{contextSide(false)}</If>
-        </View>
+        <If
+          when={inspecting()}
+          else={
+            <View class="flex-row flex-1" style={{ gap: 1, backgroundColor: colors().line }}>
+              <If when={compare()}>{contextSide(true)}</If>
+              {connector(true)}
+              {center()}
+              {connector(false)}
+              <If when={compare()}>{contextSide(false)}</If>
+            </View>
+          }
+        >
+          <View class="flex-1">
+            <If
+              when={previewMode() === "Common ancestor"}
+              else={
+                <View class="flex-1">
+                  <View class="flex-row items-center px-2 h-8">
+                    <Label grow text={sourceLabel(true)} bold size="meta" />
+                    <Label grow text={sourceLabel(false)} bold size="meta" />
+                  </View>
+                  <DiffView
+                    class="flex-1"
+                    accessibilityLabel="Conflict file diff"
+                    language={path}
+                    oldValue={conflict.ours?.text ?? leftText}
+                    newValue={conflict.theirs?.text ?? rightText}
+                    layout="split"
+                    expandAll
+                    styles={diffStyles()}
+                    softWrap={prefs().wrap}
+                    fontFamily={prefs().family}
+                    fontSize={prefs().size}
+                    lineHeight={prefs().size + prefs().spacing}
+                    lineNumbers={prefs().numbers}
+                    highlighting={prefs().syntax}
+                  />
+                </View>
+              }
+            >
+              <Editor
+                class="flex-1"
+                readOnly
+                accessibilityLabel="Common ancestor"
+                language={path}
+                value={conflict.ancestor ?? ""}
+                lineNumbers={prefs().numbers}
+                highlighting={prefs().syntax}
+                fontFamily={prefs().family}
+                fontSize={prefs().size}
+                lineHeight={prefs().size + prefs().spacing}
+                softWrap={prefs().wrap}
+              />
+            </If>
+          </View>
+        </If>
         <View
           class="flex-row items-center px-3 py-1 gap-2"
           style={{
@@ -832,15 +882,44 @@ export function MergeViewer(p: { w: Workbench; conflict: Conflict; source: Merge
             borderColor: colors().line,
           }}
         >
+          <If when={!confirm() && !fileChoice()}>
+            <MenuButton
+              accessibilityLabel="Conflict view"
+              disabled={busy()}
+              items={[
+                "Merge view",
+                "Compare sides",
+                ...(conflict.ancestor !== undefined ? ["Common ancestor"] : []),
+              ].map((id) => ({ id, label: t(id) }))}
+              onSelect={(e) => {
+                linked.clear();
+                sides.clear();
+                fullEditor = undefined;
+                previewMode.set(e.id);
+              }}
+            >
+              <Label text={t(previewMode()) + " ▾"} tone="accent" />
+            </MenuButton>
+          </If>
           <If
-            when={confirm()}
+            when={!inspecting()}
             else={
-              <If when={fileChoice()} else={toolbar()}>
-                {(action) => fileConfirmBar(action())}
-              </If>
+              <>
+                <View class="flex-1" />
+                <Button label="Back to merge" action={() => previewMode.set("Merge view")} />
+              </>
             }
           >
-            {applyConfirmBar()}
+            <If
+              when={confirm()}
+              else={
+                <If when={fileChoice()} else={toolbar()}>
+                  {(action) => fileConfirmBar(action())}
+                </If>
+              }
+            >
+              {applyConfirmBar()}
+            </If>
           </If>
         </View>
       </View>

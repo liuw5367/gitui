@@ -1,3 +1,4 @@
+import { openExternalFile } from "../ui/files/ExternalFileActions";
 import { versionActions } from "./VersionView";
 import type { MenuItem } from "nsh/desktop";
 import { canRollback, changeFiles, ignoreRule } from "../git/write";
@@ -155,7 +156,19 @@ export function Panel(p: { w: Workbench; width: number }) {
   }
   function context(row: Row, shown: Change[]): MenuItem[] {
     const file = row.file;
-    if (!changes() || w.writing() || file?.source === "conflict") return [];
+    if (!changes() || w.writing()) return [];
+    if (file?.source === "conflict")
+      return [
+        entry("Open conflict", () => w.showFile(file)),
+        entry("Compare sides", () => w.showFile(file, false, -1, true)),
+        entry(
+          "Open with default app",
+          () =>
+            void openExternalFile(w.repo.root, file.path).catch((error) =>
+              w.errors.update((old) => ({ ...old, Menu: String(error) })),
+            ),
+        ),
+      ];
     const files = actual(shown);
     const ids = shown.filter((f) => f.source !== "conflict").map(identity);
     const paths = [...new Set(shown.filter((f) => f.source !== "conflict").map((f) => f.path))];
@@ -426,6 +439,11 @@ export function Panel(p: { w: Workbench; width: number }) {
           disableCheck={
             !!w.writing() || (staging() && (!!w.pending() || w.busy().includes("Changes")))
           }
+          conflictStatus={(path) => {
+            w.draftVersion();
+            const draft = w.mergeDrafts.get(path);
+            return draft ? (draft.remaining === 0 ? t("Pending apply") : t("Draft")) : "";
+          }}
           owner={(path) => owners().get(path)}
           moveToList={
             changes() && !staging() && !w.writing()

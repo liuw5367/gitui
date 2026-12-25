@@ -2,7 +2,7 @@ import { t } from "../settings/i18n";
 import { MergeViewer } from "./MergeViewer";
 import { DiffToolbar } from "./DiffToolbar";
 import { effect, Scroll, signal, Text, View } from "nsh";
-import { DiffView } from "nsh/base";
+import { DiffView, Editor, MenuButton } from "nsh/base";
 import { colors } from "../design/theme";
 import { diffStyles } from "../ui/diff/display";
 import { navigation } from "../ui/diff/navigation";
@@ -10,6 +10,8 @@ import { shortcut } from "../settings/shortcuts";
 import type { Preferences } from "../ui/diff/preferences";
 import { Button, Label } from "../ui/Controls";
 import { CopyButton, Selectable } from "../ui/Copy";
+import { hasConflictMarkers } from "../git/mergeBlocks";
+import { sourceBranch } from "../git/conflictSources";
 import { resolveFile, type Choice, type Conflict } from "../git/conflicts";
 import type { Workbench } from "./workbench";
 
@@ -69,7 +71,12 @@ function WholeFileView(p: {
   const busy = () => !!w.writing() || w.busy().includes("Changes");
   const expanded = signal(true);
   const nav = navigation((message) => w.errors.update((errors) => ({ ...errors, Diff: message })));
-  const canNavigate = () => readable;
+  const working = c.workingText;
+  const marked = working !== undefined && hasConflictMarkers(working);
+  const mode = signal(
+    working !== undefined && !marked && !w.compareConflict() ? "Working result" : "Compare sides",
+  );
+  const canNavigate = () => readable && mode() !== "Working result";
   shortcut("next", () => void nav.jump(true), { when: "notEditing" }, canNavigate);
   shortcut("previous", () => void nav.jump(false), { when: "notEditing" }, canNavigate);
   const headerState: ConflictHeader = {
@@ -82,7 +89,7 @@ function WholeFileView(p: {
   };
   // 只有可解析正文时提供完整 DiffView 工具栏，并在离开时让出标题栏位置。
   effect(() => {
-    if (!readable) return;
+    if (!canNavigate()) return;
     conflictHeader.set(headerState);
     return () => {
       if (conflictHeader() === headerState) conflictHeader.set(null);
@@ -106,14 +113,25 @@ function WholeFileView(p: {
     return ours ? c.operation?.head : c.operation?.target;
   }
   function header(ours: boolean) {
+    if (!ours && mode() !== "Compare sides")
+      return <Label text={t("Working result")} grow bold size="meta" />;
+    if (ours && mode() === "Right vs working") ours = false;
     const version = ours ? c.ours : c.theirs;
     const id = sha(ours);
+    const branch = id ? sourceBranch(id, w.refs()) : undefined;
     return (
       <View
         class="flex-row flex-1 min-w-0 items-center gap-1 px-2"
         style={{ height: 32, backgroundColor: colors().sidebar }}
       >
-        <Label text={title(ours) + (id ? " · " + id.slice(0, 8) : "")} bold size="meta" grow />
+        <Label
+          text={
+            t(title(ours)) + (branch ? " · " + branch : "") + (id ? " · " + id.slice(0, 8) : "")
+          }
+          bold
+          size="meta"
+          grow
+        />
         <If when={!version}>
           <Label text="Deleted" size="meta" tone="muted" />
         </If>
@@ -126,13 +144,23 @@ function WholeFileView(p: {
   function headers() {
     return (
       <View class="flex-row" style={{ gap: 1, backgroundColor: colors().line }}>
-        {header(true)}
-        {header(false)}
+        <Each of={[mode()]}>
+          {() => (
+            <>
+              {header(true)}
+              <If when={readable && prefs().mode !== "Split"}>
+                <Label text="→" tone="muted" />
+              </If>
+              {header(false)}
+            </>
+          )}
+        </Each>
       </View>
     );
   }
   function readableView() {
-    const location = () => JSON.stringify([c.file.path, c.ours?.oid ?? "", c.theirs?.oid ?? ""]);
+    const location = () =>
+      JSON.stringify([mode(), c.file.path, c.ours?.oid ?? "", c.theirs?.oid ?? ""]);
     const geometry = () =>
       [prefs().size, prefs().mode, prefs().wrap, prefs().context, expanded()].join(":");
     const renderKey = () => JSON.stringify([location(), prefs().size, prefs().mode]);
@@ -145,8 +173,8 @@ function WholeFileView(p: {
             <DiffView
               class="flex-1"
               accessibilityLabel="Conflict file diff"
-              oldValue={c.ours?.text ?? ""}
-              newValue={c.theirs?.text ?? ""}
+              oldValue={(mode() === "Right vs working" ? c.theirs : c.ours)?.text ?? ""}
+              newValue={mode() === "Compare sides" ? (c.theirs?.text ?? "") : (working ?? "")}
               language={c.file.path}
               ref={(node) => nav.attach(node, location(), geometry())}
               onScroll={(e) => nav.scroll(e.offset.y, e.size.height, e.contentSize.height)}
@@ -170,6 +198,9 @@ function WholeFileView(p: {
   }
   // 二进制、特殊文件或超限内容没有可 diff 的正文，保留摘要文本。
   function message(ours: boolean) {
+    if (!ours && mode() !== "Compare sides")
+      return <Label text={t("Working result")} grow bold size="meta" />;
+    if (ours && mode() === "Right vs working") ours = false;
     const version = ours ? c.ours : c.theirs;
     return (
       <View class="flex-1" style={{ backgroundColor: colors().canvas }}>
@@ -203,7 +234,38 @@ function WholeFileView(p: {
   }
   return (
     <View class="flex-1">
-      {readable ? readableView() : messageView()}
+      <If when={working !== undefined && readable}>
+        <View class="flex-row items-center px-2 h-8">
+          <MenuButton
+            accessibilityLabel="Conflict comparison"
+            disabled={!!choice() || busy()}
+            items={["Working result", "Compare sides", "Left vs working", "Right vs working"].map(
+              (id) => ({ id, label: t(id) }),
+            )}
+            onSelect={(e) => mode.set(e.id)}
+          >
+            <Label text={t(mode()) + " ▾"} tone="accent" />
+          </MenuButton>
+        </View>
+      </If>
+      <If
+        when={mode() === "Working result" && readable}
+        else={readable ? readableView() : messageView()}
+      >
+        <Editor
+          class="flex-1"
+          accessibilityLabel="Working copy"
+          value={working ?? ""}
+          readOnly
+          language={c.file.path}
+          fontSize={prefs().size}
+          fontFamily={prefs().family}
+          lineHeight={prefs().size + prefs().spacing}
+          softWrap={prefs().wrap}
+          lineNumbers={prefs().numbers}
+          highlighting={prefs().syntax}
+        />
+      </If>
       <View
         class="px-3 py-1 gap-1"
         style={{
@@ -218,6 +280,7 @@ function WholeFileView(p: {
             label="Discard old draft"
             action={() => {
               w.mergeDrafts.delete(c.file.path);
+              w.draftVersion.update((n) => n + 1);
               stale.set(false);
             }}
           />
@@ -235,20 +298,23 @@ function WholeFileView(p: {
                 />
                 <If when={!manual}>
                   <Button
-                    label="Accept left file"
+                    label={!c.ours ? "Delete file" : !c.theirs ? "Keep file" : "Accept left file"}
                     disabled={busy()}
                     action={() => choice.set("Accept Yours")}
                   />
                   <Button
-                    label="Accept right file"
+                    label={!c.theirs ? "Delete file" : !c.ours ? "Keep file" : "Accept right file"}
                     disabled={busy()}
                     action={() => choice.set("Accept Theirs")}
                   />
                 </If>
                 <Button
                   label="Mark resolved"
-                  disabled={busy()}
-                  action={() => choice.set("Mark resolved")}
+                  disabled={busy() || marked}
+                  action={() => {
+                    if (working !== undefined) mode.set("Working result");
+                    choice.set("Mark resolved");
+                  }}
                 />
               </View>
             }

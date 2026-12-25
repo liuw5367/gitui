@@ -295,6 +295,8 @@ export class Workbench extends Session {
   }
   mergeDrafts = new Map<string, MergeDraft>();
   lastConflict = "";
+  compareConflict = signal(false);
+  draftVersion = signal(0);
   private resolvedPath = "";
   // 成功后交给 Changes 的最新查询定位，写入失败或用户已切换文件时不跳转。
   resolveConflict(path: string, label: string, run: (git: Git) => Promise<void>) {
@@ -734,7 +736,8 @@ export class Workbench extends Session {
   stagingDiff = signal<string | null>(null);
   otherDiff = signal<{ file: Change; preview: Preview; error?: string } | null>(null);
   lineSelection = signal<{ file: Change; patch: string } | null>(null);
-  showFile(file: Change | null, expanded = false, zoom = -1) {
+  showFile(file: Change | null, expanded = false, zoom = -1, compareConflict = false) {
+    this.compareConflict.set(compareConflict);
     if (file?.source === "conflict") this.lastConflict = file.path;
     const stable = !!file && this.lists().staging && ["index", "work"].includes(file.source);
     this.cancel("Staging Diff");

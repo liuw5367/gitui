@@ -5,26 +5,24 @@ import { Button } from "../Controls";
 import { FeedbackContext } from "../Feedback";
 import { reveal } from "./FileTree";
 
+export async function openExternalFile(root: string, relative: string, finder = false) {
+  if (
+    !root.startsWith("/") ||
+    relative.includes("\0") ||
+    relative.includes("\uFFFD") ||
+    relative.split("/").some((part) => !part || part === "." || part === "..")
+  )
+    throw Error(t("Could not open file"));
+  const path = root + "/" + relative;
+  if (finder) return reveal([path]);
+  const result = await run("/usr/bin/open", [path], { timeoutMs: 10000 });
+  if (result.code !== 0) throw Error(result.stderr || t("Could not open file"));
+}
+
 export function ExternalFileActions(p: { root: string; path: string }) {
   const notify = FeedbackContext();
-  async function open(finder: boolean) {
-    const relative = p.path;
-    if (
-      !p.root.startsWith("/") ||
-      relative.includes("\0") ||
-      relative.includes("\uFFFD") ||
-      relative.split("/").some((part) => !part || part === "." || part === "..")
-    )
-      return;
-    const path = p.root + "/" + relative;
-    try {
-      if (finder) return await reveal([path]);
-      const result = await run("/usr/bin/open", [path], { timeoutMs: 10000 });
-      if (result.code !== 0) throw Error(result.stderr || t("Could not open file"));
-    } catch (error) {
-      notify(String(error), true);
-    }
-  }
+  const open = (finder: boolean) =>
+    openExternalFile(p.root, p.path, finder).catch((error) => notify(String(error), true));
   return (
     <View class="flex-row flex-wrap justify-center items-center gap-2 pt-2">
       <Button dialog label="Reveal in Finder" icon="FolderOpen" action={() => void open(true)} />

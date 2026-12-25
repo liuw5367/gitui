@@ -51,6 +51,7 @@ SCRIPTS = {
             "stash",
             "auto",
             "auto-diff3",
+            "suggestion",
             "inline",
             "full",
         ],

@@ -34,6 +34,7 @@ export function FileTree(p: {
   run?: (file: Change, id: string) => void;
   context?: (row: Row, files: Change[]) => MenuItem[];
   moveToList?: (paths: string[], id: string) => void;
+  conflictStatus?: (path: string) => string;
   owner?: (path: string) => string | undefined;
   staging?: boolean;
   samePath?: boolean;
@@ -524,6 +525,13 @@ export function FileTree(p: {
               <If when={row().file}>
                 {(file) => (
                   <>
+                    <If
+                      when={
+                        file().source === "conflict" ? p.conflictStatus?.(file().path) : undefined
+                      }
+                    >
+                      {(status) => <Label text={status()} tone="modified" size="small" />}
+                    </If>
                     <ChangeStats added={file().added} deleted={file().deleted} />
                     <Label
                       text={statusLabel(file().status)}

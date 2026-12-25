@@ -48,6 +48,7 @@ export function chooseSide(
   return { ...base, [side]: state };
 }
 export type MergeDraft = {
+  remaining?: number;
   text: string;
   stages: string;
   index: number;

@@ -48,11 +48,13 @@ for case in sys.argv[1:] or ["merge","rebase","binary","delete","manual","orphan
             drive("""
 await app.press("Review conflicts")
 await app.waitUntil(()=>app.texts().includes("a.txt") && app.texts().includes("1 unresolved"))
-await app.press("Accept left file")
+await app.press("Whole file")
+await app.chooseMenuItem("Accept left file")
 await app.waitUntil(()=>app.texts().includes("Confirm accept left"))
 await app.press("Confirm accept left")
 await app.waitUntil(()=>app.texts().includes("b.txt") && app.texts().includes("1 unresolved"))
-await app.press("Accept right file")
+await app.press("Whole file")
+await app.chooseMenuItem("Accept right file")
 await app.waitUntil(()=>app.texts().includes("Confirm accept right"))
 await app.press("Confirm accept right")
 await app.waitUntil(()=>app.texts().some(t=>t.includes("succeeded")))
@@ -91,7 +93,8 @@ await app.waitUntil(()=>app.texts().some(t=>t.includes("succeeded")))
             left = case=="rebase"
             accept_cmd="Accept left file" if left else "Accept right file"
             confirm_cmd="Confirm accept left" if left else "Confirm accept right"
-        check={"binary":"Binary file","delete":"Deleted","rebase":"Rebase base"}.get(case,"Yours")
+        accept='await app.press("Whole file")\nawait app.chooseMenuItem("'+accept_cmd+'")' if case in ["merge","rebase","cherry-pick"] else 'await app.press("'+("Delete file" if case=="delete" else accept_cmd)+'")'
+        check={"manual":"Working result","orphan":"Working result","binary":"Binary file","delete":"Deleted","rebase":"Rebase base"}.get(case,"Yours")
         readable_view = """if (!app.layout("Conflict file diff")) throw Error("Text conflict must render with DiffView")
 if (!app.layout("Previous change") || !app.layout("Next change") || !app.layout("1 / 1")) throw Error("Whole file diff is missing change navigation")
 if (!app.layout("Soft wrap off") || !app.layout("Collapse")) throw Error("Whole file diff is missing wrap or full text toggle")
@@ -108,12 +111,19 @@ await app.waitFor("Full text")
 await app.press("Full text")
 await app.waitFor("Collapse")
 """ if case=="delete" else ""
+        if case in ["manual","orphan"]:
+            readable_view="""
+await app.waitUntil(()=>app.value("Working copy")==="edited\\n")
+await app.press("Conflict comparison")
+await app.chooseMenuItem("Right vs working")
+await app.waitFor("Conflict file diff")
+"""
         drive(f"""
 await app.press("Review conflicts")
 await app.waitUntil(()=>app.texts().some(t=>t.startsWith("{check}")))
-{readable_view}await app.press("{accept_cmd}")
+{readable_view}{accept}
 await app.press("Cancel")
-await app.press("{accept_cmd}")
+{accept}
 await app.press("{confirm_cmd}")
 await app.waitUntil(()=>app.texts().some(t=>t.includes("succeeded")))
 ""","Conflicts")
