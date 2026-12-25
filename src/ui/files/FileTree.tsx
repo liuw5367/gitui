@@ -301,6 +301,7 @@ export function FileTree(p: {
         >
           <Icon
             name={mode() === "List" ? "List" : mode() === "Tree" ? "FolderTree" : "ListTree"}
+            size={glyph.small}
             color={colors().ink}
           />
         </MenuButton>
@@ -309,7 +310,7 @@ export function FileTree(p: {
             <Button
               testID="repository-tree-toggle"
               compact
-              icon="FolderTree"
+              icon={tree().active() ? "List" : "File"}
               label={tree().active() ? "Changes" : "Files"}
               selected={tree().active()}
               action={tree().toggle}
