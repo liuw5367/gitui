@@ -80,6 +80,7 @@ export const iconButtonStyle = () => ({
 
 export function Button(p: {
   label: string;
+  testID?: string;
   icon?: IconName;
   iconSize?: number;
   labelSize?: keyof typeof type;
@@ -88,6 +89,7 @@ export function Button(p: {
   tiny?: boolean;
   primary?: boolean;
   active?: boolean;
+  selected?: boolean;
   dialog?: boolean;
   tone?: "negative";
   shortcut?: string;
@@ -96,6 +98,7 @@ export function Button(p: {
 }) {
   return (
     <View
+      testID={p.testID}
       role="button"
       accessibilityLabel={p.label}
       tooltip={p.compact ? <Hint label={p.label} shortcut={p.shortcut} /> : undefined}
@@ -118,9 +121,11 @@ export function Button(p: {
           ? colors().accent
           : p.tone === "negative"
             ? colors().removal
-            : p.dialog
-              ? colors().chip
-              : undefined,
+            : p.selected
+              ? colors().selected
+              : p.dialog
+                ? colors().chip
+                : undefined,
       }}
       onPress={() => {
         if (!p.disabled) p.action();
@@ -131,7 +136,11 @@ export function Button(p: {
           <Icon
             name={icon()}
             size={p.iconSize ?? (p.tiny ? 12 : p.compact || p.small ? glyph.small : glyph.normal)}
-            color={colors()[p.primary ? "contrast" : p.active ? "accent" : (p.tone ?? "ink")]}
+            color={
+              colors()[
+                p.primary ? "contrast" : p.active || p.selected ? "accent" : (p.tone ?? "ink")
+              ]
+            }
           />
         )}
       </If>
@@ -140,7 +149,7 @@ export function Button(p: {
           text={t(p.label)}
           size={p.labelSize ?? (p.small ? "meta" : undefined)}
           bold={p.primary}
-          tone={p.primary ? "contrast" : p.active ? "accent" : (p.tone ?? "ink")}
+          tone={p.primary ? "contrast" : p.active || p.selected ? "accent" : (p.tone ?? "ink")}
         />
       </If>
     </View>

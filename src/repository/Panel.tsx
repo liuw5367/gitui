@@ -434,6 +434,17 @@ export function Panel(p: { w: Workbench; width: number }) {
           }
           groups={groups()}
           root={w.repo.root}
+          repositoryTree={
+            commit() && w.picked().length < 2 && !w.selectedStash()
+              ? {
+                  active: () => w.tree(),
+                  toggle: () => {
+                    w.tree.set(!w.tree());
+                    w.showTab("Commit");
+                  },
+                }
+              : undefined
+          }
           error={(Menu) => w.errors.update((old) => ({ ...old, Menu }))}
           current={w.active()}
           select={(f) => w.showFile(f)}

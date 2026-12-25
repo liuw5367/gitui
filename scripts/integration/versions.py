@@ -45,7 +45,7 @@ for (const [mode,from,to] of [
 }
 await app.press("Revision")
 await app.waitUntil(()=>app.texts().includes("Changed files"))
-await app.press("Repository tree")
+await app.press("Files")
 await app.waitUntil(()=>app.texts().includes("Repository files"))
 await app.rightClick("demo.ts")
 await app.chooseMenuItem("Compare with Local")

@@ -6,7 +6,7 @@ import { signal, Scroll, Text, View } from "nsh";
 import { colors, type } from "../design/theme";
 import { shortSha } from "../git/parse";
 import { Selectable } from "../ui/Copy";
-import { Button, Label, Segments } from "../ui/Controls";
+import { Button, Label } from "../ui/Controls";
 import { ChangeStats } from "../ui/files/ChangeStats";
 import type { Workbench } from "./workbench";
 
@@ -107,18 +107,6 @@ export function Details(p: { w: Workbench; gutter: number }) {
                   {commit().sha}
                 </Text>
               </Selectable>
-            </If>
-            <If when={!w.selectedStash()}>
-              <Segments
-                label="Commit files"
-                options={["Show changes", "Repository tree"]}
-                value={w.tree() ? "Repository tree" : "Show changes"}
-                change={(mode) => {
-                  if (w.tree() === (mode === "Repository tree")) return;
-                  w.tree.set(mode === "Repository tree");
-                  w.showTab("Commit");
-                }}
-              />
             </If>
           </If>
         </>

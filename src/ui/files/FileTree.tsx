@@ -42,6 +42,7 @@ export function FileTree(p: {
   gutter?: number;
   rootOnly?: boolean;
   revealCurrent?: boolean;
+  repositoryTree?: { active: () => boolean; toggle: () => void };
   resetKey?: string;
   checked?: Set<string>;
   mixed?: Set<string>;
@@ -303,6 +304,18 @@ export function FileTree(p: {
             color={colors().ink}
           />
         </MenuButton>
+        <If when={p.repositoryTree}>
+          {(tree) => (
+            <Button
+              testID="repository-tree-toggle"
+              compact
+              icon="FolderTree"
+              label={tree().active() ? "Changes" : "Files"}
+              selected={tree().active()}
+              action={tree().toggle}
+            />
+          )}
+        </If>
       </View>
       <If when={visible().every((row) => row.count === 0)}>
         <If
