@@ -119,6 +119,8 @@ with tempfile.TemporaryDirectory(dir="/private/tmp", prefix="gitui-perf-") as di
         content=file.read_text()
         assert old in content, (name,old)
         file.write_text(content.replace(old,new,1))
+    # 探针使用独立应用 ID 的 NSH 存储，避免访问真实 GitUI 的配置目录。
+    inject("src/settings/storage.ts","let testStorage: typeof LegacyStorage | undefined;","let testStorage: typeof LegacyStorage | undefined = LegacyStorage;")
     # 性能测试不访问 GitHub。
     inject("src/repository/Browser.tsx","if (alive) void checkOnLaunch","if (false) void checkOnLaunch")
     config.pop("updater",None)
@@ -133,7 +135,7 @@ with tempfile.TemporaryDirectory(dir="/private/tmp", prefix="gitui-perf-") as di
         inject("src/repository/Viewer.tsx","<Timeline w={p.w} />","<View />")
     if args.no_history:
         inject("src/repository/workbench.ts","    this.loadHistory();\n    this.cancel(\"Statistics\");",'    this.cancel("Statistics");')
-    inject("src/repository/Browser.tsx","return recent()",'return Promise.resolve([])' if args.welcome else f'return Promise.resolve(["{repo}"])')
+    inject("src/repository/Browser.tsx","await recent()",'await Promise.resolve([])' if args.welcome else f'await Promise.resolve(["{repo}"])')
     inject("src/repository/Browser.tsx","save([repo.root, ...paths().filter((p) => p !== repo.root)].slice(0, 20));","")
     inject("src/repository/Workspace.tsx","cleanup(() => w.dispose());","cleanup(() => { w.dispose(); live.commits=w.history().length; });")
     inject("src/repository/Workspace.tsx","  w.refresh();", """  w.refresh();
@@ -251,9 +253,7 @@ with tempfile.TemporaryDirectory(dir="/private/tmp", prefix="gitui-perf-") as di
                 inject(editor,source[start:source.index("/>",start)+2],'<View class="flex-1"/>')
             else:
                 inject(editor,"highlighting={prefs().syntax}","highlighting={false}")
-        if args.surface=="merge":
-            inject("src/repository/ConflictViewer.tsx","const blocks = signal(false);","const blocks = signal(true);")
-            inject("src/repository/MergeViewer.tsx","const complete = signal(full() !== undefined);","const complete = signal(true);")
+        # 可解析的冲突已默认直达三栏，探针仅统计真实组件的挂载和释放。
         if args.surface!="diff":
             view="FileEditor" if args.surface=="editor" else "MergeViewer"
             path="src/repository/"+view+".tsx"
@@ -264,7 +264,7 @@ with tempfile.TemporaryDirectory(dir="/private/tmp", prefix="gitui-perf-") as di
                 inject(path,"original.set(draft?.original ?? disk);","original.set(draft?.original ?? disk); live.loaded++;")
         inject("src/repository/Workspace.tsx","  live.sessions++;", """  live.sessions++;
   live.visit=async i=>{
-    const kind="KIND", wait=(ms:number)=>new Promise<void>(done=>setTimeout(done,ms));
+    const kind:string="KIND", wait=(ms:number)=>new Promise<void>(done=>setTimeout(done,ms));
     const file=w.files().find(f=>f.path==="sample"+(kind==="merge"?0:i%12)+".ts");
     if(!file)throw Error("fixture file unavailable");
     if(kind==="editor")w.editorPath.set(file.path);

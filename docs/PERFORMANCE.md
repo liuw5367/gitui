@@ -210,3 +210,7 @@ python3 scripts/performance/memory.py --runner .nsh/package/review/GitUI.app/Con
 `--runner` 将本机可信的可执行文件复制到临时测试包并对副本临时签名。原包保持不变。探针关闭更新检查，使用临时仓库和带计数器的应用代码。与 `--linked` 互斥。
 
 交付宿主在打开 200 条记录后，三次 Physical footprint 为 37.7、37.5、37.2 MiB，关窗后为 30.6 MiB。对应 RSS 为 104672、105456、100960、98512 KiB。开窗 CPU 快照为 1.1%、0.0%、1.0%。观察期较短，heap 和 vmmap 采样也会扰动进程。关窗后行、提交与会话均为零，宿主和系统框架仍在运行。
+
+### Merge View 反复打开
+
+`python3 scripts/performance/memory.py --surface merge --cycles 50` 使用独立应用 ID 的 NSH 存储及临时仓库，直接进入三栏，每次隐藏后断言挂载数归零。2026-12-25 在 NSH 0.11.0 完整预构建宿主上，50 次加载完成，每次开窗有一份合并视图，关窗时视图、会话、历史行和活动 Git 命令均为零。首次和末次打开 RSS 分别为 127968 和 150320 KiB，关窗后为 149488 KiB。RSS 仍有增长，这项测试证明视图能够卸载，不能单凭该结果断定原生堆完全释放，也不能同 Physical footprint 混用。
