@@ -59,13 +59,43 @@ def choose_blocks(raw, picks):
     return "".join(out).encode()
 
 
-for style in sys.argv[1:] or ["merge","diff3","zdiff3","rebase","cherry-pick","stash","auto","auto-diff3","inline","full"]:
+for style in sys.argv[1:] or ["merge","diff3","zdiff3","rebase","cherry-pick","stash","auto","auto-diff3","inline","full","suggestion"]:
     with tempfile.TemporaryDirectory(dir="/private/tmp",prefix="gitui-blocks-") as folder:
         repo=Path(folder)
         git("init","-qb","main")
         git("config","merge.conflictStyle","diff3" if style=="auto-diff3" else style if style in ["diff3","zdiff3"] else "merge")
         file=repo/"例 test.txt"
         Path("files.local/shots").mkdir(parents=True,exist_ok=True)
+        if style=="suggestion":
+            for branch,value in [("base","a=1, b=2"),("topic","a=1, b=3"),("main","a=4, b=2")]:
+                if branch=="topic":
+                    git("switch","-qc","topic")
+                if branch=="main":
+                    git("switch","-q","main")
+                file.write_text(value+"\n")
+                git("add",".")
+                git("commit","-qm","Seed" if branch=="base" else branch)
+            assert subprocess.run(["/usr/bin/git","merge","topic"],cwd=repo,env=env).returncode==1
+            drive("""
+await app.press("Review conflicts")
+await app.waitUntil(()=>app.value("Result")==="a=1, b=2\\n")
+await app.press("Ignore left block")
+await app.waitUntil(()=>app.texts().includes("1 unresolved"))
+await app.press("Merge suggestion")
+await app.waitUntil(()=>app.value("Result")==="a=4, b=3\\n")
+await app.press("Block actions")
+await app.chooseMenuItem("Both: right then left")
+await app.waitUntil(()=>app.value("Result")==="a=1, b=3\\na=4, b=2\\n")
+await app.press("Block actions")
+await app.chooseMenuItem("Reset block")
+await app.waitUntil(()=>app.texts().includes("1 unresolved"))
+await app.press("Merge suggestion")
+await app.press("Apply result")
+await app.press("Confirm result")
+await app.waitUntil(()=>app.texts().includes("Apply result succeeded"))
+""","Conflicts")
+            assert file.read_bytes()==b"a=4, b=3\n" and git("show",":"+file.name)=="a=4, b=3"
+            continue
         if style.startswith("auto"):
             file.write_text("title\na\nb\nlast\n")
             git("add",".")

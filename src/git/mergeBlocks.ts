@@ -1,3 +1,4 @@
+import { mergeIndependent } from "./mergeEdits";
 import { previewLimit } from "./previewLimit";
 
 export type PickSide = "Left" | "Right" | "Both";
@@ -265,52 +266,37 @@ export function replacementPatch(source: { text: string; pathHeader: string }, r
   );
 }
 
-// 普通 merge 标记不带祖先。只有用相同行数切分且所有块外内容逐字匹配时才恢复基线。
+// 用整段公共上下文作为唯一边界，允许祖先行数与两侧不同。所有区间验证成功后才更新。
 export function recoverBase(source: MergeSource, original: string) {
-  const blocks = source.blocks;
-  if (
-    blocks.some(
-      (b) => b.base !== undefined || b.left.split("\n").length !== b.right.split("\n").length,
-    )
-  )
-    return;
+  const { blocks, text } = source;
+  if (!blocks.length || blocks.some((b) => b.base !== undefined)) return;
+  const prefix = text.slice(0, blocks[0].start);
+  if (!original.startsWith(prefix)) return;
   const bases: string[] = [];
-  let start = 0,
-    pos = 0;
-  for (const b of blocks) {
-    const before = source.text.slice(start, b.start);
-    if (!original.startsWith(before, pos)) return;
-    pos += before.length;
-    const left = pos;
-    const count = b.left.split("\n").length - 1;
-    for (let i = 0; i < count; i++) {
-      const end = original.indexOf("\n", pos);
-      if (end < 0) return;
-      pos = end + 1;
-    }
-    bases.push(original.slice(left, pos));
-    start = b.end;
+  let pos = prefix.length;
+  for (let i = 0; i < blocks.length; i++) {
+    const gap = text.slice(blocks[i].end, blocks[i + 1]?.start);
+    const last = i === blocks.length - 1;
+    const end = last ? original.length - gap.length : original.indexOf(gap, pos);
+    if (
+      end < pos ||
+      !original.startsWith(gap, end) ||
+      (end > 0 && gap && original[end - 1] !== "\n")
+    )
+      return;
+    if (!last && (!gap || original.indexOf(gap, end + 1) >= 0)) return;
+    bases.push(original.slice(pos, end));
+    pos = end + gap.length;
   }
-  if (original.slice(pos) !== source.text.slice(start)) return;
-  blocks.forEach((b, i) => (b.base = bases[i]));
+  blocks.forEach((block, i) => (block.base = bases[i]));
 }
 
-// 仅合并双方相同或只有一方改过的行。插删错位和同一行的两种修改交给用户。
 export function autoPick(b: Block): Selection {
   const auto = (text: string) => ({ text, automatic: true });
   if (b.left === b.right) return auto(b.left);
   if (b.base === undefined) return;
   if (b.base === b.left) return auto(b.right);
   if (b.base === b.right) return auto(b.left);
-  const base = b.base.split("\n"),
-    left = b.left.split("\n"),
-    right = b.right.split("\n");
-  if (left.length !== base.length || right.length !== base.length) return;
-  const result: string[] = [];
-  for (let i = 0; i < base.length; i++) {
-    if (left[i] === right[i] || base[i] === right[i]) result.push(left[i]);
-    else if (base[i] === left[i]) result.push(right[i]);
-    else return;
-  }
-  return auto(result.join("\n"));
+  const text = mergeIndependent(b.base, b.left, b.right);
+  if (text !== undefined) return auto(text);
 }

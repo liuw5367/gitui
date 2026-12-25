@@ -6,10 +6,11 @@ import { shortcut } from "../settings/shortcuts";
 import { chinese, t } from "../settings/i18n";
 import { settings } from "../settings/store";
 import { cleanup, computed, effect, signal, View } from "nsh";
-import { DiffView, Editor, type DiffViewRef, type EditorRef } from "nsh/base";
+import { MenuButton, DiffView, Editor, type DiffViewRef, type EditorRef } from "nsh/base";
 import { colors } from "../design/theme";
 import { Button, Hint, Label } from "../ui/Controls";
 import { CopyButton } from "../ui/Copy";
+import { simpleCandidate } from "../git/mergeEdits";
 import { applyBlocks, resolveFile, type Choice, type Conflict } from "../git/conflicts";
 import { loadConflictSources, type ConflictSources } from "../git/conflictSources";
 import {
@@ -555,6 +556,34 @@ export function MergeViewer(p: { w: Workbench; conflict: Conflict; source: Merge
       ];
     });
   }
+  const editableBlock = () =>
+    !locked() && fullSpans()[index()]?.reliable && !fullSpans()[index()]?.manual;
+  const candidate = computed(() => simpleCandidate(source.blocks[index()]));
+  function chooseResult(id: string) {
+    if (!editableBlock()) return;
+    const i = index(),
+      b = source.blocks[i];
+    if (id === "Left" || id === "Right" || id === "Both") blockPick(i, selectionSides(id));
+    else if (id === "reverse") blockPick(i, selectionSides({ text: b.right + b.left }));
+    else if (id === "base" && b.base !== undefined) blockPick(i, selectionSides({ text: b.base }));
+    else if (id === "reset") blockPick(i, selectionSides(undefined));
+    else if (id === "simple" && candidate() !== undefined)
+      blockPick(i, selectionSides({ text: candidate()! }));
+    else if (id === "auto") blockPick(i, selectionSides(autoPick(b)));
+  }
+  function blockActions() {
+    const b = source.blocks[index()];
+    const items = [
+      { id: "Left", label: t("Accept left block") },
+      { id: "Right", label: t("Accept right block") },
+      { id: "Both", label: t("Both: left then right") },
+      { id: "reverse", label: t("Both: right then left") },
+    ];
+    if (b.base !== undefined) items.push({ id: "base", label: t("Keep base") });
+    if (autoPick(b)) items.push({ id: "auto", label: t("Auto merge") });
+    items.push({ id: "reset", label: t("Reset block") });
+    return items;
+  }
   function center() {
     return (
       <View
@@ -570,7 +599,33 @@ export function MergeViewer(p: { w: Workbench; conflict: Conflict; source: Merge
           class="flex-row items-center px-2"
           style={{ height: 32, backgroundColor: colors().sidebar }}
         >
-          <Label text={t("Result")} bold size="meta" grow />
+          <Label
+            text={
+              picks()[index()]?.automatic && !fullSpans()[index()].manual
+                ? t("Auto merged")
+                : t("Result")
+            }
+            bold
+            size="meta"
+            grow
+          />
+          <If when={editableBlock()}>
+            <If when={candidate() !== undefined && !resolvedAt(index())}>
+              <Button
+                compact
+                small
+                label="Merge suggestion"
+                action={() => chooseResult("simple")}
+              />
+            </If>
+            <MenuButton
+              accessibilityLabel="Block actions"
+              items={blockActions()}
+              onSelect={(e) => chooseResult(e.id)}
+            >
+              <Label text={t("Block") + " " + (index() + 1) + " ▾"} tone="accent" size="meta" />
+            </MenuButton>
+          </If>
         </View>
         <Editor
           class="flex-1"

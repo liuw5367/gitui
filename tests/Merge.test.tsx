@@ -275,3 +275,26 @@ test("late and out-of-order follower events never take control, explicit input s
   fire(0, 900);
   expect(writes.length).toBe(6);
 });
+
+import { mergeIndependent, simpleCandidate } from "../src/git/mergeEdits";
+test("edits use base coordinates and refuse ambiguous repeated lines, moves and overlaps", () => {
+  expect(mergeIndependent("a\nb\nc\n", "log\na\nb\nc\n", "a\nb\nC\n")).toBe("log\na\nb\nC\n");
+  expect(mergeIndependent("a\nb\nc", "b\nc", "a\nb\nC")).toBe("b\nC");
+  expect(mergeIndependent("a\nb\n", "b\n", "A\nb\n")).toBe(undefined);
+  expect(mergeIndependent("a\nb\n", "a\nx\nb\n", "a\ny\nb\n")).toBe(undefined);
+  expect(mergeIndependent("a\na\n", "a\n", "A\na\n")).toBe(undefined);
+  expect(mergeIndependent("a\nb\n", "b\na\n", "a\nB\n")).toBe(undefined);
+  const data = source("start\n" + second + "end")!;
+  recoverBase(data, "start\nold\ntext\nend");
+  expect(data.blocks[0].base).toBe("old\ntext\n");
+});
+test("single-line independent edits produce suggestions only", () => {
+  const b = {
+    base: "😀 timeout=1000, retry=2\r\n",
+    left: "😀 timeout=3000, retry=2\r\n",
+    right: "😀 timeout=1000, retry=5\r\n",
+  };
+  expect(simpleCandidate(b)).toBe("😀 timeout=3000, retry=5\r\n");
+  expect(simpleCandidate({ ...b, right: "😀 timeout=5000, retry=2\r\n" })).toBe(undefined);
+  expect(simpleCandidate({ ...b, base: undefined })).toBe(undefined);
+});
