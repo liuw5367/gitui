@@ -66,6 +66,58 @@ test("automatic resolutions preserve line endings, reject overlaps and unmatched
 });
 
 import { resultRanges, sideSelection, selectionSides, chooseSide } from "../src/git/mergeBlocks";
+import { initialSpans, trackSpans, replaceBlock, lineColumn } from "../src/git/fullResult";
+test("full result spans follow manual edits without resetting user text", () => {
+  const data = source("head\n" + first + "gap\n" + second + "tail")!;
+  const picks = ["Left", "Right"] as const;
+  let text = assemble(data, [...picks]);
+  let spans = initialSpans(data, [...picks]);
+  expect(text.slice(spans[0].start, spans[0].end)).toBe("ours\r\n");
+  const beforeInsert = "NEW " + text;
+  spans = trackSpans(text, beforeInsert, spans);
+  expect(spans[0].start).toBe(9);
+  expect(spans[0].manual).toBe(false);
+  text = beforeInsert;
+
+  // 在第一个块内插入内容：只标记第一个块为手工修改，第二个块按增量平移。
+  const insertAt = spans[0].start + 2,
+    inserted = text.slice(0, insertAt) + "X" + text.slice(insertAt);
+  const secondStartBefore = spans[1].start;
+  spans = trackSpans(text, inserted, spans);
+  expect(spans[0].manual).toBe(true);
+  expect(spans[1].manual).toBe(false);
+  expect(spans[1].start).toBe(secondStartBefore + 1);
+  text = inserted;
+
+  // 显式块替换：覆盖手工修改块并平移后续块。
+  const replaced = replaceBlock(text, 0, "chosen\n", spans);
+  text = replaced.text;
+  spans = replaced.spans;
+  expect(spans[0].manual).toBe(false);
+  expect(text.slice(spans[0].start, spans[0].end)).toBe("chosen\n");
+  expect(text.startsWith("NEW head\n")).toBe(true);
+  expect(text.endsWith("tail")).toBe(true);
+
+  // 删除跨越两个块时保留全文并给出不重叠或停用标记。
+  const start = spans[0].start + 1,
+    end = spans[1].end - 1,
+    cut = text.slice(0, start) + text.slice(end);
+  spans = trackSpans(text, cut, spans);
+  expect(spans[0].manual).toBe(true);
+  for (const span of spans) {
+    expect(span.start).toBeGreaterThanOrEqual(0);
+    expect(span.end).toBeGreaterThanOrEqual(span.start);
+    expect(span.end).toBeLessThanOrEqual(cut.length);
+  }
+  expect(lineColumn(cut, spans[1].start).line).toBeGreaterThanOrEqual(
+    lineColumn(cut, spans[0].start).line,
+  );
+});
+test("mergePatch accepts an explicit full override even when picks are incomplete", () => {
+  const data = source(first)!;
+  expect(mergePatch(data, [], "resolved\n")).toContain("+resolved");
+  expect(() => mergePatch(data, ["Left"], "<<<<<<< HEAD")).toThrow();
+});
 test("side picks keep accept and ignore independent without overwriting manual edits", () => {
   const undecided = selectionSides(undefined);
   expect(sideSelection(undecided)).toBe(undefined);

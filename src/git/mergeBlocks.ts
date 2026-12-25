@@ -192,7 +192,8 @@ function patchLines(text: string, prefix: string) {
 }
 
 export function mergePatch(source: MergeSource, picks: Selection[], full?: string) {
-  if (source.blocks.some((_, i) => !picks[i])) throw Error("Resolve every conflict first.");
+  if (full === undefined && source.blocks.some((_, i) => !picks[i]))
+    throw Error("Resolve every conflict first.");
   const result = full ?? assemble(source, picks);
   if (
     result
