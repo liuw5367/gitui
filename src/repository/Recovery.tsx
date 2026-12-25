@@ -5,8 +5,8 @@ import { MenuButton } from "nsh/base";
 import { colors } from "../design/theme";
 import { Label, Button } from "../ui/Controls";
 import { pending, type Pending } from "../git/operation";
-import { CommitPreview } from "./CommitPreview";
 import { commitById } from "../git/history";
+import { shortSha } from "../git/parse";
 import type { Commit } from "../git/parse";
 import { recover, type Resolution } from "../git/recovery";
 import type { Workbench } from "./workbench";
@@ -50,6 +50,15 @@ export function Recovery(p: { w: Workbench }) {
   function execute() {
     const choice = confirm();
     if (choice) perform(choice.state, choice.action, choice.path);
+  }
+  function confirmMessage(choice: { action: Resolution; path?: string }) {
+    return choice.path
+      ? "Stage edited file: " + choice.path
+      : choice.action === "Skip"
+        ? "Discard resolution edits and skip the current commit?"
+        : choice.action === "Abort"
+          ? "Discard resolution edits and abort?"
+          : "Continue with the staged resolution?";
   }
   return (
     <If
@@ -101,40 +110,47 @@ export function Recovery(p: { w: Workbench }) {
               />
             </View>
             <View class="flex-1" />
-            <View class="flex-row items-center gap-2">
-              <Button
-                label="Abort"
-                disabled={!!w.writing()}
-                action={() => confirm.set({ state: state(), action: "Abort" })}
-              />
-              <If when={state().kind !== "Merge" && state().kind !== "Revert"}>
-                <Button
-                  label="Skip"
-                  disabled={!!w.writing()}
-                  action={() => confirm.set({ state: state(), action: "Skip" })}
-                />
-              </If>
-              <If
-                when={conflicts().length}
-                else={
+            <If
+              when={confirm()}
+              else={
+                <View class="flex-row items-center gap-2">
                   <Button
-                    primary
-                    label="Continue"
+                    label="Abort"
                     disabled={!!w.writing()}
-                    action={() => perform(state(), "Continue")}
+                    action={() => confirm.set({ state: state(), action: "Abort" })}
                   />
-                }
-              >
-                <MenuButton
-                  accessibilityLabel="Resolved files"
-                  items={conflicts().map((f) => ({ id: f.path, label: f.path }))}
-                  onSelect={(e) => perform(state(), "Mark resolved", e.id)}
-                >
-                  <Label text={t("Mark resolved…")} tone="accent" />
-                </MenuButton>
-                <Button label="Review conflicts" primary action={review} />
-              </If>
-            </View>
+                  <If when={state().kind !== "Merge" && state().kind !== "Revert"}>
+                    <Button
+                      label="Skip"
+                      disabled={!!w.writing()}
+                      action={() => confirm.set({ state: state(), action: "Skip" })}
+                    />
+                  </If>
+                  <If
+                    when={conflicts().length}
+                    else={
+                      <Button
+                        primary
+                        label="Continue"
+                        disabled={!!w.writing()}
+                        action={() => perform(state(), "Continue")}
+                      />
+                    }
+                  >
+                    <MenuButton
+                      accessibilityLabel="Resolved files"
+                      items={conflicts().map((f) => ({ id: f.path, label: f.path }))}
+                      onSelect={(e) => perform(state(), "Mark resolved", e.id)}
+                    >
+                      <Label text={t("Mark resolved…")} tone="accent" />
+                    </MenuButton>
+                    <Button label="Review conflicts" primary action={review} />
+                  </If>
+                </View>
+              }
+            >
+              {(choice) => <Label size="meta" tone="negative" text={confirmMessage(choice())} />}
+            </If>
           </View>
           <If when={confirm()}>
             {(choice) => (
@@ -143,25 +159,21 @@ export function Recovery(p: { w: Workbench }) {
                   testID="recovery-confirm-divider"
                   style={{ height: 1, backgroundColor: colors().line }}
                 />
-                <View class="px-3 py-2 gap-2" style={{ backgroundColor: colors().removal }}>
-                  <If when={commits().length}>
-                    <CommitPreview rows={commits()} />
-                  </If>
+                <View class="px-3 py-1">
                   <View class="flex-row items-center gap-2">
-                    <Label
-                      grow
-                      size="meta"
-                      tone="negative"
-                      text={
-                        choice().path
-                          ? "Stage edited file: " + choice().path
-                          : choice().action === "Skip"
-                            ? "Discard resolution edits and skip the current commit?"
-                            : choice().action === "Abort"
-                              ? "Discard resolution edits and abort?"
-                              : "Continue with the staged resolution?"
-                      }
-                    />
+                    <View class="flex-1 min-w-0">
+                      <If when={commits()[0]}>
+                        {(row) => (
+                          <View
+                            class="flex-row items-center gap-2 px-2 rounded-md"
+                            style={{ height: 25, backgroundColor: colors().sidebar }}
+                          >
+                            <Label text={shortSha(row().sha)} mono tone="muted" size="small" />
+                            <Label text={row().title} size="meta" grow />
+                          </View>
+                        )}
+                      </If>
+                    </View>
                     <Button label="Cancel" action={() => confirm.set(null)} />
                     <Button primary label={"Confirm " + choice().action} action={execute} />
                   </View>
