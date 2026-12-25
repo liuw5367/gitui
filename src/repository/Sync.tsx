@@ -68,8 +68,8 @@ export function SyncMenu(p: { w: Workbench; available: () => boolean }) {
   );
   const buttons = [
     { label: "Fetch", icon: "Fetch" },
-    { label: "Pull", icon: "ArrowDown" },
-    { label: "Push", icon: "ArrowUp" },
+    { label: "Pull", icon: "MoveDownLeft" },
+    { label: "Push", icon: "MoveUpRight" },
   ] as const;
   return (
     <Each of={buttons}>

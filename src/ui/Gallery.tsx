@@ -38,8 +38,8 @@ const pages = [
   { name: "Merge Preview", icon: "GitMerge", hint: "Native three-pane editor" },
 ] as const;
 const glyphs: IconName[][] = [
-  ["GitBranch", "GitCommitHorizontal", "GitMerge", "FolderGit2"],
-  ["ArrowDown", "ArrowUp", "RefreshCw", "Save", "Check"],
+  ["GitBranch", "GitCompare", "GitCommitHorizontal", "GitMerge", "FolderGit2"],
+  ["ArrowDown", "ArrowUp", "MoveDownLeft", "MoveUpRight", "RefreshCw", "Save", "Check"],
   ["PanelLeft", "Maximize2", "Minimize2", "Columns2"],
   ["Folder", "FileCode", "FileText", "Copy"],
   ["Keyboard", "Rows2"],
@@ -93,7 +93,7 @@ function Examples() {
             icon="RefreshCw"
             action={() => feedback.set("Refreshed")}
           />
-          <Button label="Push" icon="ArrowUp" disabled action={() => {}} />
+          <Button label="Push" icon="MoveUpRight" disabled action={() => {}} />
         </View>
         <Label text={feedback()} tone="muted" size="meta" />
       </Section>

@@ -66,7 +66,7 @@ export function Shell() {
           {(action, index) => (
             <Button
               label={action()}
-              icon={index() === 0 ? "RefreshCw" : index() === 1 ? "ArrowDown" : "ArrowUp"}
+              icon={index() === 0 ? "RefreshCw" : index() === 1 ? "MoveDownLeft" : "MoveUpRight"}
               compact={narrow()}
               disabled
               action={() => {}}
