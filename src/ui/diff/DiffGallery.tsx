@@ -3,6 +3,7 @@ import { signal, View } from "nsh";
 import { DiffView, type DiffViewRef } from "nsh/base";
 import { Button, Label, Segments } from "../Controls";
 import { LayoutButton } from "./LayoutButton";
+import { WrapButton } from "./WrapButton";
 import type { Preferences } from "./preferences";
 
 const patch = `diff --git a/theme.ts b/theme.ts
@@ -24,6 +25,7 @@ const patch = `diff --git a/theme.ts b/theme.ts
 export function DiffGallery() {
   let view: DiffViewRef | undefined;
   const layout = signal<Preferences["mode"]>("Split");
+  const wrap = signal(false);
   const inline = signal("Word");
   const source = signal("Patch");
   const note = signal("Select line numbers or inspect the changes");
@@ -88,6 +90,7 @@ export function DiffGallery() {
           />
         </View>
         <LayoutButton mode={layout()} change={layout.set} />
+        <WrapButton wrap={wrap()} toggle={() => wrap.set(!wrap())} />
         <Button label="Inspect" action={() => void inspect()} />
       </View>
       <View style={{ width: 235 }}>
@@ -124,6 +127,7 @@ export function DiffGallery() {
         }
         selectLineOnPress
         lineNumbers
+        softWrap={wrap()}
         styles={diffStyles()}
         inline={inline() === "Word" ? "word" : inline() === "Character" ? "char" : "none"}
         contextLines={3}

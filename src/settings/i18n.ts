@@ -433,6 +433,8 @@ const zh: Record<string, string> = {
   "Syntax highlighting": "语法高亮",
   "Line numbers": "行号",
   "Soft wrap": "自动换行",
+  "Soft wrap on": "自动换行：开",
+  "Soft wrap off": "自动换行：关",
   "Inline differences": "行内差异",
   More: "更多",
   "Select change": "选择修改块",

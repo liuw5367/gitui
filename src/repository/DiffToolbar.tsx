@@ -3,6 +3,7 @@ import { t } from "../settings/i18n";
 import { colors } from "../design/theme";
 import { Button, Label } from "../ui/Controls";
 import { LayoutButton } from "../ui/diff/LayoutButton";
+import { WrapButton } from "../ui/diff/WrapButton";
 import type { Preferences } from "../ui/diff/preferences";
 import type { navigation } from "../ui/diff/navigation";
 
@@ -46,6 +47,7 @@ export function DiffToolbar(p: {
         />
       </If>
       <LayoutButton mode={p.options.mode} change={(mode) => p.save({ mode })} />
+      <WrapButton wrap={p.options.wrap} toggle={() => p.save({ wrap: !p.options.wrap })} />
       <If when={!p.fixedPatch && p.expand}>
         <Button
           compact

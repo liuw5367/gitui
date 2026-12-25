@@ -1,6 +1,8 @@
 import { diffStyles } from "../ui/diff/display";
 import { mergeScroll } from "../ui/diff/mergeScroll";
 import { MergeSide } from "../ui/diff/MergeSide";
+import { WrapButton } from "../ui/diff/WrapButton";
+import { saveCodeStyle } from "../settings/code";
 import { shortcut } from "../settings/shortcuts";
 import { chinese, t } from "../settings/i18n";
 import { settings } from "../settings/store";
@@ -62,14 +64,16 @@ export type MergeHeader = {
   toggleCompare: () => void;
   toggleFull: () => void;
   wholeFile: () => void;
+  wrap: () => boolean;
+  toggleWrap: () => void;
 };
 export const mergeHeader = signal<MergeHeader | null>(null);
 
 export function MergeHeaderTools(p: { state: MergeHeader; width: () => number }) {
   const s = p.state;
-  const wide = () => p.width() >= 720;
+  const wide = () => p.width() >= 820;
   return (
-    <View class="flex-row items-center gap-1">
+    <View class="flex-row items-center gap-0.5">
       <Button
         compact
         label="Previous conflict"
@@ -80,7 +84,7 @@ export function MergeHeaderTools(p: { state: MergeHeader; width: () => number })
       <View
         role="button"
         accessibilityLabel="Conflict list"
-        class="flex-row items-center gap-1 rounded-md px-1.5 hover:bg-black/5 dark:hover:bg-white/10"
+        class="flex-row items-center gap-0.5 rounded-md px-1 hover:bg-black/5 dark:hover:bg-white/10"
         onPress={s.openList}
       >
         <Label text={s.index() + 1 + " / " + s.total() + " · L" + s.line()} mono size="meta" />
@@ -132,6 +136,7 @@ export function MergeHeaderTools(p: { state: MergeHeader; width: () => number })
           action={s.toggleCompare}
         />
       </If>
+      <WrapButton wrap={s.wrap()} toggle={s.toggleWrap} />
       <Button
         compact
         icon={s.complete() ? "Columns2" : "Maximize2"}
@@ -854,6 +859,15 @@ export function MergeViewer(p: {
     toggleCompare: () => compare.set(!compare()),
     toggleFull: () => (complete() ? leaveFull() : enterFull()),
     wholeFile: () => p.close(),
+    wrap: () => prefs().wrap,
+    toggleWrap: () => {
+      void saveCodeStyle({ ...prefs(), wrap: !prefs().wrap }).catch(() => {
+        w.errors.update((errors) => ({
+          ...errors,
+          DiffSettings: "Could not save Diff settings",
+        }));
+      });
+    },
   };
   // 只在当前实例未过期时向 Viewer 标题栏提供工具栏，卸载或过期时让出位置。
   effect(() => {

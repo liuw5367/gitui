@@ -1,6 +1,7 @@
 import { signal, View } from "nsh";
 import { mergeScroll } from "./mergeScroll";
 import { diffStyles } from "./display";
+import { WrapButton } from "./WrapButton";
 import { DiffView, type DiffViewRef, Editor, type EditorRef } from "nsh/base";
 import { Button, Label } from "../Controls";
 import { colors } from "../../design/theme";
@@ -27,8 +28,9 @@ export function MergeGallery() {
       [3, 4, 72, 73],
     ],
     () => 18,
-    () => false,
+    () => wrap(),
   );
+  const wrap = signal(false);
   const status = signal("Two sample changes · in memory");
   const current = signal(0);
   const result = signal(values[1]);
@@ -66,6 +68,7 @@ export function MergeGallery() {
         <Button label="First" action={() => jump(0)} />
         <Label text={current() + 1 + " / 2"} mono />
         <Button label="Last" action={() => jump(1)} />
+        <WrapButton wrap={wrap()} toggle={() => wrap.set(!wrap())} />
         <Button
           label="Reset sample"
           action={() => {
@@ -106,7 +109,7 @@ export function MergeGallery() {
                     fontFamily="Menlo"
                     fontSize={12}
                     lineHeight={18}
-                    softWrap={false}
+                    softWrap={wrap()}
                     oldValue={index() === 0 ? values[0] : common}
                     newValue={index() === 0 ? common : values[2]}
                     ref={(node) => {
@@ -129,7 +132,7 @@ export function MergeGallery() {
                   fontFamily="Menlo"
                   fontSize={12}
                   lineHeight={18}
-                  softWrap={false}
+                  softWrap={wrap()}
                   scrollBeyondLastLine={false}
                   value={result()}
                   onChange={(e) => result.set(e.value)}
