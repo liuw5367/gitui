@@ -631,7 +631,7 @@ export function MergeViewer(p: {
               {(item) => (
                 <Button
                   small
-                  label={String(item().i + 1)}
+                  label={"Block " + (item().i + 1)}
                   primary={item().i === index()}
                   tone={selections()[item().i] ? undefined : "negative"}
                   action={() => {

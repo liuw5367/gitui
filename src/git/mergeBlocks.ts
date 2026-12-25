@@ -12,7 +12,8 @@ export type SidePicks = {
 };
 
 // 只有两侧都决定或存在手动文本时才有最终结果；双方都忽略得到空文本。
-export function sideSelection(pick: SidePicks): Selection {
+export function sideSelection(pick?: SidePicks): Selection {
+  if (!pick) return undefined;
   if (pick.text !== undefined) return { text: pick.text, automatic: pick.automatic };
   if (pick.left === "undecided" || pick.right === "undecided") return undefined;
   if (pick.left === "accept" && pick.right === "accept") return "Both";
@@ -37,18 +38,19 @@ export function selectionSides(selection: Selection): SidePicks {
 
 // 忽略一侧不会替另一侧做决定，也不会覆盖手动编辑内容。
 export function chooseSide(
-  pick: SidePicks,
+  pick: SidePicks | undefined,
   side: "left" | "right",
   state: "accept" | "ignore",
 ): SidePicks {
-  if (pick.text !== undefined) return pick;
-  return { ...pick, [side]: state };
+  const base = pick ?? { left: "undecided", right: "undecided" };
+  if (base.text !== undefined) return base;
+  return { ...base, [side]: state };
 }
 export type MergeDraft = {
   text: string;
   stages: string;
   index: number;
-  picks: Selection[];
+  picks: (SidePicks | undefined)[];
   full?: string;
 };
 export type Block = {
