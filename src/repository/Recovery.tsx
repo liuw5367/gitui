@@ -143,7 +143,7 @@ export function Recovery(p: { w: Workbench }) {
                   testID="recovery-confirm-divider"
                   style={{ height: 1, backgroundColor: colors().line }}
                 />
-                <View class="px-3 py-1 gap-1">
+                <View class="px-3 py-2 gap-2" style={{ backgroundColor: colors().removal }}>
                   <If when={commits().length}>
                     <CommitPreview rows={commits()} />
                   </If>
