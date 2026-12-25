@@ -2,6 +2,48 @@ import { previewLimit } from "./previewLimit";
 
 export type PickSide = "Left" | "Right" | "Both";
 export type Selection = PickSide | { text: string; automatic?: boolean } | undefined;
+export type SideState = "accept" | "ignore" | "undecided";
+// 逐侧接受/忽略状态。text 为手动编辑覆盖，存在时不接受侧按钮直接改写。
+export type SidePicks = {
+  left: SideState;
+  right: SideState;
+  text?: string;
+  automatic?: boolean;
+};
+
+// 只有两侧都决定或存在手动文本时才有最终结果；双方都忽略得到空文本。
+export function sideSelection(pick: SidePicks): Selection {
+  if (pick.text !== undefined) return { text: pick.text, automatic: pick.automatic };
+  if (pick.left === "undecided" || pick.right === "undecided") return undefined;
+  if (pick.left === "accept" && pick.right === "accept") return "Both";
+  if (pick.left === "accept") return "Left";
+  if (pick.right === "accept") return "Right";
+  return { text: "" };
+}
+
+export function selectionSides(selection: Selection): SidePicks {
+  if (selection === undefined) return { left: "undecided", right: "undecided" };
+  if (typeof selection === "object")
+    return {
+      left: "undecided",
+      right: "undecided",
+      text: selection.text,
+      automatic: selection.automatic,
+    };
+  if (selection === "Both") return { left: "accept", right: "accept" };
+  if (selection === "Left") return { left: "accept", right: "ignore" };
+  return { left: "ignore", right: "accept" };
+}
+
+// 忽略一侧不会替另一侧做决定，也不会覆盖手动编辑内容。
+export function chooseSide(
+  pick: SidePicks,
+  side: "left" | "right",
+  state: "accept" | "ignore",
+): SidePicks {
+  if (pick.text !== undefined) return pick;
+  return { ...pick, [side]: state };
+}
 export type MergeDraft = {
   text: string;
   stages: string;

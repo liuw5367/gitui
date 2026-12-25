@@ -65,7 +65,25 @@ test("automatic resolutions preserve line endings, reject overlaps and unmatched
   expect(source(first)!.blocks[0].base).toBe("old\r\n");
 });
 
-import { resultRanges } from "../src/git/mergeBlocks";
+import { resultRanges, sideSelection, selectionSides, chooseSide } from "../src/git/mergeBlocks";
+test("side picks keep accept and ignore independent without overwriting manual edits", () => {
+  const undecided = selectionSides(undefined);
+  expect(sideSelection(undecided)).toBe(undefined);
+  const leftIgnored = chooseSide(undecided, "left", "ignore");
+  expect(sideSelection(leftIgnored)).toBe(undefined);
+  const takeRight = chooseSide(leftIgnored, "right", "accept");
+  expect(sideSelection(takeRight)).toBe("Right");
+  expect(chooseSide(takeRight, "left", "accept")).toEqual(selectionSides("Both"));
+  expect(sideSelection(chooseSide(selectionSides("Both"), "right", "ignore"))).toBe("Left");
+  expect(selectionSides("Left").left).toBe("accept");
+  expect(selectionSides("Left").right).toBe("ignore");
+  expect(sideSelection(chooseSide(selectionSides("Left"), "left", "ignore"))).toEqual({
+    text: "",
+  });
+  const manual = selectionSides({ text: "hand edited" });
+  expect(sideSelection(manual)).toEqual({ text: "hand edited" });
+  expect(chooseSide(manual, "left", "accept")).toEqual(manual);
+});
 test("result highlights follow deleted and manually expanded blocks", () => {
   const s = source("edited\n" + first + "middle\n" + second + "end")!;
   const rows = resultRanges(s, [{ text: "one\ntwo\nthree\n" }, "Right"]);
