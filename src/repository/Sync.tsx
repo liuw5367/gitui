@@ -7,9 +7,9 @@ import { Hint } from "../ui/Controls";
 import { t } from "../settings/i18n";
 import { shortSha } from "../git/parse";
 import { Scroll, View, signal, effect } from "nsh";
-import { Input, MenuButton } from "nsh/base";
+import { Input } from "nsh/base";
 import { colors } from "../design/theme";
-import { Button, Label } from "../ui/Controls";
+import { SelectControl, Button, Label } from "../ui/Controls";
 import { Icon } from "../ui/Icon";
 import { previewSync, refDestinations, sync, type SyncAction, type SyncRequest } from "../git/sync";
 import type { Workbench } from "./workbench";
@@ -339,64 +339,43 @@ function PushDialog(p: { w: Workbench; request: SyncRequest }) {
         <Scroll class="shrink">
           <View class="gap-3">
             <Label text={t("Source branch")} size="meta" tone="muted" />
-            <MenuButton
-              accessibilityLabel="Source branch"
-              style={dialogField()}
-              class="flex-row items-center gap-2"
-              items={branches().map((r) => ({
-                id: r.full,
-                label: r.name,
-                checked: r.full === source()?.full,
-              }))}
-              onSelect={(e) => {
-                const ref = branches().find((r) => r.full === e.id);
+            <SelectControl
+              label="Source branch"
+              value={source()?.full ?? ""}
+              items={branches().map((r) => ({ value: r.full, title: r.name }))}
+              change={(value) => {
+                const ref = branches().find((r) => r.full === value);
                 if (ref) {
                   source.set(ref);
                   targetBranch.set(initialTarget(ref, remote()));
                   resetForce();
                 }
               }}
-            >
-              <Label grow text={source()?.name ?? ""} />
-              <Icon name="ChevronDown" size={12} color={colors().muted} />
-            </MenuButton>
+            />
             <Label text={t("Remote")} size="meta" tone="muted" />
-            <MenuButton
-              accessibilityLabel="Push remote"
-              style={dialogField()}
-              class="flex-row items-center gap-2"
-              items={w
-                .remotes()
-                .map((name) => ({ id: name, label: name, checked: name === remote() }))}
-              onSelect={(e) => {
-                remote.set(e.id);
-                if (source()) targetBranch.set(initialTarget(source(), e.id));
+            <SelectControl
+              label="Push remote"
+              value={remote()}
+              items={w.remotes().map((value) => ({ value, title: value }))}
+              change={(value) => {
+                remote.set(value);
+                if (source()) targetBranch.set(initialTarget(source(), value));
                 resetForce();
               }}
-            >
-              <Label grow text={remote()} />
-              <Icon name="ChevronDown" size={12} color={colors().muted} />
-            </MenuButton>
+            />
             <Label text={t("Target branch")} size="meta" tone="muted" />
             <View class="flex-row items-center gap-2">
-              <MenuButton
-                accessibilityLabel="Choose target branch"
-                style={{ ...dialogField(), width: 190, flexShrink: 0 }}
-                class="flex-row items-center gap-2"
+              <SelectControl
+                label="Choose target branch"
+                width={190}
                 disabled={!destinations().length}
-                items={destinations().map((name) => ({
-                  id: name,
-                  label: name,
-                  checked: name === targetBranch(),
-                }))}
-                onSelect={(e) => {
-                  targetBranch.set(e.id);
+                value={targetBranch()}
+                items={destinations().map((value) => ({ value, title: value }))}
+                change={(value) => {
+                  targetBranch.set(value);
                   resetForce();
                 }}
-              >
-                <Label grow text={targetBranch()} />
-                <Icon name="ChevronDown" size={12} color={colors().muted} />
-              </MenuButton>
+              />
               <Input
                 autoFocus
                 class="flex-1"

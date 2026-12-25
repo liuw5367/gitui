@@ -175,13 +175,13 @@ export function Button(p: {
   );
 }
 
-export const selectTriggerClass =
+const selectTriggerClass =
   "flex-row items-center justify-between gap-2 hover:bg-black/5 dark:hover:bg-white/10 focus:bg-black/5 dark:focus:bg-white/10 active:opacity-60";
 
-export function selectTriggerStyle(width?: number) {
+function selectTriggerStyle(width?: number, compact?: boolean) {
   return {
     width,
-    height: layout.field,
+    height: compact ? layout.search : layout.field,
     paddingHorizontal: 8,
     borderRadius: layout.radius,
     borderWidth: 1,
@@ -205,25 +205,32 @@ export function SelectControl(p: {
   width?: number;
   popupWidth?: number;
   searchable?: boolean;
+  compact?: boolean;
+  disabled?: boolean;
+  placeholder?: string;
+  tone?: Tone;
   searchPlaceholder?: string;
   searchAccessibilityLabel?: string;
   emptyText?: string;
   change: (value: string) => void;
 }) {
-  const title = () => p.items.find((item) => item.value === p.value)?.title ?? p.value;
+  const title = () =>
+    p.items.find((item) => item.value === p.value)?.title ?? (p.value || p.placeholder || "");
   return (
     <Select
       accessibilityLabel={p.label}
       items={p.items}
       value={p.value}
+      disabled={p.disabled}
       cover={false}
       searchable={p.searchable}
       searchPlaceholder={p.searchPlaceholder}
       searchAccessibilityLabel={p.searchAccessibilityLabel}
       searchClass="rounded-md mb-1"
       searchStyle={{
-        height: 28,
-        paddingHorizontal: 12,
+        ...fieldStyle(),
+        borderWidth: 1,
+        borderColor: colors().line,
         fontFamily: uiFamily(),
         fontSize: type.body,
         color: colors().ink,
@@ -234,8 +241,12 @@ export function SelectControl(p: {
         if (e.value !== null) p.change(e.value);
       }}
       trigger={
-        <View class={selectTriggerClass} style={selectTriggerStyle(p.width)}>
-          <Label text={title()} grow />
+        <View
+          class={selectTriggerClass}
+          style={{ ...selectTriggerStyle(p.width, p.compact), opacity: p.disabled ? 0.48 : 1 }}
+          hoverStyle={p.disabled ? undefined : { borderColor: colors().accent }}
+        >
+          <Label text={title()} grow tone={p.tone} size={p.compact ? "meta" : "body"} />
           <Icon name="ChevronDown" size={14} color={colors().muted} />
         </View>
       }
@@ -247,9 +258,9 @@ export function SelectControl(p: {
         borderColor: colors().line,
         borderRadius: 10,
       }}
-      listClass="p-1 gap-0.5"
-      listStyle={{ maxHeight: 176 }}
-      itemClass="flex-row items-center h-7 px-2 rounded-md focus:bg-black/5 dark:focus:bg-white/10 selected:bg-[#DCEBFF] dark:selected:bg-[#213E64]"
+      listClass="gap-0.5"
+      listStyle={{ maxHeight: p.searchable ? 222 : 178 }}
+      itemClass="flex-row items-center h-7 px-2 rounded-md hover:bg-black/5 dark:hover:bg-white/10 focus:bg-black/5 dark:focus:bg-white/10 selected:bg-[#DCEBFF] dark:selected:bg-[#213E64]"
       itemStyle={{ color: colors().ink, fontSize: type.body, fontFamily: uiFamily() }}
     />
   );

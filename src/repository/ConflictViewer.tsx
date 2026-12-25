@@ -2,13 +2,13 @@ import { t } from "../settings/i18n";
 import { MergeViewer } from "./MergeViewer";
 import { DiffToolbar } from "./DiffToolbar";
 import { effect, Scroll, signal, Text, View } from "nsh";
-import { DiffView, Editor, MenuButton } from "nsh/base";
+import { DiffView, Editor } from "nsh/base";
 import { colors } from "../design/theme";
 import { diffStyles } from "../ui/diff/display";
 import { navigation } from "../ui/diff/navigation";
 import { shortcut } from "../settings/shortcuts";
 import type { Preferences } from "../ui/diff/preferences";
-import { Button, Label } from "../ui/Controls";
+import { SelectControl, Button, Label } from "../ui/Controls";
 import { CopyButton, Selectable } from "../ui/Copy";
 import { hasConflictMarkers } from "../git/mergeBlocks";
 import { sourceBranch } from "../git/conflictSources";
@@ -237,16 +237,17 @@ function WholeFileView(p: {
     <View class="flex-1">
       <If when={working !== undefined && readable}>
         <View class="flex-row items-center px-2 h-8">
-          <MenuButton
-            accessibilityLabel="Conflict comparison"
+          <SelectControl
+            label="Conflict comparison"
+            compact
+            width={158}
             disabled={!!choice() || busy()}
+            value={mode()}
             items={["Working result", "Compare sides", "Left vs working", "Right vs working"].map(
-              (id) => ({ id, label: t(id) }),
+              (value) => ({ value, title: t(value) }),
             )}
-            onSelect={(e) => mode.set(e.id)}
-          >
-            <Label text={t(mode()) + " ▾"} tone="accent" />
-          </MenuButton>
+            change={mode.set}
+          />
         </View>
       </If>
       <If

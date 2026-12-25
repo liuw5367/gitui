@@ -5,7 +5,14 @@ import { cleanup, computed, List, signal, Text, View } from "nsh";
 import { options, context } from "./BranchMenu";
 import { Input, MenuButton } from "nsh/base";
 import { colors, glyph, layout } from "../design/theme";
-import { Button, Hint, Label, iconButtonClass, iconButtonStyle } from "../ui/Controls";
+import {
+  SelectControl,
+  Button,
+  Hint,
+  Label,
+  iconButtonClass,
+  iconButtonStyle,
+} from "../ui/Controls";
 import { Icon } from "../ui/Icon";
 import { shortSha, commits, format, type Commit } from "../git/parse";
 import { CommitPreview } from "./CommitPreview";
@@ -256,24 +263,16 @@ function Confirm(p: { w: Workbench; request: Request }) {
               when={req.commits?.length === 1}
               else={<Label text={t("Select merge commits separately.")} tone="negative" />}
             >
-              <MenuButton
-                accessibilityLabel="Choose mainline"
+              <SelectControl
+                label="Choose mainline"
+                value={parent() ? String(parent()) : ""}
+                placeholder="Choose mainline parent…"
                 items={m().parents.map((id, i) => ({
-                  id: String(i + 1),
-                  label: "Parent " + (i + 1) + " · " + shortSha(id),
-                  checked: parent() === i + 1,
+                  value: String(i + 1),
+                  title: "Parent " + (i + 1) + " · " + shortSha(id),
                 }))}
-                onSelect={(e) => parent.set(Number(e.id))}
-              >
-                <Label
-                  text={
-                    parent()
-                      ? "Mainline · " + shortSha(m().parents[parent() - 1])
-                      : "Choose mainline parent…"
-                  }
-                  tone="accent"
-                />
-              </MenuButton>
+                change={(value) => parent.set(Number(value))}
+              />
             </If>
           )}
         </If>
@@ -365,17 +364,15 @@ function Confirm(p: { w: Workbench; request: Request }) {
       </If>
       <If when={network}>
         <If when={choices().length > 1}>
-          <MenuButton
-            accessibilityLabel="Choose remote"
+          <SelectControl
+            label="Choose remote"
+            value={selectedRemote()}
             items={choices().map((d) => ({
-              id: d.remote,
-              label: d.remote,
-              checked: d.remote === selectedRemote(),
+              value: d.remote,
+              title: t("Remote") + " · " + d.remote,
             }))}
-            onSelect={(e) => selectedRemote.set(e.id)}
-          >
-            <Label text={t("Remote") + " · " + selectedRemote() + " ▾"} tone="accent" />
-          </MenuButton>
+            change={selectedRemote.set}
+          />
         </If>
         <Label
           text={

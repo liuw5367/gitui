@@ -1,11 +1,9 @@
 import { t } from "../settings/i18n";
 import { List, View } from "nsh";
-import { MenuButton } from "nsh/base";
 import { colors } from "../design/theme";
 import { shortSha } from "../git/parse";
 import type { Row, Step } from "../git/rewrite";
-import { Button, Label } from "../ui/Controls";
-import { Icon } from "../ui/Icon";
+import { SelectControl, Button, Label } from "../ui/Controls";
 
 export function Sequence(p: { rows: Row[]; change: (rows: Row[]) => void }) {
   function change(row: Row, step: Step) {
@@ -34,26 +32,15 @@ export function Sequence(p: { rows: Row[]; change: (rows: Row[]) => void }) {
       >
         {(row) => (
           <View class="flex-row items-center gap-2 px-1" style={{ height: 34 }}>
-            <MenuButton
-              accessibilityLabel={"Action " + row().commit.title}
-              items={["pick", "squash", "fixup", "drop"].map((id) => ({
-                id,
-                label: id,
-                checked: id === row().step,
-              }))}
-              class="flex-row items-center"
-              style={{ width: 76 }}
-              onSelect={(e) => change(row(), e.id as Step)}
-            >
-              <Label
-                grow
-                text={row().step}
-                tone={row().step === "drop" ? "negative" : "accent"}
-                size="meta"
-                bold
-              />
-              <Icon name="ChevronDown" color={colors().muted} size={12} />
-            </MenuButton>
+            <SelectControl
+              label={"Action " + row().commit.title}
+              compact
+              width={92}
+              value={row().step}
+              tone={row().step === "drop" ? "negative" : "ink"}
+              items={["pick", "squash", "fixup", "drop"].map((value) => ({ value, title: value }))}
+              change={(value) => change(row(), value as Step)}
+            />
             <Label text={shortSha(row().commit.sha)} mono size="small" tone="muted" />
             <Label text={row().commit.title} grow size="meta" />
             <Button

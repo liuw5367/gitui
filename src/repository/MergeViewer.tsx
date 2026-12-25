@@ -8,7 +8,7 @@ import { settings } from "../settings/store";
 import { cleanup, computed, effect, signal, View } from "nsh";
 import { MenuButton, DiffView, Editor, type DiffViewRef, type EditorRef } from "nsh/base";
 import { colors } from "../design/theme";
-import { Button, Hint, Label } from "../ui/Controls";
+import { SelectControl, Button, Hint, Label } from "../ui/Controls";
 import { CopyButton } from "../ui/Copy";
 import { simpleCandidate } from "../git/mergeEdits";
 import { applyBlocks, resolveFile, type Choice, type Conflict } from "../git/conflicts";
@@ -937,23 +937,24 @@ export function MergeViewer(p: { w: Workbench; conflict: Conflict; source: Merge
           }}
         >
           <If when={!confirm() && !fileChoice()}>
-            <MenuButton
-              accessibilityLabel="Conflict view"
+            <SelectControl
+              label="Conflict view"
+              compact
+              width={158}
               disabled={busy()}
+              value={previewMode()}
               items={[
                 "Merge view",
                 "Compare sides",
                 ...(conflict.ancestor !== undefined ? ["Common ancestor"] : []),
-              ].map((id) => ({ id, label: t(id) }))}
-              onSelect={(e) => {
+              ].map((value) => ({ value, title: t(value) }))}
+              change={(value) => {
                 linked.clear();
                 sides.clear();
                 fullEditor = undefined;
-                previewMode.set(e.id);
+                previewMode.set(value);
               }}
-            >
-              <Label text={t(previewMode()) + " ▾"} tone="accent" />
-            </MenuButton>
+            />
           </If>
           <If
             when={!inspecting()}

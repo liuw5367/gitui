@@ -132,7 +132,7 @@ await app.waitFor("Collapse")
             readable_view="""
 await app.waitUntil(()=>app.value("Working copy")==="edited\\n")
 await app.press("Conflict comparison")
-await app.chooseMenuItem("Right vs working")
+await app.press("Right vs working")
 await app.waitFor("Conflict file diff")
 """
         drive(f"""

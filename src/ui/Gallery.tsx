@@ -16,7 +16,7 @@ import { Selectable } from "./Copy";
 import { colorScheme, signal, Scroll, Text, View } from "nsh";
 import { Window } from "nsh/desktop";
 import { colors, glyph, layout, transition, type, type Tone } from "../design/theme";
-import { Button, fieldStyle, Label, searchStyle, Segments } from "./Controls";
+import { Button, fieldStyle, Label, searchStyle, Segments, SelectControl } from "./Controls";
 import { Icon, type IconName } from "./Icon";
 
 const pages = [
@@ -69,6 +69,7 @@ function Examples() {
   const include = signal(true);
   const selected = signal([true, false]);
   const all = () => selectionState(selected().filter(Boolean).length, 2);
+  const branch = signal("main");
   const tab = signal("Changes");
   const query = signal("");
   const name = signal("");
@@ -155,6 +156,21 @@ function Examples() {
         <FeedbackExamples />
       </Section>
       <Section name="Inputs">
+        <View class="flex-row gap-3">
+          <Each of={[false, true]}>
+            {(searchable) => (
+              <SelectControl
+                label={searchable() ? "Search branch" : "Choose branch"}
+                width={170}
+                items={["main", "develop", "release"].map((value) => ({ value, title: value }))}
+                searchable={searchable()}
+                searchPlaceholder="Search branches…"
+                value={branch()}
+                change={branch.set}
+              />
+            )}
+          </Each>
+        </View>
         <View class="flex-row items-center gap-3">
           <View class="flex-1 rounded-md" style={{ backgroundColor: colors().sidebar }}>
             <Input
