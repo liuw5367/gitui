@@ -173,7 +173,7 @@ export function FileTree(p: {
   function choose(row: Row, mods: Pick<Modifiers, "platform" | "shift">) {
     cursor.set(row.id);
     if (!row.file) {
-      if (row.open === undefined) return;
+      if (row.open === undefined || row.root) return;
       const hidden = new Set(closed());
       const inverted = rootOnly() && !!row.directory;
       if (row.open !== inverted) hidden.add(row.id);
@@ -492,11 +492,13 @@ export function FileTree(p: {
                 name={
                   row().file
                     ? fileIcon(row().file!)
-                    : row().open === undefined
-                      ? "List"
-                      : row().open
-                        ? "ChevronDown"
-                        : "ChevronRight"
+                    : row().root
+                      ? "Folder"
+                      : row().open === undefined
+                        ? "List"
+                        : row().open
+                          ? "ChevronDown"
+                          : "ChevronRight"
                 }
                 size={glyph.file}
                 color={colors().muted}

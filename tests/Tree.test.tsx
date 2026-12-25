@@ -47,11 +47,17 @@ test("collapse all matches every rendered directory including compact paths", ()
   ];
   for (const mode of ["List", "Tree", "Compact"] as const) {
     const expected = rows(groups, mode, "", new Set())
-      .filter((row) => !row.file)
+      .filter((row) => !row.file && !row.root)
       .map((row) => row.id);
     const ids = collapsedIds(groups, mode);
     expect([...ids].sort().join()).toBe(expected.sort().join());
-    expect(rows(groups, mode, "", ids).length).toBe(2);
+    expect(ids.has("group:A") || ids.has("group:B")).toBe(false);
+    const collapsed = rows(groups, mode, "", ids);
+    if (collapsed.filter((row) => row.root).length !== 2) throw Error("Root rows must stay");
+    if (!collapsed.every((row) => row.root || row.depth === 1))
+      throw Error(
+        "Collapse all must only hide directory contents: " + collapsed.map((r) => r.title),
+      );
   }
 });
 

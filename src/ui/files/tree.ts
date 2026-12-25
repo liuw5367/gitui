@@ -18,6 +18,7 @@ export interface Row {
   members?: string[];
   count?: number;
   open?: boolean;
+  root?: boolean;
   file?: Change;
   folder?: string;
   directory?: string;
@@ -72,14 +73,13 @@ function displayDir(child: Dir, mode: Mode) {
   return child;
 }
 
-// 全部折叠只需要可见目录的标识，无需对文件排序、生成文件行或构造勾选集合。
+// 全部折叠只收起目录；根分组行代表树本身，始终保留展开，无需生成文件行或勾选集合。
 export function collapsedIds(groups: Group[], mode: Mode) {
   const ids = new Set<string>();
   for (const group of groups) {
     if (!group.files.length) continue;
     const id =
       "group:" + (group.listId === "default" ? group.title : (group.listId ?? group.title));
-    ids.add(id);
     if (mode === "List") continue;
     function collect(node: Dir) {
       for (const entry of node.dirs.values()) {
@@ -123,9 +123,11 @@ export function rows(
       depth: 0,
       members: selectable ? files.filter((f) => f.source !== "conflict").map(identity) : undefined,
       count: files.length,
-      open: files.length ? open(id) : undefined,
+      open: files.length ? true : undefined,
+      root: true,
     });
-    if (!open(id)) continue;
+    // 唯一根目录分组不可折叠，始终显示其顶层目录与文件。
+    if (!files.length) continue;
     const prune = !query && (!mergeChains || mode === "Compact") && (rootOnly || closed.size > 0);
     const root = directoryTree(
       files,
