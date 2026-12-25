@@ -1,7 +1,7 @@
+import { MenuTrigger } from "../ui/MenuTrigger";
 import { identity } from "../ui/files/tree";
 import { cleanup, computed, effect, keymap, signal, View } from "nsh";
 import {
-  MenuButton,
   Checkbox,
   type DiffHunkBounds,
   type DiffHunk,
@@ -10,7 +10,6 @@ import {
 } from "nsh/base";
 import { colors, layout } from "../design/theme";
 import { boxStyle, Mark, selectionState } from "../ui/Check";
-import { Icon } from "../ui/Icon";
 import { t } from "../settings/i18n";
 import { barHeight, toolbarTop, visibleChanges } from "../ui/diff/floating";
 import { Button, Label, Hint } from "../ui/Controls";
@@ -597,23 +596,15 @@ export function diffActions(
                 </If>
               </If>
               <If when={menuItems().length}>
-                <MenuButton
+                <MenuTrigger
+                  small
+                  icon="Ellipsis"
+                  text={narrow() ? undefined : t("More")}
                   accessibilityLabel="More change actions"
                   items={menuItems()}
                   onSelect={(e) => choose(e.id, item())}
-                  class="flex-row items-center gap-1 px-2 hover:bg-black/5 dark:hover:bg-white/10 active:opacity-60"
-                  style={{
-                    height: layout.search,
-                    minWidth: layout.button,
-                    borderRadius: layout.radius,
-                  }}
-                  tooltip={<Hint label="More" />}
-                >
-                  <Icon name="Ellipsis" size={12} color={colors().ink} />
-                  <If when={!narrow()}>
-                    <Label text={t("More")} size="small" />
-                  </If>
-                </MenuButton>
+                  hint="More"
+                />
               </If>
             </If>
             <Button

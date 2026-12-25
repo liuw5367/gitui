@@ -1,15 +1,14 @@
+import { MenuTrigger } from "../ui/MenuTrigger";
 import { Check } from "../ui/Check";
 import { command } from "../settings/commands";
 import { CommitBar } from "../ui/CommitBar";
-import { Hint } from "../ui/Controls";
 import { shortcut } from "../settings/shortcuts";
 import { settings } from "../settings/store";
 import { uiFamily } from "../design/appearance";
 import { chinese, t } from "../settings/i18n";
 import { commit, push, upstream } from "../git/write";
-import { Input, MenuButton } from "nsh/base";
+import { Input } from "nsh/base";
 import { Button, Label } from "../ui/Controls";
-import { Icon } from "../ui/Icon";
 import { cleanup, View, signal } from "nsh";
 import * as Storage from "../settings/storage";
 import { colors, type } from "../design/theme";
@@ -184,17 +183,15 @@ export function Draft(p: { w: Workbench; group: string }) {
                 : " included")
           }
         />
-        <MenuButton
-          tooltip={<Hint label="Recent messages" />}
+        <MenuTrigger
+          icon="RotateCcwClock"
+          tone="muted"
+          small
           accessibilityLabel="Recent messages"
           disabled={!recent().length}
           items={recent().map((m, i) => ({ id: String(i), label: m.split("\n")[0].slice(0, 72) }))}
           onSelect={(e) => edit(recent()[Number(e.id)])}
-          style={{ width: 24, height: 22 }}
-          class="items-center justify-center"
-        >
-          <Icon name="RotateCcwClock" color={colors().muted} />
-        </MenuButton>
+        />
       </View>
       <Input
         multiline

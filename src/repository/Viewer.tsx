@@ -1,3 +1,4 @@
+import { MenuTrigger } from "../ui/MenuTrigger";
 import { ExternalFileActions } from "../ui/files/ExternalFileActions";
 import { matchingChanges } from "../ui/diff/search";
 import { DiffToolbar } from "./DiffToolbar";
@@ -14,15 +15,14 @@ import { diffActions } from "./DiffActions";
 import type { Preview as PreviewData } from "../git/media";
 import { shortSha } from "../git/parse";
 import { splitPreference } from "../ui/split";
-import { Icon } from "../ui/Icon";
 import { diffStyles } from "../ui/diff/display";
 import { defaults, type Preferences } from "../ui/diff/preferences";
 import { ChangeStats } from "../ui/files/ChangeStats";
 import { navigation } from "../ui/diff/navigation";
 import { cleanup, computed, effect, untracked, signal, View } from "nsh";
-import { DiffView, Editor, Input, MenuButton } from "nsh/base";
+import { DiffView, Editor, Input } from "nsh/base";
 import { colors, transition } from "../design/theme";
-import { Button, Label, searchStyle, iconButtonClass, iconButtonStyle } from "../ui/Controls";
+import { Button, Label, searchStyle } from "../ui/Controls";
 import { CopyPath } from "../ui/Copy";
 import { Timeline } from "./Timeline";
 import type { Workbench } from "./workbench";
@@ -449,16 +449,12 @@ function Preview(p: {
                 />
               </If>
               <If when={!w.selectedStash() && file().source === "commit" && !file().submodule}>
-                <MenuButton
+                <MenuTrigger
+                  icon="GitCompare"
                   accessibilityLabel="File versions"
-                  tooltip={<Hint label="File versions" />}
-                  style={iconButtonStyle()}
-                  class={iconButtonClass}
                   items={versionActions.map((id) => ({ id, label: t(id) }))}
                   onSelect={(e) => w.inspectVersion(file(), e.id)}
-                >
-                  <Icon name="GitCompare" size={14} color={colors().ink} />
-                </MenuButton>
+                />
               </If>
               <If
                 when={
@@ -467,19 +463,15 @@ function Preview(p: {
                   (file().source === "work" || file().source === "index")
                 }
               >
-                <MenuButton
+                <MenuTrigger
+                  icon="GitCompare"
                   accessibilityLabel="Compare with"
-                  tooltip={<Hint label="Compare with" />}
-                  style={iconButtonStyle()}
-                  class={iconButtonClass}
                   items={localVersionActions.map((id) => ({
                     id,
                     label: id.split(" → ").map(t).join(" → "),
                   }))}
                   onSelect={(e) => w.compareLocal(file(), e.id)}
-                >
-                  <Icon name="GitCompare" size={14} color={colors().ink} />
-                </MenuButton>
+                />
               </If>
               <If when={file().source !== "conflict" && !file().object && !preview().media}>
                 <DiffToolbar

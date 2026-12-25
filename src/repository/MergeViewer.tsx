@@ -1,3 +1,4 @@
+import { MenuTrigger } from "../ui/MenuTrigger";
 import { diffStyles } from "../ui/diff/display";
 import { mergeScroll } from "../ui/diff/mergeScroll";
 import { WrapButton } from "../ui/diff/WrapButton";
@@ -6,7 +7,7 @@ import { shortcut } from "../settings/shortcuts";
 import { chinese, t } from "../settings/i18n";
 import { settings } from "../settings/store";
 import { cleanup, computed, effect, signal, View } from "nsh";
-import { MenuButton, DiffView, Editor, type DiffViewRef, type EditorRef } from "nsh/base";
+import { DiffView, Editor, type DiffViewRef, type EditorRef } from "nsh/base";
 import { colors } from "../design/theme";
 import { SelectControl, Button, Hint, Label } from "../ui/Controls";
 import { CopyButton } from "../ui/Copy";
@@ -66,23 +67,20 @@ export function MergeHeaderTools(p: { state: MergeHeader }) {
   const s = p.state;
   return (
     <View class="flex-row items-center gap-0.5">
-      <MenuButton
+      <MenuTrigger
+        small
+        tone={s.remaining() ? "modified" : "positive"}
+        text={
+          s.remaining()
+            ? chinese()
+              ? s.remaining() + " 处未解决"
+              : s.remaining() + " unresolved"
+            : t("Ready to apply")
+        }
         accessibilityLabel="Conflict navigation"
         items={s.destinations()}
         onSelect={(e) => s.navigate(e.id)}
-      >
-        <Label
-          size="small"
-          tone={s.remaining() ? "modified" : "positive"}
-          text={
-            s.remaining()
-              ? chinese()
-                ? `${s.remaining()} 处未解决`
-                : `${s.remaining()} unresolved`
-              : t("Ready to apply")
-          }
-        />
-      </MenuButton>
+      />
       <Button compact icon="Undo2" label="Undo block" disabled={!s.canUndo()} action={s.undo} />
       <Button compact icon="Redo2" label="Redo block" disabled={!s.canRedo()} action={s.redo} />
       <Button
@@ -651,13 +649,14 @@ export function MergeViewer(p: { w: Workbench; conflict: Conflict; source: Merge
                 action={() => chooseResult("simple")}
               />
             </If>
-            <MenuButton
+            <MenuTrigger
+              small
+              text={t("Block") + " " + (index() + 1)}
+              tone="accent"
               accessibilityLabel="Block actions"
               items={blockActions()}
               onSelect={(e) => chooseResult(e.id)}
-            >
-              <Label text={t("Block") + " " + (index() + 1) + " ▾"} tone="accent" size="meta" />
-            </MenuButton>
+            />
           </If>
         </View>
         <Editor
@@ -743,14 +742,14 @@ export function MergeViewer(p: { w: Workbench; conflict: Conflict; source: Merge
           />
         </If>
         <If when={conflict.operation && conflict.incoming}>
-          <MenuButton
+          <MenuTrigger
+            text={t("Whole file")}
+            tone="accent"
             accessibilityLabel="Whole file"
             disabled={!canAcceptFile()}
             items={["Accept left file", "Accept right file"].map((id) => ({ id, label: t(id) }))}
             onSelect={(e) => startAccept(e.id === "Accept left file")}
-          >
-            <Label text={t("Whole file") + " ▾"} tone="accent" />
-          </MenuButton>
+          />
         </If>
         <Button
           primary

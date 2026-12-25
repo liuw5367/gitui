@@ -1,3 +1,4 @@
+import { MenuTrigger } from "../MenuTrigger";
 import { Checkbox } from "nsh/base";
 import { Mark, boxStyle, selectionState } from "../Check";
 import { Menu, type MenuItem } from "nsh/desktop";
@@ -7,10 +8,10 @@ import { t } from "../../settings/i18n";
 import { ChangeStats } from "./ChangeStats";
 import { fileIcon, statusLabel, statusTone } from "./appearance";
 import { cleanup, computed, effect, List, signal, View } from "nsh";
-import { Input, MenuButton } from "nsh/base";
+import { Input } from "nsh/base";
 import type { ListRef, Modifiers } from "nsh/types";
 import { colors, glyph, layout, transition } from "../../design/theme";
-import { searchStyle, Button, Label, iconButtonClass, iconButtonStyle } from "../Controls";
+import { searchStyle, Button, Label } from "../Controls";
 import { Icon } from "../Icon";
 import { useCopy } from "../Copy";
 import { collapsedIds, identity, rows, type Group, type Mode, type Row } from "./tree";
@@ -281,11 +282,9 @@ export function FileTree(p: {
             }
           }}
         />
-        <MenuButton
-          tooltip={<Hint label="File view" />}
+        <MenuTrigger
+          icon={mode() === "List" ? "List" : mode() === "Tree" ? "FolderTree" : "ListTree"}
           accessibilityLabel="File view"
-          class={iconButtonClass}
-          style={iconButtonStyle()}
           items={["List", "Tree", "Compact"].map((id) => ({
             id,
             label: t(id),
@@ -299,13 +298,7 @@ export function FileTree(p: {
             }
             mode.set(e.id as Mode);
           }}
-        >
-          <Icon
-            name={mode() === "List" ? "List" : mode() === "Tree" ? "FolderTree" : "ListTree"}
-            size={glyph.small}
-            color={colors().ink}
-          />
-        </MenuButton>
+        />
         <If when={p.repositoryTree}>
           {(tree) => (
             <Button

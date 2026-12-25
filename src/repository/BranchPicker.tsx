@@ -1,9 +1,10 @@
+import { MenuTrigger } from "../ui/MenuTrigger";
 import { Heading, surface, shade, footer, dialogField } from "../ui/Dialog";
 import { Check } from "../ui/Check";
 import { t } from "../settings/i18n";
 import { cleanup, computed, List, signal, Text, View } from "nsh";
 import { options, context } from "./BranchMenu";
-import { Input, MenuButton } from "nsh/base";
+import { Input } from "nsh/base";
 import { colors, glyph, layout } from "../design/theme";
 import {
   SelectControl,
@@ -136,8 +137,9 @@ export function BranchPicker(p: { w: Workbench }) {
               }}
             />
             <Favorite w={w} full={r().full} />
-            <MenuButton
-              tooltip={<Hint label="Branch actions" />}
+            <MenuTrigger
+              icon="Ellipsis"
+              hint="Branch actions"
               accessibilityLabel={"Actions " + r().name}
               items={options(r(), w.remotes()).map((items, i) => ({
                 id: "group-" + i,
@@ -145,12 +147,8 @@ export function BranchPicker(p: { w: Workbench }) {
                 inline: true,
                 items,
               }))}
-              style={iconButtonStyle()}
-              class={iconButtonClass}
               onSelect={(e) => w.request(e.id as Action, r())}
-            >
-              <Icon name="Ellipsis" size={glyph.small} color={colors().ink} />
-            </MenuButton>
+            />
           </View>
         )}
       </List>
@@ -444,17 +442,13 @@ function Confirm(p: { w: Workbench; request: Request }) {
           />
         </If>
         <If when={req.action === "Tag" && w.remotes().length > 1}>
-          <MenuButton
+          <MenuTrigger
+            text={t("Create & Push")}
             accessibilityLabel="Create & Push"
             disabled={disabled()}
             items={w.remotes().map((remote) => ({ id: remote, label: remote }))}
             onSelect={(e) => execute(e.id)}
-            class="flex-row items-center gap-1 px-2 rounded-md hover:bg-black/5 dark:hover:bg-white/10"
-            style={{ height: layout.button, opacity: disabled() ? 0.48 : 1 }}
-          >
-            <Label text={t("Create & Push")} />
-            <Icon name="ChevronDown" size={11} color={colors().muted} />
-          </MenuButton>
+          />
         </If>
         <Button
           dialog

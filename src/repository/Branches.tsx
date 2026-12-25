@@ -1,3 +1,4 @@
+import { MenuTrigger } from "../ui/MenuTrigger";
 import { remoteDetails, type Remote } from "../git/remotes";
 import { stashRowKey } from "../git/stash";
 import { stashMenu } from "./StashManager";
@@ -7,7 +8,7 @@ import { refRows } from "./refTree";
 import { context } from "./BranchMenu";
 import { cleanup, computed, effect, signal, Scroll, View } from "nsh";
 import { Menu } from "nsh/desktop";
-import { Input, MenuButton } from "nsh/base";
+import { Input } from "nsh/base";
 import { colors } from "../design/theme";
 import { searchStyle, Hint, Label } from "../ui/Controls";
 import { Icon } from "../ui/Icon";
@@ -123,9 +124,12 @@ export function Branches(p: { w: Workbench; gutter: number }) {
                     <Icon name="Cloud" size={14} color={colors().accent} />
                     <Label text={remote().name} bold grow />
                   </View>
-                  <MenuButton
+                  <MenuTrigger
+                    icon="Ellipsis"
+                    tone="muted"
+                    small
                     accessibilityLabel={"Remote actions " + remote().name}
-                    tooltip={<Hint label="Remote actions" />}
+                    hint="Remote actions"
                     disabled={!!p.w.writing()}
                     items={[
                       { id: "edit", label: t("Edit remote URL") },
@@ -134,9 +138,7 @@ export function Branches(p: { w: Workbench; gutter: number }) {
                     onSelect={(e) =>
                       p.w.remoteDialog.set({ remote: remote(), remove: e.id === "remove" })
                     }
-                  >
-                    <Icon name="Ellipsis" color={colors().muted} />
-                  </MenuButton>
+                  />
                 </View>
                 <If when={searching() || expanded().has(key())}>
                   <View class="pl-2">
