@@ -5,7 +5,7 @@ import { Feedback } from "./src/ui/Feedback";
 import { cleanup, keymap, mount, signal } from "nsh";
 import { Application, Window } from "nsh/desktop";
 import { openGallery } from "./src/ui/Gallery";
-import { Browser } from "./src/repository/Browser";
+import { Browser, exitGuard } from "./src/repository/Browser";
 
 function App() {
   const visible = signal(true);
@@ -28,6 +28,12 @@ function App() {
       title="GitUI"
       titleBar={{ style: "hidden", controls: "system", height: layout.toolbar }}
       open={visible()}
+      closeOnPress={false}
+      onClosePress={() => {
+        const guard = exitGuard();
+        if (guard) guard(() => visible.set(false));
+        else visible.set(false);
+      }}
       onOpenChange={(event) => visible.set(event.open)}
       defaultSize={{ width: 1160, height: 740 }}
       minSize={{ width: 760, height: 480 }}

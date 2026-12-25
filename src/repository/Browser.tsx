@@ -1,4 +1,4 @@
-import { surface, dialogField } from "../ui/Dialog";
+import { footer, Heading, shade, surface, dialogField } from "../ui/Dialog";
 import { browserMenu, initialPage, pendingOpen } from "../settings/menu";
 import { shortcut, settingsOpen } from "../settings/shortcuts";
 import { uiFamily } from "../design/appearance";
@@ -11,10 +11,15 @@ import { Workspace } from "./Workspace";
 import { cleanup, effect, keymap, Scroll, signal, Text, View } from "nsh";
 import { Input, TitleBar } from "nsh/base";
 import { colors, layout, type } from "../design/theme";
+import { Application } from "nsh/desktop";
 import { Git } from "../git/executor";
+import { saveDraftFiles } from "./draftGuard";
 import { Button, Label } from "../ui/Controls";
 import { Icon } from "../ui/Icon";
 import { chooseFolder, discover, recent, remember, repositoryPathKeys } from "./open";
+
+// App 层关窗时把是否放行交给当前仓库会话，避免直接销毁未保存草稿。
+export const exitGuard = signal<((proceed: () => void) => void) | null>(null);
 
 export function Browser() {
   const preferences = settingsOpen;
@@ -41,6 +46,69 @@ export function Browser() {
     generation++;
     pending?.cancel();
   });
+  const pendingExit = signal<(() => void) | null>(null);
+  const pendingCancel = signal<(() => void) | null>(null);
+  const guardError = signal("");
+  const guardBusy = signal(false);
+  // 会话销毁前统一拦截；写入进行中时拒绝离开，避免留下不确定的工作区状态。
+  function guard(proceed: () => void, cancel?: () => void) {
+    const w = session();
+    if (!w || (!w.fileDrafts.size && !w.mergeDrafts.size)) {
+      proceed();
+      return;
+    }
+    if (w.writing() || pendingExit()) return;
+    pendingCancel.set(cancel ?? null);
+    guardError.set("");
+    pendingExit.set(proceed);
+  }
+  const stopQuit = Application.on("quitRequest", () => guard(() => Application.quit()));
+  exitGuard.set((proceed) => guard(proceed));
+  cleanup(() => {
+    exitGuard.set(null);
+    stopQuit();
+  });
+  function finishGuard(done: () => void) {
+    pendingCancel.set(null);
+    pendingExit.set(null);
+    guardError.set("");
+    done();
+  }
+  function cancelGuard() {
+    const cancel = pendingCancel();
+    pendingCancel.set(null);
+    pendingExit.set(null);
+    guardError.set("");
+    cancel?.();
+  }
+  function discardGuard() {
+    const done = pendingExit(),
+      w = session();
+    if (!done) return;
+    if (w) {
+      w.fileDrafts.clear();
+      w.mergeDrafts.clear();
+    }
+    finishGuard(done);
+  }
+  async function saveAllDrafts() {
+    const w = session(),
+      done = pendingExit();
+    if (!w || !done || guardBusy() || w.writing()) return;
+    guardBusy.set(true);
+    guardError.set("");
+    try {
+      await saveDraftFiles(w);
+      // 冲突草稿不自动写盘，需回到逐块解决视图确认。
+      if (w.fileDrafts.size || w.mergeDrafts.size)
+        throw Error(t("Resolve merge drafts in the conflict view before leaving."));
+      finishGuard(done);
+    } catch (e) {
+      guardError.set(String(e));
+    } finally {
+      guardBusy.set(false);
+    }
+  }
   function save(next: string[]) {
     paths.set(next);
     remember(next).catch(() => error.set("Could not save recent repositories"));
@@ -58,7 +126,16 @@ export function Browser() {
       if (previous) await previous;
       if (writing() || token !== generation || !alive) return;
       // 同一仓库也可能从子目录或别名打开，规范化后保留当前选区和工作台。
-      if (current()?.root !== repo.root) session.set(new Workbench(repo));
+      if (current()?.root !== repo.root) {
+        const allowed = await new Promise<boolean>((resolve) =>
+          guard(
+            () => resolve(true),
+            () => resolve(false),
+          ),
+        );
+        if (!allowed || token !== generation || !alive) return;
+        session.set(new Workbench(repo));
+      }
       save([repo.root, ...paths().filter((p) => p !== repo.root)].slice(0, 20));
       picker.set(false);
       query.set("");
@@ -293,6 +370,60 @@ export function Browser() {
       </If>
       <If when={preferences()}>
         <SettingsPanel close={() => preferences.set(false)} open={(path) => void activate(path)} />
+      </If>
+      <If when={!!pendingExit()}>
+        <>
+          <View class="absolute inset-0" style={shade()} onPress={cancelGuard} />
+          <View
+            testID="draft-guard"
+            class="absolute self-center gap-3 shadow-lg shrink"
+            style={{ ...surface(), width: 480, maxHeight: "78%" }}
+          >
+            <Heading icon="CircleAlert" text={t("Unsaved drafts")} tone="negative" />
+            <Label text={t("Leaving this repository will discard unsaved work.")} tone="muted" />
+            <Scroll class="shrink">
+              <View class="gap-1.5">
+                <Each of={[...(session()?.fileDrafts.keys() ?? [])]}>
+                  {(path) => (
+                    <View class="flex-row items-center gap-2">
+                      <Icon name="File" size={13} color={colors().modified} />
+                      <Label text={path()} size="meta" grow />
+                    </View>
+                  )}
+                </Each>
+                <If when={!!session()?.mergeDrafts.size}>
+                  <Label
+                    text={t("Conflict drafts must be confirmed in Resolve blocks.")}
+                    size="meta"
+                    tone="modified"
+                  />
+                  <Each of={[...(session()?.mergeDrafts.keys() ?? [])]}>
+                    {(path) => (
+                      <View class="flex-row items-center gap-2">
+                        <Icon name="GitMerge" size={13} color={colors().modified} />
+                        <Label text={path()} size="meta" grow />
+                      </View>
+                    )}
+                  </Each>
+                </If>
+              </View>
+            </Scroll>
+            <If when={guardError()}>
+              <Label text={guardError()} tone="negative" size="meta" />
+            </If>
+            <View class="flex-row items-center justify-end gap-2" style={footer()}>
+              <Button dialog label="Cancel" action={cancelGuard} />
+              <Button dialog label="Discard changes" action={discardGuard} />
+              <Button
+                dialog
+                primary
+                label="Save all"
+                disabled={guardBusy()}
+                action={() => void saveAllDrafts()}
+              />
+            </View>
+          </View>
+        </>
       </If>
     </View>
   );

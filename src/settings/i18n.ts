@@ -509,6 +509,12 @@ const zh: Record<string, string> = {
     "此操作会改写本地历史。已发布的提交可能需要强制推送。",
   "Squash joins messages. Fixup keeps the previous message. Drop removes a commit.":
     "Squash 合并消息，Fixup 保留上一条消息，Drop 删除提交。",
+  "Unsaved drafts": "有未保存的草稿",
+  "Leaving this repository will discard unsaved work.": "离开此仓库将丢弃尚未保存的编辑。",
+  "Conflict drafts must be confirmed in Resolve blocks.": "冲突草稿需在逐块解决视图中确认。",
+  "Resolve merge drafts in the conflict view before leaving.":
+    "请先回到冲突视图确认合并草稿，再离开此仓库。",
+  "Save all": "全部保存",
 };
 export const chinese = () => settings().language === "中文";
 export function t(label: string): string {
