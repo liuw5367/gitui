@@ -564,19 +564,24 @@ export function MergeViewer(p: { w: Workbench; conflict: Conflict; source: Merge
         <View class="flex-1" />
         <If when={conflict.operation}>
           <Button
-            small
+            secondary
             label="Accept left file"
             disabled={!canAcceptFile()}
             action={() => startAccept(true)}
           />
           <Button
-            small
+            secondary
             label="Accept right file"
             disabled={!canAcceptFile()}
             action={() => startAccept(false)}
           />
         </If>
-        <Button label="Apply result" disabled={!canApply()} action={() => confirm.set(true)} />
+        <Button
+          primary
+          label="Apply result"
+          disabled={!canApply()}
+          action={() => confirm.set(true)}
+        />
       </>
     );
   }
@@ -584,7 +589,7 @@ export function MergeViewer(p: { w: Workbench; conflict: Conflict; source: Merge
     return (
       <>
         <Label grow text={"Replace and stage " + path + "?"} tone="negative" />
-        <Button label="Cancel" action={() => confirm.set(false)} />
+        <Button secondary label="Cancel" action={() => confirm.set(false)} />
         <Button primary label="Confirm result" disabled={!canApply()} action={apply} />
       </>
     );
@@ -593,7 +598,7 @@ export function MergeViewer(p: { w: Workbench; conflict: Conflict; source: Merge
     return (
       <>
         <Label grow text={fileAcceptMessage(action)} tone="negative" />
-        <Button label="Cancel" action={() => fileChoice.set(null)} />
+        <Button secondary label="Cancel" action={() => fileChoice.set(null)} />
         <Button
           primary
           label={action === "Accept Yours" ? "Confirm accept left" : "Confirm accept right"}
@@ -664,7 +669,14 @@ export function MergeViewer(p: { w: Workbench; conflict: Conflict; source: Merge
           {connector(false)}
           <If when={compare()}>{contextSide(false)}</If>
         </View>
-        <View class="flex-row items-center p-1 gap-2" style={{ backgroundColor: colors().toolbar }}>
+        <View
+          class="flex-row items-center px-3 py-1 gap-2"
+          style={{
+            backgroundColor: colors().toolbar,
+            borderTopWidth: 1,
+            borderColor: colors().line,
+          }}
+        >
           <If
             when={confirm()}
             else={

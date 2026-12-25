@@ -90,6 +90,7 @@ export function Button(p: {
   primary?: boolean;
   active?: boolean;
   selected?: boolean;
+  secondary?: boolean;
   dialog?: boolean;
   tone?: "negative";
   shortcut?: string;
@@ -117,15 +118,19 @@ export function Button(p: {
         paddingHorizontal: p.compact || p.tiny ? 0 : p.dialog ? 12 : 8,
         borderRadius: layout.radius,
         opacity: p.disabled ? 0.48 : 1,
+        borderWidth: p.secondary ? 1 : undefined,
+        borderColor: p.secondary ? colors().line : undefined,
         backgroundColor: p.primary
           ? colors().accent
           : p.tone === "negative"
             ? colors().removal
             : p.selected
               ? colors().selected
-              : p.dialog
-                ? colors().chip
-                : undefined,
+              : p.secondary
+                ? colors().canvas
+                : p.dialog
+                  ? colors().chip
+                  : undefined,
       }}
       onPress={() => {
         if (!p.disabled) p.action();

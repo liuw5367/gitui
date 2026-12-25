@@ -202,7 +202,14 @@ function WholeFileView(p: {
   return (
     <View class="flex-1">
       {readable ? readableView() : messageView()}
-      <View class="p-2 gap-1" style={{ backgroundColor: colors().toolbar }}>
+      <View
+        class="px-3 py-1 gap-1"
+        style={{
+          backgroundColor: colors().toolbar,
+          borderTopWidth: 1,
+          borderColor: colors().line,
+        }}
+      >
         <If
           when={choice()}
           else={
