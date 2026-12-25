@@ -39,3 +39,7 @@ pnpm run hooks:install
 ## 验证与发布
 
 运行 `sh scripts/check-ui.sh` 执行类型检查、无头测试和 Release 构建。原生场景与截图见[测试指南](docs/testing.md)，打包和自动更新见[发布流程](docs/release.md)。
+
+## 许可
+
+GitUI 采用[基于 MIT 的自定义许可](LICENSE)，附加 No Claude 条款。禁止 Anthropic 直接或委托他人使用本项目训练或改进 Claude。个人可以使用 Claude 或 Claude Code 开发、审查和维护本项目。第三方代码和资源沿用各自的许可。
