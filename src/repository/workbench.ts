@@ -877,7 +877,7 @@ export class Workbench extends Session {
         }
       }
       this.stash.set(rows[0] ?? null);
-      this.recoveryStash.set(rows.find((row) => row.title.includes(": GitUI · Auto · ")) ?? null);
+      this.recoveryStash.set(rows.find((row) => row.title.includes(": Auto · ")) ?? null);
     });
     void this.read("Operation", pending, (state) => this.pending.set(state));
     void this.read("Remotes", remotes, (value) => this.remotes.set(value));

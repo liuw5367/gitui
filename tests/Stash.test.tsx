@@ -1,6 +1,6 @@
 import { test, expect } from "nsh/test";
 import { Git, GitFailure } from "../src/git/executor";
-import { popStash } from "../src/git/stash";
+import { formatStashTime, popStash, stashMessage } from "../src/git/stash";
 
 test("pop applies the selected object and never drops a replaced or failed stash", async () => {
   for (const mode of ["before", "after", "failure", "ok"]) {
@@ -27,4 +27,14 @@ test("pop applies the selected object and never drops a replaced or failed stash
         : ["stash apply --index saved", ...(mode === "ok" ? ["stash drop stash@{0}"] : [])],
     );
   }
+});
+
+test("stash messages keep manual names clean and format automatic timestamps", () => {
+  const at = new Date(2026, 11, 12, 12, 12, 12).getTime();
+  expect(formatStashTime(at)).toBe("2026-12-12 12:12:12");
+  expect(stashMessage("Manual · 123", at)).toBe("Manual · 123");
+  expect(stashMessage("Manual", at)).toBe("Manual");
+  expect(stashMessage("Auto · Merge · 12345678", at)).toBe(
+    "Auto · Merge · 12345678 · 2026-12-12 12:12:12",
+  );
 });

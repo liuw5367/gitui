@@ -61,7 +61,7 @@ History 宽屏下可拖动作者和日期列左侧分隔条，松开后保存。
 刷新左侧的储藏按钮和 Git 菜单的「储藏更改」作用于整个工作树，不受 Changelist 勾选限制。输入说明后按回车确认或 Esc 取消。只有未跟踪文件时默认包含这些文件，混合变更时按需勾选。没有可储藏的更改时直接显示提示。
 
 - Branches 的 Tags 下方列出 Stashes。点击储藏会定位到 History 的对应节点；再点击 History 节点，在 Commit 标签查看分组文件树和只读 Diff。
-- 右键 Stashes 标题可选择 Save stash，输入名称并选择是否包含未跟踪文件。右键具体条目可直接 Apply 或 Pop，Drop 需要确认。Apply 保留储藏，Pop 成功后移除。Git 设置中的自动储藏控制直接执行的操作；确认窗始终默认勾选 Auto stash。
+- 右键 Stashes 标题可选择 Save stash，输入名称并选择是否包含未跟踪文件；手动储藏消息为 `Manual · 名称`（Git 显示为 `On branch: Manual · 名称`），自动储藏消息记录操作名、原 HEAD 短码和 `YYYY-MM-DD HH:mm:ss` 格式的本地时间。右键具体条目可直接 Apply 或 Pop，Drop 需要确认。Apply 保留储藏，Pop 成功后移除。Git 设置中的自动储藏控制直接执行的操作；确认窗始终默认勾选 Auto stash。
 
 - 切换、新建并切换、跟踪、分离检出、Cherry-pick、Merge、Rebase、Pull、Pull with rebase、修改提交信息、Squash 和交互变基均支持 Auto stash。确认窗默认勾选；直接执行时按 Git 设置决定是否自动储藏，工作区有改动且关闭该设置时会打开确认窗。
 - 自动还原发生冲突时请先检查当前分支、冲突文件和储藏。主操作可能已完成，不要直接重复执行。操作暂停且 GitUI 已单独储藏时，完成或中止操作后可通过 Review stash 检查自动储藏，重新打开仓库仍可查看。若还原已部分生效，先核对文件，避免重复应用。

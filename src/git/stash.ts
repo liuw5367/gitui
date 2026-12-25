@@ -23,10 +23,32 @@ async function tracked(git: Git) {
   return files.some((f) => f.source !== "untracked");
 }
 
+// 自动储藏消息附带本地可读时间供恢复核对；手动储藏只保留名称，Git 会显示为 “On branch: Manual · name”。
+export function formatStashTime(at = Date.now()) {
+  const d = new Date(at);
+  const two = (n: number) => String(n).padStart(2, "0");
+  return (
+    d.getFullYear() +
+    "-" +
+    two(d.getMonth() + 1) +
+    "-" +
+    two(d.getDate()) +
+    " " +
+    two(d.getHours()) +
+    ":" +
+    two(d.getMinutes()) +
+    ":" +
+    two(d.getSeconds())
+  );
+}
+export function stashMessage(action: string, at = Date.now()) {
+  return action.startsWith("Auto · ") ? action + " · " + formatStashTime(at) : action;
+}
+
 export async function saveStash(git: Git, action: string, include = false) {
   if (!(await tracked(git)) && !(include && (await changes(git)).length))
     throw Error("No tracked changes to stash.");
-  const message = "GitUI · " + action + " · " + Date.now();
+  const message = stashMessage(action);
   await git.run(["stash", "push", ...(include ? ["--include-untracked"] : []), "-m", message], {
     timeout: 120000,
   });

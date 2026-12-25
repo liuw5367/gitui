@@ -327,7 +327,15 @@ export function Timeline(p: { w: Workbench }) {
                     e,
                   );
               }}
-              tooltip={<Hint label={c().title + " · " + c().author + " <" + c().email + ">"} />}
+              tooltip={
+                <Hint
+                  label={
+                    stashes().has(c().sha)
+                      ? c().title
+                      : c().title + " · " + c().author + " <" + c().email + ">"
+                  }
+                />
+              }
               role="button"
               focusable
               onPress={(e) => {
