@@ -8,7 +8,7 @@ import { context } from "./BranchMenu";
 import { graph } from "../git/graph";
 import { groupBadges, RefBadges } from "../ui/RefBadges";
 import { Graph } from "../ui/Graph";
-import { ShortSha } from "../ui/Sha";
+import { HistorySha } from "../ui/Sha";
 import { cleanup, computed, effect, List, signal, View } from "nsh";
 import { Input } from "nsh/base";
 import type { ListRef } from "nsh/types";
@@ -392,7 +392,7 @@ export function Timeline(p: { w: Workbench }) {
                   <Label text={formatDate(c().time)} size="meta" tone="muted" />
                 </View>
                 <View style={{ width: shaWidth() }}>
-                  <ShortSha value={stashes().get(c().sha)?.oid ?? c().sha} />
+                  <HistorySha value={stashes().get(c().sha)?.oid ?? c().sha} />
                 </View>
               </If>
             </View>

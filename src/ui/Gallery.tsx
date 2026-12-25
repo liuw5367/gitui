@@ -6,7 +6,7 @@ import { MergeGallery } from "./diff/MergeGallery";
 import { DiffGallery } from "./diff/DiffGallery";
 import { Input } from "nsh/base";
 import { OperationStatus } from "./OperationStatus";
-import { Sha, ShortSha } from "./Sha";
+import { Sha, HistorySha } from "./Sha";
 import { ChangeStats } from "./files/ChangeStats";
 import { fileIcon, statusTone } from "./files/appearance";
 import type { Change } from "../git/parse";
@@ -225,7 +225,7 @@ function GitExamples() {
               { kind: "Tags", name: "v1.0", full: "refs/tags/v1.0" },
             ]}
           />
-          <ShortSha value={sha} />
+          <HistorySha value={sha} />
         </View>
         <View class="flex-row items-center gap-2">
           <Label text="main" tone="accent" />

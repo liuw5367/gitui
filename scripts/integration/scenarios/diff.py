@@ -58,8 +58,13 @@ await app.press("Restore")
 await app.press("Maximize")
 await app.keyboard.press("Escape")
 await app.waitUntil(() => app.texts().includes("History"))
+await app.hover("Copy history SHA INITIAL_SHORT")
+await app.press("Copy history SHA INITIAL_SHORT")
+await app.waitUntil(() => app.clipboard() === "INITIAL_FULL" && app.texts().includes("Copied to clipboard"))
+await app.press("Dismiss")
 await app.press("Toggle full SHA")
 await app.press("Copy full SHA")
+if (app.clipboard() !== "HEAD_FULL") throw Error("Copying a history SHA changed the selected commit")
 if (!app.texts().includes(app.clipboard() ?? "")) throw Error("full SHA display missing")
 await app.press("Toggle full SHA")
 if (app.clipboard()?.length !== 40) throw Error("full SHA missing")
@@ -88,4 +93,7 @@ await app.setColorScheme("light")
 
 def run(shots=False):
     with Fixture(scroll=shots) as f:
-        run_steps(render(STEPS, {"ROOT": f.repo}, shots), env=f.env)
+        initial = f.git_strip("rev-parse", "HEAD^")
+        values = {"ROOT": f.repo, "INITIAL_SHORT": initial[:8], "INITIAL_FULL": initial,
+                  "HEAD_FULL": f.git_strip("rev-parse", "HEAD")}
+        run_steps(render(STEPS, values, shots), env=f.env)
