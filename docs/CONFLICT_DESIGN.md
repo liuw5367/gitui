@@ -75,6 +75,8 @@ Review conflicts 保留当前冲突文件，返回时优先打开最近处理的
 
 Gallery 的 Merge Preview 可切换只读 Editor 和 DiffView 两种侧栏，检查原生滚动位置与接受结果。Test scroll sync 让左、右、中栏依次连续定位两次，各在 200 ms 和 450 ms 核对三栏是否停在最后请求的位置。正式视图保留 DiffView，复用折叠和差异着色。单元测试覆盖变长块、输入切换和乱序回调。
 
+## 自动储藏与恢复
+
 以 IDEA Git 的常用流程为目标，自动储藏保留为显式选项。储藏属于仓库，包含所有已跟踪修改，与当前 Changelist 无关。未跟踪文件留在工作树。设置中的自动储藏只控制直接执行的操作；需要确认的窗口始终默认勾选 Auto stash，可在执行前取消。
 
 | 操作                                       | 处理                                                                            |
@@ -91,3 +93,14 @@ Manage stashes 支持完整储藏列表、第三父提交中的未跟踪文件�
 ## 块操作历史
 
 同次打开保留最近 50 个块操作（逐侧忽略与整块接受）。撤销、重做会同步替换结果全文中的对应块、更新后续块区间与侧状态并定位到该块；手动改写完整结果后使用编辑器自身的撤销。块区间在手动编辑后不可靠时停用受影响块的图标和对应撤销重做，不影响其余文本。
+
+## Phase 23 回归验收
+
+在仓库根目录运行以下检查。涉及 Git 写入的集成脚本自行创建临时仓库。
+
+- `sh scripts/check-ui.sh` 检查类型、常规测试和构建。再运行 `sh scripts/check-ui.sh --target macos`，覆盖原生 App 和 Diff，包括 Gallery 两种侧栏的滚动回归。
+- `python3 scripts/integration/merge_blocks.py` 覆盖普通、diff3 和 zdiff3 标记，检查自动组合、单行建议、人工编辑、窄窗口和暗色百块文件。应用前核对工作树和未合并索引，避免仅凭中栏显示判断是否已写入。
+- `python3 scripts/integration/conflicts.py revert merge rebase cherry-pick binary delete manual orphan advance` 覆盖操作恢复、特殊文件及手工解决。advance 连续处理四个文件，核对暂存内容、下一文件选择和最终保留的 MERGE_HEAD。另运行 `python3 scripts/integration/branches.py conflict` 和 `python3 scripts/integration/rewrite.py conflict` 验证其他入口。
+- `python3 scripts/performance/memory.py --surface merge --cycles 50` 检查关闭后残留的挂载、会话、行和 Git 任务。常驻内存变化见[性能记录](PERFORMANCE.md)。
+
+原生自动定位能检查延迟回调造成的回跳。实机复查时，先在左栏快速滚动，在惯性结束前切到右栏反向滚动，再在中栏接受变长块。确认松手后视口静止，关闭联动后其余栏保持原位。
