@@ -1,4 +1,5 @@
-import { createMotion, effect, View } from "nsh";
+import { Spinner } from "./Spinner";
+import { View } from "nsh";
 import { colors } from "../design/theme";
 import { t } from "../settings/i18n";
 import { Hint, Label } from "./Controls";
@@ -6,11 +7,6 @@ import { Icon } from "./Icon";
 
 // 顶部工具栏 Fetch 左侧的写入进度胶囊；等待状态不挤占分支与同步操作。
 export function OperationStatus(p: { label: string; cancel?: () => void; narrow?: boolean }) {
-  const motion = createMotion();
-  effect(() => {
-    void motion.play("spin");
-    return () => motion.reset();
-  });
   return (
     <View
       testID="operation-status"
@@ -26,9 +22,7 @@ export function OperationStatus(p: { label: string; cancel?: () => void; narrow?
         maxWidth: p.narrow ? 140 : 260,
       }}
     >
-      <View class="shrink-0" style={motion.style}>
-        <Icon name="RefreshCw" size={12} color={colors().accent} />
-      </View>
+      <Spinner size={12} />
       <Label text={t(p.label) + "…"} tone="accent" size="meta" bold />
       <If when={!!p.cancel}>
         <View

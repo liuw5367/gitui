@@ -87,7 +87,8 @@ export function SettingsPanel(p: { close: () => void; open: (path: string) => vo
     [...new Set([...unassigned(), ...folders().flatMap((row) => row.found())])].sort(),
   );
   const report = signal<string[]>([]);
-  const busy = signal(false);
+  const pending = signal<number | "other" | null>(null);
+  const busy = () => pending() !== null;
   const note = signal(settingsError());
   const warning = signal(!!settingsError());
   const zh = chinese;
@@ -96,9 +97,9 @@ export function SettingsPanel(p: { close: () => void; open: (path: string) => vo
   function patch(data: Partial<Settings>) {
     draft.set({ ...draft(), ...data });
   }
-  async function task(work: () => Promise<void>) {
+  async function task(work: () => Promise<void>, operation: number | "other" = "other") {
     if (busy()) return;
-    busy.set(true);
+    pending.set(operation);
     note.set("");
     warning.set(false);
     try {
@@ -107,7 +108,7 @@ export function SettingsPanel(p: { close: () => void; open: (path: string) => vo
       warning.set(true);
       note.set(String(e));
     } finally {
-      busy.set(false);
+      pending.set(null);
     }
   }
   async function verify() {
@@ -196,6 +197,7 @@ export function SettingsPanel(p: { close: () => void; open: (path: string) => vo
       >
         <Navigation
           page={page()}
+          disabled={typeof pending() === "number"}
           change={(v) => {
             page.set(v);
             note.set("");
@@ -391,9 +393,10 @@ export function SettingsPanel(p: { close: () => void; open: (path: string) => vo
                           />
                           <Button
                             label="Scan"
+                            loading={pending() === row().id}
                             primary
                             disabled={busy() || !folderPath(row().path()).startsWith("/")}
-                            action={() => void task(() => search(row()))}
+                            action={() => void task(() => search(row()), row().id)}
                           />
                           <If when={folders().length > 1}>
                             <Button
@@ -547,12 +550,7 @@ export function SettingsPanel(p: { close: () => void; open: (path: string) => vo
                 }}
               />
             </If>
-            <Label
-              grow
-              text={busy() ? "…" : note()}
-              tone={warning() ? "modified" : "muted"}
-              size="meta"
-            />
+            <Label grow text={note()} tone={warning() ? "modified" : "muted"} size="meta" />
             <Button dialog label="Close" disabled={busy()} action={close} />
           </View>
         </View>

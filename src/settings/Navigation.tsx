@@ -5,14 +5,22 @@ import { Icon, type IconName } from "../ui/Icon";
 import { Label } from "../ui/Controls";
 import { colors } from "../design/theme";
 
-export function Navigation(p: { page: string; change: (name: string) => void }) {
+export function Navigation(p: {
+  page: string;
+  disabled?: boolean;
+  change: (name: string) => void;
+}) {
   function item(name: string, icon: IconName) {
     const active = () => p.page === name;
     return (
-      <Tabs.Tab value={name} label={name}>
+      <Tabs.Tab disabled={p.disabled} value={name} label={name}>
         <View
           class="flex-row items-center gap-2 px-2 rounded-md hover:bg-black/5 dark:hover:bg-white/10"
-          style={{ height: 30, backgroundColor: active() ? colors().accent : undefined }}
+          style={{
+            height: 30,
+            opacity: p.disabled ? 0.55 : 1,
+            backgroundColor: active() ? colors().accent : undefined,
+          }}
         >
           <Icon name={icon} color={active() ? colors().contrast : colors().muted} />
           <Label text={t(name)} bold={active()} tone={active() ? "contrast" : "ink"} />
@@ -42,7 +50,7 @@ export function Navigation(p: { page: string; change: (name: string) => void }) 
             value={p.page}
             orientation="vertical"
             onValueChange={(v) => {
-              if (v) p.change(v);
+              if (v && !p.disabled) p.change(v);
             }}
           >
             <Tabs.List class="gap-1">

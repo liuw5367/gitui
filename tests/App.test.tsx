@@ -164,6 +164,8 @@ test("Gallery exposes live controls and disabled examples", async () => {
   const app = await open("./GalleryPreview.tsx", { platform: "macos", width: 850, height: 740 });
   await app.press("Control states");
   await app.waitFor("Default wrap");
+  expect(app.enabled("Scan")).toBe(false);
+  expect(app.enabled("Check for updates")).toBe(false);
   expect(app.enabled("Disabled wrap")).toBe(false);
   await app.press("Default wrap");
   await app.press("Default select");

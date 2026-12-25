@@ -38,7 +38,7 @@ export function Licenses() {
       <View class="flex-row">
         <Button
           label={text() ? "Hide licenses" : "View licenses"}
-          disabled={busy()}
+          loading={busy()}
           action={() => void show()}
         />
       </View>

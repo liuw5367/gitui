@@ -1,3 +1,4 @@
+import { Spinner } from "./Spinner";
 import { Select, Tooltip, type SelectItem } from "nsh/base";
 import { uiFamily } from "../design/appearance";
 import { t } from "../settings/i18n";
@@ -94,8 +95,10 @@ export function Button(p: {
   tone?: "negative";
   shortcut?: string;
   disabled?: boolean;
+  loading?: boolean;
   action: () => void;
 }) {
+  const locked = () => !!p.disabled || !!p.loading;
   return (
     <View
       testID={p.testID}
@@ -103,7 +106,8 @@ export function Button(p: {
       focusVisibleStyle={focusRing()}
       accessibilityLabel={p.label}
       tooltip={p.compact ? <Hint label={p.label} shortcut={p.shortcut} /> : undefined}
-      disabled={p.disabled}
+      disabled={locked()}
+      accessibilityState={{ busy: !!p.loading, disabled: locked() }}
       class="flex-row items-center justify-center gap-1.5"
       style={{
         height: p.dialog
@@ -117,7 +121,7 @@ export function Button(p: {
         width: p.tiny ? 20 : p.compact ? layout.button : undefined,
         paddingHorizontal: p.compact || p.tiny ? 0 : p.dialog ? 12 : 8,
         borderRadius: layout.radius,
-        opacity: p.disabled ? 0.48 : 1,
+        opacity: !p.loading && locked() ? 0.48 : 1,
         borderWidth: p.secondary ? 1 : undefined,
         borderColor: p.secondary ? colors().line : undefined,
         backgroundColor: p.primary
@@ -133,7 +137,7 @@ export function Button(p: {
                   : undefined,
       }}
       hoverStyle={
-        p.disabled
+        locked()
           ? undefined
           : p.primary
             ? { backgroundColor: colors().accentHover }
@@ -149,12 +153,15 @@ export function Button(p: {
                         : colors().chip,
                   }
       }
-      activeStyle={p.disabled ? undefined : { opacity: 0.65 }}
+      activeStyle={locked() ? undefined : { opacity: 0.65 }}
       onPress={() => {
-        if (!p.disabled) p.action();
+        if (!locked()) p.action();
       }}
     >
-      <If when={p.icon}>
+      <If when={p.loading}>
+        <Spinner size={p.iconSize ?? glyph.small} tone={p.primary ? "contrast" : "accent"} />
+      </If>
+      <If when={p.loading ? undefined : p.icon}>
         {(icon) => (
           <Icon
             name={icon()}
@@ -165,7 +172,7 @@ export function Button(p: {
       </If>
       <If when={!p.compact}>
         <Label
-          text={t(p.label)}
+          text={t(p.label) + (p.loading ? "…" : "")}
           size={p.labelSize ?? (p.small ? "meta" : undefined)}
           bold={p.primary}
           tone={p.primary ? "contrast" : p.selected ? "accent" : (p.tone ?? "ink")}

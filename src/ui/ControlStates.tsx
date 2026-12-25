@@ -14,6 +14,11 @@ export function ControlStates() {
         tone="muted"
         size="meta"
       />
+      <View class="flex-row items-center gap-2">
+        <Label text="Loading" size="meta" tone="muted" />
+        <Button primary loading label="Scan" action={() => {}} />
+        <Button loading label="Check for updates" action={() => {}} />
+      </View>
       <Each of={["Default", "Selected", "Disabled"]}>
         {(state) => {
           const selected = signal(state() === "Selected");
