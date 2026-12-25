@@ -159,3 +159,14 @@ test("Gallery checkboxes have compact labels and native mixed state", async () =
     b = app.layout("Tracked")!;
   expect(a.height < 24 && b.x - a.x - a.width >= 10).toBe(true);
 });
+
+test("Gallery exposes live controls and disabled examples", async () => {
+  const app = await open("./GalleryPreview.tsx", { platform: "macos", width: 850, height: 740 });
+  await app.press("Control states");
+  await app.waitFor("Default wrap");
+  expect(app.enabled("Disabled wrap")).toBe(false);
+  await app.press("Default wrap");
+  await app.press("Default select");
+  await app.press("release");
+  await app.waitUntil(() => app.texts().includes("release"));
+});

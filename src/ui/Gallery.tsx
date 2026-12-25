@@ -1,3 +1,4 @@
+import { ControlStates } from "./ControlStates";
 import { Heading, footer, surface, dialogField } from "./Dialog";
 import { Check, selectionState } from "./Check";
 import { RefBadges } from "./RefBadges";
@@ -36,6 +37,11 @@ const pages = [
   },
   { name: "Diff Viewer", icon: "Columns2", hint: "Compare a patch and complete texts" },
   { name: "Merge Preview", icon: "GitMerge", hint: "Native three-pane editor" },
+  {
+    name: "Control states",
+    icon: "SquareCheck",
+    hint: "Compare enabled, selected and disabled controls",
+  },
 ] as const;
 const glyphs: IconName[][] = [
   ["GitBranch", "GitCompare", "GitCommitHorizontal", "GitMerge", "FolderGit2"],
@@ -307,7 +313,7 @@ export function Gallery() {
         <Label text={"System · " + colorScheme()} size="meta" tone="muted" />
       </View>
       <If
-        when={page() >= 6}
+        when={page() === 6 || page() === 7}
         else={
           <Scroll class="flex-1">
             <View class="p-6" style={{ maxWidth: 760 }}>
@@ -315,6 +321,9 @@ export function Gallery() {
               <View class="pt-1 pb-5">
                 <Label text={pages[page()].hint} tone="muted" />
               </View>
+              <If when={page() === 8}>
+                <ControlStates />
+              </If>
               <If when={page() === 0}>
                 <Examples />
               </If>
