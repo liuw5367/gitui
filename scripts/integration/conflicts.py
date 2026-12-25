@@ -32,19 +32,20 @@ for case in sys.argv[1:] or ["merge","rebase","binary","delete","manual","orphan
         with tempfile.TemporaryDirectory(dir="/private/tmp",prefix="gitui-resolution-") as folder:
             repo=Path(folder)
             git("init","-qb","main")
-            for name in ["a.txt","b.txt"]:
+            for name in ["a.txt","b.txt","c.txt","d.txt"]:
                 (repo/name).write_text("base\n")
             git("add",".")
             git("commit","-qm","Seed")
             git("switch","-qc","topic")
-            for name in ["a.txt","b.txt"]:
+            for name in ["a.txt","b.txt","c.txt","d.txt"]:
                 (repo/name).write_text("topic\n")
             git("commit","-qam","Topic edit")
             git("switch","-q","main")
-            for name in ["a.txt","b.txt"]:
+            for name in ["a.txt","b.txt","c.txt","d.txt"]:
                 (repo/name).write_text("main\n")
             git("commit","-qam","Main edit")
             assert subprocess.run(["/usr/bin/git","merge","topic"],cwd=repo,env=env).returncode==1
+            (repo/"c.txt").write_text("external\n")
             drive("""
 await app.press("Review conflicts")
 await app.waitUntil(()=>app.texts().includes("a.txt") && app.texts().includes("1 unresolved"))
@@ -57,10 +58,21 @@ await app.press("Whole file")
 await app.chooseMenuItem("Accept right file")
 await app.waitUntil(()=>app.texts().includes("Confirm accept right"))
 await app.press("Confirm accept right")
-await app.waitUntil(()=>app.texts().some(t=>t.includes("succeeded")))
+await app.waitUntil(()=>app.value("Working copy")==="external\\n")
+await app.press("Mark resolved")
+await app.press("Confirm Mark resolved")
+await app.waitUntil(()=>app.texts().includes("1 unresolved") && app.texts().includes("1 conflict"))
+await app.press("Accept right block")
+await app.waitFor("Ready to apply")
+await app.press("Apply result")
+await app.press("Confirm result")
+await app.waitFor("Ready to continue")
 ""","Conflicts")
             assert (repo/"a.txt").read_text()=="main\n", (repo/"a.txt").read_text()
             assert (repo/"b.txt").read_text()=="topic\n", (repo/"b.txt").read_text()
+            assert git("show",":c.txt")=="external"
+            assert git("show",":d.txt")=="topic"
+            assert git("rev-parse","MERGE_HEAD")==git("rev-parse","topic")
             assert not git("ls-files","-u")
         continue
     with tempfile.TemporaryDirectory(dir="/private/tmp",prefix="gitui-resolution-") as folder:
