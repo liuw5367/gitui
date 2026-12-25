@@ -125,8 +125,9 @@ export const Locate =
   "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 2v3m0 14v3M2 12h3m14 0h3M19 12a7 7 0 1 1-14 0 7 7 0 1 1 14 0M13 12a1 1 0 1 1-2 0 1 1 0 1 1 2 0'/%3E%3C/svg%3E";
 export const Tag =
   "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 3h9l10 10-9 9L3 12ZM8 8h.1'/%3E%3C/svg%3E";
+// Fetch 沿用 Pull 的 move-down-left 造型，斜向箭杆使用虚线，两翼靠外侧留出断口，保留箭头转角。
 export const Fetch =
-  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4'/%3E%3C/svg%3E";
+  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 19H5v-4M12.5 19h1M5 10.5v1'/%3E%3Cpath d='M19 5 5 19' stroke-dasharray='3 3'/%3E%3C/svg%3E";
 
 // 撤销、重做与三栏布局沿用 Lucide 24 点网格与描边，和差异工具栏图标保持一致。
 export const Undo2: string =
