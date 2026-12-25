@@ -363,7 +363,11 @@ export function Timeline(p: { w: Workbench }) {
                   }
                 >
                   <View accessibilityLabel="Commit graph" role="image">
-                    <Graph row={lanes().get(c().sha)!} width={graphWidth()} />
+                    <Graph
+                      row={lanes().get(c().sha)!}
+                      width={graphWidth()}
+                      head={c().sha === p.w.headSha()}
+                    />
                   </View>
                 </If>
                 <If when={c().sha === p.w.headSha() || badges().has(c().sha)}>
