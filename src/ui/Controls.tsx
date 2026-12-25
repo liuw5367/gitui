@@ -132,6 +132,20 @@ export function Button(p: {
                   ? colors().chip
                   : undefined,
       }}
+      hoverStyle={
+        p.disabled
+          ? undefined
+          : p.primary || p.selected || p.tone === "negative"
+            ? { opacity: 0.86 }
+            : {
+                backgroundColor: p.dialog
+                  ? colors().line
+                  : p.secondary
+                    ? colors().sidebar
+                    : colors().chip,
+              }
+      }
+      activeStyle={p.disabled ? undefined : { opacity: 0.65 }}
       onPress={() => {
         if (!p.disabled) p.action();
       }}
