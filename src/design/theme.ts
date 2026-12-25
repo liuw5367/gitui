@@ -41,12 +41,56 @@ const dark: typeof light = {
   contrast: "#101B29",
 };
 
+// NSH 提供六位十六进制颜色。混合为不透明色，避免在不同层级的底色上重复叠加。
+function mix(from: string, to: string, weight: number) {
+  return (
+    "#" +
+    [1, 3, 5]
+      .map((i) => {
+        const start = parseInt(from.slice(i, i + 2), 16);
+        const end = parseInt(to.slice(i, i + 2), 16);
+        return Math.round(start + (end - start) * weight)
+          .toString(16)
+          .padStart(2, "0");
+      })
+      .join("")
+  );
+}
+
+export function palette(night: boolean, system?: string | null) {
+  const base = night ? dark : light;
+  const accent = system || base.accent;
+  const selected = system ? mix(base.canvas, accent, night ? 0.26 : 0.14) : base.selected;
+  return {
+    ...base,
+    accent,
+    selected,
+    accentHover: mix(accent, night ? "#FFFFFF" : "#000000", 0.14),
+    selectedHover: mix(selected, accent, 0.13),
+    focusRing: mix(accent, base.ink, 0.18),
+  };
+}
+
+// 列表每行都会多次取色，仅在明暗模式或系统强调色变化时重新计算。
+let cached: ReturnType<typeof palette> | undefined;
+let previousAccent: string | null | undefined;
+let previousNight: boolean | undefined;
 export const colors = () => {
-  const base = colorScheme() === "dark" ? dark : light;
-  const accent = appearance().systemAccent && accentColor();
-  return accent ? { ...base, accent } : base;
+  const night = colorScheme() === "dark";
+  const accent = appearance().systemAccent ? accentColor() : null;
+  if (!cached || previousNight !== night || previousAccent !== accent) {
+    cached = palette(night, accent);
+    previousNight = night;
+    previousAccent = accent;
+  }
+  return cached;
 };
-export type Tone = keyof typeof light;
+export const focusRing = () => ({
+  outlineWidth: 2,
+  outlineOffset: 1,
+  outlineColor: colors().focusRing,
+});
+export type Tone = keyof ReturnType<typeof palette>;
 export const type = {
   get small() {
     return Math.max(10, appearance().size - 2);

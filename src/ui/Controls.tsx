@@ -2,7 +2,7 @@ import { Select, Tooltip, type SelectItem } from "nsh/base";
 import { uiFamily } from "../design/appearance";
 import { t } from "../settings/i18n";
 import { Text, View } from "nsh";
-import { colors, glyph, layout, type, type Tone } from "../design/theme";
+import { colors, focusRing, glyph, layout, type, type Tone } from "../design/theme";
 import { Icon, type IconName } from "./Icon";
 import { Tabs } from "./Tabs";
 
@@ -100,6 +100,7 @@ export function Button(p: {
     <View
       testID={p.testID}
       role="button"
+      focusVisibleStyle={focusRing()}
       accessibilityLabel={p.label}
       tooltip={p.compact ? <Hint label={p.label} shortcut={p.shortcut} /> : undefined}
       disabled={p.disabled}
@@ -135,16 +136,18 @@ export function Button(p: {
         p.disabled
           ? undefined
           : p.primary
-            ? { opacity: 0.76 }
-            : p.selected || p.tone === "negative"
-              ? { opacity: 0.8 }
-              : {
-                  backgroundColor: p.dialog
-                    ? colors().line
-                    : p.secondary
-                      ? colors().sidebar
-                      : colors().chip,
-                }
+            ? { backgroundColor: colors().accentHover }
+            : p.selected
+              ? { backgroundColor: colors().selectedHover }
+              : p.tone === "negative"
+                ? { opacity: 0.8 }
+                : {
+                    backgroundColor: p.dialog
+                      ? colors().line
+                      : p.secondary
+                        ? colors().sidebar
+                        : colors().chip,
+                  }
       }
       activeStyle={p.disabled ? undefined : { opacity: 0.65 }}
       onPress={() => {
@@ -219,6 +222,7 @@ export function SelectControl(p: {
       items={p.items}
       value={p.value}
       disabled={p.disabled}
+      focusVisibleStyle={focusRing()}
       cover={false}
       searchable={p.searchable}
       searchPlaceholder={p.searchPlaceholder}
@@ -254,7 +258,11 @@ export function SelectControl(p: {
       }}
       listClass="gap-0.5"
       listStyle={{ maxHeight: p.searchable ? 222 : 178 }}
-      itemClass="flex-row items-center h-7 px-2 rounded-md hover:bg-black/5 dark:hover:bg-white/10 focus:bg-black/5 dark:focus:bg-white/10 selected:bg-[#DCEBFF] dark:selected:bg-[#213E64]"
+      itemClass={
+        "flex-row items-center h-7 px-2 rounded-md hover:bg-black/5 dark:hover:bg-white/10 focus:bg-black/5 dark:focus:bg-white/10 selected:bg-[" +
+        colors().selected +
+        "]"
+      }
       itemStyle={{ color: colors().ink, fontSize: type.body, fontFamily: uiFamily() }}
     />
   );

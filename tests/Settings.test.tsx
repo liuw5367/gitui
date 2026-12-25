@@ -80,3 +80,16 @@ test("history pagination accepts bounded page sizes and counts", () => {
     pageSize: 100,
   });
 });
+
+import { palette } from "../src/design/theme";
+test("selection and focus follow the system accent in both appearances", () => {
+  expect(palette(false).selected).toBe("#DCEBFF");
+  expect(palette(true).selected).toBe("#213E64");
+  for (const night of [false, true]) {
+    const purple = palette(night, "#AA44DD");
+    const green = palette(night, "#338844");
+    for (const key of ["selected", "selectedHover", "accentHover", "focusRing"] as const)
+      expect(purple[key] !== green[key]).toBe(true);
+    expect(purple.selectedHover !== purple.selected).toBe(true);
+  }
+});

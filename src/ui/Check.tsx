@@ -1,6 +1,6 @@
 import { Checkbox } from "nsh/base";
 import { colorScheme } from "nsh";
-import { colors } from "../design/theme";
+import { colors, focusRing } from "../design/theme";
 import { t } from "../settings/i18n";
 import { Icon } from "./Icon";
 import { Label } from "./Controls";
@@ -39,6 +39,7 @@ export function Check(p: {
   return (
     <Checkbox
       accessibilityLabel={p.name ?? p.label}
+      focusVisibleStyle={focusRing()}
       checked={p.checked === true}
       indeterminate={p.checked === "mixed"}
       disabled={p.disabled}
