@@ -87,6 +87,7 @@ export function Button(p: {
   small?: boolean;
   tiny?: boolean;
   primary?: boolean;
+  active?: boolean;
   dialog?: boolean;
   tone?: "negative";
   shortcut?: string;
@@ -130,7 +131,7 @@ export function Button(p: {
           <Icon
             name={icon()}
             size={p.iconSize ?? (p.tiny ? 12 : p.compact || p.small ? glyph.small : glyph.normal)}
-            color={colors()[p.primary ? "contrast" : (p.tone ?? "ink")]}
+            color={colors()[p.primary ? "contrast" : p.active ? "accent" : (p.tone ?? "ink")]}
           />
         )}
       </If>
@@ -139,7 +140,7 @@ export function Button(p: {
           text={t(p.label)}
           size={p.labelSize ?? (p.small ? "meta" : undefined)}
           bold={p.primary}
-          tone={p.primary ? "contrast" : (p.tone ?? "ink")}
+          tone={p.primary ? "contrast" : p.active ? "accent" : (p.tone ?? "ink")}
         />
       </If>
     </View>
