@@ -84,6 +84,28 @@ export function EditorPage(p: Props) {
             />
           </View>
         </View>
+        <View class="p-3 gap-2" style={card()}>
+          <Toggle
+            label="Line numbers"
+            value={p.value.numbers}
+            change={(numbers) => p.change({ numbers })}
+          />
+          <Toggle
+            label="Syntax highlighting"
+            value={p.value.syntax}
+            change={(syntax) => p.change({ syntax })}
+          />
+          <Toggle label="Soft wrap" value={p.value.wrap} change={(wrap) => p.change({ wrap })} />
+        </View>
+        <Label
+          size="meta"
+          tone="muted"
+          text={
+            zh()
+              ? "差异查看器也会使用这些显示设置。"
+              : "These settings also apply to the diff viewer."
+          }
+        />
         <View
           class="overflow-hidden"
           style={{
@@ -108,28 +130,6 @@ export function EditorPage(p: Props) {
             )}
           </Each>
         </View>
-        <View class="p-3 gap-2" style={card()}>
-          <Toggle
-            label="Line numbers"
-            value={p.value.numbers}
-            change={(numbers) => p.change({ numbers })}
-          />
-          <Toggle
-            label="Syntax highlighting"
-            value={p.value.syntax}
-            change={(syntax) => p.change({ syntax })}
-          />
-          <Toggle label="Soft wrap" value={p.value.wrap} change={(wrap) => p.change({ wrap })} />
-        </View>
-        <Label
-          size="meta"
-          tone="muted"
-          text={
-            zh()
-              ? "差异查看器也会使用这些显示设置。"
-              : "These settings also apply to the diff viewer."
-          }
-        />
       </View>
     </Scroll>
   );
