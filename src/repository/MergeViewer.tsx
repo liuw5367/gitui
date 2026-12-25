@@ -184,11 +184,12 @@ export function MergeViewer(p: { w: Workbench; conflict: Conflict; source: Merge
   const sources = signal<ConflictSources | null>(null);
   effect(() => {
     const operation = conflict.operation;
-    if (!operation) return;
+    if (!operation || !conflict.incoming) return;
+    const target = conflict.incoming;
     let active = true;
     void w.read(
       "Conflict sources",
-      (git) => loadConflictSources(git, operation, w.refs()),
+      (git) => loadConflictSources(git, { ...operation, target }, w.refs()),
       (data) => {
         if (active) sources.set(data);
       },
@@ -203,7 +204,7 @@ export function MergeViewer(p: { w: Workbench; conflict: Conflict; source: Merge
   function sourceLabel(left: boolean) {
     const title = left ? (rebase ? "Rebase base" : "Yours") : rebase ? "Replayed commit" : "Theirs";
     const info = sourceInfo(left);
-    const sha = info?.sha ?? conflict.operation?.[left ? "head" : "target"];
+    const sha = info?.sha ?? (left ? conflict.operation?.head : conflict.incoming);
     return title + (sha ? " · " + (info?.branch ? info.branch + " " : "") + sha.slice(0, 8) : "");
   }
 
@@ -678,7 +679,12 @@ export function MergeViewer(p: { w: Workbench; conflict: Conflict; source: Merge
     );
   }
   const canAcceptFile = () =>
-    !!conflict.operation && !busy() && !stale() && !confirm() && fileChoice() === null;
+    !!conflict.operation &&
+    !!conflict.incoming &&
+    !busy() &&
+    !stale() &&
+    !confirm() &&
+    fileChoice() === null;
   function startAccept(left: boolean) {
     if (!canAcceptFile()) return;
     fileChoice.set(left ? "Accept Yours" : "Accept Theirs");
@@ -708,7 +714,7 @@ export function MergeViewer(p: { w: Workbench; conflict: Conflict; source: Merge
             action={reviewManual}
           />
         </If>
-        <If when={conflict.operation}>
+        <If when={conflict.operation && conflict.incoming}>
           <MenuButton
             accessibilityLabel="Whole file"
             disabled={!canAcceptFile()}

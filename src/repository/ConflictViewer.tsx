@@ -65,7 +65,8 @@ function WholeFileView(p: {
   const choice = signal<Choice | null>(null);
   const stale = signal(w.mergeDrafts.has(c.file.path));
   const rebase = c.operation?.kind === "Rebase";
-  const manual = !c.operation || [c.ours, c.theirs].some((v) => v && !v.mode.startsWith("100"));
+  const manual =
+    !c.operation || !c.incoming || [c.ours, c.theirs].some((v) => v && !v.mode.startsWith("100"));
   const readable =
     (!c.ours || c.ours.text !== undefined) && (!c.theirs || c.theirs.text !== undefined);
   const busy = () => !!w.writing() || w.busy().includes("Changes");
@@ -110,7 +111,7 @@ function WholeFileView(p: {
     return ours ? (rebase ? "Rebase base" : "Yours") : rebase ? "Replayed commit" : "Theirs";
   }
   function sha(ours: boolean) {
-    return ours ? c.operation?.head : c.operation?.target;
+    return ours ? c.operation?.head : c.incoming;
   }
   function header(ours: boolean) {
     if (!ours && mode() !== "Compare sides")

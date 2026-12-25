@@ -37,7 +37,7 @@ SCRIPTS = {
     "conflicts": (
         "冲突解决",
         "conflicts.py",
-        ["merge", "rebase", "binary", "delete", "manual", "orphan", "cherry-pick", "advance"],
+        ["merge", "rebase", "binary", "delete", "manual", "orphan", "cherry-pick", "revert", "advance"],
     ),
     "merge-blocks": (
         "逐块冲突解决",

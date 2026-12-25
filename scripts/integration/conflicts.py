@@ -26,7 +26,7 @@ await app.wait(300)
     subprocess.run(["/opt/homebrew/bin/nsh","test","--target","macos","tests/DesktopPreview.tsx"],
                    text=True,input=start+actions,env=env,check=True)
 
-for case in sys.argv[1:] or ["merge","rebase","binary","delete","manual","orphan","cherry-pick","advance"]:
+for case in sys.argv[1:] or ["merge","rebase","binary","delete","manual","orphan","cherry-pick","revert","advance"]:
     print(case,flush=True)
     if case=="advance":
         with tempfile.TemporaryDirectory(dir="/private/tmp",prefix="gitui-resolution-") as folder:
@@ -80,8 +80,13 @@ await app.waitUntil(()=>app.texts().some(t=>t.includes("succeeded")))
         git("switch","-q","main")
         file.write_bytes(prefix+b"main\n")
         git("commit","-qam","Main edit")
+        if case=="revert":
+            git("checkout","-q","topic")
+            file.write_text("later\n")
+            git("commit","-qam","Later")
+            assert subprocess.run(["/usr/bin/git","revert","--no-edit","HEAD^"],cwd=repo,env=env).returncode==1
         command=case if case in ["rebase","cherry-pick"] else "merge"
-        assert subprocess.run(["/usr/bin/git",command,"topic"],cwd=repo,env=env).returncode==1
+        if case!="revert": assert subprocess.run(["/usr/bin/git",command,"topic"],cwd=repo,env=env).returncode==1
         if case=="orphan":
             git("merge","--quit")
         if case in ["manual","orphan"]:
@@ -93,7 +98,7 @@ await app.waitUntil(()=>app.texts().some(t=>t.includes("succeeded")))
             left = case=="rebase"
             accept_cmd="Accept left file" if left else "Accept right file"
             confirm_cmd="Confirm accept left" if left else "Confirm accept right"
-        accept='await app.press("Whole file")\nawait app.chooseMenuItem("'+accept_cmd+'")' if case in ["merge","rebase","cherry-pick"] else 'await app.press("'+("Delete file" if case=="delete" else accept_cmd)+'")'
+        accept='await app.press("Whole file")\nawait app.chooseMenuItem("'+accept_cmd+'")' if case in ["merge","rebase","cherry-pick","revert"] else 'await app.press("'+("Delete file" if case=="delete" else accept_cmd)+'")'
         check={"manual":"Working result","orphan":"Working result","binary":"Binary file","delete":"Deleted","rebase":"Rebase base"}.get(case,"Yours")
         readable_view = """if (!app.layout("Conflict file diff")) throw Error("Text conflict must render with DiffView")
 if (!app.layout("Previous change") || !app.layout("Next change") || !app.layout("1 / 1")) throw Error("Whole file diff is missing change navigation")
@@ -122,8 +127,10 @@ await app.waitFor("Conflict file diff")
 await app.press("Review conflicts")
 await app.waitUntil(()=>app.texts().some(t=>t.startsWith("{check}")))
 {readable_view}{accept}
+await app.waitFor("Cancel")
 await app.press("Cancel")
 {accept}
+await app.waitFor("{confirm_cmd}")
 await app.press("{confirm_cmd}")
 await app.waitUntil(()=>app.texts().some(t=>t.includes("succeeded")))
 ""","Conflicts")
@@ -131,6 +138,6 @@ await app.waitUntil(()=>app.texts().some(t=>t.includes("succeeded")))
         if case=="delete":
             assert not file.exists() and not git("ls-files")
         else:
-            expected=b"edited\n" if case in ["manual","orphan"] else prefix+b"topic\n"
+            expected=b"edited\n" if case in ["manual","orphan"] else b"base\n" if case=="revert" else prefix+b"topic\n"
             assert file.read_bytes()==expected
             assert subprocess.check_output(["/usr/bin/git","show",":"+file.name],cwd=repo,env=env)==expected

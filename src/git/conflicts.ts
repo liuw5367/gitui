@@ -19,6 +19,7 @@ export type Conflict = {
   merge?: MergeSource;
   workingText?: string;
   ancestor?: string;
+  incoming?: string;
   file: Change;
   operation: Pending | null;
   stages: string;
@@ -63,7 +64,15 @@ async function inspect(git: Git, file: Change): Promise<Conflict> {
   );
   const working = header.split("\n--- ")[0].split("\nGIT binary patch")[0];
   if (working.length >= 16384) throw Error("Cannot verify working copy.");
-  return { file, operation, stages, working, ours, theirs };
+  // Revert 的阶段 3 来自被还原提交的父版本。多个父版本时不能从 REVERT_HEAD 推断主线。
+  let incoming = operation?.target;
+  if (operation?.kind === "Revert") {
+    const parents = (await git.run(["log", "-1", "--format=%P", operation.target, "--"]))
+      .trim()
+      .split(" ");
+    incoming = parents.length === 1 && parents[0] ? parents[0] : undefined;
+  }
+  return { file, operation, stages, working, ours, theirs, incoming };
 }
 
 async function readWorking(git: Git, path: string) {
@@ -181,7 +190,8 @@ export async function resolveFile(git: Git, preview: Conflict, action: Choice) {
   if (!operation || [current.ours, current.theirs].some((v) => v && !v.mode.startsWith("100")))
     throw Error("Resolve this file manually.");
   const ours = action === "Accept Yours";
-  const source = ours ? operation.head : operation.target;
+  const source = ours ? operation.head : current.incoming;
+  if (!source) throw Error("Resolve this file manually.");
   const version = ours ? current.ours : current.theirs;
   // 改名或目录冲突时提交树可能与索引阶段不对应，禁止还原错误路径。
   const entry = await git.run(["ls-tree", "-z", source, "--", file.path]);
