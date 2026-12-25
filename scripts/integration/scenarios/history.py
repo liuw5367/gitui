@@ -7,6 +7,8 @@ await app.type("Repository path","ROOT")
 await app.press("Open")
 await app.waitUntil(() => app.texts().includes("Update workspace"))
 await app.waitUntil(()=>app.texts().includes("new-file.txt"))
+const filters=app.layout("id:history-filters"), branchFilter=app.layout("Filter Branches"), search=app.layout("Search commits")
+if (!filters || filters.height !== 40 || !branchFilter || !search || branchFilter.height !== search.height) throw Error("History filter row or control height mismatch: "+JSON.stringify({filters,branchFilter,search}))
 const header=app.layout("id:history-columns")
 for (const label of ["Resize author","Resize date"]) {
   const handle=app.layout(label)

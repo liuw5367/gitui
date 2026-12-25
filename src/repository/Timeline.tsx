@@ -129,7 +129,7 @@ export function Timeline(p: { w: Workbench }) {
   const currentRow = (sha: string) => p.w.history().some((row) => row.sha === sha);
   return (
     <View class="flex-1" onLayout={(e) => wide.set(e.bounds.size.width > 670)}>
-      <View class="flex-row items-center px-3 gap-2 h-11">
+      <View testID="history-filters" class="flex-row items-center px-3 gap-2 h-10">
         <If when={p.w.fileScope()} else={<Label text={t("History")} size="title" bold />}>
           {(scope) => (
             <View class="flex-row items-center" style={{ maxWidth: wide() ? 320 : 190 }}>
@@ -166,7 +166,7 @@ export function Timeline(p: { w: Workbench }) {
                   onPress={() => openFilter(tab())}
                   class="flex-row items-center gap-1 px-1 rounded-md hover:bg-black/5 dark:hover:bg-white/10"
                   style={{
-                    height: layout.button,
+                    height: layout.search,
                     backgroundColor: count() ? colors().selected : undefined,
                   }}
                 >
