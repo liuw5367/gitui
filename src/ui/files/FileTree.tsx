@@ -142,6 +142,8 @@ export function FileTree(p: {
       if (index >= 0) list?.scrollToIndex({ index, animated: false, viewPosition: 0.5 });
     }, 0);
   });
+  // 搜索时所有匹配目录临时展开；其余情况按根层默认折叠与关闭集合判断是否已全部展开。
+  const allExpanded = () => !!query().trim() || (!rootOnly() && !closed().size);
   function collapse() {
     closed.set(collapsedIds(p.groups, mode()));
   }
@@ -257,27 +259,23 @@ export function FileTree(p: {
           />
         </View>
         <Button
-          label="Expand all"
-          icon="Maximize2"
+          label={allExpanded() ? "Collapse all" : "Expand all"}
+          icon={allExpanded() ? "Minimize2" : "Maximize2"}
           compact
           action={() => {
+            const shouldCollapse = allExpanded();
             search("");
-            rootOnly.set(false);
-            closed.set(new Set());
-          }}
-        />
-        <Button
-          label="Collapse all"
-          icon="Minimize2"
-          compact
-          action={() => {
-            search("");
-            if (p.rootOnly) {
-              rootOnly.set(true);
-              closed.set(new Set());
+            if (shouldCollapse) {
+              if (p.rootOnly) {
+                rootOnly.set(true);
+                closed.set(new Set());
+              } else {
+                rootOnly.set(false);
+                collapse();
+              }
             } else {
               rootOnly.set(false);
-              collapse();
+              closed.set(new Set());
             }
           }}
         />
