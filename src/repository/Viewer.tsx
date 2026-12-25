@@ -457,7 +457,7 @@ function Preview(p: {
                   items={versionActions.map((id) => ({ id, label: t(id) }))}
                   onSelect={(e) => w.inspectVersion(file(), e.id)}
                 >
-                  <Icon name="GitBranch" size={14} color={colors().ink} />
+                  <Icon name="GitCompare" size={14} color={colors().ink} />
                 </MenuButton>
               </If>
               <If
@@ -478,7 +478,7 @@ function Preview(p: {
                   }))}
                   onSelect={(e) => w.compareLocal(file(), e.id)}
                 >
-                  <Icon name="GitBranch" size={14} color={colors().ink} />
+                  <Icon name="GitCompare" size={14} color={colors().ink} />
                 </MenuButton>
               </If>
               <If when={file().source !== "conflict" && !file().object && !preview().media}>
