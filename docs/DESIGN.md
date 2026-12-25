@@ -49,7 +49,7 @@ History 的分支与作者筛选使用同一弹层，两页共享待应用的选
 
 ## 状态与可读性
 
-普通文字用 ink，补充信息用 muted，交互强调用 accent。文件名与状态字母共用 statusTone，增删数分别使用 positive 和 negative，保留符号和状态字母。文件图标按类型选择，目录使用方向箭头。选中背景使用 selected，图标按钮保留可访问名称，禁用时不触发操作。
+普通文字用 ink，补充信息用 muted，交互强调用 accent。文件名与状态字母共用 statusTone，增删数分别使用 positive 和 negative，保留符号和状态字母；未跟踪文件（status ?）在界面中按新增 A 展示并使用 positive，内部仍保留 untracked。文件图标按类型选择，目录使用方向箭头。选中背景使用 selected，图标按钮保留可访问名称，禁用时不触发操作。
 
 ## 验收
 

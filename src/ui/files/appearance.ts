@@ -32,12 +32,18 @@ export function fileIcon(file: Change): IconName {
   return kinds.get(name.split(".").pop()!) ?? (file.binary ? "FileDigit" : "File");
 }
 
+// 未跟踪的新文件在界面中按新增展示；内部 source 仍保留 untracked 以区分暂存行为。
+export function statusLabel(status?: string) {
+  return status === "?" ? "A" : (status ?? "");
+}
+
 export function statusTone(status?: string) {
   switch (status) {
     case "":
     case undefined:
       return "ink";
     case "A":
+    case "?":
       return "positive";
     case "D":
     case "U":

@@ -4,6 +4,7 @@ import { Input } from "nsh/base";
 import { colors, layout, type } from "../design/theme";
 import { Button, Label, Segments } from "../ui/Controls";
 import { Icon } from "../ui/Icon";
+import { statusLabel, statusTone } from "../ui/files/appearance";
 import type { Workspace, Change } from "./model";
 
 function Files(p: { files: Change[]; title: string; model: Workspace }) {
@@ -24,12 +25,10 @@ function Files(p: { files: Change[]; title: string; model: Workspace }) {
             <Icon name="FileCode" size={15} color={colors().muted} />
             <Label text={file().path.split("/").pop()!} grow />
             <Label
-              text={file().status}
+              text={statusLabel(file().status)}
               bold
               size="small"
-              tone={
-                file().status === "A" ? "positive" : file().status === "D" ? "negative" : "modified"
-              }
+              tone={statusTone(file().status)}
             />
           </View>
         )}

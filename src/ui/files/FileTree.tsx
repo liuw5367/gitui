@@ -5,7 +5,7 @@ import { run } from "process";
 import { Hint } from "../Controls";
 import { t } from "../../settings/i18n";
 import { ChangeStats } from "./ChangeStats";
-import { fileIcon, statusTone } from "./appearance";
+import { fileIcon, statusLabel, statusTone } from "./appearance";
 import { cleanup, computed, effect, List, signal, View } from "nsh";
 import { Input, MenuButton } from "nsh/base";
 import type { ListRef, Modifiers } from "nsh/types";
@@ -526,7 +526,7 @@ export function FileTree(p: {
                   <>
                     <ChangeStats added={file().added} deleted={file().deleted} />
                     <Label
-                      text={file().status}
+                      text={statusLabel(file().status)}
                       size="small"
                       bold
                       tone={statusTone(file().status)}

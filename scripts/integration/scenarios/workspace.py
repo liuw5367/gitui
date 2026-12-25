@@ -10,6 +10,8 @@ if(app.texts().includes("App.tsx")) throw Error("Working tree should start colla
 await app.press("Expand all")
 await app.waitUntil(() => app.texts().includes("+2") && app.texts().includes("+1"))
 await app.waitUntil(() => app.texts().includes("new-file.txt"))
+if (app.texts().includes("?")) throw Error("Untracked new files must display as A")
+if (!app.texts().includes("A")) throw Error("New file status A is missing")
 await app.wait(250)
 SHOT workspace
 await app.press("logo.bin")
