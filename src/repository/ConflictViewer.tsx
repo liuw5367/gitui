@@ -61,6 +61,7 @@ function WholeFileView(p: {
     w = p.w;
   const prefs = w.diffOptions;
   const choice = signal<Choice | null>(null);
+  const stale = signal(w.mergeDrafts.has(c.file.path));
   const rebase = c.operation?.kind === "Rebase";
   const manual = !c.operation || [c.ours, c.theirs].some((v) => v && !v.mode.startsWith("100"));
   const readable =
@@ -91,7 +92,8 @@ function WholeFileView(p: {
     const action = choice();
     if (!action || busy() || w.preview().conflict !== c) return;
     choice.set(null);
-    void w.write(action, (git) => resolveFile(git, c, action));
+    if (w.mergeDrafts.has(c.file.path)) return;
+    void w.resolveConflict(c.file.path, action, (git) => resolveFile(git, c, action));
   }
   function confirmLabel(action: Choice) {
     if (action === "Mark resolved") return "Confirm Mark resolved";
@@ -210,54 +212,71 @@ function WholeFileView(p: {
           borderColor: colors().line,
         }}
       >
-        <If
-          when={choice()}
-          else={
-            <View class="flex-row items-center gap-2">
-              <Label
-                grow
-                size="small"
-                tone="muted"
-                text={t("Edited externally? Refresh before staging.")}
-              />
-              <If when={!manual}>
-                <Button
-                  label="Accept left file"
-                  disabled={busy()}
-                  action={() => choice.set("Accept Yours")}
+        <If when={stale()}>
+          <Label text={t("File changed. Previous draft cannot be applied.")} tone="negative" />
+          <Button
+            label="Discard old draft"
+            action={() => {
+              w.mergeDrafts.delete(c.file.path);
+              stale.set(false);
+            }}
+          />
+        </If>
+        <If when={!stale()}>
+          <If
+            when={choice()}
+            else={
+              <View class="flex-row items-center gap-2">
+                <Label
+                  grow
+                  size="small"
+                  tone="muted"
+                  text={t("Edited externally? Refresh before staging.")}
                 />
+                <If when={!manual}>
+                  <Button
+                    label="Accept left file"
+                    disabled={busy()}
+                    action={() => choice.set("Accept Yours")}
+                  />
+                  <Button
+                    label="Accept right file"
+                    disabled={busy()}
+                    action={() => choice.set("Accept Theirs")}
+                  />
+                </If>
                 <Button
-                  label="Accept right file"
+                  label="Mark resolved"
                   disabled={busy()}
-                  action={() => choice.set("Accept Theirs")}
+                  action={() => choice.set("Mark resolved")}
                 />
-              </If>
-              <Button
-                label="Mark resolved"
-                disabled={busy()}
-                action={() => choice.set("Mark resolved")}
-              />
-            </View>
-          }
-        >
-          {(action) => (
-            <View class="gap-1">
-              <Label
-                text={
-                  action() === "Mark resolved"
-                    ? "Stage working copy of " + c.file.path
-                    : ((action() === "Accept Yours" ? c.ours : c.theirs)
-                        ? "Overwrite local edits and stage "
-                        : "Delete and stage removal of ") + c.file.path
-                }
-                tone="negative"
-              />
-              <View class="flex-row gap-2">
-                <Button label="Cancel" action={() => choice.set(null)} />
-                <Button primary label={confirmLabel(action())} disabled={busy()} action={accept} />
               </View>
-            </View>
-          )}
+            }
+          >
+            {(action) => (
+              <View class="gap-1">
+                <Label
+                  text={
+                    action() === "Mark resolved"
+                      ? "Stage working copy of " + c.file.path
+                      : ((action() === "Accept Yours" ? c.ours : c.theirs)
+                          ? "Overwrite local edits and stage "
+                          : "Delete and stage removal of ") + c.file.path
+                  }
+                  tone="negative"
+                />
+                <View class="flex-row gap-2">
+                  <Button label="Cancel" action={() => choice.set(null)} />
+                  <Button
+                    primary
+                    label={confirmLabel(action())}
+                    disabled={busy()}
+                    action={accept}
+                  />
+                </View>
+              </View>
+            )}
+          </If>
         </If>
       </View>
     </View>

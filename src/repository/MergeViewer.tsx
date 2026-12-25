@@ -539,21 +539,12 @@ export function MergeViewer(p: { w: Workbench; conflict: Conflict; source: Merge
     const selected = picks().map((pick, i) => resultSelection(pick, fullSpans()[i], full())),
       text = full();
     confirm.set(false);
-    void w.write("Apply result", async (git) => {
-      await applyBlocks(git, conflict, selected, text);
-      w.mergeDrafts.delete(path);
-    });
+    void w.resolveConflict(path, "Apply result", (git) =>
+      applyBlocks(git, conflict, selected, text),
+    );
   }
   const canAcceptFile = () =>
     !!conflict.operation && !busy() && !stale() && !confirm() && fileChoice() === null;
-  function nextConflict() {
-    const list = w.files().filter((f) => f.source === "conflict");
-    const at = list.findIndex((f) => f.path === path);
-    if (at < 0) return list.find((f) => f.path !== path) ?? null;
-    return (
-      list.slice(at + 1).find((f) => f.path !== path) ?? list.find((f) => f.path !== path) ?? null
-    );
-  }
   function startAccept(left: boolean) {
     if (!canAcceptFile()) return;
     fileChoice.set(left ? "Accept Yours" : "Accept Theirs");
@@ -562,23 +553,15 @@ export function MergeViewer(p: { w: Workbench; conflict: Conflict; source: Merge
     const action = fileChoice();
     if (!action || busy() || stale() || w.preview().conflict !== conflict) return;
     fileChoice.set(null);
-    const target = nextConflict();
-    let done = false;
-    void w
-      .write(action, async (git) => {
-        await resolveFile(git, conflict, action);
-        w.mergeDrafts.delete(path);
-        done = true;
-      })
-      .then(() => {
-        if (!done || !target) return;
-        const fresh = w.files().find((f) => f.source === "conflict" && f.path === target.path);
-        if (fresh) w.showFile(fresh);
-      });
+    void w.resolveConflict(path, action, (git) => resolveFile(git, conflict, action));
   }
   function fileAcceptMessage(action: Choice) {
     const version = action === "Accept Yours" ? conflict.ours : conflict.theirs;
-    return (version ? "Overwrite local edits and stage " : "Delete and stage removal of ") + path;
+    return (
+      (w.mergeDrafts.has(path) ? t("Discard merge draft?") + " " : "") +
+      (version ? "Overwrite local edits and stage " : "Delete and stage removal of ") +
+      path
+    );
   }
   function toolbar() {
     return (

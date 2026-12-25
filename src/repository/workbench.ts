@@ -294,6 +294,16 @@ export class Workbench extends Session {
     this.editorPath.set(path);
   }
   mergeDrafts = new Map<string, MergeDraft>();
+  lastConflict = "";
+  private resolvedPath = "";
+  // 成功后交给 Changes 的最新查询定位，写入失败或用户已切换文件时不跳转。
+  resolveConflict(path: string, label: string, run: (git: Git) => Promise<void>) {
+    return this.write(label, async (git) => {
+      await run(git);
+      this.mergeDrafts.delete(path);
+      this.resolvedPath = path;
+    });
+  }
   override dispose() {
     this.mergeDrafts.clear();
     this.fileDrafts.clear();
@@ -725,6 +735,7 @@ export class Workbench extends Session {
   otherDiff = signal<{ file: Change; preview: Preview; error?: string } | null>(null);
   lineSelection = signal<{ file: Change; patch: string } | null>(null);
   showFile(file: Change | null, expanded = false, zoom = -1) {
+    if (file?.source === "conflict") this.lastConflict = file.path;
     const stable = !!file && this.lists().staging && ["index", "work"].includes(file.source);
     this.cancel("Staging Diff");
     if (!stable || file.path !== this.active()?.path) this.stagingDiff.set(null);
@@ -837,6 +848,9 @@ export class Workbench extends Session {
       ([rows, lists]) => {
         this.lists.set(reconcile(lists, rows));
         this.persist();
+        const completed = this.resolvedPath;
+        this.resolvedPath = "";
+        const previous = this.files();
         this.files.set(rows);
         if (this.mergeDrafts.size) {
           const unresolved = new Set(
@@ -847,7 +861,19 @@ export class Workbench extends Session {
         }
         this.checkFiles(new Set(this.included().map(identity)));
         const active = this.active();
-        if (active && active.source !== "commit")
+        let next: Change | undefined;
+        if (completed && active?.source === "conflict" && active.path === completed) {
+          const remaining = new Map(
+            rows.filter((f) => f.source === "conflict").map((f) => [f.path, f]),
+          );
+          const index = previous.findIndex((f) => f.source === "conflict" && f.path === completed);
+          const target = previous
+            .slice(index + 1)
+            .find((f) => f.source === "conflict" && remaining.has(f.path));
+          next = target ? remaining.get(target.path) : remaining.values().next().value;
+        }
+        if (next) this.showFile(next);
+        else if (active && active.source !== "commit")
           this.showFile(
             rows.find((f) => f.source === active.source && f.path === active.path) ??
               rows.find((f) => f.path === active.path && f.source !== "conflict") ??

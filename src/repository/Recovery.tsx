@@ -1,7 +1,7 @@
 import { chinese, t } from "../settings/i18n";
 import { Icon } from "../ui/Icon";
 import { effect, signal, View } from "nsh";
-import { MenuButton } from "nsh/base";
+
 import { colors } from "../design/theme";
 import { Label, Button } from "../ui/Controls";
 import { pending, type Pending } from "../git/operation";
@@ -13,12 +13,12 @@ import type { Workbench } from "./workbench";
 
 export function Recovery(p: { w: Workbench }) {
   const w = p.w;
-  const confirm = signal<{ state: Pending; action: Resolution; path?: string } | null>(null);
+  const confirm = signal<{ state: Pending; action: Resolution } | null>(null);
   const commits = signal<Commit[]>([]);
   effect(() => {
     const choice = confirm();
     commits.set([]);
-    if (!choice || choice.path) return;
+    if (!choice) return;
     void w.read(
       "Recovery preview",
       async (git) => [await commitById(git, choice.state.target)].filter(Boolean),
@@ -30,18 +30,23 @@ export function Recovery(p: { w: Workbench }) {
   const review = () => {
     w.sidebar.set(true);
     w.showTab("Changes");
-    w.showFile(conflicts()[0]);
+    const file = conflicts().find((f) => f.path === w.lastConflict) ?? conflicts()[0];
+    if (
+      file &&
+      (w.active()?.source !== "conflict" || w.active()?.path !== file.path || !w.preview().conflict)
+    )
+      w.showFile(file);
   };
   const strip = () => ({
     backgroundColor: colors().toolbar,
     borderBottomWidth: 1,
     borderColor: colors().line,
   });
-  function perform(state: Pending, action: Resolution, path?: string) {
+  function perform(state: Pending, action: Resolution) {
     if (w.writing() || w.busy().includes("Changes")) return;
     confirm.set(null);
     void w.write(action, async (git) => {
-      await recover(git, state, action, path);
+      await recover(git, state, action);
       if (action === "Abort") w.resetNavigation();
       if ((action === "Continue" || action === "Skip") && !(await pending(git)))
         w.focusAfterWrite();
@@ -49,16 +54,15 @@ export function Recovery(p: { w: Workbench }) {
   }
   function execute() {
     const choice = confirm();
-    if (choice) perform(choice.state, choice.action, choice.path);
+    if (choice) perform(choice.state, choice.action);
   }
-  function confirmMessage(choice: { action: Resolution; path?: string }) {
-    return choice.path
-      ? "Stage edited file: " + choice.path
-      : choice.action === "Skip"
-        ? "Discard resolution edits and skip the current commit?"
-        : choice.action === "Abort"
-          ? "Discard resolution edits and abort?"
-          : "Continue with the staged resolution?";
+  function confirmMessage(choice: { action: Resolution }) {
+    if (w.mergeDrafts.size) return t("Discard uncommitted conflict drafts and resolution edits?");
+    return choice.action === "Skip"
+      ? "Discard resolution edits and skip the current commit?"
+      : choice.action === "Abort"
+        ? "Discard resolution edits and abort?"
+        : "Continue with the staged resolution?";
   }
   return (
     <If
@@ -137,13 +141,6 @@ export function Recovery(p: { w: Workbench }) {
                       />
                     }
                   >
-                    <MenuButton
-                      accessibilityLabel="Resolved files"
-                      items={conflicts().map((f) => ({ id: f.path, label: f.path }))}
-                      onSelect={(e) => perform(state(), "Mark resolved", e.id)}
-                    >
-                      <Label text={t("Mark resolved…")} tone="accent" />
-                    </MenuButton>
                     <Button label="Review conflicts" primary action={review} />
                   </If>
                 </View>

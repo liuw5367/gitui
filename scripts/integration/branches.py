@@ -443,8 +443,8 @@ await app.waitUntil(() => app.texts().includes("Rebase succeeded") && app.texts(
         for action in ["Merge","Rebase"]:
             drive(integrate("left",action)+f"""
 await app.waitUntil(() => app.texts().includes("{action} in progress") && app.texts().includes("1 conflict"))
-const abort=app.layout("Abort"), resolved=app.layout("Resolved files"), review=app.layout("Review conflicts")
-if (!abort || !resolved || !review || !(abort.x < resolved.x && resolved.x < review.x)) throw Error("Review conflicts is not the rightmost action")
+const abort=app.layout("Abort"), review=app.layout("Review conflicts")
+if (!abort || !review || app.layout("Resolved files") || !(abort.x < review.x)) throw Error("Review conflicts is not the rightmost action")
 await app.press("Abort")
 await app.waitFor("Confirm Abort")
 if (app.layout("Abort") || app.layout("Resolved files") || app.layout("Review conflicts")) throw Error("Action buttons must hide during confirmation")
@@ -464,8 +464,10 @@ await app.waitUntil(() => app.texts().includes("Merge in progress") && app.texts
         (repo/"readme").write_text("Resolved\n")
         drive("""
 await app.waitUntil(() => app.texts().includes("Merge in progress") && app.texts().includes("1 conflict"))
-await app.press("Resolved files")
-await app.chooseMenuItem("readme")
+await app.press("Review conflicts")
+await app.waitFor("Mark resolved")
+await app.press("Mark resolved")
+await app.press("Confirm Mark resolved")
 await app.waitUntil(() => app.texts().includes("Merge in progress") && app.texts().includes("Ready to continue"))
 await app.press("Continue")
 await app.waitUntil(() => app.texts().includes("Continue succeeded"))
@@ -479,8 +481,10 @@ await app.waitUntil(() => app.texts().includes("Rebase in progress") && app.text
         (repo/"readme").write_text("Replayed\n")
         drive("""
 await app.waitUntil(() => app.texts().includes("Rebase in progress") && app.texts().includes("1 conflict"))
-await app.press("Resolved files")
-await app.chooseMenuItem("readme")
+await app.press("Review conflicts")
+await app.waitFor("Mark resolved")
+await app.press("Mark resolved")
+await app.press("Confirm Mark resolved")
 await app.waitUntil(() => app.texts().includes("Rebase in progress") && app.texts().includes("Ready to continue"))
 await app.press("Continue")
 await app.waitUntil(() => app.texts().includes("Continue succeeded"))
