@@ -3,7 +3,7 @@ import { MergeViewer } from "./MergeViewer";
 import { Scroll, signal, Text, View } from "nsh";
 import { colors, type } from "../design/theme";
 import { Button, Label } from "../ui/Controls";
-import { Selectable } from "../ui/Copy";
+import { CopyButton, Selectable } from "../ui/Copy";
 import { resolveFile, type Choice, type Conflict } from "../git/conflicts";
 import type { Workbench } from "./workbench";
 
@@ -28,7 +28,10 @@ export function ConflictViewer(p: { w: Workbench; conflict: Conflict }) {
     const id = ours ? c.operation?.head : c.operation?.target;
     return (
       <View class="flex-1 gap-2 p-2">
-        <Label text={title + (id ? " · " + id.slice(0, 8) : "")} bold />
+        <View class="flex-row items-center gap-1">
+          <Label text={title + (id ? " · " + id.slice(0, 8) : "")} bold grow />
+          <If when={id}>{(sha) => <CopyButton tiny label={"Copy SHA " + sha()} text={sha()} />}</If>
+        </View>
         <Scroll class="flex-1">
           <Selectable>
             <Text

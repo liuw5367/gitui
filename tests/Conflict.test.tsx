@@ -41,6 +41,8 @@ test("changed conflict, working file and renamed source stop before any write", 
 });
 
 import { applyBlocks } from "../src/git/conflicts";
+import { loadConflictSources, sourceBranch } from "../src/git/conflictSources";
+import type { Ref } from "../src/git/refs";
 
 test("stale working text or incomplete choices prevent writing a merge result", async () => {
   const git = new Git(".");
@@ -71,4 +73,35 @@ test("stale working text or incomplete choices prevent writing a merge result", 
   text = "edited";
   await expect(applyBlocks(git, conflict, ["Right"])).rejects.toThrow();
   expect(writes).toEqual([]);
+});
+
+test("conflict sources resolve branches conservatively and include merge base", async () => {
+  const refs = [
+    { sha: "head", name: "main", kind: "Local", current: true },
+    { sha: "head", name: "origin/main", kind: "Remotes", current: false },
+    { sha: "target", name: "topic", kind: "Local", current: false },
+    { sha: "base", name: "v1", kind: "Tags", current: false },
+    { sha: "other", name: "unrelated", kind: "Local", current: false },
+  ] as Ref[];
+  expect(sourceBranch("head", refs)).toBe("main");
+  expect(sourceBranch("target", refs)).toBe("topic");
+  expect(sourceBranch("base", refs)).toBe("v1");
+  expect(sourceBranch("unknown", refs)).toBe(undefined);
+  const git = new Git(".");
+  const reads: string[] = [];
+  git.run = async (args) => {
+    reads.push(args.join(" "));
+    if (args[0] === "merge-base") return "base\n";
+    if (args[0] === "log") return args.at(-1) + " subject\n";
+    throw Error("unexpected command");
+  };
+  const data = await loadConflictSources(
+    git,
+    { kind: "Merge", head: "head", target: "target" },
+    refs,
+  );
+  expect(data.head).toEqual({ sha: "head", branch: "main", subject: "head subject" });
+  expect(data.target).toEqual({ sha: "target", branch: "topic", subject: "target subject" });
+  expect(data.base).toEqual({ sha: "base", branch: "v1", subject: "base subject" });
+  expect(reads.includes("merge-base head target")).toBe(true);
 });

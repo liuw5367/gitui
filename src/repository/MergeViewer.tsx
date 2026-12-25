@@ -4,13 +4,15 @@ import { MergeSide } from "../ui/diff/MergeSide";
 import { shortcut } from "../settings/shortcuts";
 import { chinese, t } from "../settings/i18n";
 import { settings } from "../settings/store";
-import { Canvas, cleanup, computed, signal, View } from "nsh";
+import { Canvas, cleanup, computed, effect, signal, View } from "nsh";
 import { DiffView, Editor, type EditorRef } from "nsh/base";
 import { colors } from "../design/theme";
-import { Button, Label } from "../ui/Controls";
+import { Button, Hint, Label } from "../ui/Controls";
 import { Icon } from "../ui/Icon";
 import { shade, surface } from "../ui/Dialog";
+import { CopyButton } from "../ui/Copy";
 import { applyBlocks, type Conflict } from "../git/conflicts";
+import { loadConflictSources, type ConflictSources } from "../git/conflictSources";
 import {
   assemble,
   blockResult,
@@ -69,6 +71,31 @@ export function MergeViewer(p: {
   const resolved = () => source.blocks.length - remaining();
   const busy = () => !!w.writing() || w.busy().includes("Changes");
   const rebase = conflict.operation?.kind === "Rebase";
+  const sources = signal<ConflictSources | null>(null);
+  effect(() => {
+    const operation = conflict.operation;
+    if (!operation) return;
+    let active = true;
+    void w.read(
+      "Conflict sources",
+      (git) => loadConflictSources(git, operation, w.refs()),
+      (data) => {
+        if (active) sources.set(data);
+      },
+    );
+    return () => {
+      active = false;
+    };
+  });
+  function sourceInfo(left: boolean) {
+    return sources()?.[left ? "head" : "target"];
+  }
+  function sourceLabel(left: boolean) {
+    const title = left ? (rebase ? "Rebase base" : "Yours") : rebase ? "Replayed commit" : "Theirs";
+    const info = sourceInfo(left);
+    const sha = info?.sha ?? conflict.operation?.[left ? "head" : "target"];
+    return title + (sha ? " · " + (info?.branch ? info.branch + " " : "") + sha.slice(0, 8) : "");
+  }
   const otherConflict = () =>
     w.files().find((file) => file.source === "conflict" && file.path !== path);
   function move(delta: number) {
@@ -186,11 +213,19 @@ export function MergeViewer(p: {
   });
   function contextSide(left: boolean) {
     const i = left ? 0 : 2;
-    const label = left ? (rebase ? "Rebase base" : "Yours") : rebase ? "Replayed commit" : "Theirs";
     return (
       <View class="flex-1" style={{ backgroundColor: colors().canvas }}>
-        <View class="justify-center px-2" style={{ height: 32, backgroundColor: colors().sidebar }}>
-          <Label bold size="meta" text={t(label)} />
+        <View
+          class="flex-row items-center gap-1 px-2"
+          style={{ height: 32, backgroundColor: colors().sidebar }}
+          tooltip={
+            sourceInfo(left)?.subject ? <Hint label={sourceInfo(left)!.subject!} /> : undefined
+          }
+        >
+          <Label bold size="meta" grow text={t(sourceLabel(left))} />
+          <If when={sourceInfo(left)?.sha}>
+            {(sha) => <CopyButton tiny label={"Copy SHA " + sha()} text={sha()} />}
+          </If>
         </View>
         <DiffView
           class="flex-1"
@@ -342,7 +377,9 @@ export function MergeViewer(p: {
     return (
       <MergeSide
         left={left}
-        title={left ? (rebase ? "Rebase base" : "Yours") : rebase ? "Replayed commit" : "Theirs"}
+        title={sourceLabel(left)}
+        subject={sourceInfo(left)?.subject}
+        sha={sourceInfo(left)?.sha}
         path={path}
         prefs={w.diffOptions()}
         text={left ? block().left : block().right}
@@ -539,6 +576,23 @@ export function MergeViewer(p: {
           text={chinese() ? `剩余 ${remaining()}` : `${remaining()} unresolved`}
           tone={remaining() ? "modified" : "accent"}
         />
+        <If when={sources()?.base}>
+          {(base) => (
+            <View
+              tooltip={
+                <Hint
+                  label={t("Common ancestor") + (base().subject ? " · " + base().subject : "")}
+                />
+              }
+            >
+              <Label
+                size="meta"
+                tone="muted"
+                text={t("Common ancestor") + " · " + base().sha.slice(0, 8)}
+              />
+            </View>
+          )}
+        </If>
         <If when={remaining() === 0 && source.blocks.length > 0}>
           <Label text={t("All conflicts resolved")} size="meta" tone="positive" />
         </If>
@@ -703,6 +757,13 @@ export function MergeViewer(p: {
                       disabled={!!selections()[index()]}
                       action={() => choose(selectionSides(autoPick(block())))}
                     />
+                  </If>
+                  <If
+                    when={selections().filter((s) => typeof s === "object" && s.automatic).length}
+                  >
+                    {(count) => (
+                      <Label size="meta" tone="muted" text={count() + " " + t("Auto merged")} />
+                    )}
                   </If>
                 </If>
                 <If when={complete() && full() !== undefined}>

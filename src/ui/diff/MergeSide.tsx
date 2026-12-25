@@ -2,13 +2,16 @@ import { View } from "nsh";
 import { DiffView } from "nsh/base";
 import { colors } from "../../design/theme";
 import { t } from "../../settings/i18n";
-import { Button, Label } from "../Controls";
+import { Button, Hint, Label } from "../Controls";
+import { CopyButton } from "../Copy";
 import { diffStyles } from "./display";
 import type { Preferences } from "./preferences";
 
 // 有共同祖先时两栏各自展示相对祖先的增删。普通标记缺少祖先时只显示该侧原文。
 export function MergeSide(p: {
   title: string;
+  subject?: string;
+  sha?: string;
   left: boolean;
   text: string;
   base?: string;
@@ -27,7 +30,15 @@ export function MergeSide(p: {
         class="flex-row items-center px-2 gap-1"
         style={{ height: 32, backgroundColor: colors().sidebar }}
       >
-        <Label text={t(p.title)} bold size="meta" grow />
+        <View
+          class="flex-1 flex-row items-center gap-1"
+          tooltip={p.subject ? <Hint label={p.subject} /> : undefined}
+        >
+          <Label text={t(p.title)} bold size="meta" grow />
+          <If when={p.sha}>
+            {(sha) => <CopyButton tiny label={"Copy SHA " + sha()} text={sha()} />}
+          </If>
+        </View>
         <Button
           small
           label={p.left ? "Take Left" : "Take Right"}
