@@ -115,3 +115,19 @@ export function replaceBlock(text: string, index: number, replacement: string, s
   });
   return { text: nextText, spans: nextSpans, range: { start, end } };
 }
+
+// 一次扫描构造每行开头的 UTF-16 偏移，滚动和标记绘制复用二分查找。
+export function locateLines(text: string) {
+  const starts = [0];
+  for (let i = 0; i < text.length; i++) if (text[i] === "\n") starts.push(i + 1);
+  return (offset: number) => {
+    let lo = 0,
+      hi = starts.length;
+    while (lo + 1 < hi) {
+      const mid = (lo + hi) >>> 1;
+      if (starts[mid] <= offset) lo = mid;
+      else hi = mid;
+    }
+    return { line: lo, column: offset - starts[lo] };
+  };
+}

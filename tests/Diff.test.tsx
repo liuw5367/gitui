@@ -55,6 +55,14 @@ test("native side diffs and result editor share navigation and accept either sid
   await app.wait(400);
   await app.press("Inspect scroll");
   await app.waitUntil(() => app.texts().includes("Linked · incoming"));
+  await app.press("Editor sides");
+  await app.press("First");
+  await app.wait(300);
+  await app.press("Last");
+  await app.wait(400);
+  await app.press("Inspect scroll");
+  await app.wait(150);
+  expect(app.texts().includes("Linked · incoming")).toBe(true);
 });
 
 test("editor preferences migrate and reject unknown fonts or invalid metrics", () => {

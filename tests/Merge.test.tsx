@@ -204,7 +204,7 @@ test("uneven merge panes use conflict anchors and preserve horizontal scroll", (
   move(0, 800);
   expect(targets[2]).toBe(0);
   linked.jump(1);
-  expect(targets.join()).toBe("760,840,800");
+  expect(targets.join()).toBe("740,820,780");
 });
 
 test("programmatic scroll echoes do not bounce between merge panes", () => {
@@ -237,4 +237,41 @@ test("programmatic scroll echoes do not bounce between merge panes", () => {
   for (const echo of echoes) fire(echo.i, echo.y - 1.4);
   expect(calls).toBe(4);
   expect(pending).toEqual([]);
+});
+
+test("late and out-of-order follower events never take control, explicit input switches sides", () => {
+  const writes: number[][] = [];
+  const link = mergeScroll(
+    () => [],
+    () => 20,
+    () => false,
+  );
+  function fire(i: number, y: number) {
+    link.scroll(i, {
+      offset: { x: 0, y },
+      size: { width: 400, height: 200 },
+      contentSize: { width: 400, height: 1800 },
+    });
+  }
+  for (let i = 0; i < 3; i++) {
+    link.attach(i, { setScrollOffset: ({ y }) => writes.push([i, y]) });
+    fire(i, 0);
+  }
+  link.claim(1);
+  fire(1, 400);
+  fire(1, 500);
+  fire(0, 500);
+  fire(0, 400);
+  fire(2, 450);
+  expect(writes.length).toBe(4);
+  link.claim(0);
+  fire(0, 600);
+  expect(writes.slice(-2)).toEqual([
+    [1, 600],
+    [2, 600],
+  ]);
+  link.suspend();
+  fire(1, 900);
+  fire(0, 900);
+  expect(writes.length).toBe(6);
 });

@@ -6,7 +6,7 @@ import { shortcut } from "../settings/shortcuts";
 import { chinese, t } from "../settings/i18n";
 import { settings } from "../settings/store";
 import { cleanup, computed, effect, signal, View } from "nsh";
-import { DiffView, Editor, type EditorRef } from "nsh/base";
+import { DiffView, Editor, type DiffViewRef, type EditorRef } from "nsh/base";
 import { colors } from "../design/theme";
 import { Button, Hint, Label } from "../ui/Controls";
 import { CopyButton } from "../ui/Copy";
@@ -15,6 +15,7 @@ import { loadConflictSources, type ConflictSources } from "../git/conflictSource
 import {
   assemble,
   blockResult,
+  resultRanges,
   autoPick,
   chooseSide,
   selectionSides,
@@ -27,7 +28,7 @@ import {
 } from "../git/mergeBlocks";
 import {
   initialSpans,
-  lineColumn,
+  locateLines,
   replaceBlock,
   trackSpans,
   type BlockSpan,
@@ -44,6 +45,8 @@ export type MergeHeader = {
   canUndo: () => boolean;
   canRedo: () => boolean;
   compare: () => boolean;
+  synced: () => boolean;
+  toggleSync: () => void;
   expanded: () => boolean;
   previous: () => void;
   next: () => void;
@@ -96,6 +99,15 @@ export function MergeHeaderTools(p: { state: MergeHeader }) {
         label={s.compare() ? "Focus result" : "Compare all panes"}
         action={s.toggleCompare}
       />
+      <If when={s.compare()}>
+        <Button
+          compact
+          icon="ArrowDownUp"
+          primary={s.synced()}
+          label={s.synced() ? "Unlink scrolling" : "Link scrolling"}
+          action={s.toggleSync}
+        />
+      </If>
       <WrapButton wrap={s.wrap()} toggle={s.toggleWrap} />
       <Button
         compact
@@ -192,19 +204,56 @@ export function MergeViewer(p: { w: Workbench; conflict: Conflict; source: Merge
 
   let fullEditor: EditorRef | undefined;
   const offsets = [signal(0), signal(0), signal(0)];
+  const synced = signal(true);
+  const sides = new Map<number, DiffViewRef>();
+  const locate = computed(() => locateLines(full()));
+  const sideRows = (side: "Left" | "Right") =>
+    resultRanges(
+      source,
+      source.blocks.map(() => side),
+    ).flatMap((r) => [r.start.line, r.end.line]);
+  const leftRows = sideRows("Left"),
+    rightRows = sideRows("Right");
+  const rows = computed(() => [
+    leftRows,
+    fullSpans().flatMap((span) => [locate()(span.start).line, locate()(span.end).line]),
+    rightRows,
+  ]);
+  const approximate = () => prefs().wrap || !expanded() || fullSpans().some((s) => !s.reliable);
   const linked = mergeScroll(
-    () => [],
+    rows,
     () => prefs().size + prefs().spacing,
-    () => prefs().wrap,
+    approximate,
     (i, y) => offsets[i].set(y),
+    () => synced() && compare(),
   );
-  function jump(i: number) {
+  let navigation: ReturnType<typeof setTimeout> | undefined;
+  function claim(i: number) {
+    if (navigation !== undefined) clearTimeout(navigation);
+    linked.claim(i);
+  }
+  function position(i: number, auto = false) {
+    if (navigation !== undefined) clearTimeout(navigation);
+    linked.suspend();
+    // 受控正文先提交给原生控件，再按同一块的位置分别定位，避免旧布局反推新视口。
+    navigation = setTimeout(() => {
+      navigation = undefined;
+      if (!compare() || approximate()) {
+        fullEditor?.scrollToLine(rows()[1][2 * i]);
+        if (compare())
+          for (const [pane, node] of sides)
+            node.revealLine(pane === 0 ? "old" : "new", rows()[pane][2 * i], {
+              vertical: auto ? "nearest" : "center",
+            });
+      } else linked.jump(i, auto);
+      if (prefs().wrap) scheduleWrappedTops();
+    }, 16);
+  }
+  function jump(i: number, auto = false) {
     const next = Math.max(0, Math.min(source.blocks.length - 1, i));
     index.set(next);
-    const span = fullSpans()[next];
-    if (span) fullEditor?.scrollToLine(lineColumn(full(), span.start).line);
+    position(next, auto);
     remember();
-    if (prefs().wrap) scheduleWrappedTops();
   }
   function move(delta: number) {
     if (!locked()) jump(index() + delta);
@@ -217,6 +266,7 @@ export function MergeViewer(p: { w: Workbench; conflict: Conflict; source: Merge
   let topTimer: ReturnType<typeof setTimeout> | undefined;
   let topSerial = 0;
   function scheduleWrappedTops() {
+    topSerial++;
     if (topTimer !== undefined) clearTimeout(topTimer);
     topTimer = undefined;
     if (!prefs().wrap) {
@@ -233,17 +283,19 @@ export function MergeViewer(p: { w: Workbench; conflict: Conflict; source: Merge
     if (!editor || !prefs().wrap) return;
     const serial = ++topSerial;
     const spans = fullSpans(),
-      text = full(),
       jobs: {
         i: number;
         range: { start: { line: number; column: number }; end: { line: number; column: number } };
       }[] = [];
-    source.blocks.forEach((_, i) => {
-      if (resolvedAt(i) || !spans[i]?.reliable) return;
-      const position = lineColumn(text, spans[i].start);
-      jobs.push({ i, range: { start: position, end: position } });
-    });
     try {
+      const visible = await editor.visibleRange();
+      if (serial !== topSerial || editor !== fullEditor) return;
+      source.blocks.forEach((_, i) => {
+        if (resolvedAt(i) || !spans[i]?.reliable || spans[i].manual) return;
+        const position = locate()(spans[i].start);
+        if (position.line >= visible.start.line && position.line <= visible.end.line)
+          jobs.push({ i, range: { start: position, end: position } });
+      });
       const boxes = await Promise.all(jobs.map((job) => editor.rangeBounds(job.range)));
       if (serial !== topSerial) return;
       const next: Record<number, number> = {};
@@ -261,7 +313,8 @@ export function MergeViewer(p: { w: Workbench; conflict: Conflict; source: Merge
     if (!span?.reliable) return null;
     if (prefs().wrap) return wrappedTops()?.[i] ?? null;
     const step = prefs().size + prefs().spacing;
-    return Math.max(0, lineColumn(full(), span.start).line * step - offsets[1]());
+    const top = locate()(span.start).line * step - offsets[1]();
+    return top < -step ? null : Math.max(0, top);
   }
   effect(() => {
     prefs().wrap;
@@ -271,6 +324,10 @@ export function MergeViewer(p: { w: Workbench; conflict: Conflict; source: Merge
   });
   cleanup(() => {
     if (topTimer !== undefined) clearTimeout(topTimer);
+    if (navigation !== undefined) clearTimeout(navigation);
+    linked.clear();
+    sides.clear();
+    topSerial++;
     fullEditor = undefined;
   });
 
@@ -292,6 +349,7 @@ export function MergeViewer(p: { w: Workbench; conflict: Conflict; source: Merge
         ? (block.base ?? source.text.slice(block.start, block.end))
         : blockResult(source, i, selection);
     const replaced = replaceBlock(full(), i, replacement, fullSpans());
+    linked.suspend();
     expectedText.set(replaced.text);
     fullSpans.set(replaced.spans);
     full.set(replaced.text);
@@ -312,13 +370,13 @@ export function MergeViewer(p: { w: Workbench; conflict: Conflict; source: Merge
           }
         }
         if (target >= 0) {
-          jump(target);
+          jump(target, true);
           return;
         }
       }
     }
+    position(i, true);
     remember();
-    if (prefs().wrap) scheduleWrappedTops();
   }
   function takeBlock(i: number, left: boolean) {
     blockPick(i, left ? { left: "accept", right: "ignore" } : { left: "ignore", right: "accept" });
@@ -376,7 +434,15 @@ export function MergeViewer(p: { w: Workbench; conflict: Conflict; source: Merge
   function contextSide(left: boolean) {
     const i = left ? 0 : 2;
     return (
-      <View class="flex-1" style={{ backgroundColor: colors().canvas }}>
+      <View
+        class="flex-1"
+        style={{ backgroundColor: colors().canvas }}
+        onWheel={() => claim(i)}
+        onMouseMove={(e) => {
+          if (e.pressedButton) claim(i);
+        }}
+        onFocusIn={() => claim(i)}
+      >
         <View
           class="flex-row items-center gap-1 px-2"
           style={{ height: 32, backgroundColor: colors().sidebar }}
@@ -392,7 +458,11 @@ export function MergeViewer(p: { w: Workbench; conflict: Conflict; source: Merge
         <DiffView
           class="flex-1"
           accessibilityLabel={left ? "Left context" : "Right context"}
-          ref={(node) => linked.attach(i, node)}
+          ref={(node) => {
+            sides.set(i, node);
+            linked.attach(i, node);
+            position(index());
+          }}
           onScroll={(e) => linked.scroll(i, e)}
           oldValue={left ? leftText : commonText}
           newValue={left ? commonText : rightText}
@@ -469,8 +539,8 @@ export function MergeViewer(p: { w: Workbench; conflict: Conflict; source: Merge
     if (!text) return [];
     return fullSpans().flatMap((span, i) => {
       if (!span.reliable || span.end <= span.start) return [];
-      const start = lineColumn(text, span.start),
-        end = lineColumn(text, span.end - 1),
+      const start = locate()(span.start),
+        end = locate()(span.end - 1),
         resolved = resolvedAt(i);
       const color = span.manual ? c.modified : resolved ? c.positive : c.modified;
       return [
@@ -487,7 +557,15 @@ export function MergeViewer(p: { w: Workbench; conflict: Conflict; source: Merge
   }
   function center() {
     return (
-      <View class="flex-1" style={{ backgroundColor: colors().canvas }}>
+      <View
+        class="flex-1"
+        style={{ backgroundColor: colors().canvas }}
+        onWheel={() => claim(1)}
+        onMouseMove={(e) => {
+          if (e.pressedButton) claim(1);
+        }}
+        onFocusIn={() => claim(1)}
+      >
         <View
           class="flex-row items-center px-2"
           style={{ height: 32, backgroundColor: colors().sidebar }}
@@ -498,14 +576,11 @@ export function MergeViewer(p: { w: Workbench; conflict: Conflict; source: Merge
           class="flex-1"
           ref={(ref) => {
             fullEditor = ref;
-            if (compare()) linked.attach(1, ref);
-            else offsets[1].set(0);
-            const span = fullSpans()[index()];
-            if (span) ref.scrollToLine(lineColumn(full(), span.start).line);
+            linked.attach(1, ref);
+            position(index());
           }}
           onScroll={(e) => {
-            if (compare()) linked.scroll(1, e);
-            else offsets[1].set(Math.max(0, e.offset.y));
+            linked.scroll(1, e);
             if (prefs().wrap) scheduleWrappedTops();
           }}
           scrollBeyondLastLine={false}
@@ -634,7 +709,20 @@ export function MergeViewer(p: { w: Workbench; conflict: Conflict; source: Merge
     next: () => move(1),
     undo: () => replay(false),
     redo: () => replay(true),
-    toggleCompare: () => compare.set(!compare()),
+    synced,
+    toggleSync: () => {
+      synced.set(!synced());
+      if (synced()) position(index());
+    },
+    toggleCompare: () => {
+      compare.set(!compare());
+      if (!compare()) {
+        sides.clear();
+        linked.detach(0);
+        linked.detach(2);
+      }
+      position(index());
+    },
     toggleExpanded: () => expanded.set(!expanded()),
     wrap: () => prefs().wrap,
     toggleWrap: () => {

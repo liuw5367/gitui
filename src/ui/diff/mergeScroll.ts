@@ -2,9 +2,6 @@ import type { Point, Size } from "nsh/types";
 
 type ScrollPane = { setScrollOffset(offset: Point): void };
 type Position = { offset: Point; contentSize: Size; size: Size };
-// 程序化滚动后短暂忽略回声与过渡帧，避免比例换算在三栏之间来回推挤。
-const ECHO_WINDOW = 150;
-
 // 用冲突块起止行作为对应点。中间行按比例映射，块外的公共上下文保持逐行对齐。
 export function mapLine(line: number, from: number[], to: number[]) {
   let i = 0;
@@ -21,63 +18,69 @@ export function mergeScroll(
   height: () => number,
   wrapped: () => boolean,
   offset?: (pane: number, y: number) => void,
+  enabled: () => boolean = () => true,
 ) {
+  // 只把真实输入交给主动栏。程序定位期间三栏回调都只能记录位置，不能反向驱动。
+  let owner: number | undefined;
   const panes = new Map<
     number,
-    { node: ScrollPane; max: number; y: number; expected?: number; until: number; x: number }
+    { node: ScrollPane; max: number; y: number; x: number; viewport: number }
   >();
   function attach(i: number, node: ScrollPane) {
-    panes.set(i, { node, max: -1, until: 0, x: 0, y: 0 });
+    panes.set(i, { node, max: -1, x: 0, y: 0, viewport: 0 });
+  }
+  function claim(i: number) {
+    owner = i;
+  }
+  function suspend() {
+    owner = -1;
   }
   function scroll(i: number, e: Position) {
     const pane = panes.get(i);
     if (!pane) return;
-    const now = Date.now();
     const max = Math.max(0, e.contentSize.height - e.size.height);
     const y = Math.min(max, Math.max(0, e.offset.y));
     const previous = pane.y,
       resize = pane.max !== max;
     pane.y = y;
+    pane.viewport = e.size.height;
     if (previous !== y) offset?.(i, y);
     pane.x = e.offset.x;
     pane.max = max;
-    if (pane.expected !== undefined) {
-      const echo = Math.abs(pane.expected - y) < 2;
-      if (echo || now < pane.until) {
-        if (echo) {
-          pane.expected = undefined;
-          pane.until = 0;
-        }
-        return;
-      }
-      pane.expected = undefined;
-    }
-    if (now < pane.until) return;
-    pane.until = 0;
-    if (resize || !max || Math.abs(previous - y) < 0.5) return;
+    if (resize || !max || Math.abs(previous - y) < 0.5 || !enabled()) return;
+    if (owner === undefined) owner = i;
+    if (owner !== i) return;
     const rows = anchors(),
       step = height();
     for (const [j, other] of panes) {
-      if (j === i || other.max <= 0) continue;
+      if (i === j || other.max <= 0) continue;
       const mapped =
         wrapped() || !rows.length
           ? (y / max) * other.max
           : mapLine(y / step, rows[i], rows[j]) * step;
       const target = y === 0 ? 0 : y === max ? other.max : Math.min(other.max, Math.max(0, mapped));
-      if (Math.abs(other.y - target) < 0.5) continue;
-      other.expected = target;
-      other.until = now + ECHO_WINDOW;
-      other.node.setScrollOffset({ x: other.x, y: target });
+      if (Math.abs(other.y - target) >= 0.5) other.node.setScrollOffset({ x: other.x, y: target });
     }
   }
-  function jump(index: number) {
+  function jump(index: number, onlyIfHidden = false) {
+    suspend();
     const rows = anchors();
     if (!rows.length) return;
     for (const [i, pane] of panes) {
-      const y = Math.max(0, (rows[i][index * 2] - 2) * height());
-      pane.expected = pane.max < 0 ? y : Math.min(y, pane.max);
+      const top = rows[i][index * 2] * height(),
+        bottom = rows[i][index * 2 + 1] * height();
+      if (onlyIfHidden && top >= pane.y && bottom <= pane.y + pane.viewport - height()) continue;
+      const y = Math.max(0, top - Math.max(2 * height(), pane.viewport * 0.3));
       pane.node.setScrollOffset({ x: pane.x, y });
     }
   }
-  return { attach, scroll, jump, clear: () => panes.clear() };
+  return {
+    attach,
+    scroll,
+    jump,
+    claim,
+    suspend,
+    detach: (i: number) => panes.delete(i),
+    clear: () => panes.clear(),
+  };
 }

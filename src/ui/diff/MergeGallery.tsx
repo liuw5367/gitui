@@ -31,6 +31,7 @@ export function MergeGallery() {
     () => wrap(),
   );
   const wrap = signal(false);
+  const editors = signal(false);
   const status = signal("Two sample changes · in memory");
   const current = signal(0);
   const result = signal(values[1]);
@@ -51,6 +52,7 @@ export function MergeGallery() {
   }
   function jump(i: number) {
     current.set(i);
+    linked.claim(1);
     middle.scrollToLine(i ? 72 : 3);
   }
   function take(i: number) {
@@ -78,6 +80,15 @@ export function MergeGallery() {
             status.set("Reset");
           }}
         />
+        <Button
+          compact
+          label={editors() ? "Diff sides" : "Editor sides"}
+          action={() => {
+            linked.detach(0);
+            linked.detach(2);
+            editors.set(!editors());
+          }}
+        />
         <WrapButton wrap={wrap()} toggle={() => wrap.set(!wrap())} />
         <Button
           label="Inspect scroll"
@@ -88,7 +99,11 @@ export function MergeGallery() {
       <View class="flex-row flex-1 gap-1">
         <Each of={["Yours", "Result", "Theirs"]}>
           {(title, index) => (
-            <View class="flex-1 gap-1" style={{ backgroundColor: colors().sidebar }}>
+            <View
+              class="flex-1 gap-1"
+              onWheel={() => linked.claim(index())}
+              style={{ backgroundColor: colors().sidebar }}
+            >
               <View class="flex-row items-center px-2 h-8">
                 <Label text={title()} grow bold />
                 <If when={index() === 1}>
@@ -98,25 +113,48 @@ export function MergeGallery() {
               <If
                 when={index() === 1}
                 else={
-                  <DiffView
-                    class="flex-1"
-                    language="sample.ts"
-                    layout="unified"
-                    expandAll
-                    styles={diffStyles()}
-                    lineNumbers
-                    fontFamily="Menlo"
-                    fontSize={12}
-                    lineHeight={18}
-                    softWrap={wrap()}
-                    oldValue={index() === 0 ? values[0] : common}
-                    newValue={index() === 0 ? common : values[2]}
-                    ref={(node) => {
-                      refs[index()] = node;
-                      linked.attach(index(), node);
-                    }}
-                    onScroll={(e) => linked.scroll(index(), e)}
-                  />
+                  <If
+                    when={editors()}
+                    else={
+                      <DiffView
+                        class="flex-1"
+                        language="sample.ts"
+                        layout="unified"
+                        expandAll
+                        styles={diffStyles()}
+                        lineNumbers
+                        fontFamily="Menlo"
+                        fontSize={12}
+                        lineHeight={18}
+                        softWrap={wrap()}
+                        oldValue={index() === 0 ? values[0] : common}
+                        newValue={index() === 0 ? common : values[2]}
+                        ref={(node) => {
+                          refs[index()] = node;
+                          linked.attach(index(), node);
+                        }}
+                        onScroll={(e) => linked.scroll(index(), e)}
+                      />
+                    }
+                  >
+                    <Editor
+                      class="flex-1"
+                      readOnly
+                      value={values[index()]}
+                      language="sample.ts"
+                      fontFamily="Menlo"
+                      fontSize={12}
+                      lineHeight={18}
+                      lineNumbers
+                      softWrap={wrap()}
+                      scrollBeyondLastLine={false}
+                      ref={(node) => {
+                        refs[index()] = node;
+                        linked.attach(index(), node);
+                      }}
+                      onScroll={(e) => linked.scroll(index(), e)}
+                    />
+                  </If>
                 }
               >
                 <Editor
