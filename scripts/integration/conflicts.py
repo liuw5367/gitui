@@ -92,10 +92,11 @@ await app.waitUntil(()=>app.texts().some(t=>t.includes("succeeded")))
             accept_cmd="Accept left file" if left else "Accept right file"
             confirm_cmd="Confirm accept left" if left else "Confirm accept right"
         check={"binary":"Binary file","delete":"Deleted","rebase":"Rebase base"}.get(case,"Yours")
+        readable_view = 'if (!app.layout("Conflict file diff")) throw Error("Text conflict must render with DiffView")\n' if case=="delete" else ""
         drive(f"""
 await app.press("Review conflicts")
 await app.waitUntil(()=>app.texts().some(t=>t.startsWith("{check}")))
-await app.press("{accept_cmd}")
+{readable_view}await app.press("{accept_cmd}")
 await app.press("Cancel")
 await app.press("{accept_cmd}")
 await app.press("{confirm_cmd}")

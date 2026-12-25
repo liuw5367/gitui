@@ -1,5 +1,5 @@
 import { test, expect } from "nsh/test";
-import { mergeSource, assemble, mergePatch } from "../src/git/mergeBlocks";
+import { mergeSource, assemble, mergePatch, unresolvedBlocks } from "../src/git/mergeBlocks";
 
 function source(text: string) {
   const body = text
@@ -146,6 +146,22 @@ test("result highlights follow deleted and manually expanded blocks", () => {
   expect(empty[1].start.line).toBe(2);
 });
 
+test("unresolved count follows marker-less text when spans are unreliable", () => {
+  const data = source("head\n" + first + "gap\n" + second + "tail")!;
+  const picks = [
+    { left: "undecided", right: "undecided" },
+    { left: "undecided", right: "undecided" },
+  ] as const;
+  const spans = initialSpans(data, []).map((span, i) =>
+    i === 0 ? { ...span, reliable: false } : span,
+  );
+  expect(unresolvedBlocks(data, [...picks], spans, assemble(data, []))).toBe(2);
+  expect(unresolvedBlocks(data, [...picks], spans, "resolved\n")).toBe(0);
+  expect(
+    unresolvedBlocks(data, [...picks], spans, "<<<<<<< HEAD\nx\n=======\ny\n>>>>>>> b\n"),
+  ).toBe(1);
+});
+
 import { mapLine, mergeScroll } from "../src/ui/diff/mergeScroll";
 test("uneven merge panes use conflict anchors and preserve horizontal scroll", () => {
   const left = [10, 12, 40, 42],
@@ -181,4 +197,36 @@ test("uneven merge panes use conflict anchors and preserve horizontal scroll", (
   expect(targets[2]).toBe(0);
   linked.jump(1);
   expect(targets.join()).toBe("760,840,800");
+});
+
+test("programmatic scroll echoes do not bounce between merge panes", () => {
+  let calls = 0;
+  const pending: { i: number; y: number }[] = [];
+  const linked = mergeScroll(
+    () => [],
+    () => 20,
+    () => false,
+  );
+  for (let i = 0; i < 3; i++)
+    linked.attach(i, {
+      setScrollOffset: ({ y }) => {
+        calls++;
+        pending.push({ i, y });
+      },
+    });
+  const fire = (i: number, y: number) =>
+    linked.scroll(i, {
+      offset: { x: 0, y },
+      size: { width: 400, height: 200 },
+      contentSize: { width: 900, height: 1800 },
+    });
+  for (let i = 0; i < 3; i++) fire(i, 0);
+  fire(1, 400);
+  expect(calls).toBe(2);
+  fire(1, 500);
+  expect(calls).toBe(4);
+  const echoes = pending.splice(0);
+  for (const echo of echoes) fire(echo.i, echo.y - 1.4);
+  expect(calls).toBe(4);
+  expect(pending).toEqual([]);
 });
