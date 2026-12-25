@@ -17,7 +17,7 @@ export async function discover(path: string, git: Git) {
 }
 
 export async function chooseFolder() {
-  // NSH 的 pickFolder 会枚举文件。固定系统脚本只请求目录路径，不拼接用户输入。
+  // 固定系统脚本只请求目录路径，不枚举文件，也不拼接用户输入；因此不启用 picker 能力。
   const result = await run(
     "osascript",
     ["-e", 'POSIX path of (choose folder with prompt "Open Git repository")'],

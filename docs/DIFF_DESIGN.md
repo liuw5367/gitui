@@ -2,7 +2,7 @@
 
 ## 原生能力基线
 
-GitUI 使用 NSH 0.10.1 的 DiffView。⌘⇧D → Diff Viewer 可以在固定补丁与完整文本间切换。示例无仓库访问，接受和回退只检查 onChange 返回的内存文本。运行 scripts/check-ui.sh 或 scripts/check-ui.sh --target macos 会执行 Diff.test.tsx。
+GitUI 使用 NSH 0.11.0 的 DiffView。⌘⇧D → Diff Viewer 可以在固定补丁与完整文本间切换。示例无仓库访问，接受和回退只检查 onChange 返回的内存文本。运行 scripts/check-ui.sh 或 scripts/check-ui.sh --target macos 会执行 Diff.test.tsx。
 
 | 场景               | 验证结果                                                                     |
 | ------------------ | ---------------------------------------------------------------------------- |

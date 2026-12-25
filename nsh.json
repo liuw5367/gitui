@@ -3,6 +3,7 @@
   "id": "dev.gitui.desktop",
   "version": "0.3.0",
   "build": 1,
+  "nsh": ">=0.11",
   "appearance": "system",
   "updater": {
     "github": "liuw5367/gitui",
