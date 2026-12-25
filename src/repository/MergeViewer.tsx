@@ -25,6 +25,13 @@ import {
   type Selection,
   type SidePicks,
 } from "../git/mergeBlocks";
+import {
+  initialSpans,
+  lineColumn,
+  replaceBlock,
+  trackSpans,
+  type BlockSpan,
+} from "../git/fullResult";
 import type { Workbench } from "./workbench";
 
 // 冲突块按逐侧接受/忽略建模；手动编辑结果保存为 text 覆盖，避免侧按钮误覆盖。
@@ -53,6 +60,13 @@ export function MergeViewer(p: {
   );
   const spans = computed(() => resultRanges(source, selections()));
   const full = signal<string | undefined>(draft?.full);
+  const fullSpans = signal<BlockSpan[]>(
+    draft?.full !== undefined
+      ? trackSpans(assemble(source, selections()), draft.full, initialSpans(source, selections()))
+      : initialSpans(source, selections()),
+  );
+  // 受控 value 替换后 NSH 可能回发相同文本的 onChange，用 expectedText 区分手动编辑。
+  const expectedText = signal<string | null>(null);
   function remember() {
     w.mergeDrafts.set(path, {
       text: source.text,
@@ -99,7 +113,7 @@ export function MergeViewer(p: {
   const otherConflict = () =>
     w.files().find((file) => file.source === "conflict" && file.path !== path);
   function move(delta: number) {
-    if (!confirm() && full() === undefined && !stale())
+    if (!confirm() && !stale())
       jump(Math.min(source.blocks.length - 1, Math.max(0, index() + delta)));
   }
   shortcut("nextConflict", () => move(1));
@@ -109,6 +123,7 @@ export function MergeViewer(p: {
     redo = signal<Step[]>([]),
     last = signal(-1);
   const locked = () => busy() || confirm() || full() !== undefined || stale();
+  const fullLocked = () => busy() || confirm() || stale();
   function replay(forward: boolean) {
     const from = forward ? redo : undo,
       to = forward ? undo : redo;
@@ -168,6 +183,9 @@ export function MergeViewer(p: {
     return !selected && block().base !== undefined
       ? block().base
       : blockResult(source, index(), selected);
+  }
+  function fullText() {
+    return full() ?? assemble(source, selections());
   }
   const finalText = () => full() ?? assemble(source, selections());
   const leftoverMarkers = () =>
@@ -250,13 +268,19 @@ export function MergeViewer(p: {
       </View>
     );
   }
-  function connector(side: number, interactive: boolean) {
+  function connector(side: number, mode: "block" | "full" | "plain") {
+    const interactive = mode !== "plain";
     const active = () => picks()[index()];
     const buttonTop = () => {
+      const step = prefs().size + prefs().spacing;
+      if (mode === "full") {
+        const span = fullSpans()[index()];
+        if (!span) return 0;
+        return Math.max(0, lineColumn(fullText(), span.start).line * step - offsets[1]());
+      }
       const rows = anchors();
       if (!rows.length) return 0;
       const pane = side === 0 ? 0 : 2;
-      const step = prefs().size + prefs().spacing;
       return Math.max(0, rows[pane][index() * 2] * step - offsets[pane]());
     };
     return (
@@ -295,30 +319,59 @@ export function MergeViewer(p: {
             class="absolute items-center gap-0.5"
             style={{ top: buttonTop(), left: 0, width: 24 }}
           >
-            <Button
-              compact
-              tiny
-              icon={side === 0 ? "ArrowRight" : "ArrowLeft"}
-              label={side === 0 ? "Accept left block" : "Accept right block"}
-              primary={active()?.[side === 0 ? "left" : "right"] === "accept"}
-              disabled={locked()}
-              action={() => pickSide(side === 0 ? "left" : "right", "accept")}
-            />
-            <Button
-              compact
-              tiny
-              icon="X"
-              label={side === 0 ? "Ignore left block" : "Ignore right block"}
-              disabled={locked() || active()?.text !== undefined}
-              action={() => pickSide(side === 0 ? "left" : "right", "ignore")}
-            />
+            <If
+              when={mode === "block"}
+              else={
+                <>
+                  <Button
+                    compact
+                    tiny
+                    icon={side === 0 ? "ArrowRight" : "ArrowLeft"}
+                    label={side === 0 ? "Accept left in result" : "Accept right in result"}
+                    disabled={fullLocked() || !fullSpans()[index()]?.reliable}
+                    action={() => applyFullAction(index(), side === 0 ? "Left" : "Right")}
+                  />
+                  <Button
+                    compact
+                    tiny
+                    icon={side === 0 ? "Plus" : "RotateCcwClock"}
+                    label={side === 0 ? "Take both in result" : "Reset block in result"}
+                    disabled={fullLocked() || !fullSpans()[index()]?.reliable}
+                    action={() => applyFullAction(index(), side === 0 ? "Both" : undefined)}
+                  />
+                </>
+              }
+            >
+              <>
+                <Button
+                  compact
+                  tiny
+                  icon={side === 0 ? "ArrowRight" : "ArrowLeft"}
+                  label={side === 0 ? "Accept left block" : "Accept right block"}
+                  primary={active()?.[side === 0 ? "left" : "right"] === "accept"}
+                  disabled={locked()}
+                  action={() => pickSide(side === 0 ? "left" : "right", "accept")}
+                />
+                <Button
+                  compact
+                  tiny
+                  icon="X"
+                  label={side === 0 ? "Ignore left block" : "Ignore right block"}
+                  disabled={locked() || active()?.text !== undefined}
+                  action={() => pickSide(side === 0 ? "left" : "right", "ignore")}
+                />
+              </>
+            </If>
           </View>
         </If>
       </View>
     );
   }
   function FullComparison() {
-    const timer = setTimeout(() => linked.jump(index()), 60);
+    const timer = setTimeout(() => {
+      if (full() !== undefined) jump(index());
+      else linked.jump(index());
+    }, 60);
     cleanup(() => {
       clearTimeout(timer);
       linked.clear();
@@ -328,9 +381,9 @@ export function MergeViewer(p: {
     return (
       <View class="flex-row flex-1" style={{ gap: 1, backgroundColor: colors().line }}>
         {contextSide(true)}
-        {connector(0, false)}
+        {connector(0, "full")}
         {center(true)}
-        {connector(1, false)}
+        {connector(1, "full")}
         {contextSide(false)}
       </View>
     );
@@ -338,8 +391,11 @@ export function MergeViewer(p: {
   function jump(i: number) {
     index.set(i);
     if (complete()) {
-      if (compare() && !prefs().wrap) linked.jump(i);
-      else fullEditor?.scrollToLine(spans()[i].start.line);
+      const line = fullSpans()[i]
+        ? lineColumn(fullText(), fullSpans()[i].start).line
+        : spans()[i].start.line;
+      if (compare() && !prefs().wrap && full() === undefined) linked.jump(i);
+      else fullEditor?.scrollToLine(line);
     }
     remember();
   }
@@ -352,8 +408,10 @@ export function MergeViewer(p: {
       }
     }
   }
+  const canApply = () =>
+    !busy() && !leftoverMarkers() && (remaining() === 0 || full() !== undefined);
   function apply() {
-    if (remaining() || busy() || w.preview().conflict !== conflict || leftoverMarkers()) return;
+    if (!canApply() || w.preview().conflict !== conflict) return;
     const selected = selections();
     confirm.set(false);
     review.set(false);
@@ -364,12 +422,61 @@ export function MergeViewer(p: {
     });
   }
   function edit(value: string) {
+    if (value === expectedText()) {
+      expectedText.set(null);
+      return;
+    }
+    expectedText.set(null);
     if (confirm() || busy() || stale() || value === result()) return;
     if (complete()) {
-      if (remaining()) return;
+      // 手动修改全文后维护块范围；无法可靠定位的块仅停用块按钮，不重置全文。
+      fullSpans.set(trackSpans(fullText(), value, fullSpans()));
       full.set(value);
       remember();
     } else choose({ left: "undecided", right: "undecided", text: value });
+  }
+  // 完整结果中的显式块替换：更新受控 value，NSH Editor 会将其记为一步可撤销编辑。
+  function applyFullAction(i: number, selection: Selection) {
+    const span = fullSpans()[i],
+      beforePick = picks()[i];
+    if (fullLocked() || !span?.reliable) return;
+    const text = fullText(),
+      b = source.blocks[i],
+      replacement =
+        selection !== undefined
+          ? blockResult(source, i, selection)
+          : (b.base ?? source.text.slice(b.start, b.end));
+    const replaced = replaceBlock(text, i, replacement, fullSpans());
+    expectedText.set(replaced.text);
+    fullSpans.set(replaced.spans);
+    full.set(replaced.text);
+    // 逐块撤销栈同步记录该块之前的状态，供返回 Blocks 后使用。
+    const nextPicks = picks().slice();
+    nextPicks[i] = selectionSides(selection);
+    picks.set(nextPicks);
+    undo.set([...undo(), { i, before: beforePick, after: selectionSides(selection) }].slice(-50));
+    redo.set([]);
+    last.set(i);
+    remember();
+  }
+  function enterFull() {
+    full.set(assemble(source, selections()));
+    fullSpans.set(initialSpans(source, selections()));
+    complete.set(true);
+    remember();
+  }
+  function leaveFull() {
+    const text = fullText(),
+      next = picks().slice();
+    fullSpans().forEach((span, i) => {
+      if (span.manual && span.reliable)
+        next[i] = { left: "undecided", right: "undecided", text: text.slice(span.start, span.end) };
+    });
+    picks.set(next);
+    full.set(undefined);
+    fullSpans.set(initialSpans(source, selections()));
+    complete.set(false);
+    remember();
   }
   function side(left: boolean) {
     const choice = left ? "Left" : "Right";
@@ -410,20 +517,26 @@ export function MergeViewer(p: {
     const c = colors(),
       value = selections()[index()],
       text = result();
-    if (!text || full() !== undefined) return [];
-    if (complete())
-      return spans().flatMap(({ start, end, empty }, i) => {
-        if (empty) return [];
-        const color = selections()[i] ? c.positive : c.modified;
+    if (!text) return [];
+    if (complete()) {
+      // 手动修改过的块标为 modified 色，未手动改动但已选择的块标为正色。
+      return fullSpans().flatMap((span, i) => {
+        if (!span.reliable || span.end <= span.start) return [];
+        const start = lineColumn(text, span.start),
+          end = lineColumn(text, span.end - 1);
+        const color = span.manual ? c.modified : selections()[i] ? c.positive : c.modified;
         return [
           {
-            range: { start, end },
-            lineStyle: { backgroundColor: selections()[i] ? c.addition : c.selected },
+            range: { start, end: { line: end.line, column: end.column + 1 } },
+            lineStyle: {
+              backgroundColor: span.manual || !selections()[i] ? c.selected : c.addition,
+            },
             gutter: { style: { backgroundColor: color } },
             overviewRuler: { style: { backgroundColor: color } },
           },
         ];
       });
+    }
     const lines = text.split("\n"),
       last = lines.length - 1;
     return [
@@ -473,7 +586,8 @@ export function MergeViewer(p: {
             if (whole) {
               fullEditor = ref;
               if (compare()) linked.attach(1, ref);
-              else if (full() === undefined) ref.scrollToLine(spans()[index()].start.line);
+              else if (fullSpans()[index()])
+                ref.scrollToLine(lineColumn(fullText(), fullSpans()[index()].start).line);
             }
           }}
           onScroll={(e) => {
@@ -482,7 +596,7 @@ export function MergeViewer(p: {
           scrollBeyondLastLine={false}
           accessibilityLabel={title}
           activeLine={false}
-          readOnly={busy() || confirm() || (complete() && !!remaining())}
+          readOnly={busy() || confirm()}
           placeholder={t("Empty")}
           value={result()}
           onChange={(e) => edit(e.value)}
@@ -505,7 +619,7 @@ export function MergeViewer(p: {
           compact
           label="Previous conflict"
           icon="ArrowUp"
-          disabled={busy() || confirm() || full() !== undefined || index() === 0}
+          disabled={busy() || confirm() || index() === 0}
           action={() => move(-1)}
         />
         <View
@@ -525,9 +639,7 @@ export function MergeViewer(p: {
           compact
           label="Next conflict"
           icon="ArrowDown"
-          disabled={
-            busy() || confirm() || full() !== undefined || index() === source.blocks.length - 1
-          }
+          disabled={busy() || confirm() || index() === source.blocks.length - 1}
           action={() => move(1)}
         />
         <Button
@@ -606,8 +718,8 @@ export function MergeViewer(p: {
         </If>
         <Button
           label={complete() ? "Blocks" : "Full result"}
-          disabled={confirm() || full() !== undefined}
-          action={() => complete.set(!complete())}
+          disabled={confirm() || (complete() && fullSpans().some((s) => s.manual && !s.reliable))}
+          action={() => (complete() ? leaveFull() : enterFull())}
         />
         <Button label="Whole file" disabled={confirm()} action={p.close} />
       </View>
@@ -647,7 +759,10 @@ export function MergeViewer(p: {
     );
   }
   function reviewDialog() {
-    const manual = selections().filter((s) => typeof s === "object" && !s.automatic).length;
+    const manual =
+      full() !== undefined
+        ? fullSpans().filter((span) => span.manual).length
+        : selections().filter((s) => typeof s === "object" && !s.automatic).length;
     const auto = selections().filter((s) => typeof s === "object" && s.automatic).length;
     return (
       <>
@@ -688,13 +803,7 @@ export function MergeViewer(p: {
           />
           <View class="flex-row items-center justify-end gap-2">
             <Button dialog label="Cancel" action={() => review.set(false)} />
-            <Button
-              dialog
-              primary
-              label="Confirm result"
-              disabled={busy() || !!remaining() || leftoverMarkers()}
-              action={apply}
-            />
+            <Button dialog primary label="Confirm result" disabled={!canApply()} action={apply} />
           </View>
         </View>
       </>
@@ -724,9 +833,9 @@ export function MergeViewer(p: {
           else={
             <View class="flex-row flex-1" style={{ gap: 1, backgroundColor: colors().line }}>
               {side(true)}
-              {connector(0, true)}
+              {connector(0, "block")}
               {center(false)}
-              {connector(1, true)}
+              {connector(1, "block")}
               {side(false)}
             </View>
           }
@@ -766,14 +875,43 @@ export function MergeViewer(p: {
                     )}
                   </If>
                 </If>
-                <If when={complete() && full() !== undefined}>
-                  <Button
-                    label="Reset full edits"
-                    action={() => {
-                      full.set(undefined);
-                      remember();
-                    }}
-                  />
+                <If when={complete()}>
+                  <>
+                    <Button
+                      small
+                      label="Take Left"
+                      disabled={fullLocked() || !fullSpans()[index()]?.reliable}
+                      action={() => applyFullAction(index(), "Left")}
+                    />
+                    <Button
+                      small
+                      label="Take Right"
+                      disabled={fullLocked() || !fullSpans()[index()]?.reliable}
+                      action={() => applyFullAction(index(), "Right")}
+                    />
+                    <Button
+                      small
+                      label="Take Both"
+                      disabled={fullLocked() || !fullSpans()[index()]?.reliable}
+                      action={() => applyFullAction(index(), "Both")}
+                    />
+                    <Button
+                      small
+                      label="Reset block"
+                      disabled={fullLocked() || !fullSpans()[index()]?.reliable}
+                      action={() => applyFullAction(index(), undefined)}
+                    />
+                    <If when={full() !== undefined}>
+                      <Button
+                        label="Reset full edits"
+                        action={() => {
+                          full.set(undefined);
+                          fullSpans.set(initialSpans(source, selections()));
+                          remember();
+                        }}
+                      />
+                    </If>
+                  </>
                 </If>
                 <View class="flex-1" />
                 <If when={remaining() === 0 && otherConflict()}>
@@ -787,9 +925,9 @@ export function MergeViewer(p: {
                 </If>
                 <Button
                   label="Apply result"
-                  disabled={busy() || !!remaining()}
+                  disabled={!canApply()}
                   action={() => {
-                    complete.set(true);
+                    if (!complete()) enterFull();
                     confirm.set(true);
                   }}
                 />
@@ -803,12 +941,7 @@ export function MergeViewer(p: {
               disabled={leftoverMarkers()}
             />
             <Button label="Cancel" action={() => confirm.set(false)} />
-            <Button
-              primary
-              label="Confirm result"
-              disabled={busy() || leftoverMarkers()}
-              action={apply}
-            />
+            <Button primary label="Confirm result" disabled={!canApply()} action={apply} />
           </If>
         </View>
       </View>

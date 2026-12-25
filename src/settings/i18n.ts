@@ -535,6 +535,10 @@ const zh: Record<string, string> = {
   "Right accepted · Left pending": "已接受右侧 · 左侧待定",
   "Auto advance to next conflict": "解决冲突后自动定位下一处",
   "Common ancestor": "共同祖先",
+  "Accept left in result": "在结果中接受左侧",
+  "Accept right in result": "在结果中接受右侧",
+  "Take both in result": "在结果中保留双方",
+  "Reset block in result": "在结果中重置块",
 };
 export const chinese = () => settings().language === "中文";
 export function t(label: string): string {
