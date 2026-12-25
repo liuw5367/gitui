@@ -34,6 +34,122 @@ import {
 } from "../git/fullResult";
 import type { Workbench } from "./workbench";
 
+// 冲突工具栏与 Viewer 标题栏同排显示；状态由当前 MergeViewer 实例提供。
+export type MergeHeader = {
+  index: () => number;
+  total: () => number;
+  line: () => number;
+  remaining: () => number;
+  resolved: () => number;
+  canPrevious: () => boolean;
+  canNext: () => boolean;
+  canUndo: () => boolean;
+  canRedo: () => boolean;
+  canLocate: () => boolean;
+  showUnresolvedNav: () => boolean;
+  base: () => ConflictSources["base"];
+  complete: () => boolean;
+  compare: () => boolean;
+  toggleFullDisabled: () => boolean;
+  wholeDisabled: () => boolean;
+  previous: () => void;
+  next: () => void;
+  openList: () => void;
+  undo: () => void;
+  redo: () => void;
+  locate: () => void;
+  scan: (backward: boolean) => void;
+  toggleCompare: () => void;
+  toggleFull: () => void;
+  wholeFile: () => void;
+};
+export const mergeHeader = signal<MergeHeader | null>(null);
+
+export function MergeHeaderTools(p: { state: MergeHeader; width: () => number }) {
+  const s = p.state;
+  const wide = () => p.width() >= 720;
+  return (
+    <View class="flex-row items-center gap-1">
+      <Button
+        compact
+        label="Previous conflict"
+        icon="ArrowUp"
+        disabled={!s.canPrevious()}
+        action={s.previous}
+      />
+      <View
+        role="button"
+        accessibilityLabel="Conflict list"
+        class="flex-row items-center gap-1 rounded-md px-1.5 hover:bg-black/5 dark:hover:bg-white/10"
+        onPress={s.openList}
+      >
+        <Label text={s.index() + 1 + " / " + s.total() + " · L" + s.line()} mono size="meta" />
+        <Icon name="ChevronDown" size={11} color={colors().muted} />
+      </View>
+      <Button
+        compact
+        label="Next conflict"
+        icon="ArrowDown"
+        disabled={!s.canNext()}
+        action={s.next}
+      />
+      <Button
+        compact
+        icon="RotateCcwClock"
+        label="Undo block"
+        disabled={!s.canUndo()}
+        action={s.undo}
+      />
+      <Button compact icon="RefreshCw" label="Redo block" disabled={!s.canRedo()} action={s.redo} />
+      <Button
+        compact
+        icon="Locate"
+        label="Last changed block"
+        disabled={!s.canLocate()}
+        action={s.locate}
+      />
+      <If when={s.showUnresolvedNav()}>
+        <Button compact label="Previous unresolved" icon="ArrowLeft" action={() => s.scan(true)} />
+        <Button compact label="Next unresolved" icon="ChevronRight" action={() => s.scan(false)} />
+      </If>
+      <If when={wide()}>
+        <Label
+          text={chinese() ? `已解决 ${s.resolved()}` : `${s.resolved()} resolved`}
+          tone="accent"
+          size="meta"
+        />
+      </If>
+      <Label
+        text={chinese() ? `剩余 ${s.remaining()}` : `${s.remaining()} unresolved`}
+        tone={s.remaining() ? "modified" : "accent"}
+        size="meta"
+      />
+      <If when={s.complete()}>
+        <Button
+          compact
+          icon={s.compare() ? "Maximize2" : "Columns2"}
+          label={s.compare() ? "Focus result" : "Compare all panes"}
+          action={s.toggleCompare}
+        />
+      </If>
+      <Button
+        compact
+        icon={s.complete() ? "Columns2" : "Maximize2"}
+        label={s.complete() ? "Blocks" : "Full result"}
+        disabled={s.toggleFullDisabled()}
+        action={s.toggleFull}
+      />
+      <Button
+        compact
+        label="Whole file"
+        icon="FileText"
+        disabled={s.wholeDisabled()}
+        action={s.wholeFile}
+      />
+    </View>
+  );
+}
+
 // 冲突块按逐侧接受/忽略建模；手动编辑结果保存为 text 覆盖，避免侧按钮误覆盖。
 export function MergeViewer(p: {
   w: Workbench;
@@ -612,119 +728,6 @@ export function MergeViewer(p: {
       </View>
     );
   }
-  function progress() {
-    return (
-      <View class="flex-row items-center gap-1">
-        <Button
-          compact
-          label="Previous conflict"
-          icon="ArrowUp"
-          disabled={busy() || confirm() || index() === 0}
-          action={() => move(-1)}
-        />
-        <View
-          role="button"
-          accessibilityLabel="Conflict list"
-          class="flex-row items-center gap-1 rounded-md px-1.5 hover:bg-black/5 dark:hover:bg-white/10"
-          onPress={() => list.set(!list())}
-        >
-          <Label
-            text={index() + 1 + " / " + source.blocks.length + " · L" + block().line}
-            mono
-            size="meta"
-          />
-          <Icon name="ChevronDown" size={11} color={colors().muted} />
-        </View>
-        <Button
-          compact
-          label="Next conflict"
-          icon="ArrowDown"
-          disabled={busy() || confirm() || index() === source.blocks.length - 1}
-          action={() => move(1)}
-        />
-        <Button
-          compact
-          icon="RotateCcwClock"
-          label="Undo block"
-          disabled={locked() || !undo().length}
-          action={() => replay(false)}
-        />
-        <Button
-          compact
-          icon="RefreshCw"
-          label="Redo block"
-          disabled={locked() || !redo().length}
-          action={() => replay(true)}
-        />
-        <Button
-          compact
-          icon="Locate"
-          label="Last changed block"
-          disabled={locked() || last() < 0}
-          action={() => jump(last())}
-        />
-        <If when={remaining() > 0 && source.blocks.length > 1}>
-          <Button
-            compact
-            small
-            label="Previous unresolved"
-            icon="ArrowLeft"
-            action={() => unresolved(true)}
-          />
-          <Button
-            compact
-            small
-            label="Next unresolved"
-            icon="ChevronRight"
-            action={() => unresolved(false)}
-          />
-        </If>
-        <Label
-          grow
-          text={chinese() ? `已解决 ${resolved()}` : `${resolved()} resolved`}
-          tone="accent"
-        />
-        <Label
-          text={chinese() ? `剩余 ${remaining()}` : `${remaining()} unresolved`}
-          tone={remaining() ? "modified" : "accent"}
-        />
-        <If when={sources()?.base}>
-          {(base) => (
-            <View
-              tooltip={
-                <Hint
-                  label={t("Common ancestor") + (base().subject ? " · " + base().subject : "")}
-                />
-              }
-            >
-              <Label
-                size="meta"
-                tone="muted"
-                text={t("Common ancestor") + " · " + base().sha.slice(0, 8)}
-              />
-            </View>
-          )}
-        </If>
-        <If when={remaining() === 0 && source.blocks.length > 0}>
-          <Label text={t("All conflicts resolved")} size="meta" tone="positive" />
-        </If>
-        <If when={complete()}>
-          <Button
-            compact
-            icon={compare() ? "Maximize2" : "Columns2"}
-            label={compare() ? "Focus result" : "Compare all panes"}
-            action={() => compare.set(!compare())}
-          />
-        </If>
-        <Button
-          label={complete() ? "Blocks" : "Full result"}
-          disabled={confirm() || (complete() && fullSpans().some((s) => s.manual && !s.reliable))}
-          action={() => (complete() ? leaveFull() : enterFull())}
-        />
-        <Button label="Whole file" disabled={confirm()} action={p.close} />
-      </View>
-    );
-  }
   function conflictList() {
     return (
       <>
@@ -734,6 +737,20 @@ export function MergeViewer(p: {
           style={{ ...surface("popover"), width: 360, maxHeight: "70%" }}
         >
           <Label bold text={t("Conflict list")} />
+          <If when={sources()?.base}>
+            {(base) => (
+              <Label
+                size="meta"
+                tone="muted"
+                text={
+                  t("Common ancestor") +
+                  " · " +
+                  base().sha.slice(0, 8) +
+                  (base().subject ? " · " + base().subject! : "")
+                }
+              />
+            )}
+          </If>
           <View class="flex-row items-center gap-2">
             <Label grow size="meta" tone="muted" text={t("Select a conflict block to jump to")} />
             <Button compact small label="Close" icon="X" action={() => list.set(false)} />
@@ -809,6 +826,46 @@ export function MergeViewer(p: {
       </>
     );
   }
+  const headerState: MergeHeader = {
+    index: () => index(),
+    total: () => source.blocks.length,
+    line: () => block()?.line ?? 0,
+    remaining: () => remaining(),
+    resolved: () => resolved(),
+    canPrevious: () => !busy() && !confirm() && index() > 0,
+    canNext: () => !busy() && !confirm() && index() < source.blocks.length - 1,
+    canUndo: () => !locked() && !!undo().length,
+    canRedo: () => !locked() && !!redo().length,
+    canLocate: () => !locked() && last() >= 0,
+    showUnresolvedNav: () => remaining() > 0 && source.blocks.length > 1,
+    base: () => sources()?.base,
+    complete: () => complete(),
+    compare: () => compare(),
+    toggleFullDisabled: () =>
+      confirm() || (complete() && fullSpans().some((span) => span.manual && !span.reliable)),
+    wholeDisabled: () => confirm(),
+    previous: () => move(-1),
+    next: () => move(1),
+    openList: () => list.set(!list()),
+    undo: () => replay(false),
+    redo: () => replay(true),
+    locate: () => jump(last()),
+    scan: (backward) => unresolved(backward),
+    toggleCompare: () => compare.set(!compare()),
+    toggleFull: () => (complete() ? leaveFull() : enterFull()),
+    wholeFile: () => p.close(),
+  };
+  // 只在当前实例未过期时向 Viewer 标题栏提供工具栏，卸载或过期时让出位置。
+  effect(() => {
+    if (stale()) {
+      mergeHeader.set(null);
+      return;
+    }
+    mergeHeader.set(headerState);
+    return () => {
+      if (mergeHeader() === headerState) mergeHeader.set(null);
+    };
+  });
   return (
     <If
       when={!stale()}
@@ -827,7 +884,6 @@ export function MergeViewer(p: {
       }
     >
       <View class="flex-1 gap-1">
-        {progress()}
         <If
           when={complete()}
           else={
@@ -912,6 +968,9 @@ export function MergeViewer(p: {
                       />
                     </If>
                   </>
+                </If>
+                <If when={remaining() === 0 && source.blocks.length > 0}>
+                  <Label text={t("All conflicts resolved")} size="meta" tone="positive" />
                 </If>
                 <View class="flex-1" />
                 <If when={remaining() === 0 && otherConflict()}>

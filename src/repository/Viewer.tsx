@@ -8,6 +8,7 @@ import { shortcut } from "../settings/shortcuts";
 import { saveCodeStyle } from "../settings/code";
 import { t } from "../settings/i18n";
 import { ConflictViewer } from "./ConflictViewer";
+import { MergeHeaderTools, mergeHeader } from "./MergeViewer";
 import { ImagePreview } from "../ui/diff/ImagePreview";
 import { diffActions } from "./DiffActions";
 import type { Preview as PreviewData } from "../git/media";
@@ -399,7 +400,7 @@ function Preview(p: {
                   <ChangeStats summary added={nav.stats().added} deleted={nav.stats().deleted} />
                 </View>
               </If>
-              <If when={!net() && !w.otherDiff() && file().source !== "commit"}>
+              <If when={!net() && !w.otherDiff() && file().source !== "commit" && !mergeHeader()}>
                 <View class="px-2" style={{ flexShrink: 0 }}>
                   <Label
                     text={t(file().source === "index" ? "Index" : "Local")}
@@ -423,7 +424,14 @@ function Preview(p: {
                   action={() => searchOpen.set(!searchOpen())}
                 />
               </If>
-              <If when={!w.selectedStash() && file().source !== "untracked" && !file().submodule}>
+              <If
+                when={
+                  !w.selectedStash() &&
+                  file().source !== "untracked" &&
+                  !file().submodule &&
+                  !mergeHeader()
+                }
+              >
                 <Button
                   compact
                   icon="RotateCcwClock"
@@ -481,6 +489,9 @@ function Preview(p: {
                     }
                   }}
                 />
+              </If>
+              <If when={mergeHeader()}>
+                {(state) => <MergeHeaderTools state={state()} width={width} />}
               </If>
               <Button
                 compact

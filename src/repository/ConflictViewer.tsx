@@ -10,7 +10,8 @@ import type { Workbench } from "./workbench";
 export function ConflictViewer(p: { w: Workbench; conflict: Conflict }) {
   const c = p.conflict,
     w = p.w;
-  const blocks = signal(false);
+  // 可逐块解决的冲突直接展示三栏对比，原始整文件视图由 Whole file 切换。
+  const blocks = signal(!!c.merge);
   const choice = signal<Choice | null>(null);
   const rebase = c.operation?.kind === "Rebase";
   const manual = !c.operation || [c.ours, c.theirs].some((v) => v && !v.mode.startsWith("100"));
