@@ -52,6 +52,7 @@ export type MergeDraft = {
   index: number;
   picks: (SidePicks | undefined)[];
   full?: string;
+  spans?: { start: number; end: number; manual: boolean; reliable: boolean }[];
 };
 export type Block = {
   start: number;

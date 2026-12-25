@@ -393,7 +393,7 @@ export function Browser() {
                 </Each>
                 <If when={!!session()?.mergeDrafts.size}>
                   <Label
-                    text={t("Conflict drafts must be confirmed in Resolve blocks.")}
+                    text={t("Conflict drafts must be confirmed in the conflict view.")}
                     size="meta"
                     tone="modified"
                   />

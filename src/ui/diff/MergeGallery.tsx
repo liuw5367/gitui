@@ -68,7 +68,8 @@ export function MergeGallery() {
         <Button label="First" action={() => jump(0)} />
         <Label text={current() + 1 + " / 2"} mono />
         <Button label="Last" action={() => jump(1)} />
-        <WrapButton wrap={wrap()} toggle={() => wrap.set(!wrap())} />
+        <Button compact icon="ArrowRight" label="Accept left block" action={() => take(0)} />
+        <Button compact icon="ArrowLeft" label="Accept right block" action={() => take(2)} />
         <Button
           label="Reset sample"
           action={() => {
@@ -77,6 +78,7 @@ export function MergeGallery() {
             status.set("Reset");
           }}
         />
+        <WrapButton wrap={wrap()} toggle={() => wrap.set(!wrap())} />
         <Button
           label="Inspect scroll"
           action={() => void inspect().catch((e) => status.set(String(e)))}
@@ -89,11 +91,8 @@ export function MergeGallery() {
             <View class="flex-1 gap-1" style={{ backgroundColor: colors().sidebar }}>
               <View class="flex-row items-center px-2 h-8">
                 <Label text={title()} grow bold />
-                <If when={index() !== 1} else={<Label text="Editable" size="meta" tone="muted" />}>
-                  <Button
-                    label={index() === 0 ? "Take left" : "Take right"}
-                    action={() => take(index())}
-                  />
+                <If when={index() === 1}>
+                  <Label text="Editable" size="meta" tone="muted" />
                 </If>
               </View>
               <If

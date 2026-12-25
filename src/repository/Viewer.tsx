@@ -490,9 +490,7 @@ function Preview(p: {
                   }}
                 />
               </If>
-              <If when={mergeHeader()}>
-                {(state) => <MergeHeaderTools state={state()} width={width} />}
-              </If>
+              <If when={mergeHeader()}>{(state) => <MergeHeaderTools state={state()} />}</If>
               <Button
                 compact
                 label={w.full() ? "Restore" : "Maximize"}
