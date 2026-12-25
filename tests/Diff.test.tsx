@@ -45,12 +45,12 @@ test("invalid or stale preferences cannot change Git context", () => {
 test("native side diffs and result editor share navigation and accept either side in memory", async () => {
   const app = await open("./GalleryPreview.tsx", { platform: "macos", width: 1100, height: 620 });
   await app.press("Merge Preview");
-  await app.press("Take left");
+  await app.press("Accept left block");
   await app.press("Last");
   await app.wait(400);
   await app.press("Inspect scroll");
   await app.waitUntil(() => app.texts().includes("Linked · current"));
-  await app.press("Take right");
+  await app.press("Accept right block");
   await app.press("Last");
   await app.wait(400);
   await app.press("Inspect scroll");

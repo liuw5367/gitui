@@ -26,8 +26,41 @@ await app.wait(300)
     subprocess.run(["/opt/homebrew/bin/nsh","test","--target","macos","tests/DesktopPreview.tsx"],
                    text=True,input=start+actions,env=env,check=True)
 
-for case in sys.argv[1:] or ["merge","rebase","binary","delete","manual","orphan","cherry-pick"]:
+for case in sys.argv[1:] or ["merge","rebase","binary","delete","manual","orphan","cherry-pick","advance"]:
     print(case,flush=True)
+    if case=="advance":
+        with tempfile.TemporaryDirectory(dir="/private/tmp",prefix="gitui-resolution-") as folder:
+            repo=Path(folder)
+            git("init","-qb","main")
+            for name in ["a.txt","b.txt"]:
+                (repo/name).write_text("base\n")
+            git("add",".")
+            git("commit","-qm","Seed")
+            git("switch","-qc","topic")
+            for name in ["a.txt","b.txt"]:
+                (repo/name).write_text("topic\n")
+            git("commit","-qam","Topic edit")
+            git("switch","-q","main")
+            for name in ["a.txt","b.txt"]:
+                (repo/name).write_text("main\n")
+            git("commit","-qam","Main edit")
+            assert subprocess.run(["/usr/bin/git","merge","topic"],cwd=repo,env=env).returncode==1
+            drive("""
+await app.press("Review conflicts")
+await app.waitUntil(()=>app.texts().includes("a.txt") && app.texts().includes("1 unresolved"))
+await app.press("Accept left file")
+await app.waitUntil(()=>app.texts().includes("Confirm accept left"))
+await app.press("Confirm accept left")
+await app.waitUntil(()=>app.texts().includes("b.txt") && app.texts().includes("1 unresolved"))
+await app.press("Accept right file")
+await app.waitUntil(()=>app.texts().includes("Confirm accept right"))
+await app.press("Confirm accept right")
+await app.waitUntil(()=>app.texts().some(t=>t.includes("succeeded")))
+""","Conflicts")
+            assert (repo/"a.txt").read_text()=="main\n", (repo/"a.txt").read_text()
+            assert (repo/"b.txt").read_text()=="topic\n", (repo/"b.txt").read_text()
+            assert not git("ls-files","-u")
+        continue
     with tempfile.TemporaryDirectory(dir="/private/tmp",prefix="gitui-resolution-") as folder:
         repo=Path(folder)
         git("init","-qb","main")
@@ -51,17 +84,22 @@ for case in sys.argv[1:] or ["merge","rebase","binary","delete","manual","orphan
             git("merge","--quit")
         if case in ["manual","orphan"]:
             file.write_text("edited\n")
-        action="Mark resolved" if case in ["manual","orphan"] else "Accept Yours" if case=="rebase" else "Accept Theirs"
+        if case in ["manual","orphan"]:
+            accept_cmd="Mark resolved"
+            confirm_cmd="Confirm Mark resolved"
+        else:
+            left = case=="rebase"
+            accept_cmd="Accept left file" if left else "Accept right file"
+            confirm_cmd="Confirm accept left" if left else "Confirm accept right"
         check={"binary":"Binary file","delete":"Deleted","rebase":"Rebase base"}.get(case,"Yours")
-        whole = 'await app.press("Whole file")\n' if case in ["merge", "rebase", "cherry-pick"] else ""
         drive(f"""
 await app.press("Review conflicts")
 await app.waitUntil(()=>app.texts().some(t=>t.startsWith("{check}")))
-{whole}await app.press("{action}")
+await app.press("{accept_cmd}")
 await app.press("Cancel")
-await app.press("{action}")
-await app.press("Confirm {action}")
-await app.waitUntil(()=>app.texts().includes("{action} succeeded"))
+await app.press("{accept_cmd}")
+await app.press("{confirm_cmd}")
+await app.waitUntil(()=>app.texts().some(t=>t.includes("succeeded")))
 ""","Conflicts")
         assert not git("ls-files","-u")
         if case=="delete":
