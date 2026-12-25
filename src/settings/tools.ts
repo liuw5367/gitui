@@ -61,14 +61,10 @@ export async function detect(tools: Tools): Promise<Runtime> {
   return JSON.parse(reply.stdout);
 }
 
-export async function versions(value: Runtime) {
-  return Promise.all(
-    names.map(async (name) => {
-      const exe = value.paths[name];
-      if (!exe) return "Unavailable";
-      const out = await run("env", ["PATH=" + value.path, exe, "--version"], { timeoutMs: 8000 });
-      if (out.code !== 0) throw Error(name + " · " + (out.stderr || "Unavailable"));
-      return out.stdout.trim();
-    }),
-  );
+export async function toolVersion(value: Runtime, name: Tool) {
+  const exe = value.paths[name];
+  if (!exe) return "";
+  const out = await run("env", ["PATH=" + value.path, exe, "--version"], { timeoutMs: 8000 });
+  if (out.code !== 0) throw Error(out.stderr || "Unavailable");
+  return out.stdout.trim();
 }

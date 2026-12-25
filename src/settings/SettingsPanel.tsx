@@ -35,7 +35,8 @@ import { colors } from "../design/theme";
 import { Label, Button, fieldStyle, Segments } from "../ui/Controls";
 import { chooseFolder } from "../repository/open";
 import { saveSettings, settings, settingsError, type Settings } from "./store";
-import { detect, names, versions, system, runtime } from "./tools";
+import { ToolsPage } from "./pages/Tools";
+import { detect, runtime } from "./tools";
 import { scan } from "./scan";
 import { frequencies, type Frequency } from "./schedule";
 import { checkRelease, checkingRelease, repository, openRepository, version } from "./release";
@@ -86,7 +87,6 @@ export function SettingsPanel(p: { close: () => void; open: (path: string) => vo
   const results = computed(() =>
     [...new Set([...unassigned(), ...folders().flatMap((row) => row.found())])].sort(),
   );
-  const report = signal<string[]>([]);
   const pending = signal<number | "other" | null>(null);
   const busy = () => pending() !== null;
   const note = signal(settingsError());
@@ -110,16 +110,6 @@ export function SettingsPanel(p: { close: () => void; open: (path: string) => vo
     } finally {
       pending.set(null);
     }
-  }
-  async function verify() {
-    const value = await detect(draft().tools);
-    const info = await versions(value);
-    report.set(
-      names.map((key, i) =>
-        draft().tools[key] || !value.paths[key] ? info[i] : info[i] + " · " + value.paths[key],
-      ),
-    );
-    return value;
   }
   const snapshot = computed(() => {
     const scanResults: Record<string, string[]> = Object.create(null);
@@ -293,67 +283,7 @@ export function SettingsPanel(p: { close: () => void; open: (path: string) => vo
               />
             </If>
             <If when={page() === "Tools"}>
-              <Scroll class="flex-1" style={{ marginRight: -20 }}>
-                <View class="gap-3" style={{ paddingRight: 20 }}>
-                  <Label
-                    text={
-                      zh()
-                        ? "路径留空时使用系统工具。请只指定可信程序。"
-                        : "Leave paths blank for system tools. Choose trusted executables only."
-                    }
-                    tone="muted"
-                    size="meta"
-                  />
-                  <View class="p-3 gap-2" style={card()}>
-                    <Each of={names}>
-                      {(name, i) => (
-                        <View class="gap-1">
-                          <View class="flex-row gap-2 items-center">
-                            <View style={{ width: 48 }}>
-                              <Label
-                                text={name() === "git" ? "Git" : name() === "node" ? "Node" : "npx"}
-                              />
-                            </View>
-                            <Input
-                              class="flex-1"
-                              accessibilityLabel={name() + " path"}
-                              value={draft().tools[name()]}
-                              placeholder={"/path/to/" + name()}
-                              onChange={(e) => {
-                                report.set([]);
-                                patch({ tools: { ...draft().tools, [name()]: e.value } });
-                              }}
-                              style={fieldStyle()}
-                            />
-                          </View>
-                          <View style={{ paddingLeft: 56 }}>
-                            <Label size="meta" tone="muted" text={report()[i()] ?? " "} />
-                          </View>
-                        </View>
-                      )}
-                    </Each>
-                  </View>
-                  <View class="flex-row justify-end gap-2">
-                    <Button
-                      label="Reset paths"
-                      action={() => {
-                        patch({ tools: system });
-                        report.set([]);
-                      }}
-                    />
-                    <Button
-                      icon="RefreshCw"
-                      label="Detect"
-                      disabled={busy()}
-                      action={() =>
-                        void task(async () => {
-                          await verify();
-                        })
-                      }
-                    />
-                  </View>
-                </View>
-              </Scroll>
+              <ToolsPage tools={draft().tools} change={(tools) => patch({ tools })} />
             </If>
             <If when={page() === "Repositories"}>
               <View class="gap-2 p-3" style={{ ...card(), flexShrink: 1 }}>

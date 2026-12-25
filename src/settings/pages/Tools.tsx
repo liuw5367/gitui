@@ -1,0 +1,126 @@
+import { cleanup, Scroll, signal, View } from "nsh";
+import { Input } from "nsh/base";
+import { Button, fieldStyle, Label } from "../../ui/Controls";
+import { card } from "../card";
+import { chinese as zh } from "../i18n";
+import { detect, names, system, toolVersion, type Tool, type Tools } from "../tools";
+
+type Report = { version?: string; error?: string };
+
+export function ToolsPage(p: { tools: Tools; change: (tools: Tools) => void }) {
+  const paths = signal<Tools>(system);
+  const report = signal<Partial<Record<Tool, Report>>>({});
+  const busy = signal(false);
+  const failure = signal("");
+  // 编辑、重置或离开时忽略旧探测。输入过程不执行尚未确认的路径。
+  let generation = 0;
+  cleanup(() => {
+    generation++;
+  });
+  function clear() {
+    generation++;
+    paths.set(system);
+    report.set({});
+    failure.set("");
+    busy.set(false);
+  }
+  async function verify(tools: Tools) {
+    clear();
+    const current = generation;
+    busy.set(true);
+    try {
+      const resolved = await detect(tools);
+      if (current !== generation) return;
+      paths.set(resolved.paths);
+      // 各工具独立返回，npx 失败或较慢时仍可查看 Git 和 Node 的版本。
+      await Promise.all(
+        names.map(async (name) => {
+          let result: Report;
+          try {
+            result = { version: await toolVersion(resolved, name) };
+          } catch (error) {
+            result = { error: String(error) };
+          }
+          if (current === generation) report.update((old) => ({ ...old, [name]: result }));
+        }),
+      );
+    } catch (error) {
+      if (current === generation) failure.set(String(error));
+    } finally {
+      if (current === generation) busy.set(false);
+    }
+  }
+  void verify(p.tools);
+  function status(name: Tool) {
+    const info = report()[name];
+    if (!info) return busy() ? "…" : " ";
+    return info.error || info.version || (zh() ? "不可用" : "Unavailable");
+  }
+  return (
+    <Scroll class="flex-1" style={{ marginRight: -20 }}>
+      <View class="gap-3" style={{ paddingRight: 20 }}>
+        <Label
+          text={
+            zh()
+              ? "路径留空时使用系统工具。请只指定可信程序。"
+              : "Leave paths blank for system tools. Choose trusted executables only."
+          }
+          tone="muted"
+          size="meta"
+        />
+        <View class="p-3 gap-2" style={card()}>
+          <Each of={names}>
+            {(name) => (
+              <View class="gap-1">
+                <View class="flex-row gap-2 items-center">
+                  <View style={{ width: 48 }}>
+                    <Label text={name() === "git" ? "Git" : name() === "node" ? "Node" : "npx"} />
+                  </View>
+                  <Input
+                    class="flex-1"
+                    accessibilityLabel={name() + " path"}
+                    value={p.tools[name()]}
+                    placeholder={"/path/to/" + name()}
+                    style={fieldStyle()}
+                    onChange={(e) => {
+                      clear();
+                      p.change({ ...p.tools, [name()]: e.value });
+                    }}
+                  />
+                </View>
+                <View class="flex-row items-center gap-2" style={{ paddingLeft: 56 }}>
+                  <Label
+                    text={status(name())}
+                    tone={report()[name()]?.error ? "negative" : "ink"}
+                    size="meta"
+                  />
+                  <If when={!p.tools[name()] && paths()[name()]}>
+                    <Label grow text={paths()[name()]} size="meta" tone="muted" />
+                  </If>
+                </View>
+              </View>
+            )}
+          </Each>
+        </View>
+        <If when={failure()}>
+          <Label text={failure()} tone="negative" size="meta" />
+        </If>
+        <View class="flex-row justify-end gap-2">
+          <Button
+            label="Reset paths"
+            action={() => {
+              p.change(system);
+              void verify(system);
+            }}
+          />
+          <Button
+            icon="RefreshCw"
+            label="Detect"
+            loading={busy()}
+            action={() => void verify(p.tools)}
+          />
+        </View>
+      </View>
+    </Scroll>
+  );
+}
