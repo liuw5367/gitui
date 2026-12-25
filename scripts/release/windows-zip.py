@@ -13,6 +13,11 @@ with zipfile.ZipFile(archive) as bundle:
     for item in ("GitUI/nsh/bundle.nshc", "GitUI/nsh/app.json", "GitUI/nsh/capabilities.json"):
         if not bundle.getinfo(item).file_size:
             raise SystemExit(f"Empty entry: {item}")
+    for name in ("LICENSE", "THIRD_PARTY_NOTICES.md", "licenses/NSH-APACHE-2.0.txt",
+                 "licenses/NSH-UI-SDK-NOTICE.txt", "src/ui/LUCIDE-LICENSE"):
+        # Windows 检出时可能转换换行，跨平台复验时按文本比较。
+        if bundle.read("GitUI/nsh/assets/" + name).decode().splitlines() != Path(name).read_text(encoding="utf-8").splitlines():
+            raise SystemExit("Incorrect license: " + name)
     config = json.loads(Path("nsh.json").read_text(encoding="utf-8"))
     app = json.loads(bundle.read("GitUI/nsh/app.json"))
     if any(app.get(key) != config[key] for key in ("id", "version")):

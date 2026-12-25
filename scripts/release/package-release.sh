@@ -13,6 +13,9 @@ jq -e '.application == true' "$out/GitUI.app/Contents/Resources/nsh/capabilities
   echo "Packaged app lacks capabilities.application; installing updates cannot restart the app." >&2
   exit 1
 }
+for name in LICENSE THIRD_PARTY_NOTICES.md licenses/NSH-APACHE-2.0.txt licenses/NSH-UI-SDK-NOTICE.txt src/ui/LUCIDE-LICENSE; do
+  cmp "$name" "$out/GitUI.app/Contents/Resources/nsh/assets/$name"
+done
 archive="$out/GitUI-$version-macos-aarch64.tar.gz"
 test -s "$archive"
 [[ "${1:-}" != --archive-only ]] || exit 0

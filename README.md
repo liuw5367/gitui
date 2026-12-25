@@ -42,4 +42,4 @@ pnpm run hooks:install
 
 ## 许可
 
-GitUI 采用[基于 MIT 的自定义许可](LICENSE)，附加 No Claude 条款。禁止 Anthropic 直接或委托他人使用本项目训练或改进 Claude。个人可以使用 Claude 或 Claude Code 开发、审查和维护本项目。第三方代码和资源沿用各自的许可。
+GitUI 采用[基于 MIT 的自定义许可](LICENSE)，附加 No Claude 条款。禁止 Anthropic 直接或委托他人使用本项目训练或改进 Claude。个人可以使用 Claude 或 Claude Code 开发、审查和维护本项目。第三方代码和资源沿用各自的许可，见[第三方软件声明](THIRD_PARTY_NOTICES.md)。

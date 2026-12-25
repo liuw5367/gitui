@@ -1,3 +1,4 @@
+import { Licenses } from "./pages/Licenses";
 import { shade, footer, surface } from "../ui/Dialog";
 import { initialPage } from "./menu";
 import { PerformancePage } from "./pages/Performance";
@@ -506,6 +507,7 @@ export function SettingsPanel(p: { close: () => void; open: (path: string) => vo
                             : "Reopening a window from the Dock won’t check again."
                     }
                   />
+                  <Licenses />
                 </View>
               </Scroll>
             </If>

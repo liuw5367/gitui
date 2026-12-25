@@ -31,3 +31,7 @@ NSH 在打包机有可用工具时按应用功能裁剪宿主，缺少工具时�
 客户端从 Latest Release 获取清单，验证签名，再下载固定版本标签下的归档。对外测试时，先安装旧版，在设置中点击「检查更新」，确认能发现新版、安装并重启。临时签名的应用在其他 Mac 上可能被 Gatekeeper 拦截；此工作流不调整 Gatekeeper 设置。
 
 本地仅打包 macOS 可运行 `bash scripts/release/package-release.sh --archive-only`。在 `.nsh/package/v<版本>/` 放入两个同版本归档后，运行 `bash scripts/release/manifest.sh .nsh/package/v<版本>` 生成双平台更新清单。签名默认读取 `~/.config/gitui/update-signing/release.secret`，也可由 `GITUI_UPDATE_KEY` 指定文件路径。将 Markdown 文件路径作为第二个参数可把发布说明写进更新清单。产物在 `.nsh/package/v<版本>/`，脚本本身不上传。再运行 `python3 scripts/release/update_probe.py`，确认旧版本探针发现新版本并拒绝被修改的清单；该探针不下载或安装更新。
+
+## 随包许可
+
+NSH 通过静态资源导入收录项目许可、[第三方软件声明](../THIRD_PARTY_NOTICES.md)、Apache 2.0 正文、SDK NOTICE 和图标许可。macOS 打包脚本与 Windows ZIP 检查逐一核对内容。升级 NSH、界面 SDK 或图标时同步核对上游许可、版权和归属声明。
