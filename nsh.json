@@ -17,6 +17,7 @@
       "write": ["${homeDir}/.config/gitui"]
     },
     "application": true,
+    "openUrl": { "schemes": ["https"] },
     "windows": true,
     "process": { "execute": ["git", "osascript", "env", "/usr/bin/open", "/bin/rm"] }
   },

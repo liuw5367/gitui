@@ -172,3 +172,12 @@ test("Gallery exposes live controls and disabled examples", async () => {
   await app.press("release");
   await app.waitUntil(() => app.texts().includes("release"));
 });
+
+test("Updates shows the project license and links to the release repository", async () => {
+  const app = await open("./DesktopPreview.tsx", { platform: "macos", width: 850, height: 640 });
+  await app.press("Settings");
+  await app.press("Updates");
+  expect(app.texts()).toContain("License · MIT + No Claude");
+  await app.press("liuw5367/gitui");
+  expect(app.openedUrls()).toContain("https://github.com/liuw5367/gitui");
+});

@@ -182,6 +182,7 @@ const zh: Record<string, string> = {
   Scan: "扫描",
   "Clear scan": "清空扫描结果",
   "Browse…": "浏览…",
+  License: "许可",
   "View licenses": "查看许可与第三方声明",
   "Hide licenses": "收起许可与第三方声明",
   "Check for updates": "检查更新",

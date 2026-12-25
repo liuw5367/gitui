@@ -38,7 +38,7 @@ import { saveSettings, settings, settingsError, type Settings } from "./store";
 import { detect, names, versions, system, runtime } from "./tools";
 import { scan } from "./scan";
 import { frequencies, type Frequency } from "./schedule";
-import { checkRelease, version } from "./release";
+import { checkRelease, checkingRelease, repository, openRepository, version } from "./release";
 
 export function SettingsPanel(p: { close: () => void; open: (path: string) => void }) {
   const page = signal(initialPage());
@@ -475,12 +475,26 @@ export function SettingsPanel(p: { close: () => void; open: (path: string) => vo
                       <Icon name="GitBranch" size={26} color={colors().accent} />
                       <View class="flex-1 gap-1">
                         <Label text={"GitUI  " + version} bold size="title" />
-                        <Label text="liuw5367/gitui · GitHub Releases" size="meta" tone="muted" />
+                        <Label
+                          text={t("License") + " · MIT + No Claude"}
+                          size="meta"
+                          tone="muted"
+                        />
                       </View>
                       <Button
                         label="Check for updates"
+                        loading={checkingRelease()}
                         disabled={busy()}
                         action={() => void task(() => checkRelease(zh()))}
+                      />
+                    </View>
+                    <View class="flex-row items-center gap-2" style={footer()}>
+                      <Label text="GitHub" grow tone="muted" size="meta" />
+                      <Button
+                        label={repository}
+                        icon="GitBranch"
+                        disabled={busy()}
+                        action={() => void task(openRepository)}
                       />
                     </View>
                     <View class="pt-3 gap-2" style={footer()}>

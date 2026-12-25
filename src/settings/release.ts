@@ -1,4 +1,5 @@
-import { appInfo } from "nsh";
+import config from "../../nsh.json";
+import { appInfo, openUrl, signal } from "nsh";
 import * as Storage from "./storage";
 import { promptForUpdate, shellInfo } from "nsh/updater";
 import { due, type Frequency } from "./schedule";
@@ -6,17 +7,23 @@ import { due, type Frequency } from "./schedule";
 export const version = shellInfo().version ?? "dev";
 const key = "gitui.update.lastAttempt";
 let started = false;
-let active = false;
+export const checkingRelease = signal(false);
+export const repository = config.updater.github;
+
+export async function openRepository() {
+  const result = await openUrl("https://github.com/" + repository);
+  if (!result.opened) throw Error("Could not open GitHub · " + repository);
+}
 
 export async function checkRelease(chinese: boolean, quiet = false) {
-  if (active) return;
-  active = true;
+  if (checkingRelease()) return;
+  checkingRelease.set(true);
   try {
     // NSH 内置窗口不返回检查结果，记录尝试时间，离线时不在每次启动重试。
     if (!appInfo().development) await Storage.setItem(key, String(Date.now())).catch(() => {});
     await promptForUpdate({ locale: chinese ? "zh-CN" : "en", quiet });
   } finally {
-    active = false;
+    checkingRelease.set(false);
   }
 }
 
