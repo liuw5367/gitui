@@ -3,21 +3,29 @@ import { mergeScroll } from "../ui/diff/mergeScroll";
 import { MergeSide } from "../ui/diff/MergeSide";
 import { shortcut } from "../settings/shortcuts";
 import { chinese, t } from "../settings/i18n";
+import { settings } from "../settings/store";
 import { Canvas, cleanup, computed, signal, View } from "nsh";
 import { DiffView, Editor, type EditorRef } from "nsh/base";
 import { colors } from "../design/theme";
 import { Button, Label } from "../ui/Controls";
+import { Icon } from "../ui/Icon";
+import { shade, surface } from "../ui/Dialog";
 import { applyBlocks, type Conflict } from "../git/conflicts";
 import {
   assemble,
   blockResult,
   resultRanges,
   autoPick,
+  chooseSide,
+  selectionSides,
+  sideSelection,
   type MergeSource,
   type Selection,
+  type SidePicks,
 } from "../git/mergeBlocks";
 import type { Workbench } from "./workbench";
 
+// 冲突块按逐侧接受/忽略建模；手动编辑结果保存为 text 覆盖，避免侧按钮误覆盖。
 export function MergeViewer(p: {
   w: Workbench;
   conflict: Conflict;
@@ -30,15 +38,18 @@ export function MergeViewer(p: {
   const stale = signal(!!saved && (saved.text !== source.text || saved.stages !== conflict.stages));
   const draft = stale() ? undefined : saved;
 
-  const picks = signal<Selection[]>(draft?.picks ?? source.blocks.map(autoPick));
+  const picks = signal<(SidePicks | undefined)[]>(
+    draft?.picks ?? source.blocks.map((block) => selectionSides(autoPick(block))),
+  );
+  const selections = computed(() => picks().map(sideSelection));
   const index = signal(
     draft?.index ??
       Math.max(
         0,
-        picks().findIndex((v) => !v),
+        selections().findIndex((v) => !v),
       ),
   );
-  const spans = computed(() => resultRanges(source, picks()));
+  const spans = computed(() => resultRanges(source, selections()));
   const full = signal<string | undefined>(draft?.full);
   function remember() {
     w.mergeDrafts.set(path, {
@@ -50,18 +61,23 @@ export function MergeViewer(p: {
     });
   }
   const confirm = signal(false);
+  const review = signal(false);
+  const list = signal(false);
   const complete = signal(full() !== undefined);
   const block = () => source.blocks[index()];
-  const remaining = () => source.blocks.length - picks().filter(Boolean).length;
+  const remaining = () => source.blocks.length - selections().filter(Boolean).length;
+  const resolved = () => source.blocks.length - remaining();
   const busy = () => !!w.writing() || w.busy().includes("Changes");
   const rebase = conflict.operation?.kind === "Rebase";
+  const otherConflict = () =>
+    w.files().find((file) => file.source === "conflict" && file.path !== path);
   function move(delta: number) {
     if (!confirm() && full() === undefined && !stale())
       jump(Math.min(source.blocks.length - 1, Math.max(0, index() + delta)));
   }
   shortcut("nextConflict", () => move(1));
   shortcut("previousConflict", () => move(-1));
-  type Step = { i: number; before: Selection; after: Selection };
+  type Step = { i: number; before: SidePicks | undefined; after: SidePicks | undefined };
   const undo = signal<Step[]>([]),
     redo = signal<Step[]>([]),
     last = signal(-1);
@@ -80,31 +96,59 @@ export function MergeViewer(p: {
     jump(step.i);
   }
   let typedAt = 0;
-  function choose(value?: Selection) {
+  function choose(value?: SidePicks) {
     const i = index(),
       before = picks()[i];
     if (before === value || locked()) return;
-    const typing = typeof value === "object" && !value.automatic;
+    const typing = typeof value?.text === "string" && !value.automatic;
     const previous = undo().at(-1);
     const combine =
-      typing && previous?.i === i && previous.after === before && Date.now() - typedAt < 800;
+      typing &&
+      previous?.i === i &&
+      previous.after?.text === before?.text &&
+      Date.now() - typedAt < 800;
     typedAt = typing ? Date.now() : 0;
     const step = { i, before: combine ? previous.before : before, after: value };
     undo.set([...(combine ? undo().slice(0, -1) : undo()).slice(-49), step]);
     redo.set([]);
     last.set(i);
     const next = picks().slice();
-    next[index()] = value;
+    next[i] = value;
     picks.set(next);
+    // 自动跳转只针对显式选择，不打断手动编辑；关闭设置时留在当前块。
+    if (settings().git.autoAdvance && !typing && value && sideSelection(value)) {
+      let target = -1;
+      for (let step = 1; step <= source.blocks.length; step++) {
+        const candidate = (i + step) % source.blocks.length;
+        if (!sideSelection(next[candidate])) {
+          target = candidate;
+          break;
+        }
+      }
+      if (target >= 0) {
+        jump(target);
+        return;
+      }
+    }
     remember();
   }
+  function pickSide(side: "left" | "right", state: "accept" | "ignore") {
+    choose(chooseSide(picks()[index()], side, state));
+  }
   function result() {
-    if (complete()) return full() ?? assemble(source, picks());
-    const selected = picks()[index()];
+    if (complete()) return full() ?? assemble(source, selections());
+    const selected = selections()[index()];
     return !selected && block().base !== undefined
       ? block().base
       : blockResult(source, index(), selected);
   }
+  const finalText = () => full() ?? assemble(source, selections());
+  const leftoverMarkers = () =>
+    finalText()
+      .split("\n")
+      .some((line) =>
+        ["<<<<<<<", "|||||||", "=======", ">>>>>>>"].some((prefix) => line.startsWith(prefix)),
+      );
   const compare = signal(true);
   const prefs = w.diffOptions;
   const context = computed(() => {
@@ -171,11 +215,22 @@ export function MergeViewer(p: {
       </View>
     );
   }
-  function connector(side: number) {
+  function connector(side: number, interactive: boolean) {
+    const active = () => picks()[index()];
+    const buttonTop = () => {
+      const rows = anchors();
+      if (!rows.length) return 0;
+      const pane = side === 0 ? 0 : 2;
+      const step = prefs().size + prefs().spacing;
+      return Math.max(0, rows[pane][index() * 2] * step - offsets[pane]());
+    };
     return (
-      <If when={!prefs().wrap && full() === undefined}>
+      <View
+        class="shrink"
+        style={{ width: interactive ? 24 : 12, marginTop: 32, backgroundColor: colors().canvas }}
+      >
         <Canvas
-          style={{ width: 12, marginTop: 32, backgroundColor: colors().canvas }}
+          class="absolute inset-0"
           draw={(ctx, size) => {
             const rows = anchors(),
               step = prefs().size + prefs().spacing;
@@ -188,7 +243,7 @@ export function MergeViewer(p: {
                 d = Math.max(b + 2, y(side + 1, i + 1));
               if (Math.max(c, d) < 0) continue;
               if (Math.min(a, b) > size.height) break;
-              ctx.fillStyle = picks()[i / 2] ? colors().positive : colors().modified;
+              ctx.fillStyle = selections()[i / 2] ? colors().positive : colors().modified;
               ctx.globalAlpha = i / 2 === index() ? 0.55 : 0.24;
               ctx.beginPath();
               ctx.moveTo(0, a);
@@ -200,7 +255,31 @@ export function MergeViewer(p: {
             }
           }}
         />
-      </If>
+        <If when={interactive && !prefs().wrap}>
+          <View
+            class="absolute items-center gap-0.5"
+            style={{ top: buttonTop(), left: 0, width: 24 }}
+          >
+            <Button
+              compact
+              tiny
+              icon={side === 0 ? "ArrowRight" : "ArrowLeft"}
+              label={side === 0 ? "Accept left block" : "Accept right block"}
+              primary={active()?.[side === 0 ? "left" : "right"] === "accept"}
+              disabled={locked()}
+              action={() => pickSide(side === 0 ? "left" : "right", "accept")}
+            />
+            <Button
+              compact
+              tiny
+              icon="X"
+              label={side === 0 ? "Ignore left block" : "Ignore right block"}
+              disabled={locked() || active()?.text !== undefined}
+              action={() => pickSide(side === 0 ? "left" : "right", "ignore")}
+            />
+          </View>
+        </If>
+      </View>
     );
   }
   function FullComparison() {
@@ -214,9 +293,9 @@ export function MergeViewer(p: {
     return (
       <View class="flex-row flex-1" style={{ gap: 1, backgroundColor: colors().line }}>
         {contextSide(true)}
-        {connector(0)}
+        {connector(0, false)}
         {center(true)}
-        {connector(1)}
+        {connector(1, false)}
         {contextSide(false)}
       </View>
     );
@@ -229,19 +308,20 @@ export function MergeViewer(p: {
     }
     remember();
   }
-  function unresolved() {
+  function unresolved(backward = false) {
     for (let step = 1; step <= source.blocks.length; step++) {
-      const i = (index() + step) % source.blocks.length;
-      if (!picks()[i]) {
+      const i = (index() + (backward ? -step : step) + source.blocks.length) % source.blocks.length;
+      if (!selections()[i]) {
         jump(i);
         return;
       }
     }
   }
   function apply() {
-    if (remaining() || busy() || w.preview().conflict !== conflict) return;
-    const selected = picks();
+    if (remaining() || busy() || w.preview().conflict !== conflict || leftoverMarkers()) return;
+    const selected = selections();
     confirm.set(false);
+    review.set(false);
     const text = full();
     void w.write("Apply result", async (git) => {
       await applyBlocks(git, conflict, selected, text);
@@ -254,10 +334,11 @@ export function MergeViewer(p: {
       if (remaining()) return;
       full.set(value);
       remember();
-    } else choose({ text: value });
+    } else choose({ left: "undecided", right: "undecided", text: value });
   }
   function side(left: boolean) {
     const choice = left ? "Left" : "Right";
+    const state = picks()[index()]?.[left ? "left" : "right"];
     return (
       <MergeSide
         left={left}
@@ -266,31 +347,41 @@ export function MergeViewer(p: {
         prefs={w.diffOptions()}
         text={left ? block().left : block().right}
         base={block().base}
-        selected={picks()[index()] === choice}
-        disabled={busy() || confirm()}
-        take={() => choose(choice)}
+        selected={state === "accept"}
+        ignored={state === "ignore"}
+        disabled={busy() || confirm() || picks()[index()]?.text !== undefined}
+        take={() => choose({ left: left ? "accept" : "ignore", right: left ? "ignore" : "accept" })}
+        ignore={() => pickSide(left ? "left" : "right", "ignore")}
       />
     );
   }
   function resolution() {
-    const value = picks()[index()];
-    if (!value) return block().base === undefined ? "Unresolved" : "Base";
+    const p = picks()[index()],
+      value = sideSelection(p);
+    if (!p) return block().base === undefined ? "Unresolved" : "Base";
+    if (value === undefined) {
+      if (p.left === "ignore" && p.right === "undecided") return "Left ignored · Right pending";
+      if (p.right === "ignore" && p.left === "undecided") return "Right ignored · Left pending";
+      if (p.left === "accept" && p.right === "undecided") return "Left accepted · Right pending";
+      if (p.right === "accept" && p.left === "undecided") return "Right accepted · Left pending";
+      return block().base === undefined ? "Unresolved" : "Base";
+    }
     if (typeof value === "object") return value.automatic ? "Auto merged" : "Edited";
     return "Take " + value;
   }
   function marks() {
     const c = colors(),
-      value = picks()[index()],
+      value = selections()[index()],
       text = result();
     if (!text || full() !== undefined) return [];
     if (complete())
       return spans().flatMap(({ start, end, empty }, i) => {
         if (empty) return [];
-        const color = picks()[i] ? c.positive : c.modified;
+        const color = selections()[i] ? c.positive : c.modified;
         return [
           {
             range: { start, end },
-            lineStyle: { backgroundColor: picks()[i] ? c.addition : c.selected },
+            lineStyle: { backgroundColor: selections()[i] ? c.addition : c.selected },
             gutter: { style: { backgroundColor: color } },
             overviewRuler: { style: { backgroundColor: color } },
           },
@@ -325,9 +416,9 @@ export function MergeViewer(p: {
             <Button
               small
               label="Take Both"
-              primary={picks()[index()] === "Both"}
-              action={() => choose("Both")}
-              disabled={busy()}
+              primary={picks()[index()]?.left === "accept" && picks()[index()]?.right === "accept"}
+              disabled={busy() || picks()[index()]?.text !== undefined}
+              action={() => choose({ left: "accept", right: "accept" })}
             />
             <Button
               compact
@@ -370,6 +461,191 @@ export function MergeViewer(p: {
       </View>
     );
   }
+  function progress() {
+    return (
+      <View class="flex-row items-center gap-1">
+        <Button
+          compact
+          label="Previous conflict"
+          icon="ArrowUp"
+          disabled={busy() || confirm() || full() !== undefined || index() === 0}
+          action={() => move(-1)}
+        />
+        <View
+          role="button"
+          accessibilityLabel="Conflict list"
+          class="flex-row items-center gap-1 rounded-md px-1.5 hover:bg-black/5 dark:hover:bg-white/10"
+          onPress={() => list.set(!list())}
+        >
+          <Label
+            text={index() + 1 + " / " + source.blocks.length + " · L" + block().line}
+            mono
+            size="meta"
+          />
+          <Icon name="ChevronDown" size={11} color={colors().muted} />
+        </View>
+        <Button
+          compact
+          label="Next conflict"
+          icon="ArrowDown"
+          disabled={
+            busy() || confirm() || full() !== undefined || index() === source.blocks.length - 1
+          }
+          action={() => move(1)}
+        />
+        <Button
+          compact
+          icon="RotateCcwClock"
+          label="Undo block"
+          disabled={locked() || !undo().length}
+          action={() => replay(false)}
+        />
+        <Button
+          compact
+          icon="RefreshCw"
+          label="Redo block"
+          disabled={locked() || !redo().length}
+          action={() => replay(true)}
+        />
+        <Button
+          compact
+          icon="Locate"
+          label="Last changed block"
+          disabled={locked() || last() < 0}
+          action={() => jump(last())}
+        />
+        <If when={remaining() > 0 && source.blocks.length > 1}>
+          <Button
+            compact
+            small
+            label="Previous unresolved"
+            icon="ArrowLeft"
+            action={() => unresolved(true)}
+          />
+          <Button
+            compact
+            small
+            label="Next unresolved"
+            icon="ChevronRight"
+            action={() => unresolved(false)}
+          />
+        </If>
+        <Label
+          grow
+          text={chinese() ? `已解决 ${resolved()}` : `${resolved()} resolved`}
+          tone="accent"
+        />
+        <Label
+          text={chinese() ? `剩余 ${remaining()}` : `${remaining()} unresolved`}
+          tone={remaining() ? "modified" : "accent"}
+        />
+        <If when={remaining() === 0 && source.blocks.length > 0}>
+          <Label text={t("All conflicts resolved")} size="meta" tone="positive" />
+        </If>
+        <If when={complete()}>
+          <Button
+            compact
+            icon={compare() ? "Maximize2" : "Columns2"}
+            label={compare() ? "Focus result" : "Compare all panes"}
+            action={() => compare.set(!compare())}
+          />
+        </If>
+        <Button
+          label={complete() ? "Blocks" : "Full result"}
+          disabled={confirm() || full() !== undefined}
+          action={() => complete.set(!complete())}
+        />
+        <Button label="Whole file" disabled={confirm()} action={p.close} />
+      </View>
+    );
+  }
+  function conflictList() {
+    return (
+      <>
+        <View class="absolute inset-0" style={shade()} onPress={() => list.set(false)} />
+        <View
+          class="absolute self-center gap-2 shadow-lg shrink"
+          style={{ ...surface("popover"), width: 360, maxHeight: "70%" }}
+        >
+          <Label bold text={t("Conflict list")} />
+          <View class="flex-row items-center gap-2">
+            <Label grow size="meta" tone="muted" text={t("Select a conflict block to jump to")} />
+            <Button compact small label="Close" icon="X" action={() => list.set(false)} />
+          </View>
+          <View class="flex-row flex-wrap gap-1">
+            <Each of={source.blocks.map((b, i) => ({ b, i }))}>
+              {(item) => (
+                <Button
+                  small
+                  label={String(item().i + 1)}
+                  primary={item().i === index()}
+                  tone={selections()[item().i] ? undefined : "negative"}
+                  action={() => {
+                    jump(item().i);
+                    list.set(false);
+                  }}
+                />
+              )}
+            </Each>
+          </View>
+        </View>
+      </>
+    );
+  }
+  function reviewDialog() {
+    const manual = selections().filter((s) => typeof s === "object" && !s.automatic).length;
+    const auto = selections().filter((s) => typeof s === "object" && s.automatic).length;
+    return (
+      <>
+        <View class="absolute inset-0" style={shade()} onPress={() => review.set(false)} />
+        <View
+          testID="merge-review"
+          class="absolute self-center gap-3 shadow-lg shrink"
+          style={{ ...surface(), width: 720, maxHeight: "82%" }}
+        >
+          <Label bold size="title" text={t("Review final result")} />
+          <Label
+            size="meta"
+            tone={leftoverMarkers() ? "negative" : "muted"}
+            text={
+              `${t("Unresolved")}: ${remaining()} · ` +
+              `${t("Manual edits")}: ${manual} · ` +
+              `${t("Auto merged")}: ${auto}` +
+              (leftoverMarkers() ? " · " + t("Conflict markers remain") : "")
+            }
+          />
+          <DiffView
+            class="flex-1"
+            accessibilityLabel="Final result diff"
+            oldValue={source.text}
+            newValue={finalText()}
+            language={path}
+            layout="unified"
+            expandAll
+            indicators="classic"
+            styles={diffStyles()}
+            inline={prefs().inline}
+            fontFamily={prefs().family}
+            fontSize={prefs().size}
+            lineHeight={prefs().size + prefs().spacing}
+            lineNumbers={prefs().numbers}
+            softWrap={prefs().wrap}
+            highlighting={prefs().syntax}
+          />
+          <View class="flex-row items-center justify-end gap-2">
+            <Button dialog label="Cancel" action={() => review.set(false)} />
+            <Button
+              dialog
+              primary
+              label="Confirm result"
+              disabled={busy() || !!remaining() || leftoverMarkers()}
+              action={apply}
+            />
+          </View>
+        </View>
+      </>
+    );
+  }
   return (
     <If
       when={!stale()}
@@ -388,78 +664,15 @@ export function MergeViewer(p: {
       }
     >
       <View class="flex-1 gap-1">
-        <View class="flex-row items-center px-2 gap-1">
-          <Button
-            compact
-            label="Previous conflict"
-            icon="ArrowUp"
-            disabled={busy() || confirm() || full() !== undefined || index() === 0}
-            action={() => move(-1)}
-          />
-          <Label
-            text={index() + 1 + " / " + source.blocks.length + " · L" + block().line}
-            mono
-            size="meta"
-          />
-          <Button
-            compact
-            label="Next conflict"
-            icon="ArrowDown"
-            disabled={
-              busy() || confirm() || full() !== undefined || index() === source.blocks.length - 1
-            }
-            action={() => move(1)}
-          />
-          <Button
-            compact
-            icon="RotateCcwClock"
-            label="Undo block"
-            disabled={locked() || !undo().length}
-            action={() => replay(false)}
-          />
-          <Button
-            compact
-            icon="RefreshCw"
-            label="Redo block"
-            disabled={locked() || !redo().length}
-            action={() => replay(true)}
-          />
-          <Button
-            compact
-            icon="Locate"
-            label="Last changed block"
-            disabled={locked() || last() < 0}
-            action={() => jump(last())}
-          />
-          <If when={remaining() > 0 && source.blocks.length > 1}>
-            <Button compact small label="Next unresolved" icon="ChevronRight" action={unresolved} />
-          </If>
-          <Label
-            grow
-            text={remaining() + (chinese() ? " 个未解决" : " unresolved")}
-            tone={remaining() ? "modified" : "accent"}
-          />
-          <If when={complete()}>
-            <Button
-              compact
-              icon={compare() ? "Maximize2" : "Columns2"}
-              label={compare() ? "Focus result" : "Compare all panes"}
-              action={() => compare.set(!compare())}
-            />
-          </If>
-          <Button
-            label={complete() ? "Blocks" : "Full result"}
-            disabled={confirm() || full() !== undefined}
-            action={() => complete.set(!complete())}
-          />
-          <Button label="Whole file" disabled={confirm()} action={p.close} />
-        </View>
+        {progress()}
         <If
           when={complete()}
           else={
             <View class="flex-row flex-1" style={{ gap: 1, backgroundColor: colors().line }}>
               {side(true)}
+              {connector(0, true)}
               {center(false)}
+              {connector(1, true)}
               {side(false)}
             </View>
           }
@@ -481,14 +694,14 @@ export function MergeViewer(p: {
                     text={t(resolution())}
                     size="meta"
                     bold
-                    tone={picks()[index()] ? "positive" : "modified"}
+                    tone={selections()[index()] ? "positive" : "modified"}
                   />
-                  <If when={!picks()[index()] && !!autoPick(block()) && !busy()}>
+                  <If when={!selections()[index()] && !!autoPick(block()) && !busy()}>
                     <Button
                       small
                       label="Auto merge"
-                      disabled={!!picks()[index()]}
-                      action={() => choose(autoPick(block()))}
+                      disabled={!!selections()[index()]}
+                      action={() => choose(selectionSides(autoPick(block())))}
                     />
                   </If>
                 </If>
@@ -502,6 +715,15 @@ export function MergeViewer(p: {
                   />
                 </If>
                 <View class="flex-1" />
+                <If when={remaining() === 0 && otherConflict()}>
+                  <Button
+                    label="Next conflict file"
+                    action={() => {
+                      const next = otherConflict();
+                      if (next) w.showFile(next);
+                    }}
+                  />
+                </If>
                 <Button
                   label="Apply result"
                   disabled={busy() || !!remaining()}
@@ -514,11 +736,23 @@ export function MergeViewer(p: {
             }
           >
             <Label grow text={"Replace and stage " + conflict.file.path + "?"} tone="negative" />
+            <Button
+              label="Review diff"
+              action={() => review.set(true)}
+              disabled={leftoverMarkers()}
+            />
             <Button label="Cancel" action={() => confirm.set(false)} />
-            <Button primary label="Confirm result" disabled={busy()} action={apply} />
+            <Button
+              primary
+              label="Confirm result"
+              disabled={busy() || leftoverMarkers()}
+              action={apply}
+            />
           </If>
         </View>
       </View>
+      <If when={!!list()}>{conflictList()}</If>
+      <If when={review()}>{reviewDialog()}</If>
     </If>
   );
 }

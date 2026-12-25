@@ -3,6 +3,7 @@ export const gitDefaults = {
   clearMessage: true,
   recent: 20,
   autoStash: true,
+  autoAdvance: true,
 };
 export type GitPreferences = typeof gitDefaults;
 
@@ -15,5 +16,6 @@ export function parseGit(
     clearMessage: data?.clearMessage !== false,
     recent: data?.recent === 10 || data?.recent === 50 ? data.recent : 20,
     autoStash: typeof data?.autoStash === "boolean" ? data.autoStash : previousStash,
+    autoAdvance: data?.autoAdvance !== false,
   };
 }

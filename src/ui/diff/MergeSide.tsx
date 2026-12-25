@@ -15,8 +15,10 @@ export function MergeSide(p: {
   path: string;
   prefs: Preferences;
   selected: boolean;
+  ignored: boolean;
   disabled: boolean;
   take: () => void;
+  ignore: () => void;
 }) {
   const removed = () => p.base === undefined && p.left;
   return (
@@ -33,6 +35,14 @@ export function MergeSide(p: {
           disabled={p.disabled}
           primary={p.selected}
           action={p.take}
+        />
+        <Button
+          small
+          label={p.left ? "Ignore left" : "Ignore right"}
+          icon={p.ignored ? "X" : undefined}
+          disabled={p.disabled}
+          tone={p.ignored ? "negative" : undefined}
+          action={p.ignore}
         />
       </View>
       <If when={p.text || p.base} else={<Label text={t("Empty")} size="meta" tone="muted" />}>

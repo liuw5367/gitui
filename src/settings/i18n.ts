@@ -515,6 +515,25 @@ const zh: Record<string, string> = {
   "Resolve merge drafts in the conflict view before leaving.":
     "请先回到冲突视图确认合并草稿，再离开此仓库。",
   "Save all": "全部保存",
+  "Ignore left": "忽略左侧",
+  "Ignore right": "忽略右侧",
+  "Accept left block": "接受左侧冲突块",
+  "Accept right block": "接受右侧冲突块",
+  "Ignore left block": "忽略左侧冲突块",
+  "Ignore right block": "忽略右侧冲突块",
+  "Previous unresolved": "上一处未解决",
+  "All conflicts resolved": "全部冲突已解决",
+  "Conflict list": "冲突列表",
+  "Select a conflict block to jump to": "选择要跳转的冲突块",
+  "Review final result": "审阅最终结果",
+  "Review diff": "查看差异",
+  "Manual edits": "手动编辑",
+  "Conflict markers remain": "仍存在冲突标记",
+  "Left ignored · Right pending": "已忽略左侧 · 右侧待定",
+  "Right ignored · Left pending": "已忽略右侧 · 左侧待定",
+  "Left accepted · Right pending": "已接受左侧 · 右侧待定",
+  "Right accepted · Left pending": "已接受右侧 · 左侧待定",
+  "Auto advance to next conflict": "解决冲突后自动定位下一处",
 };
 export const chinese = () => settings().language === "中文";
 export function t(label: string): string {
