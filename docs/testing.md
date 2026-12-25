@@ -1,0 +1,55 @@
+# 测试与验证
+
+```sh
+sh scripts/check-ui.sh                     # 类型检查、全部无头测试和 Release 构建
+sh scripts/check-ui.sh --target macos      # 类型检查、App 与 Diff 原生用例和 Release 构建
+python3 scripts/integration/run.py --list  # 查看按功能拆分的页面场景、专项模块与子用例
+python3 scripts/integration/run.py workspace # 只运行指定页面场景或模块
+python3 scripts/integration/run.py branches tag-order # 只运行模块内的指定子用例
+sh scripts/integration/shots.sh            # 运行截图场景并写入 files.local/shots/
+```
+
+原生页面测试已按功能和模块拆分，每个场景使用独立临时仓库与内存测试存储，可按改动范围只运行相关部分，不会读取或改动本机 GitUI 配置。`python3 scripts/integration/run.py all` 运行全部常规原生测试，`python3 scripts/integration/integration.py --list` 列出页面场景。原生测试需要登录 macOS 图形桌面。集成测试使用一次性 Git 仓库；需要持久的手工验收样例时，可运行 `bash scripts/fixtures/gen-repo.sh`，默认生成到 `.tmp/fixtures/repo`。
+
+## 脚本目录
+
+`scripts/check-ui.sh` 是日常检查入口。其他脚本按用途放在 `scripts/integration/`（原生集成与截图）、`scripts/performance/`（压力与内存验证）、`scripts/fixtures/`（样例仓库）和 `scripts/release/`（打包发布与更新验证）。
+
+## 专项验证
+
+以下命令从仓库根目录运行。页面测试按功能和模块拆分，每个场景使用独立临时仓库与内存测试存储，可按改动范围只运行相关部分，不会读取或改动本机 GitUI 配置。[组件设计](components.md)和 [Diff 设计](diff.md)列出 Gallery 的验收项。交互依赖由 `nsh.lock` 固定，Lucide SVG 常量和许可位于 `src/ui/`。
+
+```sh
+python3 scripts/integration/run.py --list              # 查看页面场景、专项模块与子用例
+python3 scripts/integration/run.py workspace           # 工作区、暂存与提交详情
+python3 scripts/integration/run.py diff                # 差异视图、工具栏与输出日志入口
+python3 scripts/integration/run.py output              # Git 输出日志、完整命令与输出、失败输出
+python3 scripts/integration/run.py repos               # 多仓库切换与历史导航
+python3 scripts/integration/run.py history             # 历史筛选、对比与文件历史
+python3 scripts/integration/run.py history-paging      # 大仓库历史分页与作者筛选
+python3 scripts/integration/run.py write               # 全部写入场景（提交、钩子、修订、推送与文件操作）
+python3 scripts/integration/run.py write-hooks         # 只跑提交钩子错误弹窗与修订
+python3 scripts/integration/run.py toolbar             # 变更列表工具栏
+python3 scripts/integration/run.py file-menu           # 文件右键菜单
+python3 scripts/integration/run.py navigation          # 差异块导航
+python3 scripts/integration/run.py editor tabs         # 只跑编辑器标签交互
+python3 scripts/integration/run.py branches tag-order  # 只跑分支模块的标签排序
+python3 scripts/integration/run.py rewrite cherry conflict
+python3 scripts/integration/run.py all                 # 全部常规模块与页面场景
+python3 scripts/integration/run.py shots               # 生成 files.local/shots/ 截图
+python3 scripts/integration/run.py stress              # 连续切换提交与仓库压力
+```
+
+`integration.py` 也支持直接指定页面场景，或沿用 `--history`、`--write`、`--toolbar`、`--file-menu`、`--stress`、`--shots`。专项模块包括 `startup`、`menu`、`settings`、`versions`、`stash`、`stash-manager`、`media`、`editor`、`conflicts`、`merge-blocks`、`branches`、`rewrite`，均可通过 `run.py` 单独运行。性能验证保持独立：
+
+```sh
+python3 scripts/performance/diff_stress.py
+python3 scripts/performance/large.py 1000000 50000
+python3 scripts/performance/memory.py
+python3 scripts/performance/memory.py --images
+python3 scripts/performance/memory.py --cycles 30
+```
+
+集成测试直接驱动正式入口 `App.tsx`，验证工作区、历史、跨页搜索、切换与暂存区隔离。写入模式和分支测试只操作临时工作树与本地裸仓库。无头测试另有预览入口覆盖组件和窗口生命周期。
+
+压力模式额外切换提交 100 次、仓库 20 次。`large.py` 检查历史搜索及快照末尾的文件读取，`memory.py` 在独立应用副本中采样。更多场景和结果见[性能说明](performance.md)。

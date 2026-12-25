@@ -1,4 +1,4 @@
-# Phase 21 内存与生命周期
+# 长周期 内存与生命周期
 
 使用同一份 NSH 0.10.1 macOS ARM64 交付宿主，在临时仓库运行 `python3 scripts/performance/memory.py --runner .nsh/package/review/GitUI.app/Contents/MacOS/GitUI`，下表列出追加参数。数据取自不同的独立进程，部分场景同时运行，CPU 和耗时受并发影响。Physical footprint 由 vmmap 记录，RSS 由 ps 记录，两种指标分开比较。
 

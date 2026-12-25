@@ -101,6 +101,6 @@ Manage stashes 支持完整储藏列表、第三父提交中的未跟踪文件�
 - `sh scripts/check-ui.sh` 检查类型、常规测试和构建。再运行 `sh scripts/check-ui.sh --target macos`，覆盖原生 App 和 Diff，包括 Gallery 两种侧栏的滚动回归。
 - `python3 scripts/integration/merge_blocks.py` 覆盖普通、diff3 和 zdiff3 标记，检查自动组合、单行建议、人工编辑、窄窗口和暗色百块文件。应用前核对工作树和未合并索引，避免仅凭中栏显示判断是否已写入。
 - `python3 scripts/integration/conflicts.py revert merge rebase cherry-pick binary delete manual orphan advance` 覆盖操作恢复、特殊文件及手工解决。advance 连续处理四个文件，核对暂存内容、下一文件选择和最终保留的 MERGE_HEAD。另运行 `python3 scripts/integration/branches.py conflict` 和 `python3 scripts/integration/rewrite.py conflict` 验证其他入口。
-- `python3 scripts/performance/memory.py --surface merge --cycles 50` 检查关闭后残留的挂载、会话、行和 Git 任务。常驻内存变化见[性能记录](PERFORMANCE.md)。
+- `python3 scripts/performance/memory.py --surface merge --cycles 50` 检查关闭后残留的挂载、会话、行和 Git 任务。常驻内存变化见[性能记录](performance.md)。
 
 原生自动定位能检查延迟回调造成的回跳。实机复查时，先在左栏快速滚动，在惯性结束前切到右栏反向滚动，再在中栏接受变长块。确认松手后视口静止，关闭联动后其余栏保持原位。

@@ -1,0 +1,33 @@
+# 打包与发布
+
+## macOS 打包
+
+本地验收用临时签名，不需要更新签名密钥，也不会上传产物：
+
+```sh
+nsh package --target macos --sign - -o .nsh/package
+codesign --verify --deep --strict .nsh/package/GitUI.app
+```
+
+NSH 在打包机有可用工具时按应用功能裁剪宿主，缺少工具时可回退到完整预构建宿主。使用者无需安装 Rust。
+
+打包机的 `PATH` 中有 `cargo` 和 `rustc` 时，NSH 会从自带的宿主源码编译裁剪版 macOS 宿主，并在仓库根目录生成 `target/` 缓存和 `target/runner/nsh-app--macos-app`；这不是应用层 Rust，也不影响运行时依赖。裁剪后的归档约 14–15 MiB，完整预构建宿主约 22 MiB。`target/` 已在 `.gitignore` 中，可安全删除，下次打包会重新编译；不想生成它时可让 `PATH` 中找不到 Cargo 以回退完整宿主，例如 `PATH=/usr/bin:/bin:/usr/sbin:/sbin nsh package --target macos --sign - -o .nsh/package`。
+
+## GitHub Release
+
+[Release GitUI](../.github/workflows/release.yml) 仅检查 `main` 推送。将 `nsh.json` 的 `version` 从已有版本提高后，工作流并行打包 macOS Apple Silicon 和 Windows x64，校验两个归档，签名同一份更新清单，再发布一个 GitHub Release。新建分支、仅改 `build` 或推送到 `develop` 不发版。
+
+仓库需配置 `GITUI_UPDATE_SECRET`。签名、产物和失败重试见[更新与发布流程](#github-actions-发布)。macOS 使用临时签名，未经 Apple 公证，其他 Mac 的 Gatekeeper 可能拦截安装。
+
+## GitHub Actions 发布
+
+1. 在 GitHub 仓库 Settings → Secrets and variables → Actions 添加 `GITUI_UPDATE_SECRET`，值为当前 `updater.publicKey` 对应的 NSH `.secret` 文件内容。不要重新生成一对密钥来替换旧客户端已信任的公钥，也不要把私钥提交到 Git 或上传为附件。发布使用 Actions 自带的 `GITHUB_TOKEN`，发布任务需要 `contents: write`。
+2. `Release GitUI` 只监听 `main`。比较推送前后的 `nsh.json.version`，只接受递增的三段正式版本。首次建分支、之前没有配置文件、版本相同或只改 `build` 时跳过。版本回退、非法版本和指向其他提交的同名标签会阻止发布。首版也需要在已有 `main` 上提高版本。
+3. 两个只读打包任务使用 NSH 0.11.0 并执行类型检查。macOS 15 ARM64 解压最终归档，校验临时签名、ARM64 架构和版本，Windows Server 2022 检查 ZIP 完整性、应用 ID、资源、版本和 PE x64 架构。任一任务失败都不会进入发布。归档及各自的 SHA-256 校验文件保留七天。
+4. Ubuntu 发布任务取回两个归档，核对打包时生成的 SHA-256 摘要并复查 Windows 包。发布说明取上一正式版到当前提交的标题和短 SHA，首版使用截至该提交的历史。仅在合并清单签名步骤读取更新密钥。
+5. 同一份 `v<版本>` 草稿上传 `GitUI-<版本>-macos-aarch64.tar.gz`、`GitUI-<版本>-windows-x86_64.zip`、`latest.json`、`latest.json.sig` 和 `SHA256SUMS`。全部上传成功后公开为 Latest。失败时重跑原工作流，过期归档需重跑所有任务。同一提交可继续使用草稿，已公开版本不覆盖。
+6. 更新窗口的「安装并重启」通过 NSH 应用权限退出并重新启动进程，`nsh.json` 必须保留 `capabilities.application: true`。打包脚本会检查产物中的 `capabilities.json`，缺少权限时拒绝出包。0.1.0 未包含该权限，更新时会下载并替换应用，但旧进程不退出、新版本不启动；使用 0.1.0 的机器需手动安装 0.2.0 或更新版本一次，之后可通过更新窗口安装并重启。
+
+客户端从 Latest Release 获取清单，验证签名，再下载固定版本标签下的归档。对外测试时，先安装旧版，在设置中点击「检查更新」，确认能发现新版、安装并重启。临时签名的应用在其他 Mac 上可能被 Gatekeeper 拦截；此工作流不调整 Gatekeeper 设置。
+
+本地仅打包 macOS 可运行 `bash scripts/release/package-release.sh --archive-only`。在 `.nsh/package/v<版本>/` 放入两个同版本归档后，运行 `bash scripts/release/manifest.sh .nsh/package/v<版本>` 生成双平台更新清单。签名默认读取 `~/.config/gitui/update-signing/release.secret`，也可由 `GITUI_UPDATE_KEY` 指定文件路径。将 Markdown 文件路径作为第二个参数可把发布说明写进更新清单。产物在 `.nsh/package/v<版本>/`，脚本本身不上传。再运行 `python3 scripts/release/update_probe.py`，确认旧版本探针发现新版本并拒绝被修改的清单；该探针不下载或安装更新。

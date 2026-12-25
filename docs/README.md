@@ -1,12 +1,22 @@
 # GitUI 文档
 
-- [使用说明与专项验证](usage.md)
-- [组件设计与 Gallery](DESIGN.md)
-- [差异与预览限制](DIFF_DESIGN.md)
-- [编辑器](EDITOR_DESIGN.md)
-- [冲突与储藏](CONFLICT_DESIGN.md)
-- [设置、更新与发布](SETTINGS_DESIGN.md)
-- [性能与回归验证](PERFORMANCE.md)
-- [Phase 21 长周期资源实测](PHASE21.md)
+## 使用
 
-从根目录进行开发、测试和打包，命令见[仓库 README](../README.md)。
+- [安装与启动](../README.md)
+- [日常操作与快捷键](usage.md)
+- [设置与自动更新](settings.md)
+
+## 界面与行为
+
+- [组件与 Gallery](components.md)
+- [差异与预览限制](diff.md)
+- [编辑器](editor.md)
+- [冲突与储藏](conflicts.md)
+
+## 测试与发布
+
+- [测试、截图与样例仓库](testing.md)
+- [性能边界与回归方法](performance.md)
+- [性能实测](benchmarks.md)
+- [长周期内存与生命周期](memory-lifecycle.md)
+- [打包、签名与发布](release.md)

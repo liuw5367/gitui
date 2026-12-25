@@ -2,7 +2,7 @@
 
 GitUI 的启动、测试和打包命令见[根目录 README](../README.md)。
 
-[应用设置](SETTINGS_DESIGN.md)（默认 ⌘,）支持外观与本机字体、快捷键、编辑器与差异预览、仓库扫描、Git 和 hooks 工具、提交与同步偏好、历史加载上限及 NSH 原生更新。顶部已移除分支旁的哈希和复制按钮。冲突状态行集中显示冲突数量与处理入口，解决后显示继续操作。 设置修改会自动保存，Close 仅关闭设置。
+[应用设置](settings.md)（默认 ⌘,）支持外观与本机字体、快捷键、编辑器与差异预览、仓库扫描、Git 和 hooks 工具、提交与同步偏好、历史加载上限及 NSH 原生更新。冲突状态行集中显示冲突数量与处理入口，解决后显示继续操作。设置修改会自动保存，Close 仅关闭设置。
 
 ## macOS 菜单
 
@@ -14,7 +14,7 @@ GitUI 的启动、测试和打包命令见[根目录 README](../README.md)。
 
 ## 文件编辑与显示设置
 
-Refresh 右侧的 Open repository path 在访达打开当前仓库；其右侧的 Open in terminal 在 macOS 自带的 Terminal 中打开该目录。Open file editor 可编辑当前工作树的 UTF-8 普通文件。左侧目录树默认只显示根层，与右侧编辑区用分隔线区分。按 ⌘S 保存，保留已有暂存内容。标签栏隐藏横向滚动条，打开文件时自动滚动到当前标签；右键标签可关闭当前、左侧、右侧、其他或全部标签。关闭有未保存草稿的标签或编辑页前会弹出确认，可选择取消、放弃更改或全部保存；关闭仓库或窗口前仍会列出全部草稿并确认。编辑器与差异视图的字体、字号、行距、换行、行号和语法高亮统一在设置中调整，工具栏保留布局切换、Soft wrap 开关，并提供全文/收起切换和选择变更按钮。详见[编辑器设计](EDITOR_DESIGN.md)。
+Refresh 右侧的 Open repository path 在访达打开当前仓库；其右侧的 Open in terminal 在 macOS 自带的 Terminal 中打开该目录。Open file editor 可编辑当前工作树的 UTF-8 普通文件。左侧目录树默认只显示根层，与右侧编辑区用分隔线区分。按 ⌘S 保存，保留已有暂存内容。标签栏隐藏横向滚动条，打开文件时自动滚动到当前标签；右键标签可关闭当前、左侧、右侧、其他或全部标签。关闭有未保存草稿的标签或编辑页前会弹出确认，可选择取消、放弃更改或全部保存；关闭仓库或窗口前仍会列出全部草稿并确认。编辑器与差异视图的字体、字号、行距、换行、行号和语法高亮统一在设置中调整，工具栏保留布局切换、Soft wrap 开关，并提供全文/收起切换和选择变更按钮。详见[编辑器设计](editor.md)。
 
 ## 历史文件版本
 
@@ -36,7 +36,7 @@ History 宽屏下可拖动作者和日期列左侧分隔条，松开后保存。
 
 主窗口隐藏系统标题栏，保留 macOS 窗口按钮。拖动顶部工具栏空白处或 Welcome 顶部空白区域可移动窗口。顶部右侧统一显示图标，悬停查看操作名称。仓库与分支选择器从按钮下方展开。重选当前工作树会保留工作台和选区。切换到其他工作树时复用历史列表，仓库会话、选区和差异预览分别隔离。分支选择器用云朵标识远程分支，勾选标识当前分支，省略哈希和类别文字。
 
-- ⌘O 使用固定的 macOS choose folder 脚本直接选目录，不打开仓库切换器；也可或在 Welcome 输入绝对路径。支持工作树子目录。⌘K 搜索最近仓库，Esc 关闭。只在打开成功后更新最近 20 个工作树，下次恢复首项。 设置中的 Repositories 可添加多个扫描目录，每行独立浏览和扫描；保存后合并并去重扫描结果。 仓库切换器默认只显示最近仓库，没有最近记录时最多显示 10 个扫描结果。搜索时显示全部匹配项，最近仓库排在前，重复路径只出现一次。
+- ⌘O 使用固定的 macOS choose folder 脚本直接选目录，不打开仓库切换器；也可或在 Welcome 输入绝对路径。支持工作树子目录。⌘K 搜索最近仓库，Esc 关闭。只在打开成功后更新最近 20 个工作树，下次恢复首项。设置中的 Repositories 可添加多个扫描目录，每行独立浏览和扫描；保存后合并并去重扫描结果。 仓库切换器默认只显示最近仓库，没有最近记录时最多显示 10 个扫描结果。搜索时显示全部匹配项，最近仓库排在前，重复路径只出现一次。
 - 默认变更列表固定名为 Changes，不可重命名或删除。Changelists 按 HEAD 与工作区的净变化显示，勾选仅控制提交范围，不改变真实暂存区。Staging 按真实暂存状态显示勾选，Diff 同时展示两侧改动。列表标题右键可管理列表，支持移动或拖放文件，删除自定义列表将文件归回 Changes。
 - Filter 右侧的图标菜单切换视图，List 视图使用 list-minus 图标。List 平铺，Tree 合并无文件的单子目录链，Compact 将每个有文件的目录按完整相对路径显示在同一层。工作区默认只展示根层。图标按文件类型区分，文件名与状态码同色；未跟踪的新文件在工作树文件树中直接显示 A（仍按未跟踪状态处理），暂存前后状态字母保持一致。单个对角箭头按钮在展开全部与折叠全部之间切换，搜索时临时展开；折叠全部只收起目录，Changed files、Changes、Repository files 等根分组行始终保留展开，不能折叠。⌘ 和 Shift 点击多选。增删行数始终显示（可在性能设置中控制是否计算）。二进制和未跟踪文件没有数字统计。
 - Branches 按斜杠分层展示分支和标签，每层先列目录再列引用。分支按名称排序；标签按创建时间倒序排列，最新标签在上。目录默认折叠。搜索完整名称时自动展开匹配路径，清空后恢复原折叠状态。有上游的本地分支在星标左侧显示云朵，悬停查看上游名称。点击引用或分支切换器中星标左侧的定位按钮可滚动至对应提交，保留左栏且不切换工作树。目标尚未加载时按拓扑顺序定位到所在页。短哈希均为八位，History 列表仅显示短哈希，其他位置的哈希复制按钮复制完整对象 ID。点击 Commit 详情中的短哈希可展开或收起可选择的完整值。
@@ -65,7 +65,7 @@ History 宽屏下可拖动作者和日期列左侧分隔条，松开后保存。
 
 - 切换、新建并切换、跟踪、分离检出、Cherry-pick、Merge、Rebase、Pull、Pull with rebase、修改提交信息、Squash 和交互变基均支持 Auto stash。确认窗默认勾选；直接执行时按 Git 设置决定是否自动储藏，工作区有改动且关闭该设置时会打开确认窗。
 - 自动还原发生冲突时请先检查当前分支、冲突文件和储藏。主操作可能已完成，不要直接重复执行。操作暂停且 GitUI 已单独储藏时，完成或中止操作后可通过 Review stash 检查自动储藏，重新打开仓库仍可查看。若还原已部分生效，先核对文件，避免重复应用。
-- Gallery 的 Merge Preview 是固定样例，不会读写仓库。实现边界和后续规划见[冲突解决设计](CONFLICT_DESIGN.md)。
+- Gallery 的 Merge Preview 是固定样例，不会读写仓库。实现边界和后续规划见[冲突解决设计](conflicts.md)。
 
 ## 工作区与提交
 
@@ -89,7 +89,7 @@ History 宽屏下可拖动作者和日期列左侧分隔条，松开后保存。
 - 推送窗口的目标分支行左侧选择远程已有分支，右侧输入或编辑目标名称；选择分支会同步填入输入框。未配置上游时可选择 Publish with upstream，发布当前同名分支并设置上游。已配置时 Push 仅推送当前分支到指定目标。Force push with lease 是一个选项，仅在当前分支和目标仍对应已抓取的上游时可选；勾选后，同一窗口显示将替换的提交，无需重复输入目标分支名。推送使用本地远程跟踪引用的完整对象 ID 作为显式租约。若远端已变化，先 Fetch 并核对历史。应用不会自动降级为无条件强推。
 - 工具栏下方的冲突提示区将 Review conflicts 放在操作组最右侧。进入 Abort / Skip 二次确认后隐藏右侧操作按钮，确认提示显示在状态行最右侧，确认内容置于全宽分割线下方并与 Cancel、Confirm 按钮同行。Changes 的 Conflicts 分组优先显示。Review conflicts 优先返回最近的未解决文件，首次打开第一个冲突，也可以点击文件逐个审阅。可解析冲突块的冲突文件直接显示全文件三栏对比，不再有整文件摘要或单块切换；无法解析冲突块的普通文本（如修改/删除冲突）显示整文件左右取舍视图，正文使用原生 DiffView 并保留语法高亮，文件标题栏沿用完整 DiffView 工具栏（上一处/下一处变更与序号、Split / Unified 布局、Soft wrap、Full text / Collapse，布局和换行写入共享 Diff 偏好；不显示 Select changes… 和历史入口），修改与删除冲突直接提供保留或删除文件的操作；二进制、特殊文件或超限内容显示摘要文本，保留相同操作栏。变基时左侧是当前基线，右侧是正在重放的提交。
 - 三栏中间是可编辑的结果。未决定时优先显示祖先内容，无法确认祖先时保留 Git 标记。⌘⌥[ / ⌘⌥] 定位相邻冲突，左右箭头使用对应侧，× 忽略该侧。忽略双方会保留祖先。手工修改冲突范围后需清理标记并点击「确认手动修改」。中栏块菜单可按两种顺序接受双方、保留祖先或重置。底部视图菜单可查看双方差异及可用的共同祖先。所有块均决定后点击 Apply result 并确认，才会写入文件和暂存。
-- 需要手动编辑时，在外部编辑后 Refresh，核对工作区结果（可与任一侧比较），再点 Mark resolved 确认后暂存磁盘版本。解决全部冲突后 Continue 直接继续，沿用 Git 默认提交信息。Abort 会丢弃本次解决编辑，需再次确认；变基与 Cherry-pick 还可 Skip，同样需要确认。恢复栏未覆盖交互式变基的所有暂停状态。详见[冲突解决设计](CONFLICT_DESIGN.md)。
+- 需要手动编辑时，在外部编辑后 Refresh，核对工作区结果（可与任一侧比较），再点 Mark resolved 确认后暂存磁盘版本。解决全部冲突后 Continue 直接继续，沿用 Git 默认提交信息。Abort 会丢弃本次解决编辑，需再次确认；变基与 Cherry-pick 还可 Skip，同样需要确认。恢复栏未覆盖交互式变基的所有暂停状态。详见[冲突解决设计](conflicts.md)。
 - 写入前复查 HEAD 和目标，执行期间保留进度和写入锁。网络操作超时为 120 秒，身份验证使用启动环境中 Git 的现有凭据和 SSH 配置。若取消或超时，请核对远端实际状态后再操作。
 
 ## 历史操作
@@ -100,42 +100,3 @@ History 宽屏下可拖动作者和日期列左侧分隔条，松开后保存。
 - Interactive rebase 从右键所选提交开始，按从旧到新显示到当前 HEAD 的重放顺序。箭头调整顺序，pick 保留、squash 合并消息、fixup 仅保留上一条消息、drop 移除提交。不能全部移除。执行前请核对分支、提交范围与动作，改写已发布历史会改变提交 ID。
 - 以上操作要求已检出本地分支。存在已跟踪修改时，直接执行的操作按 Git 设置自动储藏，关闭该设置会打开默认勾选 Auto stash 的确认窗。改写通过 Git 交互变基实现，消息和操作清单通过标准输入写入 Git 对象，编辑器只接收完整对象 ID。未引用的临时对象由 Git 日常清理机制回收。
 - 直接改写成功后可在新 HEAD 右键 Undo last rewrite。本次会话仅保留最近一个撤销点，分支或 HEAD 改变后失效，撤回前重新检查工作树，使用 reset --keep 恢复。远端保持不变。冲突后分步继续完成的操作请结合 reflog 核对。
-
-## 专项验证
-
-以下命令从仓库根目录运行。页面测试按功能和模块拆分，每个场景使用独立临时仓库与内存测试存储，可按改动范围只运行相关部分，不会读取或改动本机 GitUI 配置。[组件设计](DESIGN.md)和 [Diff 设计](DIFF_DESIGN.md)列出 Gallery 的验收项。交互依赖由 `nsh.lock` 固定，Lucide SVG 常量和许可位于 `src/ui/`。
-
-```sh
-python3 scripts/integration/run.py --list              # 查看页面场景、专项模块与子用例
-python3 scripts/integration/run.py workspace           # 工作区、暂存与提交详情
-python3 scripts/integration/run.py diff                # 差异视图、工具栏与输出日志入口
-python3 scripts/integration/run.py output              # Git 输出日志、完整命令与输出、失败输出
-python3 scripts/integration/run.py repos               # 多仓库切换与历史导航
-python3 scripts/integration/run.py history             # 历史筛选、对比与文件历史
-python3 scripts/integration/run.py history-paging      # 大仓库历史分页与作者筛选
-python3 scripts/integration/run.py write               # 全部写入场景（提交、钩子、修订、推送与文件操作）
-python3 scripts/integration/run.py write-hooks         # 只跑提交钩子错误弹窗与修订
-python3 scripts/integration/run.py toolbar             # 变更列表工具栏
-python3 scripts/integration/run.py file-menu           # 文件右键菜单
-python3 scripts/integration/run.py navigation          # 差异块导航
-python3 scripts/integration/run.py editor tabs         # 只跑编辑器标签交互
-python3 scripts/integration/run.py branches tag-order  # 只跑分支模块的标签排序
-python3 scripts/integration/run.py rewrite cherry conflict
-python3 scripts/integration/run.py all                 # 全部常规模块与页面场景
-python3 scripts/integration/run.py shots               # 生成 files.local/shots/ 截图
-python3 scripts/integration/run.py stress              # 连续切换提交与仓库压力
-```
-
-`integration.py` 也支持直接指定页面场景，或沿用 `--history`、`--write`、`--toolbar`、`--file-menu`、`--stress`、`--shots`。专项模块包括 `startup`、`menu`、`settings`、`versions`、`stash`、`stash-manager`、`media`、`editor`、`conflicts`、`merge-blocks`、`branches`、`rewrite`，均可通过 `run.py` 单独运行。性能验证保持独立：
-
-```sh
-python3 scripts/performance/diff_stress.py
-python3 scripts/performance/large.py 1000000 50000
-python3 scripts/performance/memory.py
-python3 scripts/performance/memory.py --images
-python3 scripts/performance/memory.py --cycles 30
-```
-
-集成测试直接驱动正式入口 `App.tsx`，验证工作区、历史、跨页搜索、切换与暂存区隔离。写入模式和分支测试只操作临时工作树与本地裸仓库。无头测试另有预览入口覆盖组件和窗口生命周期。
-
-压力模式额外切换提交 100 次、仓库 20 次。`large.py` 检查历史搜索及快照末尾的文件读取，`memory.py` 在独立应用副本中采样。更多场景和结果见[性能说明](PERFORMANCE.md)。
