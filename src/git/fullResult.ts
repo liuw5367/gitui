@@ -6,6 +6,7 @@ export type BlockSpan = {
   end: number;
   manual: boolean;
   reliable: boolean;
+  reviewed?: boolean;
 };
 
 export function initialSpans(source: MergeSource, picks: Selection[]): BlockSpan[] {
@@ -37,6 +38,11 @@ export function trackSpans(before: string, after: string, spans: BlockSpan[]): B
     newEnd = after.length - suffix,
     delta = after.length - before.length;
 
+  // 一次编辑跨越边界后，近似区间只可用作导航，禁止用它覆盖正文。
+  const touched = spans.map(({ start, end }) =>
+    oldStart === oldEnd ? oldStart >= start && oldStart <= end : oldStart < end && oldEnd > start,
+  );
+  const multiple = touched.filter(Boolean).length > 1;
   function mapInside(pos: number) {
     if (pos <= oldStart) return pos;
     if (pos >= oldEnd) return pos + delta;
@@ -47,7 +53,7 @@ export function trackSpans(before: string, after: string, spans: BlockSpan[]): B
     );
   }
 
-  const next = spans.map((span) => {
+  const next = spans.map((span, i) => {
     let start = span.start,
       end = span.end,
       manual = span.manual;
@@ -72,8 +78,13 @@ export function trackSpans(before: string, after: string, spans: BlockSpan[]): B
       end = Math.max(start, mapInside(end));
       manual = true;
     }
-    const reliable = span.reliable && start >= 0 && end >= start && end <= after.length;
-    return { start, end, manual, reliable };
+    const reliable =
+      span.reliable &&
+      !(touched[i] && (multiple || oldStart < span.start || oldEnd > span.end)) &&
+      start >= 0 &&
+      end >= start &&
+      end <= after.length;
+    return { start, end, manual, reliable, reviewed: reliable && !touched[i] && span.reviewed };
   });
   // 相邻块区间交叉说明映射已不可靠，仅停用这些块的按钮，保留全文。
   for (let i = 1; i < next.length; i++)

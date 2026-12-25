@@ -21,6 +21,7 @@ import {
   sideSelection,
   hasConflictMarkers,
   unresolvedBlocks,
+  resultSelection,
   type MergeSource,
   type SidePicks,
 } from "../git/mergeBlocks";
@@ -136,10 +137,7 @@ export function MergeViewer(p: { w: Workbench; conflict: Conflict; source: Merge
   const locked = () => busy() || confirm() || stale() || fileChoice() !== null;
 
   function resolvedAfter(i: number, list: (SidePicks | undefined)[], spans: BlockSpan[]) {
-    if (sideSelection(list[i]) !== undefined) return true;
-    const span = spans[i];
-    if (!span?.reliable) return !hasConflictMarkers(full());
-    return span.manual && !hasConflictMarkers(full().slice(span.start, span.end));
+    return resultSelection(list[i], spans[i], full()) !== undefined;
   }
   const resolvedAt = (i: number) => resolvedAfter(i, picks(), fullSpans());
   const index = signal(
@@ -284,7 +282,8 @@ export function MergeViewer(p: { w: Workbench; conflict: Conflict; source: Merge
   function blockPick(i: number, pick: SidePicks | undefined, record = true) {
     if (busy() || confirm() || stale() || fileChoice() !== null) return;
     const span = fullSpans()[i];
-    if (!span?.reliable) return;
+    if (!span?.reliable || span.manual) return;
+    index.set(i);
     const before = picks()[i],
       selection = sideSelection(pick),
       block = source.blocks[i];
@@ -325,7 +324,13 @@ export function MergeViewer(p: { w: Workbench; conflict: Conflict; source: Merge
     blockPick(i, left ? { left: "accept", right: "ignore" } : { left: "ignore", right: "accept" });
   }
   function ignoreSide(i: number, left: boolean) {
-    blockPick(i, chooseSide(picks()[i], left ? "left" : "right", "ignore"));
+    const pick = chooseSide(picks()[i], left ? "left" : "right", "ignore");
+    if (pick.left === "ignore" && pick.right === "ignore") {
+      const base = source.blocks[i].base;
+      if (base !== undefined) blockPick(i, selectionSides({ text: base }));
+      return;
+    }
+    blockPick(i, pick);
   }
   function replay(forward: boolean) {
     if (locked()) return;
@@ -345,7 +350,11 @@ export function MergeViewer(p: { w: Workbench; conflict: Conflict; source: Merge
     }
     expectedText.set(null);
     if (confirm() || busy() || stale() || fileChoice() !== null || value === full()) return;
-    fullSpans.set(trackSpans(full(), value, fullSpans()));
+    const updated = trackSpans(full(), value, fullSpans());
+    // 原生编辑器负责文本撤销，块撤销仅保留未被手工修改的区间。
+    undo.set(undo().filter(({ i }) => updated[i].reliable && !updated[i].manual));
+    redo.set([]);
+    fullSpans.set(updated);
     full.set(value);
     remember();
     if (prefs().wrap) scheduleWrappedTops();
@@ -414,7 +423,10 @@ export function MergeViewer(p: { w: Workbench; conflict: Conflict; source: Merge
           {(i) => {
             const id = i();
             const visible = () =>
-              !resolvedAt(id) && !!fullSpans()[id]?.reliable && blockTop(id) !== null;
+              !resolvedAt(id) &&
+              !fullSpans()[id]?.manual &&
+              !!fullSpans()[id]?.reliable &&
+              blockTop(id) !== null;
             const top = () => blockTop(id) ?? 0;
             const state = () => picks()[id]?.[left ? "left" : "right"];
             return (
@@ -437,6 +449,10 @@ export function MergeViewer(p: { w: Workbench; conflict: Conflict; source: Merge
                     icon="X"
                     label={left ? "Ignore left block" : "Ignore right block"}
                     tone={state() === "ignore" ? "negative" : undefined}
+                    disabled={
+                      source.blocks[id].base === undefined &&
+                      picks()[id]?.[left ? "right" : "left"] === "ignore"
+                    }
                     action={() => ignoreSide(id, left)}
                   />
                 </View>
@@ -511,10 +527,16 @@ export function MergeViewer(p: { w: Workbench; conflict: Conflict; source: Merge
       </View>
     );
   }
-  const canApply = () => !busy() && !stale() && !leftoverMarkers();
+  const needsReview = () => fullSpans().some((s) => (s.manual || !s.reliable) && !s.reviewed);
+  function reviewManual() {
+    if (locked() || leftoverMarkers()) return;
+    fullSpans.set(fullSpans().map((s) => (s.manual || !s.reliable ? { ...s, reviewed: true } : s)));
+    remember();
+  }
+  const canApply = () => !busy() && !stale() && !remaining() && !leftoverMarkers();
   function apply() {
     if (!canApply() || w.preview().conflict !== conflict) return;
-    const selected = selections(),
+    const selected = picks().map((pick, i) => resultSelection(pick, fullSpans()[i], full())),
       text = full();
     confirm.set(false);
     void w.write("Apply result", async (git) => {
@@ -562,6 +584,13 @@ export function MergeViewer(p: { w: Workbench; conflict: Conflict; source: Merge
     return (
       <>
         <View class="flex-1" />
+        <If when={needsReview()}>
+          <Button
+            label="Confirm manual edits"
+            disabled={locked() || leftoverMarkers()}
+            action={reviewManual}
+          />
+        </If>
         <If when={conflict.operation}>
           <Button
             secondary

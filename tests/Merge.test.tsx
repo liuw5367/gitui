@@ -20,7 +20,7 @@ const second = "<<<<<<< HEAD\n=======\nadded\n>>>>>>> incoming\n";
 test("diff3 and ordinary conflicts preserve untouched edits, CRLF and EOF", () => {
   const data = source("edited\n" + first + "middle\n" + second + "end")!;
   expect(data.blocks.length).toBe(2);
-  expect(assemble(data, [])).toBe(data.text);
+  expect(assemble(data, [])).toBe("edited\nold\r\nmiddle\n" + second + "end");
   expect(assemble(data, ["Both", "Left"])).toBe("edited\nours\r\ntheirs\r\nmiddle\nend");
   expect(assemble(data, ["Right", "Right"])).toBe("edited\ntheirs\r\nmiddle\nadded\nend");
   expect(() => mergePatch(data, ["Left"])).toThrow();
@@ -113,9 +113,9 @@ test("full result spans follow manual edits without resetting user text", () => 
     lineColumn(cut, spans[0].start).line,
   );
 });
-test("mergePatch accepts an explicit full override even when picks are incomplete", () => {
+test("marker-free results still require all decisions", () => {
   const data = source(first)!;
-  expect(mergePatch(data, [], "resolved\n")).toContain("+resolved");
+  expect(() => mergePatch(data, [], "resolved\n")).toThrow();
   expect(() => mergePatch(data, ["Left"], "<<<<<<< HEAD")).toThrow();
 });
 test("side picks keep accept and ignore independent without overwriting manual edits", () => {
@@ -129,9 +129,7 @@ test("side picks keep accept and ignore independent without overwriting manual e
   expect(sideSelection(chooseSide(selectionSides("Both"), "right", "ignore"))).toBe("Left");
   expect(selectionSides("Left").left).toBe("accept");
   expect(selectionSides("Left").right).toBe("ignore");
-  expect(sideSelection(chooseSide(selectionSides("Left"), "left", "ignore"))).toEqual({
-    text: "",
-  });
+  expect(sideSelection(chooseSide(selectionSides("Left"), "left", "ignore"))).toBe(undefined);
   const manual = selectionSides({ text: "hand edited" });
   expect(sideSelection(manual)).toEqual({ text: "hand edited" });
   expect(chooseSide(manual, "left", "accept")).toEqual(manual);
@@ -146,7 +144,7 @@ test("result highlights follow deleted and manually expanded blocks", () => {
   expect(empty[1].start.line).toBe(2);
 });
 
-test("unresolved count follows marker-less text when spans are unreliable", () => {
+test("unreliable and manually edited spans need explicit review", () => {
   const data = source("head\n" + first + "gap\n" + second + "tail")!;
   const picks = [
     { left: "undecided", right: "undecided" },
@@ -156,10 +154,20 @@ test("unresolved count follows marker-less text when spans are unreliable", () =
     i === 0 ? { ...span, reliable: false } : span,
   );
   expect(unresolvedBlocks(data, [...picks], spans, assemble(data, []))).toBe(2);
-  expect(unresolvedBlocks(data, [...picks], spans, "resolved\n")).toBe(0);
+  expect(unresolvedBlocks(data, [...picks], spans, "resolved\n")).toBe(2);
   expect(
     unresolvedBlocks(data, [...picks], spans, "<<<<<<< HEAD\nx\n=======\ny\n>>>>>>> b\n"),
-  ).toBe(1);
+  ).toBe(2);
+  const manual = spans.map((s) => ({ ...s, manual: true }));
+  expect(unresolvedBlocks(data, [...picks], manual, "")).toBe(2);
+  expect(
+    unresolvedBlocks(
+      data,
+      [...picks],
+      manual.map((s) => ({ ...s, reviewed: true })),
+      "",
+    ),
+  ).toBe(0);
 });
 
 import { mapLine, mergeScroll } from "../src/ui/diff/mergeScroll";

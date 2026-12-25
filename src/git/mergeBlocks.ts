@@ -11,7 +11,7 @@ export type SidePicks = {
   automatic?: boolean;
 };
 
-// 只有两侧都决定或存在手动文本时才有最终结果；双方都忽略得到空文本。
+// 只有两侧都决定或存在手动文本时才有最终结果；双方忽略需由调用方明确提供祖先文本。
 export function sideSelection(pick?: SidePicks): Selection {
   if (!pick) return undefined;
   if (pick.text !== undefined) return { text: pick.text, automatic: pick.automatic };
@@ -19,7 +19,7 @@ export function sideSelection(pick?: SidePicks): Selection {
   if (pick.left === "accept" && pick.right === "accept") return "Both";
   if (pick.left === "accept") return "Left";
   if (pick.right === "accept") return "Right";
-  return { text: "" };
+  return undefined;
 }
 
 export function selectionSides(selection: Selection): SidePicks {
@@ -52,7 +52,7 @@ export type MergeDraft = {
   index: number;
   picks: (SidePicks | undefined)[];
   full?: string;
-  spans?: { start: number; end: number; manual: boolean; reliable: boolean }[];
+  spans?: { start: number; end: number; manual: boolean; reliable: boolean; reviewed?: boolean }[];
 };
 export type Block = {
   start: number;
@@ -70,22 +70,28 @@ export function hasConflictMarkers(text: string) {
   return text.split("\n").some((line) => markerPrefixes.some((prefix) => line.startsWith(prefix)));
 }
 
-// 块区间因跨块编辑不可靠时，按全文仍存在的冲突标记数量估算未解决块，避免状态与已清理的正文不一致。
+// 未决定的祖先内容和手工编辑都不能仅凭正文没有标记就推断为已解决。
+export function resultSelection(
+  pick: SidePicks | undefined,
+  span: NonNullable<MergeDraft["spans"]>[number] | undefined,
+  text: string,
+): Selection {
+  if (!span) return;
+  if (!span.reliable || span.manual) {
+    if (!span.reviewed) return;
+    return { text: text.slice(span.start, span.end) };
+  }
+  return sideSelection(pick);
+}
+
 export function unresolvedBlocks(
   source: MergeSource,
-  picks: (SidePicks | undefined)[],
-  spans: { start: number; end: number; manual: boolean; reliable: boolean }[],
+  picks: MergeDraft["picks"],
+  spans: NonNullable<MergeDraft["spans"]>,
   text: string,
 ) {
-  if (spans.some((span) => !span.reliable)) {
-    const markers = text.split("\n").filter((line) => line.startsWith("<<<<<<<")).length;
-    return Math.min(source.blocks.length, markers);
-  }
-  return source.blocks.filter((_, i) => {
-    if (sideSelection(picks[i]) !== undefined) return false;
-    const span = spans[i];
-    return !(span && span.manual && !hasConflictMarkers(text.slice(span.start, span.end)));
-  }).length;
+  return source.blocks.filter((_, i) => resultSelection(picks[i], spans[i], text) === undefined)
+    .length;
 }
 
 // 从 Git 对空文件的新增补丁还原工作区正文。保留原始行尾和 Git 已转义的路径。
@@ -172,7 +178,7 @@ export function blockResult(source: MergeSource, i: number, pick: Selection) {
     case "Both":
       return b.left + b.right;
     default:
-      return source.text.slice(b.start, b.end);
+      return b.base ?? source.text.slice(b.start, b.end);
   }
 }
 export function assemble(source: MergeSource, picks: Selection[]) {
@@ -217,8 +223,7 @@ function patchLines(text: string, prefix: string) {
 }
 
 export function mergePatch(source: MergeSource, picks: Selection[], full?: string) {
-  if (full === undefined && source.blocks.some((_, i) => !picks[i]))
-    throw Error("Resolve every conflict first.");
+  if (source.blocks.some((_, i) => !picks[i])) throw Error("Resolve every conflict first.");
   const result = full ?? assemble(source, picks);
   if (
     result

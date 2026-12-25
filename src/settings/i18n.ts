@@ -405,6 +405,7 @@ const zh: Record<string, string> = {
   "Compare all panes": "三栏对照",
   "Full result": "完整结果",
   "Whole file": "整个文件",
+  "Confirm manual edits": "确认手动修改",
   "Apply result": "应用结果",
   "Confirm result": "确认保存",
   "Reset full edits": "重置全文修改",
