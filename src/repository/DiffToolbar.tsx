@@ -20,6 +20,15 @@ export function DiffToolbar(p: {
 }) {
   return (
     <>
+      <If when={p.lines}>
+        <Button
+          compact
+          label="Select changes…"
+          icon="SquareCheck"
+          disabled={p.lines?.disabled}
+          action={() => p.selectLines?.()}
+        />
+      </If>
       <If when={p.nav.stats().hunks}>
         <Button
           compact
@@ -54,15 +63,6 @@ export function DiffToolbar(p: {
           label={p.expanded ? "Collapse" : "Full text"}
           icon={p.expanded ? "FoldVertical" : "UnfoldVertical"}
           action={() => (p.expanded ? p.collapse?.() : p.expand?.())}
-        />
-      </If>
-      <If when={p.lines}>
-        <Button
-          compact
-          label="Select changes…"
-          icon="SquareCheck"
-          disabled={p.lines?.disabled}
-          action={() => p.selectLines?.()}
         />
       </If>
     </>
