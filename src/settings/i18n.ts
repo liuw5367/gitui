@@ -510,6 +510,7 @@ const zh: Record<string, string> = {
   "Squash joins messages. Fixup keeps the previous message. Drop removes a commit.":
     "Squash 合并消息，Fixup 保留上一条消息，Drop 删除提交。",
   "Unsaved drafts": "有未保存的草稿",
+  "Save changes before closing?": "关闭前保存更改？",
   "Leaving this repository will discard unsaved work.": "离开此仓库将丢弃尚未保存的编辑。",
   "Conflict drafts must be confirmed in Resolve blocks.": "冲突草稿需在逐块解决视图中确认。",
   "Resolve merge drafts in the conflict view before leaving.":

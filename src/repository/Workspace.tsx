@@ -4,6 +4,7 @@ import { run } from "process";
 import { shortcut, settingsOpen } from "../settings/shortcuts";
 import { RemoteDialog } from "./RemotePanel";
 import { FileEditor } from "./FileEditor";
+import { DraftPrompt } from "./DraftPrompt";
 import { StashConfirmation } from "./StashManager";
 import { RewriteDialog, RestoreDialog } from "./RewriteDialog";
 import { LinePicker } from "./LinePicker";
@@ -37,6 +38,25 @@ export function Workspace(p: {
   let origin = 0;
   const output = signal(false);
   const errorsOpen = signal(false);
+  const draftPrompt = signal<{ paths: string[]; message: string; proceed: () => void } | null>(
+    null,
+  );
+  // 关闭标签页或编辑页前确认未保存草稿；没有受影响文件时直接执行。
+  function guardDrafts(paths: string[], message: string, proceed: () => void) {
+    const dirty = [...new Set(paths)].filter((path) => p.w.fileDrafts.has(path));
+    if (!dirty.length) {
+      proceed();
+      return;
+    }
+    if (p.w.writing() || draftPrompt()) return;
+    draftPrompt.set({ paths: dirty, message, proceed });
+  }
+  function closeEditor() {
+    if (p.w.writing() || p.w.editorPath() === null) return;
+    guardDrafts([...p.w.fileDrafts.keys()], "Save changes before closing?", () =>
+      p.w.editorPath.set(null),
+    );
+  }
   // 工作台会话独立销毁，只有历史列表跨仓库保持挂载。
   return (
     <View
@@ -56,6 +76,7 @@ export function Workspace(p: {
             measure={(v) => repositoryWidth.set(v)}
             output={output}
             errorsOpen={errorsOpen}
+            closeEditor={closeEditor}
           />
         )}
       </Each>
@@ -91,7 +112,7 @@ export function Workspace(p: {
           return (
             <>
               <If when={w.editorPath() !== null}>
-                <FileEditor w={w} />
+                <FileEditor w={w} close={closeEditor} guard={guardDrafts} />
               </If>
               <If when={w.stashAction()}>{(req) => <StashConfirmation w={w} request={req()} />}</If>
               <SyncDialog w={w} />
@@ -117,6 +138,21 @@ export function Workspace(p: {
           );
         }}
       </Each>
+      <If when={draftPrompt()}>
+        {(request) => (
+          <DraftPrompt
+            w={p.w}
+            paths={request().paths}
+            message={request().message}
+            cancel={() => draftPrompt.set(null)}
+            proceed={() => {
+              const run = request().proceed;
+              draftPrompt.set(null);
+              run();
+            }}
+          />
+        )}
+      </If>
     </View>
   );
 }
@@ -127,6 +163,7 @@ function SessionToolbar(
     measure: (width: number) => void;
     output: ReturnType<typeof signal<boolean>>;
     errorsOpen: ReturnType<typeof signal<boolean>>;
+    closeEditor: () => void;
   },
 ) {
   const w = p.w;
@@ -281,9 +318,9 @@ function SessionToolbar(
       "escape",
       () => {
         if (settingsOpen()) return;
-        if (errorsOpen()) errorsOpen.set(false);
+        else if (errorsOpen()) errorsOpen.set(false);
         else if (w.version()) w.version.set(null);
-        else if (w.editorPath() !== null) w.editorPath.set(null);
+        else if (w.editorPath() !== null) p.closeEditor();
         else if (w.stashAction()) w.stashAction.set(null);
         else if (output()) output.set(false);
         else if (w.lines()) w.lines.set(false);

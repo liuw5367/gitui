@@ -28,7 +28,11 @@ import { Button, Label, Hint } from "../ui/Controls";
 import { FileTree } from "../ui/files/FileTree";
 import type { Workbench } from "./workbench";
 
-export function FileEditor(p: { w: Workbench }) {
+export function FileEditor(p: {
+  w: Workbench;
+  close: () => void;
+  guard: (paths: string[], message: string, proceed: () => void) => void;
+}) {
   const w = p.w;
   const picture = signal("");
   const unsupported = signal("");
@@ -150,8 +154,14 @@ export function FileEditor(p: { w: Workbench }) {
     reload.set(false);
     find.visible.set(false);
   }
-  function closeTab(file: Change) {
-    if (w.writing()) return;
+  // 只拦截本次关闭操作会移除的未保存文件，其余标签页草稿保持不变。
+  const closingMessage = "Save changes before closing?";
+  function changedPaths(list: Change[]) {
+    return list
+      .filter((file) => w.fileDrafts.has(file.path) || (current()?.path === file.path && dirty()))
+      .map((file) => file.path);
+  }
+  function removeTab(file: Change) {
     const i = tabs().findIndex((t) => t.path === file.path);
     if (i === -1) return;
     const next = tabs().filter((t) => t.path !== file.path);
@@ -159,6 +169,10 @@ export function FileEditor(p: { w: Workbench }) {
     if (current()?.path !== file.path) return;
     if (next.length) return show(next[Math.min(i, next.length - 1)]);
     resetDocument();
+  }
+  function closeTab(file: Change) {
+    if (w.writing()) return;
+    p.guard(changedPaths([file]), closingMessage, () => removeTab(file));
   }
   // 批量关闭后若活动标签被移除，优先选中触发菜单的标签；否则保留当前文档。
   function applyTabs(next: Change[], selected: Change) {
@@ -171,26 +185,32 @@ export function FileEditor(p: { w: Workbench }) {
     const list = tabs();
     const i = list.findIndex((t) => t.path === file.path);
     if (i <= 0) return;
-    applyTabs(list.slice(i), file);
+    const removed = list.slice(0, i);
+    p.guard(changedPaths(removed), closingMessage, () => applyTabs(list.slice(i), file));
   }
   function closeRight(file: Change) {
     if (w.writing()) return;
     const list = tabs();
     const i = list.findIndex((t) => t.path === file.path);
     if (i === -1 || i === list.length - 1) return;
-    applyTabs(list.slice(0, i + 1), file);
+    const removed = list.slice(i + 1);
+    p.guard(changedPaths(removed), closingMessage, () => applyTabs(list.slice(0, i + 1), file));
   }
   function closeOthers(file: Change) {
     if (w.writing()) return;
     const list = tabs();
     const i = list.findIndex((t) => t.path === file.path);
     if (i === -1 || list.length === 1) return;
-    applyTabs([list[i]], file);
+    const removed = list.filter((t) => t.path !== file.path);
+    p.guard(changedPaths(removed), closingMessage, () => applyTabs([list[i]], file));
   }
   function closeAll() {
     if (w.writing() || !tabs().length) return;
-    tabs.set([]);
-    resetDocument();
+    const removed = tabs();
+    p.guard(changedPaths(removed), closingMessage, () => {
+      tabs.set([]);
+      resetDocument();
+    });
   }
   function tabMenu(file: Change, e: ContextMenuEvent) {
     const list = tabs();
@@ -414,7 +434,7 @@ export function FileEditor(p: { w: Workbench }) {
               }}
             />
           </If>
-          <Button compact label="Close editor" icon="X" action={() => w.editorPath.set(null)} />
+          <Button compact label="Close editor" icon="X" action={p.close} />
         </View>
       </View>
       <View class="flex-1 flex-row">
