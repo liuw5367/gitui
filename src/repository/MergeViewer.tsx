@@ -79,6 +79,9 @@ export function MergeHeaderTools(p: { state: MergeHeader }) {
         disabled={!s.canPrevious()}
         action={s.previous}
       />
+      <View testID="merge-change-position">
+        <Label text={s.index() + 1 + " / " + s.total()} mono size="small" tone="muted" />
+      </View>
       <Button
         compact
         label="Next conflict"
@@ -86,7 +89,6 @@ export function MergeHeaderTools(p: { state: MergeHeader }) {
         disabled={!s.canNext()}
         action={s.next}
       />
-      <Label text={s.index() + 1 + " / " + s.total()} mono size="small" tone="muted" />
       <Button
         compact
         icon={s.compare() ? "Columns3" : "Rows2"}

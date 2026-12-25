@@ -1,3 +1,4 @@
+import { View } from "nsh";
 import { shortcutLabel } from "../settings/shortcuts";
 import { t } from "../settings/i18n";
 import { colors } from "../design/theme";
@@ -37,22 +38,24 @@ export function DiffToolbar(p: {
           icon="ArrowUp"
           action={() => void p.nav.jump(false)}
         />
+        <View testID="diff-change-position">
+          <Label
+            text={
+              (p.nav.current() === null ? "–" : String(p.nav.current()! + 1)) +
+              " / " +
+              p.nav.stats().hunks
+            }
+            size="small"
+            mono
+            tone="muted"
+          />
+        </View>
         <Button
           compact
           label="Next change"
           shortcut={shortcutLabel("next")}
           icon="ArrowDown"
           action={() => void p.nav.jump(true)}
-        />
-        <Label
-          text={
-            (p.nav.current() === null ? "–" : String(p.nav.current()! + 1)) +
-            " / " +
-            p.nav.stats().hunks
-          }
-          size="small"
-          mono
-          tone="muted"
         />
       </If>
       <LayoutButton mode={p.options.mode} change={(mode) => p.save({ mode })} />
