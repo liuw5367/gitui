@@ -9,6 +9,7 @@ export function LayoutButton(p: {
   return (
     <Button
       compact
+      selected={split()}
       label={split() ? "Switch to unified diff" : "Switch to split diff"}
       icon={split() ? "Columns2" : "Rows2"}
       action={() => p.change(split() ? "Unified" : "Split")}

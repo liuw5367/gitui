@@ -8,7 +8,7 @@ import { diffStyles } from "../ui/diff/display";
 import { navigation } from "../ui/diff/navigation";
 import { shortcut } from "../settings/shortcuts";
 import type { Preferences } from "../ui/diff/preferences";
-import { SelectControl, Button, Label } from "../ui/Controls";
+import { SelectControl, Button, Hint, Label } from "../ui/Controls";
 import { CopyButton, Selectable } from "../ui/Copy";
 import { hasConflictMarkers } from "../git/mergeBlocks";
 import { sourceBranch } from "../git/conflictSources";
@@ -310,14 +310,23 @@ function WholeFileView(p: {
                     action={() => choice.set("Accept Theirs")}
                   />
                 </If>
-                <Button
-                  label="Mark resolved"
-                  disabled={busy() || marked}
-                  action={() => {
-                    if (working !== undefined) mode.set("Working result");
-                    choice.set("Mark resolved");
-                  }}
-                />
+                <View
+                  tooltip={
+                    marked ? (
+                      <Hint label="Remove conflict markers and refresh before staging" />
+                    ) : undefined
+                  }
+                >
+                  <Button
+                    secondary
+                    label="Mark resolved"
+                    disabled={busy() || marked}
+                    action={() => {
+                      if (working !== undefined) mode.set("Working result");
+                      choice.set("Mark resolved");
+                    }}
+                  />
+                </View>
               </View>
             }
           >

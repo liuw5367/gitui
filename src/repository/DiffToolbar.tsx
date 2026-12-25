@@ -63,6 +63,7 @@ export function DiffToolbar(p: {
       <If when={!p.fixedPatch && p.expand}>
         <Button
           compact
+          selected={p.expanded}
           label={p.expanded ? "Collapse" : "Full text"}
           icon={p.expanded ? "FoldVertical" : "UnfoldVertical"}
           action={() => (p.expanded ? p.collapse?.() : p.expand?.())}

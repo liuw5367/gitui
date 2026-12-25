@@ -69,6 +69,7 @@ function Examples() {
   const include = signal(true);
   const selected = signal([true, false]);
   const all = () => selectionState(selected().filter(Boolean).length, 2);
+  const wrap = signal(true);
   const branch = signal("main");
   const tab = signal("Changes");
   const query = signal("");
@@ -93,6 +94,13 @@ function Examples() {
             compact
             icon="RefreshCw"
             action={() => feedback.set("Refreshed")}
+          />
+          <Button
+            label="Soft wrap"
+            compact
+            icon="WrapText"
+            selected={wrap()}
+            action={() => wrap.set(!wrap())}
           />
           <Button label="Push" icon="MoveUpRight" disabled action={() => {}} />
         </View>

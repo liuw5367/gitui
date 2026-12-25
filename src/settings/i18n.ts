@@ -381,6 +381,7 @@ const zh: Record<string, string> = {
   "Review conflicts": "查看冲突",
   "Discard uncommitted conflict drafts and resolution edits?": "放弃尚未应用的冲突草稿及解决编辑？",
   "Discard merge draft?": "将放弃当前合并草稿。",
+  "Remove conflict markers and refresh before staging": "请清除冲突标记并刷新后再暂存",
   "Mark resolved": "标记解决",
   "Resolve blocks": "逐块解决",
   "Ready to continue": "可继续",

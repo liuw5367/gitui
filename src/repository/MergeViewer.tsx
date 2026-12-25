@@ -105,6 +105,7 @@ export function MergeHeaderTools(p: { state: MergeHeader }) {
       <Button
         compact
         icon={s.compare() ? "Columns3" : "Rows2"}
+        selected={s.compare()}
         label={s.compare() ? "Focus result" : "Compare all panes"}
         action={s.toggleCompare}
       />
@@ -112,7 +113,7 @@ export function MergeHeaderTools(p: { state: MergeHeader }) {
         <Button
           compact
           icon="ArrowDownUp"
-          primary={s.synced()}
+          selected={s.synced()}
           label={s.synced() ? "Unlink scrolling" : "Link scrolling"}
           action={s.toggleSync}
         />
@@ -121,6 +122,7 @@ export function MergeHeaderTools(p: { state: MergeHeader }) {
       <Button
         compact
         icon={s.expanded() ? "FoldVertical" : "UnfoldVertical"}
+        selected={s.expanded()}
         label={s.expanded() ? "Collapse" : "Full text"}
         action={s.toggleExpanded}
       />
@@ -532,7 +534,7 @@ export function MergeViewer(p: { w: Workbench; conflict: Conflict; source: Merge
                     tiny
                     icon={left ? "ArrowRight" : "ArrowLeft"}
                     label={left ? "Accept left block" : "Accept right block"}
-                    primary={state() === "accept"}
+                    selected={state() === "accept"}
                     action={() => takeBlock(id, left)}
                   />
                   <If when={roomForIgnore()}>

@@ -400,7 +400,7 @@ export function FileEditor(p: {
             compact
             icon="GitCommitHorizontal"
             label="Line blame"
-            active={annotate()}
+            selected={annotate()}
             disabled={!original() || preview()}
             action={() => annotate.set(!annotate())}
           />

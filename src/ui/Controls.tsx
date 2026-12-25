@@ -88,7 +88,6 @@ export function Button(p: {
   small?: boolean;
   tiny?: boolean;
   primary?: boolean;
-  active?: boolean;
   selected?: boolean;
   secondary?: boolean;
   dialog?: boolean;
@@ -104,7 +103,7 @@ export function Button(p: {
       accessibilityLabel={p.label}
       tooltip={p.compact ? <Hint label={p.label} shortcut={p.shortcut} /> : undefined}
       disabled={p.disabled}
-      class={iconButtonClass + " gap-1.5"}
+      class="flex-row items-center justify-center gap-1.5"
       style={{
         height: p.dialog
           ? layout.button - 2
@@ -135,15 +134,17 @@ export function Button(p: {
       hoverStyle={
         p.disabled
           ? undefined
-          : p.primary || p.selected || p.tone === "negative"
-            ? { opacity: 0.86 }
-            : {
-                backgroundColor: p.dialog
-                  ? colors().line
-                  : p.secondary
-                    ? colors().sidebar
-                    : colors().chip,
-              }
+          : p.primary
+            ? { opacity: 0.76 }
+            : p.selected || p.tone === "negative"
+              ? { opacity: 0.8 }
+              : {
+                  backgroundColor: p.dialog
+                    ? colors().line
+                    : p.secondary
+                      ? colors().sidebar
+                      : colors().chip,
+                }
       }
       activeStyle={p.disabled ? undefined : { opacity: 0.65 }}
       onPress={() => {
@@ -155,11 +156,7 @@ export function Button(p: {
           <Icon
             name={icon()}
             size={p.iconSize ?? (p.tiny ? 12 : p.compact || p.small ? glyph.small : glyph.normal)}
-            color={
-              colors()[
-                p.primary ? "contrast" : p.active || p.selected ? "accent" : (p.tone ?? "ink")
-              ]
-            }
+            color={colors()[p.primary ? "contrast" : p.selected ? "accent" : (p.tone ?? "ink")]}
           />
         )}
       </If>
@@ -168,7 +165,7 @@ export function Button(p: {
           text={t(p.label)}
           size={p.labelSize ?? (p.small ? "meta" : undefined)}
           bold={p.primary}
-          tone={p.primary ? "contrast" : p.active || p.selected ? "accent" : (p.tone ?? "ink")}
+          tone={p.primary ? "contrast" : p.selected ? "accent" : (p.tone ?? "ink")}
         />
       </If>
     </View>
@@ -231,9 +228,6 @@ export function SelectControl(p: {
         ...fieldStyle(),
         borderWidth: 1,
         borderColor: colors().line,
-        fontFamily: uiFamily(),
-        fontSize: type.body,
-        color: colors().ink,
         placeholderColor: colors().muted,
       }}
       empty={<SelectEmpty text={p.emptyText ?? t("No matching options")} />}

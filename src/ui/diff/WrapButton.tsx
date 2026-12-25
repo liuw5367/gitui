@@ -7,7 +7,7 @@ export function WrapButton(p: { wrap: boolean; toggle: () => void }) {
       compact
       label={p.wrap ? "Soft wrap on" : "Soft wrap off"}
       icon="WrapText"
-      active={p.wrap}
+      selected={p.wrap}
       action={p.toggle}
     />
   );

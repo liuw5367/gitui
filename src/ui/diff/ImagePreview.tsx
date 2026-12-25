@@ -93,7 +93,7 @@ export function ImagePreview(p: {
           grow
           tone="muted"
         />
-        <Button label="Fit" primary={!scale()} action={() => change(-1)} />
+        <Button label="Fit" selected={!scale()} action={() => change(-1)} />
         <Button label="Actual size" action={() => change(4)} />
         <Button
           compact
