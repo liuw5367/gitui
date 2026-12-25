@@ -9,7 +9,6 @@ import { cleanup, computed, effect, signal, View } from "nsh";
 import { DiffView, Editor, type EditorRef } from "nsh/base";
 import { colors } from "../design/theme";
 import { Button, Hint, Label } from "../ui/Controls";
-import { shade, surface } from "../ui/Dialog";
 import { CopyButton } from "../ui/Copy";
 import { applyBlocks, resolveFile, type Choice, type Conflict } from "../git/conflicts";
 import { loadConflictSources, type ConflictSources } from "../git/conflictSources";
@@ -34,6 +33,7 @@ import type { Workbench } from "./workbench";
 
 // 冲突工具栏与 Viewer 标题栏同排显示；交互图标和 DiffToolbar 保持一致。
 export type MergeHeader = {
+  remaining: () => number;
   index: () => number;
   total: () => number;
   canPrevious: () => boolean;
@@ -41,11 +41,13 @@ export type MergeHeader = {
   canUndo: () => boolean;
   canRedo: () => boolean;
   compare: () => boolean;
+  expanded: () => boolean;
   previous: () => void;
   next: () => void;
   undo: () => void;
   redo: () => void;
   toggleCompare: () => void;
+  toggleExpanded: () => void;
   wrap: () => boolean;
   toggleWrap: () => void;
 };
@@ -55,6 +57,19 @@ export function MergeHeaderTools(p: { state: MergeHeader }) {
   const s = p.state;
   return (
     <View class="flex-row items-center gap-0.5">
+      <Label
+        size="small"
+        tone={s.remaining() ? "modified" : "positive"}
+        text={
+          s.remaining()
+            ? chinese()
+              ? `${s.remaining()} 处未解决`
+              : `${s.remaining()} unresolved`
+            : t("All conflicts resolved")
+        }
+      />
+      <Button compact icon="Undo2" label="Undo block" disabled={!s.canUndo()} action={s.undo} />
+      <Button compact icon="Redo2" label="Redo block" disabled={!s.canRedo()} action={s.redo} />
       <Button
         compact
         label="Previous conflict"
@@ -70,8 +85,6 @@ export function MergeHeaderTools(p: { state: MergeHeader }) {
         action={s.next}
       />
       <Label text={s.index() + 1 + " / " + s.total()} mono size="small" tone="muted" />
-      <Button compact icon="Undo2" label="Undo block" disabled={!s.canUndo()} action={s.undo} />
-      <Button compact icon="Redo2" label="Redo block" disabled={!s.canRedo()} action={s.redo} />
       <Button
         compact
         icon={s.compare() ? "Columns3" : "Rows2"}
@@ -79,6 +92,12 @@ export function MergeHeaderTools(p: { state: MergeHeader }) {
         action={s.toggleCompare}
       />
       <WrapButton wrap={s.wrap()} toggle={s.toggleWrap} />
+      <Button
+        compact
+        icon={s.expanded() ? "FoldVertical" : "UnfoldVertical"}
+        label={s.expanded() ? "Collapse" : "Full text"}
+        action={s.toggleExpanded}
+      />
     </View>
   );
 }
@@ -105,9 +124,9 @@ export function MergeViewer(p: { w: Workbench; conflict: Conflict; source: Merge
   // 受控 value 替换后 NSH 可能回发相同文本的 onChange，用 expectedText 区分手动编辑。
   const expectedText = signal<string | null>(null);
   const confirm = signal(false);
-  const review = signal(false);
   const fileChoice = signal<Choice | null>(null);
   const compare = signal(true);
+  const expanded = signal(true);
   const prefs = w.diffOptions;
   const busy = () => !!w.writing() || w.busy().includes("Changes");
   const locked = () => busy() || confirm() || stale() || fileChoice() !== null;
@@ -374,7 +393,8 @@ export function MergeViewer(p: { w: Workbench; conflict: Conflict; source: Merge
           newValue={left ? commonText : rightText}
           language={path}
           layout="unified"
-          expandAll
+          expandAll={expanded()}
+          contextLines={prefs().context}
           indicators="classic"
           styles={diffStyles()}
           inline={prefs().inline}
@@ -495,61 +515,12 @@ export function MergeViewer(p: { w: Workbench; conflict: Conflict; source: Merge
       </View>
     );
   }
-  function reviewDialog() {
-    const manual = fullSpans().filter((span) => span.manual).length;
-    const auto = selections().filter((s) => typeof s === "object" && s.automatic).length;
-    return (
-      <>
-        <View class="absolute inset-0" style={shade()} onPress={() => review.set(false)} />
-        <View
-          testID="merge-review"
-          class="absolute self-center gap-3 shadow-lg shrink"
-          style={{ ...surface(), width: 720, maxHeight: "82%" }}
-        >
-          <Label bold size="title" text={t("Review final result")} />
-          <Label
-            size="meta"
-            tone={leftoverMarkers() ? "negative" : "muted"}
-            text={
-              `${t("Unresolved")}: ${remaining()} · ` +
-              `${t("Manual edits")}: ${manual} · ` +
-              `${t("Auto merged")}: ${auto}` +
-              (leftoverMarkers() ? " · " + t("Conflict markers remain") : "")
-            }
-          />
-          <DiffView
-            class="flex-1"
-            accessibilityLabel="Final result diff"
-            oldValue={source.text}
-            newValue={full()}
-            language={path}
-            layout="unified"
-            expandAll
-            indicators="classic"
-            styles={diffStyles()}
-            inline={prefs().inline}
-            fontFamily={prefs().family}
-            fontSize={prefs().size}
-            lineHeight={prefs().size + prefs().spacing}
-            lineNumbers={prefs().numbers}
-            softWrap={prefs().wrap}
-            highlighting={prefs().syntax}
-          />
-          <View class="flex-row items-center justify-end gap-2">
-            <Button dialog label="Cancel" action={() => review.set(false)} />
-            <Button dialog primary label="Confirm result" disabled={!canApply()} action={apply} />
-          </View>
-        </View>
-      </>
-    );
-  }
   const canApply = () => !busy() && !stale() && !leftoverMarkers();
   function apply() {
     if (!canApply() || w.preview().conflict !== conflict) return;
     const selected = selections(),
       text = full();
     confirm.set(false);
-    review.set(false);
     void w.write("Apply result", async (git) => {
       await applyBlocks(git, conflict, selected, text);
       w.mergeDrafts.delete(path);
@@ -594,18 +565,7 @@ export function MergeViewer(p: { w: Workbench; conflict: Conflict; source: Merge
   function toolbar() {
     return (
       <>
-        <Label
-          grow
-          size="meta"
-          tone={remaining() ? "modified" : "positive"}
-          text={
-            remaining()
-              ? chinese()
-                ? `${remaining()} 处未解决`
-                : `${remaining()} unresolved`
-              : t("All conflicts resolved")
-          }
-        />
+        <View class="flex-1" />
         <If when={conflict.operation}>
           <Button
             small
@@ -628,7 +588,6 @@ export function MergeViewer(p: { w: Workbench; conflict: Conflict; source: Merge
     return (
       <>
         <Label grow text={"Replace and stage " + path + "?"} tone="negative" />
-        <Button label="Review diff" action={() => review.set(true)} disabled={leftoverMarkers()} />
         <Button label="Cancel" action={() => confirm.set(false)} />
         <Button primary label="Confirm result" disabled={!canApply()} action={apply} />
       </>
@@ -649,6 +608,7 @@ export function MergeViewer(p: { w: Workbench; conflict: Conflict; source: Merge
     );
   }
   const headerState: MergeHeader = {
+    remaining: () => remaining(),
     index: () => index(),
     total: () => source.blocks.length,
     canPrevious: () => !locked() && index() > 0,
@@ -656,11 +616,13 @@ export function MergeViewer(p: { w: Workbench; conflict: Conflict; source: Merge
     canUndo,
     canRedo,
     compare: () => compare(),
+    expanded: () => expanded(),
     previous: () => move(-1),
     next: () => move(1),
     undo: () => replay(false),
     redo: () => replay(true),
     toggleCompare: () => compare.set(!compare()),
+    toggleExpanded: () => expanded.set(!expanded()),
     wrap: () => prefs().wrap,
     toggleWrap: () => {
       void saveCodeStyle({ ...prefs(), wrap: !prefs().wrap }).catch(() => {
@@ -719,7 +681,6 @@ export function MergeViewer(p: { w: Workbench; conflict: Conflict; source: Merge
           </If>
         </View>
       </View>
-      <If when={review()}>{reviewDialog()}</If>
     </If>
   );
 }
