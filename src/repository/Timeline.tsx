@@ -132,8 +132,8 @@ export function Timeline(p: { w: Workbench }) {
       <View testID="history-filters" class="flex-row items-center px-3 gap-2 h-10">
         <If when={p.w.fileScope()} else={<Label text={t("History")} size="title" bold />}>
           {(scope) => (
-            <View class="flex-row items-center" style={{ maxWidth: wide() ? 320 : 190 }}>
-              <Label text={scope().path} size="meta" bold tone="accent" />
+            <>
+              <Label text={scope().path} size="meta" bold tone="accent" grow />
               <Button
                 label="Newer version"
                 compact
@@ -141,6 +141,18 @@ export function Timeline(p: { w: Workbench }) {
                 disabled={versionIndex() <= 0}
                 action={() => versionStep(-1)}
               />
+              <View testID="file-history-position">
+                <Label
+                  text={
+                    (versionIndex() < 0 ? "–" : String(versionIndex() + 1)) +
+                    " / " +
+                    String(p.w.historyTotal() ?? "…")
+                  }
+                  tone="muted"
+                  size="meta"
+                  mono
+                />
+              </View>
               <Button
                 label="Older version"
                 compact
@@ -149,11 +161,11 @@ export function Timeline(p: { w: Workbench }) {
                 action={() => versionStep(1)}
               />
               <Button label="Exit file history" compact icon="X" action={() => p.w.follow(null)} />
-            </View>
+            </>
           )}
         </If>
-        <Label text={String(p.w.historyTotal() ?? "…")} tone="muted" size="meta" grow />
         <If when={!p.w.fileScope()}>
+          <Label text={String(p.w.historyTotal() ?? "…")} tone="muted" size="meta" grow />
           <Each of={["Branches", "Authors"]}>
             {(tab) => {
               const count = () =>
