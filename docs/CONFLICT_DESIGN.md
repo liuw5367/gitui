@@ -10,7 +10,7 @@ Changelists 和 Staging 均将 Conflicts 放在首组，冲突文件不参与勾
 | Cherry-pick | 当前 HEAD               | 挑选的提交               |
 | Rebase      | 已重放到的基线          | 正在重放的提交           |
 
-预览取自索引阶段 2 和 3。三栏与整文件视图的栏标题显示来源分支名与短哈希，悬浮显示提交标题，可复制完整 SHA。分支名只在同一 SHA 有明确本地、远端或标签引用时显示，无法确定时仅保留保守标题与短哈希。某一侧缺失时栏标题显示 Deleted。符合下列条件的普通文本文件打开冲突后只显示全文件三栏对比，不再经过整文件摘要或一次只看一个块的模式；无法解析冲突块的普通文本（如修改/删除冲突）保留整文件左右取舍视图，正文使用原生 DiffView 以 Split 展示两侧差异并保留语法高亮与文本选择，底部操作栏提供 Accept left file / Accept right file / Mark resolved。二进制、特殊文件和超限内容没有可 diff 的正文，仍显示摘要文本与同样的底部操作栏。
+预览取自索引阶段 2 和 3。三栏与整文件视图的栏标题显示来源分支名与短哈希，悬浮显示提交标题，可复制完整 SHA。分支名只在同一 SHA 有明确本地、远端或标签引用时显示，无法确定时仅保留保守标题与短哈希。某一侧缺失时栏标题显示 Deleted。符合下列条件的普通文本文件打开冲突后只显示全文件三栏对比，不再经过整文件摘要或一次只看一个块的模式；无法解析冲突块的普通文本（如修改/删除冲突）保留整文件左右取舍视图，正文使用原生 DiffView 展示两侧差异并保留语法高亮与文本选择；文件标题栏提供完整 DiffView 工具栏：上一处/下一处变更与序号（⌘[ / ⌘]）、Split / Unified 布局切换、Soft wrap 与 Full text / Collapse，布局和换行沿用共享 Diff 偏好，Select changes… 不用于冲突整文件取舍。底部操作栏提供 Accept left file / Accept right file / Mark resolved。二进制、特殊文件和超限内容没有可 diff 的正文，仍显示摘要文本与同样的底部操作栏。
 
 ## 逐块解决
 
@@ -33,7 +33,7 @@ Changelists 和 Staging 均将 Conflicts 放在首组，冲突文件不参与勾
 - 选择一侧时，核对该提交树在当前路径下的对象和模式。匹配后用 git restore 同时还原索引及工作区。删除侧用不带强制参数的 git rm。特殊文件或路径不匹配时走手动解决。
 - 手动解决先外部编辑并刷新，再用 Mark resolved。git diff --check 会拒绝遗留冲突标记，也可能拒绝空白错误。通过后仅暂存所选路径。顶部菜单仍可直接选择外部编辑的文件。
 - 解决文件不会自动继续操作。重新打开仓库后读取 Git 状态恢复操作栏。Continue 要求没有冲突并直接执行，Mark resolved 直接暂存所选文件；Skip 仅用于变基或 Cherry-pick。Abort 和 Skip 会丢弃解决编辑，均需要再次确认。
-- 运行 python3 scripts/integration/conflicts.py 验证双方取舍、删除冲突的 DiffView 渲染、二进制摘要、手动解决、无操作遗留冲突和取消确认。运行 python3 scripts/integration/branches.py conflict 与 python3 scripts/integration/rewrite.py conflict 验证原有恢复流程。所有写操作使用独立临时仓库。
+- 运行 python3 scripts/integration/conflicts.py 验证双方取舍、删除冲突的 DiffView 渲染与完整工具栏（变更导航、布局、Soft wrap、全文折叠）、二进制摘要、手动解决、无操作遗留冲突和取消确认。运行 python3 scripts/integration/branches.py conflict 与 python3 scripts/integration/rewrite.py conflict 验证原有恢复流程。所有写操作使用独立临时仓库。
 
 ## 三栏联动
 

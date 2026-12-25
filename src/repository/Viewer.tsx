@@ -7,7 +7,7 @@ import { Hint } from "../ui/Controls";
 import { shortcut } from "../settings/shortcuts";
 import { saveCodeStyle } from "../settings/code";
 import { t } from "../settings/i18n";
-import { ConflictViewer } from "./ConflictViewer";
+import { ConflictHeaderTools, ConflictViewer, conflictHeader } from "./ConflictViewer";
 import { MergeHeaderTools, mergeHeader } from "./MergeViewer";
 import { ImagePreview } from "../ui/diff/ImagePreview";
 import { diffActions } from "./DiffActions";
@@ -239,7 +239,7 @@ function Preview(p: {
           </Each>
         </If>
         <If when={preview().conflict}>
-          {(conflict) => <ConflictViewer w={w} conflict={conflict()} />}
+          {(conflict) => <ConflictViewer w={w} conflict={conflict()} save={save} />}
         </If>
         <If when={preview().media}>
           {(files) => (
@@ -400,7 +400,15 @@ function Preview(p: {
                   <ChangeStats summary added={nav.stats().added} deleted={nav.stats().deleted} />
                 </View>
               </If>
-              <If when={!net() && !w.otherDiff() && file().source !== "commit" && !mergeHeader()}>
+              <If
+                when={
+                  !net() &&
+                  !w.otherDiff() &&
+                  file().source !== "commit" &&
+                  file().source !== "conflict" &&
+                  !mergeHeader()
+                }
+              >
                 <View class="px-2" style={{ flexShrink: 0 }}>
                   <Label
                     text={t(file().source === "index" ? "Index" : "Local")}
@@ -428,6 +436,7 @@ function Preview(p: {
                 when={
                   !w.selectedStash() &&
                   file().source !== "untracked" &&
+                  file().source !== "conflict" &&
                   !file().submodule &&
                   !mergeHeader()
                 }
@@ -491,6 +500,7 @@ function Preview(p: {
                 />
               </If>
               <If when={mergeHeader()}>{(state) => <MergeHeaderTools state={state()} />}</If>
+              <If when={conflictHeader()}>{(state) => <ConflictHeaderTools state={state()} />}</If>
               <Button
                 compact
                 label={w.full() ? "Restore" : "Maximize"}

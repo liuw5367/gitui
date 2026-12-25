@@ -92,7 +92,22 @@ await app.waitUntil(()=>app.texts().some(t=>t.includes("succeeded")))
             accept_cmd="Accept left file" if left else "Accept right file"
             confirm_cmd="Confirm accept left" if left else "Confirm accept right"
         check={"binary":"Binary file","delete":"Deleted","rebase":"Rebase base"}.get(case,"Yours")
-        readable_view = 'if (!app.layout("Conflict file diff")) throw Error("Text conflict must render with DiffView")\n' if case=="delete" else ""
+        readable_view = """if (!app.layout("Conflict file diff")) throw Error("Text conflict must render with DiffView")
+if (!app.layout("Previous change") || !app.layout("Next change") || !app.layout("1 / 1")) throw Error("Whole file diff is missing change navigation")
+if (!app.layout("Soft wrap off") || !app.layout("Collapse")) throw Error("Whole file diff is missing wrap or full text toggle")
+if (app.layout("Local") || app.layout("File history")) throw Error("Conflict title bar should not show Local or File history")
+const layout = app.layout("Switch to split diff") ? "Switch to split diff" : "Switch to unified diff"
+await app.press(layout)
+await app.waitUntil(()=>!!app.layout(layout === "Switch to split diff" ? "Switch to unified diff" : "Switch to split diff"))
+await app.press("Soft wrap off")
+await app.waitUntil(()=>!!app.layout("Soft wrap on"))
+await app.press("Soft wrap on")
+await app.waitUntil(()=>!!app.layout("Soft wrap off"))
+await app.press("Collapse")
+await app.waitFor("Full text")
+await app.press("Full text")
+await app.waitFor("Collapse")
+""" if case=="delete" else ""
         drive(f"""
 await app.press("Review conflicts")
 await app.waitUntil(()=>app.texts().some(t=>t.startsWith("{check}")))

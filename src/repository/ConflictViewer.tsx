@@ -1,24 +1,92 @@
 import { t } from "../settings/i18n";
 import { MergeViewer } from "./MergeViewer";
-import { Scroll, signal, Text, View } from "nsh";
+import { DiffToolbar } from "./DiffToolbar";
+import { effect, Scroll, signal, Text, View } from "nsh";
 import { DiffView } from "nsh/base";
 import { colors } from "../design/theme";
 import { diffStyles } from "../ui/diff/display";
+import { navigation } from "../ui/diff/navigation";
+import { shortcut } from "../settings/shortcuts";
+import type { Preferences } from "../ui/diff/preferences";
 import { Button, Label } from "../ui/Controls";
 import { CopyButton, Selectable } from "../ui/Copy";
 import { resolveFile, type Choice, type Conflict } from "../git/conflicts";
 import type { Workbench } from "./workbench";
 
-export function ConflictViewer(p: { w: Workbench; conflict: Conflict }) {
+// 整文件取舍视图的 DiffView 工具栏与文件标题栏同排显示，状态由 ConflictViewer 提供。
+export type ConflictHeader = {
+  options: () => Preferences;
+  save: (change: Partial<Preferences>) => void;
+  nav: ReturnType<typeof navigation>;
+  expanded: () => boolean;
+  expand: () => void;
+  collapse: () => void;
+};
+export const conflictHeader = signal<ConflictHeader | null>(null);
+
+export function ConflictHeaderTools(p: { state: ConflictHeader }) {
+  const s = p.state;
+  return (
+    <DiffToolbar
+      options={s.options()}
+      save={s.save}
+      nav={s.nav}
+      expanded={s.expanded()}
+      expand={s.expand}
+      collapse={s.collapse}
+    />
+  );
+}
+
+export function ConflictViewer(p: {
+  w: Workbench;
+  conflict: Conflict;
+  save: (change: Partial<Preferences>) => void;
+}) {
+  const c = p.conflict;
+  // 可解析冲突块的普通文本直接进入全文件三栏对比；其余冲突保留整文件左右取舍。
+  return (
+    <If when={c.merge} else={<WholeFileView w={p.w} conflict={c} save={p.save} />}>
+      {(source) => <MergeViewer w={p.w} conflict={c} source={source()} />}
+    </If>
+  );
+}
+
+function WholeFileView(p: {
+  w: Workbench;
+  conflict: Conflict;
+  save: (change: Partial<Preferences>) => void;
+}) {
   const c = p.conflict,
     w = p.w;
-  // 可解析冲突块的普通文本直接进入全文件三栏对比；其余冲突保留整文件左右取舍。
+  const prefs = w.diffOptions;
   const choice = signal<Choice | null>(null);
   const rebase = c.operation?.kind === "Rebase";
   const manual = !c.operation || [c.ours, c.theirs].some((v) => v && !v.mode.startsWith("100"));
   const readable =
     (!c.ours || c.ours.text !== undefined) && (!c.theirs || c.theirs.text !== undefined);
   const busy = () => !!w.writing() || w.busy().includes("Changes");
+  const expanded = signal(true);
+  const nav = navigation((message) => w.errors.update((errors) => ({ ...errors, Diff: message })));
+  const canNavigate = () => readable;
+  shortcut("next", () => void nav.jump(true), { when: "notEditing" }, canNavigate);
+  shortcut("previous", () => void nav.jump(false), { when: "notEditing" }, canNavigate);
+  const headerState: ConflictHeader = {
+    options: () => w.diffOptions(),
+    save: p.save,
+    nav,
+    expanded: () => expanded(),
+    expand: () => expanded.set(true),
+    collapse: () => expanded.set(false),
+  };
+  // 只有可解析正文时提供完整 DiffView 工具栏，并在离开时让出标题栏位置。
+  effect(() => {
+    if (!readable) return;
+    conflictHeader.set(headerState);
+    return () => {
+      if (conflictHeader() === headerState) conflictHeader.set(null);
+    };
+  });
   function accept() {
     const action = choice();
     if (!action || busy() || w.preview().conflict !== c) return;
@@ -62,43 +130,53 @@ export function ConflictViewer(p: { w: Workbench; conflict: Conflict }) {
     );
   }
   function readableView() {
-    const prefs = w.diffOptions();
+    const location = () => JSON.stringify([c.file.path, c.ours?.oid ?? "", c.theirs?.oid ?? ""]);
+    const geometry = () =>
+      [prefs().size, prefs().mode, prefs().wrap, prefs().context, expanded()].join(":");
+    const renderKey = () => JSON.stringify([location(), prefs().size, prefs().mode]);
     return (
       <View class="flex-1">
         {headers()}
-        <DiffView
-          class="flex-1"
-          accessibilityLabel="Conflict file diff"
-          oldValue={c.ours?.text ?? ""}
-          newValue={c.theirs?.text ?? ""}
-          language={c.file.path}
-          layout="split"
-          expandAll
-          indicators="classic"
-          styles={diffStyles()}
-          inline={prefs.inline}
-          lineNumbers={prefs.numbers}
-          highlighting={prefs.syntax}
-          softWrap={prefs.wrap}
-          fontFamily={prefs.family}
-          fontSize={prefs.size}
-          lineHeight={prefs.size + prefs.spacing}
-        />
+        {/* 字号或布局变化后重建原生 DiffView，与普通差异视图保持一致。 */}
+        <Each of={[renderKey()]}>
+          {() => (
+            <DiffView
+              class="flex-1"
+              accessibilityLabel="Conflict file diff"
+              oldValue={c.ours?.text ?? ""}
+              newValue={c.theirs?.text ?? ""}
+              language={c.file.path}
+              ref={(node) => nav.attach(node, location(), geometry())}
+              onScroll={(e) => nav.scroll(e.offset.y, e.size.height, e.contentSize.height)}
+              layout={prefs().mode === "Split" ? "split" : "unified"}
+              expandAll={expanded()}
+              contextLines={prefs().context}
+              indicators="classic"
+              styles={diffStyles()}
+              inline={prefs().inline}
+              lineNumbers={prefs().numbers}
+              highlighting={prefs().syntax}
+              softWrap={prefs().wrap}
+              fontFamily={prefs().family}
+              fontSize={prefs().size}
+              lineHeight={prefs().size + prefs().spacing}
+            />
+          )}
+        </Each>
       </View>
     );
   }
   // 二进制、特殊文件或超限内容没有可 diff 的正文，保留摘要文本。
   function message(ours: boolean) {
     const version = ours ? c.ours : c.theirs;
-    const prefs = w.diffOptions();
     return (
       <View class="flex-1" style={{ backgroundColor: colors().canvas }}>
         <Scroll class="flex-1 p-2">
           <Selectable>
             <Text
               style={{
-                fontFamily: prefs.family,
-                fontSize: prefs.size,
+                fontFamily: prefs().family,
+                fontSize: prefs().size,
                 color: colors().ink,
               }}
             >
@@ -121,72 +199,60 @@ export function ConflictViewer(p: { w: Workbench; conflict: Conflict }) {
       </View>
     );
   }
-  function legacy() {
-    return (
-      <View class="flex-1">
-        {readable ? readableView() : messageView()}
-        <View class="p-2 gap-1" style={{ backgroundColor: colors().toolbar }}>
-          <If
-            when={choice()}
-            else={
-              <View class="flex-row items-center gap-2">
-                <Label
-                  grow
-                  size="small"
-                  tone="muted"
-                  text={t("Edited externally? Refresh before staging.")}
-                />
-                <If when={!manual}>
-                  <Button
-                    label="Accept left file"
-                    disabled={busy()}
-                    action={() => choice.set("Accept Yours")}
-                  />
-                  <Button
-                    label="Accept right file"
-                    disabled={busy()}
-                    action={() => choice.set("Accept Theirs")}
-                  />
-                </If>
-                <Button
-                  label="Mark resolved"
-                  disabled={busy()}
-                  action={() => choice.set("Mark resolved")}
-                />
-              </View>
-            }
-          >
-            {(action) => (
-              <View class="gap-1">
-                <Label
-                  text={
-                    action() === "Mark resolved"
-                      ? "Stage working copy of " + c.file.path
-                      : ((action() === "Accept Yours" ? c.ours : c.theirs)
-                          ? "Overwrite local edits and stage "
-                          : "Delete and stage removal of ") + c.file.path
-                  }
-                  tone="negative"
-                />
-                <View class="flex-row gap-2">
-                  <Button label="Cancel" action={() => choice.set(null)} />
-                  <Button
-                    primary
-                    label={confirmLabel(action())}
-                    disabled={busy()}
-                    action={accept}
-                  />
-                </View>
-              </View>
-            )}
-          </If>
-        </View>
-      </View>
-    );
-  }
   return (
-    <If when={c.merge} else={legacy()}>
-      {(source) => <MergeViewer w={w} conflict={c} source={source()} />}
-    </If>
+    <View class="flex-1">
+      {readable ? readableView() : messageView()}
+      <View class="p-2 gap-1" style={{ backgroundColor: colors().toolbar }}>
+        <If
+          when={choice()}
+          else={
+            <View class="flex-row items-center gap-2">
+              <Label
+                grow
+                size="small"
+                tone="muted"
+                text={t("Edited externally? Refresh before staging.")}
+              />
+              <If when={!manual}>
+                <Button
+                  label="Accept left file"
+                  disabled={busy()}
+                  action={() => choice.set("Accept Yours")}
+                />
+                <Button
+                  label="Accept right file"
+                  disabled={busy()}
+                  action={() => choice.set("Accept Theirs")}
+                />
+              </If>
+              <Button
+                label="Mark resolved"
+                disabled={busy()}
+                action={() => choice.set("Mark resolved")}
+              />
+            </View>
+          }
+        >
+          {(action) => (
+            <View class="gap-1">
+              <Label
+                text={
+                  action() === "Mark resolved"
+                    ? "Stage working copy of " + c.file.path
+                    : ((action() === "Accept Yours" ? c.ours : c.theirs)
+                        ? "Overwrite local edits and stage "
+                        : "Delete and stage removal of ") + c.file.path
+                }
+                tone="negative"
+              />
+              <View class="flex-row gap-2">
+                <Button label="Cancel" action={() => choice.set(null)} />
+                <Button primary label={confirmLabel(action())} disabled={busy()} action={accept} />
+              </View>
+            </View>
+          )}
+        </If>
+      </View>
+    </View>
   );
 }
