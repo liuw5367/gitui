@@ -42,7 +42,17 @@ SCRIPTS = {
     "merge-blocks": (
         "逐块冲突解决",
         "merge_blocks.py",
-        ["merge", "diff3", "zdiff3", "rebase", "cherry-pick", "stash", "auto", "auto-diff3"],
+        [
+            "merge",
+            "diff3",
+            "zdiff3",
+            "rebase",
+            "cherry-pick",
+            "stash",
+            "auto",
+            "auto-diff3",
+            "inline",
+        ],
     ),
     "branches": (
         "分支、标签与远程同步",

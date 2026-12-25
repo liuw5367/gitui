@@ -26,7 +26,7 @@ await app.wait(300)
     subprocess.run(["/opt/homebrew/bin/nsh","test","--target","macos","tests/DesktopPreview.tsx"],
                    text=True,input=start+actions,env=env,check=True)
 
-for style in sys.argv[1:] or ["merge","diff3","zdiff3","rebase","cherry-pick","stash","auto","auto-diff3"]:
+for style in sys.argv[1:] or ["merge","diff3","zdiff3","rebase","cherry-pick","stash","auto","auto-diff3","inline"]:
     with tempfile.TemporaryDirectory(dir="/private/tmp",prefix="gitui-blocks-") as folder:
         repo=Path(folder)
         git("init","-qb","main")
@@ -88,6 +88,45 @@ await app.waitUntil(()=>app.texts().includes("Apply result succeeded"))
         assert subprocess.run(["/usr/bin/git",*args],cwd=repo,env=env).returncode==1
         file.write_bytes(file.read_bytes().replace(b"prefix",b"manual"))
         Path("files.local/shots").mkdir(parents=True,exist_ok=True)
+        if style=="inline":
+            drive("""
+await app.press("Review conflicts")
+await app.waitUntil(()=>app.texts().includes("Resolve blocks"))
+await app.press("Resolve blocks")
+await app.waitUntil(()=>app.texts().includes("2 unresolved"))
+await app.press("Maximize")
+await app.wait(300)
+await app.screenshot("files.local/shots/merge-inline.png")
+await app.press("Ignore left block")
+await app.waitUntil(()=>app.texts().includes("Left ignored · Right pending"))
+await app.press("Accept right block")
+await app.waitUntil(()=>app.texts().includes("1 resolved"))
+await app.waitUntil(()=>app.texts().some(t=>t.startsWith("2 / 2 · L")))
+await app.press("Conflict list")
+await app.waitFor("Select a conflict block to jump to")
+await app.press("Block 1")
+await app.waitUntil(()=>app.texts().some(t=>t.startsWith("1 / 2 · L")))
+await app.press("Previous unresolved")
+await app.press("Conflict list")
+await app.press("Block 2")
+await app.waitUntil(()=>app.texts().some(t=>t.startsWith("2 / 2 · L")))
+await app.press("Accept left block")
+await app.waitUntil(()=>app.texts().includes("Left accepted · Right pending"))
+await app.press("Ignore right block")
+await app.waitUntil(()=>app.texts().includes("0 unresolved"))
+await app.press("Apply result")
+await app.press("Review diff")
+await app.waitFor("Review final result")
+await app.waitFor("Unresolved: 0 · Manual edits: 0 · Auto merged: 0")
+await app.press("Cancel >> nth=1")
+await app.press("Confirm result")
+await app.waitUntil(()=>app.texts().includes("Apply result succeeded"))
+""","Conflicts")
+            expected=content("topic one","main two").replace(b"prefix",b"manual")
+            assert file.read_bytes()==expected
+            assert subprocess.check_output(["/usr/bin/git","show",":"+file.name],cwd=repo,env=env)==expected
+            assert not git("ls-files","-u")
+            continue
         drive("""
 await app.press("Review conflicts")
 await app.waitUntil(()=>app.texts().includes("Resolve blocks"))
