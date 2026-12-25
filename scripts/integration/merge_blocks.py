@@ -47,8 +47,6 @@ for style in sys.argv[1:] or ["merge","diff3","zdiff3","rebase","cherry-pick","s
             Path("files.local/shots").mkdir(parents=True,exist_ok=True)
             review="""
 await app.press("Review conflicts")
-await app.waitFor("Resolve blocks")
-await app.press("Resolve blocks")
 await app.waitUntil(()=>app.texts().includes("Auto merged"))
 await app.waitUntil(()=>app.texts().includes("0 unresolved"))
 """
@@ -91,8 +89,6 @@ await app.waitUntil(()=>app.texts().includes("Apply result succeeded"))
         if style=="inline":
             drive("""
 await app.press("Review conflicts")
-await app.waitUntil(()=>app.texts().includes("Resolve blocks"))
-await app.press("Resolve blocks")
 await app.waitUntil(()=>app.texts().includes("2 unresolved"))
 await app.press("Maximize")
 await app.wait(300)
@@ -130,8 +126,6 @@ await app.waitUntil(()=>app.texts().includes("Apply result succeeded"))
         if style=="full":
             drive("""
 await app.press("Review conflicts")
-await app.waitUntil(()=>app.texts().includes("Resolve blocks"))
-await app.press("Resolve blocks")
 await app.waitUntil(()=>app.texts().includes("2 unresolved"))
 await app.press("Maximize")
 await app.wait(300)
@@ -163,8 +157,6 @@ await app.waitUntil(()=>app.texts().includes("Apply result succeeded"))
             continue
         drive("""
 await app.press("Review conflicts")
-await app.waitUntil(()=>app.texts().includes("Resolve blocks"))
-await app.press("Resolve blocks")
 await app.waitUntil(()=>app.texts().includes("2 unresolved"))
 await app.press("Maximize")
 await app.wait(300)
@@ -185,8 +177,6 @@ await app.waitUntil(()=>app.texts().includes("2 unresolved"))
 await app.press("Take Both")
 await app.press("Close diff")
 await app.press("Review conflicts")
-await app.waitUntil(()=>app.texts().includes("Resolve blocks"))
-await app.press("Resolve blocks")
 await app.waitUntil(()=>app.texts().includes("1 unresolved"))
 await app.press("Next unresolved")
 await app.press("Take Right")

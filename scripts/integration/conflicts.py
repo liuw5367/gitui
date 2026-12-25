@@ -53,10 +53,11 @@ for case in sys.argv[1:] or ["merge","rebase","binary","delete","manual","orphan
             file.write_text("edited\n")
         action="Mark resolved" if case in ["manual","orphan"] else "Accept Yours" if case=="rebase" else "Accept Theirs"
         check={"binary":"Binary file","delete":"Deleted","rebase":"Rebase base"}.get(case,"Yours")
+        whole = 'await app.press("Whole file")\n' if case in ["merge", "rebase", "cherry-pick"] else ""
         drive(f"""
 await app.press("Review conflicts")
 await app.waitUntil(()=>app.texts().some(t=>t.startsWith("{check}")))
-await app.press("{action}")
+{whole}await app.press("{action}")
 await app.press("Cancel")
 await app.press("{action}")
 await app.press("Confirm {action}")
