@@ -13,6 +13,11 @@ await app.waitUntil(() => app.texts().includes("Changed files"))
 await app.waitUntil(() => app.texts().includes("const value = 0;"))
 await app.press("App.tsx")
 await app.waitFor("Previous change")
+if (!app.layout("Soft wrap off")) throw Error("Diff toolbar is missing soft wrap toggle")
+await app.press("Soft wrap off")
+await app.waitUntil(() => app.layout("Soft wrap on") && JSON.parse(app.storage()["diff.preferences.v1"]).wrap === true)
+await app.press("Soft wrap on")
+await app.waitUntil(() => app.layout("Soft wrap off") && JSON.parse(app.storage()["diff.preferences.v1"]).wrap === false)
 const pathButton = "Copy path: src/shell/App.tsx"
 for (const [width,height] of [[1140,740],[760,740],[1140,480],[760,480]]) {
   await app.setViewport(width,height)
