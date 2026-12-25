@@ -26,7 +26,7 @@ await app.wait(300)
     subprocess.run(["/opt/homebrew/bin/nsh","test","--target","macos","tests/DesktopPreview.tsx"],
                    text=True,input=start+actions,env=env,check=True)
 
-for style in sys.argv[1:] or ["merge","diff3","zdiff3","rebase","cherry-pick","stash","auto","auto-diff3","inline"]:
+for style in sys.argv[1:] or ["merge","diff3","zdiff3","rebase","cherry-pick","stash","auto","auto-diff3","inline","full"]:
     with tempfile.TemporaryDirectory(dir="/private/tmp",prefix="gitui-blocks-") as folder:
         repo=Path(folder)
         git("init","-qb","main")
@@ -124,6 +124,40 @@ await app.waitUntil(()=>app.texts().includes("Apply result succeeded"))
 ""","Conflicts")
             expected=content("topic one","main two").replace(b"prefix",b"manual")
             assert file.read_bytes()==expected
+            assert subprocess.check_output(["/usr/bin/git","show",":"+file.name],cwd=repo,env=env)==expected
+            assert not git("ls-files","-u")
+            continue
+        if style=="full":
+            drive("""
+await app.press("Review conflicts")
+await app.waitUntil(()=>app.texts().includes("Resolve blocks"))
+await app.press("Resolve blocks")
+await app.waitUntil(()=>app.texts().includes("2 unresolved"))
+await app.press("Maximize")
+await app.wait(300)
+await app.press("Full result")
+await app.waitFor("Left context")
+await app.wait(300)
+await app.press("Accept left in result")
+await app.press("Next conflict")
+await app.waitUntil(()=>app.texts().some(t=>t.startsWith("2 / 2 · L")))
+await app.press("Accept right in result")
+await app.waitUntil(()=>app.texts().includes("0 unresolved"))
+await app.press("Focus result")
+await app.waitFor("Compare all panes")
+await app.wait(300)
+await app.type("Full result","ZZ")
+await app.waitUntil(()=>app.value("Full result").startsWith("ZZ"))
+await app.wait(200)
+await app.press("Previous conflict")
+await app.press("Next conflict")
+await app.press("Take Left")
+await app.press("Apply result")
+await app.press("Confirm result")
+await app.waitUntil(()=>app.texts().includes("Apply result succeeded"))
+""","Conflicts")
+            expected=b"ZZ"+content("main one","main two").replace(b"prefix",b"manual")
+            assert file.read_bytes()==expected,(file.read_bytes(),expected)
             assert subprocess.check_output(["/usr/bin/git","show",":"+file.name],cwd=repo,env=env)==expected
             assert not git("ls-files","-u")
             continue

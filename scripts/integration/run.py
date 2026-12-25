@@ -52,6 +52,7 @@ SCRIPTS = {
             "auto",
             "auto-diff3",
             "inline",
+            "full",
         ],
     ),
     "branches": (
