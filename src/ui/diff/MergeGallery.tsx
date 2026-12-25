@@ -1,4 +1,4 @@
-import { signal, View } from "nsh";
+import { cleanup, signal, View } from "nsh";
 import { mergeScroll } from "./mergeScroll";
 import { diffStyles } from "./display";
 import { WrapButton } from "./WrapButton";
@@ -30,6 +30,7 @@ export function MergeGallery() {
     () => 18,
     () => wrap(),
   );
+  cleanup(linked.clear);
   const wrap = signal(false);
   const editors = signal(false);
   const status = signal("Two sample changes · in memory");
@@ -49,6 +50,26 @@ export function MergeGallery() {
             ? "current"
             : "edited"),
     );
+  }
+  // 三个原生控件依次主动连续滚动。稳定后再次取样，检查迟到回调是否拉回旧位置。
+  async function verifyScroll() {
+    const wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
+    status.set("Checking scroll");
+    for (const i of [0, 2, 1]) {
+      linked.claim(i);
+      const target = 180 * (i + 1);
+      refs[i].setScrollOffset({ x: 0, y: target + 90 });
+      refs[i].setScrollOffset({ x: 0, y: target });
+      for (const delay of [200, 250]) {
+        await wait(delay);
+        const points = await Promise.all(refs.map((ref) => ref.scrollOffset()));
+        if (points.some((p) => Math.abs(p.y - target) > 1)) {
+          status.set("Drift " + target + " · " + points.map((p) => p.y).join("/"));
+          return;
+        }
+      }
+    }
+    status.set("Three panes stable");
   }
   function jump(i: number) {
     current.set(i);
@@ -95,7 +116,14 @@ export function MergeGallery() {
           action={() => void inspect().catch((e) => status.set(String(e)))}
         />
       </View>
-      <Label text={status()} tone="accent" size="meta" />
+      <View class="flex-row items-center gap-2">
+        <Button
+          small
+          label="Test scroll sync"
+          action={() => void verifyScroll().catch((e) => status.set(String(e)))}
+        />
+        <Label text={status()} tone="accent" size="meta" />
+      </View>
       <View class="flex-row flex-1 gap-1">
         <Each of={["Yours", "Result", "Theirs"]}>
           {(title, index) => (

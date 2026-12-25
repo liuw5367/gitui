@@ -1,6 +1,6 @@
 import type { Point, Size } from "nsh/types";
 
-type ScrollPane = { setScrollOffset(offset: Point): void };
+type ScrollPane = { setScrollOffset(offset: Point): void; scrollOffset?(): Promise<Point> };
 type Position = { offset: Point; contentSize: Size; size: Size };
 // 用冲突块起止行作为对应点。中间行按比例映射，块外的公共上下文保持逐行对齐。
 export function mapLine(line: number, from: number[], to: number[]) {
@@ -29,11 +29,17 @@ export function mergeScroll(
   function attach(i: number, node: ScrollPane) {
     panes.set(i, { node, max: -1, x: 0, y: 0, viewport: 0 });
   }
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let epoch = 0;
   function claim(i: number) {
+    if (owner === i) return;
+    if (timer !== undefined) clearTimeout(timer);
+    timer = undefined;
+    epoch++;
     owner = i;
   }
   function suspend() {
-    owner = -1;
+    claim(-1);
   }
   function scroll(i: number, e: Position) {
     const pane = panes.get(i);
@@ -50,6 +56,30 @@ export function mergeScroll(
     if (resize || !max || Math.abs(previous - y) < 0.5 || !enabled()) return;
     if (owner === undefined) owner = i;
     if (owner !== i) return;
+    // 原生控件可能合并同一帧的通知，回调坐标未必是最终位置。每帧只读主动栏，
+    // 切换来源或程序导航后，旧请求即使稍后返回也不能再写入其他控件。
+    if (!pane.node.scrollOffset) return sync(i, y, max);
+    if (timer !== undefined) return;
+    const generation = ++epoch;
+    timer = setTimeout(async () => {
+      timer = undefined;
+      const current = await pane.node.scrollOffset?.().catch(() => undefined);
+      if (
+        !current ||
+        generation !== epoch ||
+        owner !== i ||
+        panes.get(i) !== pane ||
+        !enabled() ||
+        pane.max <= 0
+      )
+        return;
+      const actual = Math.min(pane.max, Math.max(0, current.y));
+      if (pane.y !== actual) offset?.(i, actual);
+      pane.y = actual;
+      sync(i, actual, pane.max);
+    }, 16);
+  }
+  function sync(i: number, y: number, max: number) {
     const rows = anchors(),
       step = height();
     for (const [j, other] of panes) {
@@ -81,6 +111,9 @@ export function mergeScroll(
     claim,
     suspend,
     detach: (i: number) => panes.delete(i),
-    clear: () => panes.clear(),
+    clear: () => {
+      suspend();
+      panes.clear();
+    },
   };
 }
