@@ -39,6 +39,8 @@ import type { Workbench } from "./workbench";
 // 冲突工具栏与 Viewer 标题栏同排显示；交互图标和 DiffToolbar 保持一致。
 export type MergeHeader = {
   remaining: () => number;
+  destinations: () => { id: string; label: string }[];
+  navigate: (id: string) => void;
   index: () => number;
   total: () => number;
   canPrevious: () => boolean;
@@ -64,17 +66,23 @@ export function MergeHeaderTools(p: { state: MergeHeader }) {
   const s = p.state;
   return (
     <View class="flex-row items-center gap-0.5">
-      <Label
-        size="small"
-        tone={s.remaining() ? "modified" : "positive"}
-        text={
-          s.remaining()
-            ? chinese()
-              ? `${s.remaining()} 处未解决`
-              : `${s.remaining()} unresolved`
-            : t("Ready to apply")
-        }
-      />
+      <MenuButton
+        accessibilityLabel="Conflict navigation"
+        items={s.destinations()}
+        onSelect={(e) => s.navigate(e.id)}
+      >
+        <Label
+          size="small"
+          tone={s.remaining() ? "modified" : "positive"}
+          text={
+            s.remaining()
+              ? chinese()
+                ? `${s.remaining()} 处未解决`
+                : `${s.remaining()} unresolved`
+              : t("Ready to apply")
+          }
+        />
+      </MenuButton>
       <Button compact icon="Undo2" label="Undo block" disabled={!s.canUndo()} action={s.undo} />
       <Button compact icon="Redo2" label="Redo block" disabled={!s.canRedo()} action={s.redo} />
       <Button
@@ -259,7 +267,8 @@ export function MergeViewer(p: { w: Workbench; conflict: Conflict; source: Merge
     const next = Math.max(0, Math.min(source.blocks.length - 1, i));
     index.set(next);
     position(next, auto);
-    remember();
+    // 单纯浏览不会产生未保存草稿或触发退出警告。
+    if (auto || w.mergeDrafts.has(path)) remember();
   }
   function move(delta: number) {
     if (!locked()) jump(index() + delta);
@@ -314,13 +323,14 @@ export function MergeViewer(p: { w: Workbench; conflict: Conflict; source: Merge
       if (serial === topSerial) wrappedTops.set({});
     }
   }
+  const viewport = signal(0);
   function blockTop(i: number): number | null {
     const span = fullSpans()[i];
     if (!span?.reliable) return null;
     if (prefs().wrap) return wrappedTops()?.[i] ?? null;
     const step = prefs().size + prefs().spacing;
     const top = locate()(span.start).line * step - offsets[1]();
-    return top < -step ? null : Math.max(0, top);
+    return top < -step || (viewport() > 0 && top >= viewport()) ? null : Math.max(0, top);
   }
   effect(() => {
     prefs().wrap;
@@ -493,6 +503,7 @@ export function MergeViewer(p: { w: Workbench; conflict: Conflict; source: Merge
     return (
       <View
         class="shrink relative overflow-hidden"
+        onLayout={(e) => viewport.set(e.bounds.size.height)}
         style={{ width: 24, marginTop: 32, backgroundColor: colors().canvas }}
       >
         <Each of={source.blocks.map((_, i) => i)}>
@@ -504,6 +515,11 @@ export function MergeViewer(p: { w: Workbench; conflict: Conflict; source: Merge
               !!fullSpans()[id]?.reliable &&
               blockTop(id) !== null;
             const top = () => blockTop(id) ?? 0;
+            // 两个短块挨得太近时保留箭头，忽略操作仍可从块菜单执行。
+            const roomForIgnore = () => {
+              const next = blockTop(id + 1);
+              return next === null || next - top() >= 38;
+            };
             const state = () => picks()[id]?.[left ? "left" : "right"];
             return (
               <If when={visible()}>
@@ -519,18 +535,20 @@ export function MergeViewer(p: { w: Workbench; conflict: Conflict; source: Merge
                     primary={state() === "accept"}
                     action={() => takeBlock(id, left)}
                   />
-                  <Button
-                    compact
-                    tiny
-                    icon="X"
-                    label={left ? "Ignore left block" : "Ignore right block"}
-                    tone={state() === "ignore" ? "negative" : undefined}
-                    disabled={
-                      source.blocks[id].base === undefined &&
-                      picks()[id]?.[left ? "right" : "left"] === "ignore"
-                    }
-                    action={() => ignoreSide(id, left)}
-                  />
+                  <If when={roomForIgnore()}>
+                    <Button
+                      compact
+                      tiny
+                      icon="X"
+                      label={left ? "Ignore left block" : "Ignore right block"}
+                      tone={state() === "ignore" ? "negative" : undefined}
+                      disabled={
+                        source.blocks[id].base === undefined &&
+                        picks()[id]?.[left ? "right" : "left"] === "ignore"
+                      }
+                      action={() => ignoreSide(id, left)}
+                    />
+                  </If>
                 </View>
               </If>
             );
@@ -568,7 +586,8 @@ export function MergeViewer(p: { w: Workbench; conflict: Conflict; source: Merge
     if (!editableBlock()) return;
     const i = index(),
       b = source.blocks[i];
-    if (id === "Left" || id === "Right" || id === "Both") blockPick(i, selectionSides(id));
+    if (id === "ignoreLeft" || id === "ignoreRight") ignoreSide(i, id === "ignoreLeft");
+    else if (id === "Left" || id === "Right" || id === "Both") blockPick(i, selectionSides(id));
     else if (id === "reverse") blockPick(i, selectionSides({ text: b.right + b.left }));
     else if (id === "base" && b.base !== undefined) blockPick(i, selectionSides({ text: b.base }));
     else if (id === "reset") blockPick(i, selectionSides(undefined));
@@ -584,6 +603,13 @@ export function MergeViewer(p: { w: Workbench; conflict: Conflict; source: Merge
       { id: "Both", label: t("Both: left then right") },
       { id: "reverse", label: t("Both: right then left") },
     ];
+    if (!resolvedAt(index())) {
+      const p = picks()[index()];
+      if (b.base !== undefined || p?.right !== "ignore")
+        items.push({ id: "ignoreLeft", label: t("Ignore left block") });
+      if (b.base !== undefined || p?.left !== "ignore")
+        items.push({ id: "ignoreRight", label: t("Ignore right block") });
+    }
     if (b.base !== undefined) items.push({ id: "base", label: t("Keep base") });
     if (autoPick(b)) items.push({ id: "auto", label: t("Auto merge") });
     items.push({ id: "reset", label: t("Reset block") });
@@ -758,6 +784,28 @@ export function MergeViewer(p: { w: Workbench; conflict: Conflict; source: Merge
   }
   const headerState: MergeHeader = {
     remaining: () => remaining(),
+    destinations: () => [
+      ...(remaining()
+        ? [
+            { id: "previous", label: t("Previous unresolved") },
+            { id: "next", label: t("Next unresolved") },
+          ]
+        : []),
+      ...source.blocks.map((block, i) => ({
+        id: String(i),
+        label: (resolvedAt(i) ? "✓ " : "") + (i + 1) + " · L" + block.line,
+      })),
+    ],
+    navigate: (id) => {
+      if (locked()) return;
+      if (id === "previous" || id === "next") {
+        const n = source.blocks.length;
+        for (let step = 1; step <= n; step++) {
+          const i = (index() + (id === "previous" ? -step : step) + n) % n;
+          if (!resolvedAt(i)) return jump(i);
+        }
+      } else jump(Number(id));
+    },
     index: () => index(),
     total: () => source.blocks.length,
     canPrevious: () => !locked() && index() > 0,

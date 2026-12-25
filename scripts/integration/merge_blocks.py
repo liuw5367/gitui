@@ -59,13 +59,67 @@ def choose_blocks(raw, picks):
     return "".join(out).encode()
 
 
-for style in sys.argv[1:] or ["merge","diff3","zdiff3","rebase","cherry-pick","stash","auto","auto-diff3","inline","full","suggestion"]:
+for style in sys.argv[1:] or ["merge","diff3","zdiff3","rebase","cherry-pick","stash","auto","auto-diff3","inline","full","suggestion","stress"]:
     with tempfile.TemporaryDirectory(dir="/private/tmp",prefix="gitui-blocks-") as folder:
         repo=Path(folder)
         git("init","-qb","main")
         git("config","merge.conflictStyle","diff3" if style=="auto-diff3" else style if style in ["diff3","zdiff3"] else "merge")
         file=repo/"例 test.txt"
         Path("files.local/shots").mkdir(parents=True,exist_ok=True)
+        if style=="stress":
+            def large(label):
+                return "".join(f"{label} {i}\n"+"".join(f"gap {i} {n}\n" for n in range(12)) for i in range(100))
+            file.write_text(large("base"))
+            git("add",".")
+            git("commit","-qm","Seed")
+            git("switch","-qc","topic")
+            file.write_text(large("right"))
+            git("commit","-qam","Right")
+            git("switch","-q","main")
+            file.write_text(large("left"))
+            git("commit","-qam","Left")
+            assert subprocess.run(["/usr/bin/git","merge","topic"],cwd=repo,env=env).returncode==1
+            original=file.read_bytes()
+            drive("""
+await app.press("Review conflicts")
+await app.waitUntil(()=>app.texts().includes("100 unresolved"))
+await app.press("Maximize")
+await app.setViewport(900,620)
+await app.setColorScheme("dark")
+await app.wait(300)
+await app.press("Unlink scrolling")
+await app.waitFor("Link scrolling")
+await app.press("Link scrolling")
+for (let n=0;n<10;n++) await app.press("Next conflict")
+await app.waitUntil(()=>app.texts().includes("11 / 100"))
+await app.press("Review conflicts")
+await app.wait(250)
+if (!app.texts().includes("11 / 100")) throw Error("Review lost the active conflict")
+if (app.texts().includes("Draft")) throw Error("Navigation should not create a merge draft")
+await app.press("Conflict navigation")
+await app.chooseMenuItem("Next unresolved")
+await app.waitUntil(()=>app.texts().includes("12 / 100"))
+await app.press("Previous conflict")
+await app.waitUntil(()=>app.texts().includes("11 / 100"))
+await app.wait(350)
+await app.screenshot("files.local/shots/merge-stress-dark.png")
+await app.press("Block actions")
+await app.chooseMenuItem("Accept right block")
+await app.waitUntil(()=>app.value("Result").includes("right 10\\n") && app.texts().includes("99 unresolved"))
+await app.press("Undo block")
+await app.waitUntil(()=>app.texts().includes("100 unresolved"))
+await app.press("Soft wrap off")
+await app.waitFor("Soft wrap on")
+await app.waitUntil(()=>!!app.layout("Accept left block >> nth=0"))
+await app.press("Block actions")
+await app.chooseMenuItem("Accept left block")
+await app.waitUntil(()=>app.value("Result").includes("left 10\\n"))
+await app.press("Close diff")
+await app.press("Review conflicts")
+await app.waitUntil(()=>app.value("Result").includes("left 10\\n") && app.texts().includes("99 unresolved"))
+""","Conflicts")
+            assert file.read_bytes()==original and git("ls-files","-u")
+            continue
         if style=="suggestion":
             for branch,value in [("base","a=1, b=2"),("topic","a=1, b=3"),("main","a=4, b=2")]:
                 if branch=="topic":
@@ -76,11 +130,25 @@ for style in sys.argv[1:] or ["merge","diff3","zdiff3","rebase","cherry-pick","s
                 git("add",".")
                 git("commit","-qm","Seed" if branch=="base" else branch)
             assert subprocess.run(["/usr/bin/git","merge","topic"],cwd=repo,env=env).returncode==1
+            original=file.read_bytes()
+            drive("""
+await app.press("Review conflicts")
+await app.waitFor("Merge suggestion")
+await app.press("Merge suggestion")
+await app.waitUntil(()=>app.texts().includes("Ready to apply"))
+await app.type("Result","manual ")
+await app.waitFor("Confirm manual edits")
+if (app.enabled("Undo block") || app.enabled("Apply result")) throw Error("Manual edits exposed a stale action")
+await app.press("Confirm manual edits")
+await app.waitUntil(()=>app.enabled("Apply result") && app.value("Result").includes("manual "))
+""","Conflicts")
+            assert file.read_bytes()==original and git("ls-files","-u")
             drive("""
 await app.press("Review conflicts")
 await app.waitUntil(()=>app.value("Result")==="a=1, b=2\\n")
 await app.press("Ignore left block")
 await app.waitUntil(()=>app.texts().includes("1 unresolved"))
+if (app.enabled("Apply result")) throw Error("Ignoring one side should not permit applying the base")
 await app.press("Merge suggestion")
 await app.waitUntil(()=>app.value("Result")==="a=4, b=3\\n")
 await app.press("Conflict view")

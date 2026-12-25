@@ -267,16 +267,60 @@ export function replacementPatch(source: { text: string; pathHeader: string }, r
   );
 }
 
-// 用整段公共上下文作为唯一边界，允许祖先行数与两侧不同。所有区间验证成功后才更新。
-export function recoverBase(source: MergeSource, original: string) {
+// 人工修改了块外正文时，使用两侧索引中相同的上下文定位祖先，不把旧上下文写回结果。
+// 只接受完整行、唯一且顺序一致的匹配。限制扫描次数，避免大文件反复全文检索。
+function stageGaps(blocks: Block[], text: string, side: "left" | "right") {
+  if (blocks.length * text.length > 16000000) return;
+  const gaps: string[] = [];
+  let pos = 0;
+  for (const block of blocks) {
+    const part = block[side];
+    if (!part) return;
+    const start = text.indexOf(part, pos);
+    if (
+      start < 0 ||
+      (start > 0 && text[start - 1] !== "\n") ||
+      text.lastIndexOf(part) !== start ||
+      text.indexOf(part) !== start
+    )
+      return;
+    gaps.push(text.slice(pos, start));
+    pos = start + part.length;
+  }
+  gaps.push(text.slice(pos));
+  return gaps;
+}
+
+export function recoverBase(source: MergeSource, original: string, left?: string, right?: string) {
   const { blocks, text } = source;
   if (!blocks.length || blocks.some((b) => b.base !== undefined)) return;
-  const prefix = text.slice(0, blocks[0].start);
+  let gaps = [
+    text.slice(0, blocks[0].start),
+    ...blocks.map((b, i) => text.slice(b.end, blocks[i + 1]?.start)),
+  ];
+  if (
+    left !== undefined &&
+    right !== undefined &&
+    (assemble(
+      source,
+      blocks.map(() => "Left"),
+    ) !== left ||
+      assemble(
+        source,
+        blocks.map(() => "Right"),
+      ) !== right)
+  ) {
+    const a = stageGaps(blocks, left, "left"),
+      b = stageGaps(blocks, right, "right");
+    if (a && b && a.every((gap, i) => gap === b[i])) gaps = a;
+    else return;
+  }
+  const prefix = gaps[0];
   if (!original.startsWith(prefix)) return;
   const bases: string[] = [];
   let pos = prefix.length;
   for (let i = 0; i < blocks.length; i++) {
-    const gap = text.slice(blocks[i].end, blocks[i + 1]?.start);
+    const gap = gaps[i + 1];
     const last = i === blocks.length - 1;
     const end = last ? original.length - gap.length : original.indexOf(gap, pos);
     if (

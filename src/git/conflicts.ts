@@ -134,7 +134,7 @@ export async function conflictPreview(git: Git, file: Change) {
     const data = await contents(git, { ...file, object: base.oid }).catch(() => undefined);
     if (data?.text !== undefined) {
       conflict.ancestor = data.text;
-      recoverBase(conflict.merge, data.text);
+      recoverBase(conflict.merge, data.text, conflict.ours?.text, conflict.theirs?.text);
     }
   }
   return { conflict };

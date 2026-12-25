@@ -29,7 +29,7 @@ export function Recovery(p: { w: Workbench }) {
   const conflicts = () => w.files().filter((f) => f.source === "conflict");
   const review = () => {
     w.sidebar.set(true);
-    w.showTab("Changes");
+    if (w.tab() !== "Changes") w.showTab("Changes");
     const file = conflicts().find((f) => f.path === w.lastConflict) ?? conflicts()[0];
     if (
       file &&

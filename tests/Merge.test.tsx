@@ -298,3 +298,10 @@ test("single-line independent edits produce suggestions only", () => {
   expect(simpleCandidate({ ...b, right: "😀 timeout=5000, retry=2\r\n" })).toBe(undefined);
   expect(simpleCandidate({ ...b, base: undefined })).toBe(undefined);
 });
+
+test("stage anchors preserve manual context outside the conflict", () => {
+  const data = source("manual\n<<<<<<< HEAD\nleft\n=======\nright\n>>>>>>> other\ntail")!;
+  recoverBase(data, "original\nbase\ntail", "original\nleft\ntail", "original\nright\ntail");
+  expect(data.blocks[0].base).toBe("base\n");
+  expect(assemble(data, [])).toBe("manual\nbase\ntail");
+});

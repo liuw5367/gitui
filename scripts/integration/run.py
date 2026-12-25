@@ -52,6 +52,7 @@ SCRIPTS = {
             "auto",
             "auto-diff3",
             "suggestion",
+            "stress",
             "inline",
             "full",
         ],
