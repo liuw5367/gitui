@@ -249,7 +249,7 @@ export function Branches(p: { w: Workbench; gutter: number }) {
                     }}
                   >
                     <View style={{ width: 12 }} />
-                    <Icon name="FolderGit2" size={14} color={colors().accent} />
+                    <Icon name="Archive" size={14} color={colors().accent} />
                     <Label
                       text={"stash@{" + stash().index + "} · " + stash().title}
                       size="meta"
