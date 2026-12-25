@@ -310,7 +310,7 @@ export function FileTree(p: {
             <Button
               testID="repository-tree-toggle"
               compact
-              icon={tree().active() ? "List" : "File"}
+              icon="FolderGit2"
               label={tree().active() ? "Changes" : "Files"}
               selected={tree().active()}
               action={tree().toggle}
