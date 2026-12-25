@@ -77,7 +77,7 @@ export function Filters(p: { w: Workbench; width: number; height: number; close:
       class="absolute p-3 gap-2 shadow-lg"
       style={{
         ...surface("popover"),
-        top: 44,
+        top: 40,
         right: p.width > 670 ? 172 : 12,
         width: Math.min(382, p.width - 24),
         height: Math.min(height(), p.height - 52),
