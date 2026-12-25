@@ -79,3 +79,18 @@ test("saveDraftFiles stops on a stale draft and keeps remaining drafts", async (
   expect([...fileDrafts.keys()]).toEqual(["b.txt"]);
   expect(writes).toEqual(["apply --whitespace=nowarn --check", "apply --whitespace=nowarn"]);
 });
+
+test("saveDraftFiles limits writes to the requested paths", async () => {
+  const files = new Map([
+    ["a.txt", "base-a"],
+    ["b.txt", "base-b"],
+  ]);
+  const { git, writes } = stubDisk(files);
+  const fileDrafts = new Map([
+    ["a.txt", { original: await openDocument(git, "a.txt"), text: "new-a" }],
+    ["b.txt", { original: await openDocument(git, "b.txt"), text: "new-b" }],
+  ]);
+  await saveDraftFiles(stubWorkbench(git, fileDrafts), ["b.txt", "missing.txt"]);
+  expect([...fileDrafts.keys()]).toEqual(["a.txt"]);
+  expect(writes).toEqual(["apply --whitespace=nowarn --check", "apply --whitespace=nowarn"]);
+});

@@ -273,17 +273,34 @@ await app.press("Open file editor")
 await app.waitFor("id:editor-surface")
 await app.press("empty >> nth=1")
 await app.waitFor("Tab empty")
+await app.wait(400)
 await app.clear("File contents")
-await app.type("File contents","unsaved draft")
-await app.waitUntil(()=>app.value("File contents")==="unsaved draft")
+await app.type("File contents","x")
+await app.waitUntil(()=>app.value("File contents")==="x")
 await app.press("Close editor")
+await app.waitFor("id:editor-draft-guard")
+await app.waitFor("Save changes before closing?")
+await app.press("Cancel")
+await app.waitUntil(()=>!app.count("id:editor-draft-guard"))
+if(!app.count("id:editor-surface")) throw Error("Editor closed after cancel")
+if(app.value("File contents")!=="x") throw Error("Draft lost after cancel")
+await app.press("Close editor")
+await app.waitFor("id:editor-draft-guard")
+await app.press("Discard changes")
+await app.waitUntil(()=>!app.count("id:editor-surface"))
 await app.waitFor("Changes")
+await app.press("Open file editor")
+await app.waitFor("id:editor-surface")
+await app.press("empty >> nth=1")
+await app.waitFor("Tab empty")
+await app.wait(400)
+await app.clear("File contents")
+await app.type("File contents","y")
+await app.waitUntil(()=>app.value("File contents")==="y")
 await app.window("main").pressClose()
 await app.waitFor("id:draft-guard")
-await app.waitFor("id:draft-guard >> empty")
 await app.press("Cancel")
 await app.waitUntil(()=>!app.count("id:draft-guard"))
-await app.waitFor("Changes")
 await app.window("main").pressClose()
 await app.waitFor("id:draft-guard")
 await app.press("Discard changes")
@@ -295,16 +312,37 @@ await app.press("Open file editor")
 await app.waitFor("id:editor-surface")
 await app.press("empty >> nth=1")
 await app.waitFor("Tab empty")
-await app.clear("File contents")
-await app.type("File contents","saved by guard")
-await app.waitUntil(()=>app.value("File contents")==="saved by guard")
-await app.press("Close editor")
-await app.waitFor("Changes")
-await app.window("main").pressClose()
-await app.waitFor("id:draft-guard")
-await app.press("Save all")
-await app.waitUntil(()=>!app.count("id:draft-guard"))
 await app.wait(400)
+await app.clear("File contents")
+await app.type("File contents","z")
+await app.waitUntil(()=>app.value("File contents")==="z")
+await app.press("Close editor")
+await app.waitFor("id:editor-draft-guard")
+await app.press("Save all")
+await app.waitUntil(()=>!app.count("id:editor-draft-guard") && !app.count("id:editor-surface"))
+await app.waitFor("Changes")
+await app.wait(400)
+"""
+
+DRAFT_GUARD_TAB = """
+await app.press("Open file editor")
+await app.waitFor("id:editor-surface")
+await app.press("empty >> nth=1")
+await app.waitFor("Tab empty")
+await app.wait(400)
+await app.clear("File contents")
+await app.type("File contents","t")
+await app.waitUntil(()=>app.value("File contents")==="t")
+await app.press("Close tab empty")
+await app.waitFor("id:editor-draft-guard")
+await app.press("Cancel")
+await app.waitUntil(()=>!app.count("id:editor-draft-guard"))
+if(!app.count("Tab empty")) throw Error("Tab closed after cancel")
+await app.press("Close tab empty")
+await app.waitFor("id:editor-draft-guard")
+await app.press("Save all")
+await app.waitUntil(()=>!app.count("id:editor-draft-guard") && !app.count("Tab empty"))
+await app.waitFor("Choose a file")
 """
 
 
@@ -321,8 +359,17 @@ def guard_save():
     folder, repo, path, git, drive = prepare("guard-save")
     try:
         drive(DRAFT_GUARD_SAVE, "Changes")
-        assert (repo / "empty").read_text() == "saved by guard", (repo / "empty").read_text()
+        assert (repo / "empty").read_text() == "z", (repo / "empty").read_text()
         assert path.read_text() == "new text"
+    finally:
+        folder.cleanup()
+
+
+def guard_tab():
+    folder, repo, path, git, drive = prepare("guard-tab")
+    try:
+        drive(DRAFT_GUARD_TAB, "Changes")
+        assert (repo / "empty").read_text() == "t", (repo / "empty").read_text()
     finally:
         folder.cleanup()
 
@@ -331,8 +378,9 @@ CASES = {
     "basics": ("目录树、预览、查找替换与保存", basics),
     "save": ("空文件保存与符号链接拒绝", save),
     "tabs": ("大量文件快速打开、标签溢出滚动与批量关闭", tabs),
-    "guard": ("关窗时取消与放弃未保存草稿", guard),
-    "guard-save": ("关窗时全部保存未保存草稿", guard_save),
+    "guard": ("关闭编辑页与关窗时取消和放弃未保存草稿", guard),
+    "guard-save": ("关闭编辑页时全部保存未保存草稿", guard_save),
+    "guard-tab": ("关闭标签时取消和保存未保存草稿", guard_tab),
 }
 
 
