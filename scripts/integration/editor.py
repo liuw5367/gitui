@@ -42,6 +42,8 @@ def prepare(case):
     if case == "tabs":
         for index in range(80):
             (repo / f"row-{index:02}.txt").touch()
+    if case == "guard-save":
+        path.write_text("new text")
     Path("files.local/shots").mkdir(parents=True, exist_ok=True)
 
     def drive(actions, ready="Working tree clean"):
@@ -266,10 +268,71 @@ def tabs():
         folder.cleanup()
 
 
+DRAFT_GUARD = """
+await app.press("Open file editor")
+await app.waitFor("id:editor-surface")
+await app.press("empty >> nth=1")
+await app.waitFor("Tab empty")
+await app.clear("File contents")
+await app.type("File contents","unsaved draft")
+await app.waitUntil(()=>app.value("File contents")==="unsaved draft")
+await app.press("Close editor")
+await app.waitFor("Changes")
+await app.window("main").pressClose()
+await app.waitFor("id:draft-guard")
+await app.waitFor("id:draft-guard >> empty")
+await app.press("Cancel")
+await app.waitUntil(()=>!app.count("id:draft-guard"))
+await app.waitFor("Changes")
+await app.window("main").pressClose()
+await app.waitFor("id:draft-guard")
+await app.press("Discard changes")
+await app.wait(400)
+"""
+
+DRAFT_GUARD_SAVE = """
+await app.press("Open file editor")
+await app.waitFor("id:editor-surface")
+await app.press("empty >> nth=1")
+await app.waitFor("Tab empty")
+await app.clear("File contents")
+await app.type("File contents","saved by guard")
+await app.waitUntil(()=>app.value("File contents")==="saved by guard")
+await app.press("Close editor")
+await app.waitFor("Changes")
+await app.window("main").pressClose()
+await app.waitFor("id:draft-guard")
+await app.press("Save all")
+await app.waitUntil(()=>!app.count("id:draft-guard"))
+await app.wait(400)
+"""
+
+
+def guard():
+    folder, repo, path, git, drive = prepare("guard")
+    try:
+        drive(DRAFT_GUARD, "Changes")
+        assert (repo / "empty").read_text() == "", (repo / "empty").read_text()
+    finally:
+        folder.cleanup()
+
+
+def guard_save():
+    folder, repo, path, git, drive = prepare("guard-save")
+    try:
+        drive(DRAFT_GUARD_SAVE, "Changes")
+        assert (repo / "empty").read_text() == "saved by guard", (repo / "empty").read_text()
+        assert path.read_text() == "new text"
+    finally:
+        folder.cleanup()
+
+
 CASES = {
     "basics": ("目录树、预览、查找替换与保存", basics),
     "save": ("空文件保存与符号链接拒绝", save),
     "tabs": ("大量文件快速打开、标签溢出滚动与批量关闭", tabs),
+    "guard": ("关窗时取消与放弃未保存草稿", guard),
+    "guard-save": ("关窗时全部保存未保存草稿", guard_save),
 }
 
 
