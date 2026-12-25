@@ -330,6 +330,7 @@ export function Gallery() {
                   style={{ width: layout.sidebar, height: 430, backgroundColor: colors().sidebar }}
                 >
                   <FileTree
+                    gutter={12}
                     checked={checked()}
                     check={(ids) => checked.set(ids)}
                     select={() => {}}

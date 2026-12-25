@@ -443,6 +443,7 @@ export function FileEditor(p: {
             <FileTree
               rootOnly
               revealCurrent
+              gutter={8}
               groups={[{ title: "Files", files: files() }]}
               select={show}
               current={current()}

@@ -22,7 +22,6 @@ export function Navigation(p: { page: string; change: (name: string) => void }) 
   }
   return (
     <View
-      class="px-3 py-5"
       style={{
         width: 166,
         backgroundColor: colors().sidebar,
@@ -30,43 +29,48 @@ export function Navigation(p: { page: string; change: (name: string) => void }) 
         borderColor: colors().line,
       }}
     >
-      <View class="px-2 pb-5">
-        <Label bold size="title" text={t("Settings")} />
+      <View class="px-3 pt-5">
+        <View class="px-2 pb-5">
+          <Label bold size="title" text={t("Settings")} />
+        </View>
       </View>
-      <Scroll class="flex-1">
-        <Tabs.Root
-          accessibilityLabel="Settings pages"
-          value={p.page}
-          orientation="vertical"
-          onValueChange={(v) => {
-            if (v) p.change(v);
-          }}
-        >
-          <Tabs.List class="gap-1">
-            <View class="px-2 pb-1">
-              <Label size="small" bold tone="muted" text={zh() ? "应用" : "Application"} />
-            </View>
-            {item("General", "Settings2")}
-            {item("Appearance", "Palette")}
-            {item("Shortcuts", "Keyboard")}
-            {item("Updates", "RefreshCw")}
-            <View class="px-2 pt-2 pb-1">
-              <Label size="small" bold tone="muted" text={zh() ? "代码" : "Code"} />
-            </View>
-            {item("Editor", "FileCode")}
-            {item("Diff viewer", "Columns2")}
-            <View class="px-2 pt-2 pb-1">
-              <Label size="small" bold tone="muted" text="Git" />
-            </View>
-            {item("Repositories", "FolderGit2")}
-            {item("Tools", "SlidersHorizontal")}
-            {item("Git defaults", "GitBranch")}
-            <View class="px-2 pt-2 pb-1">
-              <Label size="small" bold tone="muted" text={zh() ? "高级" : "Advanced"} />
-            </View>
-            {item("Performance", "Layers")}
-          </Tabs.List>
-        </Tabs.Root>
+      {/* 滚动容器延伸到右侧分隔线，菜单内容在内层留白，滚动条不会遮挡条目。 */}
+      <Scroll testID="settings-navigation" class="flex-1">
+        <View class="px-3 pb-5">
+          <Tabs.Root
+            accessibilityLabel="Settings pages"
+            value={p.page}
+            orientation="vertical"
+            onValueChange={(v) => {
+              if (v) p.change(v);
+            }}
+          >
+            <Tabs.List class="gap-1">
+              <View class="px-2 pb-1">
+                <Label size="small" bold tone="muted" text={zh() ? "应用" : "Application"} />
+              </View>
+              {item("General", "Settings2")}
+              {item("Appearance", "Palette")}
+              {item("Shortcuts", "Keyboard")}
+              {item("Updates", "RefreshCw")}
+              <View class="px-2 pt-2 pb-1">
+                <Label size="small" bold tone="muted" text={zh() ? "代码" : "Code"} />
+              </View>
+              {item("Editor", "FileCode")}
+              {item("Diff viewer", "Columns2")}
+              <View class="px-2 pt-2 pb-1">
+                <Label size="small" bold tone="muted" text="Git" />
+              </View>
+              {item("Repositories", "FolderGit2")}
+              {item("Tools", "SlidersHorizontal")}
+              {item("Git defaults", "GitBranch")}
+              <View class="px-2 pt-2 pb-1">
+                <Label size="small" bold tone="muted" text={zh() ? "高级" : "Advanced"} />
+              </View>
+              {item("Performance", "Layers")}
+            </Tabs.List>
+          </Tabs.Root>
+        </View>
       </Scroll>
     </View>
   );

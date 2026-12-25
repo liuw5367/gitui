@@ -364,8 +364,8 @@ export function SettingsPanel(p: { close: () => void; open: (path: string) => vo
                     action={() => folders.update((rows) => [...rows, folderRow("")])}
                   />
                 </View>
-                <Scroll style={{ maxHeight: 180, flexShrink: 1 }}>
-                  <View class="gap-2">
+                <Scroll style={{ maxHeight: 180, flexShrink: 1, marginRight: -12 }}>
+                  <View class="gap-2" style={{ paddingRight: 12 }}>
                     <Each of={folders()}>
                       {(row, i) => (
                         <View class="flex-row gap-2 items-center">
