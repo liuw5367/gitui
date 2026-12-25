@@ -19,6 +19,8 @@ import {
   chooseSide,
   selectionSides,
   sideSelection,
+  hasConflictMarkers,
+  unresolvedBlocks,
   type MergeSource,
   type SidePicks,
 } from "../git/mergeBlocks";
@@ -131,18 +133,11 @@ export function MergeViewer(p: { w: Workbench; conflict: Conflict; source: Merge
   const busy = () => !!w.writing() || w.busy().includes("Changes");
   const locked = () => busy() || confirm() || stale() || fileChoice() !== null;
 
-  const markerPrefixes = ["<<<<<<<", "|||||||", "=======", ">>>>>>>"];
-  function hasMarkers(text: string) {
-    return text
-      .split("\n")
-      .some((line) => markerPrefixes.some((prefix) => line.startsWith(prefix)));
-  }
   function resolvedAfter(i: number, list: (SidePicks | undefined)[], spans: BlockSpan[]) {
     if (sideSelection(list[i]) !== undefined) return true;
     const span = spans[i];
-    return (
-      !!span && span.manual && span.reliable && !hasMarkers(full().slice(span.start, span.end))
-    );
+    if (!span?.reliable) return !hasConflictMarkers(full());
+    return span.manual && !hasConflictMarkers(full().slice(span.start, span.end));
   }
   const resolvedAt = (i: number) => resolvedAfter(i, picks(), fullSpans());
   const index = signal(
@@ -154,9 +149,8 @@ export function MergeViewer(p: { w: Workbench; conflict: Conflict; source: Merge
       return first >= 0 ? first : (saved ?? 0);
     })(),
   );
-  const resolved = () => source.blocks.filter((_, i) => resolvedAt(i)).length;
-  const remaining = () => source.blocks.length - resolved();
-  const leftoverMarkers = () => hasMarkers(full());
+  const remaining = () => unresolvedBlocks(source, picks(), fullSpans(), full());
+  const leftoverMarkers = () => hasConflictMarkers(full());
 
   function remember() {
     w.mergeDrafts.set(path, {

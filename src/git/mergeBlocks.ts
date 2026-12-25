@@ -64,6 +64,30 @@ export type Block = {
 };
 export type MergeSource = { text: string; pathHeader: string; blocks: Block[] };
 
+const markerPrefixes = ["<<<<<<<", "|||||||", "=======", ">>>>>>>"];
+
+export function hasConflictMarkers(text: string) {
+  return text.split("\n").some((line) => markerPrefixes.some((prefix) => line.startsWith(prefix)));
+}
+
+// 块区间因跨块编辑不可靠时，按全文仍存在的冲突标记数量估算未解决块，避免状态与已清理的正文不一致。
+export function unresolvedBlocks(
+  source: MergeSource,
+  picks: (SidePicks | undefined)[],
+  spans: { start: number; end: number; manual: boolean; reliable: boolean }[],
+  text: string,
+) {
+  if (spans.some((span) => !span.reliable)) {
+    const markers = text.split("\n").filter((line) => line.startsWith("<<<<<<<")).length;
+    return Math.min(source.blocks.length, markers);
+  }
+  return source.blocks.filter((_, i) => {
+    if (sideSelection(picks[i]) !== undefined) return false;
+    const span = spans[i];
+    return !(span && span.manual && !hasConflictMarkers(text.slice(span.start, span.end)));
+  }).length;
+}
+
 // 从 Git 对空文件的新增补丁还原工作区正文。保留原始行尾和 Git 已转义的路径。
 export function addedText(patch: string) {
   if (patch.includes("\uFFFD") || patch.includes("\0") || previewLimit(patch)) return;
