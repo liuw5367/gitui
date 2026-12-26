@@ -575,7 +575,10 @@ export class Workbench extends Session {
       tab: this.tab(),
       full: this.target()?.full,
       tree: this.tree(),
-      path: this.active()?.path,
+      path: this.tab() === "Files" ? (this.editorPath() ?? undefined) : this.active()?.path,
+      source: this.active()?.source,
+      picked: this.picked().length > 1 ? this.picked().map((c) => c.sha) : undefined,
+      anchor: this.anchor,
       hunk: this.diffHunk,
     };
   }
@@ -608,6 +611,11 @@ export class Workbench extends Session {
     this.anchor = "";
     this.tree.set(false);
     this.range.set(null);
+    // 仅恢复仍打开的编辑标签，已关闭的草稿不由导航重新创建。
+    if (to.tab === "Files" && to.path && this.editorTabs().some((f) => f.path === to.path)) {
+      this.lastEditor = to.path;
+      if (this.tab() === "Files") this.editorPath.set(to.path);
+    }
     this.showTab(to.tab === "Commit" && !to.sha ? "Changes" : to.tab);
     this.target.set(to.sha ? { sha: to.sha, full: to.full } : null);
     this.history.set([]);
@@ -759,16 +767,32 @@ export class Workbench extends Session {
         this.history.set([...items.values()]);
         if (restore) {
           if (target) {
-            this.anchor = target.sha;
-            this.picked.set([target]);
+            const selection = restore.picked?.flatMap((sha) => items.get(sha) ?? []) ?? [];
+            // 翻页或改写可能使部分提交不可见，不能把残缺集合误作原有比较。
+            this.anchor = restore.anchor && items.has(restore.anchor) ? restore.anchor : target.sha;
+            this.picked.set(
+              restore.tab !== "Commit"
+                ? []
+                : selection.length === restore.picked?.length
+                  ? selection
+                  : [target],
+            );
             this.range.set(restore.range ?? null);
             this.tree.set(!!restore.tree);
             if (restore.tab === "Commit") this.showTab("Commit", restore);
           }
           const top = restore.top && items.has(restore.top) ? restore.top : "";
           if (top || target) this.target.set({ sha: target?.sha ?? top, full: restore.full, top });
-          if (restore.tab === "Changes" && restore.path)
-            this.showFile(this.files().find((f) => f.path === restore.path) ?? null);
+          if (restore.tab === "Changes" && restore.path) {
+            const file = this.files().find(
+              (f) => f.path === restore.path && f.source === restore.source,
+            );
+            if (file) {
+              this.revealChange.set(file);
+              this.showFile(file);
+              if (restore.hunk !== undefined) this.restoreHunk.set(restore.hunk);
+            }
+          }
         }
         this.more.set(newer ? trimmed || this.more() : page.more);
         if (!append && !newer) {
@@ -903,7 +927,16 @@ export class Workbench extends Session {
     this.showTab("Commit");
   }
   select(c: Commit, mods?: { platform: boolean; shift: boolean }) {
-    if (!mods?.platform && !mods?.shift && this.selected()?.sha !== c.sha) this.remember();
+    if (
+      !mods?.platform &&
+      !mods?.shift &&
+      (this.tab() !== "Commit" ||
+        this.selected()?.sha !== c.sha ||
+        this.picked().length > 1 ||
+        this.range() ||
+        this.tree())
+    )
+      this.remember();
     this.selectedStash.set(null);
     this.target.set(null);
     const all = this.history();

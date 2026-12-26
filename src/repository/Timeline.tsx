@@ -159,7 +159,7 @@ export function Timeline(p: { w: Workbench }) {
             compact
             icon="ArrowLeft"
             label="History back"
-            disabled={!p.w.trail.back()}
+            disabled={!p.w.trail.back() || p.w.busy().includes("History")}
             action={() => {
               clearTimeout(delay);
               p.w.travel(false);
@@ -169,7 +169,7 @@ export function Timeline(p: { w: Workbench }) {
             compact
             icon="ArrowRight"
             label="History forward"
-            disabled={!p.w.trail.forward()}
+            disabled={!p.w.trail.forward() || p.w.busy().includes("History")}
             action={() => {
               clearTimeout(delay);
               p.w.travel(true);

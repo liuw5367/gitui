@@ -9,6 +9,9 @@ export interface Visit {
   top?: string;
   tab: string;
   path?: string;
+  source?: string;
+  picked?: string[];
+  anchor?: string;
   hunk?: number;
   tree?: boolean;
   full?: string;
