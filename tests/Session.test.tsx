@@ -218,3 +218,42 @@ test("an externally changed patch clears only the obsolete partial inclusion", a
   expect(w.parts().get("work:b.txt")).toBe(selection);
   w.dispose();
 });
+
+test("file history steps beyond the loaded page and follows renamed paths", async () => {
+  const w = new Workbench({ root: "/tmp/file-navigation", name: "test", version: "" });
+  const git = new Git(w.repo.root);
+  git.run = async (args) => {
+    const skip = Number(args.find((arg) => arg.startsWith("--skip="))?.slice(7));
+    const size = Number(args.find((arg) => arg.startsWith("--max-count="))?.slice(12));
+    return Array.from({ length: skip ? 1 : size }, (_, i) =>
+      [
+        String(skip + i),
+        "",
+        "Test",
+        "test@example.invalid",
+        "Test",
+        "1",
+        "2",
+        "revision",
+        "\n" + (skip ? "before" : "after"),
+        "",
+      ].join("\0"),
+    ).join("");
+  };
+  let done = Promise.resolve();
+  w.read = async (key, load, apply) => {
+    if (key === "History") await (done = load(git).then(apply));
+  };
+  w.fileScope.set({ path: "after", revision: "HEAD" });
+  w.loadHistory();
+  await done;
+  const last = w.history().at(-1)!;
+  w.selected.set(last);
+  w.stepVersion(1);
+  await done;
+  expect(w.selected()?.historicalPath).toBe("before");
+  expect(w.target()?.sha).toBe(String(Number(last.sha) + 1));
+  w.stepVersion(-1);
+  expect(w.selected()?.sha).toBe(last.sha);
+  w.dispose();
+});

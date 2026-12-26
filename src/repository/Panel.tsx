@@ -669,7 +669,6 @@ function FilesPanel(p: { w: Workbench; gutter: number }) {
         {
           label: t("Show File History"),
           onSelect: () => {
-            w.switchPanel("Changes");
             w.follow(local ?? f);
           },
         },

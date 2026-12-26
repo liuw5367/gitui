@@ -599,6 +599,7 @@ export class Workbench extends Session {
     this.search.set(q.text);
     this.branches.set(q.branches ?? []);
     this.authors.set(q.authors ?? []);
+    if (!q.file) this.fileOrigin = undefined;
     this.fileScope.set(q.file ?? null);
     this.options.set(q.options ?? {});
     this.filtering.set(false);
@@ -623,14 +624,25 @@ export class Workbench extends Session {
     this.start.set(0);
     this.loadHistory(false, false, to.sha, "", to);
   }
+  private fileOrigin?: Visit;
   follow(file: Change | null) {
+    if (!file && this.fileOrigin) {
+      const origin = this.fileOrigin;
+      this.fileOrigin = undefined;
+      this.remember();
+      this.openVisit(origin);
+      return;
+    }
+    if (file && !this.fileScope()) this.fileOrigin = this.visit();
     this.remember();
     this.filtering.set(false);
     const revision =
       file?.source === "commit"
         ? (file.range?.to?.sha ?? (file.revision ?? this.selected())?.sha)
         : "HEAD";
-    this.fileScope.set(file && revision ? { path: file.path, revision } : null);
+    if (this.tab() === "Files") this.switchPanel("Changes");
+    const path = file?.source === "commit" ? file.path : (file?.oldPath ?? file?.path);
+    this.fileScope.set(path && revision ? { path, revision } : null);
     this.full.set(false);
     this.loadHistory();
   }
@@ -675,7 +687,24 @@ export class Workbench extends Session {
   private windowOptions = settings().performance;
   historyTotal = signal<number | null>(null);
   exactSha = signal("");
-  loadHistory(append = false, newer = false, locateSha = "", focusRevision = "", restore?: Visit) {
+  stepVersion(delta: number) {
+    if (!this.fileScope() || this.busy().includes("History")) return;
+    const i = this.history().findIndex((c) => c.sha === this.selected()?.sha);
+    const next = this.history()[i < 0 ? 0 : i + delta];
+    if (next) {
+      this.select(next);
+      this.target.set({ sha: next.sha });
+    } else if (i >= 0)
+      this.loadHistory(delta > 0, delta < 0, "", "", undefined, this.selected()?.sha);
+  }
+  loadHistory(
+    append = false,
+    newer = false,
+    locateSha = "",
+    focusRevision = "",
+    restore?: Visit,
+    stepFrom?: string,
+  ) {
     if (append && (!this.more() || this.busy().includes("History"))) return;
     if (newer && (!this.start() || this.busy().includes("History"))) return;
     if (!newer && !append) {
@@ -795,6 +824,14 @@ export class Workbench extends Session {
           }
         }
         this.more.set(newer ? trimmed || this.more() : page.more);
+        // 翻页期间用户可能已选中另一行，不能用迟到的相邻版本覆盖新选择。
+        if (stepFrom && this.fileScope() && this.selected()?.sha === stepFrom) {
+          const adjacent = newer ? page.rows.at(-1) : page.rows[0];
+          if (adjacent) {
+            this.select(adjacent);
+            this.target.set({ sha: adjacent.sha });
+          }
+        }
         if (!append && !newer) {
           this.exactSha.set((offset ? undefined : page.pinned) ?? "");
           if (!page.more) this.historyTotal.set(offset + items.size);

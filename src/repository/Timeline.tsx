@@ -135,14 +135,8 @@ export function Timeline(p: { w: Workbench }) {
     }
   }
   const versionIndex = () => p.w.history().findIndex((c) => c.sha === p.w.selected()?.sha);
-  function versionStep(delta: number) {
-    const i = versionIndex();
-    const next = i < 0 ? 0 : i + delta;
-    const row = p.w.history()[next];
-    if (!row || p.w.busy().includes("History")) return;
-    p.w.select(row);
-    ref?.scrollToIndex({ index: next + stashRows().length, viewPosition: 0.5, animated: false });
-  }
+  const versionPath = () =>
+    p.w.history()[versionIndex()]?.historicalPath ?? p.w.fileScope()?.path ?? "";
   // 原生列表可能刚切换数据源，丢弃仍指向旧行的点击和右键事件。
   const currentRow = (sha: string) => p.w.history().some((row) => row.sha === sha);
   return (
@@ -193,18 +187,36 @@ export function Timeline(p: { w: Workbench }) {
         >
           {(scope) => (
             <>
-              <Label text={scope().path} size="meta" bold tone="accent" grow />
+              <View
+                class="flex-1"
+                testID="version-path"
+                tooltip={
+                  <Hint
+                    label={
+                      scope().path === versionPath()
+                        ? versionPath()
+                        : scope().path + " → " + versionPath()
+                    }
+                  />
+                }
+              >
+                <Label text={versionPath()} size="meta" bold tone="accent" />
+              </View>
               <Button
                 label="Newer version"
                 compact
                 icon="ArrowUp"
-                disabled={versionIndex() <= 0}
-                action={() => versionStep(-1)}
+                disabled={
+                  p.w.busy().includes("History") ||
+                  versionIndex() < 0 ||
+                  p.w.start() + versionIndex() === 0
+                }
+                action={() => p.w.stepVersion(-1)}
               />
               <View testID="file-history-position">
                 <Label
                   text={
-                    (versionIndex() < 0 ? "–" : String(versionIndex() + 1)) +
+                    (versionIndex() < 0 ? "–" : String(p.w.start() + versionIndex() + 1)) +
                     " / " +
                     String(p.w.historyTotal() ?? "…")
                   }
@@ -217,8 +229,12 @@ export function Timeline(p: { w: Workbench }) {
                 label="Older version"
                 compact
                 icon="ArrowDown"
-                disabled={!p.w.history().length || versionIndex() === p.w.history().length - 1}
-                action={() => versionStep(1)}
+                disabled={
+                  p.w.busy().includes("History") ||
+                  !p.w.history().length ||
+                  (!p.w.more() && versionIndex() === p.w.history().length - 1)
+                }
+                action={() => p.w.stepVersion(1)}
               />
               <Button label="Exit file history" compact icon="X" action={() => p.w.follow(null)} />
             </>
