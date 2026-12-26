@@ -245,11 +245,7 @@ export function Timeline(p: { w: Workbench }) {
                   }}
                 >
                   <Label
-                    text={
-                      narrow()
-                        ? t(tab()).slice(0, 1)
-                        : t(tab()) + (count() && wide() ? " " + count() : "")
-                    }
+                    text={t(tab()) + (count() && wide() ? " " + count() : "")}
                     size="meta"
                     tone={count() ? "accent" : "ink"}
                   />

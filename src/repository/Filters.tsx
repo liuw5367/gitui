@@ -115,10 +115,11 @@ export function Filters(p: { w: Workbench; width: number; height: number; close:
             />
             <View class="flex-row gap-1 items-center">
               <Label grow text={t("Commit date")} size="meta" />
-              <Button tiny label="7 days" action={() => days(7)} />
-              <Button tiny label="30 days" action={() => days(30)} />
+              <Button small labelSize="small" label="7 days" action={() => days(7)} />
+              <Button small labelSize="small" label="30 days" action={() => days(30)} />
               <Button
-                tiny
+                small
+                labelSize="small"
                 label="Any date"
                 action={() => extra.set({ ...extra(), since: "", until: "" })}
               />
@@ -150,19 +151,22 @@ export function Filters(p: { w: Workbench; width: number; height: number; close:
             />
             <View class="flex-row gap-1">
               <Button
-                tiny
+                small
+                labelSize="small"
                 label="First parent"
                 selected={!!extra().firstParent}
                 action={() => extra.set({ ...extra(), firstParent: !extra().firstParent })}
               />
               <Button
-                tiny
+                small
+                labelSize="small"
                 label="Match case"
                 selected={!!extra().matchCase}
                 action={() => extra.set({ ...extra(), matchCase: !extra().matchCase })}
               />
               <Button
-                tiny
+                small
+                labelSize="small"
                 label="Regex"
                 selected={!!extra().regex}
                 action={() => extra.set({ ...extra(), regex: !extra().regex })}
@@ -185,7 +189,12 @@ export function Filters(p: { w: Workbench; width: number; height: number; close:
             style={dialogField()}
           />
           <If when={branch() && !!w.current()}>
-            <Button tiny label="Current" action={() => branches.set([w.current()!.full])} />
+            <Button
+              small
+              labelSize="small"
+              label="Current"
+              action={() => branches.set([w.current()!.full])}
+            />
           </If>
           <Button
             label="Select all"

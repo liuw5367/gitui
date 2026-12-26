@@ -81,7 +81,8 @@ export function ContainingBranches(p: { w: Workbench }) {
       </View>
       <If when={!!list()?.length && (open() || overflow())}>
         <Button
-          tiny
+          small
+          labelSize="small"
           label={
             open()
               ? chinese()
@@ -94,7 +95,8 @@ export function ContainingBranches(p: { w: Workbench }) {
       </If>
       <If when={!!w.errors()[key]}>
         <Button
-          tiny
+          small
+          labelSize="small"
           label={chinese() ? "重试" : "Retry"}
           action={() => retry.update((n) => n + 1)}
         />
