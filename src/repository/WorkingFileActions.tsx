@@ -86,9 +86,24 @@ export function FileDialog(p: {
     dot > 0 && !r.folder ? base.slice(0, dot) + " copy" + base.slice(dot) : base + " copy";
   const name = signal(r.action === "Rename…" ? base : r.action === "Duplicate…" ? suggested : "");
   const error = signal("");
+  let stamp = "";
+  const inspect = p.w.read(
+    "File operation",
+    (git) =>
+      git.fileStamp(r.path, r.folder).catch((e) => {
+        error.set(String(e));
+        return "";
+      }),
+    (value) => {
+      stamp = value;
+    },
+  );
+  cleanup(() => p.w.cancel("File operation"));
   const close = () => p.w.fileRequest.set(null);
   cleanup(keymap.bind("escape", close));
-  function submit() {
+  async function submit() {
+    await inspect;
+    if (!stamp || p.w.busy().includes("Changes")) return;
     if (p.w.fileRequest() !== r || p.w.writing()) return;
     try {
       destination(r, name());
@@ -98,13 +113,10 @@ export function FileDialog(p: {
     }
     const value = name();
     close();
-    const apply = () => void p.w.applyFile(r, value);
-    if (trash)
-      p.guard(
-        [...p.w.fileDrafts.keys()].filter((key) => within(key, r.path)),
-        "Save changes before closing?",
-        apply,
-      );
+    const apply = () => void p.w.applyFile({ ...r, stamp }, value);
+    const paths = trash ? [...p.w.fileDrafts.keys()].filter((key) => within(key, r.path)) : [];
+    if (paths.length)
+      p.guard(paths, "Save changes before closing?", () => p.w.fileRequest.set({ ...r }));
     else apply();
   }
   return (

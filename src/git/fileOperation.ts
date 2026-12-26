@@ -1,6 +1,6 @@
 import type { Git } from "./executor";
 export type Operation = "Rename…" | "Duplicate…" | "Move to Trash…" | "New File…" | "New Folder…";
-export type FileRequest = { action: Operation; path: string; folder: boolean };
+export type FileRequest = { stamp?: string; action: Operation; path: string; folder: boolean };
 export function checkName(name: string) {
   if (
     !name.trim() ||
@@ -50,6 +50,13 @@ function run(args){
  }else if(parent!==file||k!=="NSFileTypeRegular")throw Error("Missing file or unsupported link");
  }
  if(path && (type(file)==="NSFileTypeDirectory")!==(kind==="folder"))throw Error("File type changed");
+ // 弹窗确认期间文件可能已被替换，路径相同也不能继续操作。
+ if(action!=="folders"){
+ const attrs=fm.attributesOfItemAtPathError(file,null);
+ const stamp=["NSFileSystemNumber","NSFileSystemFileNumber","NSFileSize"].map(k=>ObjC.unwrap(attrs.objectForKey(k).description)).join(":")+":"+Number(attrs.objectForKey("NSFileModificationDate").timeIntervalSince1970);
+ if(action==="inspect")return stamp;
+ if(!args[5]||stamp!==args[5])throw Error("File changed on disk. Try again.");
+ }
  if(action==="folders"){
  const names=ObjC.deepUnwrap(fm.contentsOfDirectoryAtPathError(file,null));
  return JSON.stringify(names.filter(n=>n.toLowerCase()!==".git"&&type(file+"/"+n)==="NSFileTypeDirectory"&&!type(file+"/"+n+"/.git")));
@@ -81,6 +88,7 @@ export async function perform(git: Git, request: FileRequest, name: string) {
         throw Error("Submodule or unresolved conflict");
     }
   }
-  await git.changeFile(path, to, action, folder);
+  if (!request.stamp) throw Error("File state unavailable");
+  await git.changeFile(path, to, action, folder, request.stamp);
   return to;
 }

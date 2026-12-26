@@ -33,6 +33,7 @@ SCRIPTS = {
     "media": ("二进制与图片预览", "media.py", []),
     "blob_export": ("历史文件导出和只读副本", "blob_export.py", []),
     "image_formats": ("图片格式与尺寸", "image_formats.py", []),
+    "file_operations": ("文件管理写入保护", "file_operations.py", []),
     "editor": (
         "文件编辑器",
         "editor.py",

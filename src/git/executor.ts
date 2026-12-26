@@ -312,7 +312,29 @@ export class Git {
     const excluded = new Set(ignored.split("\0"));
     return rows.filter((n) => !excluded.has(n));
   }
-  changeFile(path: string, to: string, action: string, folder: boolean) {
+  async fileStamp(path: string, folder: boolean) {
+    if (!this.path) throw Error("Missing repository");
+    if (path) for (const part of path.split("/")) checkName(part);
+    return (
+      await this.execute(
+        "inspect",
+        "osascript",
+        [
+          "-l",
+          "JavaScript",
+          "-e",
+          fileScript,
+          this.path,
+          path,
+          "",
+          "inspect",
+          folder ? "folder" : "file",
+        ],
+        {},
+      )
+    ).trim();
+  }
+  changeFile(path: string, to: string, action: string, folder: boolean, stamp: string) {
     if (!this.path || !this.writable) throw Error("Missing writable repository");
     return this.execute(
       "file",
@@ -327,6 +349,7 @@ export class Git {
         to,
         action,
         folder ? "folder" : "file",
+        stamp,
       ],
       { timeout: 30000 },
     );
