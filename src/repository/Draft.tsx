@@ -11,7 +11,7 @@ import { shortcut } from "../settings/shortcuts";
 import { settings } from "../settings/store";
 import { uiFamily } from "../design/appearance";
 import { chinese, t } from "../settings/i18n";
-import { commit, push, upstream } from "../git/write";
+import { commit, upstream } from "../git/write";
 import { Input } from "nsh/base";
 import { Button, Label } from "../ui/Controls";
 import { cleanup, View, signal } from "nsh";
@@ -180,16 +180,8 @@ export function Draft(p: { w: Workbench; group: string }) {
       if (destination) {
         w.checkFiles(new Set());
         w.writing.set("Committed · pushing to " + destination.remote);
-        w.pushing.set(git);
-        try {
-          await push(git, destination);
-        } catch (e) {
-          throw Error(
-            String(e).includes("Cancelled")
-              ? "Committed locally. Push stopped. Verify remote status."
-              : "Committed locally. Push failed: " + String(e),
-          );
-        }
+        const sha = (await git.run(["rev-parse", "HEAD"])).trim();
+        await w.pushCreated(git, { target: destination, sha });
       }
     });
   }

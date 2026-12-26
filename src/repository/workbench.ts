@@ -1,3 +1,4 @@
+import { push, type PendingPush } from "../git/write";
 import { commitState, type CommitState } from "../git/commitScope";
 import { rangeDetails, fromBase, type Range } from "../git/range";
 import { graph } from "../git/graph";
@@ -218,6 +219,24 @@ export class Workbench extends Session {
   }
   discard = signal<Change[]>([]);
   discardAction = signal<"Delete" | "Rollback Changes">("Rollback Changes");
+  retryPush = signal<PendingPush | null>(null);
+  async pushCreated(git: Git, request: PendingPush) {
+    this.pushing.set(git);
+    try {
+      await push(git, request);
+      this.retryPush.set(null);
+    } catch (e) {
+      this.retryPush.set(request);
+      throw Error(
+        "Committed locally · " +
+          request.sha.slice(0, 8) +
+          "\n" +
+          (String(e).includes("Cancelled")
+            ? "Push stopped. Verify remote status."
+            : "Push failed · " + String(e)),
+      );
+    }
+  }
   pushing = signal<Git | null>(null);
   writing = signal("");
   notice = signal("");
@@ -255,6 +274,7 @@ export class Workbench extends Session {
         done = resolve;
       }),
     );
+    this.retryPush.set(null);
     this.writing.set(label);
     this.notice.set("");
     this.failure.set("");
@@ -289,7 +309,7 @@ export class Workbench extends Session {
     } catch (e) {
       if (!this.disposed) {
         this.finishOperation(operationId, "Failed", String(e));
-        this.failure.set(label);
+        this.failure.set(this.retryPush() ? "Push" : label);
         this.setError("Write", String(e));
       }
     } finally {
@@ -1072,9 +1092,23 @@ export class Workbench extends Session {
           loadLists(this.repo.root, settings().git.staging),
           commitState(git),
         ]);
-        return [lists.staging ? raw : await workingChanges(git, raw), lists, state] as const;
+        const rows = lists.staging ? raw : await workingChanges(git, raw);
+        const stale = new Set<string>();
+        // 钩子或外部编辑可能改变补丁。丢弃失效的部分选择，不能把它升级为整文件勾选。
+        if (this.parts().size) {
+          for (const f of rows) {
+            const id = identity(f),
+              part = this.parts().get(id);
+            if (
+              part &&
+              (await diff(git, f, null, part.context).catch(() => null))?.patch !== part.preview
+            )
+              stale.add(id);
+          }
+        }
+        return [rows, lists, state, stale] as const;
       },
-      ([rows, lists, state]) => {
+      ([rows, lists, state, stale]) => {
         this.commitState.set(state);
         this.lists.set(reconcile(lists, rows));
         this.persist();
@@ -1089,7 +1123,16 @@ export class Workbench extends Session {
           for (const key of this.mergeDrafts.keys())
             if (!unresolved.has(key)) this.mergeDrafts.delete(key);
         }
-        this.checkFiles(new Set(this.included().map(identity)));
+        const kept = new Set(
+          this.included()
+            .map(identity)
+            .filter((id) => !stale.has(id)),
+        );
+        const reviewed = this.reviewedTree();
+        const same = kept.size === this.checked().size;
+        this.checkFiles(kept);
+        if (same) this.reviewedTree.set(reviewed);
+        if (stale.size) this.setError("Selection", "File changed. Select changes again.");
         const active = this.active();
         let next: Change | undefined;
         if (completed && active?.source === "conflict" && active.path === completed) {

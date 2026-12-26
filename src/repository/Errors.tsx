@@ -68,6 +68,20 @@ export function ErrorDialog(p: { w: Workbench; close: () => void }) {
           </View>
         </Scroll>
         <View class="flex-row items-center justify-end gap-2" style={footer()}>
+          <If when={w.retryPush()}>
+            {(retry) => (
+              <Button
+                dialog
+                label="Retry push"
+                disabled={!!w.writing() || w.busy().includes("Changes")}
+                action={() => {
+                  const request = retry();
+                  acknowledge();
+                  void w.write("Push", (git) => w.pushCreated(git, request), true);
+                }}
+              />
+            )}
+          </If>
           <Button dialog primary label="OK" action={acknowledge} />
         </View>
       </View>

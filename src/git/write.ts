@@ -148,18 +148,22 @@ export async function upstream(git: Git) {
   const [ref, remote, to] = data.trim().split("\0");
   if (ref !== branch || !remote || remote === "." || !to?.startsWith("refs/heads/"))
     throw Error("Configure an upstream branch before Commit & Push");
-  return { branch, remote, to };
+  const url = await git.run(["remote", "get-url", "--push", "--all", remote]);
+  return { branch, remote, to, url };
 }
 
-export async function push(git: Git, target: Awaited<ReturnType<typeof upstream>>) {
+export type PendingPush = { target: Awaited<ReturnType<typeof upstream>>; sha: string };
+export async function push(git: Git, { target, sha }: PendingPush) {
   const current = await upstream(git);
   if (
     current.branch !== target.branch ||
     current.remote !== target.remote ||
+    current.url !== target.url ||
     current.to !== target.to
   )
     throw Error("Upstream changed. Push cancelled.");
-  const sha = (await git.run(["rev-parse", "HEAD"])).trim();
+  if ((await git.run(["rev-parse", "HEAD"])).trim() !== sha)
+    throw Error("HEAD changed. Push cancelled.");
   await git.run(
     [
       "push",

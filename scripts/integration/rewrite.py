@@ -713,7 +713,122 @@ await app.chooseMenuItem("Reset to This Commit > {label}")
             if mode=="soft": git("reset","-q","--","extra")
             extra.unlink()
 
-for case in [independent_commit,rollback_groups,revert_reset,edges,cherry,conflict,reword,squash,interactive,undo,merge_pick,blocked,partial_lines,commit_parts,amend_lines,push_parts,dense,direct,direct_line]:
+def retry_push():
+    remote=repo/".git/remote.git"
+    env["GIT_ALLOW_PROTOCOL"]="file"
+    try:
+        git("init","--bare","-q",str(remote))
+        git("remote","add","origin",str(remote))
+        git("push","-q","-u","origin","main")
+        hook=remote/"hooks/pre-receive"
+        hook.write_text('#!/bin/sh\nif test ! -e refused; then touch refused; echo rejected >&2; exit 1; fi\n')
+        hook.chmod(0o755)
+        (repo/"retry").write_text("once\n")
+        drive("""
+await app.press("Include untracked:retry")
+await app.press("Push after commit")
+await app.type("Draft","Only once")
+await app.press("Commit changes")
+await app.waitFor("View errors")
+await app.press("View errors")
+await app.waitFor("Retry push")
+await app.waitUntil(()=>app.texts().some(t=>t.includes("Committed locally")))
+await app.waitFor("Refresh")
+await app.press("Retry push")
+await app.waitUntil(()=>app.texts().includes("Push succeeded"))
+""","Changes")
+        assert git("rev-list","--count","HEAD")=="2"
+        assert git("--git-dir="+str(remote),"rev-parse","main")==git("rev-parse","HEAD")
+    finally:
+        env["GIT_ALLOW_PROTOCOL"]=""
+
+def reject_message():
+    hook=repo/".git/hooks/commit-msg"
+    hook.write_text("#!/bin/sh\necho changed >>base\necho bad-message >&2\nexit 1\n")
+    hook.chmod(0o755)
+    git("config","core.hooksPath",str(hook.parent))
+    f=repo/"base"
+    before=f.read_text()
+    f.write_text("new\n"+before)
+    tree=git("write-tree")
+    drive("""
+await app.press("base")
+await app.waitFor("Include 1")
+await app.press("Include 1")
+await app.type("Draft","Try again")
+await app.press("Commit changes")
+await app.waitFor("View errors")
+await app.waitUntil(()=>app.texts().some(t=>t.includes("0 included")))
+await app.press("View errors")
+await app.waitUntil(()=>app.texts().some(t=>t.includes("bad-message")))
+await app.press("OK")
+await app.waitUntil(()=>app.value("Draft")==="Try again")
+""","Changes")
+    assert git("write-tree")==tree and git("rev-list","--count","HEAD")=="1"
+    assert f.read_text()=="new\n"+before+"changed\n"
+    assert not list((repo/".git").glob("gitui-partial-*"))
+    git("restore","base")
+
+def stale_review():
+    # 用原生预览截图作为进程之间的就绪信号，再模拟其他客户端写入。
+    import threading
+    import time
+    for mode in ["file","branch","index","temp"]:
+        f=repo/"base"
+        f.write_text("proposed\n")
+        sha=git("rev-parse","HEAD")
+        signal=Path("files.local/shots")/("commit-guard-"+mode+".png")
+        old=signal.stat().st_mtime_ns if signal.exists() else None
+        def change():
+            for _ in range(500):
+                if signal.exists() and signal.stat().st_mtime_ns!=old:
+                    break
+                time.sleep(.04)
+            else:
+                return
+            if mode=="file":
+                f.write_text("external\n")
+            elif mode=="branch":
+                git("switch","-qc","other")
+            elif mode=="index":
+                (repo/"external").write_text("staged\n")
+                git("add","external")
+            else:
+                hook=repo/".git/hooks/pre-commit"
+                hook.write_text('#!/bin/sh\necho "index aborted" >&2\nexit 1\n')
+                hook.chmod(0o755)
+        worker=threading.Thread(target=change)
+        worker.start()
+        message={"file":"Files changed since preview","branch":"HEAD or index changed","index":"HEAD or index changed","temp":"index aborted"}[mode]
+        try:
+            drive("""
+await app.press("Include work:base")
+await app.type("Draft","Review")
+await app.press("Commit preview")
+await app.waitFor("Included diff")
+await app.screenshot("SIGNAL")
+await app.press("Close commit preview")
+await app.wait(700)
+await app.press("Commit changes")
+await app.waitFor("View errors")
+await app.press("View errors")
+await app.waitUntil(()=>app.texts().some(t=>t.includes("REASON")))
+await app.press("OK")
+await app.waitUntil(()=>app.value("Draft")==="Review")
+""".replace("SIGNAL",str(signal)).replace("REASON",message),"Changes")
+        finally:
+            worker.join()
+        assert git("rev-parse","HEAD")==sha and not list((repo/".git").glob("gitui-partial-*"))
+        assert f.read_text()==("external\n" if mode=="file" else "proposed\n")
+        if mode=="branch":
+            git("switch","-q","main")
+        if mode=="index":
+            assert git("show",":external")=="staged"
+            git("restore","--staged","external")
+            (repo/"external").unlink()
+        git("restore","base")
+
+for case in [stale_review,retry_push,reject_message,independent_commit,rollback_groups,revert_reset,edges,cherry,conflict,reword,squash,interactive,undo,merge_pick,blocked,partial_lines,commit_parts,amend_lines,push_parts,dense,direct,direct_line]:
     if len(sys.argv)>1 and case.__name__ not in sys.argv[1:]:
         continue
     with tempfile.TemporaryDirectory(dir="/private/tmp",prefix="gitui-history-") as folder:

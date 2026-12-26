@@ -83,6 +83,9 @@ SCRIPTS = {
         "历史改写、部分提交与回滚",
         "rewrite.py",
         [
+            "stale_review",
+            "retry_push",
+            "reject_message",
             "independent_commit",
             "rollback_groups",
             "revert_reset",

@@ -10,6 +10,7 @@ const zh: Record<string, string> = {
   Excluded: "未纳入",
   Hunks: "部分修改块",
   Lines: "部分行",
+  "Retry push": "重试推送",
   "Merge base": "共同祖先",
   "Swap sides": "交换方向",
   "Compare from branch": "从分支比较",

@@ -57,3 +57,5 @@ python3 scripts/performance/memory.py --cycles 30
 压力模式额外切换提交 100 次、仓库 20 次。`large.py` 检查历史搜索及快照末尾的文件读取，`memory.py` 在独立应用副本中采样。更多场景和结果见[性能说明](performance.md)。
 
 `python3 scripts/integration/run.py rewrite commit_parts amend_lines` 在临时仓库检查部分块、部分行、外部暂存、钩子拒绝、Amend 和预览结果。提交后对照 HEAD、暂存内容、工作树和临时索引清理。
+
+`python3 scripts/integration/run.py rewrite stale_review retry_push reject_message` 用临时仓库验证预览后文件被改、切到同 SHA 的另一分支、外部暂存、钩子改写后拒绝以及临时裸仓库首次拒绝推送后重试。检查本地只产生一个新提交。

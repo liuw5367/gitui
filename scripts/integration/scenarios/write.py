@@ -226,7 +226,7 @@ await app.press("Push after commit")
 await app.press("Commit changes")
 await app.waitUntil(() => app.count("View errors") === 1)
 await app.press("View errors")
-await app.waitUntil(() => app.texts().some(t => t.includes("Committed locally. Push failed")) && app.texts().includes("Local only"))
+await app.waitUntil(() => app.texts().some(t => t.includes("Committed locally") && t.includes("Push failed")) && app.texts().includes("Local only"))
 await app.press("OK")
 """,
         )
