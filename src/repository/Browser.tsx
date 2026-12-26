@@ -1,3 +1,4 @@
+import { listNavigation } from "../ui/listNavigation";
 import { appName } from "../appInfo";
 import { footer, Heading, shade, surface, dialogField } from "../ui/Dialog";
 import { browserMenu, initialPage, pendingOpen } from "../settings/menu";
@@ -9,7 +10,7 @@ import { loadSettings, settings, settingsError } from "../settings/store";
 import { SettingsPanel } from "../settings/SettingsPanel";
 import { pendingWrite, Workbench } from "./workbench";
 import { Workspace } from "./Workspace";
-import { cleanup, effect, keymap, Scroll, signal, Text, View } from "nsh";
+import { cleanup, computed, List, effect, keymap, Scroll, signal, Text, View } from "nsh";
 import { Input, TitleBar } from "nsh/base";
 import { colors, layout, type } from "../design/theme";
 import { Application } from "nsh/desktop";
@@ -185,6 +186,7 @@ export function Browser() {
     busy.set(false);
     query.set("");
     error.set("");
+    nav.reset();
     picker.set(!picker());
   }
   browserMenu.set({
@@ -239,7 +241,17 @@ export function Browser() {
     });
     return term() ? rows : rows.slice(0, 10);
   };
-  const firstMatch = () => recentMatches()[0] ?? scannedMatches()[0] ?? "";
+  const entries = computed(() => [...recentMatches(), ...scannedMatches()]);
+  const nav = listNavigation(
+    entries,
+    (path) => path,
+    () => (term() ? undefined : current()?.root),
+  );
+  function openResult(path: string) {
+    if (busy()) return;
+    if (current()?.root === path && picker()) toggle();
+    else void activate(path);
+  }
   return (
     <View class="flex-1" style={{ backgroundColor: colors().sidebar }}>
       <If when={starting() && !session()}>
@@ -290,13 +302,17 @@ export function Browser() {
               autoFocus
               onKeyDown={(e) => {
                 if (e.key === "Escape" && picker()) toggle();
+                else nav.move(e.key);
               }}
               accessibilityLabel="Repository path"
               class="flex-1"
               placeholder={t("Search or paste an absolute path")}
               value={query()}
-              onChange={(e) => query.set(e.value)}
-              onSubmit={() => activate(query().startsWith("/") ? query() : firstMatch())}
+              onChange={(e) => {
+                query.set(e.value);
+                nav.reset();
+              }}
+              onSubmit={() => openResult(query().startsWith("/") ? query() : (nav.active() ?? ""))}
               style={dialogField()}
             />
             <Button
@@ -317,56 +333,64 @@ export function Browser() {
               </Text>
             </View>
           </If>
-          <Scroll style={{ flexShrink: 1, marginRight: -12 }}>
-            <View class="gap-2" style={{ paddingRight: 12 }}>
-              <If when={!firstMatch()}>
-                <Label
-                  text={t(term() ? "No matching repositories" : "No recent repositories")}
-                  size="meta"
-                  tone="muted"
-                />
-              </If>
-              <Each of={["Recent repositories", "Scanned repositories"]}>
-                {(section) => {
-                  const recent = () => section() === "Recent repositories";
-                  const rows = () => (recent() ? recentMatches() : scannedMatches());
-                  return (
-                    <If when={rows().length}>
-                      <Label text={t(section())} size="meta" bold tone="muted" />
-                      <View>
-                        <Each of={rows()}>
-                          {(path) => (
-                            <View class="flex-row items-center gap-2 mb-0.5">
-                              <View
-                                class="flex-1 py-2 px-2 rounded-md hover:bg-black/5 dark:hover:bg-white/10"
-                                style={{
-                                  backgroundColor:
-                                    path() === current()?.root ? colors().selected : undefined,
-                                }}
-                                role="button"
-                                onPress={() => activate(path())}
-                              >
-                                <Label text={path().split("/").pop()!} bold />
-                                <Label text={path()} size="meta" tone="muted" />
-                              </View>
-                              <If when={recent()}>
-                                <Button
-                                  compact
-                                  icon="X"
-                                  label="Forget repository"
-                                  action={() => save(paths().filter((p) => p !== path()))}
-                                />
-                              </If>
-                            </View>
-                          )}
-                        </Each>
-                      </View>
+          <If when={!entries().length}>
+            <Label
+              text={t(term() ? "No matching repositories" : "No recent repositories")}
+              size="meta"
+              tone="muted"
+            />
+          </If>
+          <List
+            style={{
+              flexShrink: 1,
+              height: Math.min(480, entries().length * 60 + (entries().length ? 44 : 0)),
+            }}
+            estimatedItemSize={54}
+            each={entries()}
+            keyExtractor={(path) => path}
+            ref={(node) => nav.bind(node)}
+            onViewableItemsChange={({ viewableItems }) => nav.visible(viewableItems)}
+          >
+            {(path) => {
+              const recent = () => paths().includes(path());
+              return (
+                <View>
+                  <If when={path() === (recent() ? recentMatches() : scannedMatches())[0]}>
+                    <Label
+                      text={t(recent() ? "Recent repositories" : "Scanned repositories")}
+                      size="meta"
+                      bold
+                      tone="muted"
+                    />
+                  </If>
+                  <View class="flex-row items-center gap-2 mb-0.5">
+                    <View
+                      class="flex-1 py-2 px-2 rounded-md hover:bg-black/5 dark:hover:bg-white/10"
+                      style={{
+                        backgroundColor: path() === nav.active() ? colors().selected : undefined,
+                      }}
+                      role="button"
+                      onPress={() => openResult(path())}
+                    >
+                      <Label text={path().split("/").pop()!} bold />
+                      <Label text={path()} size="meta" tone="muted" />
+                    </View>
+                    <If when={current()?.root === path()}>
+                      <Icon name="Check" size={14} color={colors().accent} />
                     </If>
-                  );
-                }}
-              </Each>
-            </View>
-          </Scroll>
+                    <If when={recent()}>
+                      <Button
+                        compact
+                        icon="X"
+                        label="Forget repository"
+                        action={() => save(paths().filter((p) => p !== path()))}
+                      />
+                    </If>
+                  </View>
+                </View>
+              );
+            }}
+          </List>
         </View>
       </If>
       <If when={preferences()}>
