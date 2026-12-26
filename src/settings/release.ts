@@ -1,4 +1,4 @@
-import config from "../../nsh.json";
+import { repository } from "../appInfo";
 import { appInfo, openUrl, signal } from "nsh";
 import * as Storage from "./storage";
 import { promptForUpdate, shellInfo } from "nsh/updater";
@@ -8,7 +8,6 @@ export const version = shellInfo().version ?? "dev";
 const key = "gitui.update.lastAttempt";
 let started = false;
 export const checkingRelease = signal(false);
-export const repository = config.updater.github;
 
 export async function openRepository() {
   const result = await openUrl("https://github.com/" + repository);

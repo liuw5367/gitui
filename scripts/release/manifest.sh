@@ -2,12 +2,13 @@
 set -euo pipefail
 out="$1"
 notes="${2:-}"
+app_name="$(jq -er '.name' nsh.json)"
 version="$(jq -er '.version' nsh.json)"
 repo="$(jq -er '.updater.github' nsh.json)"
 key="${GITUI_UPDATE_KEY:-$HOME/.config/gitui/update-signing/release.secret}"
 [[ -s "$key" ]] || { echo "Missing NSH signing key. Set GITUI_UPDATE_KEY." >&2; exit 1; }
-mac="GitUI-$version-macos-aarch64.tar.gz"
-win="GitUI-$version-windows-x86_64.zip"
+mac="$app_name-$version-macos-aarch64.tar.gz"
+win="$app_name-$version-windows-x86_64.zip"
 test -s "$out/$mac"
 test -s "$out/$win"
 set -- --key "$key" --base-url "https://github.com/$repo/releases/download/v$version" -o "$out"

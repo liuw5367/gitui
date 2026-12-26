@@ -12,7 +12,7 @@ const patch = `diff --git a/theme.ts b/theme.ts
 @@ -18,3 +18,4 @@
  export const theme = {
 -  title: "Git",
-+  title: "GitUI · 仓库",
++  title: "仓库",
 +  compact: true,
  };
 @@ -72,3 +73,3 @@

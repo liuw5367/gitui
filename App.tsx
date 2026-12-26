@@ -1,3 +1,4 @@
+import { appName } from "./src/appInfo";
 import { installMenu } from "./src/settings/menu";
 import { settingsOpen } from "./src/settings/shortcuts";
 import { layout } from "./src/design/theme";
@@ -25,7 +26,7 @@ function App() {
   return (
     <Window
       id="main"
-      title="GitUI"
+      title={appName}
       titleBar={{ style: "hidden", controls: "system", height: layout.toolbar }}
       open={visible()}
       closeOnPress={false}

@@ -9,7 +9,7 @@ import { card } from "../card";
 
 type Props = { value: Preferences; change: (v: Partial<Preferences>) => void };
 const example = [
-  "// GitUI · 代码预览",
+  "// 代码预览",
   'import { branch, type Repository } from "./repository";',
   "",
   "export function describe(repo: Repository, includeRemotes = false): string {",

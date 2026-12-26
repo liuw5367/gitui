@@ -1,3 +1,4 @@
+import { appName } from "../appInfo";
 import { menuItems, keyTitle } from "./commands";
 import { cleanup, effect, signal } from "nsh";
 import { Menu, type MenuItem } from "nsh/desktop";
@@ -43,7 +44,7 @@ export function installMenu(reopen: () => void, gallery: () => void) {
     const item = menuItems(disabled);
     Menu.setApplicationMenu([
       {
-        label: "GitUI",
+        label: appName,
         submenu: [
           { role: "about" },
           {

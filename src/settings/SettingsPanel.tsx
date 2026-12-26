@@ -1,3 +1,4 @@
+import { appName, repository } from "../appInfo";
 import { Licenses } from "./pages/Licenses";
 import { shade, footer, surface } from "../ui/Dialog";
 import { initialPage } from "./menu";
@@ -39,7 +40,7 @@ import { ToolsPage } from "./pages/Tools";
 import { detect, runtime } from "./tools";
 import { scan } from "./scan";
 import { frequencies, type Frequency } from "./schedule";
-import { checkRelease, checkingRelease, repository, openRepository, version } from "./release";
+import { checkRelease, checkingRelease, openRepository, version } from "./release";
 
 export function SettingsPanel(p: { close: () => void; open: (path: string) => void }) {
   const page = signal(initialPage());
@@ -404,7 +405,8 @@ export function SettingsPanel(p: { close: () => void; open: (path: string) => vo
                     <View class="flex-row items-center gap-3">
                       <Icon name="GitBranch" size={26} color={colors().accent} />
                       <View class="flex-1 gap-1">
-                        <Label text={"GitUI  " + version} bold size="title" />
+                        <Label text={appName + "  " + version} bold size="title" />
+                        <Label text="Branch with clarity." size="meta" tone="muted" />
                         <Label
                           text={t("License") + " · MIT + No Claude"}
                           size="meta"

@@ -334,7 +334,7 @@ export function Gallery() {
                   <Each of={Object.keys(type) as (keyof typeof type)[]}>
                     {(size) => (
                       <Section name={size() + " · " + type[size()] + " pt"}>
-                        <Label text="GitUI · 仓库与变更" size={size()} />
+                        <Label text="仓库与变更" size={size()} />
                       </Section>
                     )}
                   </Each>
@@ -453,7 +453,7 @@ export function openGallery() {
   else
     Window.open(() => <Feedback render={Gallery} />, {
       id: "gallery",
-      title: "GitUI · Gallery",
+      title: "Gallery",
       defaultSize: { width: 850, height: 620 },
       minSize: { width: 650, height: 440 },
     });

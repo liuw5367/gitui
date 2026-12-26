@@ -2,7 +2,7 @@ import { signal } from "nsh";
 import { transition } from "../design/theme";
 
 export const repositories = [
-  { name: "GitUI", branch: "develop", topic: "workspace" },
+  { name: "gitui", branch: "develop", topic: "workspace" },
   { name: "reader-web", branch: "main", topic: "reader" },
   { name: "Mirage", branch: "feature/audio", topic: "audio" },
 ];

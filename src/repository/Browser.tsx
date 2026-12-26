@@ -1,3 +1,4 @@
+import { appName } from "../appInfo";
 import { footer, Heading, shade, surface, dialogField } from "../ui/Dialog";
 import { browserMenu, initialPage, pendingOpen } from "../settings/menu";
 import { shortcut, settingsOpen } from "../settings/shortcuts";
@@ -276,7 +277,7 @@ export function Browser() {
           <View class="flex-row items-center gap-2">
             <Icon name="FolderGit2" size={22} color={colors().accent} />
             <Label
-              text={current() ? t("Switch repository") : "GitUI"}
+              text={current() ? t("Switch repository") : appName}
               size={current() ? "title" : "heading"}
               bold
               grow

@@ -183,7 +183,7 @@ History 仍使用原生 List 和原分页窗口。预建行保留标题与交互
 ### 用实际打包宿主复测
 
 ```sh
-python3 scripts/performance/memory.py --runner .nsh/package/review/GitUI.app/Contents/MacOS/GitUI --idle --cycles 3 --regions
+python3 scripts/performance/memory.py --runner .nsh/package/review/Zars.app/Contents/MacOS/Zars --idle --cycles 3 --regions
 ```
 
 `--runner` 将本机可信的可执行文件复制到临时测试包并对副本临时签名。原包保持不变。探针关闭更新检查，使用临时仓库和带计数器的应用代码。与 `--linked` 互斥。

@@ -1,3 +1,4 @@
+import { appName } from "../src/appInfo";
 import { Feedback } from "../src/ui/Feedback";
 import { cleanup, keymap, mount, signal } from "nsh";
 import { Application, Window } from "nsh/desktop";
@@ -16,7 +17,7 @@ function App() {
   return (
     <Window
       id="main"
-      title="GitUI"
+      title={appName}
       open={visible()}
       onOpenChange={(event) => visible.set(event.open)}
       defaultSize={{ width: 1160, height: 740 }}

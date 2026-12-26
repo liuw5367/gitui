@@ -5,8 +5,9 @@ tag="$1"
 commit="$2"
 notes="$3"
 out="$4"
-archive="$out/GitUI-${tag#v}-macos-aarch64.tar.gz"
-assets=("$archive" "$out/GitUI-${tag#v}-windows-x86_64.zip" "$out/SHA256SUMS" "$out/latest.json" "$out/latest.json.sig")
+app_name="$(jq -er '.name' nsh.json)"
+archive="$out/$app_name-${tag#v}-macos-aarch64.tar.gz"
+assets=("$archive" "$out/$app_name-${tag#v}-windows-x86_64.zip" "$out/SHA256SUMS" "$out/latest.json" "$out/latest.json.sig")
 for file in "$notes" "${assets[@]}"; do test -s "$file"; done
 
 (cd "$out" && shasum -a 256 -c SHA256SUMS)
@@ -35,7 +36,7 @@ if [[ -n "$existing" ]]; then
     exit 0
   fi
 else
-  gh release create "$tag" --draft --target "$commit" --title "GitUI $tag" --notes-file "$notes"
+  gh release create "$tag" --draft --target "$commit" --title "$app_name $tag" --notes-file "$notes"
 fi
 
 # 重跑只覆盖同一草稿的附件。上传全部成功后才公开。

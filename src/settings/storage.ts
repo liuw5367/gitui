@@ -12,7 +12,7 @@ async function load() {
   if (await exists(path())) {
     data = JSON.parse(await readFile(path(), "utf8")) as Data;
     if (!data || typeof data !== "object" || Array.isArray(data))
-      throw Error("GitUI storage.json must contain an object");
+      throw Error("storage.json must contain an object");
     return data;
   }
   data = {};

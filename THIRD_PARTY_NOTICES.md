@@ -1,6 +1,6 @@
 # 第三方软件声明
 
-GitUI 的项目许可仅适用于项目自身的代码和文档。下列组件保留各自的版权与许可。
+Zars 的项目许可仅适用于项目自身的代码和文档。下列组件保留各自的版权与许可。
 
 ## Native Shell (NSH) 0.11.0
 
@@ -16,7 +16,7 @@ Copyright 2026 Morris Liu
 
 ## Lucide 与 Feather
 
-GitUI 使用 Lucide 图标，包含源自 Feather 的图标。[Lucide](https://lucide.dev/) · [ISC 和 MIT 许可、版权声明及图标清单](src/ui/LUCIDE-LICENSE)
+Zars 使用 Lucide 图标，包含源自 Feather 的图标。[Lucide](https://lucide.dev/) · [ISC 和 MIT 许可、版权声明及图标清单](src/ui/LUCIDE-LICENSE)
 
 ## 发行范围
 

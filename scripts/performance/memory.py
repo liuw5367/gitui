@@ -32,7 +32,7 @@ parser.add_argument("--timeline-only",action="store_true",help="omit both commit
 parser.add_argument("--no-diff-view",action="store_true",help="read patches but omit the native DiffView")
 parser.add_argument("--simple-list",action="store_true")
 host=parser.add_mutually_exclusive_group()
-host.add_argument("--runner",type=Path,help="copy an existing local GitUI executable into the temporary probe")
+host.add_argument("--runner",type=Path,help="copy an existing local application executable into the temporary probe")
 host.add_argument("--linked",action="store_true",help="allow NSH to find the local linker for packaging only")
 parser.add_argument("--editor-control",choices=["plain","hidden"],help="compare editor with highlighting or native view removed")
 parser.add_argument("--history-size",type=int,default=3000,choices=[3000,100000])
@@ -122,7 +122,7 @@ with tempfile.TemporaryDirectory(dir="/private/tmp", prefix="gitui-perf-") as di
         content=file.read_text()
         assert old in content, (name,old)
         file.write_text(content.replace(old,new,1))
-    # 探针使用独立应用 ID 的 NSH 存储，避免访问真实 GitUI 的配置目录。
+    # 探针使用独立应用 ID 的 NSH 存储，避免访问真实应用的配置目录。
     inject("src/settings/storage.ts","let testStorage: typeof LegacyStorage | undefined;","let testStorage: typeof LegacyStorage | undefined = LegacyStorage;")
     # 性能测试不访问 GitHub。
     inject("src/repository/Browser.tsx","if (alive) void checkOnLaunch","if (false) void checkOnLaunch")

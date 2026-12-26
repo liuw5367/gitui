@@ -1,3 +1,4 @@
+import { appName } from "../src/appInfo";
 import { expect, open, test } from "nsh/test";
 
 test("desktop entry", async () => {
@@ -62,7 +63,7 @@ test("repository switches keep only independent input drafts", async () => {
   await app.press("Mirage");
   expect(app.value("Draft")).toBe("");
   await app.press("Switch repository");
-  await app.press("GitUI");
+  await app.press("gitui");
   expect(app.value("Draft")).toBe("draft one");
 });
 
@@ -73,6 +74,7 @@ test("Welcome and invalid path", async () => {
     height: 600,
     storage: {},
   });
+  expect(app.texts()).toContain(appName);
   await app.type("Repository path", "/missing-gitui-test");
   await app.press("Open");
   await app.waitUntil(() => app.texts().some((t) => t.includes("Error")));
@@ -177,6 +179,7 @@ test("Updates shows the project license and links to the release repository", as
   const app = await open("./DesktopPreview.tsx", { platform: "macos", width: 850, height: 640 });
   await app.press("Settings");
   await app.press("Updates");
+  expect(app.texts()).toContain("Branch with clarity.");
   expect(app.texts()).toContain("License · MIT + No Claude");
   await app.press("liuw5367/gitui");
   expect(app.openedUrls()).toContain("https://github.com/liuw5367/gitui");

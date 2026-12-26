@@ -73,7 +73,7 @@ export function AppearancePage(p: { value: Appearance; change: (v: Appearance) =
         </View>
         <Label bold size="meta" tone="muted" text={zh() ? "界面预览" : "Preview"} />
         <View class="p-3 gap-2" style={card()}>
-          <Label bold text="GitUI · Aa 0123 中文" size="title" />
+          <Label bold text="Aa 0123 中文" size="title" />
           <View class="flex-row gap-2">
             <Label grow text="feat: 优化设置页面" size="meta" />
             <Label mono text="a83f0d21" tone="accent" size="small" />
