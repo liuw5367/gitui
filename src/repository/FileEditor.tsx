@@ -1,3 +1,6 @@
+import { DocumentModes, type DocumentMode } from "../ui/files/DocumentModes";
+import { splitPreference } from "../ui/split";
+import { mergeScroll } from "../ui/diff/mergeScroll";
 import { SvgPreview, svgPath } from "../ui/diff/SvgPreview";
 import { tabTitles, languageName } from "../ui/files/editorStatus";
 import { computed } from "nsh";
@@ -16,7 +19,7 @@ import { shortcut, shortcutLabel } from "../settings/shortcuts";
 import { t } from "../settings/i18n";
 import { cleanup, effect, untracked, keymap, signal, Scroll, View } from "nsh";
 import { Menu } from "nsh/desktop";
-import { Editor, DiffView } from "nsh/base";
+import { Editor, DiffView, type EditorRef } from "nsh/base";
 import type { ContextMenuEvent, ViewRef } from "nsh/types";
 import { UnsupportedDocument, openDocument, saveDocument, type Document } from "../git/editor";
 import type { Change } from "../git/parse";
@@ -39,18 +42,35 @@ export function FileEditor(p: {
   const original = signal<Document | null>(null),
     text = signal("");
   const preview = signal(false);
-  const mode = signal("Code");
-  const modes = new Map<string, string>();
+  let sourceEditor: EditorRef | undefined;
+  const mode = signal<DocumentMode>("Code");
+  const ratio = splitPreference("layout.markdown", 0.5, 0.25, 0.75);
+  let origin = 0;
+  const split = () => rendered() && mode() === "Split";
+  const linked = mergeScroll(
+    () => [],
+    () => 1,
+    () => true,
+    undefined,
+    split,
+  );
+  cleanup(linked.clear);
+  const editorWidth = () => Math.min(width() - 220, Math.max(220, width() * ratio.value()));
+
   const wide = () => width() >= 630;
   const markdown = () =>
     !!original() &&
     (markdownPath(current()?.path ?? "") || svgPath(current()?.path ?? "")) &&
     text().length <= 524288;
   const rendered = () => markdown() && (mode() === "Preview" || (mode() === "Split" && wide()));
-  function chooseMode(next: string) {
+  function chooseMode(next: DocumentMode) {
     find.visible.set(false);
-    modes.set(current()!.path, next);
+    linked.suspend();
+    const saved = location();
+    if (saved) saved.mode = next;
     mode.set(next);
+    if (next === "Preview") sourceEditor?.blur();
+    else sourceEditor?.focus();
   }
 
   const annotate = w.editorBlame,
@@ -366,12 +386,11 @@ export function FileEditor(p: {
     unavailable.set(false);
     column.set(1);
     current.set(file);
+    linked.clear();
     mode.set(
-      (file.path === start && startLine !== null) ||
-        file.path.toLowerCase().endsWith(".mdx") ||
-        svgPath(file.path)
+      file.path === start && startLine !== null
         ? "Code"
-        : (modes.get(file.path) ?? "Preview"),
+        : (w.editorLocations.get(file.path)?.mode ?? "Code"),
     );
     w.editorPath.set(file.path);
     if (!w.editorLocations.has(file.path)) w.editorLocations.set(file.path, {});
@@ -610,19 +629,7 @@ export function FileEditor(p: {
                 </View>
               </Scroll>
               <If when={markdown() && !preview()}>
-                <View class="flex-row items-center gap-1 px-1">
-                  <Each of={wide() ? ["Code", "Split", "Preview"] : ["Code", "Preview"]}>
-                    {(item) => (
-                      <Button
-                        small
-                        tiny
-                        label={item()}
-                        selected={item() === (mode() === "Split" && !wide() ? "Code" : mode())}
-                        action={() => chooseMode(item())}
-                      />
-                    )}
-                  </Each>
-                </View>
+                <DocumentModes mode={mode()} wide={wide()} change={chooseMode} />
               </If>
             </View>
           </If>
@@ -709,10 +716,23 @@ export function FileEditor(p: {
               when={preview()}
               else={
                 <View class="flex-1 flex-row">
-                  <If when={!rendered() || mode() === "Split"}>
+                  <View
+                    style={{
+                      display: rendered() && !split() ? "none" : "flex",
+                      width: split() ? editorWidth() : "100%",
+                    }}
+                    onWheel={() => linked.claim(0)}
+                    onMouseMove={(e) => {
+                      if (e.pressedButton) linked.claim(0);
+                    }}
+                    onFocusIn={() => linked.claim(0)}
+                    onKeyDown={() => linked.claim(0)}
+                  >
                     <Editor
                       ref={(node) => {
+                        sourceEditor = node;
                         find.attach(node);
+                        linked.attach(0, node);
                         if (startLine === null || current()?.path !== start) {
                           const saved = location();
                           if (saved?.selections) {
@@ -755,6 +775,7 @@ export function FileEditor(p: {
                       onScroll={(e) => {
                         const l = location();
                         if (l) l.offset = e.offset;
+                        linked.scroll(0, e);
                       }}
                       onSelectionChange={(e) => {
                         const l = location();
@@ -770,6 +791,20 @@ export function FileEditor(p: {
                       softWrap={prefs().wrap}
                       highlighting={prefs().syntax}
                     />
+                  </View>
+                  <If when={split()}>
+                    <View
+                      accessibilityLabel="Resize document preview"
+                      hitSlop={{ left: 3, right: 3 }}
+                      style={{ width: 1, cursor: "col-resize", backgroundColor: colors().line }}
+                      onTouchStart={(e) => {
+                        ratio.begin();
+                        linked.suspend();
+                        origin = editorWidth() - e.pageX;
+                      }}
+                      onTouchMove={(e) => ratio.move((origin + e.pageX) / width())}
+                      onTouchEnd={() => ratio.save()}
+                    />
                   </If>
                   <If when={rendered()}>
                     <If
@@ -778,6 +813,7 @@ export function FileEditor(p: {
                         <Markdown
                           root={w.repo.root}
                           position={location()}
+                          linked={linked}
                           source={{ path: current()!.path, label: "Working Tree" }}
                           text={text()}
                           open={(path) => {

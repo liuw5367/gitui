@@ -1,3 +1,4 @@
+import { DocumentModes, type DocumentMode } from "../ui/files/DocumentModes";
 import { VersionActions } from "../ui/files/VersionActions";
 import { svgPath } from "../ui/diff/SvgPreview";
 import { RenderedPreview } from "../ui/diff/RenderedPreview";
@@ -92,9 +93,11 @@ function Preview(p: {
   });
   const file = w.active;
   const rendered = signal(false);
+  const snapshotMode = signal<DocumentMode>("Preview");
   effect(() => {
     w.preview();
     rendered.set(false);
+    snapshotMode.set("Preview");
   });
   const sources = computed(() => {
     const row = file();
@@ -119,6 +122,12 @@ function Preview(p: {
       row.object && revision ? { ...target, ref: revision.sha } : target,
     );
   });
+  const snapshot = () =>
+    !!file()?.object &&
+    !!preview().text &&
+    sources().length === 1 &&
+    markdownPath(file()?.path ?? "");
+  const snapshotSplit = () => snapshotMode() === "Split" && width() >= 630;
   const patch = () => (rendered() ? undefined : preview().patch);
   const covered = () => w.editorPath() !== null || !!w.version();
   const shortcutEnabled = () =>
@@ -481,7 +490,14 @@ function Preview(p: {
               <If when={preview().media ?? preview().binary}>
                 {(files) => <VersionActions root={w.repo.root} files={files()} />}
               </If>
-              <If when={sources().length && (preview().patch || preview().text)}>
+              <If when={snapshot()}>
+                <DocumentModes
+                  wide={width() >= 630}
+                  mode={snapshotMode()}
+                  change={snapshotMode.set}
+                />
+              </If>
+              <If when={!snapshot() && sources().length && (preview().patch || preview().text)}>
                 <Button
                   compact
                   icon={rendered() ? "FileCode" : "Columns2"}
@@ -586,10 +602,24 @@ function Preview(p: {
               <SearchBar />
             </If>
             <If
-              when={rendered()}
-              else={<DiffPane error={!net() && !loadingNet() ? w.errors().Diff : undefined} />}
+              when={snapshot()}
+              else={
+                <If
+                  when={rendered()}
+                  else={<DiffPane error={!net() && !loadingNet() ? w.errors().Diff : undefined} />}
+                >
+                  <RenderedPreview root={w.repo.root} targets={sources()} />
+                </If>
+              }
             >
-              <RenderedPreview root={w.repo.root} targets={sources()} />
+              <View class="flex-row flex-1 min-h-0">
+                <If when={snapshotMode() !== "Preview"}>
+                  <DiffPane />
+                </If>
+                <If when={snapshotMode() === "Preview" || snapshotSplit()}>
+                  <RenderedPreview root={w.repo.root} targets={sources()} />
+                </If>
+              </View>
             </If>
           </View>
         )}

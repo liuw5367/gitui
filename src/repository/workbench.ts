@@ -1,3 +1,4 @@
+import type { DocumentMode } from "../ui/files/DocumentModes";
 import { type FileRequest, within, perform } from "../git/fileOperation";
 import { openDocument as readRenamed } from "../git/editor";
 import { resolvedPatch, type HistoryMerge } from "../git/historyMerge";
@@ -349,7 +350,12 @@ export class Workbench extends Session {
   editorTabs = signal<Change[]>([]);
   editorLocations = new Map<
     string,
-    { readerY?: number; selections?: EditorSelection[]; offset?: { x: number; y: number } }
+    {
+      mode?: DocumentMode;
+      readerY?: number;
+      selections?: EditorSelection[];
+      offset?: { x: number; y: number };
+    }
   >();
   fileRequest = signal<FileRequest | null>(null);
   revealSequence = signal(0);

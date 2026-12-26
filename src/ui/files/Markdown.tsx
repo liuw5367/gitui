@@ -1,3 +1,4 @@
+import type { mergeScroll } from "../diff/mergeScroll";
 import { effect, Image, openUrl, Scroll, signal } from "nsh";
 import { TextView, type TextViewRef } from "nsh/base";
 import { Git } from "../../git/executor";
@@ -81,9 +82,12 @@ export function Markdown(p: {
   text: string;
   open?: (path: string) => void;
   position?: { readerY?: number };
+  linked?: ReturnType<typeof mergeScroll>;
 }) {
   const queue = imageQueue();
   const position = p.position;
+  const linked = p.linked;
+  effect(() => () => linked?.detach(1));
   let ref: TextViewRef | undefined;
   const body = signal(p.text);
   effect(() => {
@@ -115,11 +119,19 @@ export function Markdown(p: {
     <Scroll
       class="flex-1"
       testID="markdown-preview"
+      onWheel={() => linked?.claim(1)}
+      onMouseMove={(e) => {
+        if (e.pressedButton) linked?.claim(1);
+      }}
+      onFocusIn={() => linked?.claim(1)}
+      onKeyDown={() => linked?.claim(1)}
       ref={(node) => {
+        linked?.attach(1, { setScrollOffset: ({ y }) => node.scrollTo({ y, animated: false }) });
         if (position?.readerY) node.scrollTo({ y: position.readerY, animated: false });
       }}
       onScroll={(e) => {
         if (position) position.readerY = e.offset.y;
+        linked?.scroll(1, e);
       }}
     >
       <TextView
