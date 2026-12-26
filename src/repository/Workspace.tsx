@@ -132,6 +132,9 @@ export function Workspace(p: {
             <>
               <If when={w.quickFile()}>
                 <QuickFile
+                  loading={w.busy().includes("Working files")}
+                  error={w.errors()["Working files"]}
+                  retry={() => w.loadWorkingFiles()}
                   files={[
                     ...w
                       .recentFiles()
@@ -500,7 +503,13 @@ function SessionToolbar(
             />
           </If>
           <If when={w.tab() === "Files"}>
-            <Button compact icon="PanelLeft" label="Toggle file tree" action={sidebar} />
+            <Button
+              compact
+              icon="PanelLeft"
+              label="Toggle file tree"
+              shortcut={shortcutLabel("sidebar")}
+              action={sidebar}
+            />
             <Button
               compact
               icon="FolderOpen"
@@ -544,9 +553,16 @@ function SessionToolbar(
               return <Tools />;
             }}
           </If>
-          <Button label="Git output" icon="RotateCcwClock" compact action={toggleOutput} />
+          <Button
+            label="Git output"
+            shortcut={shortcutLabel("activity")}
+            icon="RotateCcwClock"
+            compact
+            action={toggleOutput}
+          />
           <Button
             label="Settings"
+            shortcut={shortcutLabel("settings")}
             compact
             icon="Settings2"
             disabled={!!w.writing()}

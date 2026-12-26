@@ -184,3 +184,19 @@ test("Updates shows the project license and links to the release repository", as
   await app.press("liuw5367/gitui");
   expect(app.openedUrls()).toContain("https://github.com/liuw5367/gitui");
 });
+
+test("document mode icons remain compact and operable in both appearances", async () => {
+  for (const colorScheme of ["light", "dark"] as const) {
+    const app = await open("./GalleryPreview.tsx", {
+      platform: "macos",
+      width: 820,
+      height: 760,
+      colorScheme,
+    });
+    for (const label of ["Code", "Split", "Preview"]) {
+      const button = app.layout(label)!;
+      expect(button.width <= 32).toBe(true);
+      await app.press(label);
+    }
+  }
+});

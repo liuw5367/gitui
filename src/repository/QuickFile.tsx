@@ -5,7 +5,7 @@ import { colors } from "../design/theme";
 import { t } from "../settings/i18n";
 import type { Change } from "../git/parse";
 import { dialogField, shade, surface } from "../ui/Dialog";
-import { Label } from "../ui/Controls";
+import { Button, Label } from "../ui/Controls";
 import { Icon } from "../ui/Icon";
 import { fileIcon } from "../ui/files/appearance";
 
@@ -30,7 +30,14 @@ export function fileMatches(files: Change[], value: string) {
   }
   return buckets.flat().slice(0, 10);
 }
-export function QuickFile(p: { files: Change[]; open: (f: Change) => void; close: () => void }) {
+export function QuickFile(p: {
+  loading: boolean;
+  error?: string;
+  retry: () => void;
+  files: Change[];
+  open: (f: Change) => void;
+  close: () => void;
+}) {
   const query = signal(""),
     cursor = signal(0),
     hits = computed(() => fileMatches(p.files, query()));
@@ -64,8 +71,17 @@ export function QuickFile(p: { files: Change[]; open: (f: Change) => void; close
             if (f && !composing()) p.open(f);
           }}
         />
-        <If when={!hits().length}>
-          <Label text={t("No matches")} tone="muted" />
+        <If when={p.loading}>
+          <Label text={t("Loading…")} tone="muted" />
+        </If>
+        <If when={!p.loading && p.error}>
+          <View class="flex-row items-center gap-2" selectable>
+            <Label text={p.error ?? ""} tone="negative" grow />
+            <Button small label="Retry" action={p.retry} />
+          </View>
+        </If>
+        <If when={!p.loading && !p.error && !hits().length}>
+          <Label text={t(query().trim() ? "No results" : "No files")} tone="muted" />
         </If>
         <Each of={hits()}>
           {(file, i) => (

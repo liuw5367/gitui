@@ -1,3 +1,4 @@
+import { shortcutLabel } from "../settings/shortcuts";
 import { fileMenu } from "./WorkingFileActions";
 import type { HistoryPatch } from "../git/historyPatch";
 import { openExternalFile } from "../ui/files/ExternalFileActions";
@@ -480,6 +481,12 @@ export function Panel(p: { w: Workbench; width: number }) {
       <Segments
         label="Workspace"
         options={["Changes", "Branches", w.tab() === "Commit" ? "Commit" : "Files"]}
+        shortcuts={{
+          Changes: shortcutLabel("changes"),
+          Branches: shortcutLabel("branches"),
+          Files: shortcutLabel("files"),
+          Commit: shortcutLabel("details"),
+        }}
         badge={badge()}
         close={{
           item: "Commit",

@@ -281,6 +281,7 @@ export function Segments(p: {
   value: string;
   change: (v: string) => void;
   disabled?: string;
+  shortcuts?: Record<string, string>;
   badge?: { item: string; text: string; hint: string; warning: boolean };
   close?: { item: string; label: string; action: () => void };
 }) {
@@ -305,12 +306,17 @@ export function Segments(p: {
               class={item() === p.badge?.item ? "flex-[1.25]" : "flex-1"}
             >
               <View
+                tooltip={
+                  p.shortcuts?.[item()] ? (
+                    <Hint label={item()} shortcut={p.shortcuts[item()]} />
+                  ) : undefined
+                }
                 class="flex-row items-center justify-center hover:bg-black/5 dark:hover:bg-white/10 active:opacity-60"
                 style={{
                   height: layout.segment,
                   borderRadius: layout.radius,
                   opacity: item() === p.disabled ? 0.45 : 1,
-                  backgroundColor: p.value === item() ? colors().canvas : undefined,
+                  backgroundColor: p.value === item() ? colors().selected : undefined,
                 }}
               >
                 <Label text={t(item())} size="meta" bold={p.value === item()} />

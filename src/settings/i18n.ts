@@ -182,6 +182,8 @@ const zh: Record<string, string> = {
   "Last changed block": "定位上次处理的冲突块",
   "Reset block": "重置块",
   "Loading authors\u2026": "正在加载作者…",
+  "No files": "没有文件",
+  Retry: "重试",
   "No results": "没有匹配项",
   Diff: "差异",
   Locate: "定位",
