@@ -44,7 +44,10 @@ export function Favorite(p: { w: Workbench; full: string; dense?: boolean }) {
   );
 }
 
-export function BranchPicker(p: { w: Workbench; compareTo?: Ref }) {
+export function BranchPicker(p: {
+  w: Workbench;
+  compareTo?: Pick<Ref, "sha" | "name"> & { full?: string };
+}) {
   const w = p.w;
   const query = signal("");
   const matches = computed(() => {

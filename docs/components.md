@@ -136,3 +136,5 @@ Browser 成功打开不同工作树时创建独立 Workbench。Workspace 保留�
 默认浅色和深色主题保留原有选中背景。启用系统强调色时，选中背景由画布色与强调色混合。主按钮悬停使用 `accentHover`，选中按钮悬停使用 `selectedHover`，键盘焦点环使用 `focusRing`。Gallery 的 Colors 页显示当前色值。
 
 Gallery 的 Control states 页使用真实按钮、复选框、单选、搜索单选和命令菜单。三组分别以普通、选中和禁用状态打开。可移动指针检查悬停，按 Tab 对照焦点环。菜单只更新预览文字，不执行 Git 命令。
+
+Commit 详情使用紧凑 Sha，复制完整 ID。FileTree 只在分组启用 summary 时按过滤后的成员汇总行数，仓库浏览与普通工作区不受影响。文件数量紧跟分组名，统计沿用 ChangeStats。

@@ -1,6 +1,7 @@
 import type { Change } from "../../git/parse";
 export type Mode = "List" | "Tree" | "Compact";
 export interface Group {
+  summary?: boolean;
   listId?: string;
   active?: boolean;
   custom?: boolean;
@@ -8,6 +9,7 @@ export interface Group {
   files: Change[];
 }
 export interface Row {
+  stats?: { added: number; deleted: number };
   listId?: string;
   active?: boolean;
   custom?: boolean;
@@ -123,6 +125,16 @@ export function rows(
       depth: 0,
       members: selectable ? files.filter((f) => f.source !== "conflict").map(identity) : undefined,
       count: files.length,
+      stats:
+        group.summary && files.some((f) => f.added !== undefined || f.deleted !== undefined)
+          ? files.reduce(
+              (sum, f) => ({
+                added: sum.added + (f.added ?? 0),
+                deleted: sum.deleted + (f.deleted ?? 0),
+              }),
+              { added: 0, deleted: 0 },
+            )
+          : undefined,
       open: files.length ? true : undefined,
       root: true,
     });

@@ -502,7 +502,7 @@ export function FileTree(p: {
                 size="meta"
                 tone={statusTone(row().file?.status)}
                 bold={!row().depth}
-                grow
+                grow={!row().stats}
               />
               <If when={row().folder}>
                 <View style={{ maxWidth: 60 }}>
@@ -514,6 +514,14 @@ export function FileTree(p: {
               </If>
               <If when={row().count !== undefined}>
                 <Label text={String(row().count)} size="small" tone="muted" />
+              </If>
+              <If when={row().stats}>
+                {(stats) => (
+                  <>
+                    <View class="flex-1" />
+                    <ChangeStats summary added={stats().added} deleted={stats().deleted} />
+                  </>
+                )}
               </If>
               <If when={row().file}>
                 {(file) => (

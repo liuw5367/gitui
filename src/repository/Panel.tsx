@@ -35,7 +35,11 @@ export function Panel(p: { w: Workbench; width: number }) {
       ? w.groups()
       : commit()
         ? (w.detail().groups ?? [
-            { title: w.tree() ? "Repository files" : "Changed files", files: w.detail().files },
+            {
+              summary: !w.tree(),
+              title: w.tree() ? "Repository files" : "Changed files",
+              files: w.detail().files,
+            },
           ])
         : [],
   );

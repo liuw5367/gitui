@@ -26,7 +26,7 @@ function ShortSha(p: { value: string }) {
   return <Label text={shortSha(p.value)} mono size="small" tone="accent" />;
 }
 
-export function Sha(p: { value: string; label?: string; toggle?: () => void }) {
+export function Sha(p: { value: string; label?: string; tiny?: boolean; toggle?: () => void }) {
   return (
     <View class="flex-row items-center">
       <If when={p.toggle} else={<ShortSha value={p.value} />}>
@@ -34,7 +34,7 @@ export function Sha(p: { value: string; label?: string; toggle?: () => void }) {
           <ShortSha value={p.value} />
         </View>
       </If>
-      <CopyButton label={p.label ?? "Copy full SHA"} text={p.value} />
+      <CopyButton tiny={p.tiny} label={p.label ?? "Copy full SHA"} text={p.value} />
     </View>
   );
 }
