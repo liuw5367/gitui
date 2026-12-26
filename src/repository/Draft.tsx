@@ -1,3 +1,4 @@
+import { pickerEscape } from "../ui/listNavigation";
 import { containingBranches } from "../git/refs";
 import { splitPreference } from "../ui/split";
 import type { InputRef } from "nsh/types";
@@ -69,6 +70,11 @@ export function Draft(p: { w: Workbench; group: string }) {
   const finding = signal(false),
     query = signal(""),
     cursor = signal(0);
+  const closeSearch = () => {
+    finding.set(false);
+    input?.focus();
+  };
+  const composing = pickerEscape(closeSearch, finding);
   const matches = computed(() =>
     recent().filter((m) => m.toLowerCase().includes(query().trim().toLowerCase())),
   );
@@ -437,20 +443,16 @@ export function Draft(p: { w: Workbench; group: string }) {
                 query.set(e.value);
                 cursor.set(0);
               }}
+              onCompositionChange={(e) => composing.set(e.composing)}
               onKeyDown={(e) => {
-                if (e.key === "Escape") finding.set(false);
+                if (composing()) return;
                 if (e.key === "ArrowDown")
                   cursor.set(Math.max(0, Math.min(cursor() + 1, matches().length - 1)));
                 if (e.key === "ArrowUp") cursor.set(Math.max(0, cursor() - 1));
               }}
-              onSubmit={() => useMessage(matches()[cursor()])}
+              onSubmit={() => !composing() && useMessage(matches()[cursor()])}
             />
-            <Button
-              compact
-              icon="X"
-              label="Close message search"
-              action={() => finding.set(false)}
-            />
+            <Button compact icon="X" label="Close message search" action={closeSearch} />
           </View>
           <View
             role="button"

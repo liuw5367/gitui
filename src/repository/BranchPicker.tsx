@@ -1,4 +1,4 @@
-import { listNavigation } from "../ui/listNavigation";
+import { listNavigation, pickerEscape } from "../ui/listNavigation";
 import type { Ref } from "../git/refs";
 import { MenuTrigger } from "../ui/MenuTrigger";
 import { Heading, surface, shade, footer, dialogField } from "../ui/Dialog";
@@ -70,7 +70,7 @@ export function BranchPicker(p: {
       );
   });
 
-  let composing = false;
+  const composing = pickerEscape(() => w.dialog.set(null));
   const nav = listNavigation(
     matches,
     (r) => r.full,
@@ -118,12 +118,11 @@ export function BranchPicker(p: {
       <Input
         autoFocus
         onCompositionChange={(e) => {
-          composing = e.composing;
+          composing.set(e.composing);
         }}
         onKeyDown={(e) => {
-          if (composing) return;
-          if (e.key === "Escape") w.dialog.set(null);
-          else nav.move(e.key);
+          if (composing()) return;
+          nav.move(e.key);
         }}
         accessibilityLabel="Find branch"
         placeholder={t("Find branch")}
@@ -134,7 +133,7 @@ export function BranchPicker(p: {
         }}
         onSubmit={() => {
           const r = nav.active();
-          if (r && !composing) activate(r);
+          if (r && !composing()) activate(r);
         }}
         style={dialogField()}
       />

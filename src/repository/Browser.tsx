@@ -1,4 +1,4 @@
-import { listNavigation } from "../ui/listNavigation";
+import { listNavigation, pickerEscape } from "../ui/listNavigation";
 import { appName } from "../appInfo";
 import { footer, Heading, shade, surface, dialogField } from "../ui/Dialog";
 import { browserMenu, initialPage, pendingOpen } from "../settings/menu";
@@ -10,7 +10,7 @@ import { loadSettings, settings, settingsError } from "../settings/store";
 import { SettingsPanel } from "../settings/SettingsPanel";
 import { pendingWrite, Workbench } from "./workbench";
 import { Workspace } from "./Workspace";
-import { cleanup, computed, List, effect, keymap, Scroll, signal, Text, View } from "nsh";
+import { cleanup, computed, List, effect, Scroll, signal, Text, View } from "nsh";
 import { Input, TitleBar } from "nsh/base";
 import { colors, layout, type } from "../design/theme";
 import { Application } from "nsh/desktop";
@@ -201,11 +201,12 @@ export function Browser() {
   if (requested === "open") void browse();
   else if (requested) openPreferences(requested === "settings" ? "General" : requested);
   shortcut("switcher", toggle);
-  // 只在弹层可见时注册，确保 Esc 先关闭最上层，保留工作区当前状态。
-  effect(() => {
-    if (preferences()) return;
-    if (picker()) return keymap.bind("escape", toggle);
-  });
+  const composing = pickerEscape(
+    () => {
+      if (picker()) toggle();
+    },
+    () => picker() && !preferences() && !pendingExit(),
+  );
   const term = () => query().trim().toLowerCase();
   const keys = signal<Map<string, string> | null>(null);
   effect(() => {
@@ -242,7 +243,7 @@ export function Browser() {
     return term() ? rows : rows.slice(0, 10);
   };
   const entries = computed(() => [...recentMatches(), ...scannedMatches()]);
-  let composing = false;
+
   const nav = listNavigation(
     entries,
     (path) => path,
@@ -302,12 +303,11 @@ export function Browser() {
             <Input
               autoFocus
               onCompositionChange={(e) => {
-                composing = e.composing;
+                composing.set(e.composing);
               }}
               onKeyDown={(e) => {
-                if (composing) return;
-                if (e.key === "Escape" && picker()) toggle();
-                else nav.move(e.key);
+                if (composing()) return;
+                nav.move(e.key);
               }}
               accessibilityLabel="Repository path"
               class="flex-1"
@@ -318,7 +318,7 @@ export function Browser() {
                 nav.reset();
               }}
               onSubmit={() =>
-                !composing && openResult(query().startsWith("/") ? query() : (nav.active() ?? ""))
+                !composing() && openResult(query().startsWith("/") ? query() : (nav.active() ?? ""))
               }
               style={dialogField()}
             />

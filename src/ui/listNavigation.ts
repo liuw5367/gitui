@@ -1,4 +1,4 @@
-import { computed, signal } from "nsh";
+import { computed, effect, keymap, signal } from "nsh";
 import type { ListRef } from "nsh/types";
 
 // 只移动候选项，输入焦点始终由搜索框持有。刷新排序后按稳定标识跟随。
@@ -45,4 +45,17 @@ export function listNavigation<T>(
       reveal(item);
     },
   };
+}
+
+// 原生输入框会先用 Esc 结束编辑。选择器在组词之外优先消费一次按键，避免继续关闭底层页面。
+export function pickerEscape(close: () => void, visible = () => true) {
+  const composing = signal(false);
+  effect(() => {
+    if (!visible()) {
+      composing.set(false);
+      return;
+    }
+    if (!composing()) return keymap.bind("escape", close, { when: "always", overFocused: true });
+  });
+  return composing;
 }

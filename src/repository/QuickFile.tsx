@@ -1,4 +1,5 @@
-import { cleanup, computed, keymap, signal, View } from "nsh";
+import { pickerEscape } from "../ui/listNavigation";
+import { computed, signal, View } from "nsh";
 import { Input } from "nsh/base";
 import { colors } from "../design/theme";
 import { t } from "../settings/i18n";
@@ -33,7 +34,7 @@ export function QuickFile(p: { files: Change[]; open: (f: Change) => void; close
   const query = signal(""),
     cursor = signal(0),
     hits = computed(() => fileMatches(p.files, query()));
-  cleanup(keymap.bind("escape", p.close));
+  const composing = pickerEscape(p.close);
   return (
     <>
       <View class="absolute inset-0" style={shade()} onPress={p.close} />
@@ -51,14 +52,16 @@ export function QuickFile(p: { files: Change[]; open: (f: Change) => void; close
             query.set(e.value);
             cursor.set(0);
           }}
+          onCompositionChange={(e) => composing.set(e.composing)}
           onKeyDown={(e) => {
+            if (composing()) return;
             if (e.key === "ArrowDown")
               cursor.set(Math.max(0, Math.min(cursor() + 1, hits().length - 1)));
             if (e.key === "ArrowUp") cursor.set(Math.max(0, cursor() - 1));
           }}
           onSubmit={() => {
             const f = hits()[cursor()];
-            if (f) p.open(f);
+            if (f && !composing()) p.open(f);
           }}
         />
         <If when={!hits().length}>

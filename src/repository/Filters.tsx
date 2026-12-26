@@ -1,3 +1,4 @@
+import { pickerEscape } from "../ui/listNavigation";
 import { filters } from "../git/history";
 import { formatDate } from "../settings/format";
 import { surface, dialogField } from "../ui/Dialog";
@@ -13,6 +14,7 @@ import type { Workbench } from "./workbench";
 
 export function Filters(p: { w: Workbench; width: number; height: number; close: () => void }) {
   const w = p.w;
+  const composing = pickerEscape(p.close);
   cleanup(() => w.cancel("Authors"));
   const tab = signal(w.filterTab());
   const query = signal("");
@@ -107,6 +109,7 @@ export function Filters(p: { w: Workbench; width: number; height: number; close:
         <Scroll class="flex-1">
           <View class="gap-2">
             <Input
+              onCompositionChange={(e) => composing.set(e.composing)}
               accessibilityLabel="History path"
               placeholder={t("File or directory")}
               value={extra().path ?? ""}
@@ -126,6 +129,7 @@ export function Filters(p: { w: Workbench; width: number; height: number; close:
             </View>
             <View class="flex-row gap-1 items-center">
               <Input
+                onCompositionChange={(e) => composing.set(e.composing)}
                 class="flex-1"
                 accessibilityLabel="Since date"
                 placeholder="YYYY-MM-DD"
@@ -135,6 +139,7 @@ export function Filters(p: { w: Workbench; width: number; height: number; close:
               />
               <Label text="–" />
               <Input
+                onCompositionChange={(e) => composing.set(e.composing)}
                 class="flex-1"
                 accessibilityLabel="Until date"
                 placeholder="YYYY-MM-DD"
@@ -181,6 +186,7 @@ export function Filters(p: { w: Workbench; width: number; height: number; close:
       <If when={!more()}>
         <View class="flex-row items-center gap-1">
           <Input
+            onCompositionChange={(e) => composing.set(e.composing)}
             class="flex-1"
             accessibilityLabel="Filter options"
             value={query()}

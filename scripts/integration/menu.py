@@ -15,7 +15,8 @@ with tempfile.TemporaryDirectory(dir="/private/tmp", prefix="gitui-menu-") as te
     root = Path(temp)
     app, repo = root/"probe", root/"work"
     shutil.copytree("src",app/"src")
-    for name in ["App.tsx","nsh.lock","nsh.json","icon.png","tsconfig.json"]:
+    shutil.copytree("licenses",app/"licenses")
+    for name in ["LICENSE","THIRD_PARTY_NOTICES.md","App.tsx","nsh.lock","nsh.json","icon.png","tsconfig.json"]:
         shutil.copy(name,app/name)
     (app/"tests").mkdir()
     shutil.copy("tests/DesktopPreview.tsx",app/"tests/DesktopPreview.tsx")
@@ -76,9 +77,20 @@ for(const [key,field] of [["mod+7","Auto stash"],["mod+8","Source branch"],["mod
 await app.keyboard.press("mod+shift+l")
 await app.waitFor("Close Git output")
 await app.press("Close Git output")
-await app.keyboard.press("mod+b")
-await app.waitFor("Find branch")
-await app.keyboard.press("Escape")
+for (const [key,field] of [["mod+b","Find branch"],["mod+k","Repository path"]]) {
+  for (const query of ["","main"]) {
+    await app.keyboard.press(key)
+    await app.waitFor(field)
+    await app.wait(150)
+    if(query) {
+      await app.type(field,query)
+      await app.keyboard.press("ArrowDown")
+    }
+    await app.keyboard.press("Escape")
+    await app.wait(250)
+    if(app.count(field)) throw Error("Single Escape did not close "+field+" query="+query)
+  }
+}
 """
     subprocess.run(["/opt/homebrew/bin/nsh","test","--target","macos","tests/DesktopPreview.tsx"],
                    cwd=app,env=env,input=steps.replace("ROOT",str(repo)),text=True,check=True)
