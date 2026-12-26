@@ -1,3 +1,4 @@
+import { listNavigation } from "../ui/listNavigation";
 import type { Ref } from "../git/refs";
 import { MenuTrigger } from "../ui/MenuTrigger";
 import { Heading, surface, shade, footer, dialogField } from "../ui/Dialog";
@@ -68,6 +69,24 @@ export function BranchPicker(p: {
           Number(a.kind === "Remotes") - Number(b.kind === "Remotes"),
       );
   });
+
+  const nav = listNavigation(
+    matches,
+    (r) => r.full,
+    () => (query() ? undefined : w.refs().find((r) => r.current)?.full),
+  );
+  function activate(r: Ref) {
+    if (w.writing()) return;
+    const dest = p.compareTo;
+    if (dest) {
+      const from = { sha: r.sha, label: r.name };
+      w.dialog.set(null);
+      w.compareBranch({ from, to: { sha: dest.sha, label: dest.name } });
+      return;
+    }
+    if (r.current) return w.dialog.set(null);
+    w.request(r.kind === "Local" ? "Switch" : "Track", r);
+  }
   return (
     <View class="flex-1 gap-2">
       <View class="flex-row items-center">
@@ -99,11 +118,19 @@ export function BranchPicker(p: {
         autoFocus
         onKeyDown={(e) => {
           if (e.key === "Escape") w.dialog.set(null);
+          else nav.move(e.key);
         }}
         accessibilityLabel="Find branch"
         placeholder={t("Find branch")}
         value={query()}
-        onChange={(e) => query.set(e.value)}
+        onChange={(e) => {
+          query.set(e.value);
+          nav.reset();
+        }}
+        onSubmit={() => {
+          const r = nav.active();
+          if (r) activate(r);
+        }}
         style={dialogField()}
       />
       <If when={!matches().length}>
@@ -116,6 +143,8 @@ export function BranchPicker(p: {
         separator={<View style={{ height: 2 }} />}
         keyExtractor={(r) => r.full}
         each={matches()}
+        ref={(node) => nav.bind(node)}
+        onViewableItemsChange={({ viewableItems }) => nav.visible(viewableItems)}
       >
         {(r) => (
           <View
@@ -133,18 +162,10 @@ export function BranchPicker(p: {
               class="flex-1 flex-row items-center gap-2 px-2 rounded-md hover:bg-black/5 dark:hover:bg-white/10"
               style={{
                 height: layout.field,
-                backgroundColor: r().current ? colors().selected : undefined,
+                backgroundColor: nav.active()?.full === r().full ? colors().selected : undefined,
               }}
               onPress={() => {
-                const dest = p.compareTo;
-                if (dest) {
-                  const from = { sha: r().sha, label: r().name };
-                  w.dialog.set(null);
-                  w.compareBranch({ from, to: { sha: dest.sha, label: dest.name } });
-                  return;
-                }
-                if (r().current) return w.dialog.set(null);
-                w.request(r().kind === "Local" ? "Switch" : "Track", r());
+                activate(r());
               }}
             >
               <Icon
