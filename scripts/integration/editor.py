@@ -113,7 +113,7 @@ await app.screenshot("files.local/shots/editor-search.png")
 await app.press("Replace all")
 await app.waitUntil(()=>app.texts().includes("new text"))
 await app.press("Close search")
-await app.press("Preview edits")
+await app.press("Compare with Saved")
 await app.waitFor("Draft diff")
 await app.wait(250)
 await app.screenshot("files.local/shots/editor-preview.png")
@@ -439,7 +439,40 @@ await app.waitFor("例 file.txt")
         folder.cleanup()
 
 
+def markdown():
+    folder, repo, path, git, drive = prepare("markdown")
+    try:
+        doc=repo/"Readme.md"
+        doc.write_text("# Native reader\n\n| A | B |\n|---|---|\n| a | b |\n")
+        drive("""
+await app.setViewport(1350,780)
+await app.press("Files")
+await app.press("Readme.md")
+await app.waitFor("id:markdown-preview")
+await app.waitFor("Split")
+await app.press("Split")
+await app.waitFor("File contents")
+await app.clear("File contents")
+await app.type("File contents","# Live draft")
+await app.wait(500)
+await app.screenshot("files.local/shots/markdown-split.png")
+await app.press("Preview")
+await app.waitFor("id:markdown-preview")
+if(app.count("File contents"))throw Error("Preview still editing")
+await app.press("Code")
+await app.waitUntil(()=>app.value("File contents")==="# Live draft")
+await app.press("Compare with Saved")
+await app.waitFor("Draft diff")
+await app.press("Back to editor")
+await app.waitFor("File contents")
+""","Changes")
+        assert doc.read_text().startswith("# Native reader")
+    finally:
+        folder.cleanup()
+
+
 CASES = {
+    "markdown": ("原生阅读、分栏和未保存内容",markdown),
     "blame": ("从编辑器跨改名定位行提交并返回", blame),
     "basics": ("目录树、预览、查找替换与保存", basics),
     "save": ("空文件保存与符号链接拒绝", save),

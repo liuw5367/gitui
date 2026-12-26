@@ -34,7 +34,7 @@ SCRIPTS = {
     "editor": (
         "文件编辑器",
         "editor.py",
-        ["basics", "blame", "save", "tabs", "guard", "guard-save", "guard-tab"],
+        ["basics", "markdown", "blame", "save", "tabs", "guard", "guard-save", "guard-tab"],
     ),
     "conflicts": (
         "冲突解决",

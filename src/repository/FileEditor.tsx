@@ -1,3 +1,4 @@
+import { Markdown, markdownPath } from "../ui/files/Markdown";
 import { ImagePreview } from "../ui/diff/ImagePreview";
 import { type Preview, imagePath, imagePreview } from "../git/media";
 import { blameLines } from "../git/blame";
@@ -33,6 +34,18 @@ export function FileEditor(p: {
   const original = signal<Document | null>(null),
     text = signal("");
   const preview = signal(false);
+  const mode = signal("Code");
+  const modes = new Map<string, string>();
+  const wide = () => width() >= 630;
+  const markdown = () =>
+    !!original() && markdownPath(current()?.path ?? "") && text().length <= 524288;
+  const rendered = () => markdown() && (mode() === "Preview" || (mode() === "Split" && wide()));
+  function chooseMode(next: string) {
+    find.visible.set(false);
+    modes.set(current()!.path, next);
+    mode.set(next);
+  }
+
   const annotate = w.editorBlame,
     cursor = signal(1),
     attribution = signal<{ label: string; sha?: string; path?: string }>({ label: "" });
@@ -243,6 +256,7 @@ export function FileEditor(p: {
   function openSearch() {
     if (!original() || reload()) return;
     preview.set(false);
+    if (rendered() && mode() === "Preview") mode.set("Code");
     find.visible.set(true);
   }
   cleanup(keymap.bind("mod+f", openSearch));
@@ -272,6 +286,11 @@ export function FileEditor(p: {
     w.cancel("Editor picture");
     if (!tabs().some((t) => t.path === file.path)) tabs.set([...tabs(), file]);
     current.set(file);
+    mode.set(
+      (file.path === start && startLine !== null) || file.path.toLowerCase().endsWith(".mdx")
+        ? "Code"
+        : (modes.get(file.path) ?? "Preview"),
+    );
     w.editorPath.set(file.path);
     if (!w.editorLocations.has(file.path)) w.editorLocations.set(file.path, {});
     cursor.set(1);
@@ -358,7 +377,7 @@ export function FileEditor(p: {
       <Button
         compact
         icon={preview() ? "FileCode" : "Columns2"}
-        label={preview() ? "Back to editor" : "Preview edits"}
+        label={preview() ? "Back to editor" : "Compare with Saved"}
         disabled={!dirty() || reload()}
         action={() => {
           find.visible.set(false);
@@ -418,6 +437,7 @@ export function FileEditor(p: {
           <If when={tabs().length > 0}>
             <View
               testID="editor-tabs"
+              class="flex-row"
               style={{
                 height: 30,
                 flexShrink: 0,
@@ -426,7 +446,7 @@ export function FileEditor(p: {
                 backgroundColor: colors().sidebar,
               }}
             >
-              <Scroll horizontal scrollbar={false}>
+              <Scroll class="flex-1" horizontal scrollbar={false}>
                 <View class="flex-row">
                   <Each of={tabs()}>
                     {(tab) => (
@@ -479,6 +499,21 @@ export function FileEditor(p: {
                   </Each>
                 </View>
               </Scroll>
+              <If when={markdown() && !preview()}>
+                <View class="flex-row items-center gap-1 px-1">
+                  <Each of={wide() ? ["Code", "Split", "Preview"] : ["Code", "Preview"]}>
+                    {(item) => (
+                      <Button
+                        small
+                        tiny
+                        label={item()}
+                        selected={item() === (mode() === "Split" && !wide() ? "Code" : mode())}
+                        action={() => chooseMode(item())}
+                      />
+                    )}
+                  </Each>
+                </View>
+              </If>
             </View>
           </If>
           <If
@@ -535,64 +570,79 @@ export function FileEditor(p: {
             <If
               when={preview()}
               else={
-                <Editor
-                  ref={(node) => {
-                    find.attach(node);
-                    if (startLine === null || current()?.path !== start) {
-                      const saved = location();
-                      if (saved?.selections) {
-                        node.setSelections(saved.selections);
-                        cursor.set((saved.selections.at(-1)?.head.line ?? 0) + 1);
-                      }
-                      if (saved?.offset) node.setScrollOffset(saved.offset);
-                      return;
-                    }
-                    let offset = 0,
-                      line = 0;
-                    while (line < startLine - 1) {
-                      const end = text().indexOf("\n", offset);
-                      if (end < 0) break;
-                      offset = end + 1;
-                      line++;
-                    }
-                    startLine = null;
-                    const point = { line, column: 0 };
-                    node.setSelections([{ anchor: point, head: point }]);
-                    node.scrollToLine(line);
-                    cursor.set(line + 1);
-                    node.focus();
-                  }}
-                  search={find.search()}
-                  onSearchChange={(e) => find.report(e.result)}
-                  class="flex-1"
-                  testID="editor-body"
-                  accessibilityLabel="File contents"
-                  gutterDecorationsWidth={4}
-                  decorations={marks().map(({ line, kind }) => ({
-                    range: { start: { line, column: 0 }, end: { line, column: 0 } },
-                    gutter: { style: { backgroundColor: colors()[kind] } },
-                    overviewRuler: { style: { backgroundColor: colors()[kind] } },
-                  }))}
-                  value={text()}
-                  readOnly={!!w.writing()}
-                  language={current()?.path}
-                  onScroll={(e) => {
-                    const l = location();
-                    if (l) l.offset = e.offset;
-                  }}
-                  onSelectionChange={(e) => {
-                    const l = location();
-                    if (l) l.selections = e.selections;
-                    cursor.set((e.selections.at(-1)?.head.line ?? 0) + 1);
-                  }}
-                  onChange={(e) => edit(e.value)}
-                  fontFamily={prefs().family}
-                  fontSize={prefs().size}
-                  lineHeight={prefs().size + prefs().spacing}
-                  lineNumbers={prefs().numbers}
-                  softWrap={prefs().wrap}
-                  highlighting={prefs().syntax}
-                />
+                <View class="flex-1 flex-row">
+                  <If when={!rendered() || mode() === "Split"}>
+                    <Editor
+                      ref={(node) => {
+                        find.attach(node);
+                        if (startLine === null || current()?.path !== start) {
+                          const saved = location();
+                          if (saved?.selections) {
+                            node.setSelections(saved.selections);
+                            cursor.set((saved.selections.at(-1)?.head.line ?? 0) + 1);
+                          }
+                          if (saved?.offset) node.setScrollOffset(saved.offset);
+                          return;
+                        }
+                        let offset = 0,
+                          line = 0;
+                        while (line < startLine - 1) {
+                          const end = text().indexOf("\n", offset);
+                          if (end < 0) break;
+                          offset = end + 1;
+                          line++;
+                        }
+                        startLine = null;
+                        const point = { line, column: 0 };
+                        node.setSelections([{ anchor: point, head: point }]);
+                        node.scrollToLine(line);
+                        cursor.set(line + 1);
+                        node.focus();
+                      }}
+                      search={find.search()}
+                      onSearchChange={(e) => find.report(e.result)}
+                      class="flex-1"
+                      testID="editor-body"
+                      accessibilityLabel="File contents"
+                      gutterDecorationsWidth={4}
+                      decorations={marks().map(({ line, kind }) => ({
+                        range: { start: { line, column: 0 }, end: { line, column: 0 } },
+                        gutter: { style: { backgroundColor: colors()[kind] } },
+                        overviewRuler: { style: { backgroundColor: colors()[kind] } },
+                      }))}
+                      value={text()}
+                      readOnly={!!w.writing()}
+                      language={current()?.path}
+                      onScroll={(e) => {
+                        const l = location();
+                        if (l) l.offset = e.offset;
+                      }}
+                      onSelectionChange={(e) => {
+                        const l = location();
+                        if (l) l.selections = e.selections;
+                        cursor.set((e.selections.at(-1)?.head.line ?? 0) + 1);
+                      }}
+                      onChange={(e) => edit(e.value)}
+                      fontFamily={prefs().family}
+                      fontSize={prefs().size}
+                      lineHeight={prefs().size + prefs().spacing}
+                      lineNumbers={prefs().numbers}
+                      softWrap={prefs().wrap}
+                      highlighting={prefs().syntax}
+                    />
+                  </If>
+                  <If when={rendered()}>
+                    <Markdown
+                      root={w.repo.root}
+                      source={{ path: current()!.path, label: "Working Tree" }}
+                      text={text()}
+                      open={(path) => {
+                        const file = w.workingFiles().find((item) => item.path === path);
+                        if (file) show(file);
+                      }}
+                    />
+                  </If>
+                </View>
               }
             >
               <View class="flex-row items-center gap-2 px-2">

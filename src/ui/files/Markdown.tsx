@@ -1,0 +1,115 @@
+import { effect, Image, openUrl, Scroll, signal } from "nsh";
+import { TextView, type TextViewRef } from "nsh/base";
+import { Git } from "../../git/executor";
+import { images, imagePath, type Target } from "../../git/media";
+import { Label } from "../Controls";
+
+export function markdownPath(path: string) {
+  return (
+    path.includes(".") &&
+    ["md", "markdown", "mdown", "mkd", "mdx"].includes(path.split(".").pop()!.toLowerCase())
+  );
+}
+// 先解码，再按仓库内路径处理链接。绝对路径、协议、仓库外路径和 Git 元数据均不允许。
+export function relativePath(file: string, href: string) {
+  let path: string;
+  try {
+    path = decodeURIComponent(href.split("#")[0].split("?")[0]);
+  } catch {
+    return;
+  }
+  if (
+    !path ||
+    path.startsWith("/") ||
+    path.includes(":") ||
+    path.includes("\\") ||
+    path.includes("\0")
+  )
+    return;
+  const parts = file.split("/").slice(0, -1);
+  for (const part of path.split("/")) {
+    if (!part || part === ".") continue;
+    if (part.toLowerCase() === ".git") return;
+    if (part === "..") {
+      if (!parts.length) return;
+      parts.pop();
+    } else parts.push(part);
+  }
+  return parts.join("/") || undefined;
+}
+function Illustration(p: { root: string; source: Target; url: string; alt: string }) {
+  const picture = signal("");
+  effect(() => {
+    const path = relativePath(p.source.path, p.url);
+    picture.set("");
+    if (!path || !imagePath(path) || (!p.source.ref && p.source.oid)) return;
+    const git = new Git(p.root);
+    let active = true;
+    void images(git, [{ path, ref: p.source.ref, label: p.source.label }], -1)
+      .then((data) => {
+        if (active) picture.set(data?.media?.[0]?.src ?? "");
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+      git.cancel();
+    };
+  });
+  return (
+    <If when={picture()} else={<Label text={p.alt || p.url} tone="muted" />}>
+      {(src) => <Image src={src()} style={{ width: "100%", height: 160, objectFit: "contain" }} />}
+    </If>
+  );
+}
+export function Markdown(p: {
+  root: string;
+  source: Target;
+  text: string;
+  open?: (path: string) => void;
+}) {
+  let ref: TextViewRef | undefined;
+  const body = signal(p.text);
+  effect(() => {
+    const next = p.text;
+    const timer = setTimeout(() => body.set(next), 200);
+    return () => clearTimeout(timer);
+  });
+  function follow(url: string) {
+    if (url.startsWith("https://")) {
+      void openUrl(url).catch(() => {});
+      return;
+    }
+    if (url.startsWith("#")) {
+      let name: string;
+      try {
+        name = decodeURIComponent(url.slice(1)).split("-").join(" ").toLowerCase();
+      } catch {
+        return;
+      }
+      const plain = TextView.plainText(TextView.parse(body(), { html: false }));
+      const start = plain.toLowerCase().indexOf(name);
+      if (start >= 0 && name) ref?.revealRange({ start, end: start + name.length });
+      return;
+    }
+    const path = relativePath(p.source.path, url);
+    if (path) p.open?.(path);
+  }
+  return (
+    <Scroll class="flex-1" testID="markdown-preview">
+      <TextView
+        class="p-4"
+        ref={(node) => {
+          ref = node;
+        }}
+        markdown={body()}
+        selectable
+        options={{ html: false }}
+        links="report"
+        onLinkPress={(e) => follow(e.url)}
+        renderImage={(item) => (
+          <Illustration root={p.root} source={p.source} url={item.src} alt={item.alt ?? ""} />
+        )}
+      />
+    </Scroll>
+  );
+}

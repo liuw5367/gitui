@@ -92,3 +92,19 @@ test("file refresh follows a rename then the next surviving neighbour", () => {
   expect(nextChange(before[1], before, status(" M first\0"))?.path).toBe("first");
   expect(nextChange(before[1], before, status("UU other\0"))).toBe(undefined);
 });
+
+import { relativePath } from "../src/ui/files/Markdown";
+test("markdown references stay in the current repository", () => {
+  expect(relativePath("docs/intro.md", "../images/a%20b.png")).toBe("images/a b.png");
+  for (const path of [
+    "//example.com/image.png",
+    "https://example.com",
+    "file:///tmp/x",
+    "../%2e%2e/test",
+    "../.Git/config",
+    "%2Fetc",
+    "%00",
+    "%FF",
+  ])
+    expect(relativePath("docs/a.md", path)).toBe(undefined);
+});
