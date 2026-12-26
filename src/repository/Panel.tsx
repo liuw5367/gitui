@@ -334,7 +334,7 @@ export function Panel(p: { w: Workbench; width: number }) {
           : []),
       ]);
     }
-    function confirm(action: "Rollback Changes" | "Delete", selection: Change[]) {
+    function confirm(action: "Discard Changes" | "Delete", selection: Change[]) {
       if (!changes() || w.pending() || w.writing()) return;
       w.discardAction.set(action);
       w.discard.set(selection);
@@ -365,7 +365,12 @@ export function Panel(p: { w: Workbench; width: number }) {
             ]
           : []),
         ...(file && fresh.length
-          ? [{ ...entry("Delete", () => confirm("Delete", fresh)), destructive: true }]
+          ? [
+              {
+                ...entry("Delete Untracked Files…", () => confirm("Delete", fresh)),
+                destructive: true,
+              },
+            ]
           : []),
       ]);
       const rollback = files.filter(canRollback);
@@ -376,16 +381,16 @@ export function Panel(p: { w: Workbench; width: number }) {
       if (rollback.length)
         actions.push([
           {
-            label: t("Rollback Changes…"),
+            label: t("Discard Changes…"),
             destructive: true,
             ...(staging() && sides.every((part) => part.length)
               ? {
                   submenu: sides.map((part, i) => ({
                     label: t(i ? "Unstaged" : "Staged") + " · " + part.length,
-                    onSelect: () => confirm("Rollback Changes", part),
+                    onSelect: () => confirm("Discard Changes", part),
                   })),
                 }
-              : { onSelect: () => confirm("Rollback Changes", rollback) }),
+              : { onSelect: () => confirm("Discard Changes", rollback) }),
           },
         ]);
     }

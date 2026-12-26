@@ -191,10 +191,10 @@ await app.waitFor("Unstage succeeded")
             f,
             """
 await app.rightClick("logo.bin")
-await app.chooseMenuItem("Rollback Changes…")
-await app.waitFor("Rollback Changes")
-await app.press("Rollback Changes")
-await app.waitFor("Rollback Changes succeeded")
+await app.chooseMenuItem("Discard Changes…")
+await app.waitFor("Discard Changes")
+await app.press("Discard Changes")
+await app.waitFor("Discard Changes succeeded")
 """,
         )
         assert (f.repo / "logo.bin").read_bytes() == bytes(range(256))

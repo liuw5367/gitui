@@ -9,7 +9,7 @@ export function ConfirmDiscard(p: { w: Workbench }) {
   const pending = p.w.discard;
   const action = p.w.discardAction;
   const description = () =>
-    action() === "Delete" ? t("Delete untracked files?") : t("Rollback selected changes?");
+    action() === "Delete" ? t("Delete untracked files?") : t("Discard selected changes?");
   return (
     <If when={pending().length}>
       <View
@@ -20,24 +20,32 @@ export function ConfirmDiscard(p: { w: Workbench }) {
         <Label
           text={pending()
             .map((file) =>
-              action() === "Rollback Changes"
+              action() === "Discard Changes"
                 ? file.path + " · " + t(file.source === "index" ? "Staged" : "Unstaged")
                 : file.path,
             )
             .join(", ")}
         />
-        <If when={action() === "Rollback Changes"}>
+        <If when={action() === "Discard Changes"}>
           <If when={pending().some((f) => f.source === "work")}>
-            <Label text={t("Unstaged files will be restored from the index.")} />
+            <Label
+              text={t(
+                p.w.lists().staging
+                  ? "Unstaged files will be restored from the index."
+                  : "Selected files will be restored from HEAD.",
+              )}
+            />
           </If>
           <If when={pending().some((f) => f.source === "index")}>
-            <Label text={t("Unselected changes will be kept, or rollback will stop.")} />
+            <Label
+              text={t("Unselected changes will be preserved. Otherwise the operation will stop.")}
+            />
           </If>
         </If>
         <Label text={t("Cannot be undone.")} />
         <Button label="Cancel" action={() => pending.set([])} />
         <Button
-          label={action() === "Delete" ? "Delete files" : "Rollback Changes"}
+          label={action() === "Delete" ? "Delete files" : "Discard Changes"}
           primary
           disabled={!!p.w.writing() || !!p.w.pending() || p.w.busy().includes("Changes")}
           action={() => {

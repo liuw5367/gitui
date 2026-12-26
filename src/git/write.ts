@@ -179,14 +179,14 @@ export function canRollback(file: Change) {
 export async function changeFiles(git: Git, files: Change[], action: string, directory?: string) {
   if (!files.length) throw Error("Check files first");
   if (
-    (action === "Delete" || action === "Reset" || action === "Rollback Changes") &&
+    (action === "Delete" || action === "Reset" || action === "Discard Changes") &&
     (await pending(git))
   )
     throw Error("Finish the current Git operation first.");
   const current = await changes(git);
   const net = files.some((f) => f.baseline);
   const names = validate(net ? await workingChanges(git, current) : current, files);
-  if (net && action === "Rollback Changes") {
+  if (net && action === "Discard Changes") {
     if (!files.every(canRollback)) throw Error("Action unavailable for these files");
     if (
       current.some(
@@ -206,7 +206,7 @@ export async function changeFiles(git: Git, files: Change[], action: string, dir
       );
     return git.run(["restore", "--source=HEAD", "--worktree", "--", ...names]);
   }
-  if (action === "Rollback Changes") {
+  if (action === "Discard Changes") {
     if (!files.every(canRollback)) throw Error("Action unavailable for these files");
     const staged = files.filter((f) => f.source === "index");
     const working = files.filter((f) => f.source === "work");
