@@ -125,3 +125,9 @@ test("working file operations accept one name inside a validated parent", () => 
     expect(rejected).toBe(true);
   }
 });
+
+import { tabTitles } from "../src/ui/files/editorStatus";
+test("editor tabs use only the parent directories needed for disambiguation", () => {
+  const names = tabTitles(["a/src/x.ts", "b/src/x.ts", "x.ts", "single/name.md"]);
+  expect([...names.values()]).toEqual(["a/src/x.ts", "b/src/x.ts", "./x.ts", "name.md"]);
+});

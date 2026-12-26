@@ -343,7 +343,7 @@ function SessionToolbar(
         (id !== "snapshot" || (!!w.selected() && !w.selectedStash() && w.picked().length <= 1)),
     );
   }
-  shortcut("refresh", refresh, undefined, () => available() && !refreshing());
+  shortcut("refresh", refresh, undefined, () => ready(true) && !output() && !refreshing());
   function quick() {
     if (ready(true) && !output()) w.quickFile.set(true);
   }

@@ -538,7 +538,49 @@ await app.waitFor("Tab 空目录/empty.md")
         folder.cleanup()
 
 
+def external():
+    import threading
+    folder, repo, path, git, drive = prepare("external")
+    # 截图作为两个进程间的同步点，确保磁盘修改发生在编辑器已写入草稿之后。
+    marker=Path("files.local/shots")/(repo.name+"-draft.png")
+    done=threading.Event()
+    def change():
+        while not done.wait(.02):
+            if marker.exists():
+                path.write_text("external version")
+                return
+    worker=threading.Thread(target=change)
+    worker.start()
+    try:
+        drive(f"""
+await app.press("Files")
+await app.press("例 file.txt")
+await app.waitFor("File contents")
+await app.clear("File contents")
+await app.type("File contents","my draft")
+await app.waitUntil(()=>app.value("File contents")==="my draft")
+await app.screenshot("{marker}")
+await app.wait(350)
+await app.keyboard.press("mod+r")
+await app.waitFor("File changed on disk")
+await app.press("Compare with Disk")
+await app.waitFor("Draft diff")
+await app.waitFor("external version")
+await app.press("Keep Editor Changes")
+await app.waitUntil(()=>app.value("File contents")==="my draft")
+await app.press("Save")
+await app.waitFor("Saved to working tree")
+""","Changes")
+        assert path.read_text()=="my draft" and git("show",":"+path.name)=="staged"
+    finally:
+        done.set()
+        worker.join()
+        marker.unlink(missing_ok=True)
+        folder.cleanup()
+
+
 CASES = {
+    "external": ("外部修改、比较和保留编辑器草稿",external),
     "manage": ("新建、重命名、复制和取消移到废纸篓",manage),
     "markdown": ("原生阅读、分栏和未保存内容",markdown),
     "blame": ("从编辑器跨改名定位行提交并返回", blame),

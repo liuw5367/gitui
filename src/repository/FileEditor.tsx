@@ -1,3 +1,5 @@
+import { tabTitles, languageName } from "../ui/files/editorStatus";
+import { computed } from "nsh";
 import { fileMenu } from "./WorkingFileActions";
 import { Markdown, markdownPath } from "../ui/files/Markdown";
 import { ImagePreview } from "../ui/diff/ImagePreview";
@@ -121,6 +123,63 @@ export function FileEditor(p: {
   const prefs = w.diffOptions;
   const width = signal(760),
     tabs = w.editorTabs;
+  const titles = computed(() => tabTitles(tabs().map((f) => f.path)));
+  const column = signal(1);
+  const lineEnding = computed(() => (text().includes("\r\n") ? "CRLF" : "LF"));
+  const external = signal<Document | null>(null);
+  const unavailable = signal(false);
+  function reconcileDisk(disk: Document) {
+    const doc = original();
+    if (!doc || doc.path !== disk.path) return;
+    unavailable.set(false);
+    if (doc.text === disk.text && doc.mode === disk.mode && doc.pathHeader === disk.pathHeader) {
+      external.set(null);
+      return;
+    }
+    if (dirty() && text() !== disk.text) {
+      external.set(disk);
+      return;
+    }
+    external.set(null);
+    original.set(disk);
+    text.set(disk.text);
+    w.fileDrafts.delete(doc.path);
+    preview.set(false);
+    note.set(t("Reloaded from disk"));
+  }
+  function keepDraft() {
+    const disk = external();
+    if (!disk) return;
+    original.set(disk);
+    w.fileDrafts.set(disk.path, { original: disk, text: text() });
+    external.set(null);
+    preview.set(false);
+    note.set("");
+  }
+  // 应用重新激活、手动刷新和 Git 写入都会更新工作文件列表。旧读取不能覆盖新标签或新输入。
+  effect(() => {
+    w.workingFiles();
+    untracked(() => {
+      const file = current();
+      if (!file || w.writing()) return;
+      if (!original()) {
+        if (unsupported() && imagePath(file.path)) loadPicture(file, -1);
+        return;
+      }
+      void w.read(
+        "Disk version",
+        (git) => openDocument(git, file.path).catch(() => null),
+        (disk) => {
+          if (file.path !== current()?.path) return;
+          if (disk) reconcileDisk(disk);
+          else {
+            external.set(null);
+            unavailable.set(true);
+          }
+        },
+      );
+    });
+  });
   const tabRefs = new Map<string, ViewRef>();
   // 当前标签或标签集合变化后确保活动标签完整可见，例如新开文件、切换或批量关闭。
   let revealedTabs = "";
@@ -143,6 +202,7 @@ export function FileEditor(p: {
     }
   });
   function resetDocument() {
+    w.cancel("Disk version");
     w.cancel("Document");
     current.set(null);
     w.editorPath.set(null);
@@ -289,6 +349,10 @@ export function FileEditor(p: {
     picture.set(null);
     w.cancel("Editor picture");
     if (!tabs().some((t) => t.path === file.path)) tabs.set([...tabs(), file]);
+    w.cancel("Disk version");
+    external.set(null);
+    unavailable.set(false);
+    column.set(1);
     current.set(file);
     mode.set(
       (file.path === start && startLine !== null) || file.path.toLowerCase().endsWith(".mdx")
@@ -306,10 +370,20 @@ export function FileEditor(p: {
       "Document",
       (git) =>
         openDocument(git, file.path).catch((error) => {
+          if (w.fileDrafts.has(file.path)) return null;
           if (error instanceof UnsupportedDocument) return error;
           throw error;
         }),
       (disk) => {
+        if (!disk) {
+          const draft = w.fileDrafts.get(file.path);
+          if (draft) {
+            text.set(draft.text);
+            original.set(draft.original);
+            unavailable.set(true);
+          }
+          return;
+        }
         if (disk instanceof UnsupportedDocument) {
           unsupported.set(disk.message);
           if (imagePath(file.path)) loadPicture(file, -1);
@@ -318,8 +392,7 @@ export function FileEditor(p: {
         const draft = w.fileDrafts.get(file.path);
         text.set(draft?.text ?? disk.text);
         original.set(draft?.original ?? disk);
-        if (draft && draft.original.text !== disk.text)
-          note.set("Disk changed · copy your edits before reloading");
+        if (draft) reconcileDisk(disk);
       },
     );
   }
@@ -333,7 +406,7 @@ export function FileEditor(p: {
   function save() {
     const doc = original(),
       value = text();
-    if (!doc || !dirty() || blocked() || reload()) return;
+    if (!doc || !dirty() || blocked() || reload() || external() || unavailable()) return;
     note.set("");
     void w.write(
       "Save file",
@@ -365,6 +438,7 @@ export function FileEditor(p: {
   });
   const location = () => w.editorLocations.get(current()?.path ?? "");
   cleanup(() => {
+    w.cancel("Disk version");
     w.cancel("Document");
     p.tools.set(null);
     w.cancel("Editor picture");
@@ -411,7 +485,7 @@ export function FileEditor(p: {
               compact
               icon="Save"
               label="Save"
-              disabled={blocked() || !dirty()}
+              disabled={blocked() || !dirty() || !!external() || unavailable()}
               action={save}
             />
           </>
@@ -485,7 +559,10 @@ export function FileEditor(p: {
                           <Icon name={fileIcon(tab())} size={13} color={colors().muted} />
                           <Label
                             size="meta"
-                            text={(modified(tab()) ? "● " : "") + tab().path.split("/").pop()!}
+                            text={
+                              (modified(tab()) ? "● " : "") +
+                              (titles().get(tab().path) ?? tab().path)
+                            }
                           />
                         </View>
                         <View
@@ -517,6 +594,31 @@ export function FileEditor(p: {
                     )}
                   </Each>
                 </View>
+              </If>
+            </View>
+          </If>
+          <If when={external() || unavailable()}>
+            <View
+              class="flex-row flex-wrap gap-1 items-center px-2 py-1"
+              style={{ backgroundColor: colors().sidebar }}
+            >
+              <Label
+                text={t(unavailable() ? "File unavailable on disk" : "File changed on disk")}
+                tone="modified"
+                grow
+              />
+              <If when={external()}>
+                <Button
+                  small
+                  label={preview() ? "Back to editor" : "Compare with Disk"}
+                  action={() => preview.set(!preview())}
+                />
+                <Button small label="Keep Editor Changes" action={keepDraft} />
+                <Button
+                  small
+                  label="Reload from Disk"
+                  action={() => (dirty() ? reload.set(true) : show(current()!))}
+                />
               </If>
             </View>
           </If>
@@ -583,6 +685,7 @@ export function FileEditor(p: {
                           const saved = location();
                           if (saved?.selections) {
                             node.setSelections(saved.selections);
+                            column.set((saved.selections.at(-1)?.head.column ?? 0) + 1);
                             cursor.set((saved.selections.at(-1)?.head.line ?? 0) + 1);
                           }
                           if (saved?.offset) node.setScrollOffset(saved.offset);
@@ -624,6 +727,7 @@ export function FileEditor(p: {
                       onSelectionChange={(e) => {
                         const l = location();
                         if (l) l.selections = e.selections;
+                        column.set((e.selections.at(-1)?.head.column ?? 0) + 1);
                         cursor.set((e.selections.at(-1)?.head.line ?? 0) + 1);
                       }}
                       onChange={(e) => edit(e.value)}
@@ -650,7 +754,12 @@ export function FileEditor(p: {
               }
             >
               <View class="flex-row items-center gap-2 px-2">
-                <Label grow text={t("Opened version")} size="meta" tone="muted" />
+                <Label
+                  grow
+                  text={t(external() ? "Disk version" : "Opened version")}
+                  size="meta"
+                  tone="muted"
+                />
                 <Label grow text={t("Unsaved draft")} size="meta" tone="accent" />
               </View>
               <DiffView
@@ -659,7 +768,7 @@ export function FileEditor(p: {
                 styles={diffStyles()}
                 layout="split"
                 language={current()?.path}
-                oldValue={original()?.text}
+                oldValue={external()?.text ?? original()?.text}
                 newValue={text()}
                 fontFamily={prefs().family}
                 fontSize={prefs().size}
@@ -705,6 +814,29 @@ export function FileEditor(p: {
                   size="meta"
                 />
               </If>
+              <If when={!preview() && (!rendered() || mode() === "Split")}>
+                <Label size="meta" mono text={"Ln " + cursor() + ", Col " + column()} />
+              </If>
+              <If when={width() > 540}>
+                <Label
+                  text={"UTF-8 · " + lineEnding() + " · " + languageName(current()?.path ?? "")}
+                  size="meta"
+                  tone="muted"
+                />
+              </If>
+              <View
+                role="button"
+                focusable
+                accessibilityLabel="Reveal in Files"
+                tooltip={<Hint label={current()?.path ?? ""} />}
+                onPress={() => {
+                  w.sidebar.set(true);
+                  w.revealSequence.update((n) => n + 1);
+                }}
+                class="px-1"
+              >
+                <Icon name="FolderOpen" size={13} color={colors().muted} />
+              </View>
               <If when={w.trail.forward()}>
                 <Button
                   compact
