@@ -27,8 +27,11 @@ for (let round = 0; round < 10; round++) {
   await app.press("中文 repo")
   await app.waitUntil(() => app.texts().includes("Changes"))
 }
+await app.keyboard.press("mod+shift+d")
+await app.waitUntil(()=>app.windowIds().includes("gallery"))
 await app.window("main").pressClose()
-await app.wait(2500)
+await app.waitUntil(()=>!app.windowIds().includes("main"))
+if(!app.windowIds().includes("gallery")) throw Error("Auxiliary window lost")
 """
 
 

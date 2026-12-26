@@ -26,7 +26,7 @@ if (!newest || !older || newest.y >= older.y) throw Error("newest operation must
 if (!app.texts().some(t=>t.includes("git") && t.includes("reset"))) throw Error("full command missing")
 if (app.texts().some(t=>t.includes("status --porcelain"))) throw Error("query command must not be logged")
 await app.press("Copy operation >> nth=0")
-await app.waitUntil(()=>app.clipboard()?.includes("git -C 'ROOT'") && app.clipboard()?.includes("reset") && app.clipboard()?.includes("succeeded") && /^\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}/.test(app.clipboard() ?? ""))
+await app.waitUntil(()=>(app.clipboard() ?? "").includes("git -C 'ROOT'") && (app.clipboard() ?? "").includes("reset") && (app.clipboard() ?? "").includes("succeeded") && /^\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}/.test(app.clipboard() ?? ""))
 await app.press("Close Git output")
 await app.press("Changelists")
 await app.press("Include untracked:new-file.txt")
@@ -45,7 +45,7 @@ await app.waitUntil(() => app.texts().some(t => t.includes("rejected full output
 if (!app.texts().includes("Exit 1")) throw Error("failed command exit code missing")
 if (app.texts().some(t => t.includes("rev-parse") || t.includes("write-tree") || t.includes("status --porcelain"))) throw Error("internal query must not be logged")
 await app.press("Copy operation >> nth=0")
-await app.waitUntil(()=>app.clipboard()?.includes("commit -F -") && app.clipboard()?.includes("rejected full output") && app.clipboard()?.includes("failed"))
+await app.waitUntil(()=>(app.clipboard() ?? "").includes("commit -F -") && (app.clipboard() ?? "").includes("rejected full output") && (app.clipboard() ?? "").includes("failed"))
 SHOT output
 """
 
