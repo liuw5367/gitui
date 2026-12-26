@@ -564,6 +564,16 @@ function Preview(p: {
                   onSelect={(e) => w.compareLocal(file(), e.id)}
                 />
               </If>
+              {/* 全文超过预览上限时没有补丁，也要允许直接返回增量差异。 */}
+              <If when={w.expandedDiff() && !patch() && !!preview().message && !rendered()}>
+                <Button
+                  compact
+                  selected
+                  label="Collapse Unchanged Lines"
+                  icon="FoldVertical"
+                  action={() => w.showFile(file())}
+                />
+              </If>
               <If when={!!patch() && !rendered()}>
                 <DiffToolbar
                   options={options()}

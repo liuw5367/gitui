@@ -20,7 +20,7 @@ await app.type("Repository path","{repo}")
 await app.press("Open")
 await app.waitUntil(()=>app.texts().includes("Changes") && app.texts().includes("Seed"))
 """
-    subprocess.run([NSH,"test","--target","macos","App.tsx"],
+    subprocess.run([NSH,"test","--target","macos","tests/DesktopPreview.tsx"],
                    input=start+actions,text=True,env=env,check=True)
 
 with tempfile.TemporaryDirectory(dir=TEMP,prefix="gitui-diff-") as folder:
@@ -43,10 +43,10 @@ with tempfile.TemporaryDirectory(dir=TEMP,prefix="gitui-diff-") as folder:
     drive("""
 await app.press("many.txt")
 await app.waitUntil(()=>app.texts().some(t=>t.endsWith(" / 1000")))
-await app.press("Next change")
+await app.press("Next Change")
 await app.press("ten.txt")
 await app.waitUntil(()=>app.texts().some(t=>t.endsWith(" / 1")))
-await app.press("Full text")
+await app.press("Show Full File")
 await app.waitUntil(()=>app.texts().some(t=>t.endsWith(" / 1")))
 await app.waitUntil(()=>app.texts().includes("row 000000000000000000000000000030"))
 await app.wait(350)
@@ -54,9 +54,9 @@ await app.press("min.json")
 await app.waitUntil(()=>app.texts().includes("Line too long to preview"))
 await app.press("huge.txt")
 await app.waitUntil(()=>app.texts().some(t=>t.endsWith(" / 1")))
-await app.press("Full text")
+await app.press("Show Full File")
 await app.waitUntil(()=>app.texts().some(t=>t.includes("Too many lines to preview")))
-await app.press("Collapse")
+await app.press("Collapse Unchanged Lines")
 await app.waitUntil(()=>app.texts().some(t=>t.endsWith(" / 1")))
 """)
     assert before==(repo/".git/index").read_bytes()
