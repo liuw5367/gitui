@@ -59,7 +59,11 @@ export function Timeline(p: { w: Workbench }) {
     void p.w;
     return () => clearTimeout(delay);
   });
-  const showGraph = () => !p.w.fileScope() && !p.w.search() && !p.w.authors().length;
+  const showGraph = () =>
+    !p.w.fileScope() &&
+    !p.w.search() &&
+    !p.w.authors().length &&
+    !Object.values(p.w.options()).some(Boolean);
   const picked = computed(() => new Set(p.w.picked().map((item) => item.sha)));
   const stashRows = computed(() =>
     !p.w.start() && !p.w.filtered() && showGraph()
@@ -165,7 +169,12 @@ export function Timeline(p: { w: Workbench }) {
           )}
         </If>
         <If when={!p.w.fileScope()}>
-          <Label text={String(p.w.historyTotal() ?? "…")} tone="muted" size="meta" grow />
+          <Label
+            text={p.w.busy().includes("History") ? "…" : String(p.w.historyTotal() ?? "…")}
+            tone="muted"
+            size="meta"
+            grow
+          />
           <Each of={["Branches", "Authors"]}>
             {(tab) => {
               const count = () =>
@@ -192,6 +201,28 @@ export function Timeline(p: { w: Workbench }) {
               );
             }}
           </Each>
+          <Button
+            compact
+            icon="SlidersHorizontal"
+            label="Advanced filters"
+            selected={Object.values(p.w.options()).some(Boolean)}
+            action={() => openFilter("More")}
+          />
+          <If when={!!p.w.filtered() || !!p.w.search()}>
+            <Button
+              compact
+              icon="X"
+              label="Clear filters"
+              action={() => {
+                clearTimeout(delay);
+                p.w.options.set({});
+                p.w.branches.set([]);
+                p.w.authors.set([]);
+                p.w.search.set("");
+                p.w.applyFilters();
+              }}
+            />
+          </If>
         </If>
         <If when={!p.w.fileScope()}>
           <View
@@ -213,7 +244,7 @@ export function Timeline(p: { w: Workbench }) {
                 const owner = p.w;
                 const text = e.value;
                 delay = setTimeout(() => {
-                  if (p.w === owner && owner.search() === text) owner.loadHistory();
+                  if (p.w === owner && owner.search() === text) owner.applyFilters();
                 }, 240);
               }}
               style={searchStyle(wide() ? 190 : 104)}

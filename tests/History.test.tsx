@@ -43,3 +43,33 @@ test("graph bounds incoming paths without losing off-screen parents", () => {
   expect(data.get("next")!.column).toBe(0);
   expect(Math.max(...Array.from(data.values(), (row) => row.incoming.length))).toBe(9);
 });
+
+import { filters } from "../src/git/history";
+
+test("history keeps paths literal and author names literal in regex searches", () => {
+  const args = filters({
+    text: "^fix",
+    authors: ["A+B <a@example.com>"],
+    options: { path: "-odd[1]", regex: true, firstParent: true, merges: "Merges", matchCase: true },
+  });
+  expect(args.includes("--author=A\\+B <a@example\\.com>")).toBe(true);
+  expect(args.includes("--regexp-ignore-case")).toBe(false);
+  expect(args.slice(-2).join()).toBe("--,-odd[1]");
+  expect(args.includes("--first-parent") && args.includes("--merges")).toBe(true);
+});
+
+test("date filters reject invalid dates, reversed ranges and paths outside repository", () => {
+  let failed = 0;
+  for (const options of [
+    { since: "2026-02-29" },
+    { since: "2026-02-02", until: "2026-02-01" },
+    { path: "../oops" },
+  ]) {
+    try {
+      filters({ text: "", options });
+    } catch {
+      failed++;
+    }
+  }
+  expect(failed).toBe(3);
+});

@@ -2,6 +2,19 @@ import { settings } from "./store";
 
 // 仅翻译界面文案。文件名、提交内容、分支名、用户输入和 Git 原始输出保持原样。
 const zh: Record<string, string> = {
+  "Advanced filters": "高级筛选",
+  "Clear filters": "清除筛选",
+  "File or directory": "文件或目录",
+  "Commit date": "提交日期",
+  "7 days": "近 7 天",
+  "30 days": "近 30 天",
+  "Any date": "不限",
+  "First parent": "首父",
+  Regex: "正则",
+  Merges: "合并提交",
+  "Non-merges": "普通提交",
+  All: "全部",
+  Current: "当前",
   "Loading diff\u2026": "正在加载差异…",
   "No changes to stash": "没有可储藏的更改",
   "Stash changes…": "储藏更改…",

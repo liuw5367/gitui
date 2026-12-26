@@ -1,8 +1,10 @@
+import { filters } from "../git/history";
+import { formatDate } from "../settings/format";
 import { surface, dialogField } from "../ui/Dialog";
 import { Checkbox } from "nsh/base";
 import { Mark, boxStyle } from "../ui/Check";
 import { t } from "../settings/i18n";
-import { cleanup, computed, List, signal, View } from "nsh";
+import { cleanup, computed, Scroll, List, signal, View } from "nsh";
 import { Input } from "nsh/base";
 import { Button, Label, Segments } from "../ui/Controls";
 import { colors, layout } from "../design/theme";
@@ -17,12 +19,24 @@ export function Filters(p: { w: Workbench; width: number; height: number; close:
   const names = signal<string[]>([]);
   const branches = signal(w.branches());
   const authors = signal(w.authors());
+  const extra = signal(w.options());
+  const error = signal("");
+  const more = () => tab() === "More";
+  function days(n: number) {
+    const d = new Date();
+    d.setDate(d.getDate() - n + 1);
+    extra.set({
+      ...extra(),
+      since: formatDate(d.getTime() / 1000, true, "Absolute").slice(0, 10),
+      until: "",
+    });
+  }
   const branch = () => tab() === "Branches";
   const chosen = () => (branch() ? branches() : authors());
   function switchTab(value: string) {
     query.set("");
     tab.set(value);
-    if (!branch() && !names().length)
+    if (!more() && !branch() && !names().length)
       void w.read(
         "Authors",
         async (git) => {
@@ -41,14 +55,14 @@ export function Filters(p: { w: Workbench; width: number; height: number; close:
         (list) => names.set(list),
       );
   }
-  if (!branch()) switchTab("Authors");
+  if (!more() && !branch()) switchTab("Authors");
   const options = computed(() => {
     const values = branch()
       ? w
           .refs()
           .filter((r) => r.kind !== "Tags")
           .map((r) => r.full)
-      : names();
+      : [...w.recentAuthors().filter((v) => names().includes(v)), ...names()];
     const search = query().trim().toLowerCase();
     return [...new Set([...values, ...chosen()])].filter((value) =>
       value.toLowerCase().includes(search),
@@ -80,72 +94,148 @@ export function Filters(p: { w: Workbench; width: number; height: number; close:
         top: 40,
         right: p.width > 670 ? 172 : 12,
         width: Math.min(382, p.width - 24),
-        height: Math.min(height(), p.height - 52),
+        height: Math.min(more() ? 348 : height(), p.height - 52),
       }}
     >
       <Segments
         label="Filter by"
         value={tab()}
-        options={["Branches", "Authors"]}
+        options={["Branches", "Authors", "More"]}
         change={switchTab}
       />
-      <View class="flex-row items-center gap-1">
-        <Input
-          class="flex-1"
-          accessibilityLabel="Filter options"
-          value={query()}
-          onChange={(e) => query.set(e.value)}
-          placeholder={t(branch() ? "Find branch" : "Find author or email")}
-          style={dialogField()}
-        />
-        <Button
-          label="Select all"
-          disabled={!canAdd() || (!branch() && w.busy().includes("Authors"))}
-          action={selectMatches}
-        />
-      </View>
-      <If when={!branch() && !!w.errors().Authors}>
-        <Label text={w.errors().Authors} tone="negative" />
-      </If>
-      <If when={!options().length && (branch() || !w.errors().Authors)}>
-        <Label
-          text={t(!branch() && w.busy().includes("Authors") ? "Loading authors…" : "No results")}
-          tone="muted"
-        />
-      </If>
-      <List
-        class="flex-1"
-        each={options()}
-        keyExtractor={(v) => v}
-        estimatedItemSize={layout.fileRow + 6}
-        separator={<View style={{ height: 2 }} />}
-      >
-        {(value) => (
-          <Checkbox
-            checked={selected().has(value())}
-            accessibilityLabel={"Filter " + value()}
-            class="flex-row items-center px-2 gap-2 rounded-md hover:bg-black/5 dark:hover:bg-white/10"
-            style={{ height: layout.fileRow + 4 }}
-            onChange={() => toggle(value())}
-            indicatorClass="items-center justify-center"
-            indicatorStyle={boxStyle(selected().has(value()))}
-            indicator={<Mark state={selected().has(value())} />}
-          >
-            <If when={branch()}>
-              <Icon
-                name={value().startsWith("refs/remotes/") ? "Cloud" : "GitBranch"}
-                size={14}
-                color={colors().muted}
-              />
-            </If>
-            <Label
-              text={branch() ? value().slice(value().indexOf("/", 5) + 1) : value()}
-              grow
-              size="meta"
+      <If when={more()}>
+        <Scroll class="flex-1">
+          <View class="gap-2">
+            <Input
+              accessibilityLabel="History path"
+              placeholder={t("File or directory")}
+              value={extra().path ?? ""}
+              style={dialogField()}
+              onChange={(e) => extra.set({ ...extra(), path: e.value })}
             />
-          </Checkbox>
-        )}
-      </List>
+            <View class="flex-row gap-1 items-center">
+              <Label grow text={t("Commit date")} size="meta" />
+              <Button tiny label="7 days" action={() => days(7)} />
+              <Button tiny label="30 days" action={() => days(30)} />
+              <Button
+                tiny
+                label="Any date"
+                action={() => extra.set({ ...extra(), since: "", until: "" })}
+              />
+            </View>
+            <View class="flex-row gap-1 items-center">
+              <Input
+                class="flex-1"
+                accessibilityLabel="Since date"
+                placeholder="YYYY-MM-DD"
+                value={extra().since ?? ""}
+                style={dialogField()}
+                onChange={(e) => extra.set({ ...extra(), since: e.value })}
+              />
+              <Label text="–" />
+              <Input
+                class="flex-1"
+                accessibilityLabel="Until date"
+                placeholder="YYYY-MM-DD"
+                value={extra().until ?? ""}
+                style={dialogField()}
+                onChange={(e) => extra.set({ ...extra(), until: e.value })}
+              />
+            </View>
+            <Segments
+              label="Commit type"
+              options={["All", "Merges", "Non-merges"]}
+              value={extra().merges || "All"}
+              change={(v) => extra.set({ ...extra(), merges: v === "All" ? "" : v })}
+            />
+            <View class="flex-row gap-1">
+              <Button
+                tiny
+                label="First parent"
+                selected={!!extra().firstParent}
+                action={() => extra.set({ ...extra(), firstParent: !extra().firstParent })}
+              />
+              <Button
+                tiny
+                label="Match case"
+                selected={!!extra().matchCase}
+                action={() => extra.set({ ...extra(), matchCase: !extra().matchCase })}
+              />
+              <Button
+                tiny
+                label="Regex"
+                selected={!!extra().regex}
+                action={() => extra.set({ ...extra(), regex: !extra().regex })}
+              />
+            </View>
+            <If when={!!error()}>
+              <Label tone="negative" text={error()} size="meta" />
+            </If>
+          </View>
+        </Scroll>
+      </If>
+      <If when={!more()}>
+        <View class="flex-row items-center gap-1">
+          <Input
+            class="flex-1"
+            accessibilityLabel="Filter options"
+            value={query()}
+            onChange={(e) => query.set(e.value)}
+            placeholder={t(branch() ? "Find branch" : "Find author or email")}
+            style={dialogField()}
+          />
+          <If when={branch() && !!w.current()}>
+            <Button tiny label="Current" action={() => branches.set([w.current()!.full])} />
+          </If>
+          <Button
+            label="Select all"
+            disabled={!canAdd() || (!branch() && w.busy().includes("Authors"))}
+            action={selectMatches}
+          />
+        </View>
+        <If when={!branch() && !!w.errors().Authors}>
+          <Label text={w.errors().Authors} tone="negative" />
+        </If>
+        <If when={!options().length && (branch() || !w.errors().Authors)}>
+          <Label
+            text={t(!branch() && w.busy().includes("Authors") ? "Loading authors…" : "No results")}
+            tone="muted"
+          />
+        </If>
+        <List
+          class="flex-1"
+          each={options()}
+          keyExtractor={(v) => v}
+          estimatedItemSize={layout.fileRow + 6}
+          separator={<View style={{ height: 2 }} />}
+        >
+          {(value) => (
+            <Checkbox
+              checked={selected().has(value())}
+              accessibilityLabel={"Filter " + value()}
+              class="flex-row items-center px-2 gap-2 rounded-md hover:bg-black/5 dark:hover:bg-white/10"
+              style={{ height: layout.fileRow + 4 }}
+              onChange={() => toggle(value())}
+              indicatorClass="items-center justify-center"
+              indicatorStyle={boxStyle(selected().has(value()))}
+              indicator={<Mark state={selected().has(value())} />}
+            >
+              <If when={branch()}>
+                <Icon
+                  name={value().startsWith("refs/remotes/") ? "Cloud" : "GitBranch"}
+                  size={14}
+                  color={colors().muted}
+                />
+              </If>
+              <Label
+                text={branch() ? value().slice(value().indexOf("/", 5) + 1) : value()}
+                grow
+                size="meta"
+              />
+            </Checkbox>
+          )}
+        </List>
+      </If>
       <View
         class="flex-row items-center gap-2 pt-2"
         style={{ borderTopWidth: 1, borderColor: colors().line }}
@@ -161,6 +251,8 @@ export function Filters(p: { w: Workbench; width: number; height: number; close:
         <Button
           label="Clear"
           action={() => {
+            extra.set({});
+            error.set("");
             branches.set([]);
             authors.set([]);
           }}
@@ -170,9 +262,18 @@ export function Filters(p: { w: Workbench; width: number; height: number; close:
           primary
           label="Apply"
           action={() => {
+            try {
+              filters({ text: "", options: extra() });
+            } catch (e) {
+              error.set(String(e));
+              switchTab("More");
+              return;
+            }
+            w.options.set(extra());
+            w.recentAuthors.set([...new Set([...authors(), ...w.recentAuthors()])].slice(0, 8));
             w.branches.set(branches());
             w.authors.set(authors());
-            w.loadHistory();
+            w.applyFilters();
             p.close();
           }}
         />

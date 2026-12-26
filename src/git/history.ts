@@ -2,7 +2,17 @@ import { commits, format } from "./parse";
 import type { Git } from "./executor";
 
 import { historyDefaults } from "../settings/performance";
+export interface HistoryOptions {
+  since?: string;
+  until?: string;
+  path?: string;
+  merges?: string;
+  firstParent?: boolean;
+  regex?: boolean;
+  matchCase?: boolean;
+}
 export interface HistoryQuery {
+  options?: HistoryOptions;
   file?: { path: string; revision: string } | null;
   text: string;
   branches?: string[];
@@ -35,27 +45,52 @@ export async function historyOffset(git: Git, sha: string, pageSize: number) {
 // 将 4 到 64 位十六进制文本同时作为短或完整 SHA 搜索。
 const isSha = (text: string) => /^[0-9a-f]{4,64}$/i.test(text);
 
-function filters(query: HistoryQuery) {
-  const args = (query.authors ?? []).map((author) => "--author=" + author);
+// 输入仅接受本地自然日。结束日期包含当天，跨夏令时按下一天零点计算。
+function boundary(value: string, end = false) {
+  // 年月日须以固定宽度书写，避免 Git 将无效日期解释为相对时间。
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) throw Error("Expected YYYY-MM-DD");
+  const [y, m, d] = value.split("-").map(Number);
+  const date = new Date(y, m - 1, d);
+  if (date.getFullYear() !== y || date.getMonth() !== m - 1 || date.getDate() !== d)
+    throw Error("Invalid date");
+  return end ? new Date(y, m - 1, d + 1).getTime() / 1000 - 1 : date.getTime() / 1000;
+}
+
+export function filters(query: HistoryQuery) {
+  const o = query.options ?? {};
+  if (o.since && o.until && o.since > o.until) throw Error("Invalid date range");
+  if (o.path && (o.path.startsWith("/") || o.path.split("/").includes("..")))
+    throw Error("Use a repository-relative path");
+  const args = [o.regex ? "--extended-regexp" : "--fixed-strings"];
+  if (!o.matchCase) args.push("--regexp-ignore-case");
+  for (const author of query.authors ?? []) {
+    // 消息使用扩展正则时，作者名称里的正则特殊字符仍按普通文字匹配。
+    args.push("--author=" + (o.regex ? author.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") : author));
+  }
+  if (o.since) args.push("--since-as-filter=@" + boundary(o.since));
+  if (o.until) args.push("--until=@" + boundary(o.until, true));
+  if (o.merges === "Merges") args.push("--merges");
+  if (o.merges === "Non-merges") args.push("--no-merges");
+  if (o.firstParent) args.push("--first-parent");
   if (query.text.trim()) args.push("--grep=" + query.text.trim());
   return [
     ...args,
     ...(query.branches?.length ? query.branches : ["--exclude=refs/stash", "--all"]),
     "--",
+    ...(o.path ? [o.path] : []),
   ];
 }
 
 export async function historyCount(git: Git, query: HistoryQuery, pinned?: string) {
-  const flags = ["--fixed-strings", "--regexp-ignore-case"];
   if (!query.file && !pinned)
-    return Number(await git.run(["rev-list", "--count", ...flags, ...filters(query)]));
+    return Number(await git.run(["rev-list", "--count", ...filters(query)]));
   // 文件追踪需保留 --follow 的重命名语义。额外置顶的 SHA 若也命中消息，只计算一次。
   const scope = query.file
     ? ["--follow", query.file.revision, "--", query.file.path]
     : filters(query);
   let count = pinned ? 1 : 0,
     tail = "";
-  await git.run(["log", "--no-show-signature", "--topo-order", "--format=%H", ...flags, ...scope], {
+  await git.run(["log", "--no-show-signature", "--topo-order", "--format=%H", ...scope], {
     chunk: (text) => {
       const lines = (tail + text).split("\n");
       tail = lines.pop()!;
@@ -80,8 +115,6 @@ export async function history(
     "--format=" + format,
     "--skip=" + offset,
     "--max-count=" + (pageSize + 1),
-    "--fixed-strings",
-    "--regexp-ignore-case",
   ];
   if (query.file) {
     // --follow 每个提交只跟踪一条路径。Git 在首个文件名前插入换行，文件名本身的换行必须保留。
@@ -110,21 +143,24 @@ export async function history(
   // 至少四位十六进制字符才额外尝试用 Git 解析短提交号。
   if (!offset && isSha(text)) {
     const hit = await commitById(git, text).catch(() => undefined);
+    // SHA 只替代消息条件。首父、路径等条件需要沿相同的历史遍历判断。
     if (
       hit &&
-      query.authors?.length &&
-      !query.authors.includes(hit.author + " <" + hit.email + ">")
-    )
-      return { rows: page, more: result.length > pageSize };
-    if (hit && query.branches?.length) {
-      const refs = await git.run([
-        "for-each-ref",
-        "--contains=" + hit.sha,
-        "--format=%(refname)",
-        ...query.branches,
-      ]);
-      if (!refs.split("\n").some((ref) => query.branches!.includes(ref)))
-        return { rows: page, more: result.length > pageSize };
+      (query.authors?.length ||
+        query.branches?.length ||
+        (query.options && Object.values(query.options).some(Boolean)))
+    ) {
+      let found = false,
+        tail = "";
+      await git.run(["rev-list", ...filters({ ...query, text: "" })], {
+        chunk: (part) => {
+          if (found) return;
+          const lines = (tail + part).split("\n");
+          tail = lines.pop()!;
+          found = lines.includes(hit.sha);
+        },
+      });
+      if (!found) return { rows: page, more: result.length > pageSize };
     }
     if (hit && !page.some((c) => c.sha === hit.sha)) {
       page.unshift(hit);

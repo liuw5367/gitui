@@ -25,7 +25,13 @@ import { codeStyle } from "../settings/code";
 import { diff } from "../git/diff";
 import { combined, details } from "../git/details";
 import { transition } from "../design/theme";
-import { commitById, history, historyCount, historyOffset } from "../git/history";
+import {
+  type HistoryOptions,
+  commitById,
+  history,
+  historyCount,
+  historyOffset,
+} from "../git/history";
 import type { Commit } from "../git/parse";
 import { references, type Ref } from "../git/refs";
 import { defaults, loadLists, reconcile, saveLists } from "./changelists";
@@ -100,6 +106,7 @@ export class Workbench extends Session {
       this.busy().includes("History")
     ) {
       this.fileScope.set(null);
+      this.options.set({});
       this.branches.set([]);
       this.authors.set([]);
       this.search.set("");
@@ -190,6 +197,7 @@ export class Workbench extends Session {
     this.selected.set(null);
     this.picked.set([]);
     this.search.set("");
+    this.options.set({});
     this.branches.set([]);
     this.authors.set([]);
     this.fileScope.set(null);
@@ -344,6 +352,7 @@ export class Workbench extends Session {
     this.rewrite.set(null);
     this.lists.set(defaults());
     this.authors.set([]);
+    this.options.set({});
     this.branches.set([]);
   }
   checked = signal(new Set<string>());
@@ -418,8 +427,28 @@ export class Workbench extends Session {
   }
   branches = signal<string[]>([]);
   authors = signal<string[]>([]);
+  options = signal<HistoryOptions>({});
+  recentAuthors = signal<string[]>([]);
+  applyFilters() {
+    this.target.set(null);
+    this.selectedStash.set(null);
+    this.picked.set([]);
+    this.selected.set(null);
+    this.comparing.set(false);
+    this.tree.set(false);
+    this.anchor = "";
+    if (this.tab() === "Commit") this.showTab("Changes");
+    this.history.set([]);
+    this.start.set(0);
+    this.pages = [];
+    this.loadHistory();
+  }
   filtered() {
-    return this.branches().length + this.authors().length;
+    return (
+      this.branches().length +
+      this.authors().length +
+      Object.values(this.options()).filter(Boolean).length
+    );
   }
   search = signal("");
   history = signal<Commit[]>([]);
@@ -448,6 +477,7 @@ export class Workbench extends Session {
         : 0;
     const query = {
       file: this.fileScope(),
+      options: this.options(),
       text: this.search(),
       branches: this.branches(),
       authors: this.authors(),
@@ -611,6 +641,7 @@ export class Workbench extends Session {
     this.selected.set(row ?? null);
     if (!row) {
       this.fileScope.set(null);
+      this.options.set({});
       this.branches.set([]);
       this.authors.set([]);
       this.search.set("");
