@@ -1,3 +1,4 @@
+import { splitPreference } from "../ui/split";
 import type { InputRef } from "nsh/types";
 import { prefixes, commitPrefix, withPrefix } from "./commitPrefix";
 import { ChangeStats } from "../ui/files/ChangeStats";
@@ -58,14 +59,36 @@ export function Draft(p: { w: Workbench; group: string }) {
     flush();
     closed = true;
   });
+  const height = splitPreference("layout.commitMessage", 64, 52, 168);
+  let drag = 0;
+  const dates = new Map<string, string>();
   const recent = signal<string[]>([]);
+  const finding = signal(false),
+    query = signal(""),
+    cursor = signal(0);
+  const matches = computed(() =>
+    recent().filter((m) => m.toLowerCase().includes(query().trim().toLowerCase())),
+  );
+  function useMessage(message?: string) {
+    if (!message || w.writing()) return;
+    if (restore() === null) restore.set(text());
+    finding.set(false);
+    edit(message);
+    input?.focus();
+  }
   void p.w.read(
     "Messages",
     async (git) => {
       if (!(await git.run(["rev-list", "--all", "--max-count=1"])).trim()) return [];
-      return (await git.run(["log", "--all", "-" + settings().git.recent, "-z", "--format=%B"]))
+      return (
+        await git.run(["log", "--all", "-" + settings().git.recent, "-z", "--format=%cs%n%B"])
+      )
         .split("\0")
-        .map((t) => t.trim())
+        .map((raw) => {
+          const message = raw.slice(11).trim();
+          if (!dates.has(message)) dates.set(message, raw.slice(0, 10));
+          return message;
+        })
         .filter(Boolean);
     },
     (values) => {
@@ -320,6 +343,11 @@ export function Draft(p: { w: Workbench; group: string }) {
           disabled={!!w.writing()}
           items={[
             {
+              id: "search",
+              label: chinese() ? "搜索历史消息…" : "Search messages…",
+              disabled: !recent().length,
+            },
+            {
               id: "template",
               label: chinese() ? "插入提交模板" : "Insert commit template",
               disabled: !!amend() || w.busy().includes("Template"),
@@ -330,21 +358,91 @@ export function Draft(p: { w: Workbench; group: string }) {
             ...recent().map((m, i) => ({
               id: String(i),
               label: m.split("\n")[0].slice(0, 72),
-              subtitle: m.split("\n").slice(1).join(" ").trim().slice(0, 80) || undefined,
+              subtitle: [dates.get(m), m.split("\n").slice(1).join(" ").trim().slice(0, 80)]
+                .filter(Boolean)
+                .join(" · "),
             })),
           ]}
           onSelect={(e) => {
+            if (e.id === "search") {
+              query.set("");
+              cursor.set(0);
+              finding.set(true);
+              return;
+            }
             if (e.id === "template") return insertTemplate();
             if (e.id === "restore") {
               edit(restore() ?? "");
               restore.set(null);
               return;
             }
-            if (restore() === null) restore.set(text());
-            edit(recent()[Number(e.id)]);
+            useMessage(recent()[Number(e.id)]);
           }}
         />
       </View>
+      <If when={finding()}>
+        <View class="gap-1">
+          <View class="flex-row items-center">
+            <Input
+              class="flex-1"
+              autoFocus
+              accessibilityLabel="Search commit messages"
+              value={query()}
+              placeholder={chinese() ? "搜索标题和正文" : "Search subject and body"}
+              onChange={(e) => {
+                query.set(e.value);
+                cursor.set(0);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Escape") finding.set(false);
+                if (e.key === "ArrowDown")
+                  cursor.set(Math.max(0, Math.min(cursor() + 1, matches().length - 1)));
+                if (e.key === "ArrowUp") cursor.set(Math.max(0, cursor() - 1));
+              }}
+              onSubmit={() => useMessage(matches()[cursor()])}
+            />
+            <Button
+              compact
+              icon="X"
+              label="Close message search"
+              action={() => finding.set(false)}
+            />
+          </View>
+          <View
+            role="button"
+            accessibilityLabel="Use message"
+            disabled={!matches().length}
+            onPress={() => useMessage(matches()[cursor()])}
+            tooltip={<Hint label={matches()[cursor()] ?? ""} />}
+          >
+            <Label
+              size="small"
+              tone="accent"
+              text={
+                matches().length
+                  ? cursor() +
+                    1 +
+                    "/" +
+                    matches().length +
+                    " · " +
+                    matches()[cursor()]?.split("\n")[0]
+                  : t("No results")
+              }
+            />
+          </View>
+        </View>
+      </If>
+      <View
+        accessibilityLabel="Resize commit message"
+        style={{ height: 3, cursor: "row-resize", backgroundColor: colors().line }}
+        hitSlop={{ top: 2, bottom: 2 }}
+        onTouchStart={(e) => {
+          height.begin();
+          drag = height.value() + e.pageY;
+        }}
+        onTouchMove={(e) => height.move(Math.round(drag - e.pageY))}
+        onTouchEnd={() => height.save()}
+      />
       <Input
         ref={(node) => {
           input = node;
@@ -366,7 +464,7 @@ export function Draft(p: { w: Workbench; group: string }) {
         }}
         onChange={(e) => edit(e.value)}
         style={{
-          height: 64,
+          height: finding() ? 52 : height.value(),
           padding: 8,
           borderRadius: 6,
           backgroundColor: colors().canvas,
