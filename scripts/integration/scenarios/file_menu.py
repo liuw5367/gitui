@@ -168,3 +168,60 @@ await app.type("Draft","Body")
 await app.waitFor("73/72")
 """.replace("REPO",str(f.repo)),env=f.env)
         assert f.git_strip("write-tree")==tree
+
+
+def history_patch(shots=False):
+    with Fixture() as f:
+        f.git("restore","--staged","--worktree","src/shell/App.tsx")
+        f.git("add","logo.bin")
+        start="""
+await app.type("Repository path","REPO")
+await app.press("Open")
+await app.waitFor("Draft")
+await app.press("Update workspace")
+await app.waitFor("Changed files")
+if (!app.layout("Collapse all")) await app.press("Expand all")
+await app.waitFor("src/shell/App.tsx")
+""".replace("REPO",str(f.repo))
+        head=f.git_strip("rev-parse","HEAD")
+        tree=f.git_strip("write-tree")
+        run_steps(start+"""
+await app.rightClick("src/shell")
+await app.chooseMenuItem("Revert Selected Changes…")
+await app.waitFor("Revert changes")
+await app.press("Cancel")
+await app.waitFor("Changed files")
+await app.rightClick("src/shell")
+await app.chooseMenuItem("Revert Selected Changes…")
+await app.waitFor("Revert changes")
+await app.press("Revert changes")
+await app.waitFor("Revert Selected Changes succeeded")
+""",env=f.env)
+        assert f.file.read_text()=="const value = 0;\n"
+        assert f.git_strip("rev-parse","HEAD")==head and f.git_strip("write-tree")==tree
+        assert (f.repo/"新名称.txt").exists()
+        f.git("restore","src/shell/App.tsx")
+        f.git("switch","-q","feature/test")
+        tree=f.git_strip("write-tree")
+        run_steps(start+"""
+await app.rightClick("src/shell/App.tsx")
+await app.chooseMenuItem("Cherry-Pick Selected Changes…")
+await app.waitFor("Apply changes")
+await app.press("Apply changes")
+await app.waitFor("Cherry-Pick Selected Changes succeeded")
+""",env=f.env)
+        assert f.file.read_text()=="const value = 1;\n"
+        assert f.git_strip("rev-parse","HEAD")==f.git_strip("rev-parse","main^")
+        assert f.git_strip("write-tree")==tree and (f.repo/"old.txt").exists()
+
+        run_steps(start+"""
+await app.rightClick("src/shell/App.tsx")
+await app.chooseMenuItem("Revert Selected Changes…")
+await app.waitFor("Revert changes")
+await app.press("Revert changes")
+await app.waitFor("View errors")
+await app.press("View errors")
+await app.waitUntil(()=>app.texts().some(text=>text.includes("Selected paths have local changes")))
+""",env=f.env)
+        assert f.file.read_text()=="const value = 1;\n"
+        assert f.git_strip("write-tree")==tree

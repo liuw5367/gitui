@@ -1,3 +1,4 @@
+import type { HistoryPatch } from "../git/historyPatch";
 import { openExternalFile } from "../ui/files/ExternalFileActions";
 import { versionActions } from "./VersionView";
 import type { MenuItem } from "nsh/desktop";
@@ -11,7 +12,7 @@ import { dialogField } from "../ui/Dialog";
 import { Draft } from "./Draft";
 import { Details } from "./Details";
 import { Branches } from "./Branches";
-import { computed, signal, View } from "nsh";
+import { computed, effect, signal, View } from "nsh";
 import { colors, type } from "../design/theme";
 import { Label, Button, Segments } from "../ui/Controls";
 import { FileTree } from "../ui/files/FileTree";
@@ -21,6 +22,39 @@ export function Panel(p: { w: Workbench; width: number }) {
   const w = p.w;
   const changes = () => w.tab() === "Changes" && !w.discard().length && !prompt();
   const commit = () => w.tab() === "Commit" && w.selected();
+  const patch = signal<HistoryPatch | null>(null);
+  const single = () =>
+    commit() && !w.tree() && !w.range() && !w.selectedStash() && w.picked().length <= 1;
+  effect(() => {
+    const request = patch();
+    if (request && (!single() || request.commit.sha !== w.selected()?.sha)) patch.set(null);
+  });
+  function historyContext(row: Row, files: Change[]): MenuItem[] {
+    const items: MenuItem[] = [];
+    const file = row.file;
+    if (file && !file.submodule && files.length === 1)
+      for (const id of versionActions)
+        items.push({ label: t(id), onSelect: () => w.inspectVersion(file, id) });
+    const state = w.commitState(),
+      c = w.selected();
+    if (
+      state &&
+      c &&
+      !w.pending() &&
+      !w.writing() &&
+      (file || row.directory) &&
+      files.length &&
+      !files.some((f) => f.submodule)
+    ) {
+      if (items.length) items.push({ type: "separator" });
+      for (const action of ["Revert Selected Changes", "Cherry-Pick Selected Changes"] as const)
+        items.push({
+          label: t(action) + "…",
+          onSelect: () => patch.set({ commit: c, state, files, action }),
+        });
+    }
+    return items;
+  }
   const staging = () => w.lists().staging;
   const owners = computed(() => new Map(w.lists().assignments));
   const prompt = signal<{
@@ -359,7 +393,54 @@ export function Panel(p: { w: Workbench; width: number }) {
         disabled={w.selected() ? undefined : "Commit"}
       />
       <If when={w.tab() === "Commit"}>
-        <Details w={w} gutter={gutter} />
+        <If when={!patch()}>
+          <Details w={w} gutter={gutter} />
+        </If>
+        <If when={patch()}>
+          {(request) => (
+            <View class="gap-2 py-2">
+              <Label bold text={t(request().action)} />
+              <Label
+                text={
+                  request().commit.sha.slice(0, 8) +
+                  " · " +
+                  t("Changed files") +
+                  " " +
+                  request().files.length
+                }
+              />
+              <Label
+                text={
+                  request()
+                    .files.slice(0, 3)
+                    .map((f) => f.path)
+                    .join(", ") + (request().files.length > 3 ? " …" : "")
+                }
+              />
+              <If when={request().commit.parents.length > 1}>
+                <Label text={t("Relative to first parent")} />
+              </If>
+              <Label text={t("Apply to working tree only. No staging or commit.")} tone="muted" />
+              <View class="flex-row gap-2">
+                <Button label="Cancel" action={() => patch.set(null)} />
+                <Button
+                  primary
+                  label={
+                    request().action === "Revert Selected Changes"
+                      ? "Revert changes"
+                      : "Apply changes"
+                  }
+                  disabled={!!w.pending() || !!w.writing() || !w.commitState()}
+                  action={() => {
+                    const current = request();
+                    patch.set(null);
+                    void w.applySelected(current);
+                  }}
+                />
+              </View>
+            </View>
+          )}
+        </If>
       </If>
       <If when={w.tab() === "Branches"}>
         <Branches w={w} gutter={gutter} />
@@ -453,7 +534,7 @@ export function Panel(p: { w: Workbench; width: number }) {
               : undefined
           }
           run={(file, id) => w.inspectVersion(file, id)}
-          context={changes() ? context : undefined}
+          context={changes() ? context : single() ? historyContext : undefined}
           resetKey={
             commit() && w.selectedStash()
               ? "stash:" + w.selectedStash()!.oid

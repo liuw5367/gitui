@@ -15,6 +15,7 @@ SCENARIOS = {
     "write-push-failure": write.CASES["write-push-failure"],
     "toolbar": ("变更列表工具栏", toolbar.run),
     "file-menu": ("文件右键菜单", file_menu.run),
+    "history-patch": ("历史文件与目录回退和拣选", file_menu.history_patch),
     "change-lists": ("变更列表批量移动、草稿切换与追溯", file_menu.lists),
     "navigation": ("差异块导航", navigation.run),
     "stress": ("连续切换提交与仓库压力", stress.run),

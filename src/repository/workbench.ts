@@ -1,3 +1,4 @@
+import { applyHistoryPatch, type HistoryPatch } from "../git/historyPatch";
 import { push, type PendingPush } from "../git/write";
 import {
   commitState,
@@ -862,6 +863,23 @@ export class Workbench extends Session {
     }
   }
   lists = signal(defaults());
+  private appliedPaths: string[] = [];
+  applySelected(request: HistoryPatch) {
+    if (this.pending()) return;
+    return this.write(
+      request.action,
+      async (git) => {
+        if (
+          request.files.some(
+            (f) => this.fileDrafts.has(f.path) || (f.oldPath && this.fileDrafts.has(f.oldPath)),
+          )
+        )
+          throw Error("Unsaved file draft");
+        this.appliedPaths = await applyHistoryPatch(git, request);
+      },
+      true,
+    );
+  }
   moveFiles(paths: string[], id: string) {
     const state = this.lists();
     if (this.writing() || !state.lists.some((list) => list.id === id)) return;
@@ -1134,6 +1152,13 @@ export class Workbench extends Session {
       },
       ([rows, lists, state, stale]) => {
         this.commitState.set(state);
+        // 补丁新增文件仍是未跟踪状态，和拖入活动列表一样只记录归属。
+        if (this.appliedPaths.length && !lists.staging) {
+          const owners = new Map(lists.assignments);
+          for (const path of this.appliedPaths) owners.set(path, lists.active);
+          lists.assignments = [...owners];
+        }
+        this.appliedPaths = [];
         this.lists.set(reconcile(lists, rows));
         this.persist();
         const completed = this.resolvedPath;
