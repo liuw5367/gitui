@@ -53,7 +53,7 @@ export function options(target: Ref, remotes: string[]): Option[][] {
 
 function refMenu(w: Workbench, ref: Ref): MenuItem[] {
   const to = { sha: ref.sha, label: ref.name };
-  const choices = w.refs().filter((r) => r.kind !== "Tags" && r.full !== ref.full);
+
   const comparison: MenuItem[] = [
     ...(w.headSha()
       ? [
@@ -65,17 +65,7 @@ function refMenu(w: Workbench, ref: Ref): MenuItem[] {
         ]
       : []),
     { label: t("Compare with Local"), onSelect: () => w.compareBranch({ from: to, to: null }) },
-    ...(choices.length
-      ? [
-          {
-            label: t("Compare from branch"),
-            submenu: choices.map((r) => ({
-              label: r.name,
-              onSelect: () => w.compareBranch({ from: { sha: r.sha, label: r.name }, to }),
-            })),
-          },
-        ]
-      : []),
+    { label: t("Compare from branch"), onSelect: () => w.dialog.set({ compareTo: ref }) },
   ];
   return [
     ...comparison,

@@ -128,7 +128,7 @@ export class Workbench extends Session {
   remotes = signal<string[]>([]);
   remoteDialog = signal<{ remote: Remote; remove: boolean } | null>(null);
   syncDialog = signal<SyncRequest | null>(null);
-  dialog = signal<"picker" | Request | null>(null);
+  dialog = signal<"picker" | { compareTo: Ref } | Request | null>(null);
   current() {
     return this.refs().find((r) => r.current);
   }

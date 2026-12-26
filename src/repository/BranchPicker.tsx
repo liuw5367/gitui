@@ -1,3 +1,4 @@
+import type { Ref } from "../git/refs";
 import { MenuTrigger } from "../ui/MenuTrigger";
 import { Heading, surface, shade, footer, dialogField } from "../ui/Dialog";
 import { Check } from "../ui/Check";
@@ -43,7 +44,7 @@ export function Favorite(p: { w: Workbench; full: string; dense?: boolean }) {
   );
 }
 
-export function BranchPicker(p: { w: Workbench }) {
+export function BranchPicker(p: { w: Workbench; compareTo?: Ref }) {
   const w = p.w;
   const query = signal("");
   const matches = computed(() => {
@@ -54,7 +55,10 @@ export function BranchPicker(p: { w: Workbench }) {
     const priority = (full: string) => rank.get(full) ?? rank.size;
     return w
       .refs()
-      .filter((r) => r.kind !== "Tags" && r.name.toLowerCase().includes(term))
+      .filter(
+        (r) =>
+          r.kind !== "Tags" && r.full !== p.compareTo?.full && r.name.toLowerCase().includes(term),
+      )
       .sort(
         (a, b) =>
           priority(a.full) - priority(b.full) ||
@@ -64,20 +68,29 @@ export function BranchPicker(p: { w: Workbench }) {
   return (
     <View class="flex-1 gap-2">
       <View class="flex-row items-center">
-        <Label text={t("Switch branch")} bold size="title" grow />
-        <Button
-          label="New branch"
-          icon="Plus"
-          disabled={!w.headSha()}
-          action={() =>
-            w.request("Create", {
-              kind: "Commit",
-              name: w.head(),
-              sha: w.headSha(),
-              current: false,
-            })
+        <Label
+          text={
+            p.compareTo ? t("Compare from branch") + " → " + p.compareTo.name : t("Switch branch")
           }
+          bold
+          size="title"
+          grow
         />
+        <If when={!p.compareTo}>
+          <Button
+            label="New branch"
+            icon="Plus"
+            disabled={!w.headSha()}
+            action={() =>
+              w.request("Create", {
+                kind: "Commit",
+                name: w.head(),
+                sha: w.headSha(),
+                current: false,
+              })
+            }
+          />
+        </If>
       </View>
       <Input
         autoFocus
@@ -105,17 +118,28 @@ export function BranchPicker(p: { w: Workbench }) {
           <View
             class="flex-row items-center"
             style={{ paddingRight: 16 }}
-            onContextMenu={(e) => context(w, r(), e)}
+            onContextMenu={(e) => {
+              if (!p.compareTo) context(w, r(), e);
+            }}
           >
             <View
               role="button"
-              accessibilityLabel={"Switch to " + r().name}
+              accessibilityLabel={
+                p.compareTo ? "Compare from " + r().full : "Switch to " + r().name
+              }
               class="flex-1 flex-row items-center gap-2 px-2 rounded-md hover:bg-black/5 dark:hover:bg-white/10"
               style={{
                 height: layout.field,
                 backgroundColor: r().current ? colors().selected : undefined,
               }}
               onPress={() => {
+                const dest = p.compareTo;
+                if (dest) {
+                  const from = { sha: r().sha, label: r().name };
+                  w.dialog.set(null);
+                  w.compareBranch({ from, to: { sha: dest.sha, label: dest.name } });
+                  return;
+                }
                 if (r().current) return w.dialog.set(null);
                 w.request(r().kind === "Local" ? "Switch" : "Track", r());
               }}
@@ -127,28 +151,30 @@ export function BranchPicker(p: { w: Workbench }) {
               />
               <Label text={r().name} grow bold={r().current} />
             </View>
-            <Button
-              compact
-              label="Locate in history"
-              icon="Locate"
-              action={() => {
-                w.dialog.set(null);
-                w.locate(r());
-              }}
-            />
-            <Favorite w={w} full={r().full} />
-            <MenuTrigger
-              icon="Ellipsis"
-              hint="Branch actions"
-              accessibilityLabel={"Actions " + r().name}
-              items={options(r(), w.remotes()).map((items, i) => ({
-                id: "group-" + i,
-                label: "",
-                inline: true,
-                items,
-              }))}
-              onSelect={(e) => w.request(e.id as Action, r())}
-            />
+            <If when={!p.compareTo}>
+              <Button
+                compact
+                label="Locate in history"
+                icon="Locate"
+                action={() => {
+                  w.dialog.set(null);
+                  w.locate(r());
+                }}
+              />
+              <Favorite w={w} full={r().full} />
+              <MenuTrigger
+                icon="Ellipsis"
+                hint="Branch actions"
+                accessibilityLabel={"Actions " + r().name}
+                items={options(r(), w.remotes()).map((items, i) => ({
+                  id: "group-" + i,
+                  label: "",
+                  inline: true,
+                  items,
+                }))}
+                onSelect={(e) => w.request(e.id as Action, r())}
+              />
+            </If>
           </View>
         )}
       </List>
@@ -464,6 +490,11 @@ function Confirm(p: { w: Workbench; request: Request }) {
 
 export function BranchDialog(p: { w: Workbench; left: number }) {
   const w = p.w;
+  const compareTo = () => {
+    const value = w.dialog();
+    return value && typeof value === "object" && "compareTo" in value ? value.compareTo : undefined;
+  };
+  const picker = () => w.dialog() === "picker" || !!compareTo();
   const pickerHeight = () => {
     const rows = Math.max(2, w.refs().filter((r) => r.kind !== "Tags").length);
     return Math.min(360, 50 + layout.button + layout.field + (layout.field + 2) * rows);
@@ -474,25 +505,25 @@ export function BranchDialog(p: { w: Workbench; left: number }) {
         <>
           <View
             class="absolute inset-0"
-            style={{ backgroundColor: value() === "picker" ? undefined : shade().backgroundColor }}
+            style={{ backgroundColor: picker() ? undefined : shade().backgroundColor }}
             onPress={() => w.dialog.set(null)}
           />
           <View
             class="absolute self-center shadow-lg"
             style={{
-              ...(value() === "picker"
+              ...(picker()
                 ? { ...surface("popover"), top: layout.toolbar, padding: 12 }
                 : surface()),
-              left: value() === "picker" ? p.left : undefined,
-              width: value() === "picker" ? 324 : 460,
+              left: picker() && !compareTo() ? p.left : undefined,
+              width: picker() ? 324 : 460,
               maxHeight: "84%",
-              height: value() === "picker" ? pickerHeight() : undefined,
+              height: picker() ? pickerHeight() : undefined,
             }}
           >
-            <If when={value() === "picker"}>
-              <BranchPicker w={w} />
+            <If when={picker()}>
+              <BranchPicker w={w} compareTo={compareTo()} />
             </If>
-            <Each of={typeof value() === "object" ? [value() as Request] : []}>
+            <Each of={!picker() && typeof value() === "object" ? [value() as Request] : []}>
               {(req) => <Confirm w={w} request={req()} />}
             </Each>
           </View>

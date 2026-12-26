@@ -6,7 +6,7 @@ import tempfile
 from pathlib import Path
 
 os.chdir(Path(__file__).resolve().parents[2])
-with tempfile.TemporaryDirectory(dir="/private/tmp") as root:
+with tempfile.TemporaryDirectory(dir="/private/tmp") as root, tempfile.TemporaryDirectory(dir="/private/tmp") as other:
     def git(*args):
         return subprocess.check_output(["/usr/bin/git", *args], cwd=root,env=ENV).decode().strip()
 
@@ -120,7 +120,12 @@ await app.chooseMenuItem("Compare with HEAD")
 await app.waitUntil(()=>app.texts().includes("TIP → SECOND") && app.texts().includes("Changed files"))
 await app.press("Branches")
 await app.rightClick("Locate refs/heads/main >> nth=0")
-await app.chooseMenuItem("Compare from branch > topic")
+await app.chooseMenuItem("Compare from branch")
+await app.waitFor("Find branch")
+await app.type("Find branch","topic")
+await app.waitFor("Compare from refs/heads/topic")
+if(app.count("Switch to topic") || app.count("New branch")) throw Error("Unexpected write controls")
+await app.press("Compare from refs/heads/topic")
 await app.waitUntil(()=>app.texts().includes("SECOND → TIP") && app.texts().includes("Changed files"))
 """
     steps += """
@@ -180,7 +185,19 @@ await app.waitUntil(()=>app.texts().includes("Delete succeeded"))
 await app.press("id:history-list >> Secondary")
 await app.waitFor("Show All (13)")
 """
-    run_steps(steps.replace("ROOT", root).replace("SECOND", second)
+    # 第二个仓库复用同一对象，但只取 topic，确保分支结果未按 SHA 跨仓库复用。
+    git("clone", "-q", "--no-tags", "--single-branch", "--branch", "topic", root, other)
+    steps += """
+await app.press("Switch repository")
+await app.type("Repository path","OTHER")
+await app.press("Open")
+await app.waitUntil(()=>!!app.count("Loaded commits 1–2"))
+await app.press("id:history-list >> Secondary")
+await app.waitUntil(()=>app.texts().includes("topic, origin/topic"))
+if (app.count("Show All (13)") || app.count("Show All (2)")) throw Error("Stale or truncated branch row")
+"""
+    run_steps(steps.replace("ROOT", root).replace("OTHER", other).replace("SECOND", second)
               .replace("TIP", git("rev-parse", "--short=8", "main")), env=ENV)
     assert git("status", "--porcelain") == "M Secondary.txt"
     assert not git("branch","--list","extra")
+    assert git("branch","--show-current")=="main"
