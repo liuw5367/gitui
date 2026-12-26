@@ -20,6 +20,7 @@ const zh: Record<string, string> = {
   Parent: "父提交",
   "Filter History by Reference": "按引用筛选历史",
   "Copy reference": "复制引用",
+  "Reveal target in History": "在历史中定位目标版本",
   "History back": "历史后退",
   "History forward": "历史前进",
   "Go to HEAD": "跳转到 HEAD",

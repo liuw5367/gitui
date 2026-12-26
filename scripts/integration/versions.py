@@ -84,6 +84,9 @@ await app.waitUntil(()=>app.count("Line commit 1")>0)
 await app.press("Next page")
 await app.waitUntil(()=>app.texts().includes("// number 201"))
 await app.press("Line commit 201")
+// 先定位追溯行所属文件，再核对同一提交的另一个文件。
+await app.waitUntil(()=>app.texts().includes("Changed files")&&app.texts().includes("// number 1")&&app.texts().filter(t=>t==="multi.ts").length===2)
+await app.press("demo.ts")
 await app.waitUntil(()=>app.texts().includes("Changed files") && app.texts().includes("const first = 1;"))
 """
     subprocess.run(["/opt/homebrew/bin/nsh","test","--target","macos","tests/DesktopPreview.tsx"],input=steps.replace("ROOT",root).replace("FIRST",sha[:8]),text=True,check=True)

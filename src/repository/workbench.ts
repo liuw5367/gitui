@@ -854,9 +854,17 @@ export class Workbench extends Session {
   tree = signal(false);
   range = signal<Range | null>(null);
   compare(range: Range | null) {
+    const previous = this.visit(),
+      file = this.active();
+    this.remember();
+    const old = this.range();
+    // 交换比较方向后重命名文件的目标路径变为原来的源路径。不同补丁不沿用块序号。
+    const swapped =
+      range && old && old.from?.sha === range.to?.sha && old.to?.sha === range.from?.sha;
+    const path = swapped && file?.status === "R" ? file.oldPath : file?.path;
     this.tree.set(false);
     this.range.set(range);
-    this.showTab("Commit");
+    this.showTab("Commit", { ...previous, path, hunk: undefined });
   }
   compareBranch(range: Range) {
     const endpoint = range.to ?? range.from;

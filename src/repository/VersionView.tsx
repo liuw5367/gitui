@@ -95,12 +95,14 @@ export function VersionView(p: { w: Workbench; request: Request }) {
     ]);
   }
   const target = signal("");
+  const destination = signal<{ sha: string; path: string } | null>(null);
   let compared: { id: string; path: string } | undefined;
   const path = signal(file.path);
   const choose = mode === "Compare with Commit…";
   function compareCommit(revisionId = target().trim(), other = path()) {
     const id = revisionId,
       diffFlags = flags();
+    destination.set(null);
     compared = { id, path: other };
     patch.set("");
     caption.set("");
@@ -125,6 +127,7 @@ export function VersionView(p: { w: Workbench; request: Request }) {
         return { to, result: await readPreview(git, ["diff", ...diffFlags, from, dest, "--"]) };
       },
       ({ to, result }) => {
+        destination.set({ sha: to.sha, path: other });
         caption.set(shortSha(revision.sha) + " → " + shortSha(to.sha) + " · " + other);
         patch.set(result.text ?? "");
         if (result.message) w.errors.update((e) => ({ ...e, Version: t(result.message!) }));
@@ -299,8 +302,18 @@ export function VersionView(p: { w: Workbench; request: Request }) {
           <Button label="Compare" action={() => compareCommit()} />
         </View>
       </If>
-      <View class="px-3 py-2">
-        <Label text={caption()} tone="accent" mono size="meta" />
+      <View class="flex-row items-center gap-1 px-3 py-2">
+        <Label text={caption()} tone="accent" mono size="meta" grow />
+        <If when={destination()}>
+          {(end) => (
+            <Button
+              tiny
+              icon="GitCommitHorizontal"
+              label="Reveal target in History"
+              action={() => w.jump(end().sha, end().path)}
+            />
+          )}
+        </If>
       </View>
       <If
         when={patch()}
