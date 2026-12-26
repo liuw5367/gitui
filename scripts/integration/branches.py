@@ -515,7 +515,7 @@ await app.waitUntil(() => app.texts().includes("Switch succeeded"))
         assert git("branch","--show-current")=="main"
 
     if suite("auto-stash"):
-        git("switch","-qc","source")
+        git("switch","-qc","stash-source")
         advance("feature","Feature",repo)
         git("switch","-q","main")
         advance("local","Local",repo)
@@ -532,7 +532,7 @@ await app.waitUntil(()=>JSON.parse(app.storage()["gitui.settings.1"] ?? "{}").gi
 await app.press("Close")
 await app.waitFor("Switch branch")
 await app.press("Switch branch")
-await app.press("Actions source")
+await app.press("Actions stash-source")
 await app.chooseMenuItem("Merge into current")
 await app.waitUntil(()=>app.texts().includes("Auto stash"))
 if (app.count("Merge") === 0) throw Error("Expected merge dialog when auto stash is off")
@@ -545,6 +545,8 @@ if (app.texts().some(t=>t.includes("Auto stash"))) throw Error("Merge dialog sta
         assert git("show",":readme")=="index only"
         assert not git("stash","list")
         assert "Merge" in git("log","-1","--format=%s")
+        # 清除本用例刚验证过的两层修改，避免后续标签场景等待干净工作树。
+        git("restore","--source=HEAD","--staged","--worktree","--","readme")
 
     if suite("tag-order"):
         git("switch","-q","main")
