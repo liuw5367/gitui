@@ -1,3 +1,5 @@
+import { MenuTrigger } from "./MenuTrigger";
+import { useCopy } from "./Copy";
 import { colorScheme, computed, Text, View } from "nsh";
 import { uiFamily } from "../design/appearance";
 import { colors, type } from "../design/theme";
@@ -87,6 +89,7 @@ export function visibleBadges(items: Badge[], wide: boolean) {
 
 export function RefBadges(p: { items: Badge[]; wide: boolean; head: boolean }) {
   const visible = computed(() => visibleBadges(p.items, p.wide));
+  const copy = useCopy();
   const extra = () => p.items.length - visible().length;
   const index = () => (colorScheme() === "dark" ? 2 : 0);
   const names = () =>
@@ -161,7 +164,16 @@ export function RefBadges(p: { items: Badge[]; wide: boolean; head: boolean }) {
         }}
       </Each>
       <If when={extra() > 0}>
-        <Label text={"+" + extra()} tone="muted" size="small" bold />
+        <MenuTrigger
+          small
+          text={"+" + extra()}
+          tone="muted"
+          accessibilityLabel="Copy reference"
+          items={p.items
+            .flatMap((r) => (r.mergedRemote ? [r.full, r.mergedRemote] : [r.full]))
+            .map((id) => ({ id, label: id }))}
+          onSelect={(e) => void copy(e.id)}
+        />
       </If>
     </View>
   );

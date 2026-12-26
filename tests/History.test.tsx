@@ -88,3 +88,22 @@ test("navigation caps history, drops forward on a new visit and releases both st
   trail.clear();
   expect(trail.back()).toBe(false);
 });
+
+test("an evicted merge page preserves incoming lanes across both sides of a fork", () => {
+  const rows = [
+    { sha: "m", parents: ["a", "b", "c"] },
+    { sha: "a", parents: ["r"] },
+    { sha: "c", parents: ["r"] },
+    { sha: "b", parents: ["r"] },
+    { sha: "r", parents: [] },
+  ];
+  const full = graph(rows);
+  const seed: string[] = [];
+  graph(rows.slice(0, 2), 0, [], seed);
+  const tail = rows.slice(2);
+  expect(graph(tail).get("c")!.column).toBe(0);
+  expect(full.get("c")!.column).toBe(2);
+  const restored = graph(tail, 9, seed);
+  for (const row of tail)
+    expect(JSON.stringify(restored.get(row.sha))).toBe(JSON.stringify(full.get(row.sha)));
+});

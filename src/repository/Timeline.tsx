@@ -25,6 +25,7 @@ export function Timeline(p: { w: Workbench }) {
   // 原生 List 预建多屏单元格，离开可见区的行只保留标题和交互。
   const windowRows = signal({ first: 0, last: 24 });
   const wide = signal(true);
+  const narrow = signal(false);
   const author = splitPreference("history.author", 105, 80, 200);
   const date = splitPreference("history.date.extra", 0, 0, 75);
   let origin = 0;
@@ -46,8 +47,10 @@ export function Timeline(p: { w: Workbench }) {
     );
   }
   const dateWidth = () =>
-    (wide() ? date.value() : 0) +
-    Math.ceil(((settings().date === "Absolute" ? 145 : 85) * type.meta) / 12);
+    narrow()
+      ? 0
+      : (wide() ? date.value() : 0) +
+        Math.ceil(((settings().date === "Absolute" ? 145 : 85) * type.meta) / 12);
   const shaWidth = () => Math.ceil((58 * type.small) / 11);
   let ref: ListRef | undefined;
   let delay: number | undefined;
@@ -84,11 +87,19 @@ export function Timeline(p: { w: Workbench }) {
     stashRows().length ? [...stashRows(), ...p.w.history()] : p.w.history(),
   );
   const stashes = computed(() => new Map(stashRows().map((row) => [row.sha, row.stash])));
-  const lanes = computed(() => graph(showGraph() ? historyRows() : []));
+  const lanes = computed(() => graph(showGraph() ? historyRows() : [], 9, p.w.graphSeed()));
+  const parents = computed(() => new Set(p.w.selected()?.parents ?? []));
   const graphWidth = computed(() =>
     Math.min(
       wide() ? 100 : 48,
-      16 + 12 * Math.max(0, ...Array.from(lanes().values(), (l) => l.column)),
+      16 +
+        12 *
+          Math.max(
+            0,
+            ...Array.from(lanes().values(), (l) =>
+              Math.max(l.column, ...l.incoming, ...l.outgoing),
+            ),
+          ),
     ),
   );
   const badges = computed(() => groupBadges(p.w.refs()));
@@ -132,7 +143,13 @@ export function Timeline(p: { w: Workbench }) {
   // 原生列表可能刚切换数据源，丢弃仍指向旧行的点击和右键事件。
   const currentRow = (sha: string) => p.w.history().some((row) => row.sha === sha);
   return (
-    <View class="flex-1" onLayout={(e) => wide.set(e.bounds.size.width > 670)}>
+    <View
+      class="flex-1"
+      onLayout={(e) => {
+        wide.set(e.bounds.size.width > 670);
+        narrow.set(e.bounds.size.width < 530);
+      }}
+    >
       <View testID="history-filters" class="flex-row items-center px-3 gap-2 h-10">
         <View class="flex-row">
           <Button
@@ -228,7 +245,11 @@ export function Timeline(p: { w: Workbench }) {
                   }}
                 >
                   <Label
-                    text={t(tab()) + (count() && wide() ? " " + count() : "")}
+                    text={
+                      narrow()
+                        ? t(tab()).slice(0, 1)
+                        : t(tab()) + (count() && wide() ? " " + count() : "")
+                    }
                     size="meta"
                     tone={count() ? "accent" : "ink"}
                   />
@@ -383,7 +404,9 @@ export function Timeline(p: { w: Workbench }) {
                       : p.w.selected()?.sha === c().sha
                 )
                   ? colors().selected
-                  : undefined,
+                  : parents().has(c().sha)
+                    ? colors().chip
+                    : undefined,
               }}
               onContextMenu={(e) => {
                 const stash = stashes().get(c().sha);
@@ -418,11 +441,7 @@ export function Timeline(p: { w: Workbench }) {
                 else={<Label text={c().title || "(no subject)"} size="meta" grow />}
               >
                 <If
-                  when={
-                    showGraph() &&
-                    lanes().get(c().sha) &&
-                    lanes().get(c().sha)!.column * 12 + 12 <= graphWidth()
-                  }
+                  when={showGraph() && lanes().has(c().sha)}
                   else={
                     <Icon
                       name={c().parents.length > 1 ? "GitMerge" : "GitCommitHorizontal"}
@@ -434,6 +453,8 @@ export function Timeline(p: { w: Workbench }) {
                     <Graph
                       row={lanes().get(c().sha)!}
                       width={graphWidth()}
+                      parent={parents().has(c().sha)}
+                      selected={p.w.selected()?.sha === c().sha}
                       head={c().sha === p.w.headSha()}
                     />
                   </View>
@@ -457,7 +478,11 @@ export function Timeline(p: { w: Workbench }) {
                   </View>
                 </If>
                 <View style={{ width: dateWidth() }}>
-                  <Label text={formatDate(c().time)} size="meta" tone="muted" />
+                  <Label
+                    text={formatDate(c().time, false, wide() ? settings().date : "Compact")}
+                    size="meta"
+                    tone="muted"
+                  />
                 </View>
                 <View style={{ width: shaWidth() }}>
                   <HistorySha value={stashes().get(c().sha)?.oid ?? c().sha} />

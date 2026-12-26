@@ -1,3 +1,4 @@
+import { graph } from "../git/graph";
 import { Trail, type Visit } from "./trail";
 import { partial, StalePartialPreview, type PartialAction } from "../git/partial";
 import type { Part } from "../git/commitParts";
@@ -318,6 +319,7 @@ export class Workbench extends Session {
   }
   override dispose() {
     this.trail.clear();
+    this.resetGraph();
     this.mergeDrafts.clear();
     this.fileDrafts.clear();
     super.dispose();
@@ -518,6 +520,12 @@ export class Workbench extends Session {
   start = signal(0);
   historyReset = signal(0);
   private pages: Commit[][] = [];
+  graphSeed = signal<string[]>([]);
+  private boundaries = new Map<number, string[]>();
+  private resetGraph() {
+    this.graphSeed.set([]);
+    this.boundaries.clear();
+  }
   private windowOptions = settings().performance;
   historyTotal = signal<number | null>(null);
   loadHistory(append = false, newer = false, locateSha = "", focusRevision = "", restore?: Visit) {
@@ -578,6 +586,32 @@ export class Workbench extends Session {
             ? [...this.pages, page.rows]
             : [page.rows];
         const trimmed = pages.length > limit;
+        // 首屏的 stash 也会占用列。淘汰顶部页时只保存仍在延伸的父 SHA，不保留旧行。
+        if (!append && !newer) this.resetGraph();
+        else if (newer) this.graphSeed.set(this.boundaries.get(offset) ?? []);
+        else if (
+          trimmed &&
+          !query.file &&
+          !query.text &&
+          !query.authors.length &&
+          !Object.values(query.options).some(Boolean)
+        ) {
+          const prefix =
+            !this.start() && !query.branches.length
+              ? this.stashes().map((s) => ({
+                  sha: stashRowKey(s),
+                  parents: s.parent ? [s.parent] : [],
+                }))
+              : [];
+          const seed: string[] = [];
+          graph([...prefix, ...pages[0]], 0, this.graphSeed(), seed);
+          this.graphSeed.set(seed);
+          if (seed.length <= 1024) {
+            this.boundaries.set(this.start() + pageSize, seed);
+            if (this.boundaries.size > 16)
+              this.boundaries.delete(this.boundaries.keys().next().value!);
+          }
+        }
         this.pages = newer ? pages.slice(0, limit) : pages.slice(-limit);
         this.start.set(append ? this.start() + (trimmed ? pageSize : 0) : offset);
         const items = new Map<string, Commit>();

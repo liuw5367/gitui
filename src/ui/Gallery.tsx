@@ -232,6 +232,7 @@ function GitExamples() {
             items={[
               { kind: "Local", name: "main", full: "refs/heads/main" },
               { kind: "Tags", name: "v1.0", full: "refs/tags/v1.0" },
+              { kind: "Remotes", name: "origin/main", full: "refs/remotes/origin/main" },
             ]}
           />
           <HistorySha value={sha} />
