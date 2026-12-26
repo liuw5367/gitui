@@ -104,6 +104,7 @@ SCRIPTS = {
             "merge_pick",
             "blocked",
             "partial_lines",
+            "workspace_cycles",
             "mode_guard",
             "message_template",
             "commit_parts",

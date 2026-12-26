@@ -1022,7 +1022,45 @@ if(app.accessibility("Include 1")?.checked!=="false")throw Error("Stale range re
     assert git("show","HEAD:base")==original.strip()
     git("restore","--staged","--worktree","base")
 
-for case in [mode_guard,message_template,temp_failure,preview_tree,stale_review,retry_push,reject_message,independent_commit,rollback_groups,revert_reset,edges,cherry,conflict,reword,squash,interactive,undo,merge_pick,blocked,partial_lines,commit_parts,amend_lines,push_parts,dense,direct,direct_line]:
+def workspace_cycles():
+    # 连续切换时核对勾选、预览源和草稿，最后用真实索引和 HEAD 检查只读性。
+    f=repo/"base"
+    f.write_text("first\nsecond\n"+f.read_text())
+    index=repo/".git/index"
+    before=index.read_bytes()
+    from scenarios.common import run_steps
+    run_steps("""
+await app.type("Repository path","ROOT")
+await app.press("Open")
+await app.waitFor("Include work:base")
+await app.type("Draft","Keep across cycles")
+await app.press("base")
+await app.waitFor("Include 1")
+await app.press("Select Changes…")
+await app.waitFor("Line 6")
+await app.press("Line 6")
+await app.press("Include")
+for(let i=0;i<20;i++){
+  await app.waitUntil(()=>app.texts().some(t=>t.includes("1 partial")))
+  await app.press("Commit preview")
+  await app.waitFor("Preview base")
+  await app.waitUntil(()=>app.texts().includes("first")&&app.texts().includes("Lines"))
+  await app.press("Show in Changes")
+  await app.waitFor("Include 1")
+  await app.press("Staging")
+  await app.waitFor("Stage work:base")
+  await app.waitFor("Refresh")
+  await app.press("Changelists")
+  await app.waitFor("Include work:base")
+  await app.waitUntil(()=>app.texts().some(t=>t.includes("1 partial")))
+  if(app.value("Draft")!=="Keep across cycles")throw Error("Lost draft at "+i)
+}
+""".replace("ROOT",str(repo)),env=env)
+    assert index.read_bytes()==before and git("rev-list","--count","HEAD")=="1"
+    assert f.read_text().startswith("first\nsecond\n")
+    git("restore","base")
+
+for case in [workspace_cycles,mode_guard,message_template,temp_failure,preview_tree,stale_review,retry_push,reject_message,independent_commit,rollback_groups,revert_reset,edges,cherry,conflict,reword,squash,interactive,undo,merge_pick,blocked,partial_lines,commit_parts,amend_lines,push_parts,dense,direct,direct_line]:
     if len(sys.argv)>1 and case.__name__ not in sys.argv[1:]:
         continue
     with tempfile.TemporaryDirectory(dir="/private/tmp",prefix="gitui-history-") as folder:
