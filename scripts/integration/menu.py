@@ -77,7 +77,7 @@ for(const [key,field] of [["mod+7","Auto stash"],["mod+8","Source branch"],["mod
 await app.keyboard.press("mod+shift+l")
 await app.waitFor("Close Git output")
 await app.press("Close Git output")
-for (const [key,field] of [["mod+b","Find branch"],["mod+k","Repository path"]]) {
+for (const [key,field] of [["mod+b","Find branch"],["mod+k","Repository path"],["mod+p","Find file by name"]]) {
   for (const query of ["","main"]) {
     await app.keyboard.press(key)
     await app.waitFor(field)
@@ -91,6 +91,15 @@ for (const [key,field] of [["mod+b","Find branch"],["mod+k","Repository path"]])
     if(app.count(field)) throw Error("Single Escape did not close "+field+" query="+query)
   }
 }
+await app.keyboard.press("mod+shift+1")
+await app.waitFor("Quick open")
+await app.keyboard.press("mod+shift+2")
+await app.waitFor("Close commit details")
+await app.keyboard.press("mod+p")
+await app.waitFor("Find file by name")
+await app.keyboard.press("Escape")
+await app.wait(200)
+if(!app.count("Close commit details") || app.count("Find file by name")) throw Error("Escape changed underlying panel")
 """
     subprocess.run(["/opt/homebrew/bin/nsh","test","--target","macos","tests/DesktopPreview.tsx"],
                    cwd=app,env=env,input=steps.replace("ROOT",str(repo)),text=True,check=True)

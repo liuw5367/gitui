@@ -422,8 +422,15 @@ export class Workbench extends Session {
   private editorOrigin: Change | null = null;
   private beforeCommit = "Changes";
   changeCount = signal({ total: 0, untracked: 0, conflicts: 0 });
+  closeQuickFile() {
+    this.quickFile.set(false);
+    if (this.tab() !== "Files") {
+      this.cancel("Working files");
+      this.workingFiles.set([]);
+    }
+  }
   loadWorkingFiles() {
-    if (this.tab() === "Files")
+    if (this.tab() === "Files" || this.quickFile())
       void this.read("Working files", workFiles, (files) => this.workingFiles.set(files));
   }
   temporaryTab = signal("");

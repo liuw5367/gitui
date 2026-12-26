@@ -5,7 +5,7 @@ import { CommitReview } from "./CommitReview";
 import { command } from "../settings/commands";
 import { FeedbackContext } from "../ui/Feedback";
 import { run } from "process";
-import { shortcut, settingsOpen } from "../settings/shortcuts";
+import { shortcut, shortcutLabel, settingsOpen } from "../settings/shortcuts";
 import { RemoteDialog } from "./RemotePanel";
 import { QuickFile } from "./QuickFile";
 import { FileEditor, type EditorTools } from "./FileEditor";
@@ -21,7 +21,7 @@ import { ErrorDialog } from "./Errors";
 import { Viewer } from "./Viewer";
 import { cleanup, effect, keymap, lifecycle, signal, untracked, View } from "nsh";
 import { colors, glyph, layout, transition } from "../design/theme";
-import { Button, Label } from "../ui/Controls";
+import { Button, Hint, Label } from "../ui/Controls";
 import { OperationStatus } from "../ui/OperationStatus";
 import { Icon } from "../ui/Icon";
 import type { Workbench } from "./workbench";
@@ -136,10 +136,10 @@ export function Workspace(p: {
                     ...w.workingFiles().filter((f) => !w.recentFiles().includes(f.path)),
                   ]}
                   open={(file) => {
-                    w.quickFile.set(false);
+                    w.closeQuickFile();
                     w.openEditor(file.path);
                   }}
-                  close={() => w.quickFile.set(false)}
+                  close={() => w.closeQuickFile()}
                 />
               </If>
               <If when={w.stashAction()}>{(req) => <StashConfirmation w={w} request={req()} />}</If>
@@ -345,11 +345,30 @@ function SessionToolbar(
   }
   shortcut("refresh", refresh, undefined, () => ready(true) && !output() && !refreshing());
   function quick() {
-    if (ready(true) && !output()) w.quickFile.set(true);
+    if (!ready(true) || output()) return;
+    w.quickFile.set(true);
+    if (w.tab() !== "Files") w.loadWorkingFiles();
   }
-  effect(() => {
-    if (w.tab() === "Files") return keymap.bind("mod+p", quick);
-  });
+  shortcut("quickFile", quick, undefined, () => ready(true) && !output());
+  shortcut(
+    "files",
+    () => panel("Files"),
+    undefined,
+    () => ready(true) && !output(),
+  );
+  const detailTarget = () => w.history().find((c) => c.sha === w.selected()?.sha) ?? w.history()[0];
+  shortcut(
+    "details",
+    () => {
+      const commit = detailTarget();
+      if (commit) {
+        w.sidebar.set(true);
+        w.select(commit);
+      }
+    },
+    undefined,
+    () => ready(true) && !output() && !!detailTarget() && w.tab() !== "Commit",
+  );
   shortcut(
     "searchHistory",
     () => w.focusSearch.update((n) => n + 1),
@@ -383,7 +402,7 @@ function SessionToolbar(
         else if (errorsOpen()) errorsOpen.set(false);
         else if (w.historyMerge()) return;
         else if (w.version()) w.version.set(null);
-        else if (w.quickFile()) w.quickFile.set(false);
+        else if (w.quickFile()) w.closeQuickFile();
         else if (w.stashAction()) w.stashAction.set(null);
         else if (output()) output.set(false);
         else if (w.review()) w.review.set(null);
@@ -434,6 +453,7 @@ function SessionToolbar(
           desktop={{ windowDrag: false }}
           role="button"
           accessibilityLabel="Switch repository"
+          tooltip={<Hint label="Switch repository" shortcut={shortcutLabel("switcher")} />}
           onLayout={(e) => p.measure(e.bounds.size.width)}
           onPress={p.switcher}
           style={{ maxWidth: p.narrow ? 150 : 260 }}
@@ -449,6 +469,7 @@ function SessionToolbar(
             desktop={{ windowDrag: false }}
             role="button"
             accessibilityLabel="Switch branch"
+            tooltip={<Hint label="Switch branch" shortcut={shortcutLabel("switchBranch")} />}
             class="flex-row items-center gap-1 px-1 h-8 rounded-md hover:bg-black/5 dark:hover:bg-white/10"
             style={{ flexShrink: 1 }}
             onPress={branch}
@@ -485,7 +506,13 @@ function SessionToolbar(
           </If>
           <If when={w.tab() === "Files"}>
             <Button compact icon="PanelLeft" label="Toggle file tree" action={sidebar} />
-            <Button compact icon="FolderOpen" label="Quick open" shortcut="⌘P" action={quick} />
+            <Button
+              compact
+              icon="FolderOpen"
+              label="Quick open"
+              shortcut={shortcutLabel("quickFile")}
+              action={quick}
+            />
           </If>
           <If when={w.editorPath() === null}>
             <SyncMenu w={w} available={available} />
