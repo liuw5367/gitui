@@ -2,7 +2,7 @@ import * as Storage from "../settings/storage";
 import type { Change } from "../git/parse";
 
 export interface Lists {
-  lists: { id: string; title: string }[];
+  lists: { id: string; title: string; description?: string }[];
   active: string;
   assignments: [string, string][];
   staging: boolean;
@@ -51,7 +51,11 @@ export async function loadLists(root: string, staging = false) {
         new Set(data.lists.map((l) => l.id)).size === data.lists.length &&
         data.lists.every(
           (l) =>
-            typeof l.id === "string" && !!l.id && typeof l.title === "string" && !!l.title.trim(),
+            typeof l.id === "string" &&
+            !!l.id &&
+            (l.description === undefined || typeof l.description === "string") &&
+            typeof l.title === "string" &&
+            !!l.title.trim(),
         ) &&
         data.assignments.every(
           (a) => Array.isArray(a) && a.length === 2 && a.every((v) => typeof v === "string"),

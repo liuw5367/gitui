@@ -59,7 +59,7 @@ export function Panel(p: { w: Workbench; width: number }) {
   const staging = () => w.lists().staging;
   const owners = computed(() => new Map(w.lists().assignments));
   const prompt = signal<{
-    kind: "Add" | "Rename" | "Delete" | "Ignore";
+    kind: "Add" | "Rename" | "Delete" | "Save" | "Ignore";
     id?: string;
     files?: Change[];
     directory?: string;
@@ -175,9 +175,13 @@ export function Panel(p: { w: Workbench; width: number }) {
       ),
     );
   }
-  function edit(kind: "Add" | "Rename" | "Delete", id?: string) {
+  function edit(kind: "Add" | "Rename" | "Delete" | "Save", id?: string) {
     name.set(
-      kind === "Rename" ? (w.lists().lists.find((list) => list.id === id)?.title ?? "") : "",
+      kind === "Save"
+        ? (w.lists().lists.find((l) => l.id === id)?.description ?? "")
+        : kind === "Rename"
+          ? (w.lists().lists.find((list) => list.id === id)?.title ?? "")
+          : "",
     );
     prompt.set({ kind, id });
   }
@@ -198,7 +202,14 @@ export function Panel(p: { w: Workbench; width: number }) {
     const request = prompt();
     if (!request || w.writing()) return;
     const state = w.lists();
-    if (request.kind === "Ignore") write("Ignore", request.files ?? [], request.directory);
+    if (request.kind === "Save") {
+      w.updateLists({
+        ...state,
+        lists: state.lists.map((l) =>
+          l.id === request.id ? { ...l, description: name().trim() || undefined } : l,
+        ),
+      });
+    } else if (request.kind === "Ignore") write("Ignore", request.files ?? [], request.directory);
     else if (request.kind === "Delete" && request.id !== "default") {
       w.updateLists({
         ...state,
@@ -356,6 +367,7 @@ export function Panel(p: { w: Workbench; width: number }) {
                 },
               ]
             : []),
+          entry(chinese() ? "编辑列表说明…" : "Edit Description…", () => edit("Save", id)),
           entry("Add Changelist…", () => edit("Add")),
           { ...entry("Rename…", () => edit("Rename", id)), disabled: id === "default" },
           {
@@ -559,13 +571,17 @@ export function Panel(p: { w: Workbench; width: number }) {
               <Label
                 bold
                 text={t(
-                  request().kind === "Ignore"
-                    ? "Add to .gitignore"
-                    : request().kind === "Add"
-                      ? "Add Changelist…"
-                      : request().kind === "Rename"
-                        ? "Rename…"
-                        : "Delete Changelist…",
+                  request().kind === "Save"
+                    ? chinese()
+                      ? "编辑列表说明…"
+                      : "Edit Description…"
+                    : request().kind === "Ignore"
+                      ? "Add to .gitignore"
+                      : request().kind === "Add"
+                        ? "Add Changelist…"
+                        : request().kind === "Rename"
+                          ? "Rename…"
+                          : "Delete Changelist…",
                 )}
               />
               <If when={request().kind === "Add" || request().kind === "Rename"}>
@@ -578,6 +594,16 @@ export function Panel(p: { w: Workbench; width: number }) {
                   onSubmit={() => {
                     if (validName()) finish();
                   }}
+                />
+              </If>
+              <If when={request().kind === "Save"}>
+                <Input
+                  multiline
+                  autoFocus
+                  accessibilityLabel="Changelist description"
+                  value={name()}
+                  style={{ ...dialogField(), height: 72 }}
+                  onChange={(e) => name.set(e.value)}
                 />
               </If>
               <If when={request().kind === "Delete"}>

@@ -106,6 +106,10 @@ export function Draft(p: { w: Workbench; group: string }) {
     timer = setTimeout(flush, 300);
   }
   const w = p.w;
+  const description = () =>
+    w.lists().staging
+      ? undefined
+      : w.lists().lists.find((list) => list.id === p.group)?.description;
 
   const skip = signal(false);
   const pushAfterCommit = signal(false);
@@ -352,6 +356,14 @@ export function Draft(p: { w: Workbench; group: string }) {
               label: chinese() ? "插入提交模板" : "Insert commit template",
               disabled: !!amend() || w.busy().includes("Template"),
             },
+            ...(description() && !amend()
+              ? [
+                  {
+                    id: "description",
+                    label: chinese() ? "使用列表说明" : "Use changelist description",
+                  },
+                ]
+              : []),
             ...(restore() !== null
               ? [{ id: "restore", label: chinese() ? "恢复原草稿" : "Restore draft" }]
               : []),
@@ -370,6 +382,7 @@ export function Draft(p: { w: Workbench; group: string }) {
               finding.set(true);
               return;
             }
+            if (e.id === "description") return useMessage(description());
             if (e.id === "template") return insertTemplate();
             if (e.id === "restore") {
               edit(restore() ?? "");
