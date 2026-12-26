@@ -990,7 +990,36 @@ await app.waitUntil(()=>app.value("Draft")==="Original")
 """)
     assert git("rev-list","--count","HEAD")=="1"
 
-for case in [message_template,temp_failure,preview_tree,stale_review,retry_push,reject_message,independent_commit,rollback_groups,revert_reset,edges,cherry,conflict,reword,squash,interactive,undo,merge_pick,blocked,partial_lines,commit_parts,amend_lines,push_parts,dense,direct,direct_line]:
+def mode_guard():
+    f=repo/"base"
+    original=f.read_text()
+    f.write_text("first\nsecond\n"+original)
+    drive("""
+await app.press("base")
+await app.waitFor("Include 1")
+await app.press("Select Changes…")
+await app.waitFor("Line 6")
+await app.press("Line 6")
+await app.press("Include")
+await app.waitUntil(()=>app.texts().some(t=>t.includes("1 partial")))
+await app.press("Staging")
+await app.waitFor("Stage work:base")
+await app.press("Stage work:base")
+await app.waitFor("Unstage index:base")
+await app.press("Changelists")
+await app.waitFor("View errors")
+await app.press("View errors")
+await app.waitFor("Review changes")
+await app.press("Review changes")
+await app.waitUntil(()=>app.texts().some(t=>t.includes("0 included")))
+await app.waitFor("Include 1")
+if(app.accessibility("Include 1")?.checked!=="false")throw Error("Stale range restored")
+""","Changes")
+    assert git("show",":base")==f.read_text().strip()
+    assert git("show","HEAD:base")==original.strip()
+    git("restore","--staged","--worktree","base")
+
+for case in [mode_guard,message_template,temp_failure,preview_tree,stale_review,retry_push,reject_message,independent_commit,rollback_groups,revert_reset,edges,cherry,conflict,reword,squash,interactive,undo,merge_pick,blocked,partial_lines,commit_parts,amend_lines,push_parts,dense,direct,direct_line]:
     if len(sys.argv)>1 and case.__name__ not in sys.argv[1:]:
         continue
     with tempfile.TemporaryDirectory(dir="/private/tmp",prefix="gitui-history-") as folder:
