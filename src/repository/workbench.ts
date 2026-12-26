@@ -554,6 +554,7 @@ export class Workbench extends Session {
     this.discard.set([]);
     this.dialog.set(null);
     this.rewrite.set(null);
+    this.pausedPlan = null;
     this.lists.set(defaults());
     this.authors.set([]);
     this.options.set({});
@@ -1222,8 +1223,13 @@ export class Workbench extends Session {
     this.lists.set(reconcile(state, this.files()));
     this.persist();
   }
+  // 临时查看真实索引时冻结本仓库的勾选。快照只在会话中有效，返回时先验证再显示。
+  private pausedPlan: CommitPlan | null = null;
   setMode(staging: boolean) {
     if (this.writing() || this.busy().includes("Changes")) return;
+    if (staging === this.lists().staging) return;
+    if (staging)
+      this.pausedPlan = this.checked().size && this.commitState() ? this.planCommit("") : null;
     this.checkFiles(new Set());
     this.lists.set({ ...this.lists(), staging });
     this.persist();
@@ -1471,14 +1477,27 @@ export class Workbench extends Session {
           commitState(git),
         ]);
         const rows = lists.staging ? raw : await workingChanges(git, raw);
+        const resume = lists.staging ? null : this.pausedPlan;
+        const parts = resume?.parts ?? this.parts();
         const stale = new Set<string>();
+        if (resume) {
+          const present = new Set(rows.map(identity));
+          // 跨分支或 HEAD 变化时，同路径可能属于另一个任务。索引改变也需要重新确认提交范围。
+          const changed =
+            resume.state.head !== state.head ||
+            resume.state.branch !== state.branch ||
+            resume.state.staged !== state.staged;
+          for (const file of resume.files)
+            if (changed || !present.has(identity(file))) stale.add(identity(file));
+        }
         // 钩子或外部编辑可能改变补丁。丢弃失效的部分选择，不能把它升级为整文件勾选。
-        if (this.parts().size) {
+        if (parts.size) {
           for (const f of rows) {
             const id = identity(f),
-              part = this.parts().get(id);
+              part = parts.get(id);
             if (
               part &&
+              !stale.has(id) &&
               (await diff(git, f, null, part.context).catch(() => null))?.patch !== part.preview
             )
               stale.add(id);
@@ -1489,9 +1508,9 @@ export class Workbench extends Session {
           untracked: raw.filter((file) => file.source === "untracked").length,
           conflicts: raw.filter((file) => file.source === "conflict").length,
         };
-        return [rows, lists, state, stale, counts] as const;
+        return [rows, lists, state, stale, counts, resume] as const;
       },
-      ([rows, lists, state, stale, counts]) => {
+      ([rows, lists, state, stale, counts, resume]) => {
         this.changeCount.set(counts);
         this.commitState.set(state);
         // 补丁新增文件仍是未跟踪状态，和拖入活动列表一样只记录归属。
@@ -1514,6 +1533,11 @@ export class Workbench extends Session {
           for (const c of this.historyMerge()?.plan.conflicts ?? []) unresolved.add(c.file.path);
           for (const key of this.mergeDrafts.keys())
             if (!unresolved.has(key)) this.mergeDrafts.delete(key);
+        }
+        if (resume) {
+          this.pausedPlan = null;
+          this.parts.set(new Map([...resume.parts].filter(([id]) => !stale.has(id))));
+          this.checked.set(new Set(resume.files.map(identity).filter((id) => !stale.has(id))));
         }
         const kept = new Set(
           this.included()
