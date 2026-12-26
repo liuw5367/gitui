@@ -91,6 +91,7 @@ export function Draft(p: { w: Workbench; group: string }) {
   const included = () =>
     w.lists().staging ? w.files().filter((f) => f.source === "index") : w.included();
   const disabled = () =>
+    !w.commitState() ||
     w.lines() ||
     w.files().some((f) => f.source === "conflict") ||
     w.restoring() ||
@@ -109,6 +110,9 @@ export function Draft(p: { w: Workbench; group: string }) {
   }
   function submitMode(pushOverride: boolean) {
     if (disabled()) return;
+    const state = w.commitState();
+    if (!state) return;
+    const expected = w.reviewedTree();
     const message = text();
     const files = included();
     const parts = w.lists().staging ? new Map() : w.parts();
@@ -119,7 +123,7 @@ export function Draft(p: { w: Workbench; group: string }) {
     const sync = !target && (pushOverride || pushAfterCommit());
     void w.write(sync ? "Commit & Push" : target ? "Amend" : "Commit", async (git) => {
       const destination = sync ? await upstream(git) : null;
-      await commit(git, files, message, target, bypass, parts, independent);
+      await commit(git, files, message, state, target, bypass, parts, independent, expected);
       w.focusAfterWrite();
       amend.set("");
       skip.set(false);

@@ -1,3 +1,4 @@
+import { checkTree, checkState, commitState, scope, type CommitState } from "./commitScope";
 import { run } from "process";
 import { commitParts, type Part } from "./commitParts";
 import { changes, diffFlags, workingChanges } from "./changes";
@@ -60,13 +61,17 @@ export function selection(all: Change[], files: Change[]) {
 export async function commit(
   git: Git,
   files: Change[],
-  message: string,
+  message: string | null,
+  state: CommitState,
   amend = "",
   skip = false,
   parts = new Map<string, Part>(),
   independent = false,
+  expectedTree?: string,
 ) {
-  if (!message.trim() || (!files.length && !amend)) throw Error("Check files and enter a message");
+  checkState(state, await commitState(git));
+  if ((message !== null && !message.trim()) || (!files.length && !amend))
+    throw Error("Check files and enter a message");
   if (amend && (await git.run(["rev-parse", "HEAD"])).trim() !== amend)
     throw Error("HEAD changed. Toggle Amend again.");
   // Git 在合并或拣选中会把普通提交解释为继续操作，不能复用这里的提交按钮。
@@ -93,31 +98,43 @@ export async function commit(
     if (files.some((f) => f.netRecreated))
       throw Error("Use Staging mode for a deleted and recreated file.");
     validate(await workingChanges(git, all), files);
-    return commitParts(git, all, files, parts, args, message, amend, true);
+    return commitParts(
+      git,
+      all,
+      files,
+      parts,
+      message === null ? null : args,
+      message ?? "",
+      amend,
+      true,
+      state,
+      expectedTree,
+    );
   }
   if (parts.size) {
     validate(all, files);
-    return commitParts(git, all, files, parts, args, message, amend);
+    return commitParts(
+      git,
+      all,
+      files,
+      parts,
+      message === null ? null : args,
+      message ?? "",
+      amend,
+      false,
+      state,
+      expectedTree,
+    );
   }
   const plan = selection(all, files);
-  const fresh = paths(files.filter((f) => f.source === "untracked"));
-  // --only 跳过未选择的暂存项。新文件先标为 intent-to-add，失败仅撤回本次标记。
-  if (fresh.length) await git.run(["add", "-N", "--", ...fresh]);
-  try {
-    await git.run([...args, ...(plan.index ? [] : ["--only", "--", ...plan.names])], {
-      input: message,
-      timeout: 120000,
-    });
-  } catch (error) {
-    if (fresh.length) {
-      const pending = await changes(git);
-      const undo = fresh.filter((name) =>
-        pending.some((f) => f.path === name && f.source === "work" && f.status === "A"),
-      );
-      if (undo.length) await git.run(["reset", "-q", "--", ...undo]);
-    }
-    throw error;
-  }
+  // Staging 始终提交整个真实索引。仅修改消息且没有暂存项时也走同一条路径。
+  if (!plan.index && (files.length || all.some((f) => f.source === "index")))
+    throw Error("Review the staged files again.");
+  const tree = (await git.run(["write-tree"])).trim();
+  checkState(state, await commitState(git));
+  checkTree(expectedTree, tree);
+  if (message === null) return scope(git, state.head, tree, all, files, parts);
+  await git.run(args, { input: message, timeout: 120000 });
 }
 
 // 只向当前分支显式配置的上游推送一个引用。避免 push.default 或 remote.push 带上其他分支。

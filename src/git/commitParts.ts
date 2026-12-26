@@ -1,5 +1,6 @@
+import { checkTree, checkState, commitState, scope, type CommitState } from "./commitScope";
 import { run } from "process";
-import { GitFailure, type Git } from "./executor";
+import { type Git } from "./executor";
 import type { Change } from "./parse";
 import { diff } from "./diff";
 import { parsePatch, selectedPatch } from "./partial";
@@ -17,10 +18,12 @@ export async function commitParts(
   all: Change[],
   files: Change[],
   parts: Map<string, Part>,
-  args: string[],
+  args: string[] | null,
   message: string,
   amend: string,
-  independent = false,
+  independent: boolean,
+  state: CommitState,
+  expectedTree?: string,
 ) {
   const work = files.filter((f) => f.source !== "index");
   const staged = files.filter((f) => f.source === "index");
@@ -36,16 +39,8 @@ export async function commitParts(
     if (!independent && base && (!fullIndex.some((s) => s.path === base.path) || base.oldPath))
       throw Error("Include the complete staged version first: " + f.path);
   }
-  const head = async () => {
-    try {
-      return (await git.run(["rev-parse", "--verify", "HEAD"])).trim();
-    } catch (error) {
-      if (error instanceof GitFailure && error.code === 128) return "";
-      throw error;
-    }
-  };
   const tree = async () => (await git.run(["write-tree"])).trim();
-  const before = await head(),
+  const before = state.head,
     original = await tree();
   if (amend && before !== amend) throw Error("HEAD changed. Toggle Amend again.");
   const root = (await git.run(["rev-parse", "--absolute-git-dir"])).slice(0, -1);
@@ -80,7 +75,7 @@ export async function commitParts(
       const input = selectedPatch(parsePatch(part.preview), part.ids, false);
       await temp(["apply", "--cached", "--whitespace=nowarn"], input);
     }
-    if ((await head()) !== before || (await tree()) !== original)
+    if ((await tree()) !== original)
       throw Error("HEAD or index changed. Refresh and select again.");
     const touched = names(work);
     const externallyStaged = new Set(
@@ -92,13 +87,16 @@ export async function commitParts(
       ),
     );
     // 同路径已有外部暂存时，只在本次提交内容与真实索引一致时允许提交，避免丢失外部暂存。
+    const proposed = (await temp(["write-tree"])).trim();
     if (independent && overlap.length) {
-      const proposed = (await temp(["write-tree"])).trim();
       if (await git.run(["diff", "--name-only", "-z", original, proposed, "--", ...overlap]))
         throw Error(
           "Selected changes overlap externally staged changes. Use Staging mode or unstage them first.",
         );
     }
+    checkState(state, await commitState(git));
+    checkTree(expectedTree, proposed);
+    if (!args) return scope(git, before, proposed, all, files, parts);
     await temp(args, message);
     // 只有工作区来源需要推进真实索引。部分暂存项保留原索引，剩余差异自然留在 Staged。
     if (work.length) {

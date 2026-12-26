@@ -1,3 +1,4 @@
+import { commitState, type CommitState } from "../git/commitScope";
 import { rangeDetails, fromBase, type Range } from "../git/range";
 import { graph } from "../git/graph";
 import { Trail, type Visit } from "./trail";
@@ -365,14 +366,18 @@ export class Workbench extends Session {
     this.options.set({});
     this.branches.set([]);
   }
+  commitState = signal<CommitState | null>(null);
+  reviewedTree = signal("");
   checked = signal(new Set<string>());
   parts = signal(new Map<string, Part>());
   checkFiles(next: Set<string>, touched: string[] = []) {
+    this.reviewedTree.set("");
     const reset = new Set(touched);
     this.parts.set(new Map([...this.parts()].filter(([id]) => next.has(id) && !reset.has(id))));
     this.checked.set(next);
   }
   setPart(id: string, part?: Part) {
+    this.reviewedTree.set("");
     const next = new Set(this.checked()),
       parts = new Map(this.parts());
     if (part) {
@@ -1051,16 +1056,19 @@ export class Workbench extends Session {
     if (range && (!range.from || !range.to) && this.tab() === "Commit")
       this.showTab("Commit", this.visit());
     this.cancel("Statistics");
+    this.commitState.set(null);
     void this.read(
       "Changes",
       async (git) => {
-        const [raw, lists] = await Promise.all([
+        const [raw, lists, state] = await Promise.all([
           changes(git),
           loadLists(this.repo.root, settings().git.staging),
+          commitState(git),
         ]);
-        return [lists.staging ? raw : await workingChanges(git, raw), lists] as const;
+        return [lists.staging ? raw : await workingChanges(git, raw), lists, state] as const;
       },
-      ([rows, lists]) => {
+      ([rows, lists, state]) => {
+        this.commitState.set(state);
         this.lists.set(reconcile(lists, rows));
         this.persist();
         const completed = this.resolvedPath;
