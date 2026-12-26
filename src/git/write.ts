@@ -1,3 +1,4 @@
+import { windows } from "../platform";
 import {
   checkTree,
   checkState,
@@ -276,6 +277,7 @@ export async function changeFiles(git: Git, files: Change[], action: string, dir
     return "";
   }
   if (
+    !windows &&
     action === "Delete" &&
     git.path.startsWith("/") &&
     files.every(

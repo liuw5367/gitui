@@ -274,6 +274,7 @@ export class Git {
       if (mode === "size") return JSON.stringify({ size });
       if (size > 4 * 1024 * 1024) return JSON.stringify({ size, message: "Image exceeds 4 MiB" });
     }
+    if (windows) return JSON.stringify({ message: "Binary file" });
     return this.execute(
       "image",
       "osascript",

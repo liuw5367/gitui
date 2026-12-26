@@ -1,3 +1,4 @@
+import { windows } from "../platform";
 import type { Conflict } from "./conflicts";
 import type { Git } from "./executor";
 import type { Change, Commit } from "./parse";
@@ -136,6 +137,7 @@ export async function images(
   sides: Target[],
   zoom: number,
 ): Promise<Preview | undefined> {
+  if (windows) return sizes(git, sides);
   const media: MediaSide[] = [];
   // 顺序读取两侧以限制解码峰值。链接交还给普通 Git 补丁展示，不解析目标文件。
 
