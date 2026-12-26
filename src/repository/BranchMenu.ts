@@ -52,11 +52,40 @@ export function options(target: Ref, remotes: string[]): Option[][] {
 }
 
 function refMenu(w: Workbench, ref: Ref): MenuItem[] {
-  return grouped(
-    options(ref, w.remotes()).map((group) =>
-      group.map(({ id, ...item }) => ({ ...item, onSelect: () => w.request(id, ref) })),
+  const to = { sha: ref.sha, label: ref.name };
+  const choices = w.refs().filter((r) => r.kind !== "Tags" && r.full !== ref.full);
+  const comparison: MenuItem[] = [
+    ...(w.headSha()
+      ? [
+          {
+            label: t("Compare with HEAD"),
+            onSelect: () =>
+              w.compareBranch({ from: { sha: w.headSha(), label: w.head() || "HEAD" }, to }),
+          },
+        ]
+      : []),
+    { label: t("Compare with Local"), onSelect: () => w.compareBranch({ from: to, to: null }) },
+    ...(choices.length
+      ? [
+          {
+            label: t("Compare from branch"),
+            submenu: choices.map((r) => ({
+              label: r.name,
+              onSelect: () => w.compareBranch({ from: { sha: r.sha, label: r.name }, to }),
+            })),
+          },
+        ]
+      : []),
+  ];
+  return [
+    ...comparison,
+    separator,
+    ...grouped(
+      options(ref, w.remotes()).map((group) =>
+        group.map(({ id, ...item }) => ({ ...item, onSelect: () => w.request(id, ref) })),
+      ),
     ),
-  );
+  ];
 }
 
 function commitRefs(w: Workbench, sha: string): MenuItem[] {

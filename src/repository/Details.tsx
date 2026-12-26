@@ -1,3 +1,4 @@
+import { t } from "../settings/i18n";
 import { childCommits } from "../git/history";
 import { MenuTrigger } from "../ui/MenuTrigger";
 import { ContainingBranches } from "./ContainingBranches";
@@ -14,6 +15,7 @@ import { ChangeStats } from "../ui/files/ChangeStats";
 import type { Workbench } from "./workbench";
 
 export function Details(p: { w: Workbench; gutter: number }) {
+  const endpoint = (sha: string) => ({ sha, label: shortSha(sha) });
   const expanded = signal("");
   const w = p.w;
   const children = signal<{ sha: string; ids: string[] } | null>(null);
@@ -22,29 +24,69 @@ export function Details(p: { w: Workbench; gutter: number }) {
     <If when={w.selected()}>
       {(commit) => (
         <>
-          <If when={w.picked().length > 1}>
+          <If when={w.range()}>
+            {(range) => (
+              <View class="gap-1">
+                <View class="flex-row items-center gap-1">
+                  <Label grow bold text={range().from?.label ?? t("Working Tree")} size="meta" />
+                  <Button
+                    compact
+                    icon="ArrowDownUp"
+                    label="Swap sides"
+                    action={() => w.compare({ from: range().to, to: range().from })}
+                  />
+                  <Label grow bold text={range().to?.label ?? t("Working Tree")} size="meta" />
+                </View>
+                <View class="flex-row items-center gap-1">
+                  <Label
+                    grow
+                    text={
+                      (range().from?.sha.slice(0, 8) ?? t("Local")) +
+                      " → " +
+                      (range().to?.sha.slice(0, 8) ?? t("Local"))
+                    }
+                    mono
+                    size="small"
+                    tone="accent"
+                  />
+                </View>
+                <View class="flex-row items-center gap-1">
+                  <ChangeStats summary added={sum("added")} deleted={sum("deleted")} />
+                  <View class="flex-1" />
+                  <If when={!!range().from && !!range().to}>
+                    <Button
+                      small
+                      labelSize="small"
+                      label="Merge base"
+                      loading={w.busy().includes("Merge base")}
+                      action={() => w.compareBase()}
+                    />
+                  </If>
+                  <Button small labelSize="small" label="Separate" action={() => w.compare(null)} />
+                </View>
+              </View>
+            )}
+          </If>
+          <If when={!!w.range() && w.picked().length < 2}>
+            <ContainingBranches w={w} />
+          </If>
+          <If when={!w.range() && w.picked().length > 1}>
             <View class="flex-row items-center">
-              <Label
-                grow
-                bold
-                text={
-                  w.comparing()
-                    ? shortSha(w.picked()[1].sha) + " → " + shortSha(w.picked()[0].sha)
-                    : w.picked().length + (chinese() ? " 个提交" : " commits")
-                }
-              />
+              <Label grow bold text={w.picked().length + (chinese() ? " 个提交" : " commits")} />
               <If when={w.picked().length === 2}>
                 <Button
-                  label={w.comparing() ? "Separate" : "Compare"}
-                  action={() => {
-                    w.comparing.set(!w.comparing());
-                    w.showTab("Commit");
-                  }}
+                  label="Compare"
+                  action={() =>
+                    w.compare({
+                      from: endpoint(w.picked()[1].sha),
+                      to: endpoint(w.picked()[0].sha),
+                    })
+                  }
                 />
               </If>
             </View>
           </If>
-          <If when={w.picked().length < 2}>
+          <If when={w.picked().length < 2 && !w.range()}>
             <Scroll style={{ maxHeight: "34%", flexShrink: 1, marginRight: -p.gutter }}>
               <View style={{ paddingRight: p.gutter }}>
                 <Selectable>
@@ -102,7 +144,14 @@ export function Details(p: { w: Workbench; gutter: number }) {
                   <Label text="—" tone="muted" />
                 </If>
                 <Each of={commit().parents.slice(0, 2)}>
-                  {(id) => <Button tiny label={shortSha(id())} action={() => w.jump(id())} />}
+                  {(id) => (
+                    <Button
+                      small
+                      labelSize="small"
+                      label={shortSha(id())}
+                      action={() => w.jump(id())}
+                    />
+                  )}
                 </Each>
                 <If when={commit().parents.length > 2}>
                   <MenuTrigger
@@ -117,7 +166,8 @@ export function Details(p: { w: Workbench; gutter: number }) {
                   when={children()?.sha === commit().sha}
                   else={
                     <Button
-                      tiny
+                      small
+                      labelSize="small"
                       label="Children"
                       loading={w.busy().includes("Children")}
                       action={() => {
@@ -154,6 +204,28 @@ export function Details(p: { w: Workbench; gutter: number }) {
               <ContainingBranches w={w} />
             </If>
             <View class="flex-row items-center gap-1">
+              <If when={!w.selectedStash()}>
+                <MenuTrigger
+                  small
+                  icon="GitCompare"
+                  accessibilityLabel="Compare revision"
+                  items={[
+                    ...commit().parents.map((id, i) => ({
+                      id,
+                      label: t("Parent") + " " + (i + 1) + " · " + shortSha(id),
+                    })),
+                    ...(w.headSha() ? [{ id: "head", label: "HEAD" }] : []),
+                    { id: "local", label: t("Working Tree") },
+                  ]}
+                  onSelect={(e) => {
+                    const current = endpoint(commit().sha);
+                    if (e.id === "local") w.compare({ from: current, to: null });
+                    else if (e.id === "head")
+                      w.compare({ from: current, to: { sha: w.headSha(), label: "HEAD" } });
+                    else w.compare({ from: endpoint(e.id), to: current });
+                  }}
+                />
+              </If>
               <Sha
                 value={commit().sha}
                 toggle={() => expanded.set(expanded() === commit().sha ? "" : commit().sha)}

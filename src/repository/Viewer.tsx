@@ -306,6 +306,7 @@ function Preview(p: {
                         JSON.stringify([
                           net() ? "net" : file()?.source,
                           file()?.path,
+                          file()?.range,
                           net() ? null : (file()?.revision?.sha ?? w.selected()?.sha),
                         ]),
                         geometry() +
@@ -443,6 +444,7 @@ function Preview(p: {
               <If
                 when={
                   !w.selectedStash() &&
+                  (!file().range || !!file().range?.to) &&
                   file().source !== "untracked" &&
                   file().source !== "conflict" &&
                   !file().submodule &&
@@ -456,7 +458,14 @@ function Preview(p: {
                   action={() => w.follow(file())}
                 />
               </If>
-              <If when={!w.selectedStash() && file().source === "commit" && !file().submodule}>
+              <If
+                when={
+                  !w.selectedStash() &&
+                  (!file().range || !!file().range?.to) &&
+                  file().source === "commit" &&
+                  !file().submodule
+                }
+              >
                 <MenuTrigger
                   icon="GitCompare"
                   accessibilityLabel="File versions"

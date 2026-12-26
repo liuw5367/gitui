@@ -21,10 +21,9 @@ export async function details(git: Git, c: Commit) {
 }
 
 // 独立读取每个提交，避免把未勾选的中间提交混入结果；串行限制同时运行的 Git 数量。
-export async function combined(git: Git, selected: Commit[], compare: boolean) {
+export async function combined(git: Git, selected: Commit[]) {
   const paths = new Map<string, Change>();
-  const commits = compare ? [{ ...selected[0], parents: [selected[1].sha] }] : selected;
-  for (const c of commits) {
+  for (const c of selected) {
     const { files } = await details(git, c);
     // 按历史列表从上到下合并，同一路径只显示一次，预览使用最靠上的选中版本。
     for (const file of files)

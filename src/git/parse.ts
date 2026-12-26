@@ -1,5 +1,6 @@
 export type Source = "index" | "work" | "untracked" | "conflict" | "commit";
 export interface Change {
+  range?: import("./range").Range;
   baseline?: string;
   netRecreated?: boolean;
   revision?: Commit;

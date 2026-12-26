@@ -1,3 +1,4 @@
+import { rangeArgs } from "./range";
 import { readPreview } from "./previewLimit";
 import type { Git } from "./executor";
 import type { Change, Commit } from "./parse";
@@ -43,7 +44,9 @@ export async function diff(git: Git, f: Change, commit: Commit | null, lines = 3
     return { message: "Cannot safely decode this path" };
   const base =
     f.source === "commit"
-      ? comparison(commit!)
+      ? f.range
+        ? rangeArgs(f.range)
+        : comparison(commit!)
       : f.source === "index"
         ? ["diff", "--cached"]
         : f.baseline

@@ -32,6 +32,7 @@ const reads = [
   "blame",
   "--version",
   "rev-parse",
+  "merge-base",
   "status",
   "diff",
   "diff-tree",

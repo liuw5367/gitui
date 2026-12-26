@@ -2,6 +2,12 @@ import { settings } from "./store";
 
 // 仅翻译界面文案。文件名、提交内容、分支名、用户输入和 Git 原始输出保持原样。
 const zh: Record<string, string> = {
+  "Compare revision": "比较版本",
+  "Merge base": "共同祖先",
+  "Swap sides": "交换方向",
+  "Compare from branch": "从分支比较",
+  "Compare with HEAD": "与 HEAD 比较",
+  Parent: "父提交",
   "Copy reference": "复制引用",
   "History back": "历史后退",
   "History forward": "历史前进",

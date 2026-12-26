@@ -412,7 +412,11 @@ export function Panel(p: { w: Workbench; width: number }) {
       >
         <FileTree
           gutter={gutter}
-          actions={commit() && !w.selectedStash() ? versionActions : undefined}
+          actions={
+            commit() && !w.selectedStash() && (!w.range() || w.range()?.to)
+              ? versionActions
+              : undefined
+          }
           run={(file, id) => w.inspectVersion(file, id)}
           context={changes() ? context : undefined}
           resetKey={
@@ -423,7 +427,7 @@ export function Panel(p: { w: Workbench; width: number }) {
                     .picked()
                     .map((c) => c.sha)
                     .join(",") +
-                  String(w.comparing()) +
+                  JSON.stringify(w.range()) +
                   String(w.tree())
                 : changes()
                   ? staging()
@@ -453,7 +457,7 @@ export function Panel(p: { w: Workbench; width: number }) {
           groups={groups()}
           root={w.repo.root}
           repositoryTree={
-            commit() && w.picked().length < 2 && !w.selectedStash()
+            commit() && w.picked().length < 2 && !w.selectedStash() && !w.range()
               ? {
                   active: () => w.tree(),
                   toggle: () => {
@@ -477,7 +481,7 @@ export function Panel(p: { w: Workbench; width: number }) {
                 : w.errors().Changes || t("Working tree clean")
               : w.busy().includes("Details")
                 ? t("Loading…")
-                : w.errors().Details || t("Empty commit")
+                : w.errors().Details || t(w.range() ? "No differences" : "Empty commit")
           }
         />
       </View>

@@ -107,3 +107,24 @@ test("an evicted merge page preserves incoming lanes across both sides of a fork
   for (const row of tail)
     expect(JSON.stringify(restored.get(row.sha))).toBe(JSON.stringify(full.get(row.sha)));
 });
+
+import { rangeArgs } from "../src/git/range";
+import { targets } from "../src/git/media";
+test("comparison preserves direction for both trees and renamed binary files", () => {
+  const a = { label: "a", sha: "a".repeat(40) },
+    b = { label: "b", sha: "b".repeat(40) };
+  expect(rangeArgs({ from: a, to: b }).join()).toBe("diff," + a.sha + "," + b.sha);
+  expect(rangeArgs({ from: null, to: a }).join()).toBe("diff,-R," + a.sha);
+  expect(rangeArgs({ from: a, to: null }).join()).toBe("diff," + a.sha);
+  const f = {
+    source: "commit" as const,
+    status: "R",
+    oldPath: "old",
+    path: "new",
+    range: { from: null, to: a },
+  };
+  const sides = targets(f, null);
+  expect(sides.map((s) => s.label + ":" + s.path).join()).toBe("Working Tree:old,a:new");
+  expect(targets({ ...f, status: "D" }, null).length).toBe(1);
+  expect(targets({ ...f, status: "A" }, null)[0].ref).toBe(a.sha);
+});

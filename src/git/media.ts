@@ -34,6 +34,15 @@ type Target = { label: string; path: string; ref?: string; oid?: string };
 export function targets(f: Change, revision: Commit | null): Target[] {
   if (f.object) return [{ label: shortSha(revision!.sha), path: f.path, oid: f.object }];
   const result: Target[] = [];
+  if (f.range) {
+    const side = (endpoint: typeof f.range.from, path: string) =>
+      endpoint
+        ? { label: endpoint.label, path, ref: endpoint.sha }
+        : { label: "Working Tree", path };
+    if (f.status !== "A") result.push(side(f.range.from, f.oldPath ?? f.path));
+    if (f.status !== "D") result.push(side(f.range.to, f.path));
+    return result;
+  }
   if (f.status !== "A" && f.source !== "untracked") {
     const ref =
       f.source === "commit"

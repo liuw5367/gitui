@@ -1,3 +1,4 @@
+import { rangeDetails, fromBase, type Range } from "../git/range";
 import { graph } from "../git/graph";
 import { Trail, type Visit } from "./trail";
 import { partial, StalePartialPreview, type PartialAction } from "../git/partial";
@@ -98,7 +99,7 @@ export class Workbench extends Session {
     this.picked.set([]);
     this.selected.set(null);
     this.tree.set(false);
-    this.comparing.set(false);
+    this.range.set(null);
     this.filtering.set(false);
     this.showTab("Branches");
     if (
@@ -194,6 +195,7 @@ export class Workbench extends Session {
     return true;
   }
   resetNavigation() {
+    this.range.set(null);
     this.selectedStash.set(null);
     this.target.set(null);
     this.anchor = "";
@@ -318,6 +320,7 @@ export class Workbench extends Session {
     });
   }
   override dispose() {
+    this.range.set(null);
     this.trail.clear();
     this.resetGraph();
     this.mergeDrafts.clear();
@@ -431,6 +434,7 @@ export class Workbench extends Session {
   private visit(): Visit {
     return {
       query: this.displayed,
+      range: this.range(),
       sha:
         this.selectedStash() ||
         (this.displayed.file && !this.history().some((c) => c.sha === this.selected()?.sha))
@@ -472,7 +476,7 @@ export class Workbench extends Session {
     this.picked.set([]);
     this.anchor = "";
     this.tree.set(false);
-    this.comparing.set(false);
+    this.range.set(null);
     this.showTab(to.tab === "Commit" && !to.sha ? "Changes" : to.tab);
     this.target.set(to.sha ? { sha: to.sha, full: to.full } : null);
     this.history.set([]);
@@ -483,7 +487,10 @@ export class Workbench extends Session {
   follow(file: Change | null) {
     this.remember();
     this.filtering.set(false);
-    const revision = file?.source === "commit" ? (file.revision ?? this.selected())?.sha : "HEAD";
+    const revision =
+      file?.source === "commit"
+        ? (file.range?.to?.sha ?? (file.revision ?? this.selected())?.sha)
+        : "HEAD";
     this.fileScope.set(file && revision ? { path: file.path, revision } : null);
     this.full.set(false);
     this.loadHistory();
@@ -498,7 +505,7 @@ export class Workbench extends Session {
     this.selectedStash.set(null);
     this.picked.set([]);
     this.selected.set(null);
-    this.comparing.set(false);
+    this.range.set(null);
     this.tree.set(false);
     this.anchor = "";
     if (this.tab() === "Commit") this.showTab("Changes");
@@ -621,6 +628,7 @@ export class Workbench extends Session {
           if (target) {
             this.anchor = target.sha;
             this.picked.set([target]);
+            this.range.set(restore.range ?? null);
             this.tree.set(!!restore.tree);
             if (restore.tab === "Commit") this.showTab("Commit", restore);
           }
@@ -644,7 +652,29 @@ export class Workbench extends Session {
   }
   picked = signal<Commit[]>([]);
   tree = signal(false);
-  comparing = signal(false);
+  range = signal<Range | null>(null);
+  compare(range: Range | null) {
+    this.tree.set(false);
+    this.range.set(range);
+    this.showTab("Commit");
+  }
+  compareBranch(range: Range) {
+    const endpoint = range.to ?? range.from;
+    if (!endpoint) return;
+    this.remember();
+    this.openVisit({ query: { text: "" }, sha: endpoint.sha, range, tab: "Commit" });
+  }
+  compareBase() {
+    const range = this.range();
+    if (range)
+      void this.read(
+        "Merge base",
+        (git) => fromBase(git, range),
+        (value) => {
+          if (this.range() === range && this.tab() === "Commit") this.compare(value);
+        },
+      );
+  }
   private anchor = "";
   selectedStash = signal<Stash | null>(null);
   detail = signal<{ body: string; files: Change[]; groups?: Group[] }>({ body: "", files: [] });
@@ -658,6 +688,7 @@ export class Workbench extends Session {
     );
     if (tab !== this.tab()) transition();
     this.tab.set(tab);
+    this.cancel("Merge base");
     this.cancel("Details");
     this.showFile(null);
     this.detail.set({ body: "", files: [] });
@@ -689,11 +720,16 @@ export class Workbench extends Session {
       );
       return;
     }
+    const range = this.range();
     if (tab === "Commit" && c)
       void this.read(
         "Details",
         (git) =>
-          selected.length > 1 ? combined(git, selected, this.comparing()) : details(git, c),
+          range
+            ? rangeDetails(git, range)
+            : selected.length > 1
+              ? combined(git, selected)
+              : details(git, c),
         (value) => {
           this.detail.set(value);
           const historical =
@@ -709,7 +745,7 @@ export class Workbench extends Session {
     this.anchor = "";
     this.picked.set([]);
     this.tree.set(false);
-    this.comparing.set(false);
+    this.range.set(null);
     this.selectedStash.set(stash);
     this.selected.set({ ...row, sha: stash.oid });
     this.sidebar.set(true);
@@ -735,7 +771,7 @@ export class Workbench extends Session {
       }
     }
     this.tree.set(false);
-    this.comparing.set(false);
+    this.range.set(null);
     this.picked.set(selected);
     this.selected.set(selected.find((row) => row.sha === c.sha) ?? selected[0] ?? null);
     if (!selected.length) return this.showTab("Changes");
@@ -749,7 +785,7 @@ export class Workbench extends Session {
     this.anchor = "";
     this.picked.set([]);
     this.tree.set(false);
-    this.comparing.set(false);
+    this.range.set(null);
     this.full.set(false);
     this.showTab("Branches");
     this.target.set({ ...ref });
@@ -867,6 +903,19 @@ export class Workbench extends Session {
   full = signal(false);
   version = signal<{ file: Change; revision: Commit; mode: string } | null>(null);
   inspectVersion(file: Change, mode: string) {
+    if (file.range) {
+      if (!file.range.to || this.writing()) return;
+      const sha = file.range.to.sha;
+      void this.read(
+        "Compare source",
+        (git) => commitById(git, sha),
+        (revision) => {
+          if (revision && file.range === this.range() && !this.writing())
+            this.version.set({ file, revision, mode });
+        },
+      );
+      return;
+    }
     const revision = file.revision ?? this.selected();
     if (revision && file.source === "commit" && !this.writing())
       this.version.set({ file, revision, mode });
