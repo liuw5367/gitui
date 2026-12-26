@@ -334,8 +334,12 @@ await app.press("Cancel")
 await app.waitUntil(()=>!app.count("id:draft-guard"))
 await app.window("main").pressClose()
 await app.waitFor("id:draft-guard")
+// 保留独立窗口，避免主窗口关闭后测试驱动随进程一起退出。
+await app.keyboard.press("mod+shift+d")
+await app.waitUntil(()=>app.windowIds().includes("gallery"))
 await app.press("Discard changes")
-await app.wait(400)
+await app.waitUntil(()=>!app.windowIds().includes("main"))
+if(!app.windowIds().includes("gallery"))throw Error("Gallery closed with the workspace")
 """
 
 DRAFT_GUARD_SAVE = """
