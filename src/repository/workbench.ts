@@ -40,7 +40,7 @@ import {
 } from "../git/history";
 import type { Commit } from "../git/parse";
 import { references, type Ref } from "../git/refs";
-import { defaults, loadLists, reconcile, saveLists } from "./changelists";
+import { nextChange, defaults, loadLists, reconcile, saveLists } from "./changelists";
 import { signal } from "nsh";
 import * as Storage from "../settings/storage";
 import { changes, statistics, workingChanges } from "../git/changes";
@@ -965,7 +965,11 @@ export class Workbench extends Session {
       (git) => commitById(git, head),
       (revision) => {
         if (revision && file === this.active() && !this.writing())
-          this.version.set({ file, revision, mode });
+          this.version.set({
+            file: mode === "Blame" && file.oldPath ? { ...file, path: file.oldPath } : file,
+            revision,
+            mode,
+          });
       },
     );
   }
@@ -1128,6 +1132,12 @@ export class Workbench extends Session {
             .map(identity)
             .filter((id) => !stale.has(id)),
         );
+        for (const file of rows) {
+          if (file.status !== "R" || !file.oldPath) continue;
+          const old = file.source + ":" + file.oldPath;
+          if (this.checked().has(old) && !this.parts().has(old) && !kept.has(old))
+            kept.add(identity(file));
+        }
         const reviewed = this.reviewedTree();
         const same = kept.size === this.checked().size;
         this.checkFiles(kept);
@@ -1148,9 +1158,7 @@ export class Workbench extends Session {
         if (next) this.showFile(next);
         else if (active && active.source !== "commit")
           this.showFile(
-            rows.find((f) => f.source === active.source && f.path === active.path) ??
-              rows.find((f) => f.path === active.path && f.source !== "conflict") ??
-              null,
+            nextChange(active, previous, rows) ?? null,
             lists.staging && this.expandedDiff(),
           );
         if (rows.length)

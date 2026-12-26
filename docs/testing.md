@@ -59,3 +59,5 @@ python3 scripts/performance/memory.py --cycles 30
 `python3 scripts/integration/run.py rewrite commit_parts amend_lines` 在临时仓库检查部分块、部分行、外部暂存、钩子拒绝、Amend 和预览结果。提交后对照 HEAD、暂存内容、工作树和临时索引清理。
 
 `python3 scripts/integration/run.py rewrite stale_review retry_push reject_message` 用临时仓库验证预览后文件被改、切到同 SHA 的另一分支、外部暂存、钩子改写后拒绝以及临时裸仓库首次拒绝推送后重试。检查本地只产生一个新提交。
+
+`python3 scripts/integration/run.py change-lists file-menu write-commit write-actions` 覆盖批量新建并移动、活动列表草稿切换、刷新、Blame、暂存切换、提交和回滚。移动前后核对真实索引树。

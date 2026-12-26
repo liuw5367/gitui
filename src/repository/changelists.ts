@@ -63,3 +63,23 @@ export async function loadLists(root: string, staging = false) {
 export function saveLists(root: string, data: Lists) {
   return Storage.setItem("lists.v1:" + root, JSON.stringify(data));
 }
+
+// 同一路径优先，新名字要由 Git 明确识别为重命名。失效时在原位置之后找最近的存活文件。
+export function nextChange(active: Change, previous: Change[], rows: Change[]) {
+  const same =
+    rows.find((f) => f.source === active.source && f.path === active.path) ??
+    rows.find((f) => f.path === active.path && f.source !== "conflict") ??
+    rows.find((f) => f.status === "R" && f.oldPath === active.path);
+  if (same || active.source === "conflict") return same;
+  const index = previous.findIndex((f) => f.source === active.source && f.path === active.path);
+  if (index < 0) return;
+  const byPath = new Map(rows.filter((f) => f.source !== "conflict").map((f) => [f.path, f]));
+  for (let i = index + 1; i < previous.length; i++) {
+    const next = byPath.get(previous[i].path);
+    if (next) return next;
+  }
+  for (let i = index - 1; i >= 0; i--) {
+    const next = byPath.get(previous[i].path);
+    if (next) return next;
+  }
+}

@@ -28,6 +28,7 @@ export function Panel(p: { w: Workbench; width: number }) {
     id?: string;
     files?: Change[];
     directory?: string;
+    move?: string[];
   } | null>(null);
   const name = signal("");
   const groups = computed(() =>
@@ -144,8 +145,14 @@ export function Panel(p: { w: Workbench; width: number }) {
     } else if (request.kind === "Add" && validName()) {
       let id = Date.now();
       while (state.lists.some((list) => list.id === String(id))) id++;
+      const assignments = new Map(state.assignments);
+      const move = new Set(request.move);
+      for (const file of w.files())
+        if (file.source !== "conflict" && move.has(file.path))
+          assignments.set(file.path, String(id));
       w.updateLists({
         ...state,
+        assignments: [...assignments],
         lists: [...state.lists, { id: String(id), title: name().trim() }],
       });
     } else if (request.kind === "Rename" && request.id !== "default" && validName()) {
@@ -161,17 +168,39 @@ export function Panel(p: { w: Workbench; width: number }) {
   function context(row: Row, shown: Change[]): MenuItem[] {
     const file = row.file;
     if (!changes() || w.writing()) return [];
+    const open: MenuItem[] = [];
+    if (file && shown.length <= 1 && !file.submodule) {
+      const disk = file.status !== "D" && !file.path.endsWith("/");
+      if (disk) {
+        if (!file.binary && file.source !== "conflict")
+          open.push(entry("Open in Editor", () => w.openEditor(file.path)));
+        open.push(
+          entry(
+            "Open with default app",
+            () =>
+              void openExternalFile(w.repo.root, file.path).catch((error) =>
+                w.errors.update((old) => ({ ...old, Menu: String(error) })),
+              ),
+          ),
+        );
+      }
+      if (w.headSha() && file.source !== "untracked" && file.status !== "A") {
+        const path = file.oldPath ?? file.path;
+        open.push(entry("File history", () => w.follow({ ...file, path })));
+        if (!file.binary && file.source !== "conflict")
+          open.push(
+            entry("Blame", () => {
+              w.showFile(file);
+              w.compareLocal(file, "Blame");
+            }),
+          );
+      }
+    }
     if (file?.source === "conflict")
       return [
         entry("Open conflict", () => w.showFile(file)),
         entry("Compare sides", () => w.showFile(file, false, -1, true)),
-        entry(
-          "Open with default app",
-          () =>
-            void openExternalFile(w.repo.root, file.path).catch((error) =>
-              w.errors.update((old) => ({ ...old, Menu: String(error) })),
-            ),
-        ),
+        ...open,
       ];
     const files = actual(shown);
     const ids = shown.filter((f) => f.source !== "conflict").map(identity);
@@ -202,19 +231,26 @@ export function Panel(p: { w: Workbench; width: number }) {
       const targets = state.lists.filter(
         (list) => list.id !== row.listId && paths.some((path) => owners().get(path) !== list.id),
       );
-      if (targets.length)
+      if (paths.length)
         actions.push([
           {
             label: t("Move to Changelist"),
-            submenu: targets.map((list) => ({
-              label:
-                (list.id === "default" ? t(list.title) : list.title) +
-                " · " +
-                paths.filter((path) => owners().get(path) !== list.id).length,
-              onSelect: () => {
-                if (changes() && !staging()) w.moveFiles(paths, list.id);
-              },
-            })),
+            submenu: [
+              ...targets.map((list) => ({
+                label:
+                  (list.id === "default" ? t(list.title) : list.title) +
+                  " · " +
+                  paths.filter((path) => owners().get(path) !== list.id).length,
+                onSelect: () => {
+                  if (changes() && !staging()) w.moveFiles(paths, list.id);
+                },
+              })),
+              entry("New Changelist…", () => {
+                if (!changes() || staging() || w.writing()) return;
+                name.set("");
+                prompt.set({ kind: "Add", move: paths });
+              }),
+            ],
           },
         ]);
       if (row.listId) {
@@ -303,12 +339,7 @@ export function Panel(p: { w: Workbench; width: number }) {
           },
         ]);
     }
-    if (file)
-      actions.push([
-        entry("File history", () => {
-          if (changes()) w.follow(file);
-        }),
-      ]);
+    if (open.length) actions.push(open);
     return actions
       .filter((items) => items.length)
       .flatMap((items, i) => (i ? [{ type: "separator" } as const, ...items] : items));
@@ -433,7 +464,7 @@ export function Panel(p: { w: Workbench; width: number }) {
                     .join(",") +
                   JSON.stringify(w.range()) +
                   String(w.tree())
-                : changes()
+                : w.tab() === "Changes"
                   ? staging()
                     ? "staging"
                     : "work"

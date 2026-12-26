@@ -82,6 +82,18 @@ export function FileTree(p: {
       for (const group of p.groups) for (const file of group.files) index.set(identity(file), file);
     return index;
   });
+  // 刷新沿用列表与滚动位置。清除失效选项，避免旧选择遮住新的预览行。
+  effect(() => {
+    if (!p.context) return;
+    const ids = byId(),
+      old = selected();
+    const kept = new Set([...old].filter((id) => ids.has(id)));
+    if (kept.size !== old.size) {
+      selected.set(kept);
+      if (!ids.has(anchor())) anchor.set("");
+      if (!ids.has(cursor())) cursor.set("");
+    }
+  });
   let list: ListRef | undefined;
   cleanup(() => {
     clearTimeout(timer);
@@ -366,6 +378,9 @@ export function FileTree(p: {
       >
         {(row) => (
           <View class="flex-row items-center" style={{ paddingRight: p.gutter }}>
+            <If when={p.check && row().listId && !row().members?.length}>
+              <View style={{ width: 20 }} />
+            </If>
             <If when={p.check && row().members?.length}>
               <TreeCheck
                 state={() => mark(row())}
@@ -467,7 +482,8 @@ export function FileTree(p: {
                       },
                     ((!!root && !!paths.length) || !!directory) && { type: "separator" },
                     !!root &&
-                      !!paths.length && {
+                      !!paths.length &&
+                      (!p.context || !files.some((f) => f.status === "D")) && {
                         label: t("Reveal in Finder"),
                         onSelect: () =>
                           void reveal(absolute).catch((error) => p.error?.(String(error))),

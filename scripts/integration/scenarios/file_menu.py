@@ -88,3 +88,44 @@ def run(shots=False):
         run_steps(SECOND.replace("REPO", str(f.repo)), env=f.env)
         assert (f.repo / ".gitignore").read_text() == "/scratch/\n"
         assert f.git("show", ":src/shell/App.tsx", text=False) == f.file.read_bytes() == b"const value = 2;\n"
+
+
+def lists(shots=False):
+    with Fixture() as f:
+        tree=f.git_strip("write-tree")
+        run_steps("""
+await app.setViewport(780,540)
+await app.type("Repository path","REPO")
+await app.press("Open")
+await app.waitFor("Draft")
+await app.type("Draft","Main draft")
+await app.rightClick("Changes >> nth=1")
+await app.chooseMenuItem("Move to Changelist > New Changelist…")
+await app.waitFor("List name")
+await app.type("List name","Review")
+await app.press("Add")
+await app.waitFor("Review")
+await app.rightClick("Review")
+await app.waitUntil(()=>app.menu()?.some(i=>i.label==="Include · 2"))
+await app.chooseMenuItem("Set Active")
+await app.waitUntil(()=>app.value("Draft")==="")
+await app.type("Draft","Other draft")
+await app.rightClick("Changes >> nth=1")
+await app.chooseMenuItem("Set Active")
+await app.waitUntil(()=>app.value("Draft")==="Main draft")
+await app.press("Refresh")
+await app.waitFor("Refresh")
+await app.waitFor("Review")
+if (!app.layout("Collapse all")) await app.press("Expand all")
+await app.waitFor("src/shell/App.tsx")
+await app.rightClick("src/shell/App.tsx")
+await app.waitUntil(()=>["File history","Open in Editor","Open with default app","Blame"].every(label=>app.menu()?.some(i=>i.label===label)))
+await app.chooseMenuItem("Blame")
+await app.waitFor("Close versions")
+await app.press("Close versions")
+await app.rightClick("Review")
+await app.chooseMenuItem("Set Active")
+await app.waitUntil(()=>app.value("Draft")==="Other draft")
+await app.screenshot("files.local/shots/changes-lists.png")
+""".replace("REPO",str(f.repo)),env=f.env)
+        assert f.git_strip("write-tree")==tree

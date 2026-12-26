@@ -21,7 +21,7 @@ test("numstat, binary, rename and merge parents", () => {
   ).toBe(2);
 });
 
-import { defaults, reconcile } from "../src/repository/changelists";
+import { defaults, reconcile, nextChange } from "../src/repository/changelists";
 test("changelists preserve renames without duplicating staged paths", () => {
   const state = defaults();
   state.lists.push({ id: "custom", title: "Work" });
@@ -81,4 +81,12 @@ test("preview bounds include unterminated lines without counting a trailing newl
   expect(previewLimit("x".repeat(32769))).toBe("Line too long to preview");
   expect(!previewLimit("\n".repeat(50000))).toBe(true);
   expect(previewLimit("\n".repeat(50000) + "x")).toBe("Too many lines to preview");
+});
+
+test("file refresh follows a rename then the next surviving neighbour", () => {
+  const before = status(" M first\0 M old\0 M last\0");
+  expect(nextChange(before[1], before, status("R  new\0old\0 M first\0"))?.path).toBe("new");
+  expect(nextChange(before[1], before, status(" M first\0 M last\0"))?.path).toBe("last");
+  expect(nextChange(before[1], before, status(" M first\0"))?.path).toBe("first");
+  expect(nextChange(before[1], before, status("UU other\0"))).toBe(undefined);
 });

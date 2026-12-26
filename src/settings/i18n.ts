@@ -10,6 +10,8 @@ const zh: Record<string, string> = {
   Excluded: "未纳入",
   Hunks: "部分修改块",
   Lines: "部分行",
+  "Open in Editor": "在编辑器中打开",
+  "New Changelist…": "新建变更列表…",
   "Retry push": "重试推送",
   "Merge base": "共同祖先",
   "Swap sides": "交换方向",
