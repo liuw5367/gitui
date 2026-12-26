@@ -22,6 +22,7 @@ sys.path.insert(0, str(HERE))
 from scenarios import DEFAULT_SCENARIOS, SCENARIOS  # noqa: E402
 
 SCRIPTS = {
+    "history-large": ("十万条历史与跨页比较", "history_large.py", []),
     "history-details": ("提交包含分支和历史导航", "history_details.py", []),
     "startup": ("启动页面与最近仓库恢复", "startup.py", []),
     "menu": ("原生菜单快捷键与回调", "menu.py", []),

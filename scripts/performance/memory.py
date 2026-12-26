@@ -107,7 +107,8 @@ with tempfile.TemporaryDirectory(dir="/private/tmp", prefix="gitui-perf-") as di
             (repo/f"sample{i}.png").write_bytes(png(i+args.image_count))
     app=root/"probe"
     shutil.copytree("src",app/"src")
-    for name in ["App.tsx","nsh.lock","icon.png","tsconfig.json"]:
+    shutil.copytree("licenses",app/"licenses")
+    for name in ["App.tsx","nsh.lock","icon.png","tsconfig.json","LICENSE","THIRD_PARTY_NOTICES.md"]:
         shutil.copy(name,app/name)
     config=json.loads(Path("nsh.json").read_text())
     config.update(name="GitUIMemory",id="dev.gitui.memoryprobe."+str(os.getpid()))
@@ -123,7 +124,7 @@ with tempfile.TemporaryDirectory(dir="/private/tmp", prefix="gitui-perf-") as di
     inject("src/settings/storage.ts","let testStorage: typeof LegacyStorage | undefined;","let testStorage: typeof LegacyStorage | undefined = LegacyStorage;")
     # 性能测试不访问 GitHub。
     inject("src/repository/Browser.tsx","if (alive) void checkOnLaunch","if (false) void checkOnLaunch")
-    config.pop("updater",None)
+    # 设置页从 updater 读取仓库名，保留元数据。上面已禁用启动检查。
     (app/"nsh.json").write_text(json.dumps(config))
     if args.simple_list:
         path="src/repository/Timeline.tsx"
