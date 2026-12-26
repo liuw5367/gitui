@@ -1,4 +1,5 @@
-import { Canvas, colorScheme, Image, signal, View } from "nsh";
+import { fitScale } from "./imageScale";
+import { Canvas, colorScheme, effect, Image, signal, View } from "nsh";
 import { colors } from "../../design/theme";
 import type { MediaSide } from "../../git/media";
 
@@ -12,18 +13,30 @@ export function ImageSurface(p: {
   scale: number;
   offset: Offset;
   move: (pos: Offset) => void;
+  fit: (scale: number) => void;
   toggle: () => void;
   fail: () => void;
 }) {
   const size = signal({ width: 0, height: 0 });
+  effect(() => {
+    const { width, height } = size();
+    if (width && height)
+      p.fit(
+        fitScale(
+          width,
+          height,
+          Math.max(p.file.width ?? 1, p.second?.width ?? 1),
+          Math.max(p.file.height ?? 1, p.second?.height ?? 1),
+        ),
+      );
+  });
   const fraction = signal(0.5);
   let last: Offset | undefined;
   let adjusting: boolean | undefined;
   const bounds = () => {
     const width = Math.max(p.file.width ?? 1, p.second?.width ?? 1),
       height = Math.max(p.file.height ?? 1, p.second?.height ?? 1);
-    const scale =
-      p.scale || Math.max(0, Math.min((size().width - 16) / width, (size().height - 16) / height));
+    const scale = p.scale || fitScale(size().width, size().height, width, height);
     const w = width * scale,
       h = height * scale;
     const dx = Math.max(0, (w - size().width) / 2),
@@ -65,7 +78,9 @@ export function ImageSurface(p: {
       class="flex-1"
       focusable
       style={{ overflow: "hidden" }}
-      onLayout={(e) => size.set(e.bounds.size)}
+      onLayout={(e) => {
+        size.set(e.bounds.size);
+      }}
       onPress={(e) => {
         if (e.clickCount === 2) p.toggle();
       }}

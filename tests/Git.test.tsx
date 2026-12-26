@@ -163,3 +163,14 @@ test("lists survive conflicts and reject dangling untracked owners and active id
   expect(new Map(during.assignments).get("c")).toBe("default");
   expect(new Map(reconcile(during, status(" M a\0")).assignments).get("a")).toBe("feature");
 });
+
+import { fitScale, scales, zoomStep } from "../src/ui/diff/imageScale";
+test("Fit preserves small icons and zoom follows the displayed size", () => {
+  expect(fitScale(640, 480, 16, 16)).toBe(1);
+  const fit = fitScale(656, 496, 1600, 900);
+  expect(fit).toBe(0.4);
+  expect(scales[zoomStep(fit, 1)]).toBe(0.5);
+  expect(scales[zoomStep(fit, -1)]).toBe(0.25);
+  expect(scales[zoomStep(1, -1)]).toBe(0.75);
+  expect(scales[zoomStep(1, 1)]).toBe(1.5);
+});

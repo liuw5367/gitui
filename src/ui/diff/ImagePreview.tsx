@@ -5,7 +5,7 @@ import type { MediaSide } from "../../git/media";
 import { colors } from "../../design/theme";
 import { Button, Label } from "../Controls";
 
-const scales = [0.125, 0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4, 8, 16, 32];
+import { scales, zoomStep } from "./imageScale";
 
 function Pane(p: {
   file: MediaSide;
@@ -15,6 +15,7 @@ function Pane(p: {
   background: number;
   offset: Offset;
   move: (pos: Offset) => void;
+  fit: (scale: number) => void;
   toggle: () => void;
 }) {
   const failed = signal(false);
@@ -60,6 +61,7 @@ function Pane(p: {
           scale={p.scale}
           offset={p.offset}
           move={p.move}
+          fit={p.fit}
           toggle={p.toggle}
           fail={() => failed.set(true)}
         />
@@ -79,6 +81,7 @@ export function ImagePreview(p: {
   const offsets = [signal({ x: 0, y: 0 }), signal({ x: 0, y: 0 })];
   const pair = () => p.files.length === 2 && p.files.every((f) => !!f.src);
   const zoom = signal(p.initial);
+  const fitted = [signal(1), signal(1)];
   const width = signal(800);
   const narrow = () => width() < 600;
   function change(next: number) {
@@ -88,6 +91,13 @@ export function ImagePreview(p: {
     else zoom.set(next);
   }
   const scale = () => scales[zoom()] ?? 0;
+  const actual = () =>
+    scale() ||
+    (pair() && mode() === "Side by Side" ? Math.min(fitted[0](), fitted[1]()) : fitted[0]());
+  function step(direction: number) {
+    if (direction < 0 && actual() <= scales[0]) return;
+    change(zoomStep(actual(), direction));
+  }
   return (
     <View
       class="flex-1"
@@ -95,9 +105,8 @@ export function ImagePreview(p: {
       onKeyDown={(e) => {
         if (!e.modifiers.platform) return;
         if (e.key === "0") change(-1);
-        if (e.key === "+" || e.key === "=")
-          change(Math.min(scales.length - 1, (zoom() < 0 ? 4 : zoom()) + 1));
-        if (e.key === "-") change(Math.max(0, (zoom() < 0 ? 4 : zoom()) - 1));
+        if (e.key === "+" || e.key === "=") step(1);
+        if (e.key === "-") step(-1);
       }}
     >
       <View class="flex-row gap-1 flex-1" style={{ backgroundColor: colors().line }}>
@@ -114,6 +123,7 @@ export function ImagePreview(p: {
                 offsets[index()].set(pos);
                 if (linked()) offsets[1 - index()].set(pos);
               }}
+              fit={(value) => fitted[index()].set(value)}
               toggle={() => change(scale() === 1 ? -1 : 4)}
             />
           )}
@@ -190,14 +200,15 @@ export function ImagePreview(p: {
           compact={narrow()}
           icon={narrow() ? "Square" : undefined}
           label="Actual size"
+          selected={scale() === 1}
           action={() => change(4)}
         />
         <Button
           compact
           icon="Minus"
           label="Zoom out"
-          disabled={zoom() === 0}
-          action={() => change((zoom() < 0 ? 4 : zoom()) - 1)}
+          disabled={actual() <= scales[0]}
+          action={() => step(-1)}
         />
         <Label text={scale() ? scale() * 100 + "%" : t("Auto")} mono size="small" />
         <Button
@@ -205,7 +216,7 @@ export function ImagePreview(p: {
           icon="Plus"
           label="Zoom in"
           disabled={zoom() === scales.length - 1}
-          action={() => change((zoom() < 0 ? 4 : zoom()) + 1)}
+          action={() => step(1)}
         />
       </View>
     </View>
