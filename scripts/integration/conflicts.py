@@ -108,9 +108,9 @@ await app.waitFor("Ready to continue")
             confirm_cmd="Confirm Mark resolved"
         else:
             left = case=="rebase"
-            accept_cmd="Accept left file" if left else "Accept right file"
+            accept_cmd="Accept left file" if left else ("Accept Incoming" if case=="binary" else "Accept right file")
             confirm_cmd="Confirm accept left" if left else "Confirm accept right"
-        accept='await app.press("Whole file")\nawait app.chooseMenuItem("'+accept_cmd+'")' if case in ["merge","rebase","cherry-pick","revert"] else 'await app.press("'+("Delete file" if case=="delete" else accept_cmd)+'")'
+        accept='await app.press("Whole file")\nawait app.chooseMenuItem("'+accept_cmd+'")' if case in ["merge","rebase","cherry-pick","revert"] else 'await app.press("'+("Keep Deleted" if case=="delete" else accept_cmd)+'")'
         check={"manual":"Working result","orphan":"Working result","binary":"Binary file","delete":"Deleted","rebase":"Rebase base"}.get(case,"Yours")
         readable_view = """if (!app.layout("Conflict file diff")) throw Error("Text conflict must render with DiffView")
 if (!app.layout("Previous Change") || !app.layout("Next Change") || !app.layout("1 / 1")) throw Error("Whole file diff is missing change navigation")

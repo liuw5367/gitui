@@ -301,6 +301,17 @@ function Preview(p: {
                   text={p.error || t(preview().message || "Loading diff…")}
                   tone={p.error ? "negative" : "muted"}
                 />
+                <If when={preview().binary}>
+                  {(files) => (
+                    <Label
+                      text={files()
+                        .map((f) => [f.format, f.mode].filter(Boolean).join(" · "))
+                        .join(" → ")}
+                      size="meta"
+                      tone="muted"
+                    />
+                  )}
+                </If>
                 <If when={externalFallback()}>
                   <ExternalFileActions root={w.repo.root} path={file()?.path ?? ""} />
                 </If>

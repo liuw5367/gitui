@@ -32,6 +32,7 @@ SCRIPTS = {
     "stash-manager": ("储藏管理面板", "stash_manager.py", []),
     "media": ("二进制与图片预览", "media.py", []),
     "blob_export": ("历史文件导出和只读副本", "blob_export.py", []),
+    "image_formats": ("图片格式与尺寸", "image_formats.py", []),
     "editor": (
         "文件编辑器",
         "editor.py",

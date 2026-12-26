@@ -19,10 +19,10 @@ function run(args) {
   } else {
     const file=root+"/"+path;
     const attr=$.NSFileManager.defaultManager.attributesOfItemAtPathError(file,null);
-    if (!attr || ObjC.unwrap(attr.objectForKey("NSFileType"))!=="NSFileTypeRegular")
+    if (!attr || attr.isNil() || ObjC.unwrap(attr.objectForKey("NSFileType"))!=="NSFileTypeRegular")
       return JSON.stringify({message:"Not a regular file"});
     const size=Number(ObjC.unwrap(attr.objectForKey("NSFileSize")));
-    if (args[3]==="size") return JSON.stringify({size});
+    if (args[3]==="size") return JSON.stringify({size,access:Number(ObjC.unwrap(attr.objectForKey("NSFilePosixPermissions"))).toString(8)});
     if (size>max) return JSON.stringify({size,message:"Image exceeds 4 MiB"});
     // Darwin O_NOFOLLOW_ANY 和 O_NONBLOCK，拒绝路径中的符号链接，避免被管道阻塞。
     const fd=$.open(file,0x20000004);

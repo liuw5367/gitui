@@ -1,6 +1,6 @@
 import { VersionActions } from "../ui/files/VersionActions";
 import { cleanup } from "nsh";
-import { imagePath, images, type Preview, type Target } from "../git/media";
+import { sizes, imagePath, images, type Preview, type Target } from "../git/media";
 import { ImagePreview } from "../ui/diff/ImagePreview";
 import { t } from "../settings/i18n";
 import { MergeViewer } from "./MergeViewer";
@@ -243,14 +243,14 @@ function WholeFileView(p: {
     picture.set(null);
     void w.read(
       "Conflict image",
-      (git) => images(git, sides, zoom),
+      (git) => (imagePath(c.file.path) ? images(git, sides, zoom) : sizes(git, sides)),
       (result) => {
         baseOnly.set(base);
         picture.set(result ?? null);
       },
     );
   }
-  if (!readable && imagePath(c.file.path)) {
+  if (!readable) {
     showPicture(false);
     cleanup(() => w.cancel("Conflict image"));
   }
@@ -258,18 +258,23 @@ function WholeFileView(p: {
     return (
       <View class="flex-1">
         {headers()}
-        <If when={picture()?.media}>
-          {(files) => <VersionActions root={w.repo.root} files={files()} />}
-        </If>
-        <If when={c.base?.mode.startsWith("100") && picture()}>
-          <Button
-            small
-            label={baseOnly() ? "Compare sides" : "Base"}
-            action={() => showPicture(!baseOnly())}
-          />
+        <View class="flex-row items-center gap-1 px-2">
+          <If when={picture()?.media ?? picture()?.binary}>
+            {(files) => <VersionActions root={w.repo.root} files={files()} />}
+          </If>
+          <If when={c.base?.mode.startsWith("100") && picture()}>
+            <Button
+              small
+              label={baseOnly() ? "Compare sides" : "Base"}
+              action={() => showPicture(!baseOnly())}
+            />
+          </If>
+        </View>
+        <If when={picture()?.binary}>
+          <Label size="meta" tone="muted" text={picture()?.info ?? ""} />
         </If>
         <If
-          when={picture()}
+          when={picture()?.media ? picture() : null}
           else={
             <View class="flex-row flex-1" style={{ gap: 1, backgroundColor: colors().line }}>
               {message(true)}
@@ -356,12 +361,32 @@ function WholeFileView(p: {
                 />
                 <If when={!manual}>
                   <Button
-                    label={!c.ours ? "Delete file" : !c.theirs ? "Keep file" : "Accept left file"}
+                    label={
+                      !c.ours
+                        ? "Keep Deleted"
+                        : !c.theirs
+                          ? "Keep file"
+                          : readable
+                            ? "Accept left file"
+                            : rebase
+                              ? "Accept Rebase Base"
+                              : "Accept Current"
+                    }
                     disabled={busy()}
                     action={() => choice.set("Accept Yours")}
                   />
                   <Button
-                    label={!c.theirs ? "Delete file" : !c.ours ? "Keep file" : "Accept right file"}
+                    label={
+                      !c.theirs
+                        ? "Keep Deleted"
+                        : !c.ours
+                          ? "Keep file"
+                          : readable
+                            ? "Accept right file"
+                            : rebase
+                              ? "Accept Replayed Commit"
+                              : "Accept Incoming"
+                    }
                     disabled={busy()}
                     action={() => choice.set("Accept Theirs")}
                   />

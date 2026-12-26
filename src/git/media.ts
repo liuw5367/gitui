@@ -6,6 +6,7 @@ import { shortSha } from "./parse";
 export interface MediaSide {
   label: string;
   target?: Target;
+  mode?: string;
   reduced?: boolean;
   size?: number;
   width?: number;
@@ -84,24 +85,27 @@ async function side(
   mode: "size" | "fit" | "pair" | "image",
 ): Promise<MediaSide> {
   const { label, path } = t;
-  let oid: string;
+  let oid: string, permissions: string | undefined;
   try {
-    oid = await targetObject(git, t);
+    const record = await targetRecord(git, t);
+    oid = record.oid;
+    permissions = record.permissions;
   } catch (error) {
     if (error instanceof Error && ["Unavailable", "Not a regular file"].includes(error.message))
       return { label, message: error.message };
     throw error;
   }
-  const { size, width, height, format, reduced, base64, message } = JSON.parse(
+  const { size, width, height, format, reduced, base64, message, access } = JSON.parse(
     await git.mediaInfo(path, oid, mode),
   );
   return {
     label,
     target: { ...t, oid: oid || undefined },
+    mode: permissions ?? access,
     size,
     width,
     height,
-    format,
+    format: format ?? (path.includes(".") ? path.split(".").pop()!.toUpperCase() : undefined),
     reduced,
     message,
     src: base64 ? "data:image/png;base64," + base64 : undefined,
@@ -153,18 +157,21 @@ export async function binaryDetails(
 ): Promise<Preview> {
   return sizes(git, targets(f, revision));
 }
-async function sizes(git: Git, sides: Target[]): Promise<Preview> {
+export async function sizes(git: Git, sides: Target[]): Promise<Preview> {
   const parts: string[] = [];
   const lengths: number[] = [];
   const binary: MediaSide[] = [];
   for (const target of sides) {
-    const item = await side(git, target, "size");
+    const item: MediaSide = await side(git, target, "size").catch(() => ({
+      label: target.label,
+      message: "Unavailable",
+    }));
     binary.push(item);
     const { label, size } = item;
     if (size !== undefined) {
       lengths.push(size);
       parts.push(label + " · " + size + " B");
-    }
+    } else parts.push(label + " · " + (item.message ?? "Unavailable"));
   }
   const delta = lengths[1] - lengths[0];
   return {
@@ -193,6 +200,10 @@ export async function comparePreview(
 }
 
 export async function targetObject(git: Git, t: Target) {
+  return (await targetRecord(git, t)).oid;
+}
+async function targetRecord(git: Git, t: Target) {
+  let permissions: string | undefined;
   const { path, ref } = t;
   let oid = t.oid ?? "";
   if (ref) {
@@ -205,7 +216,8 @@ export async function targetObject(git: Git, t: Target) {
     if (tab < 0 || record.slice(tab + 1) !== path + "\0") throw Error("Unavailable");
     const fields = record.slice(0, tab).split(" ");
     if (!fields[0].startsWith("100")) throw Error("Not a regular file");
+    permissions = fields[0];
     oid = fields[index ? 1 : 2];
   }
-  return oid;
+  return { oid, permissions };
 }

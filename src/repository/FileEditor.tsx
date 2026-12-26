@@ -4,7 +4,7 @@ import { computed } from "nsh";
 import { fileMenu } from "./WorkingFileActions";
 import { Markdown, markdownPath } from "../ui/files/Markdown";
 import { ImagePreview } from "../ui/diff/ImagePreview";
-import { type Preview, imagePath, imagePreview } from "../git/media";
+import { sizes, type Preview, imagePath, imagePreview } from "../git/media";
 import { blameLines } from "../git/blame";
 import { editorMarks } from "../ui/diff/editorMarks";
 import { ExternalFileActions } from "../ui/files/ExternalFileActions";
@@ -34,6 +34,7 @@ export function FileEditor(p: {
   const w = p.w;
   const picture = signal<Preview | null>(null);
   const unsupported = signal("");
+  const metadata = signal("");
   const current = signal<Change | null>(null);
   const original = signal<Document | null>(null),
     text = signal("");
@@ -213,6 +214,7 @@ export function FileEditor(p: {
     text.set("");
     note.set("");
     unsupported.set("");
+    metadata.set("");
     picture.set(null);
     w.cancel("Editor picture");
     preview.set(false);
@@ -349,6 +351,7 @@ export function FileEditor(p: {
     preview.set(false);
     find.visible.set(false);
     unsupported.set("");
+    metadata.set("");
     picture.set(null);
     w.cancel("Editor picture");
     if (!tabs().some((t) => t.path === file.path)) tabs.set([...tabs(), file]);
@@ -392,6 +395,15 @@ export function FileEditor(p: {
         if (disk instanceof UnsupportedDocument) {
           unsupported.set(disk.message);
           if (imagePath(file.path)) loadPicture(file, -1);
+          else
+            void w.read(
+              "Editor picture",
+              (git) => sizes(git, [{ label: "Working Tree", path: file.path }]),
+              (data) => {
+                const side = data.binary?.[0];
+                metadata.set([side?.format, data.info, side?.mode].filter(Boolean).join(" · "));
+              },
+            );
           return;
         }
         const draft = w.fileDrafts.get(file.path);
@@ -675,6 +687,9 @@ export function FileEditor(p: {
                       <Label bold text={file().path.split("/").pop()!} />
                       <If when={!picture()}>
                         <Label text={t(unsupported())} tone="muted" />
+                        <If when={metadata()}>
+                          <Label text={metadata()} size="meta" tone="muted" />
+                        </If>
                       </If>
                       <ExternalFileActions root={w.repo.root} path={file().path} />
                     </View>
