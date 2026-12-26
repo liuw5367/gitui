@@ -13,7 +13,7 @@ import { uiFamily } from "../design/appearance";
 import { chinese, t } from "../settings/i18n";
 import { commit, upstream } from "../git/write";
 import { Input } from "nsh/base";
-import { Button, Label } from "../ui/Controls";
+import { Button, Label, Hint } from "../ui/Controls";
 import { cleanup, computed, View, signal } from "nsh";
 import * as Storage from "../settings/storage";
 import { colors, type } from "../design/theme";
@@ -207,6 +207,7 @@ export function Draft(p: { w: Workbench; group: string }) {
         <View
           role="button"
           accessibilityLabel="Commit preview"
+          tooltip={<Hint label={t("Commit preview")} />}
           disabled={!canReview()}
           class="flex-1 flex-row items-center gap-1 rounded-md hover:bg-black/5 dark:hover:bg-white/10"
           style={{ height: 24 }}
@@ -244,7 +245,7 @@ export function Draft(p: { w: Workbench; group: string }) {
             <ChangeStats summary added={totals().added} deleted={totals().deleted} />
           </If>
           <If when={canReview()}>
-            <Icon name="ChevronRight" color={colors().muted} size={12} />
+            <Icon name="GitCompare" color={colors().muted} size={14} />
           </If>
         </View>
         <MenuTrigger
