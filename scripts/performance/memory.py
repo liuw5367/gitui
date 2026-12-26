@@ -296,7 +296,12 @@ with tempfile.TemporaryDirectory(dir="/private/tmp", prefix="gitui-perf-") as di
       const wait=(ms:number)=>new Promise<void>(done=>setTimeout(done,ms));
       const start=Date.now();
       rootOnly.set(false); collapse(); await wait(150);
-      if(visible().length!==1) throw Error("Collapse failed");
+      // 样本全部在 src 下。折叠后保留分组和顶层目录，不能出现文件或展开的子目录。
+      const collapsed=visible();
+      if(collapsed.filter(r=>r.root).length!==1 ||
+         !collapsed.some(r=>r.directory) ||
+         collapsed.some(r=>!r.root && (!r.directory || r.depth!==1 || r.open || r.file)))
+        throw Error("Collapse failed: "+JSON.stringify(collapsed.slice(0,3).map(r=>[r.title,r.depth,r.open])));
       closed.set(new Set()); await wait(150);
       search("sample0.ts"); await wait(250);
       if(visible().filter(r=>r.file).length!==1) throw Error("Search failed");
