@@ -46,13 +46,24 @@ export function Draft(p: { w: Workbench; group: string }) {
   function failed() {
     if (!closed) p.w.errors.update((old) => ({ ...old, Draft: "Draft storage unavailable" }));
   }
+  let pendingSave = Promise.resolve();
   function flush() {
     clearTimeout(timer);
     if (!dirty) return;
     dirty = false;
     const save = normal() ? Storage.setItem(key, normal()) : Storage.removeItem(key);
-    void save.catch(failed);
+    pendingSave = save;
+    void save.catch(() => {
+      if (save === pendingSave) dirty = true;
+      failed();
+    });
   }
+  cleanup(
+    Storage.beforeExit(() => {
+      flush();
+      return pendingSave;
+    }),
+  );
   void Storage.getItem(key)
     .then((value) => {
       if (closed || edited) return;

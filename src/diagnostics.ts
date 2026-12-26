@@ -1,4 +1,5 @@
-import { arch, homedir, platform } from "os";
+import { configFolder as folder } from "./settings/storage";
+import { arch, platform } from "os";
 import { exists, mkdir, readFile, stat, writeFile } from "fs/promises";
 import config from "../nsh.json";
 import { windows } from "./platform";
@@ -12,6 +13,7 @@ type Event =
   | "repository.open"
   | "repository.ready"
   | "repository.failed"
+  | "window.closing"
   | "window.closed"
   | "window.opened"
   | "git.exit"
@@ -61,7 +63,6 @@ export function entry(event: Event, info: Info = {}) {
     }) + "\n"
   );
 }
-const folder = () => homedir() + "/.config/gitui";
 export const logPath = () => folder() + "/application.log";
 export function displayLogPath() {
   return windows ? logPath().split("/").join("\\") : logPath();
@@ -109,5 +110,5 @@ export function startDiagnostics() {
   diagnostic("startup");
 }
 export function diagnostic(event: Event, info?: Info) {
-  if (record) void record(entry(event, info));
+  return record?.(entry(event, info));
 }

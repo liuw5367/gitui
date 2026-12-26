@@ -1,3 +1,4 @@
+import { beforeExit } from "./storage";
 import { windows, absoluteFolder, hostPath, unsupported } from "../platform";
 import { appName, repository } from "../appInfo";
 import { Licenses } from "./pages/Licenses";
@@ -141,6 +142,7 @@ export function SettingsPanel(p: { close: () => void; open: (path: string) => vo
     writes = write.catch(() => {});
     return write;
   }
+  cleanup(beforeExit(save));
   const close = () =>
     void task(async () => {
       await save();
