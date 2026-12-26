@@ -401,7 +401,14 @@ export function diffActions(
   }
   function menu(item: Target) {
     const entries: string[] = [];
-    if (item.hunk === undefined) entries.push("Copy text");
+    if (item.hunk === undefined) {
+      entries.push("Copy text");
+      if (!w.lists().staging && writable() && lineIds()?.size && anchor(item) >= 0) {
+        const group = edits().groups[anchor(item)];
+        if (group?.length && [...lineIds()!].every((id) => group.includes(id)))
+          entries.push(allIncluded(group) ? "Exclude Entire Change" : "Include Entire Change");
+      }
+    }
     if (editorRow(item)) entries.push("Open line in editor");
     if (regular()) entries.push("Copy patch");
     if (writable() && !index() && narrow()) entries.push("Discard…");
@@ -414,6 +421,12 @@ export function diffActions(
   function choose(id: string, item: Target) {
     hold();
     pinned = true;
+    if (id === "Include Entire Change" || id === "Exclude Entire Change") {
+      const group = edits().groups[anchor(item)];
+      if (group?.length && allIncluded(group) === (id === "Exclude Entire Change"))
+        toggleIncluded(group);
+      return;
+    }
     if (id === "Open line in editor") return void openEditor(item);
     if (id === "Discard…") return void run("Discard lines");
     if (id === "Copy patch" || id === "Copy text") void run(id);

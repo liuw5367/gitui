@@ -1,3 +1,4 @@
+import { chinese } from "../settings/i18n";
 import { identity } from "../ui/files/tree";
 import { shade, footer, surface } from "../ui/Dialog";
 import { List, signal, View } from "nsh";
@@ -45,6 +46,10 @@ export function LinePicker(p: { w: Workbench }) {
   } catch (e) {
     error = String(e);
   }
+  // 已确认的部分行仅在补丁完全相同时回显。暂存模式不沿用 Changelists 的选择。
+  const prior = w.parts().get(identity(file));
+  const resume = !w.lists().staging && prior?.preview === patch && prior.context === context;
+  if (resume) checked.set(new Set(prior.ids));
   function toggle(ids: number[]) {
     const next = new Set(checked());
     const remove = ids.every((id) => next.has(id));
@@ -80,7 +85,11 @@ export function LinePicker(p: { w: Workbench }) {
             error ||
             (discard()
               ? "Discard selected working tree edits? This cannot be undone."
-              : "Select a block or individual additions and deletions.")
+              : resume
+                ? chinese()
+                  ? "已恢复本次提交的选行，取消全部勾选可排除此文件。"
+                  : "Selection restored. Clear all lines to exclude this file."
+                : "Select a block or individual additions and deletions.")
           }
           tone={error || discard() ? "negative" : "muted"}
           size="meta"
@@ -119,9 +128,19 @@ export function LinePicker(p: { w: Workbench }) {
           <If when={!w.lists().staging && !discard()}>
             <Button
               dialog
-              label="Include"
-              disabled={!checked().size || !!error || !!w.writing()}
+              label={resume && !checked().size ? "Exclude" : "Include"}
+              disabled={
+                (!resume && !checked().size) ||
+                !!error ||
+                !!w.writing() ||
+                w.busy().includes("Changes")
+              }
               action={() => {
+                if (resume && w.parts().get(identity(file)) !== prior) return close();
+                if (!checked().size) {
+                  w.setPart(identity(file));
+                  return close();
+                }
                 w.setPart(identity(file), {
                   preview: patch,
                   context,
