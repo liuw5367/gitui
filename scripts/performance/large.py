@@ -6,7 +6,7 @@ import tempfile
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from probe_paths import NSH, ROOT, TEMP
+from probe_paths import GIT, NSH, ROOT, TEMP
 
 os.chdir(ROOT)
 env=dict(os.environ,GIT_CONFIG_GLOBAL="/dev/null",GIT_CONFIG_NOSYSTEM="1",GIT_ALLOW_PROTOCOL="")
@@ -16,9 +16,9 @@ size=int(sys.argv[2]) if len(sys.argv)>2 else 20000
 with tempfile.TemporaryDirectory(dir=TEMP,prefix="gitui-large-") as root:
     repo=Path(root)
     def git(*args):
-        return subprocess.check_output(["git",*args],cwd=root,env=env,text=True).strip()
+        return subprocess.check_output([GIT,*args],cwd=root,env=env,text=True).strip()
     git("init","-qb","main")
-    with subprocess.Popen(["git","fast-import","--quiet"],cwd=root,env=env,stdin=subprocess.PIPE,text=True) as proc:
+    with subprocess.Popen([GIT,"fast-import","--quiet"],cwd=root,env=env,stdin=subprocess.PIPE,text=True) as proc:
         write=proc.stdin.write
         write("blob\nmark :1\ndata 10\nlarge test\n")
         for i in range(count):
@@ -40,7 +40,7 @@ await app.press("Open")
 await app.waitUntil(() => app.texts().includes("Inspect"))
 await app.press("Inspect")
 await app.waitUntil(() => app.texts().includes("Empty commit"))
-await app.press("Repository tree")
+await app.keyboard.press("mod+4")
 await app.waitUntil(() => app.texts().includes("Repository files"),{{timeout:15000}})
 await app.type("Filter files","sample-{size-1}.txt")
 await app.waitUntil(() => app.texts().includes("sample-{size-1}.txt"))
@@ -50,4 +50,4 @@ await app.press("Close diff")
 await app.type("Search commits","Record 0")
 await app.waitUntil(() => app.texts().includes("Record 0"),{{timeout:15000}})
 """
-    subprocess.run([NSH,"test","--target","macos","App.tsx"],input=steps,env=env,text=True,check=True)
+    subprocess.run([NSH,"test","--target","macos","tests/DesktopPreview.tsx"],input=steps,env=env,text=True,check=True)

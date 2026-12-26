@@ -13,9 +13,9 @@ script = (ROOT/"src/git/exportBlob.ts").read_text().split("`")[1]
 with tempfile.TemporaryDirectory(dir=TEMP) as root:
     repo=Path(root)
     env=dict(os.environ,TMPDIR=root+"/",GIT_CONFIG_GLOBAL="/dev/null",GIT_CONFIG_NOSYSTEM="1")
-    subprocess.run(["git","init","-q"],cwd=root,env=env,check=True)
+    subprocess.run([GIT,"init","-q"],cwd=root,env=env,check=True)
     data=bytes(range(256))*1024
-    oid=subprocess.check_output(["git","hash-object","-w","--stdin"],input=data,cwd=root,env=env).decode().strip()
+    oid=subprocess.check_output([GIT,"hash-object","-w","--stdin"],input=data,cwd=root,env=env).decode().strip()
     name="原件 file.bin"
     (repo/name).write_bytes(b"changed")
     def export(dest):

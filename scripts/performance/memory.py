@@ -12,7 +12,7 @@ import zlib
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from probe_paths import NSH, ROOT, SYSTEM_PATH, TEMP
+from probe_paths import GIT, NSH, ROOT, SYSTEM_PATH, TEMP
 
 parser=argparse.ArgumentParser()
 mode=parser.add_mutually_exclusive_group()
@@ -65,7 +65,7 @@ with tempfile.TemporaryDirectory(dir=TEMP, prefix="gitui-perf-") as directory:
     env=dict(os.environ, GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_NOSYSTEM="1",
              PATH=SYSTEM_PATH,GIT_ALLOW_PROTOCOL="file")
     def git(*args, data=None):
-        subprocess.run(["git",*args],input=data,cwd=repo,env=env,text=True,check=True)
+        subprocess.run([GIT,*args],input=data,cwd=repo,env=env,text=True,check=True)
     git("init","-qb","main")
     def history():
         for i in range(args.history_size):
@@ -99,7 +99,7 @@ with tempfile.TemporaryDirectory(dir=TEMP, prefix="gitui-perf-") as directory:
             git("switch","-q","main")
             target.write_text("const main = 3;\n")
             git("commit","-qam","main")
-            merge=subprocess.run(["git","merge","other"],cwd=repo,env=env)
+            merge=subprocess.run([GIT,"merge","other"],cwd=repo,env=env)
             assert merge.returncode==1 and "<<<<<<<" in target.read_text()
         else:
             for path in repo.glob("*.ts"):

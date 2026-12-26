@@ -5,7 +5,7 @@ import tempfile
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from probe_paths import ROOT, TEMP
+from probe_paths import GIT, ROOT, TEMP
 
 script=(ROOT/"src/git/fileOperation.ts").read_text().split("`")[1]
 with tempfile.TemporaryDirectory(dir=TEMP) as root:
@@ -15,7 +15,7 @@ with tempfile.TemporaryDirectory(dir=TEMP) as root:
         assert result.returncode==(1 if fail else 0),result
         return result.stdout.strip()
     repo=Path(root)
-    subprocess.run(["git","init","-q"],cwd=repo,check=True)
+    subprocess.run([GIT,"init","-q"],cwd=repo,check=True)
     path=repo/"a"
     path.write_text("first")
     stamp=invoke("a","","inspect")
