@@ -1,5 +1,11 @@
+import { DiffToolbar } from "./DiffToolbar";
+import { diffSearch } from "./DiffSearch";
+import { navigation } from "../ui/diff/navigation";
+import { shortcut } from "../settings/shortcuts";
+import { saveCodeStyle } from "../settings/code";
+import { CopyPath } from "../ui/Copy";
 import { cleanup, computed, signal, View, List } from "nsh";
-import { DiffView } from "nsh/base";
+import { DiffView, type DiffHunk } from "nsh/base";
 import { Git } from "../git/executor";
 import { commit } from "../git/write";
 import { diff } from "../git/diff";
@@ -21,6 +27,24 @@ export function CommitReview(p: { w: Workbench; amend: string }) {
   const patch = signal("");
   const note = signal("");
   const options = w.diffOptions;
+  const expanded = signal(false);
+  const hunks = signal<DiffHunk[]>([]);
+  const report = (message: string) => w.errors.update((old) => ({ ...old, Review: message }));
+  const nav = navigation(report);
+  const { searchOpen, SearchBar } = diffSearch(patch, hunks, nav);
+  shortcut(
+    "next",
+    () => void nav.jump(true),
+    { when: "notEditing" },
+    () => !!patch(),
+  );
+  shortcut(
+    "previous",
+    () => void nav.jump(false),
+    { when: "notEditing" },
+    () => !!patch(),
+  );
+  let generation = 0;
   const close = () => w.review.set(null);
   const key = "Commit preview diff";
   // 准备临时索引需要写对象，但预览绝不运行 commit 或 hook。关窗时取消并由提交链路清理临时索引。
@@ -33,7 +57,11 @@ export function CommitReview(p: { w: Workbench; amend: string }) {
   });
   const plan = w.planCommit(p.amend);
   const { state, parts, independent } = plan;
-  function show(scope: CommitScope, f: Change) {
+  function show(scope: CommitScope, f: Change, full = false) {
+    generation++;
+    nav.reset();
+    hunks.set([]);
+    expanded.set(full);
     current.set(f);
     patch.set("");
     note.set(t("Loading…"));
@@ -45,7 +73,7 @@ export function CommitReview(p: { w: Workbench; amend: string }) {
           g,
           { ...f, range: { from: endpoint(scope.base), to: endpoint(scope.tree) } },
           null,
-          options().context,
+          full ? 2097152 : options().context,
         ),
       (data) => {
         patch.set(data.patch ?? "");
@@ -114,8 +142,9 @@ export function CommitReview(p: { w: Workbench; amend: string }) {
                 size="meta"
                 text={
                   chinese()
-                    ? "相对当前 HEAD 的更改 · 不包含未选中的内容"
-                    : "Changes against HEAD · Only included edits appear in the diff"
+                    ? (state.head ? "相对当前 HEAD 的更改" : "首次提交") + " · 仅显示已纳入的更改"
+                    : (state.head ? "Changes against HEAD" : "Initial commit") +
+                      " · Only included edits appear in the diff"
                 }
               />
               <View class="flex-row flex-1 gap-3">
@@ -179,12 +208,65 @@ export function CommitReview(p: { w: Workbench; amend: string }) {
                   </List>
                 </View>
                 <View class="flex-1 gap-2">
-                  <Label bold text={current()?.path ?? t("No differences")} />
+                  <View class="flex-row items-center gap-1">
+                    <If when={current()} else={<Label text={t("No differences")} />}>
+                      {(file) => <CopyPath path={file().path} oldPath={file().oldPath} bold />}
+                    </If>
+                    <If when={patch()}>
+                      <Button
+                        compact
+                        label="Find in changes"
+                        icon="Search"
+                        selected={searchOpen()}
+                        action={() => searchOpen.set(!searchOpen())}
+                      />
+                      <DiffToolbar
+                        options={options()}
+                        nav={nav}
+                        save={(change) =>
+                          void saveCodeStyle({ ...options(), ...change }).catch((e) =>
+                            report(String(e)),
+                          )
+                        }
+                        expanded={expanded()}
+                        expand={() => show(data(), current()!, true)}
+                        collapse={() => show(data(), current()!)}
+                      />
+                    </If>
+                    <If when={expanded() && !patch() && note() !== t("Loading…")}>
+                      <Button
+                        compact
+                        label="Collapse"
+                        icon="FoldVertical"
+                        action={() => show(data(), current()!)}
+                      />
+                    </If>
+                  </View>
+                  <If when={searchOpen() && !!patch()}>
+                    <SearchBar />
+                  </If>
                   <If when={patch()} else={<Label tone="muted" text={note()} />}>
                     {(text) => (
                       <DiffView
                         accessibilityLabel="Included diff"
                         class="flex-1"
+                        ref={(node) => {
+                          const token = generation;
+                          nav.attach(
+                            node,
+                            current()!.path,
+                            options().mode + ":" + options().wrap + ":" + expanded(),
+                          );
+                          void node
+                            .hunks()
+                            .then((value) => {
+                              if (!closed && token === generation) hunks.set(value);
+                            })
+                            .catch(() => {});
+                        }}
+                        onScroll={(e) =>
+                          nav.scroll(e.offset.y, e.size.height, e.contentSize.height)
+                        }
                         patch={text()}
                         styles={diffStyles()}
                         language={current()?.path}
