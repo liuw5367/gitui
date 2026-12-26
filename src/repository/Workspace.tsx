@@ -319,7 +319,7 @@ function SessionToolbar(
       branchReady() &&
       !!w.selected() &&
       !w.selectedStash() &&
-      w.history().some((c) => c.sha === w.selected()?.sha),
+      w.historyIndex(w.selected()?.sha) >= 0,
   );
   function bind(id: Parameters<typeof shortcut>[0], run: () => void) {
     shortcut(

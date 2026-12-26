@@ -27,7 +27,7 @@ python3 scripts/integration/run.py output              # Git 输出日志、完�
 python3 scripts/integration/run.py repos               # 多仓库切换与历史导航
 python3 scripts/integration/run.py history             # 历史筛选、对比与文件历史
 python3 scripts/integration/run.py history-details     # 分支包含、标签、父子导航、高级筛选、指定版本与方向交换
-python3 scripts/integration/run.py history-large       # 100001 条历史、102 个分支、深页定位和返回
+python3 scripts/integration/run.py history-large       # 100001 条历史、102 个分支、深页定位与 HEAD 往返
 python3 scripts/integration/run.py history-paging      # 大仓库历史分页与作者筛选
 python3 scripts/integration/run.py write               # 全部写入场景（提交、钩子、修订、推送与文件操作）
 python3 scripts/integration/run.py write-hooks         # 只跑提交钩子错误弹窗与修订
@@ -35,6 +35,7 @@ python3 scripts/integration/run.py toolbar             # 变更列表工具栏
 python3 scripts/integration/run.py history-patch       # 历史目录回退、跨分支拣选、本地改动保护、多文件冲突确认和取消
 python3 scripts/integration/run.py file-menu           # 文件右键菜单
 python3 scripts/integration/run.py navigation          # 差异块导航
+python3 scripts/integration/run.py editor blame        # 从行追溯跨改名进入提交并返回编辑器
 python3 scripts/integration/run.py editor guard        # 切换侧栏、退出提交详情、恢复草稿与关闭确认
 python3 scripts/integration/run.py editor tabs         # 只跑编辑器标签交互
 python3 scripts/integration/run.py branches tag-order  # 只跑分支模块的标签排序

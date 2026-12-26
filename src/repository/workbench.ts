@@ -439,7 +439,7 @@ export class Workbench extends Session {
     this.editorLine.set(null);
     this.selectedStash.set(null);
     this.pages = [];
-    this.history.set([]);
+    this.clearRows();
     this.historyTotal.set(null);
     this.files.set([]);
     this.refs.set([]);
@@ -563,12 +563,14 @@ export class Workbench extends Session {
   restoreHunk = signal<number | null>(null);
   private displayed: HistoryQuery = { text: "" };
   private visit(): Visit {
+    const index = this.historyIndex(this.selected()?.sha);
+    const size = this.windowOptions.pageSize;
     return {
+      offset: index < 0 ? undefined : this.start() + index - (index % size),
       query: this.displayed,
       range: this.range(),
       sha:
-        this.selectedStash() ||
-        (this.displayed.file && !this.history().some((c) => c.sha === this.selected()?.sha))
+        this.selectedStash() || (this.displayed.file && index < 0)
           ? ""
           : (this.selected()?.sha ?? ""),
       top: this.historyTop,
@@ -620,7 +622,7 @@ export class Workbench extends Session {
     }
     this.showTab(to.tab === "Commit" && !to.sha ? "Changes" : to.tab);
     this.target.set(to.sha ? { sha: to.sha, full: to.full } : null);
-    this.history.set([]);
+    this.clearRows();
     this.pages = [];
     this.start.set(0);
     this.loadHistory(false, false, to.sha, "", to);
@@ -664,7 +666,7 @@ export class Workbench extends Session {
     this.tree.set(false);
     this.anchor = "";
     if (this.tab() === "Commit") this.showTab("Changes");
-    this.history.set([]);
+    this.clearRows();
     this.start.set(0);
     this.pages = [];
     this.loadHistory();
@@ -679,6 +681,16 @@ export class Workbench extends Session {
   focusSearch = signal(0);
   search = signal("");
   history = signal<Commit[]>([]);
+  // 索引和可见历史窗口一起替换，不保留已淘汰页的提交对象。
+  private positions = new Map<string, number>();
+  historyIndex(sha?: string) {
+    this.history();
+    return sha ? (this.positions.get(sha) ?? -1) : -1;
+  }
+  private clearRows() {
+    this.positions.clear();
+    this.history.set([]);
+  }
   more = signal(false);
   start = signal(0);
   historyReset = signal(0);
@@ -694,7 +706,7 @@ export class Workbench extends Session {
   exactSha = signal("");
   stepVersion(delta: number) {
     if (!this.fileScope() || this.busy().includes("History")) return;
-    const i = this.history().findIndex((c) => c.sha === this.selected()?.sha);
+    const i = this.historyIndex(this.selected()?.sha);
     const next = this.history()[i < 0 ? 0 : i + delta];
     if (next) {
       this.select(next);
@@ -741,6 +753,12 @@ export class Workbench extends Session {
         const sha = focusRevision
           ? (await git.run(["rev-parse", "--verify", focusRevision])).trim()
           : locateSha;
+        // 深页往返先读取上次所在页。外部提交或页长改变时必须重新按 SHA 定位。
+        if (sha && restore?.offset && restore.offset % pageSize === 0) {
+          const page = await history(git, query, restore.offset, pageSize);
+          const target = page.rows.find((row) => row.sha === sha);
+          if (target) return { page, target, offset: restore.offset };
+        }
         const first =
           focusRevision || restore?.sha ? await history(git, query, 0, pageSize) : undefined;
         const offset =
@@ -796,12 +814,20 @@ export class Workbench extends Session {
         }
         this.pages = newer ? pages.slice(0, limit) : pages.slice(-limit);
         this.start.set(append ? this.start() + (trimmed ? pageSize : 0) : offset);
-        const items = new Map<string, Commit>();
-        for (const page of this.pages) for (const row of page) items.set(row.sha, row);
-        this.history.set([...items.values()]);
+        const items = new Map<string, number>(),
+          rows: Commit[] = [];
+        for (const page of this.pages)
+          for (const row of page) {
+            const index = items.get(row.sha) ?? rows.length;
+            items.set(row.sha, index);
+            rows[index] = row;
+          }
+        this.positions = items;
+        this.history.set(rows);
         if (restore) {
           if (target) {
-            const selection = restore.picked?.flatMap((sha) => items.get(sha) ?? []) ?? [];
+            const selection =
+              restore.picked?.flatMap((sha) => rows[items.get(sha) ?? -1] ?? []) ?? [];
             // 翻页或改写可能使部分提交不可见，不能把残缺集合误作原有比较。
             this.anchor = restore.anchor && items.has(restore.anchor) ? restore.anchor : target.sha;
             this.picked.set(
@@ -990,8 +1016,8 @@ export class Workbench extends Session {
     this.selectedStash.set(null);
     this.target.set(null);
     const all = this.history();
-    const start = mods?.shift ? all.findIndex((row) => row.sha === this.anchor) : -1;
-    const end = mods?.shift ? all.findIndex((row) => row.sha === c.sha) : -1;
+    const start = mods?.shift ? this.historyIndex(this.anchor) : -1;
+    const end = mods?.shift ? this.historyIndex(c.sha) : -1;
     let selected = [c];
     if (mods?.shift && start >= 0 && end >= 0) {
       selected = all.slice(Math.min(start, end), Math.max(start, end) + 1);
@@ -1027,7 +1053,7 @@ export class Workbench extends Session {
     const row =
       filtered || this.busy().includes("History")
         ? undefined
-        : this.history().find((c) => c.sha === ref.sha);
+        : this.history()[this.historyIndex(ref.sha)];
     this.selected.set(row ?? null);
     if (!row) {
       this.fileScope.set(null);

@@ -172,7 +172,7 @@ export function Timeline(p: { w: Workbench }) {
     }
   });
   function move(delta: number, shift: boolean) {
-    const current = p.w.history().findIndex((c) => c.sha === p.w.selected()?.sha);
+    const current = p.w.historyIndex(p.w.selected()?.sha);
     const last = p.w.history().length - 1;
     const i = current < 0 ? (delta > 1 ? last : 0) : Math.max(0, Math.min(last, current + delta));
     if (i === current) return;
@@ -181,11 +181,11 @@ export function Timeline(p: { w: Workbench }) {
       ref?.scrollToIndex({ index: i + stashRows().length, viewPosition: 0.5, animated: false });
     }
   }
-  const versionIndex = () => p.w.history().findIndex((c) => c.sha === p.w.selected()?.sha);
+  const versionIndex = () => p.w.historyIndex(p.w.selected()?.sha);
   const versionPath = () =>
     p.w.history()[versionIndex()]?.historicalPath ?? p.w.fileScope()?.path ?? "";
   // 原生列表可能刚切换数据源，丢弃仍指向旧行的点击和右键事件。
-  const currentRow = (sha: string) => p.w.history().some((row) => row.sha === sha);
+  const currentRow = (sha: string) => p.w.historyIndex(sha) >= 0;
   return (
     <View
       class="flex-1"

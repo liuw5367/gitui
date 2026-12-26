@@ -159,8 +159,13 @@ with tempfile.TemporaryDirectory(dir="/private/tmp", prefix="gitui-perf-") as di
         timeline="src/repository/Timeline.tsx"
         inject("probe.ts","sessions:0","rows:0,created:0,sessions:0")
         inject(timeline,"import { t }",'import { live } from "../../probe";\nimport { t }')
-        inject(timeline,"{(c, index) => (\n            <View", "{(c, index) => { live.created++; live.rows++; cleanup(()=>{live.rows--;}); return <View")
-        inject(timeline,"</View>\n          )}\n        </List>", "</View>; }}\n        </List>")
+        # 只匹配历史列表的行函数，避免容器嵌套调整导致计数器失效。
+        source=(app/timeline).read_text()
+        start=source.index("{(c, index) => (",source.index('testID="history-list"'))
+        end=source.index("</List>",start)
+        row=source[start:end].strip()
+        assert row.endswith(")}") and row.count("{(c, index) => (")==1
+        inject(timeline,row,"{(c, index) => { live.created++; live.rows++; cleanup(()=>{live.rows--;}); return ("+row[len("{(c, index) => ("):-2]+"); }}")
     inject("App.tsx","import { Feedback }",'import { live } from "./probe";\nimport { writeFile } from "fs/promises";\nimport { Feedback }')
     inject("App.tsx",'  keymap.bind("mod+shift+d"', '''  let round=0;
   const wait=(ms:number)=>new Promise<void>(done=>setTimeout(done,ms));

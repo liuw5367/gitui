@@ -7,6 +7,7 @@ export interface Visit {
   range?: import("../git/range").Range | null;
   sha: string;
   top?: string;
+  offset?: number;
   tab: string;
   path?: string;
   source?: string;

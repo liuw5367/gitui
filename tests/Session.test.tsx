@@ -257,3 +257,38 @@ test("file history steps beyond the loaded page and follows renamed paths", asyn
   expect(w.selected()?.sha).toBe(last.sha);
   w.dispose();
 });
+
+test("history restores by verified page hint and drops evicted SHA positions", async () => {
+  const w = new Workbench({ root: "/tmp/history-offset", name: "test", version: "" });
+  const git = new Git(w.repo.root);
+  const offsets: number[] = [];
+  let moved = false;
+  git.run = async (args) => {
+    const offset = Number(args.find((arg) => arg.startsWith("--skip="))?.slice(7));
+    offsets.push(offset);
+    const sha = (moved ? offset === 0 : offset === 1000) ? "wanted" : "unrelated";
+    return [sha, "", "Test", "test@example.invalid", "Test", "1", "2", "revision", ""].join("\0");
+  };
+  let done = Promise.resolve();
+  w.read = async (key, load, apply) => {
+    if (key === "History") await (done = load(git).then(apply));
+  };
+  const visit = { query: { text: "" }, sha: "wanted", offset: 1000, tab: "Commit" };
+  w.trail.record(visit);
+  w.travel(false);
+  await done;
+  expect(offsets.join()).toBe("1000");
+  expect(w.selected()?.sha).toBe("wanted");
+  expect(w.start()).toBe(1000);
+  moved = true;
+  w.trail.record(visit);
+  w.travel(false);
+  expect(w.historyIndex("wanted")).toBe(-1);
+  await done;
+  expect(offsets.join()).toBe("1000,1000,0");
+  expect(w.start()).toBe(0);
+  expect(w.historyIndex("unrelated")).toBe(-1);
+  expect(w.historyIndex("wanted")).toBe(0);
+  w.dispose();
+  expect(w.historyIndex("wanted")).toBe(-1);
+});
