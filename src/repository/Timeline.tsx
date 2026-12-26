@@ -12,7 +12,8 @@ import { Graph } from "../ui/Graph";
 import { HistorySha } from "../ui/Sha";
 import { cleanup, computed, effect, List, signal, View } from "nsh";
 import { Input } from "nsh/base";
-import type { ListRef } from "nsh/types";
+import { shortcutLabel } from "../settings/shortcuts";
+import type { InputRef, ListRef } from "nsh/types";
 import { colors, glyph, layout, type } from "../design/theme";
 import { searchStyle, Hint, Label, Button } from "../ui/Controls";
 import { Icon } from "../ui/Icon";
@@ -57,6 +58,20 @@ export function Timeline(p: { w: Workbench }) {
   const shaWidth = () => Math.ceil((58 * type.small) / 11);
   let ref: ListRef | undefined;
   let delay: number | undefined;
+  let input: InputRef | undefined;
+  effect(() => {
+    if (p.w.focusSearch()) {
+      input?.focus();
+      input?.selectAll();
+    }
+  });
+  // 进入文件历史后搜索框卸载，旧的延迟查询不能覆盖新历史。
+  effect(() => {
+    if (p.w.fileScope()) {
+      clearTimeout(delay);
+      input = undefined;
+    }
+  });
   cleanup(() => {
     ref = undefined;
   });
@@ -153,6 +168,7 @@ export function Timeline(p: { w: Workbench }) {
             compact
             icon="ArrowLeft"
             label="History back"
+            shortcut={shortcutLabel("historyBack")}
             disabled={!p.w.trail.back() || p.w.busy().includes("History")}
             action={() => {
               clearTimeout(delay);
@@ -163,6 +179,7 @@ export function Timeline(p: { w: Workbench }) {
             compact
             icon="ArrowRight"
             label="History forward"
+            shortcut={shortcutLabel("historyForward")}
             disabled={!p.w.trail.forward() || p.w.busy().includes("History")}
             action={() => {
               clearTimeout(delay);
@@ -253,6 +270,14 @@ export function Timeline(p: { w: Workbench }) {
                 <View
                   role="button"
                   focusable
+                  tooltip={
+                    <Hint
+                      label={
+                        (tab() === "Branches" ? p.w.branches() : p.w.authors()).join(", ") ||
+                        t(tab())
+                      }
+                    />
+                  }
                   accessibilityLabel={"Filter " + tab()}
                   onPress={() => openFilter(tab())}
                   class="flex-row items-center gap-1 px-1 rounded-md hover:bg-black/5 dark:hover:bg-white/10"
@@ -296,12 +321,21 @@ export function Timeline(p: { w: Workbench }) {
         </If>
         <If when={!p.w.fileScope()}>
           <View
+            tooltip={<Hint label="Search commits" shortcut={shortcutLabel("searchHistory")} />}
             class="flex-row items-center px-2 gap-1 rounded-md"
             style={{ backgroundColor: colors().sidebar }}
           >
             <Icon name="Search" color={colors().muted} size={glyph.small} />
             <Input
+              ref={(node) => {
+                input = node;
+              }}
               accessibilityLabel="Search commits"
+              onSubmit={() => {
+                clearTimeout(delay);
+                p.w.submitSearch();
+                input?.blur();
+              }}
               value={p.w.search()}
               placeholder={t(wide() ? "Message or SHA" : "Search commits")}
               onChange={(e) => {
@@ -316,7 +350,7 @@ export function Timeline(p: { w: Workbench }) {
                 const text = e.value;
                 delay = setTimeout(() => {
                   if (p.w === owner && owner.search() === text && !owner.fileScope())
-                    owner.applyFilters();
+                    owner.submitSearch();
                 }, 240);
               }}
               style={searchStyle(wide() ? 190 : 104)}

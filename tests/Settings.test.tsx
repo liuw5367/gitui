@@ -44,6 +44,7 @@ test("keyboard mapping rejects reserved and duplicate combinations and preserves
   expect(parseKeys({ refresh: "mod+o" })).toEqual(defaultKeys);
   expect(parseKeys({ refresh: "mod+1" }).sidebar).toBe("");
   expect(parseKeys({ refresh: "mod+1" }).refresh).toBe("mod+1");
+  expect(parseKeys({ refresh: "mod+shift+f" }).searchHistory).toBe("");
   expect(parseKeys({ refresh: "" }).refresh).toBe("");
   expect(
     recorded({

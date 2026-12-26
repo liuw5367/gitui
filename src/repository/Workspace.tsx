@@ -340,6 +340,21 @@ function SessionToolbar(
   effect(() => {
     if (w.tab() === "Files") return keymap.bind("mod+p", quick);
   });
+  shortcut(
+    "searchHistory",
+    () => w.focusSearch.update((n) => n + 1),
+    undefined,
+    () => available() && !w.fileScope() && !w.full(),
+  );
+  for (const next of [false, true]) {
+    shortcut(
+      next ? "historyForward" : "historyBack",
+      () => w.travel(next),
+      { when: "notEditing" },
+      () =>
+        available() && !w.busy().includes("History") && (next ? w.trail.forward() : w.trail.back()),
+    );
+  }
   bind("sidebar", sidebar);
   bind("switchBranch", branch);
   bind("activity", toggleOutput);

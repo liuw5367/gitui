@@ -11,6 +11,9 @@ export const actions = {
   changes: ["Application", "Show changes panel", "打开更改面板", "mod+2"],
   branches: ["Application", "Show branches panel", "打开分支面板", "mod+3"],
   snapshot: ["Application", "Toggle repository tree", "切换提交完整仓库", "mod+4"],
+  searchHistory: ["History", "Search commits", "搜索提交", "mod+shift+f"],
+  historyBack: ["History", "History back", "历史后退", "mod+ctrl+["],
+  historyForward: ["History", "History forward", "历史前进", "mod+ctrl+]"],
   commit: ["Commit", "Commit checked files", "提交所选文件", "mod+enter"],
   save: ["Editor", "Save file", "保存文件", "mod+s"],
   previous: ["Diff viewer", "Previous Change", "上一处变更", "mod+["],
@@ -97,6 +100,9 @@ export function parseKeys(value?: Partial<Bindings>): Bindings {
     "changes",
     "branches",
     "snapshot",
+    "searchHistory",
+    "historyBack",
+    "historyForward",
   ] as const) {
     if (value?.[id] === undefined && saved.has(result[id])) result[id] = "";
   }

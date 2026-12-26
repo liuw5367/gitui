@@ -651,6 +651,9 @@ export class Workbench extends Session {
   authors = signal<string[]>([]);
   options = signal<HistoryOptions>({});
   recentAuthors = signal<string[]>([]);
+  submitSearch() {
+    if (this.displayed.text !== this.search()) this.applyFilters();
+  }
   applyFilters() {
     this.remember();
     this.target.set(null);
@@ -673,6 +676,7 @@ export class Workbench extends Session {
       Object.values(this.options()).filter(Boolean).length
     );
   }
+  focusSearch = signal(0);
   search = signal("");
   history = signal<Commit[]>([]);
   more = signal(false);
