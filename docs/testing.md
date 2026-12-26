@@ -98,3 +98,17 @@ python3 scripts/integration/run.py stress
 python3 scripts/performance/memory.py --runner "$ZARS_RUNNER" --sidebar 2000 --cycles 20
 python3 scripts/performance/memory.py --runner "$ZARS_RUNNER" --sidebar 50000 --untracked --cycles 2
 ```
+
+## 选择器与预览
+
+使用临时仓库运行以下场景。菜单测试在临时副本中注册测试键，不修改用户的快捷键。
+
+```sh
+python3 scripts/integration/run.py menu
+python3 scripts/integration/run.py history-details
+python3 scripts/integration/run.py file-menu
+python3 scripts/integration/run.py editor manage markdown basics guard guard-tab
+python3 scripts/integration/media.py
+```
+
+菜单测试覆盖空查询、输入法组词、输入后方向键、单次 Esc、返回草稿继续编辑和保留底层 Commit。历史与文件菜单场景检查比较分支、筛选和消息搜索的取消。Markdown 场景覆盖分栏拖动、长文翻页、窄窗口、撤销重做、切换文件和只读历史版本。图片场景分别验证工作树、索引、提交预览、纯重命名、无效图片和冲突两侧。
