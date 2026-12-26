@@ -1,3 +1,4 @@
+import { windows, unsupported } from "../platform";
 import { templateScript } from "./messageTemplate";
 import { exportScript } from "./exportBlob";
 import { checkName, fileScript } from "./fileOperation";
@@ -293,6 +294,7 @@ export class Git {
   // write-tree 即使使用 --no-optional-locks 也可能回写缓存树。预览只操作独立副本，
   // 保留真实索引中的 skip-worktree、intent-to-add、分离索引等信息。
   async previewIndexTree() {
+    if (windows) throw Error(unsupported);
     if (!this.writable || !this.path) throw Error("Missing repository");
     const root = (await this.run(["rev-parse", "--absolute-git-dir"])).slice(0, -1);
     if (!root.startsWith("/") || root.includes("\uFFFD")) throw Error("Unsupported Git directory");
@@ -351,6 +353,7 @@ export class Git {
     ) as string;
   }
   async folders(path: string) {
+    if (windows) return [];
     if (!this.path) throw Error("Missing repository");
     if (path) for (const part of path.split("/")) checkName(part);
     const names: string[] = JSON.parse(
@@ -432,7 +435,8 @@ export class Git {
       const started = Date.now();
       const id = ++this.serial;
       if (command) this.log?.({ id, at: started, command }, false);
-      const tools = executable === "git" ? this.tools : undefined;
+      if (windows && (executable !== "git" || opts.indexFile)) return reject(Error(unsupported));
+      const tools = !windows && executable === "git" ? this.tools : undefined;
       const child = spawn(
         tools || opts.indexFile ? "env" : executable,
         tools || opts.indexFile

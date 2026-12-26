@@ -1,3 +1,4 @@
+import { windows, absoluteFolder, hostPath, unsupported } from "../platform";
 import { appName, repository } from "../appInfo";
 import { Licenses } from "./pages/Licenses";
 import { shade, footer, surface } from "../ui/Dialog";
@@ -116,7 +117,7 @@ export function SettingsPanel(p: { close: () => void; open: (path: string) => vo
     const scanResults: Record<string, string[]> = Object.create(null);
     for (const row of folders()) {
       const root = folderPath(row.path());
-      if (root.startsWith("/") && !root.includes("\0"))
+      if (absoluteFolder(root))
         scanResults[root] = [...new Set([...(scanResults[root] ?? []), ...row.found()])];
     }
     return { ...draft(), roots: Object.keys(scanResults), repositories: results(), scanResults };
@@ -148,6 +149,7 @@ export function SettingsPanel(p: { close: () => void; open: (path: string) => vo
   cleanup(keymap.bind("escape", close));
   // 去掉末尾斜杠，避免同一目录因输入形式不同而重复扫描。
   function folderPath(input: string) {
+    if (windows) return hostPath(input.trim());
     return input.trim().replace(/\/+$/, "") || (input.trim() ? "/" : "");
   }
   function changeFolder(row: ReturnType<typeof folderRow>, path: string) {
@@ -286,7 +288,10 @@ export function SettingsPanel(p: { close: () => void; open: (path: string) => vo
             <If when={page() === "Tools"}>
               <ToolsPage tools={draft().tools} change={(tools) => patch({ tools })} />
             </If>
-            <If when={page() === "Repositories"}>
+            <If when={page() === "Repositories" && windows}>
+              <Label text={t("Scan folders") + " · " + t(unsupported)} tone="muted" />
+            </If>
+            <If when={page() === "Repositories" && !windows}>
               <View class="gap-2 p-3" style={{ ...card(), flexShrink: 1 }}>
                 <View class="flex-row items-center">
                   <Label grow text={t("Scan folders")} bold />

@@ -107,3 +107,14 @@ test("selection and focus follow the system accent in both appearances", () => {
     expect(purple.selectedHover !== purple.selected).toBe(true);
   }
 });
+
+import { absoluteFolder, hostPath } from "../src/platform";
+test("Windows host paths accept drives and shares without changing POSIX filenames", () => {
+  for (const path of ["C:/", "D:\\工作 区\\repo", "\\\\server\\share\\repo"])
+    expect(absoluteFolder(path, true)).toBe(true);
+  for (const path of ["C:repo", "/repo", "\\\\server", "\\\\?\\C:\\repo", "x:\\bad\0name"])
+    expect(absoluteFolder(path, true)).toBe(false);
+  expect(hostPath("D:\\work\\repo", true)).toBe("D:/work/repo");
+  expect(hostPath("/my\\repo", false)).toBe("/my\\repo");
+  expect(absoluteFolder("D:/repo", false)).toBe(false);
+});

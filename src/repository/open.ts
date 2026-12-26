@@ -1,4 +1,6 @@
+import { absoluteFolder, hostPath, windows } from "../platform";
 import * as Storage from "../settings/storage";
+import { FileDialog } from "nsh/desktop";
 import { run } from "process";
 import { Git } from "../git/executor";
 
@@ -8,16 +10,17 @@ export interface Repository {
   version: string;
 }
 export async function discover(path: string, git: Git) {
-  if (!path.startsWith("/") || path.includes("\0")) throw Error("Enter an absolute folder path");
+  if (!absoluteFolder(path)) throw Error("Enter an absolute folder path");
   const version = (await git.run(["--version"])).trim();
   const output = await git.run(["rev-parse", "--show-toplevel"]);
-  const root = output.endsWith("\n") ? output.slice(0, -1) : output;
-  if (!root.startsWith("/") || root.includes("\uFFFD")) throw Error("Cannot resolve working tree");
+  const line = output.endsWith("\n") ? output.slice(0, -1) : output;
+  const root = hostPath(windows && line.endsWith("\r") ? line.slice(0, -1) : line);
+  if (!absoluteFolder(root) || root.includes("\uFFFD")) throw Error("Cannot resolve working tree");
   return { root, name: root.split("/").pop() || root, version };
 }
 
 export async function chooseFolder() {
-  // 固定系统脚本只请求目录路径，不枚举文件，也不拼接用户输入；因此不启用 picker 能力。
+  if (windows) return hostPath((await FileDialog.openFolder()) ?? "");
   const result = await run(
     "osascript",
     ["-e", 'POSIX path of (choose folder with prompt "Open Git repository")'],
@@ -35,7 +38,7 @@ export async function recent(): Promise<string[]> {
   try {
     const paths = JSON.parse(data);
     return Array.isArray(paths)
-      ? paths.filter((p) => typeof p === "string" && p.startsWith("/")).slice(0, 20)
+      ? paths.filter((p) => typeof p === "string" && absoluteFolder(p)).slice(0, 20)
       : [];
   } catch {
     return [];
@@ -58,6 +61,7 @@ const resolvePaths = [
 
 export async function repositoryPathKeys(paths: string[]) {
   const keys = new Map<string, string>();
+  if (windows) return new Map(paths.map((path) => [path, hostPath(path).toLowerCase()]));
   for (let i = 0; i < paths.length; i += 64) {
     const batch = paths.slice(i, i + 64);
     const result = await run("osascript", ["-l", "JavaScript", "-e", resolvePaths, ...batch], {

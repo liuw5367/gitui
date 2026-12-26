@@ -1,3 +1,4 @@
+import { absoluteFolder, hostPath } from "../platform";
 import { listNavigation, pickerEscape } from "../ui/listNavigation";
 import { appName } from "../appInfo";
 import { footer, Heading, shade, surface, dialogField } from "../ui/Dialog";
@@ -119,6 +120,7 @@ export function Browser() {
     if (settingsError() || writing() || !path || !alive) return;
     const token = ++generation;
     pending?.cancel();
+    path = hostPath(path);
     pending = new Git(path);
     busy.set(true);
     error.set("");
@@ -325,13 +327,13 @@ export function Browser() {
                 nav.reset();
               }}
               onSubmit={() =>
-                !composing() && openResult(query().startsWith("/") ? query() : (nav.active() ?? ""))
+                !composing() && openResult(absoluteFolder(query()) ? query() : (nav.active() ?? ""))
               }
               style={dialogField()}
             />
             <Button
               label="Open"
-              disabled={!query().startsWith("/") || busy()}
+              disabled={!absoluteFolder(query()) || busy()}
               action={() => activate(query())}
             />
           </View>

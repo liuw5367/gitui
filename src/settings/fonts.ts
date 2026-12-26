@@ -1,3 +1,4 @@
+import { windows } from "../platform";
 import { run } from "process";
 
 export type Font = { family: string; label: string; mono: boolean };
@@ -17,6 +18,12 @@ function run() {
 }`;
 let pending: Promise<Font[]> | undefined;
 export async function localFonts() {
+  if (windows)
+    return ["Segoe UI", "Consolas"].map((family) => ({
+      family,
+      label: family,
+      mono: family === "Consolas",
+    }));
   if (!pending)
     pending = run("osascript", ["-l", "JavaScript", "-e", enumerate], { timeoutMs: 8000 })
       .then((out) => {

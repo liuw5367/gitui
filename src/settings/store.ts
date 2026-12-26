@@ -1,3 +1,4 @@
+import { absoluteFolder } from "../platform";
 import { parsePerformance, historyDefaults, type Performance } from "./performance";
 import { gitDefaults, parseGit, type GitPreferences } from "./git";
 import { defaultKeys, parseKeys, type Bindings } from "./actions";
@@ -62,7 +63,7 @@ export async function loadSettings() {
     const [raw, stash] = await Promise.all([Storage.getItem(key), Storage.getItem("stash.auto")]);
     const data = raw ? JSON.parse(raw) : {};
     const paths = (list: unknown) =>
-      Array.isArray(list) ? list.filter((s) => typeof s === "string" && s.startsWith("/")) : [];
+      Array.isArray(list) ? list.filter((s) => typeof s === "string" && absoluteFolder(s)) : [];
     const style = parseAppearance(data.appearance);
     // 两种字体同时需要校验时复用本次枚举，不让字体列表常驻内存。
     let lookup: ReturnType<typeof localFonts> | undefined;
@@ -87,7 +88,7 @@ export async function loadSettings() {
         data.scanResults && typeof data.scanResults === "object"
           ? Object.fromEntries(
               Object.entries(data.scanResults)
-                .filter(([root]) => root.startsWith("/"))
+                .filter(([root]) => absoluteFolder(root))
                 .map(([root, found]) => [root, paths(found)]),
             )
           : undefined,

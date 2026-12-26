@@ -1,3 +1,4 @@
+import { windows } from "../../platform";
 import { cleanup, Scroll, signal, View } from "nsh";
 import { Input } from "nsh/base";
 import { Button, fieldStyle, Label } from "../../ui/Controls";
@@ -61,15 +62,19 @@ export function ToolsPage(p: { tools: Tools; change: (tools: Tools) => void }) {
       <View class="gap-3" style={{ paddingRight: 20 }}>
         <Label
           text={
-            zh()
-              ? "路径留空时使用系统工具。请只指定可信程序。"
-              : "Leave paths blank for system tools. Choose trusted executables only."
+            windows
+              ? zh()
+                ? "Windows 使用系统 PATH 中的 Git，暂不支持自定义工具路径。"
+                : "Windows uses Git from PATH. Custom paths are unavailable."
+              : zh()
+                ? "路径留空时使用系统工具。请只指定可信程序。"
+                : "Leave paths blank for system tools. Choose trusted executables only."
           }
           tone="muted"
           size="meta"
         />
         <View class="p-3 gap-2" style={card()}>
-          <Each of={names}>
+          <Each of={windows ? names.slice(0, 1) : names}>
             {(name) => (
               <View class="gap-1">
                 <View class="flex-row gap-2 items-center">
@@ -79,8 +84,9 @@ export function ToolsPage(p: { tools: Tools; change: (tools: Tools) => void }) {
                   <Input
                     class="flex-1"
                     accessibilityLabel={name() + " path"}
+                    readonly={windows}
                     value={p.tools[name()]}
-                    placeholder={"/path/to/" + name()}
+                    placeholder={windows ? "PATH" : "/path/to/" + name()}
                     style={fieldStyle()}
                     onChange={(e) => {
                       clear();
