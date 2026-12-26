@@ -11,7 +11,7 @@ import { t } from "../settings/i18n";
 import { loadSettings, settings, settingsError } from "../settings/store";
 import { SettingsPanel } from "../settings/SettingsPanel";
 import { pendingWrite, Workbench } from "./workbench";
-import { Workspace } from "./Workspace";
+import { OpeningWorkspace, Workspace } from "./Workspace";
 import { cleanup, computed, List, effect, Scroll, signal, Text, View } from "nsh";
 import { Input, TitleBar } from "nsh/base";
 import { colors, layout, type } from "../design/theme";
@@ -122,6 +122,7 @@ export function Browser() {
     const token = ++generation;
     pending?.cancel();
     path = hostPath(path);
+    const started = Date.now();
     diagnostic("repository.open");
     pending = new Git(path);
     busy.set(true);
@@ -142,7 +143,7 @@ export function Browser() {
         if (!allowed || token !== generation || !alive) return;
         session.set(new Workbench(repo));
       }
-      diagnostic("repository.ready");
+      diagnostic("repository.ready", { ms: Date.now() - started });
       save([repo.root, ...paths().filter((p) => p !== repo.root)].slice(0, 20));
       picker.set(false);
       query.set("");
@@ -158,21 +159,30 @@ export function Browser() {
       }
     }
   }
-  void loadSettings()
-    .then(async () => {
+  // 工具检测与最近目录读取互不依赖。用户主动打开其他目录后不再恢复旧仓库。
+  const startup = Promise.all([loadSettings(), recent().catch(() => null)]);
+  void startup
+    .then(async ([, items]) => {
       if (alive) void checkOnLaunch(settings().updates, settings().language === "中文");
-      await recent()
-        .then(async (items) => {
-          if (!alive || generation) return;
-          paths.set(items);
-          if (settingsError()) return;
-          if (items.length && settings().startupPage === "Repository") await activate(items[0]);
-        })
-        .catch(() => error.set("Unable to read recent repositories"));
+      if (!alive || generation) return;
+      if (!items) {
+        error.set("Unable to read recent repositories");
+        return;
+      }
+      paths.set(items);
+      if (!settingsError() && items.length && settings().startupPage === "Repository")
+        await activate(items[0]);
     })
     .finally(() => {
       if (alive) starting.set(false);
     });
+  function cancelStartup() {
+    generation++;
+    pending?.cancel();
+    pending = undefined;
+    busy.set(false);
+    starting.set(false);
+  }
   async function browse() {
     if (writing()) return;
     const token = ++generation;
@@ -181,6 +191,7 @@ export function Browser() {
     busy.set(false);
     try {
       const path = await chooseFolder();
+      await startup;
       if (token === generation) await activate(path);
     } catch (e) {
       if (token === generation) {
@@ -190,6 +201,10 @@ export function Browser() {
     }
   }
   function toggle() {
+    if (starting() && !session()) {
+      if (busy()) cancelStartup();
+      return;
+    }
     if (writing() && !picker()) return;
     generation++;
     pending?.cancel();
@@ -228,7 +243,7 @@ export function Browser() {
   const term = () => query().trim().toLowerCase();
   const keys = signal<Map<string, string> | null>(null);
   effect(() => {
-    const visible = !current() || picker();
+    const visible = (!starting() && !current()) || picker();
     const recent = paths(),
       scanned = settings().repositories;
     if (!visible || !recent.length || !scanned.length) return;
@@ -275,10 +290,7 @@ export function Browser() {
   return (
     <View class="flex-1" style={{ backgroundColor: colors().sidebar }}>
       <If when={starting() && !session()}>
-        <TitleBar accessibilityLabel="Startup title bar" style={{ height: layout.toolbar }} />
-        <View class="flex-1 items-center justify-center">
-          <Label text={t("Loading…")} tone="muted" />
-        </View>
+        <OpeningWorkspace name={paths()[0]?.split("/").pop() ?? ""} cancel={cancelStartup} />
       </If>
       <If when={!starting() && !session()}>
         <TitleBar accessibilityLabel="Welcome title bar" style={{ height: layout.toolbar }} />

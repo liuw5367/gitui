@@ -69,6 +69,9 @@ export function pendingWrite(root: string) {
 }
 
 export class Workbench extends Session {
+  private readonly openedAt = Date.now();
+  private firstHistory = true;
+  private firstChanges = true;
   promptOpen = signal(false);
   canNavigate() {
     return (
@@ -965,6 +968,10 @@ export class Workbench extends Session {
           }
         this.positions = items;
         this.history.set(rows);
+        if (this.firstHistory) {
+          this.firstHistory = false;
+          diagnostic("history.ready", { ms: Date.now() - this.openedAt });
+        }
         if (restore) {
           if (target) {
             const selection =
@@ -1584,6 +1591,10 @@ export class Workbench extends Session {
         this.resolvedPath = "";
         const previous = this.files();
         this.files.set(rows);
+        if (this.firstChanges) {
+          this.firstChanges = false;
+          diagnostic("workspace.ready", { ms: Date.now() - this.openedAt });
+        }
         if (this.mergeDrafts.size) {
           const unresolved = new Set(
             rows.filter((f) => f.source === "conflict").map((f) => f.path),

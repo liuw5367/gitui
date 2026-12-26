@@ -150,7 +150,7 @@ with tempfile.TemporaryDirectory(dir=TEMP, prefix="gitui-perf-") as directory:
         inject("src/repository/Viewer.tsx","<Timeline w={p.w} />","<View />")
     if args.no_history:
         inject("src/repository/workbench.ts","    this.loadHistory();\n    this.cancel(\"Statistics\");",'    this.cancel("Statistics");')
-    inject("src/repository/Browser.tsx","await recent()",'await Promise.resolve([])' if args.welcome else f'await Promise.resolve(["{repo}"])')
+    inject("src/repository/Browser.tsx","recent().catch",'Promise.resolve([]).catch' if args.welcome else f'Promise.resolve(["{repo}"]).catch')
     inject("src/repository/Browser.tsx","save([repo.root, ...paths().filter((p) => p !== repo.root)].slice(0, 20));","")
     inject("src/repository/Workspace.tsx","cleanup(() => w.dispose());","cleanup(() => { w.dispose(); live.commits=w.history().length; });")
     inject("src/repository/Workspace.tsx","  w.refresh();", """  w.refresh();
@@ -233,7 +233,7 @@ with tempfile.TemporaryDirectory(dir=TEMP, prefix="gitui-perf-") as directory:
         browser="src/repository/Browser.tsx"
         inject("probe.ts","sessions:0","mounted:0,activate:async (_path:string)=>{},root:'',sessions:0")
         inject(browser,"import { t }",'import { live } from "../../probe";\nimport { t }')
-        inject(browser,"  void loadSettings()", "  live.activate=activate; cleanup(()=>{live.activate=async()=>{};});\n  void loadSettings()")
+        inject(browser,"  const startup = Promise.all(", "  live.activate=activate; cleanup(()=>{live.activate=async()=>{};});\n  const startup = Promise.all(")
         inject("src/repository/Workspace.tsx","  live.sessions++;","  live.sessions++; live.mounted++; live.root=w.repo.root;")
         inject("App.tsx","await wait(600);","""if (round+1<COUNT) {
         const path=round%2?"FIRST":"SECOND";

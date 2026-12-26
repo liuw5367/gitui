@@ -27,6 +27,18 @@ with tempfile.TemporaryDirectory(prefix="gitui-startup-", dir=TEMP) as folder:
     if (app.count("Open repository path")) throw Error("Unexpected opened repository");
   }}
 }});""")
+    slow = Path(folder) / "git"
+    slow.write_text(f'#!/bin/sh\nsleep 2\nexec "{GIT}" "$@"\n')
+    slow.chmod(0o755)
+    data = {"gitui.settings.1": json.dumps({"tools":{"git":str(slow)}}), "recent.v1": json.dumps([str(repo)])}
+    source.append(f"""test("slow discovery stays read-only and can be cancelled", async () => {{
+      const app = await open("./tests/DesktopPreview.tsx", {{platform:"macos", storage:{json.dumps(data)}}});
+      await app.waitFor("Opening repository…");
+      if (!app.count("Workspace") || app.count("Open repository path") || app.texts().includes("Loading…"))
+        throw Error("Expected only a pending workspace");
+      await app.press("Cancel");
+      await app.waitFor("Repository path");
+    }});""")
     with tempfile.NamedTemporaryFile(mode="w", suffix=".test.tsx", dir=root) as script:
         script.write('import { open, test } from "nsh/test";\n' + "\n".join(source))
         script.flush()

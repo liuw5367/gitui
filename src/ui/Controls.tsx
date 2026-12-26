@@ -282,6 +282,7 @@ export function Segments(p: {
   value: string;
   change: (v: string) => void;
   disabled?: string;
+  inactive?: boolean;
   shortcuts?: Record<string, string>;
   badge?: { item: string; text: string; hint: string; warning: boolean };
   close?: { item: string; label: string; action: () => void };
@@ -291,7 +292,7 @@ export function Segments(p: {
       accessibilityLabel={p.label}
       value={p.value}
       onValueChange={(v) => {
-        if (v && v !== p.disabled) p.change(v);
+        if (!p.inactive && v && v !== p.disabled) p.change(v);
       }}
     >
       <Tabs.List
@@ -303,7 +304,7 @@ export function Segments(p: {
             <Tabs.Tab
               value={item()}
               label={item()}
-              disabled={item() === p.disabled}
+              disabled={p.inactive || item() === p.disabled}
               class={item() === p.badge?.item ? "flex-[1.25]" : "flex-1"}
             >
               <View

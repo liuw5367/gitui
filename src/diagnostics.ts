@@ -5,6 +5,9 @@ import { windows } from "./platform";
 
 type Event =
   | "startup"
+  | "settings.ready"
+  | "workspace.ready"
+  | "history.ready"
   | "settings.failed"
   | "repository.open"
   | "repository.ready"

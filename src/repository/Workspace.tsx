@@ -22,12 +22,60 @@ import { ErrorDialog } from "./Errors";
 import { Viewer } from "./Viewer";
 import { cleanup, effect, keymap, lifecycle, signal, untracked, View } from "nsh";
 import { colors, glyph, layout, transition } from "../design/theme";
-import { Button, Hint, Label } from "../ui/Controls";
+import { Button, Hint, Label, Segments } from "../ui/Controls";
 import { OperationStatus } from "../ui/OperationStatus";
 import { Icon } from "../ui/Icon";
 import type { Workbench } from "./workbench";
 import { splitPreference } from "../ui/split";
-import { Panel } from "./Panel";
+import { Panel, sidebarStyle } from "./Panel";
+
+function toolbarStyle() {
+  return {
+    height: layout.toolbar,
+    paddingLeft: layout.repositoryLeft,
+    backgroundColor: colors().toolbar,
+    borderBottomWidth: 1,
+    borderColor: colors().line,
+  };
+}
+
+// 仓库身份确认前只复用布局，不创建会发起 Git 操作的工作台。
+export function OpeningWorkspace(p: { name: string; cancel: () => void }) {
+  const slow = signal(false);
+  const timer = setTimeout(() => slow.set(true), 500);
+  cleanup(() => clearTimeout(timer));
+  return (
+    <View class="flex-1" style={{ backgroundColor: colors().canvas }}>
+      <View
+        desktop={{ windowDrag: true }}
+        accessibilityLabel="Startup title bar"
+        class="flex-row items-center gap-2 pr-2"
+        style={toolbarStyle()}
+      >
+        <Icon name="FolderGit2" color={colors().accent} size={glyph.repository} />
+        <Label text={p.name} bold grow />
+        <If when={slow() && !!p.name}>
+          <View desktop={{ windowDrag: false }} class="flex-row gap-2 items-center">
+            <Label text={t("Opening repository…")} tone="muted" />
+            <Button compact label="Cancel" action={p.cancel} />
+          </View>
+        </If>
+      </View>
+      <View class="flex-row flex-1">
+        <View class="py-2" style={sidebarStyle(layout.sidebar)}>
+          <Segments
+            label="Workspace"
+            options={["Changes", "Branches", "Files"]}
+            value="Changes"
+            inactive
+            change={() => {}}
+          />
+        </View>
+        <View style={{ width: 1, backgroundColor: colors().line }} />
+      </View>
+    </View>
+  );
+}
 
 export function Workspace(p: {
   w: Workbench;
@@ -446,13 +494,7 @@ function SessionToolbar(
         desktop={{ windowDrag: true }}
         accessibilityLabel="Repository title bar"
         class="flex-row items-center gap-1 pr-2"
-        style={{
-          height: layout.toolbar,
-          paddingLeft: layout.repositoryLeft,
-          backgroundColor: colors().toolbar,
-          borderBottomWidth: 1,
-          borderColor: colors().line,
-        }}
+        style={toolbarStyle()}
       >
         <View
           desktop={{ windowDrag: false }}

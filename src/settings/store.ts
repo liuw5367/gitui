@@ -60,6 +60,7 @@ export async function saveAutoStash(autoStash: boolean) {
   settings.set(next);
 }
 export async function loadSettings() {
+  const started = Date.now();
   try {
     const [raw, stash] = await Promise.all([Storage.getItem(key), Storage.getItem("stash.auto")]);
     const data = raw ? JSON.parse(raw) : {};
@@ -97,6 +98,8 @@ export async function loadSettings() {
     appearance.set(settings().appearance);
     setColorScheme(settings().scheme);
     configure(await detect(settings().tools));
+    settingsError.set("");
+    diagnostic("settings.ready", { ms: Date.now() - started });
   } catch (e) {
     diagnostic("settings.failed", { error: e });
     settingsError.set(String(e));

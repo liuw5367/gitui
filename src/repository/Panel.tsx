@@ -21,6 +21,11 @@ import { Label, Button, Segments } from "../ui/Controls";
 import { FileTree } from "../ui/files/FileTree";
 import type { Workbench } from "./workbench";
 
+const gutter = 12;
+export function sidebarStyle(width: number) {
+  return { width, paddingHorizontal: gutter, backgroundColor: colors().sidebar };
+}
+
 export function Panel(p: { w: Workbench; width: number }) {
   const w = p.w;
   const changes = () => w.tab() === "Changes" && !w.discard().length && !prompt();
@@ -474,12 +479,8 @@ export function Panel(p: { w: Workbench; width: number }) {
         }
       : undefined;
   });
-  const gutter = 12;
   return (
-    <View
-      class="py-2 gap-2"
-      style={{ width: p.width, paddingHorizontal: gutter, backgroundColor: colors().sidebar }}
-    >
+    <View class="py-2 gap-2" style={sidebarStyle(p.width)}>
       <Segments
         label="Workspace"
         options={["Changes", "Branches", w.tab() === "Commit" ? "Commit" : "Files"]}
