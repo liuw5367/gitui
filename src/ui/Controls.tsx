@@ -107,7 +107,7 @@ export function Button(p: {
       accessibilityLabel={p.label}
       tooltip={p.compact ? <Hint label={p.label} shortcut={p.shortcut} /> : undefined}
       disabled={locked()}
-      accessibilityState={{ busy: !!p.loading, disabled: locked() }}
+      accessibilityState={{ busy: !!p.loading, disabled: locked(), selected: p.selected }}
       class="flex-row items-center justify-center gap-1.5"
       style={{
         height: p.dialog

@@ -1,6 +1,8 @@
 import { glyph } from "../design/theme";
 import { Image } from "nsh";
-import * as icons from "./lucide";
+import * as lucide from "./lucide";
+import * as documents from "./documentIcons";
+const icons = { ...lucide, ...documents };
 
 export type IconName = keyof typeof icons;
 

@@ -1,3 +1,4 @@
+import { DocumentModes, type DocumentMode } from "./files/DocumentModes";
 import { ControlStates } from "./ControlStates";
 import { Heading, footer, surface, dialogField } from "./Dialog";
 import { Check, selectionState } from "./Check";
@@ -79,6 +80,7 @@ function Examples() {
   const selected = signal([true, false]);
   const all = () => selectionState(selected().filter(Boolean).length, 2);
   const wrap = signal(true);
+  const documentMode = signal<DocumentMode>("Code");
   const branch = signal("main");
   const tab = signal("Changes");
   const query = signal("");
@@ -154,6 +156,9 @@ function Examples() {
             <Button dialog primary label="Stash" action={() => feedback.set("Stash pressed")} />
           </View>
         </View>
+      </Section>
+      <Section name="Document toolbar">
+        <DocumentModes wide mode={documentMode()} change={(mode) => documentMode.set(mode)} />
       </Section>
       <Section name="Sidebar navigation">
         <View style={{ maxWidth: 310 }}>
