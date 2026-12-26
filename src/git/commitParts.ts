@@ -1,4 +1,4 @@
-import { checkTree, checkState, commitState, scope, type CommitState } from "./commitScope";
+import { checkTree, checkState, commitState, scope, type CommitPlan } from "./commitScope";
 import { run } from "process";
 import { type Git } from "./executor";
 import type { Change } from "./parse";
@@ -16,15 +16,10 @@ const key = (f: Change) => f.source + ":" + f.path;
 export async function commitParts(
   git: Git,
   all: Change[],
-  files: Change[],
-  parts: Map<string, Part>,
-  args: string[] | null,
-  message: string,
-  amend: string,
-  independent: boolean,
-  state: CommitState,
-  expectedTree?: string,
+  plan: CommitPlan,
+  write?: { args: string[]; message: string; expectedTree?: string },
 ) {
+  const { files, parts, independent, state } = plan;
   const work = files.filter((f) => f.source !== "index");
   const staged = files.filter((f) => f.source === "index");
   const fullIndex = staged.filter((f) => !parts.has(key(f)));
@@ -42,7 +37,6 @@ export async function commitParts(
   const tree = async () => (await git.run(["write-tree"])).trim();
   const before = state.head,
     original = await tree();
-  if (amend && before !== amend) throw Error("HEAD changed. Toggle Amend again.");
   const root = (await git.run(["rev-parse", "--absolute-git-dir"])).slice(0, -1);
   if (!root.startsWith("/") || root.includes("\uFFFD")) throw Error("Unsupported Git directory");
   const indexFile =
@@ -95,9 +89,9 @@ export async function commitParts(
         );
     }
     checkState(state, await commitState(git));
-    checkTree(expectedTree, proposed);
-    if (!args) return scope(git, before, proposed, all, files, parts);
-    await temp(args, message);
+    checkTree(write?.expectedTree, proposed);
+    if (!write) return scope(git, before, proposed, all, files, parts);
+    await temp(write.args, write.message);
     // 只有工作区来源需要推进真实索引。部分暂存项保留原索引，剩余差异自然留在 Staged。
     if (work.length) {
       try {

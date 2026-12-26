@@ -1,6 +1,13 @@
-import { checkTree, checkState, commitState, scope, type CommitState } from "./commitScope";
+import {
+  checkTree,
+  checkState,
+  commitState,
+  scope,
+  type CommitPlan,
+  type ReviewedCommit,
+} from "./commitScope";
 import { run } from "process";
-import { commitParts, type Part } from "./commitParts";
+import { commitParts } from "./commitParts";
 import { changes, diffFlags, workingChanges } from "./changes";
 import { pending } from "./operation";
 import { GitFailure, type Git } from "./executor";
@@ -58,17 +65,16 @@ export function selection(all: Change[], files: Change[]) {
   return { index: false, names };
 }
 
+// 不传入写入请求时只准备预览，同一份计划决定两条路径使用的索引和文件。
 export async function commit(
   git: Git,
-  files: Change[],
-  message: string | null,
-  state: CommitState,
-  amend = "",
-  skip = false,
-  parts = new Map<string, Part>(),
-  independent = false,
-  expectedTree?: string,
+  plan: CommitPlan,
+  write?: { message: string; skip: boolean; reviewed: ReviewedCommit | null },
 ) {
+  const { files, state, amend, parts, independent } = plan;
+  if (write?.reviewed) checkState(write.reviewed.state, state);
+  const message = write?.message ?? null;
+  const expectedTree = write?.reviewed?.tree;
   checkState(state, await commitState(git));
   if ((message !== null && !message.trim()) || (!files.length && !amend))
     throw Error("Check files and enter a message");
@@ -92,43 +98,22 @@ export async function commit(
     "-F",
     "-",
     ...(amend ? ["--amend"] : []),
-    ...(skip ? ["--no-verify"] : []),
+    ...(write?.skip ? ["--no-verify"] : []),
   ];
-  if (independent) {
-    if (files.some((f) => f.netRecreated))
+  if (independent || parts.size) {
+    if (independent && files.some((f) => f.netRecreated))
       throw Error("Use Staging mode for a deleted and recreated file.");
-    validate(await workingChanges(git, all), files);
+    validate(independent ? await workingChanges(git, all) : all, files);
     return commitParts(
       git,
       all,
-      files,
-      parts,
-      message === null ? null : args,
-      message ?? "",
-      amend,
-      true,
-      state,
-      expectedTree,
+      plan,
+      write ? { args, message: write.message, expectedTree } : undefined,
     );
   }
-  if (parts.size) {
-    validate(all, files);
-    return commitParts(
-      git,
-      all,
-      files,
-      parts,
-      message === null ? null : args,
-      message ?? "",
-      amend,
-      false,
-      state,
-      expectedTree,
-    );
-  }
-  const plan = selection(all, files);
+  const selected = selection(all, files);
   // Staging 始终提交整个真实索引。仅修改消息且没有暂存项时也走同一条路径。
-  if (!plan.index && (files.length || all.some((f) => f.source === "index")))
+  if (!selected.index && (files.length || all.some((f) => f.source === "index")))
     throw Error("Review the staged files again.");
   const tree = (await git.run(["write-tree"])).trim();
   checkState(state, await commitState(git));

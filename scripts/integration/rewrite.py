@@ -809,13 +809,14 @@ await app.waitFor("Included diff")
 await app.screenshot("SIGNAL")
 await app.press("Close commit preview")
 await app.wait(700)
+REFRESH
 await app.press("Commit changes")
 await app.waitFor("View errors")
 await app.press("View errors")
 await app.waitUntil(()=>app.texts().some(t=>t.includes("REASON")))
 await app.press("OK")
 await app.waitUntil(()=>app.value("Draft")==="Review")
-""".replace("SIGNAL",str(signal)).replace("REASON",message),"Changes")
+""".replace("SIGNAL",str(signal)).replace("REASON",message).replace("REFRESH",'await app.press("Refresh")\nawait app.waitFor("Refresh")' if mode=="branch" else ""),"Changes")
         finally:
             worker.join()
         assert git("rev-parse","HEAD")==sha and not list((repo/".git").glob("gitui-partial-*"))
@@ -875,7 +876,33 @@ await app.waitFor("Commit succeeded")
     assert git("write-tree")==git("rev-parse","HEAD^{tree}")
     assert not list((repo/".git").glob("gitui-partial-*"))
 
-for case in [preview_tree,stale_review,retry_push,reject_message,independent_commit,rollback_groups,revert_reset,edges,cherry,conflict,reword,squash,interactive,undo,merge_pick,blocked,partial_lines,commit_parts,amend_lines,push_parts,dense,direct,direct_line]:
+def temp_failure():
+    # 未跟踪文件只在临时索引 add 时触发 clean 过滤器，失败后需原样保留文件和外部暂存。
+    f=repo/"filtered"
+    f.write_text("cannot stage\n")
+    (repo/"base").write_text("other staged\n")
+    git("add","base")
+    tree=git("write-tree")
+    (repo/".git/info/attributes").write_text("filtered filter=reject\n")
+    git("config","filter.reject.clean","false")
+    git("config","filter.reject.required","true")
+    drive("""
+await app.press("Include untracked:filtered")
+await app.type("Draft","Keep this draft")
+await app.press("Commit changes")
+await app.waitFor("View errors")
+await app.press("View errors")
+await app.waitUntil(()=>app.texts().some(t=>t.includes("clean filter") && t.includes("filtered")))
+await app.press("OK")
+await app.waitUntil(()=>app.value("Draft")==="Keep this draft" && app.texts().includes("1 included"))
+""","Changes")
+    assert f.read_text()=="cannot stage\n"
+    assert git("write-tree")==tree and git("rev-list","--count","HEAD")=="1"
+    assert not list((repo/".git").glob("gitui-partial-*"))
+    git("restore","--source=HEAD","--staged","--worktree","base")
+    f.unlink()
+
+for case in [temp_failure,preview_tree,stale_review,retry_push,reject_message,independent_commit,rollback_groups,revert_reset,edges,cherry,conflict,reword,squash,interactive,undo,merge_pick,blocked,partial_lines,commit_parts,amend_lines,push_parts,dense,direct,direct_line]:
     if len(sys.argv)>1 and case.__name__ not in sys.argv[1:]:
         continue
     with tempfile.TemporaryDirectory(dir="/private/tmp",prefix="gitui-history-") as folder:

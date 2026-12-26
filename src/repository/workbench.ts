@@ -1,5 +1,10 @@
 import { push, type PendingPush } from "../git/write";
-import { commitState, type CommitState } from "../git/commitScope";
+import {
+  commitState,
+  type CommitState,
+  type ReviewedCommit,
+  type CommitPlan,
+} from "../git/commitScope";
 import { rangeDetails, fromBase, type Range } from "../git/range";
 import { graph } from "../git/graph";
 import { Trail, type Visit } from "./trail";
@@ -378,6 +383,9 @@ export class Workbench extends Session {
     this.otherDiff.set(null);
     this.lineSelection.set(null);
     this.checkFiles(new Set());
+    this.review.set(null);
+    this.commitState.set(null);
+    this.retryPush.set(null);
     this.discard.set([]);
     this.dialog.set(null);
     this.rewrite.set(null);
@@ -393,17 +401,29 @@ export class Workbench extends Session {
       ? this.files().filter((f) => f.source === "index")
       : this.included();
   }
-  reviewedTree = signal("");
+  planCommit(amend: string): CommitPlan {
+    const state = this.commitState();
+    if (!state) throw Error("Refresh changes first.");
+    const independent = !this.lists().staging;
+    return {
+      files: this.commitFiles(),
+      state,
+      amend,
+      independent,
+      parts: independent ? this.parts() : new Map(),
+    };
+  }
+  reviewed = signal<ReviewedCommit | null>(null);
   checked = signal(new Set<string>());
   parts = signal(new Map<string, Part>());
   checkFiles(next: Set<string>, touched: string[] = []) {
-    this.reviewedTree.set("");
+    this.reviewed.set(null);
     const reset = new Set(touched);
     this.parts.set(new Map([...this.parts()].filter(([id]) => next.has(id) && !reset.has(id))));
     this.checked.set(next);
   }
   setPart(id: string, part?: Part) {
-    this.reviewedTree.set("");
+    this.reviewed.set(null);
     const next = new Set(this.checked()),
       parts = new Map(this.parts());
     if (part) {
@@ -1138,10 +1158,10 @@ export class Workbench extends Session {
           if (this.checked().has(old) && !this.parts().has(old) && !kept.has(old))
             kept.add(identity(file));
         }
-        const reviewed = this.reviewedTree();
-        const same = kept.size === this.checked().size;
+        const reviewed = this.reviewed();
         this.checkFiles(kept);
-        if (same) this.reviewedTree.set(reviewed);
+        // 后台刷新不能默许更小的提交范围。只有用户重新勾选或预览才能替换旧计划。
+        this.reviewed.set(reviewed);
         if (stale.size) this.setError("Selection", "File changed. Select changes again.");
         const active = this.active();
         let next: Change | undefined;

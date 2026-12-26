@@ -154,20 +154,16 @@ export function Draft(p: { w: Workbench; group: string }) {
   }
   function submitMode(pushOverride: boolean) {
     if (disabled()) return;
-    const state = w.commitState();
-    if (!state) return;
-    const expected = w.reviewedTree();
+    const plan = w.planCommit(amend());
+    const reviewed = w.reviewed();
     const message = text();
-    const files = included();
-    const parts = w.lists().staging ? new Map() : w.parts();
-    const independent = !w.lists().staging;
     flush();
     const target = amend(),
       bypass = skip();
     const sync = !target && (pushOverride || pushAfterCommit());
     void w.write(sync ? "Commit & Push" : target ? "Amend" : "Commit", async (git) => {
       const destination = sync ? await upstream(git) : null;
-      await commit(git, files, message, state, target, bypass, parts, independent, expected);
+      await commit(git, plan, { message, skip: bypass, reviewed });
       w.focusAfterWrite();
       const unchanged = text() === message;
       amend.set("");

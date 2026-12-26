@@ -31,10 +31,8 @@ export function CommitReview(p: { w: Workbench; amend: string }) {
     git.cancel();
     w.cancel(key);
   });
-  const state = w.commitState()!;
-  const files = w.commitFiles();
-  const staging = w.lists().staging;
-  const parts = staging ? new Map() : w.parts();
+  const plan = w.planCommit(p.amend);
+  const { state, parts, independent } = plan;
   function show(scope: CommitScope, f: Change) {
     current.set(f);
     patch.set("");
@@ -55,14 +53,14 @@ export function CommitReview(p: { w: Workbench; amend: string }) {
       },
     );
   }
-  void commit(git, files, null, state, p.amend, false, parts, !staging)
+  void commit(git, plan)
     .then((scope) => {
       if (!scope || closed) return;
-      if (w.commitState() !== state || (!staging && w.parts() !== parts)) {
+      if (w.commitState() !== state || (independent && w.parts() !== parts)) {
         close();
         return;
       }
-      w.reviewedTree.set(scope.tree);
+      w.reviewed.set({ tree: scope.tree, state });
       result.set(scope);
       if (scope.files.length) show(scope, scope.files[0]);
     })

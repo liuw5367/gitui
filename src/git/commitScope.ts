@@ -9,6 +9,17 @@ export interface CommitState {
   branch: string;
   staged: string;
 }
+export interface CommitPlan {
+  files: Change[];
+  parts: Map<string, Part>;
+  independent: boolean;
+  amend: string;
+  state: CommitState;
+}
+export interface ReviewedCommit {
+  tree: string;
+  state: CommitState;
+}
 export interface CommitScope {
   base: string;
   tree: string;
