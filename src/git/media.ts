@@ -7,6 +7,7 @@ export interface MediaSide {
   label: string;
   target?: Target;
   mode?: string;
+  unchanged?: boolean;
   reduced?: boolean;
   size?: number;
   width?: number;
@@ -144,8 +145,10 @@ export async function images(
     if (item.message === "Not a regular file") return;
     media.push(item);
   }
-  if (media.length === 2 && media[0].target?.oid && media[0].target.oid === media[1].target?.oid)
+  if (media.length === 2 && media[0].target?.oid && media[0].target.oid === media[1].target?.oid) {
     media.shift();
+    media[0].unchanged = true;
+  }
   return { media, zoom };
 }
 

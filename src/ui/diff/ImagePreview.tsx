@@ -33,7 +33,11 @@ function Pane(p: {
         style={{ height: 26, backgroundColor: colors().toolbar }}
       >
         <Label
-          text={t(p.file.label) + (p.second ? " → " + t(p.second.label) : "")}
+          text={
+            (p.file.unchanged ? t("Image unchanged") + " · " : "") +
+            t(p.file.label) +
+            (p.second ? " → " + t(p.second.label) : "")
+          }
           size="meta"
           bold
           grow

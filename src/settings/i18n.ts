@@ -246,6 +246,7 @@ const zh: Record<string, string> = {
   "Copy relative paths": "复制相对路径",
   "Copy absolute paths": "复制绝对路径",
   Applications: "应用程序",
+  "Image unchanged": "图片内容未变",
   "Open With…": "打开方式…",
   "Choose an application": "请选择一个应用程序",
   "Open with default app": "使用默认应用打开",
