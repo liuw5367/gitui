@@ -20,11 +20,28 @@ export interface HistoryQuery {
 }
 
 // 与默认历史使用同一拓扑顺序。只流式统计对象 ID，不保留整仓提交内容。
-export async function historyOffset(git: Git, sha: string, pageSize: number) {
+export async function historyOffset(
+  git: Git,
+  sha: string,
+  pageSize: number,
+  query: HistoryQuery = { text: "" },
+) {
   let tail = "",
     position = 0,
     offset = -1;
-  await git.run(["rev-list", "--topo-order", "--exclude=refs/stash", "--all", "--"], {
+  const scope = query.file
+    ? [
+        "log",
+        "--no-show-signature",
+        "--format=%H",
+        "--topo-order",
+        "--follow",
+        query.file.revision,
+        "--",
+        query.file.path,
+      ]
+    : ["rev-list", "--topo-order", ...filters(query)];
+  await git.run(scope, {
     chunk: (text) => {
       if (offset >= 0) return;
       const lines = (tail + text).split("\n");
@@ -173,4 +190,19 @@ export async function commitById(git: Git, id: string) {
   return commits(
     await git.run(["log", "--no-show-signature", "-1", "-z", "--format=" + format, id, "--"]),
   )[0];
+}
+
+// 子节点不能仅从已载入的几页推断。只在用户请求时遍历可达历史，逐行丢弃无关数据。
+export async function childCommits(git: Git, sha: string) {
+  let tail = "";
+  const result: string[] = [];
+  await git.run(["rev-list", "--children", "--exclude=refs/stash", "--all", "--"], {
+    chunk: (text) => {
+      const rows = (tail + text).split("\n");
+      tail = rows.pop()!;
+      for (const line of rows)
+        if (line.startsWith(sha + " ")) result.push(...line.split(" ").slice(1));
+    },
+  });
+  return result;
 }

@@ -73,3 +73,18 @@ test("date filters reject invalid dates, reversed ranges and paths outside repos
   }
   expect(failed).toBe(3);
 });
+
+import { Trail } from "../src/repository/trail";
+
+test("navigation caps history, drops forward on a new visit and releases both stacks", () => {
+  const trail = new Trail();
+  const visit = (n: number) => ({ query: { text: String(n) }, sha: String(n), tab: "Commit" });
+  for (let i = 0; i < 80; i++) trail.record(visit(i));
+  for (let i = 80; i > 30; i--) expect(trail.move(visit(i), false)?.sha).toBe(String(i - 1));
+  expect(trail.back()).toBe(false);
+  expect(trail.move(visit(30), true)?.sha).toBe("31");
+  trail.record(visit(31));
+  expect(trail.forward()).toBe(false);
+  trail.clear();
+  expect(trail.back()).toBe(false);
+});

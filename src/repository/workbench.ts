@@ -1,3 +1,4 @@
+import { Trail, type Visit } from "./trail";
 import { partial, StalePartialPreview, type PartialAction } from "../git/partial";
 import type { Part } from "../git/commitParts";
 import type { DraftFile } from "../git/editor";
@@ -27,6 +28,7 @@ import { combined, details } from "../git/details";
 import { transition } from "../design/theme";
 import {
   type HistoryOptions,
+  type HistoryQuery,
   commitById,
   history,
   historyCount,
@@ -315,6 +317,7 @@ export class Workbench extends Session {
     });
   }
   override dispose() {
+    this.trail.clear();
     this.mergeDrafts.clear();
     this.fileDrafts.clear();
     super.dispose();
@@ -413,12 +416,70 @@ export class Workbench extends Session {
   head = signal("");
   headSha = signal("");
   refs = signal<Ref[]>([]);
-  target = signal<{ sha: string; full?: string } | null>(null);
+  target = signal<{ sha: string; full?: string; top?: string } | null>(null);
   selected = signal<Commit | null>(null);
   filterTab = signal("Branches");
   filtering = signal(false);
   fileScope = signal<{ path: string; revision: string } | null>(null);
+  trail = new Trail();
+  historyTop = "";
+  diffHunk: number | undefined;
+  restoreHunk = signal<number | null>(null);
+  private displayed: HistoryQuery = { text: "" };
+  private visit(): Visit {
+    return {
+      query: this.displayed,
+      sha:
+        this.selectedStash() ||
+        (this.displayed.file && !this.history().some((c) => c.sha === this.selected()?.sha))
+          ? ""
+          : (this.selected()?.sha ?? ""),
+      top: this.historyTop,
+      tab: this.tab(),
+      full: this.target()?.full,
+      tree: this.tree(),
+      path: this.active()?.path,
+      hunk: this.diffHunk,
+    };
+  }
+  private remember() {
+    this.trail.record(this.visit());
+  }
+  travel(next: boolean) {
+    const to = this.trail.move(this.visit(), next);
+    if (to) this.openVisit(to);
+  }
+  jump(sha: string) {
+    if (!sha) return;
+    this.remember();
+    this.openVisit({ query: { text: "" }, sha, tab: "Commit" });
+  }
+  private openVisit(to: Visit) {
+    const q = to.query;
+    this.search.set(q.text);
+    this.branches.set(q.branches ?? []);
+    this.authors.set(q.authors ?? []);
+    this.fileScope.set(q.file ?? null);
+    this.options.set(q.options ?? {});
+    this.filtering.set(false);
+    this.sidebar.set(true);
+    this.full.set(false);
+    this.version.set(null);
+    this.selectedStash.set(null);
+    this.selected.set(null);
+    this.picked.set([]);
+    this.anchor = "";
+    this.tree.set(false);
+    this.comparing.set(false);
+    this.showTab(to.tab === "Commit" && !to.sha ? "Changes" : to.tab);
+    this.target.set(to.sha ? { sha: to.sha, full: to.full } : null);
+    this.history.set([]);
+    this.pages = [];
+    this.start.set(0);
+    this.loadHistory(false, false, to.sha, "", to);
+  }
   follow(file: Change | null) {
+    this.remember();
     this.filtering.set(false);
     const revision = file?.source === "commit" ? (file.revision ?? this.selected())?.sha : "HEAD";
     this.fileScope.set(file && revision ? { path: file.path, revision } : null);
@@ -430,6 +491,7 @@ export class Workbench extends Session {
   options = signal<HistoryOptions>({});
   recentAuthors = signal<string[]>([]);
   applyFilters() {
+    this.remember();
     this.target.set(null);
     this.selectedStash.set(null);
     this.picked.set([]);
@@ -458,7 +520,7 @@ export class Workbench extends Session {
   private pages: Commit[][] = [];
   private windowOptions = settings().performance;
   historyTotal = signal<number | null>(null);
-  loadHistory(append = false, newer = false, locateSha = "", focusRevision = "") {
+  loadHistory(append = false, newer = false, locateSha = "", focusRevision = "", restore?: Visit) {
     if (append && (!this.more() || this.busy().includes("History"))) return;
     if (newer && (!this.start() || this.busy().includes("History"))) return;
     if (!newer && !append) {
@@ -482,17 +544,21 @@ export class Workbench extends Session {
       branches: this.branches(),
       authors: this.authors(),
     };
+    if (!append && !newer) this.displayed = query;
     void this.read(
       "History",
       async (git) => {
         const sha = focusRevision
           ? (await git.run(["rev-parse", "--verify", focusRevision])).trim()
           : locateSha;
-        const first = focusRevision ? await history(git, query, 0, pageSize) : undefined;
+        const first =
+          focusRevision || restore?.sha ? await history(git, query, 0, pageSize) : undefined;
         const offset =
-          sha && !first?.rows.some((c) => c.sha === sha)
-            ? await historyOffset(git, sha, pageSize)
-            : start;
+          restore?.top && !sha && !restore.top.startsWith("stash")
+            ? await historyOffset(git, restore.top, pageSize, query).catch(() => 0)
+            : sha && !first?.rows.some((c) => c.sha === sha)
+              ? await historyOffset(git, sha, pageSize, query)
+              : start;
         const page = first && !offset ? first : await history(git, query, offset, pageSize);
         const target = sha ? page.rows.find((c) => c.sha === sha) : undefined;
         if (sha && !target) throw Error("Target moved. Refresh and retry.");
@@ -517,6 +583,18 @@ export class Workbench extends Session {
         const items = new Map<string, Commit>();
         for (const page of this.pages) for (const row of page) items.set(row.sha, row);
         this.history.set([...items.values()]);
+        if (restore) {
+          if (target) {
+            this.anchor = target.sha;
+            this.picked.set([target]);
+            this.tree.set(!!restore.tree);
+            if (restore.tab === "Commit") this.showTab("Commit", restore);
+          }
+          const top = restore.top && items.has(restore.top) ? restore.top : "";
+          if (top || target) this.target.set({ sha: target?.sha ?? top, full: restore.full, top });
+          if (restore.tab === "Changes" && restore.path)
+            this.showFile(this.files().find((f) => f.path === restore.path) ?? null);
+        }
         this.more.set(newer ? trimmed || this.more() : page.more);
         if (!append && !newer) {
           if (!page.more) this.historyTotal.set(offset + items.size);
@@ -538,7 +616,7 @@ export class Workbench extends Session {
   detail = signal<{ body: string; files: Change[]; groups?: Group[] }>({ body: "", files: [] });
   // 只在已有 Diff 的连续提交切换期间保留面板位置。
   holdDiff = signal(false);
-  showTab(tab: string) {
+  showTab(tab: string, restore?: Visit) {
     this.holdDiff.set(
       tab === "Commit" &&
         !this.tree() &&
@@ -569,7 +647,11 @@ export class Workbench extends Session {
       void this.read(
         "Details",
         (git) => snapshot(git, c),
-        (value) => this.detail.set(value),
+        (value) => {
+          this.detail.set(value);
+          if (restore?.path)
+            this.showFile(value.files.find((f) => f.path === restore.path) ?? null);
+        },
       );
       return;
     }
@@ -582,7 +664,9 @@ export class Workbench extends Session {
           this.detail.set(value);
           const historical =
             c.historicalPath && value.files.find((f) => f.path === c.historicalPath);
-          this.showFile(historical || firstTextFile(value.files) || value.files[0] || null);
+          const file = value.files.find((f) => f.path === restore?.path);
+          this.showFile(file || historical || firstTextFile(value.files) || value.files[0] || null);
+          if (file && restore?.hunk !== undefined) this.restoreHunk.set(restore.hunk);
         },
       );
   }
@@ -598,6 +682,7 @@ export class Workbench extends Session {
     this.showTab("Commit");
   }
   select(c: Commit, mods?: { platform: boolean; shift: boolean }) {
+    if (!mods?.platform && !mods?.shift && this.selected()?.sha !== c.sha) this.remember();
     this.selectedStash.set(null);
     this.target.set(null);
     const all = this.history();
@@ -624,6 +709,7 @@ export class Workbench extends Session {
     this.showTab("Commit");
   }
   locate(ref: Ref) {
+    this.remember();
     this.selectedStash.set(null);
     this.filtering.set(false);
     this.anchor = "";
@@ -768,6 +854,8 @@ export class Workbench extends Session {
   otherDiff = signal<{ file: Change; preview: Preview; error?: string } | null>(null);
   lineSelection = signal<{ file: Change; patch: string } | null>(null);
   showFile(file: Change | null, expanded = false, zoom = -1, compareConflict = false) {
+    this.restoreHunk.set(null);
+    this.diffHunk = undefined;
     this.compareConflict.set(compareConflict);
     if (file?.source === "conflict") this.lastConflict = file.path;
     const stable = !!file && this.lists().staging && ["index", "work"].includes(file.source);

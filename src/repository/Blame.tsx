@@ -1,6 +1,6 @@
 import { List, signal, View } from "nsh";
 import { blame, pageSize, type Line } from "../git/blame";
-import { commitById } from "../git/history";
+
 import { shortSha } from "../git/parse";
 import { formatDate } from "../settings/format";
 import { t } from "../settings/i18n";
@@ -27,13 +27,7 @@ export function Blame(p: { w: Workbench; sha: string; path: string; close: () =>
     );
   }
   function open(line: Line) {
-    void w.read(
-      "Version",
-      (git) => commitById(git, line.sha),
-      (commit) => {
-        if (commit) w.select(commit);
-      },
-    );
+    w.jump(line.sha);
   }
   load(1);
   return (

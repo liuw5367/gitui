@@ -1,3 +1,5 @@
+import { childCommits } from "../git/history";
+import { MenuTrigger } from "../ui/MenuTrigger";
 import { ContainingBranches } from "./ContainingBranches";
 import { uiFamily } from "../design/appearance";
 import { chinese } from "../settings/i18n";
@@ -14,6 +16,7 @@ import type { Workbench } from "./workbench";
 export function Details(p: { w: Workbench; gutter: number }) {
   const expanded = signal("");
   const w = p.w;
+  const children = signal<{ sha: string; ids: string[] } | null>(null);
   const sum = (key: "added" | "deleted") => w.detail().files.reduce((n, f) => n + (f[key] ?? 0), 0);
   return (
     <If when={w.selected()}>
@@ -92,6 +95,61 @@ export function Details(p: { w: Workbench; gutter: number }) {
                 </Selectable>
               </View>
             </Scroll>
+            <If when={!w.selectedStash()}>
+              <View class="flex-row items-center gap-1">
+                <Label text={chinese() ? "父提交" : "Parents"} tone="muted" size="small" />
+                <If when={!commit().parents.length}>
+                  <Label text="—" tone="muted" />
+                </If>
+                <Each of={commit().parents.slice(0, 2)}>
+                  {(id) => <Button tiny label={shortSha(id())} action={() => w.jump(id())} />}
+                </Each>
+                <If when={commit().parents.length > 2}>
+                  <MenuTrigger
+                    small
+                    accessibilityLabel="All parents"
+                    items={commit().parents.map((id) => ({ id, label: shortSha(id) }))}
+                    onSelect={(e) => w.jump(e.id)}
+                  />
+                </If>
+                <View class="flex-1" />
+                <If
+                  when={children()?.sha === commit().sha}
+                  else={
+                    <Button
+                      tiny
+                      label="Children"
+                      loading={w.busy().includes("Children")}
+                      action={() => {
+                        const sha = commit().sha;
+                        void w.read(
+                          "Children",
+                          (git) => childCommits(git, sha),
+                          (ids) => {
+                            if (w.selected()?.sha !== sha) return;
+                            if (ids.length === 1) w.jump(ids[0]);
+                            else children.set({ sha, ids });
+                          },
+                        );
+                      }}
+                    />
+                  }
+                >
+                  <If
+                    when={!!children()?.ids.length}
+                    else={<Label size="small" text={chinese() ? "无子提交" : "No children"} />}
+                  >
+                    <MenuTrigger
+                      small
+                      text={chinese() ? "子提交" : "Children"}
+                      accessibilityLabel="Choose child"
+                      items={(children()?.ids ?? []).map((id) => ({ id, label: shortSha(id) }))}
+                      onSelect={(e) => w.jump(e.id)}
+                    />
+                  </If>
+                </If>
+              </View>
+            </If>
             <If when={!w.selectedStash()}>
               <ContainingBranches w={w} />
             </If>

@@ -34,6 +34,7 @@ with tempfile.TemporaryDirectory(dir="/private/tmp") as root:
     commit("Unreachable")
     git("tag", "isolated")
     git("checkout", "-q", "main")
+    second = git("rev-parse","--short=8","topic")
     steps = """
 await app.setViewport(960,670)
 await app.type("Repository path","ROOT")
@@ -64,5 +65,25 @@ await app.waitUntil(()=>app.texts().includes("Primary") && !app.texts().includes
 await app.press("Clear filters")
 await app.waitFor("Secondary")
 """
+    steps += """
+await app.press("Joined")
+await app.waitFor("Show All (12)")
+await app.press("SECOND")
+await app.waitFor("Show All (13)")
+await app.press("Children")
+await app.waitFor("Show All (12)")
+await app.press("History back")
+await app.waitFor("Show All (13)")
+await app.press("History forward")
+await app.waitFor("Show All (12)")
+await app.type("Search commits","Secondary")
+await app.waitUntil(()=>!app.texts().includes("Joined") && app.texts().includes("Secondary"))
+await app.press("Secondary")
+await app.waitFor("Show All (13)")
+await app.press("Go to HEAD")
+await app.waitFor("Show All (12)")
+await app.press("History back")
+await app.waitUntil(()=>app.value("Search commits")==="Secondary" && !!app.layout("Show All (13)"))
+"""
     subprocess.run(["/opt/homebrew/bin/nsh", "test", "--target", "macos", "tests/DesktopPreview.tsx"],
-                   input=steps.replace("ROOT", root), text=True, check=True)
+                   input=steps.replace("ROOT", root).replace("SECOND",second), text=True, check=True)

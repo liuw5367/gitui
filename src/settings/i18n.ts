@@ -2,6 +2,12 @@ import { settings } from "./store";
 
 // 仅翻译界面文案。文件名、提交内容、分支名、用户输入和 Git 原始输出保持原样。
 const zh: Record<string, string> = {
+  "History back": "历史后退",
+  "History forward": "历史前进",
+  "Go to HEAD": "跳转到 HEAD",
+  Children: "子提交",
+  "All parents": "全部父提交",
+  "Choose child": "选择子提交",
   "Advanced filters": "高级筛选",
   "Clear filters": "清除筛选",
   "File or directory": "文件或目录",

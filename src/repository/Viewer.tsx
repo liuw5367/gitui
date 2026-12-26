@@ -106,6 +106,14 @@ function Preview(p: {
       actions.reset();
     }
   });
+  effect(() => {
+    w.diffHunk = nav.current() ?? undefined;
+    const index = w.restoreHunk();
+    if (index !== null && nav.stats().hunks) {
+      w.restoreHunk.set(null);
+      nav.go(Math.min(index, nav.stats().hunks - 1));
+    }
+  });
   const results = computed(() => matchingChanges(patch() ?? "", query(), actions.hunks()));
   function findChange(direction: number) {
     const ids = results();

@@ -101,10 +101,10 @@ export function Timeline(p: { w: Workbench }) {
   effect(() => {
     const target = p.w.target();
     if (!target || scrolled === target || p.w.busy().includes("History")) return;
-    const index = historyRows().findIndex((c) => c.sha === target.sha);
+    const index = historyRows().findIndex((c) => c.sha === (target.top || target.sha));
     if (index >= 0) {
       const timer = setTimeout(() => {
-        ref?.scrollToIndex({ index, viewPosition: 0.35, animated: false });
+        ref?.scrollToIndex({ index, viewPosition: target.top ? 0 : 0.35, animated: false });
         scrolled = target;
       }, 40);
       return () => clearTimeout(timer);
@@ -134,7 +134,43 @@ export function Timeline(p: { w: Workbench }) {
   return (
     <View class="flex-1" onLayout={(e) => wide.set(e.bounds.size.width > 670)}>
       <View testID="history-filters" class="flex-row items-center px-3 gap-2 h-10">
-        <If when={p.w.fileScope()} else={<Label text={t("History")} size="title" bold />}>
+        <View class="flex-row">
+          <Button
+            compact
+            icon="ArrowLeft"
+            label="History back"
+            disabled={!p.w.trail.back()}
+            action={() => {
+              clearTimeout(delay);
+              p.w.travel(false);
+            }}
+          />
+          <Button
+            compact
+            icon="ArrowRight"
+            label="History forward"
+            disabled={!p.w.trail.forward()}
+            action={() => {
+              clearTimeout(delay);
+              p.w.travel(true);
+            }}
+          />
+          <Button
+            compact
+            icon="GitCommitHorizontal"
+            label="Go to HEAD"
+            disabled={!p.w.headSha()}
+            action={() => p.w.jump(p.w.headSha())}
+          />
+        </View>
+        <If
+          when={p.w.fileScope()}
+          else={
+            <If when={wide()}>
+              <Label text={t("History")} size="title" bold />
+            </If>
+          }
+        >
           {(scope) => (
             <>
               <Label text={scope().path} size="meta" bold tone="accent" grow />
@@ -306,6 +342,7 @@ export function Timeline(p: { w: Workbench }) {
             const indices = viewableItems.map((item) => item.index);
             const first = Math.min(...indices),
               last = Math.max(...indices);
+            p.w.historyTop = historyRows()[first]?.sha ?? "";
             if (first >= windowRows().first + 2 && last <= windowRows().last - 2) return;
             windowRows.set({ first: first - 6, last: last + 6 });
           }}
