@@ -24,6 +24,7 @@ export type Conflict = {
   operation: Pending | null;
   stages: string;
   working: string;
+  base?: Version;
   ours?: Version;
   theirs?: Version;
 };
@@ -130,6 +131,7 @@ export async function conflictPreview(git: Git, file: Change) {
     }
   }
   const base = stage(conflict.stages, 1);
+  conflict.base = base;
   if (conflict.merge && base?.mode.startsWith("100")) {
     const data = await contents(git, { ...file, object: base.oid }).catch(() => undefined);
     if (data?.text !== undefined) {

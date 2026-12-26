@@ -129,7 +129,11 @@ export async function imagePreview(
   return images(git, targets(f, revision), zoom);
 }
 
-async function images(git: Git, sides: Target[], zoom: number): Promise<Preview | undefined> {
+export async function images(
+  git: Git,
+  sides: Target[],
+  zoom: number,
+): Promise<Preview | undefined> {
   const media: MediaSide[] = [];
   // 顺序读取两侧以限制解码峰值。链接交还给普通 Git 补丁展示，不解析目标文件。
 

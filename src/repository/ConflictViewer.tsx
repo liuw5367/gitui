@@ -1,3 +1,6 @@
+import { cleanup } from "nsh";
+import { imagePath, images, type Preview, type Target } from "../git/media";
+import { ImagePreview } from "../ui/diff/ImagePreview";
 import { t } from "../settings/i18n";
 import { MergeViewer } from "./MergeViewer";
 import { DiffToolbar } from "./DiffToolbar";
@@ -221,15 +224,64 @@ function WholeFileView(p: {
       </View>
     );
   }
+  const picture = signal<Preview | null>(null);
+  const baseOnly = signal(false);
+  // 只使用冲突索引里的对象，不能用工作区或分支头替代任一阶段。
+  function showPicture(base: boolean, zoom = -1) {
+    const sides: Target[] = [];
+    function include(version: Conflict["ours"], label: string) {
+      if (version?.mode.startsWith("100"))
+        sides.push({ label, path: c.file.path, oid: version.oid });
+    }
+    if (base) include(c.base, "Base");
+    else {
+      include(c.ours, title(true));
+      include(c.theirs, title(false));
+    }
+    if (!sides.length) return;
+    picture.set(null);
+    void w.read(
+      "Conflict image",
+      (git) => images(git, sides, zoom),
+      (result) => {
+        baseOnly.set(base);
+        picture.set(result ?? null);
+      },
+    );
+  }
+  if (!readable && imagePath(c.file.path)) {
+    showPicture(false);
+    cleanup(() => w.cancel("Conflict image"));
+  }
   function messageView() {
     return (
       <View class="flex-1">
         {headers()}
-        <View class="flex-row flex-1" style={{ gap: 1, backgroundColor: colors().line }}>
-          {message(true)}
-          <View style={{ width: 1, backgroundColor: colors().line }} />
-          {message(false)}
-        </View>
+        <If when={c.base?.mode.startsWith("100") && picture()}>
+          <Button
+            small
+            label={baseOnly() ? "Compare sides" : "Base"}
+            action={() => showPicture(!baseOnly())}
+          />
+        </If>
+        <If
+          when={picture()}
+          else={
+            <View class="flex-row flex-1" style={{ gap: 1, backgroundColor: colors().line }}>
+              {message(true)}
+              <View style={{ width: 1, backgroundColor: colors().line }} />
+              {message(false)}
+            </View>
+          }
+        >
+          {(item) => (
+            <ImagePreview
+              files={item().media!}
+              initial={item().zoom ?? -1}
+              reload={(zoom) => showPicture(baseOnly(), zoom)}
+            />
+          )}
+        </If>
       </View>
     );
   }
