@@ -34,7 +34,8 @@ export async function commitParts(
     if (!independent && base && (!fullIndex.some((s) => s.path === base.path) || base.oldPath))
       throw Error("Include the complete staged version first: " + f.path);
   }
-  const tree = async () => (await git.run(["write-tree"])).trim();
+  const tree = async () =>
+    write ? (await git.run(["write-tree"])).trim() : git.previewIndexTree();
   const before = state.head,
     original = await tree();
   const root = (await git.run(["rev-parse", "--absolute-git-dir"])).slice(0, -1);

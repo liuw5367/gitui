@@ -3,7 +3,7 @@ import { checkName, fileScript } from "./fileOperation";
 import { runtime } from "../settings/tools";
 import { commandOutputLimit, formatCommand, type CommandLog } from "./commandLog";
 import { imageScript } from "./imageScript";
-import { spawn } from "process";
+import { run, spawn } from "process";
 
 export class GitFailure extends Error {
   constructor(
@@ -257,6 +257,37 @@ export class Git {
     );
   }
 
+  // write-tree 即使使用 --no-optional-locks 也可能回写缓存树。预览只操作独立副本，
+  // 保留真实索引中的 skip-worktree、intent-to-add、分离索引等信息。
+  async previewIndexTree() {
+    if (!this.writable || !this.path) throw Error("Missing repository");
+    const root = (await this.run(["rev-parse", "--absolute-git-dir"])).slice(0, -1);
+    if (!root.startsWith("/") || root.includes("\uFFFD")) throw Error("Unsupported Git directory");
+    const indexFile =
+      root + "/gitui-partial-preview-" + Date.now() + "-" + Math.random().toString(36).slice(2);
+    const script = `
+      ObjC.import("Foundation");
+      function run(args){
+        const fm=$.NSFileManager.defaultManager;
+        const attrs=fm.attributesOfItemAtPathError(args[0],null);
+        if(!attrs||attrs.isNil())return "missing";
+        if(ObjC.unwrap(attrs.objectForKey("NSFileType"))!=="NSFileTypeRegular"||
+           !fm.copyItemAtPathToPathError(args[0],args[1],null))throw Error("Cannot snapshot Git index");
+        return "copied";
+      }`;
+    try {
+      const state = await this.execute(
+        "snapshot",
+        "osascript",
+        ["-l", "JavaScript", "-e", script, root + "/index", indexFile],
+        {},
+      );
+      if (state.trim() === "missing") await this.run(["read-tree", "--empty"], { indexFile });
+      return (await this.run(["write-tree"], { indexFile })).trim();
+    } finally {
+      await run("/bin/rm", ["-f", "--", indexFile, indexFile + ".lock"], { timeoutMs: 10000 });
+    }
+  }
   async exportBlob(oid: string, name: string, dest: string) {
     checkName(name);
     // 只允许完整的 SHA-1 或 SHA-256 对象 ID，禁止引用、路径及参数。

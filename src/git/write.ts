@@ -115,7 +115,7 @@ export async function commit(
   // Staging 始终提交整个真实索引。仅修改消息且没有暂存项时也走同一条路径。
   if (!selected.index && (files.length || all.some((f) => f.source === "index")))
     throw Error("Review the staged files again.");
-  const tree = (await git.run(["write-tree"])).trim();
+  const tree = write ? (await git.run(["write-tree"])).trim() : await git.previewIndexTree();
   checkState(state, await commitState(git));
   checkTree(expectedTree, tree);
   if (message === null) return scope(git, state.head, tree, all, files, parts);
