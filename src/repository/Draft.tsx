@@ -1,3 +1,5 @@
+import type { InputRef } from "nsh/types";
+import { prefixes, commitPrefix, withPrefix } from "./commitPrefix";
 import { ChangeStats } from "../ui/files/ChangeStats";
 import { Icon } from "../ui/Icon";
 import { parsePatch } from "../git/partial";
@@ -26,6 +28,7 @@ export function Draft(p: { w: Workbench; group: string }) {
   const amendment = signal("");
   const amend = signal("");
   const text = computed(() => (amend() ? amendment() : normal()));
+  let input: InputRef | undefined;
   const restore = signal<string | null>(null);
   // 仅统计第一行的 Unicode 码点。推荐长度不影响提交和粘贴原文。
   const length = computed(() => Array.from(text().split("\n", 1)[0]).length);
@@ -250,6 +253,32 @@ export function Draft(p: { w: Workbench; group: string }) {
           </If>
         </View>
         <MenuTrigger
+          icon="Tag"
+          small
+          tone="muted"
+          accessibilityLabel="Insert commit prefix"
+          hint={chinese() ? "插入提交前缀" : "Insert commit prefix"}
+          disabled={!!w.writing()}
+          items={[
+            ...prefixes.map(([id, en, zh]) => ({
+              id,
+              label: id + ":",
+              subtitle: chinese() ? zh : en,
+              checked: commitPrefix(text())?.[1] === id,
+            })),
+            {
+              id: "remove",
+              label: chinese() ? "移除前缀" : "Remove prefix",
+              disabled: !commitPrefix(text()),
+            },
+          ]}
+          onSelect={({ id }) => {
+            const next = withPrefix(text(), id === "remove" ? "" : id);
+            if (next !== text()) edit(next);
+            input?.focus();
+          }}
+        />
+        <MenuTrigger
           icon="RotateCcwClock"
           tone="muted"
           small
@@ -277,6 +306,9 @@ export function Draft(p: { w: Workbench; group: string }) {
         />
       </View>
       <Input
+        ref={(node) => {
+          input = node;
+        }}
         multiline
         accessibilityLabel="Draft"
         placeholder={
