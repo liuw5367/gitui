@@ -410,7 +410,7 @@ with tempfile.TemporaryDirectory(dir="/private/tmp", prefix="gitui-perf-") as di
 """.replace("ROOT",directory).replace("IMAGE_COUNT",str(args.image_count)))
         inject("src/repository/Workspace.tsx","import { live }",'import { writeFile } from "fs/promises";\nimport { Window } from "nsh/desktop";\nimport { live }')
         inject("App.tsx","await wait(600);","while(visible()) await wait(100);")
-    subprocess.run(["/opt/homebrew/bin/nsh","package","--target","macos","--sign","-","-o","dist"],
+    subprocess.run([Path.cwd() / "scripts/nsh.sh","package","--target","macos","--sign","-","-o","dist"],
                    cwd=app,env=dict(env,PATH=os.environ["PATH"]) if args.linked else env,check=True)
     bundle=app/"dist/GitUIMemory.app"
     if args.runner:

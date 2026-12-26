@@ -131,5 +131,5 @@ await app.waitUntil(()=>app.value("Search commits")==="s")
 await app.keyboard.press("mod+shift+1")
 await app.waitUntil(()=>app.value("File contents")===draft)
 """
-    subprocess.run(["/opt/homebrew/bin/nsh","test","--target","macos","tests/DesktopPreview.tsx"],
+    subprocess.run([Path.cwd() / "scripts/nsh.sh","test","--target","macos","tests/DesktopPreview.tsx"],
                    cwd=app,env=env,input=steps.replace("ROOT",str(repo)),text=True,check=True)

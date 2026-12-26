@@ -26,4 +26,4 @@ with tempfile.TemporaryDirectory(prefix="gitui-startup-", dir="/private/tmp") as
     with tempfile.NamedTemporaryFile(mode="w", suffix=".test.tsx", dir=root) as script:
         script.write('import { open, test } from "nsh/test";\n' + "\n".join(source))
         script.flush()
-        subprocess.run(["/opt/homebrew/bin/nsh", "test", "--target", "macos", Path(script.name).name], cwd=root, check=True)
+        subprocess.run([root / "scripts/nsh.sh", "test", "--target", "macos", Path(script.name).name], cwd=root, check=True)

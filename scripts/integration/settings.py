@@ -155,6 +155,6 @@ await app.waitFor("Locate checked out revision")
 await app.waitUntil(()=>!app.layout("id:containing-branches") && app.texts().includes("变更文件"))
 await app.screenshot("files.local/shots/history-zh.png")
 """
-    subprocess.run(["/opt/homebrew/bin/nsh","test","--target","macos","tests/DesktopPreview.tsx"],input=steps,text=True,env=env,check=True)
+    subprocess.run([Path.cwd() / "scripts/nsh.sh","test","--target","macos","tests/DesktopPreview.tsx"],input=steps,text=True,env=env,check=True)
     assert git("log","-1","--format=%s")=="Hook verification"
     assert len((root/"git-log").read_text().splitlines())>2

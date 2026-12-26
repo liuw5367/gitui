@@ -1,5 +1,7 @@
 # 测试与验证
 
+测试、性能探针与发布脚本通过 [scripts/nsh.sh](../scripts/nsh.sh) 调用 NSH。优先使用环境变量 `NSH_BIN` 指定的可执行文件，其次查找当前脚本的 PATH，最后检查 Homebrew 常用目录。部分测试会精简 PATH，自定义安装时可先执行 `export NSH_BIN="$(command -v nsh)"`。
+
 ```sh
 sh scripts/check-ui.sh                     # 类型检查、全部无头测试和 Release 构建
 sh scripts/check-ui.sh --target macos      # 类型检查、App 与 Diff 原生用例和 Release 构建

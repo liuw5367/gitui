@@ -47,4 +47,4 @@ await app.press("Close diff")
 await app.type("Search commits","Record 0")
 await app.waitUntil(() => app.texts().includes("Record 0"),{{timeout:15000}})
 """
-    subprocess.run(["/opt/homebrew/bin/nsh","test","--target","macos","App.tsx"],input=steps,env=env,text=True,check=True)
+    subprocess.run([Path.cwd() / "scripts/nsh.sh","test","--target","macos","App.tsx"],input=steps,env=env,text=True,check=True)

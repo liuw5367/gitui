@@ -21,7 +21,7 @@ def probe(mode,root):
                   capabilities={"windows":True,"fs":{"read":[str(root)],"write":[str(root)]}})
     (root/"nsh.json").write_text(json.dumps(config))
     (root/"probe.ts").write_text(f'export const directory={json.dumps(str(root))},mode:string="{mode}",samples={samples};')
-    subprocess.run(["/opt/homebrew/bin/nsh","package","--target","macos","--sign","-","-o","dist"],cwd=root,env=dict(os.environ,PATH="/usr/bin:/bin:/usr/sbin:/sbin"),check=True,timeout=60)
+    subprocess.run([source / "scripts/nsh.sh","package","--target","macos","--sign","-","-o","dist"],cwd=root,env=dict(os.environ,PATH="/usr/bin:/bin:/usr/sbin:/sbin"),check=True,timeout=60)
     child=subprocess.Popen([str(root/"dist/ListProbe.app/Contents/MacOS/ListProbe")],cwd=root)
     try:
         for i in samples+[0]+([-1] if mode in ("commit","switch","remount") else []):

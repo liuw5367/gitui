@@ -89,6 +89,6 @@ await app.waitUntil(()=>app.texts().includes("Changed files")&&app.texts().inclu
 await app.press("demo.ts")
 await app.waitUntil(()=>app.texts().includes("Changed files") && app.texts().includes("const first = 1;"))
 """
-    subprocess.run(["/opt/homebrew/bin/nsh","test","--target","macos","tests/DesktopPreview.tsx"],input=steps.replace("ROOT",root).replace("FIRST",sha[:8]),text=True,check=True)
+    subprocess.run([Path.cwd() / "scripts/nsh.sh","test","--target","macos","tests/DesktopPreview.tsx"],input=steps.replace("ROOT",root).replace("FIRST",sha[:8]),text=True,check=True)
     assert f.read_bytes()==b"const second = 2;\n"
     assert git("show",":demo.ts")==b"const staged = 3;\n"

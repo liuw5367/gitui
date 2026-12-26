@@ -13,7 +13,7 @@ test -s "$out/$mac"
 test -s "$out/$win"
 set -- --key "$key" --base-url "https://github.com/$repo/releases/download/v$version" -o "$out"
 if [[ -n "$notes" ]]; then set -- "$@" --notes "$notes"; fi
-nsh update-manifest "$@" "$out/$mac" "$out/$win"
+./scripts/nsh.sh update-manifest "$@" "$out/$mac" "$out/$win"
 # 防止清单漏掉任一平台或指向错误版本。
 jq -e --arg version "$version" --arg url "https://github.com/$repo/releases/download/v$version" \
   --arg mac "$mac" --arg win "$win" '

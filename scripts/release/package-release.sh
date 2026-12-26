@@ -6,7 +6,7 @@ version="$(plutil -extract version raw nsh.json)"
 [[ "$(uname -m)" == arm64 ]] || exit 1
 out=".nsh/package/v$version"
 # 仅打包时允许 NSH 发现可选的宿主裁剪工具。没有工具链时使用预构建宿主。
-nsh package --target macos --sign "${GITUI_SIGN_IDENTITY:--}" -o "$out"
+./scripts/nsh.sh package --target macos --sign "${GITUI_SIGN_IDENTITY:--}" -o "$out"
 codesign --verify --deep --strict "$out/$app_name.app"
 # 更新窗口的“安装并重启”依赖应用权限退出并重新启动，缺少时安装后不会退出。
 # 0.1.0 缺少该权限，点击后只记录 JS 权限警告；打包时阻止再次产出无法完成更新的包。

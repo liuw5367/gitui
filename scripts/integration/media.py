@@ -16,7 +16,7 @@ await app.type("Repository path","{repo}")
 await app.press("Open")
 await app.waitUntil(()=>app.texts().includes("Changes") && app.texts().includes("Seed"))
 """
-    subprocess.run(["/opt/homebrew/bin/nsh","test","--target","macos","tests/DesktopPreview.tsx"],
+    subprocess.run([Path.cwd() / "scripts/nsh.sh","test","--target","macos","tests/DesktopPreview.tsx"],
                    input=start+actions,text=True,env=env,check=True)
 
 with tempfile.TemporaryDirectory(dir="/private/tmp",prefix="gitui-media-") as folder:

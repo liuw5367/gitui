@@ -5,7 +5,7 @@ import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[3]
-NSH = "/opt/homebrew/bin/nsh"
+NSH = ROOT / "scripts/nsh.sh"
 
 ENV = dict(
     os.environ,

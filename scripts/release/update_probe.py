@@ -50,7 +50,7 @@ function App() {
 mount(App);
 '''.replace("ROOT",folder))
         env=dict(os.environ,PATH="/usr/bin:/bin:/usr/sbin:/sbin")
-        subprocess.run(["/opt/homebrew/bin/nsh","package","--target","macos","--sign","-","-o","dist"],cwd=root,env=env,check=True)
+        subprocess.run([Path.cwd() / "scripts/nsh.sh","package","--target","macos","--sign","-","-o","dist"],cwd=root,env=env,check=True)
         def check():
             subprocess.run([str(root/"dist/GitUIProbe.app/Contents/MacOS/GitUIProbe")],cwd=root,env=env,timeout=20,check=True)
             result=(root/"result").read_text()

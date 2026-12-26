@@ -3,7 +3,7 @@ set -eu
 cd "$(dirname "$0")/.."
 export PATH=/usr/bin:/bin:/usr/sbin:/sbin
 unset CARGO_HOME RUSTUP_HOME RUSTC CARGO RUSTFLAGS
-nsh=/opt/homebrew/bin/nsh
+nsh=./scripts/nsh.sh
 "$nsh" check
 if [ "$#" -eq 0 ]; then
   for suite in tests/*.test.tsx; do
