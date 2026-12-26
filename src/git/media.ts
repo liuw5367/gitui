@@ -5,6 +5,7 @@ import { shortSha } from "./parse";
 
 export interface MediaSide {
   label: string;
+  target?: Target;
   reduced?: boolean;
   size?: number;
   width?: number;
@@ -25,12 +26,25 @@ export interface Preview {
 
 export function imagePath(path: string) {
   return (
-    ["png", "jpeg", "jpg", "gif", "webp"].includes(path.split(".").pop()!.toLowerCase()) &&
-    path.includes(".")
+    [
+      "png",
+      "jpeg",
+      "jpg",
+      "gif",
+      "webp",
+      "bmp",
+      "ico",
+      "icns",
+      "tiff",
+      "tif",
+      "heic",
+      "heif",
+      "avif",
+    ].includes(path.split(".").pop()!.toLowerCase()) && path.includes(".")
   );
 }
 
-type Target = { label: string; path: string; ref?: string; oid?: string };
+export type Target = { label: string; path: string; ref?: string; oid?: string };
 export function targets(f: Change, revision: Commit | null): Target[] {
   if (f.object) return [{ label: shortSha(revision!.sha), path: f.path, oid: f.object }];
   const result: Target[] = [];
@@ -86,6 +100,7 @@ async function side(
   );
   return {
     label,
+    target: { ...t, oid: oid || undefined },
     size,
     width,
     height,
@@ -111,15 +126,21 @@ export async function imagePreview(
     !imagePath(f.path)
   )
     return;
+  return images(git, targets(f, revision), zoom);
+}
+
+async function images(git: Git, sides: Target[], zoom: number): Promise<Preview | undefined> {
   const media: MediaSide[] = [];
   // 顺序读取两侧以限制解码峰值。链接交还给普通 Git 补丁展示，不解析目标文件。
-  const sides = targets(f, revision);
+
   const mode = zoom >= 0 ? "image" : sides.length === 2 ? "pair" : "fit";
   for (const target of sides) {
     const item = await side(git, target, mode);
     if (item.message === "Not a regular file") return;
     media.push(item);
   }
+  if (media.length === 2 && media[0].target?.oid && media[0].target.oid === media[1].target?.oid)
+    media.shift();
   return { media, zoom };
 }
 
@@ -129,10 +150,39 @@ export async function binaryDetails(
   f: Change,
   revision: Commit | null,
 ): Promise<Preview> {
+  return sizes(git, targets(f, revision));
+}
+async function sizes(git: Git, sides: Target[]): Promise<Preview> {
   const parts: string[] = [];
-  for (const target of targets(f, revision)) {
+  const lengths: number[] = [];
+  for (const target of sides) {
     const { label, size } = await side(git, target, "size");
-    if (size !== undefined) parts.push(label + " · " + size + " B");
+    if (size !== undefined) {
+      lengths.push(size);
+      parts.push(label + " · " + size + " B");
+    }
   }
-  return { message: "Binary file", info: parts.join(" → ") };
+  const delta = lengths[1] - lengths[0];
+  return {
+    message: "Binary file",
+    info:
+      parts.join(" → ") +
+      (lengths.length === 2 ? " (" + (delta > 0 ? "+" : "") + delta + " B)" : ""),
+  };
+}
+
+// 版本比较和提交预览由调用方明确指定两侧，避免把待提交树误读为磁盘文件。
+export async function comparePreview(
+  git: Git,
+  sides: Target[],
+  zoom: number,
+  read: () => Promise<Preview>,
+): Promise<Preview> {
+  if (sides.length && sides.every((item) => imagePath(item.path))) {
+    const image = await images(git, sides, zoom);
+    if (image) return image;
+  }
+  const data = await read();
+  if (data.message === "Binary file") return sizes(git, sides).catch(() => data);
+  return data;
 }

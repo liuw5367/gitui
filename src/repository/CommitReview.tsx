@@ -1,3 +1,5 @@
+import { comparePreview, targets, type Preview } from "../git/media";
+import { ImagePreview } from "../ui/diff/ImagePreview";
 import { DiffToolbar } from "./DiffToolbar";
 import { diffSearch } from "./DiffSearch";
 import { navigation } from "../ui/diff/navigation";
@@ -57,7 +59,9 @@ export function CommitReview(p: { w: Workbench; amend: string }) {
   });
   const plan = w.planCommit(p.amend);
   const { state, parts, independent } = plan;
-  function show(scope: CommitScope, f: Change, full = false) {
+  const visual = signal<Preview | null>(null);
+  function show(scope: CommitScope, f: Change, full = false, zoom = -1) {
+    visual.set(null);
     generation++;
     nav.reset();
     hunks.set([]);
@@ -65,19 +69,23 @@ export function CommitReview(p: { w: Workbench; amend: string }) {
     current.set(f);
     patch.set("");
     note.set(t("Loading…"));
-    const endpoint = (sha: string) => ({ sha, label: "" });
+    const row = {
+      ...f,
+      range: {
+        from: { sha: scope.base, label: scope.base.slice(0, 8) },
+        to: { sha: scope.tree, label: "Commit Preview" },
+      },
+    };
     void w.read(
       key,
       (g) =>
-        diff(
-          g,
-          { ...f, range: { from: endpoint(scope.base), to: endpoint(scope.tree) } },
-          null,
-          full ? 2097152 : options().context,
+        comparePreview(g, targets(row, null), zoom, () =>
+          diff(g, row, null, full ? 2097152 : options().context),
         ),
       (data) => {
+        if (data.media) visual.set(data);
         patch.set(data.patch ?? "");
-        note.set(data.message ? t(data.message) : "");
+        note.set(data.message ? [t(data.message), data.info].filter(Boolean).join(" · ") : "");
       },
     );
   }
@@ -245,7 +253,20 @@ export function CommitReview(p: { w: Workbench; amend: string }) {
                   <If when={searchOpen() && !!patch()}>
                     <SearchBar />
                   </If>
-                  <If when={patch()} else={<Label tone="muted" text={note()} />}>
+                  <If
+                    when={patch()}
+                    else={
+                      <If when={visual()} else={<Label tone="muted" text={note()} />}>
+                        {(item) => (
+                          <ImagePreview
+                            files={item().media!}
+                            initial={item().zoom ?? -1}
+                            reload={(zoom) => show(data(), current()!, false, zoom)}
+                          />
+                        )}
+                      </If>
+                    }
+                  >
                     {(text) => (
                       <DiffView
                         accessibilityLabel="Included diff"

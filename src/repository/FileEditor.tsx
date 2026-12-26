@@ -1,5 +1,5 @@
-import { Image } from "nsh";
-import { imagePath, imagePreview } from "../git/media";
+import { ImagePreview } from "../ui/diff/ImagePreview";
+import { type Preview, imagePath, imagePreview } from "../git/media";
 import { blameLines } from "../git/blame";
 import { editorMarks } from "../ui/diff/editorMarks";
 import { ExternalFileActions } from "../ui/files/ExternalFileActions";
@@ -27,7 +27,7 @@ export function FileEditor(p: {
   guard: (paths: string[], message: string, proceed: () => void) => void;
 }) {
   const w = p.w;
-  const picture = signal("");
+  const picture = signal<Preview | null>(null);
   const unsupported = signal("");
   const current = signal<Change | null>(null);
   const original = signal<Document | null>(null),
@@ -136,7 +136,7 @@ export function FileEditor(p: {
     text.set("");
     note.set("");
     unsupported.set("");
-    picture.set("");
+    picture.set(null);
     w.cancel("Editor picture");
     preview.set(false);
     reload.set(false);
@@ -253,12 +253,22 @@ export function FileEditor(p: {
         else find.close();
       });
   });
+  function loadPicture(file: Change, zoom: number) {
+    picture.set(null);
+    void w.read(
+      "Editor picture",
+      (git) => imagePreview(git, { source: "work", path: file.path, status: "A" }, null, zoom),
+      (data) => {
+        if (current()?.path === file.path && data?.media?.length) picture.set(data);
+      },
+    );
+  }
   function show(file: Change) {
     if (w.writing()) return;
     preview.set(false);
     find.visible.set(false);
     unsupported.set("");
-    picture.set("");
+    picture.set(null);
     w.cancel("Editor picture");
     if (!tabs().some((t) => t.path === file.path)) tabs.set([...tabs(), file]);
     current.set(file);
@@ -279,17 +289,7 @@ export function FileEditor(p: {
       (disk) => {
         if (disk instanceof UnsupportedDocument) {
           unsupported.set(disk.message);
-          if (imagePath(file.path))
-            void w.read(
-              "Editor picture",
-              async (git) => {
-                const result = await imagePreview(git, { ...file, status: "A" }, null).catch(
-                  () => undefined,
-                );
-                return result?.media?.[0]?.src ?? "";
-              },
-              (src) => picture.set(src),
-            );
+          if (imagePath(file.path)) loadPicture(file, -1);
           return;
         }
         const draft = w.fileDrafts.get(file.path);
@@ -497,8 +497,8 @@ export function FileEditor(p: {
                   {(file) => (
                     <View
                       testID="editor-unsupported"
-                      class="items-center gap-2 px-3"
-                      style={{ maxWidth: "100%" }}
+                      class="items-center gap-2 px-3 justify-center flex-1"
+                      style={{ width: "100%" }}
                     >
                       <If
                         when={picture()}
@@ -510,15 +510,15 @@ export function FileEditor(p: {
                           />
                         }
                       >
-                        <Image
-                          testID="editor-picture"
-                          src={picture()}
-                          style={{
-                            width: Math.min(480, width() - 60),
-                            height: 190,
-                            objectFit: "contain",
-                          }}
-                        />
+                        {(item) => (
+                          <View testID="editor-picture" class="flex-1" style={{ width: "100%" }}>
+                            <ImagePreview
+                              files={item().media!}
+                              initial={item().zoom ?? -1}
+                              reload={(zoom) => loadPicture(file(), zoom)}
+                            />
+                          </View>
+                        )}
                       </If>
                       <Label bold text={file().path.split("/").pop()!} />
                       <If when={!picture()}>

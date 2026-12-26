@@ -36,7 +36,7 @@ function run(args) {
   const source=$.CGImageSourceCreateWithData(data,null);
   if (!source || !Number($.CGImageSourceGetCount(source))) return JSON.stringify({size,message:"Invalid image"});
   const type=ObjC.unwrap(ObjC.castRefToObject($.CGImageSourceGetType(source)));
-  const format={"public.png":"PNG","public.jpeg":"JPEG","com.compuserve.gif":"GIF","org.webmproject.webp":"WebP"}[type];
+  const format={"public.png":"PNG","public.jpeg":"JPEG","com.compuserve.gif":"GIF","org.webmproject.webp":"WebP","com.microsoft.bmp":"BMP","com.microsoft.ico":"ICO","com.apple.icns":"ICNS","public.tiff":"TIFF","public.heic":"HEIC","public.heif":"HEIF","public.avif":"AVIF"}[type];
   if (!format) return JSON.stringify({size,message:"Unsupported image"});
   const props=ObjC.castRefToObject($.CGImageSourceCopyPropertiesAtIndex(source,0,null));
   const width=Number(ObjC.unwrap(props.objectForKey("PixelWidth")));

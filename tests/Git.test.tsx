@@ -53,6 +53,8 @@ test("metadata distinguishes empty files, links, mode changes and patch content"
 import { targets, imagePath } from "../src/git/media";
 test("image comparisons use the right side of the index and preserve old paths", () => {
   expect(imagePath("old/头像.JPEG")).toBe(true);
+  for (const ext of ["bmp", "ICO", "icns", "TIF", "tiff", "HEIC", "heif", "avif"])
+    expect(imagePath("x." + ext)).toBe(true);
   expect(imagePath("logo.svg")).toBe(false);
   expect(targets({ source: "work", status: "M", path: "x.png" }, null).map((t) => t.label)).toEqual(
     ["Index", "Working Tree"],

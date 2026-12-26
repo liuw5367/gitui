@@ -1,3 +1,7 @@
+import { comparePreview, type Preview, type Target } from "../git/media";
+import { describePatch } from "../git/diff";
+import type { Git } from "../git/executor";
+import { ImagePreview } from "../ui/diff/ImagePreview";
 import { resolveCommit } from "../git/history";
 import { MenuTrigger } from "../ui/MenuTrigger";
 import { DiffToolbar } from "./DiffToolbar";
@@ -48,9 +52,29 @@ export function VersionView(p: { w: Workbench; request: Request }) {
   const nav = navigation((message) => w.errors.update((e) => ({ ...e, Version: message })));
   const caption = signal(shortSha(revision.sha) + " → " + t("Working Tree"));
   const close = () => w.version.set(null);
+  const visual = signal<Preview | null>(null);
+  let reloadImage: (zoom: number) => void;
+  function display(result: Preview) {
+    if (result.media) visual.set(result);
+    patch.set(result.patch ?? "");
+    if (result.message)
+      w.errors.update((e) => ({
+        ...e,
+        Version: [t(result.message!), result.info].filter(Boolean).join(" · "),
+      }));
+  }
+  function load(git: Git, sides: Target[], zoom: number, args: string[]) {
+    return comparePreview(git, sides, zoom, async () => {
+      const result = await readPreview(git, args);
+      if (result.text && describePatch(result.text, "M").message === "Binary file")
+        return { message: "Binary file" };
+      return { patch: result.text, message: result.message };
+    });
+  }
   function resetResult() {
     w.cancel("Version");
     w.clearError("Version");
+    visual.set(null);
     patch.set("");
     caption.set("");
     compared = undefined;
@@ -67,16 +91,26 @@ export function VersionView(p: { w: Workbench; request: Request }) {
     "-U" + (expanded() ? 2097152 : options().context),
     ...(options().ignore ? ["-w"] : []),
   ];
-  function compare(args: string[]) {
+  function compare(args: string[], zoom = -1) {
     const diffFlags = flags();
+    visual.set(null);
     patch.set("");
+    reloadImage = (next) => compare(args, next);
+    const left = local === "Index → Working Tree" ? ":" : revision.sha;
+    const sides: Target[] = [
+      {
+        label: left === ":" ? "Index" : shortSha(left),
+        ref: left,
+        path: local ? (file.oldPath ?? file.path) : file.path,
+      },
+      local === "HEAD → Index"
+        ? { label: "Index", ref: ":", path: file.path }
+        : { label: "Working Tree", path: file.path },
+    ];
     void w.read(
       "Version",
-      (git) => readPreview(git, ["diff", ...diffFlags, ...args]),
-      (result) => {
-        patch.set(result.text ?? "");
-        if (result.message) w.errors.update((e) => ({ ...e, Version: t(result.message!) }));
-      },
+      (git) => load(git, sides, zoom, ["diff", ...diffFlags, ...args]),
+      display,
     );
   }
   const local = localVersionActions.find((action) => action === mode);
@@ -99,11 +133,13 @@ export function VersionView(p: { w: Workbench; request: Request }) {
   let compared: { id: string; path: string } | undefined;
   const path = signal(file.path);
   const choose = mode === "Compare with Commit…";
-  function compareCommit(revisionId = target().trim(), other = path()) {
+  function compareCommit(revisionId = target().trim(), other = path(), zoom = -1) {
+    reloadImage = (next) => compareCommit(revisionId, other, next);
     const id = revisionId,
       diffFlags = flags();
     destination.set(null);
     compared = { id, path: other };
+    visual.set(null);
     patch.set("");
     caption.set("");
     void w.read(
@@ -124,13 +160,23 @@ export function VersionView(p: { w: Workbench; request: Request }) {
         }
         const from = await blob(revision, file.path),
           dest = await blob(to, other);
-        return { to, result: await readPreview(git, ["diff", ...diffFlags, from, dest, "--"]) };
+        return {
+          to,
+          result: await load(
+            git,
+            [
+              { label: shortSha(revision.sha), path: file.path, oid: from },
+              { label: shortSha(to.sha), path: other, oid: dest },
+            ],
+            zoom,
+            ["diff", ...diffFlags, from, dest, "--"],
+          ),
+        };
       },
       ({ to, result }) => {
         destination.set({ sha: to.sha, path: other });
         caption.set(shortSha(revision.sha) + " → " + shortSha(to.sha) + " · " + other);
-        patch.set(result.text ?? "");
-        if (result.message) w.errors.update((e) => ({ ...e, Version: t(result.message!) }));
+        display(result);
       },
     );
   }
@@ -319,21 +365,34 @@ export function VersionView(p: { w: Workbench; request: Request }) {
       <If
         when={patch()}
         else={
-          <View class="flex-1 items-center justify-center">
-            <Label
-              text={
-                w.errors().Version ||
-                t(
-                  w.busy().includes("Version")
-                    ? "Loading…"
-                    : choose && !caption()
-                      ? "Enter a commit SHA, branch or tag"
-                      : "No differences",
-                )
-              }
-              tone={w.errors().Version ? "negative" : "muted"}
-            />
-          </View>
+          <If
+            when={visual()}
+            else={
+              <View class="flex-1 items-center justify-center">
+                <Label
+                  text={
+                    w.errors().Version ||
+                    t(
+                      w.busy().includes("Version")
+                        ? "Loading…"
+                        : choose && !caption()
+                          ? "Enter a commit SHA, branch or tag"
+                          : "No differences",
+                    )
+                  }
+                  tone={w.errors().Version ? "negative" : "muted"}
+                />
+              </View>
+            }
+          >
+            {(item) => (
+              <ImagePreview
+                files={item().media!}
+                initial={item().zoom ?? -1}
+                reload={(zoom) => reloadImage(zoom)}
+              />
+            )}
+          </If>
         }
       >
         <Each of={[patch()]}>
