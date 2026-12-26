@@ -1,3 +1,5 @@
+import { type FileRequest, within, perform } from "../git/fileOperation";
+import { openDocument as readRenamed } from "../git/editor";
 import { resolvedPatch, type HistoryMerge } from "../git/historyMerge";
 import { finishHistoryMerge, applyHistoryPatch, type HistoryPatch } from "../git/historyPatch";
 import { push, type PendingPush } from "../git/write";
@@ -349,6 +351,69 @@ export class Workbench extends Session {
     string,
     { selections?: EditorSelection[]; offset?: { x: number; y: number } }
   >();
+  fileRequest = signal<FileRequest | null>(null);
+  revealSequence = signal(0);
+  recentFiles = signal<string[]>([]);
+  async applyFile(request: FileRequest, name: string) {
+    const { action, path } = request;
+    const moving = action === "Rename…" || action === "Move to Trash…";
+    let focus: string | undefined;
+    await this.write(
+      action,
+      async (git) => {
+        if (
+          moving &&
+          this.files().some(
+            (f) =>
+              within(f.path, path) && (f.source === "conflict" || this.parts().has(identity(f))),
+          )
+        )
+          throw Error("Resolve conflicts and partial selections first");
+        const dest = await perform(git, request, name);
+        if (action === "New File…" || (action === "Duplicate…" && !request.folder)) focus = dest;
+        if (!moving) return;
+        const remap = (old: string) =>
+          within(old, path) ? (dest ? dest + old.slice(path.length) : "") : old;
+        const active = this.editorPath();
+        const tabs = this.editorTabs()
+          .map((f) => ({ ...f, path: remap(f.path) }))
+          .filter((f) => f.path);
+        for (const [key, value] of [...this.editorLocations]) {
+          if (!within(key, path)) continue;
+          this.editorLocations.delete(key);
+          if (dest) this.editorLocations.set(remap(key), value);
+        }
+        for (const [key, draft] of [...this.fileDrafts]) {
+          if (!within(key, path) || !dest) continue;
+          const next = remap(key);
+          // 原始内容继续用于保存前校验，只有补丁中的路径头需要重新读取。
+          const disk = await readRenamed(git, next).catch(() => null);
+          this.fileDrafts.delete(key);
+          this.fileDrafts.set(next, {
+            text: draft.text,
+            original: { ...draft.original, path: next, pathHeader: disk?.pathHeader ?? "" },
+          });
+        }
+        this.editorTabs.set(tabs);
+        this.recentFiles.set(this.recentFiles().map(remap).filter(Boolean));
+        if (this.lastEditor) this.lastEditor = remap(this.lastEditor) || null;
+        if (active && within(active, path)) {
+          focus = remap(active) || tabs.at(-1)?.path;
+          this.editorPath.set(null);
+        }
+        const state = this.lists();
+        this.lists.set({
+          ...state,
+          assignments: state.assignments.flatMap(([key, id]): [string, string][] =>
+            remap(key) ? [[remap(key), id]] : [],
+          ),
+        });
+        this.persist();
+      },
+      true,
+    );
+    if (focus && !this.disposed) this.openEditor(focus);
+  }
   filesTree: FileTreeState = {};
   workingFiles = signal<Change[]>([]);
   quickFile = signal(false);
@@ -363,6 +428,7 @@ export class Workbench extends Session {
   openEditor(path: string, line: number | null = null) {
     if (this.writing() || !path) return;
     this.sidebar.set(true);
+    this.recentFiles.set([path, ...this.recentFiles().filter((f) => f !== path)].slice(0, 30));
     this.lastEditor = path;
     this.editorLine.set(line);
     if (this.tab() !== "Files") {

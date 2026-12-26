@@ -108,3 +108,20 @@ test("markdown references stay in the current repository", () => {
   ])
     expect(relativePath("docs/a.md", path)).toBe(undefined);
 });
+
+import { destination, within } from "../src/git/fileOperation";
+test("working file operations accept one name inside a validated parent", () => {
+  const req = { action: "Rename…" as const, path: "目录/a", folder: false };
+  expect(destination(req, "B b")).toBe("目录/B b");
+  expect(destination({ ...req, action: "New File…", folder: true }, "b")).toBe("目录/a/b");
+  expect(within("abc/file", "a")).toBe(false);
+  for (const name of ["", "..", "../x", "/a", ".GiT", "a\0b", "x:y"]) {
+    let rejected = false;
+    try {
+      destination(req, name);
+    } catch {
+      rejected = true;
+    }
+    expect(rejected).toBe(true);
+  }
+});

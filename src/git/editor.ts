@@ -27,6 +27,8 @@ export async function workFiles(git: Git) {
     },
   });
   if (tail) throw Error("Incomplete file list");
+  const deleted = await git.run(["ls-files", "--deleted", "-z"]);
+  for (const path of deleted.split("\0")) paths.delete(path);
   return Array.from(paths, (path) => ({ path, status: "", source: "work" }) as Change);
 }
 

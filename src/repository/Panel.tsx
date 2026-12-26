@@ -1,3 +1,4 @@
+import { fileMenu } from "./WorkingFileActions";
 import type { HistoryPatch } from "../git/historyPatch";
 import { openExternalFile } from "../ui/files/ExternalFileActions";
 import { versionActions } from "./VersionView";
@@ -12,7 +13,7 @@ import { dialogField } from "../ui/Dialog";
 import { Draft } from "./Draft";
 import { Details } from "./Details";
 import { Branches } from "./Branches";
-import { computed, effect, signal, View } from "nsh";
+import { cleanup, computed, effect, signal, untracked, View } from "nsh";
 import { colors, type } from "../design/theme";
 import { Label, Button, Segments } from "../ui/Controls";
 import { FileTree } from "../ui/files/FileTree";
@@ -654,44 +655,81 @@ export function Panel(p: { w: Workbench; width: number }) {
 
 function FilesPanel(p: { w: Workbench; gutter: number }) {
   const w = p.w;
+  const folders = signal(new Map<string, string[]>());
+  const opened = new Set<string>();
+  function expand(path: string) {
+    opened.add(path);
+    void w.read(
+      "Folders " + path,
+      (git) => git.folders(path),
+      (rows) => {
+        folders.update((old) => new Map(old).set(path, rows));
+        for (const row of rows) {
+          const child = row.slice(0, -1);
+          if (opened.has(child) && !folders().has(child)) expand(child);
+        }
+      },
+    );
+  }
+  // 根目录随文件列表刷新。只为展开过且仍存在的目录补读空文件夹，切换标签不重复扫描。
+  effect(() => {
+    w.workingFiles();
+    untracked(() => {
+      for (const path of opened) w.cancel("Folders " + path);
+      folders.set(new Map());
+      expand("");
+    });
+  });
+  effect(() => {
+    const active = w.editorPath();
+    if (!active) return;
+    untracked(() => {
+      for (let i = active.indexOf("/"); i >= 0; i = active.indexOf("/", i + 1)) {
+        const path = active.slice(0, i);
+        if (!opened.has(path)) expand(path);
+      }
+    });
+  });
+  cleanup(() => {
+    for (const path of opened) w.cancel("Folders " + path);
+  });
   const changes = computed(() => new Map(w.files().map((f) => [f.path, f] as const)));
-  const rows = computed(() =>
-    w.workingFiles().map((f) => ({ ...f, status: changes().get(f.path)?.status ?? "" })),
-  );
-  function context(row: Row): MenuItem[] {
-    const f = row.file;
-    if (!f || w.writing()) return [];
-    const local = changes().get(f.path);
-    const menu: MenuItem[] = [];
-    if (local) menu.push({ label: t("Show in Changes"), onSelect: () => w.showInChanges(f.path) });
-    if (local?.source !== "untracked" && local?.source !== "conflict" && local?.status !== "A") {
-      menu.push(
-        {
-          label: t("Show File History"),
-          onSelect: () => {
-            w.follow(local ?? f);
-          },
-        },
-        {
-          label: t("Annotate with Git Blame"),
-          onSelect: () => {
-            w.switchPanel("Changes");
-            w.compareLocal(local ?? f, "Annotate with Git Blame", true);
-          },
-        },
-      );
-    }
-    return menu;
+  const rows = computed(() => [
+    ...w.workingFiles().map((f) => ({ ...f, status: changes().get(f.path)?.status ?? "" })),
+    ...[...folders().values()]
+      .flat()
+      .map((path) => ({ source: "work" as const, status: "", path })),
+  ]);
+  const menu = fileMenu(w);
+  function context(row: Row) {
+    return menu(row.file?.path ?? row.directory?.slice(0, -1) ?? "", !row.file);
   }
   return (
     <View testID="files-tree" class="flex-1">
       <FileTree
         rootOnly
         revealCurrent
+        revealSequence={w.revealSequence()}
+        expandDirectory={expand}
+        rootMenu={() => menu("", true)}
+        fileKey={(row, key, mods) => {
+          const path = row.file?.path ?? row.directory?.slice(0, -1);
+          if (!path || w.writing() || w.fileRequest()) return;
+          const action =
+            key === "F2"
+              ? "Rename…"
+              : mods.platform && key === "Backspace"
+                ? "Move to Trash…"
+                : mods.platform && key.toLowerCase() === "d"
+                  ? "Duplicate…"
+                  : null;
+          if (action) w.fileRequest.set({ path, folder: !row.file, action });
+        }}
+        error={(message) => w.errors.update((e) => ({ ...e, Files: message }))}
         state={w.filesTree}
         gutter={p.gutter}
         root={w.repo.root}
-        groups={[{ title: "Working tree", files: rows() }]}
+        groups={[{ title: "Working tree", listId: "default", files: rows() }]}
         current={w.editorTabs().find((f) => f.path === w.editorPath())}
         select={(f) =>
           changes().get(f.path)?.source === "conflict"

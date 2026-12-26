@@ -51,6 +51,7 @@ function directoryTree(
   const root = dir("");
   for (const file of files) {
     if (mode === "List") {
+      if (file.path.endsWith("/")) continue;
       root.files.push(file);
       continue;
     }
@@ -71,7 +72,7 @@ function directoryTree(
       if (expanded && !expanded(node.path)) break;
       end = path.indexOf("/", end + 1);
     }
-    if (end < 0) node.files.push(file);
+    if (end < 0 && !path.endsWith("/")) node.files.push(file);
   }
   return root;
 }
@@ -133,7 +134,7 @@ export function rows(
       title: group.title,
       depth: 0,
       members: selectable ? files.filter((f) => f.source !== "conflict").map(identity) : undefined,
-      count: files.length,
+      count: files.filter((f) => !f.path.endsWith("/")).length,
       stats:
         group.summary && files.some((f) => f.added !== undefined || f.deleted !== undefined)
           ? files.reduce(

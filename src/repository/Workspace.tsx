@@ -1,3 +1,4 @@
+import { FileDialog } from "./WorkingFileActions";
 import { t } from "../settings/i18n";
 import { MergeViewer } from "./MergeViewer";
 import { CommitReview } from "./CommitReview";
@@ -128,7 +129,12 @@ export function Workspace(p: {
             <>
               <If when={w.quickFile()}>
                 <QuickFile
-                  files={w.workingFiles()}
+                  files={[
+                    ...w
+                      .recentFiles()
+                      .flatMap((path) => w.workingFiles().filter((f) => f.path === path)),
+                    ...w.workingFiles().filter((f) => !w.recentFiles().includes(f.path)),
+                  ]}
                   open={(file) => {
                     w.quickFile.set(false);
                     w.openEditor(file.path);
@@ -164,6 +170,9 @@ export function Workspace(p: {
           );
         }}
       </Each>
+      <If when={p.w.fileRequest()}>
+        {(request) => <FileDialog w={p.w} request={request()} guard={guardDrafts} />}
+      </If>
       <If when={draftPrompt()}>
         {(request) => (
           <DraftPrompt
@@ -272,6 +281,7 @@ function SessionToolbar(
       !w.lines() &&
       !w.discard().length &&
       !errorsOpen() &&
+      !w.fileRequest() &&
       !w.quickFile() &&
       (navigation || w.editorPath() === null)
     );

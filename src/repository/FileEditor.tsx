@@ -1,3 +1,4 @@
+import { fileMenu } from "./WorkingFileActions";
 import { Markdown, markdownPath } from "../ui/files/Markdown";
 import { ImagePreview } from "../ui/diff/ImagePreview";
 import { type Preview, imagePath, imagePreview } from "../git/media";
@@ -218,6 +219,7 @@ export function FileEditor(p: {
       resetDocument();
     });
   }
+  const menu = fileMenu(w);
   function tabMenu(file: Change, e: ContextMenuEvent) {
     const list = tabs();
     const i = list.findIndex((t) => t.path === file.path);
@@ -225,6 +227,8 @@ export function FileEditor(p: {
     const busy = !!w.writing();
     void Menu.popup(
       [
+        ...menu(file.path, false, true),
+        { type: "separator" },
         { label: t("Close"), disabled: busy, onSelect: () => closeTab(file) },
         { type: "separator" },
         { label: t("Close left"), disabled: busy || i === 0, onSelect: () => closeLeft(file) },

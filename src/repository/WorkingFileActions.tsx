@@ -1,0 +1,156 @@
+import { signal, View, keymap, cleanup } from "nsh";
+import { Input } from "nsh/base";
+import type { MenuItem } from "nsh/desktop";
+import { run } from "process";
+import { destination, within, type FileRequest, type Operation } from "../git/fileOperation";
+import { imagePath } from "../git/media";
+import { t } from "../settings/i18n";
+import { useCopy } from "../ui/Copy";
+import { Button, Label } from "../ui/Controls";
+import { dialogField, footer, shade, surface } from "../ui/Dialog";
+import { openExternalFile } from "../ui/files/ExternalFileActions";
+import type { Workbench } from "./workbench";
+
+export function fileMenu(w: Workbench) {
+  const copy = useCopy();
+  return (path: string, folder: boolean, tab = false) => {
+    const menu: MenuItem[] = [];
+    if (w.writing()) return menu;
+    const add = (label: string, onSelect: () => void) => menu.push({ label: t(label), onSelect });
+    const request = (action: Operation) =>
+      add(action, () => w.fileRequest.set({ action, path, folder }));
+    const report = (error: unknown) => w.errors.update((e) => ({ ...e, Files: String(error) }));
+    const absolute = w.repo.root + "/" + path;
+    if (folder) {
+      request("New File…");
+      request("New Folder…");
+      if (path)
+        add("Filter History by Directory", () => {
+          w.switchPanel("Changes");
+          w.options.set({ ...w.options(), path });
+          w.applyFilters();
+        });
+    } else {
+      if (tab) {
+        add("Reveal in Files", () => {
+          w.openEditor(path);
+          w.revealSequence.update((n) => n + 1);
+        });
+        add("Reveal in Finder", () => void openExternalFile(w.repo.root, path, true).catch(report));
+        add("Copy names", () => void copy(path.split("/").pop()!));
+        add("Copy relative paths", () => void copy(path));
+        add("Copy absolute paths", () => void copy(absolute));
+      }
+      add("Open with default app", () => void openExternalFile(w.repo.root, path).catch(report));
+      const local = w.files().find((f) => f.path === path);
+      const file = local ?? { path, status: "", source: "work" as const };
+      if (local) add("Show in Changes", () => w.showInChanges(path));
+      if (local?.source !== "untracked" && local?.source !== "conflict" && local?.status !== "A") {
+        add("Show File History", () => w.follow(file));
+        if (!file.binary && !imagePath(path))
+          add("Annotate with Git Blame", () => {
+            w.switchPanel("Changes");
+            w.compareLocal(file, "Annotate with Git Blame", true);
+          });
+      }
+    }
+    const directory = folder ? absolute : absolute.slice(0, absolute.lastIndexOf("/"));
+    add(
+      "Open in Terminal",
+      () =>
+        void run("/usr/bin/open", ["-b", "com.apple.Terminal", directory])
+          .then((result) => {
+            if (result.code) report(result.stderr);
+          })
+          .catch(report),
+    );
+    if (path) {
+      menu.push({ type: "separator" });
+      request("Rename…");
+      request("Duplicate…");
+      request("Move to Trash…");
+    }
+    return menu;
+  };
+}
+export function FileDialog(p: {
+  w: Workbench;
+  request: FileRequest;
+  guard: (paths: string[], message: string, proceed: () => void) => void;
+}) {
+  const r = p.request;
+  const trash = r.action === "Move to Trash…";
+  const base = r.path.split("/").pop()!;
+  const dot = base.lastIndexOf(".");
+  const suggested =
+    dot > 0 && !r.folder ? base.slice(0, dot) + " copy" + base.slice(dot) : base + " copy";
+  const name = signal(r.action === "Rename…" ? base : r.action === "Duplicate…" ? suggested : "");
+  const error = signal("");
+  const close = () => p.w.fileRequest.set(null);
+  cleanup(keymap.bind("escape", close));
+  function submit() {
+    if (p.w.fileRequest() !== r || p.w.writing()) return;
+    try {
+      destination(r, name());
+    } catch (e) {
+      error.set(String(e));
+      return;
+    }
+    const value = name();
+    close();
+    const apply = () => void p.w.applyFile(r, value);
+    if (trash)
+      p.guard(
+        [...p.w.fileDrafts.keys()].filter((key) => within(key, r.path)),
+        "Save changes before closing?",
+        apply,
+      );
+    else apply();
+  }
+  return (
+    <>
+      <View class="absolute inset-0" style={shade()} onPress={close} />
+      <View
+        class="absolute self-center gap-3 shadow-lg"
+        style={{ ...surface(), width: 420, maxWidth: "90%" }}
+      >
+        <Label bold text={t(r.action)} />
+        <Label text={r.path || p.w.repo.root} tone="muted" />
+        <If
+          when={!trash}
+          else={
+            <Label
+              text={t(
+                r.folder ? "Move folder and all contents to Trash?" : "Move this file to Trash?",
+              )}
+            />
+          }
+        >
+          <Input
+            autoFocus
+            accessibilityLabel="File name"
+            style={dialogField()}
+            value={name()}
+            onChange={(e) => name.set(e.value)}
+            onSubmit={submit}
+          />
+        </If>
+        <If when={error()}>
+          <Label text={error()} tone="negative" />
+        </If>
+        <View class="flex-row justify-end gap-2" style={footer()}>
+          <Button dialog label="Cancel" action={close} />
+          <Button
+            dialog
+            primary
+            label={trash ? "Move to Trash" : "Apply"}
+            disabled={
+              !!p.w.writing() || p.w.busy().includes("Changes") || (!trash && !name().trim())
+            }
+            action={submit}
+          />
+        </View>
+      </View>
+    </>
+  );
+}

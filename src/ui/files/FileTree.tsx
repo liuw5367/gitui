@@ -54,6 +54,10 @@ export function FileTree(p: {
   gutter?: number;
   rootOnly?: boolean;
   revealCurrent?: boolean;
+  revealSequence?: number;
+  expandDirectory?: (path: string) => void;
+  fileKey?: (row: Row, key: string, mods: Modifiers) => void;
+  rootMenu?: () => MenuItem[];
   repositoryTree?: { active: () => boolean; toggle: () => void };
   resetKey?: string;
   checked?: Set<string>;
@@ -115,6 +119,7 @@ export function FileTree(p: {
   // 提交切换时复用虚拟列表和工具栏，清空上一版本的搜索、折叠和选择状态。
   // resetKey 表达式会订阅工作台状态；后台刷新只更新数据而键值不变，不能据此清空用户的展开状态。
   const resetKey = signal<string | undefined>(undefined);
+  let sequence = p.revealSequence;
   let revealed = saved?.search ? (saved.path ?? "") : "";
   effect(() => {
     const key = p.resetKey;
@@ -149,7 +154,8 @@ export function FileTree(p: {
     }
     if (resetKey() !== p.resetKey) return;
     const path = p.current?.path ?? "";
-    if (path === revealed) return;
+    if (path === revealed && sequence === p.revealSequence) return;
+    sequence = p.revealSequence;
     clearTimeout(scrollTimer);
     if (!path) {
       revealed = "";
@@ -218,6 +224,7 @@ export function FileTree(p: {
     cursor.set(row.id);
     if (!row.file) {
       if (row.open === undefined || row.root) return;
+      if (!row.open && row.directory) p.expandDirectory?.(row.directory.slice(0, -1));
       const hidden = new Set(closed());
       const inverted = rootOnly() && !!row.directory;
       if (row.open !== inverted) hidden.add(row.id);
@@ -242,6 +249,7 @@ export function FileTree(p: {
     if (next.has(row.id)) p.select(row.file);
   }
   function move(row: Row, key: string, mods: Modifiers) {
+    p.fileKey?.(row, key, mods);
     const items = visible();
     let i = items.indexOf(row);
     if (key === "ArrowLeft" && !row.open) i = items.findIndex((r) => r.id === row.parent);
@@ -398,6 +406,9 @@ export function FileTree(p: {
       <List
         class="flex-1"
         style={{ marginRight: -(p.gutter ?? 0) }}
+        onContextMenu={
+          p.rootMenu ? (e) => void Menu.popup(p.rootMenu!(), e.pagePosition) : undefined
+        }
         each={visible()}
         estimatedItemSize={layout.fileRow + 2}
         separator={<View style={{ height: 2 }} />}

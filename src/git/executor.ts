@@ -1,3 +1,4 @@
+import { checkName, fileScript } from "./fileOperation";
 import { runtime } from "../settings/tools";
 import { commandOutputLimit, formatCommand, type CommandLog } from "./commandLog";
 import { imageScript } from "./imageScript";
@@ -252,6 +253,52 @@ export class Git {
         this.tools?.paths.git ?? "/usr/bin/git",
       ],
       { timeout: 15000, limit: 12 * 1024 * 1024 },
+    );
+  }
+
+  async folders(path: string) {
+    if (!this.path) throw Error("Missing repository");
+    if (path) for (const part of path.split("/")) checkName(part);
+    const names: string[] = JSON.parse(
+      await this.execute(
+        "folders",
+        "osascript",
+        ["-l", "JavaScript", "-e", fileScript, this.path, path, "", "folders", "folder"],
+        {},
+      ),
+    );
+    const rows = names.map((n) => (path ? path + "/" : "") + n + "/");
+    if (!rows.length) return rows;
+    // check-ignore 退出码 1 表示没有被忽略的目录，其他错误仍需上报。
+    const ignored = await this.execute(
+      "check-ignore",
+      "git",
+      ["-C", this.path, "check-ignore", "--stdin", "-z"],
+      { input: rows.join("\0") + "\0" },
+    ).catch((error) => {
+      if (error instanceof GitFailure && error.code === 1) return "";
+      throw error;
+    });
+    const excluded = new Set(ignored.split("\0"));
+    return rows.filter((n) => !excluded.has(n));
+  }
+  changeFile(path: string, to: string, action: string, folder: boolean) {
+    if (!this.path || !this.writable) throw Error("Missing writable repository");
+    return this.execute(
+      "file",
+      "osascript",
+      [
+        "-l",
+        "JavaScript",
+        "-e",
+        fileScript,
+        this.path,
+        path,
+        to,
+        action,
+        folder ? "folder" : "file",
+      ],
+      { timeout: 30000 },
     );
   }
 

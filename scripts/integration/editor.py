@@ -484,7 +484,62 @@ await app.waitFor("Find in Changes")
         folder.cleanup()
 
 
+def manage():
+    folder, repo, path, git, drive = prepare("manage")
+    try:
+        (repo/".gitignore").write_text("ignored/\n")
+        (repo/"ignored").mkdir()
+        index=git("write-tree")
+        drive("""
+await app.press("Files")
+await app.waitFor("例 file.txt")
+await app.rightClick("Working tree")
+await app.chooseMenuItem("New File…")
+await app.waitFor("File name")
+await app.type("File name","试 new.txt")
+await app.press("Apply")
+await app.waitFor("Tab 试 new.txt")
+await app.waitFor("File contents")
+await app.rightClick("Tab 试 new.txt")
+await app.chooseMenuItem("Rename…")
+await app.waitFor("File name")
+await app.clear("File name")
+await app.type("File name","renamed.txt")
+await app.press("Apply")
+await app.waitFor("Tab renamed.txt")
+await app.waitFor("File contents")
+await app.rightClick("renamed.txt >> nth=0")
+await app.chooseMenuItem("Duplicate…")
+await app.waitFor("File name")
+await app.press("Apply")
+await app.waitFor("Tab renamed copy.txt")
+await app.rightClick("Tab renamed copy.txt")
+await app.chooseMenuItem("Move to Trash…")
+await app.waitFor("Move to Trash")
+await app.press("Cancel")
+await app.rightClick("Working tree")
+await app.chooseMenuItem("New Folder…")
+await app.waitFor("File name")
+await app.type("File name","空目录")
+await app.press("Apply")
+await app.waitFor("空目录")
+if(app.count("ignored"))throw Error("Ignored folder shown")
+await app.rightClick("空目录")
+await app.chooseMenuItem("New File…")
+await app.waitFor("File name")
+await app.type("File name","empty.md")
+await app.press("Apply")
+await app.waitFor("Tab 空目录/empty.md")
+""","Changes")
+        assert not (repo/"试 new.txt").exists()
+        assert (repo/"renamed.txt").is_file() and (repo/"renamed copy.txt").is_file()
+        assert git("write-tree")==index
+    finally:
+        folder.cleanup()
+
+
 CASES = {
+    "manage": ("新建、重命名、复制和取消移到废纸篓",manage),
     "markdown": ("原生阅读、分栏和未保存内容",markdown),
     "blame": ("从编辑器跨改名定位行提交并返回", blame),
     "basics": ("目录树、预览、查找替换与保存", basics),
