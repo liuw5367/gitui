@@ -1,0 +1,212 @@
+import { cleanup, computed, signal, View, List } from "nsh";
+import { DiffView } from "nsh/base";
+import { Git } from "../git/executor";
+import { commit } from "../git/write";
+import { diff } from "../git/diff";
+import type { Change } from "../git/parse";
+import type { CommitScope } from "../git/commitScope";
+import { colors } from "../design/theme";
+import { Button, Label, Hint } from "../ui/Controls";
+import { shade, surface, Heading } from "../ui/Dialog";
+import { ChangeStats } from "../ui/files/ChangeStats";
+import { diffStyles } from "../ui/diff/display";
+import { chinese, t } from "../settings/i18n";
+import type { Workbench } from "./workbench";
+
+export function CommitReview(p: { w: Workbench; amend: string }) {
+  const w = p.w;
+  const result = signal<CommitScope | null>(null);
+  const failure = signal("");
+  const current = signal<Change | null>(null);
+  const patch = signal("");
+  const note = signal("");
+  const options = w.diffOptions;
+  const close = () => w.review.set(null);
+  const key = "Commit preview diff";
+  // 准备临时索引需要写对象，但预览绝不运行 commit 或 hook。关窗时取消并由提交链路清理临时索引。
+  const git = new Git(w.repo.root, undefined, true);
+  let closed = false;
+  cleanup(() => {
+    closed = true;
+    git.cancel();
+    w.cancel(key);
+  });
+  const state = w.commitState()!;
+  const files = w.commitFiles();
+  const staging = w.lists().staging;
+  const parts = staging ? new Map() : w.parts();
+  function show(scope: CommitScope, f: Change) {
+    current.set(f);
+    patch.set("");
+    note.set(t("Loading…"));
+    const endpoint = (sha: string) => ({ sha, label: "" });
+    void w.read(
+      key,
+      (g) =>
+        diff(
+          g,
+          { ...f, range: { from: endpoint(scope.base), to: endpoint(scope.tree) } },
+          null,
+          options().context,
+        ),
+      (data) => {
+        patch.set(data.patch ?? "");
+        note.set(data.message ? t(data.message) : "");
+      },
+    );
+  }
+  void commit(git, files, null, state, p.amend, false, parts, !staging)
+    .then((scope) => {
+      if (!scope || closed) return;
+      if (w.commitState() !== state || (!staging && w.parts() !== parts)) {
+        close();
+        return;
+      }
+      w.reviewedTree.set(scope.tree);
+      result.set(scope);
+      if (scope.files.length) show(scope, scope.files[0]);
+    })
+    .catch((e) => {
+      if (!closed) failure.set(String(e));
+    });
+  const rows = computed(() => {
+    const scope = result();
+    if (!scope) return [];
+    return [
+      ...scope.files.map((file) => ({ file, included: true })),
+      ...scope.excluded.map((file) => ({ file, included: false })),
+    ];
+  });
+  const total = (k: "added" | "deleted") =>
+    result()?.files.reduce((n, f) => n + (f[k] ?? 0), 0) ?? 0;
+  return (
+    <>
+      <View class="absolute inset-0" style={shade()} onPress={close} />
+      <View
+        class="absolute inset-0 p-4 gap-2 shadow-lg"
+        style={{ ...surface("panel"), margin: 24 }}
+      >
+        <View class="flex-row items-center gap-2">
+          <Heading icon="GitCompare" text={chinese() ? "提交预览" : "Commit Preview"} />
+          <View class="flex-1" />
+          <If when={result()}>
+            {(data) => (
+              <>
+                <Label
+                  text={
+                    data().files.length +
+                    (chinese() ? " 个文件" : data().files.length === 1 ? " file" : " files")
+                  }
+                  size="meta"
+                />
+                <ChangeStats summary added={total("added")} deleted={total("deleted")} />
+              </>
+            )}
+          </If>
+          <Button compact icon="X" label="Close commit preview" action={close} />
+        </View>
+        <If
+          when={result()}
+          else={<Label text={failure() || t("Loading…")} tone={failure() ? "negative" : "muted"} />}
+        >
+          {(data) => (
+            <>
+              <Label
+                tone="muted"
+                size="meta"
+                text={
+                  chinese()
+                    ? "相对当前 HEAD 的更改 · 不包含未选中的内容"
+                    : "Changes against HEAD · Only included edits appear in the diff"
+                }
+              />
+              <View class="flex-row flex-1 gap-3">
+                <View
+                  style={{
+                    width: "33%",
+                    maxWidth: 360,
+                    backgroundColor: colors().sidebar,
+                    borderRadius: 8,
+                  }}
+                  class="p-2"
+                >
+                  <List
+                    class="flex-1"
+                    each={rows()}
+                    estimatedItemSize={42}
+                    keyExtractor={(r) => r.file.source + ":" + r.file.path}
+                  >
+                    {(row) => {
+                      const file = () => row().file;
+                      const path = () => file().path;
+                      const kind = () => data().partial.get(path());
+                      const description = () =>
+                        row().included
+                          ? kind()
+                            ? t(kind()!)
+                            : t("Included")
+                          : (file().source === "index" ? t("Staged") : t("Unstaged")) +
+                            " · " +
+                            t("Excluded");
+                      return (
+                        <View
+                          role="button"
+                          accessibilityLabel={(row().included ? "Preview " : "Excluded ") + path()}
+                          disabled={!row().included}
+                          tooltip={<Hint label={path()} />}
+                          class="px-2 justify-center rounded-md"
+                          style={{
+                            height: 42,
+                            backgroundColor: current() === file() ? colors().selected : undefined,
+                          }}
+                          onPress={() => show(data(), file())}
+                        >
+                          <Label
+                            text={file().oldPath ? file().oldPath + " → " + path() : path()}
+                            size="meta"
+                            tone={row().included ? "ink" : "muted"}
+                          />
+                          <View class="flex-row gap-1 items-center">
+                            <Label
+                              grow
+                              text={description()}
+                              size="small"
+                              tone={row().included ? "accent" : "muted"}
+                            />
+                            <ChangeStats added={file().added} deleted={file().deleted} />
+                          </View>
+                        </View>
+                      );
+                    }}
+                  </List>
+                </View>
+                <View class="flex-1 gap-2">
+                  <Label bold text={current()?.path ?? t("No differences")} />
+                  <If when={patch()} else={<Label tone="muted" text={note()} />}>
+                    {(text) => (
+                      <DiffView
+                        accessibilityLabel="Included diff"
+                        class="flex-1"
+                        patch={text()}
+                        styles={diffStyles()}
+                        language={current()?.path}
+                        inline={options().inline}
+                        lineNumbers={options().numbers}
+                        highlighting={options().syntax}
+                        softWrap={options().wrap}
+                        fontFamily={options().family}
+                        fontSize={options().size}
+                        lineHeight={options().size + options().spacing}
+                        layout={options().mode === "Split" ? "split" : "unified"}
+                      />
+                    )}
+                  </If>
+                </View>
+              </View>
+            </>
+          )}
+        </If>
+      </View>
+    </>
+  );
+}

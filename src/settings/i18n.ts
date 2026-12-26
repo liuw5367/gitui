@@ -4,6 +4,12 @@ import { settings } from "./store";
 const zh: Record<string, string> = {
   "Copy commit message": "复制提交信息",
   "Compare revision": "比较版本",
+  "Close commit preview": "关闭提交预览",
+  "Commit preview": "提交预览",
+  Included: "已纳入",
+  Excluded: "未纳入",
+  Hunks: "部分修改块",
+  Lines: "部分行",
   "Merge base": "共同祖先",
   "Swap sides": "交换方向",
   "Compare from branch": "从分支比较",

@@ -1,3 +1,4 @@
+import { CommitReview } from "./CommitReview";
 import { command } from "../settings/commands";
 import { FeedbackContext } from "../ui/Feedback";
 import { run } from "process";
@@ -124,6 +125,7 @@ export function Workspace(p: {
                 left={Math.min(width() - 336, layout.repositoryLeft + repositoryWidth() + 17)}
               />
               <RestoreDialog w={w} />
+              <If when={w.review()}>{(r) => <CommitReview w={w} amend={r().amend} />}</If>
               <If when={w.lines()}>
                 <LinePicker w={w} />
               </If>
@@ -239,6 +241,7 @@ function SessionToolbar(
       !w.filtering() &&
       !w.rewrite() &&
       !w.restoring() &&
+      !w.review() &&
       !w.lines() &&
       !w.discard().length &&
       !errorsOpen() &&
@@ -323,6 +326,7 @@ function SessionToolbar(
         else if (w.editorPath() !== null) p.closeEditor();
         else if (w.stashAction()) w.stashAction.set(null);
         else if (output()) output.set(false);
+        else if (w.review()) w.review.set(null);
         else if (w.lines()) w.lines.set(false);
         else if (w.restoring()) w.restoring.set(false);
         else if (w.rewrite()) w.rewrite.set(null);

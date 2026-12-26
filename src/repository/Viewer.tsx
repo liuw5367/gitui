@@ -88,7 +88,8 @@ function Preview(p: {
   const file = w.active;
   const patch = () => preview().patch;
   const covered = () => w.editorPath() !== null || !!w.version();
-  const shortcutEnabled = () => !covered() && !w.stashAction() && !w.filtering() && !w.lines();
+  const shortcutEnabled = () =>
+    !covered() && !w.stashAction() && !w.filtering() && !w.review() && !w.lines();
   const searchOpen = signal(false);
   const query = signal("");
   function restoreActions() {
@@ -173,6 +174,7 @@ function Preview(p: {
       !options().ignore &&
       !w.writing() &&
       !w.pending() &&
+      !w.review() &&
       !w.lines()
     );
   }

@@ -367,6 +367,12 @@ export class Workbench extends Session {
     this.branches.set([]);
   }
   commitState = signal<CommitState | null>(null);
+  review = signal<{ amend: string } | null>(null);
+  commitFiles() {
+    return this.lists().staging
+      ? this.files().filter((f) => f.source === "index")
+      : this.included();
+  }
   reviewedTree = signal("");
   checked = signal(new Set<string>());
   parts = signal(new Map<string, Part>());
@@ -1056,6 +1062,7 @@ export class Workbench extends Session {
     if (range && (!range.from || !range.to) && this.tab() === "Commit")
       this.showTab("Commit", this.visit());
     this.cancel("Statistics");
+    this.review.set(null);
     this.commitState.set(null);
     void this.read(
       "Changes",

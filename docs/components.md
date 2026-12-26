@@ -140,3 +140,5 @@ Gallery 的 Control states 页使用真实按钮、复选框、单选、搜索�
 Commit 详情使用紧凑 Sha，复制完整 ID。FileTree 只在分组启用 summary 时按过滤后的成员汇总行数，仓库浏览与普通工作区不受影响。文件数量紧跟分组名，统计沿用 ChangeStats。
 
 Comparison 按起点、终点垂直排列。优先从 History 和已选提交取摘要，再按固定 SHA 批量补齐缺失项。比较方向不表示父子关系。ChangeRevision 与文件版本比较共用单个提交表达式解析。
+
+CommitReview 显示即将提交的文件范围与只读差异。CommitPreview 仍用于同步和分支操作中的历史提交列表。预览关闭后取消当前读取，Esc 优先关闭弹层。

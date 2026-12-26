@@ -1,3 +1,8 @@
+import { ChangeStats } from "../ui/files/ChangeStats";
+import { Icon } from "../ui/Icon";
+import { parsePatch } from "../git/partial";
+import { identity } from "../ui/files/tree";
+import { computed } from "nsh";
 import { MenuTrigger } from "../ui/MenuTrigger";
 import { Check } from "../ui/Check";
 import { command } from "../settings/commands";
@@ -88,9 +93,38 @@ export function Draft(p: { w: Workbench; group: string }) {
       },
     );
   }
-  const included = () =>
-    w.lists().staging ? w.files().filter((f) => f.source === "index") : w.included();
+  const included = computed(() => w.commitFiles());
+  const totals = computed(() => {
+    let added = 0,
+      deleted = 0,
+      partial = 0,
+      known = true;
+    for (const file of included()) {
+      const part = w.parts().get(identity(file));
+      if (part) {
+        if (part.ids.size < part.total) partial++;
+        for (const block of parsePatch(part.preview).blocks)
+          for (const line of block.lines)
+            if (part.ids.has(line.id)) {
+              if (line.raw[0] === "+") added++;
+              if (line.raw[0] === "-") deleted++;
+            }
+      } else {
+        if (file.added === undefined && !file.binary) known = false;
+        added += file.added ?? 0;
+        deleted += file.deleted ?? 0;
+      }
+    }
+    return { added, deleted, partial, known };
+  });
+  const canReview = () =>
+    !!w.commitState() &&
+    !w.pending() &&
+    !w.writing() &&
+    !w.files().some((f) => f.source === "conflict") &&
+    (!!included().length || !!amend());
   const disabled = () =>
+    !!w.review() ||
     !w.commitState() ||
     w.lines() ||
     w.files().some((f) => f.source === "conflict") ||
@@ -169,24 +203,40 @@ export function Draft(p: { w: Workbench; group: string }) {
   return (
     <View class="gap-1">
       <View class="flex-row items-center">
-        <Label
-          grow
-          size="meta"
-          text={
-            (p.group === "default"
-              ? t("Changes")
-              : (p.w.lists().lists.find((l) => l.id === p.group)?.title ?? "")) +
-            " · " +
-            included().length +
-            (w.lists().staging
-              ? chinese()
-                ? " 项已暂存"
-                : " staged"
-              : chinese()
-                ? " 项已纳入"
-                : " included")
-          }
-        />
+        <View
+          role="button"
+          accessibilityLabel="Commit preview"
+          disabled={!canReview()}
+          class="flex-1 flex-row items-center gap-1 rounded-md hover:bg-black/5 dark:hover:bg-white/10"
+          style={{ height: 24 }}
+          onPress={() => {
+            if (canReview()) w.review.set({ amend: amend() });
+          }}
+        >
+          <Label
+            grow
+            size="meta"
+            text={
+              included().length +
+              (w.lists().staging
+                ? chinese()
+                  ? " 项已暂存"
+                  : " staged"
+                : chinese()
+                  ? " 项已纳入"
+                  : " included") +
+              (totals().partial
+                ? " · " + totals().partial + (chinese() ? " 项部分" : " partial")
+                : "")
+            }
+          />
+          <If when={!!included().length && totals().known}>
+            <ChangeStats summary added={totals().added} deleted={totals().deleted} />
+          </If>
+          <If when={canReview()}>
+            <Icon name="ChevronRight" color={colors().muted} size={12} />
+          </If>
+        </View>
         <MenuTrigger
           icon="RotateCcwClock"
           tone="muted"
