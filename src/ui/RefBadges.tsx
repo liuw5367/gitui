@@ -1,3 +1,4 @@
+import type { ContextMenuEvent } from "nsh/types";
 import { MenuTrigger } from "./MenuTrigger";
 import { useCopy } from "./Copy";
 import { colorScheme, computed, Text, View } from "nsh";
@@ -87,7 +88,12 @@ export function visibleBadges(items: Badge[], wide: boolean) {
   return visible;
 }
 
-export function RefBadges(p: { items: Badge[]; wide: boolean; head: boolean }) {
+export function RefBadges(p: {
+  items: Badge[];
+  wide: boolean;
+  head: boolean;
+  context?: (full: string, remote: string | undefined, e: ContextMenuEvent) => void;
+}) {
   const visible = computed(() => visibleBadges(p.items, p.wide));
   const copy = useCopy();
   const extra = () => p.items.length - visible().length;
@@ -120,6 +126,9 @@ export function RefBadges(p: { items: Badge[]; wide: boolean; head: boolean }) {
           return (
             <View
               class="flex-row items-center gap-1 rounded px-1 py-0.5"
+              onContextMenu={
+                p.context ? (e) => p.context?.(ref().full, ref().mergedRemote, e) : undefined
+              }
               accessibilityLabel={
                 ref().mergedRemote ? ref().full + " · " + ref().mergedRemote : ref().full
               }

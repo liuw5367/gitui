@@ -18,6 +18,7 @@ const zh: Record<string, string> = {
   "Compare from branch": "从分支比较",
   "Compare with HEAD": "与 HEAD 比较",
   Parent: "父提交",
+  "Filter History by Reference": "按引用筛选历史",
   "Copy reference": "复制引用",
   "History back": "历史后退",
   "History forward": "历史前进",

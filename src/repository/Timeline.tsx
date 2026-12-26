@@ -1,3 +1,7 @@
+import { Menu, type MenuItem } from "nsh/desktop";
+import type { ContextMenuEvent } from "nsh/types";
+import { useCopy } from "../ui/Copy";
+import { shortSha } from "../git/parse";
 import { Spinner } from "../ui/Spinner";
 import { stashRowKey } from "../git/stash";
 import { stashMenu } from "./StashManager";
@@ -20,6 +24,34 @@ import { Icon } from "../ui/Icon";
 import type { Workbench } from "./workbench";
 
 export function Timeline(p: { w: Workbench }) {
+  const copy = useCopy();
+  function popup(items: MenuItem[], e: ContextMenuEvent) {
+    const owner = p.w;
+    void Menu.popup(items, e.pagePosition).catch((error) =>
+      owner.errors.update((old) => ({ ...old, Menu: String(error) })),
+    );
+  }
+  function refActions(full: string, remote: string | undefined, e: ContextMenuEvent) {
+    const owner = p.w;
+    const refs = remote ? [full, remote] : [full];
+    popup(
+      refs.flatMap((name) => [
+        {
+          label: t("Filter History by Reference") + (remote ? " · " + name : ""),
+          onSelect: () => {
+            if (owner !== p.w || !owner.refs().some((r) => r.full === name)) return;
+            owner.branches.set([name]);
+            owner.applyFilters();
+          },
+        },
+        {
+          label: t("Copy reference") + (remote ? " · " + name : ""),
+          onSelect: () => void copy(name),
+        },
+      ]),
+      e,
+    );
+  }
   function openFilter(tab: string) {
     p.w.filterTab.set(tab);
     p.w.filtering.set(true);
@@ -507,7 +539,28 @@ export function Timeline(p: { w: Workbench }) {
                       />
                     }
                   >
-                    <View accessibilityLabel="Commit graph" role="image">
+                    <View
+                      accessibilityLabel="Commit graph"
+                      role="image"
+                      testID={"graph:" + shortSha(c().sha)}
+                      onContextMenu={
+                        c().parents.length && !stashes().has(c().sha)
+                          ? (e) => {
+                              const owner = p.w,
+                                row = c();
+                              popup(
+                                row.parents.map((sha, i) => ({
+                                  label: t("Parent") + " " + (i + 1) + " · " + shortSha(sha),
+                                  onSelect: () => {
+                                    if (p.w === owner && currentRow(row.sha)) owner.jump(sha);
+                                  },
+                                })),
+                                e,
+                              );
+                            }
+                          : undefined
+                      }
+                    >
                       <Graph
                         row={lanes().get(c().sha)!}
                         width={graphWidth()}
@@ -519,6 +572,7 @@ export function Timeline(p: { w: Workbench }) {
                   </If>
                   <If when={c().sha === p.w.headSha() || badges().has(c().sha)}>
                     <RefBadges
+                      context={p.w.fileScope() ? undefined : refActions}
                       head={c().sha === p.w.headSha()}
                       items={badges().get(c().sha) ?? []}
                       wide={wide()}
