@@ -38,6 +38,12 @@ python3 scripts/integration/run.py navigation          # 差异块导航
 python3 scripts/integration/run.py editor blame        # 从行追溯跨改名进入提交并返回编辑器
 python3 scripts/integration/run.py editor guard        # 切换侧栏、退出提交详情、恢复草稿与关闭确认
 python3 scripts/integration/run.py editor tabs         # 只跑编辑器标签交互
+python3 scripts/integration/run.py editor markdown     # Markdown、SVG 源码和渲染切换
+python3 scripts/integration/run.py editor external manage  # 外部修改、草稿对照与文件树操作
+python3 scripts/integration/run.py file_operations     # 在临时目录验证重名、文件替换与废纸篓操作
+python3 scripts/integration/run.py blob_export         # 历史对象原始字节、只读副本和禁止覆盖
+python3 scripts/integration/run.py media               # 透明图、冲突版本、暂存图片与真实索引保护
+python3 scripts/integration/run.py rewrite preview_tree stale_review  # 待提交树与过期预览保护
 python3 scripts/integration/run.py branches tag-order  # 只跑分支模块的标签排序
 python3 scripts/integration/run.py rewrite cherry conflict
 python3 scripts/integration/run.py all                 # 全部常规模块与页面场景
