@@ -1,3 +1,5 @@
+import { displayLogPath } from "../../diagnostics";
+import { useCopy } from "../../ui/Copy";
 import { windows } from "../../platform";
 import { cleanup, Scroll, signal, View } from "nsh";
 import { Input } from "nsh/base";
@@ -9,6 +11,7 @@ import { detect, names, system, toolVersion, type Tool, type Tools } from "../to
 type Report = { version?: string; error?: string };
 
 export function ToolsPage(p: { tools: Tools; change: (tools: Tools) => void }) {
+  const copy = useCopy();
   const paths = signal<Tools>(system);
   const report = signal<Partial<Record<Tool, Report>>>({});
   const busy = signal(false);
@@ -125,6 +128,19 @@ export function ToolsPage(p: { tools: Tools; change: (tools: Tools) => void }) {
             loading={busy()}
             action={() => void verify(p.tools)}
           />
+        </View>
+        <View class="p-3 gap-2" style={card()}>
+          <View class="flex-row items-center">
+            <Label bold grow text={zh() ? "应用日志" : "Application log"} />
+            <Button
+              small
+              label={zh() ? "复制日志路径" : "Copy log path"}
+              action={() => void copy(displayLogPath())}
+            />
+          </View>
+          <View selectable>
+            <Label size="meta" tone="muted" text={displayLogPath()} />
+          </View>
         </View>
       </View>
     </Scroll>

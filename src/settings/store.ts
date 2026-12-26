@@ -1,3 +1,4 @@
+import { diagnostic } from "../diagnostics";
 import { absoluteFolder } from "../platform";
 import { parsePerformance, historyDefaults, type Performance } from "./performance";
 import { gitDefaults, parseGit, type GitPreferences } from "./git";
@@ -97,6 +98,7 @@ export async function loadSettings() {
     setColorScheme(settings().scheme);
     configure(await detect(settings().tools));
   } catch (e) {
+    diagnostic("settings.failed", { error: e });
     settingsError.set(String(e));
   }
 }

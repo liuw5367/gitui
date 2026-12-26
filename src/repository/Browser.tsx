@@ -1,3 +1,4 @@
+import { diagnostic } from "../diagnostics";
 import { absoluteFolder, hostPath } from "../platform";
 import { listNavigation, pickerEscape } from "../ui/listNavigation";
 import { appName } from "../appInfo";
@@ -121,6 +122,7 @@ export function Browser() {
     const token = ++generation;
     pending?.cancel();
     path = hostPath(path);
+    diagnostic("repository.open");
     pending = new Git(path);
     busy.set(true);
     error.set("");
@@ -140,11 +142,15 @@ export function Browser() {
         if (!allowed || token !== generation || !alive) return;
         session.set(new Workbench(repo));
       }
+      diagnostic("repository.ready");
       save([repo.root, ...paths().filter((p) => p !== repo.root)].slice(0, 20));
       picker.set(false);
       query.set("");
     } catch (e) {
-      if (token === generation) error.set(String(e));
+      if (token === generation) {
+        diagnostic("repository.failed", { error: e });
+        error.set(String(e));
+      }
     } finally {
       if (token === generation) {
         pending = undefined;
@@ -177,7 +183,10 @@ export function Browser() {
       const path = await chooseFolder();
       if (token === generation) await activate(path);
     } catch (e) {
-      if (token === generation) error.set(String(e));
+      if (token === generation) {
+        diagnostic("repository.failed", { error: e });
+        error.set(String(e));
+      }
     }
   }
   function toggle() {

@@ -41,6 +41,9 @@ function serialized<T>(work: () => Promise<T>) {
 
 // 测试入口显式使用 NSH 提供的独立存储实例，避免读取或修改本机配置。
 let testStorage: typeof LegacyStorage | undefined;
+export function isolatedStorage() {
+  return !!testStorage;
+}
 export function useTestStorage(storage: typeof LegacyStorage) {
   testStorage = storage;
 }

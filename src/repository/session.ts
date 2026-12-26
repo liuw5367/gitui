@@ -1,3 +1,4 @@
+import { diagnostic } from "../diagnostics";
 import { signal } from "nsh";
 import { Git } from "../git/executor";
 import type { Repository } from "./open";
@@ -63,7 +64,10 @@ export class Session {
       const value = await load(git);
       if (this.tasks.get(key) === git) apply(value);
     } catch (e) {
-      if (this.tasks.get(key) === git) this.setError(key, String(e));
+      if (this.tasks.get(key) === git) {
+        diagnostic("read.failed", { error: e });
+        this.setError(key, String(e));
+      }
     } finally {
       if (this.tasks.get(key) === git) this.cancel(key);
     }

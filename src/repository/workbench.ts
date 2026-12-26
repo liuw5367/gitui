@@ -1,3 +1,4 @@
+import { diagnostic } from "../diagnostics";
 import { windows } from "../platform";
 import type { DocumentMode } from "../ui/files/DocumentModes";
 import { type FileRequest, within, perform } from "../git/fileOperation";
@@ -324,6 +325,7 @@ export class Workbench extends Session {
       }),
     );
     this.retryPush.set(null);
+    diagnostic("write.start");
     this.writing.set(label);
     this.notice.set("");
     this.failure.set("");
@@ -351,6 +353,7 @@ export class Workbench extends Session {
     const git = new Git(this.repo.root, log, true);
     try {
       const plan = await run(git);
+      diagnostic("write.done", { ms: Date.now() - operation.at });
       if (this.disposed) return;
       if (plan) {
         // 仅做了只读检查，等待解决后才产生写入记录和成功提示。
@@ -363,6 +366,7 @@ export class Workbench extends Session {
       if (!preserveChecks) this.checkFiles(new Set());
     } catch (e) {
       if (!this.disposed) {
+        diagnostic("write.failed", { error: e, ms: Date.now() - operation.at });
         this.finishOperation(operationId, "Failed", String(e));
         this.failure.set(this.retryPush() ? "Push" : label);
         this.setError("Write", String(e));

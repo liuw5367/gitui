@@ -1,3 +1,4 @@
+import { diagnostic } from "../diagnostics";
 import { windows, unsupported } from "../platform";
 import { templateScript } from "./messageTemplate";
 import { exportScript } from "./exportBlob";
@@ -435,7 +436,10 @@ export class Git {
       const started = Date.now();
       const id = ++this.serial;
       if (command) this.log?.({ id, at: started, command }, false);
-      if (windows && (executable !== "git" || opts.indexFile)) return reject(Error(unsupported));
+      if (windows && (executable !== "git" || opts.indexFile)) {
+        diagnostic("unsupported", { operation });
+        return reject(Error(unsupported));
+      }
       const tools = !windows && executable === "git" ? this.tools : undefined;
       const child = spawn(
         tools || opts.indexFile ? "env" : executable,
@@ -490,6 +494,25 @@ export class Git {
       child.on("exit", (e) => {
         this.tasks.delete(stop);
         const code = e.code ?? null;
+        // 忽略常规探测的空结果和 diff --no-index 表示不同的返回码。
+        const failed = !!(failure || e.error || (code !== 0 && !(code === 1 && noIndex && output)));
+        if (
+          !this.closed &&
+          (command ||
+            operation === "--version" ||
+            Date.now() - started >= 2000 ||
+            (failed &&
+              !(
+                code === 1 &&
+                ["rev-parse", "symbolic-ref", "config", "check-ignore"].includes(operation)
+              )))
+        )
+          diagnostic("git.exit", {
+            operation,
+            code,
+            ms: Date.now() - started,
+            error: failed ? failure || e.error || error || e.signal || "failed" : undefined,
+          });
         // 命令日志只保存在内存中；完整命令在格式化时脱敏 URL 凭据，stdin 不记录。
         if (command)
           this.log?.(
