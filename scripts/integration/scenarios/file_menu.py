@@ -234,3 +234,76 @@ await app.waitUntil(()=>app.texts().some(text=>text.includes("Selected paths hav
 """,env=f.env)
         assert f.file.read_text()=="const value = 1;\n"
         assert f.git_strip("write-tree")==tree
+
+        # 当前分支在同一行有不同的已提交内容。保留另一个文件的暂存版本。
+        f.file.write_text("const value = 9;\n")
+        f.git("commit","-qm","Diverged","--","src/shell/App.tsx")
+        head=f.git_strip("rev-parse","HEAD")
+        tree=f.git_strip("write-tree")
+        conflict=start+"""
+await app.rightClick("src/shell/App.tsx")
+await app.chooseMenuItem("Cherry-Pick Selected Changes…")
+await app.waitFor("Apply changes")
+await app.press("Apply changes")
+await app.waitFor("Result")
+await app.waitFor("Accept right block")
+"""
+        run_steps(conflict+"""
+await app.press("Cancel")
+await app.press("Discard results")
+await app.waitFor("Changed files")
+""",env=f.env)
+        assert f.file.read_text()=="const value = 9;\n" and f.git_strip("write-tree")==tree
+        run_steps(conflict+"""
+await app.press("Accept right block")
+await app.waitFor("Ready to apply")
+await app.press("Apply result")
+await app.waitFor("Apply selected changes without staging?")
+await app.press("Confirm result")
+await app.waitFor("Cherry-Pick Selected Changes succeeded")
+""",env=f.env)
+        assert f.file.read_text()=="const value = 1;\n"
+        assert f.git_strip("rev-parse","HEAD")==head and f.git_strip("write-tree")==tree
+        assert not f.git("ls-files","-u")
+
+        # 反向应用目录中两处文本冲突和一处能直接应用的补丁，最后一次确认前整批保持不变。
+        group=f.repo/"bundle"
+        group.mkdir()
+        files=[group/name for name in ("a.txt","b.txt","c.txt")]
+        for value,subject in [("base","Bundle base"),("target","Bundle change"),("later","Bundle later")]:
+            for path in files:
+                if value!="later" or path!=files[-1]:
+                    path.write_text(value+"\n")
+            f.git("add","bundle")
+            f.git("commit","-qm",subject,"--","bundle")
+        head=f.git_strip("rev-parse","HEAD")
+        tree=f.git_strip("write-tree")
+        reverse=start.replace("Update workspace","Bundle change").replace("src/shell/App.tsx","bundle/a.txt")+"""
+await app.rightClick("bundle")
+await app.chooseMenuItem("Revert Selected Changes…")
+await app.waitFor("Revert changes")
+await app.press("Revert changes")
+await app.waitFor("Result")
+await app.waitFor("Accept right block")
+await app.press("Accept right block")
+await app.waitFor("Ready to apply")
+await app.press("Apply result")
+await app.waitFor("Keep result and continue?")
+await app.press("Confirm result")
+await app.waitUntil(()=>app.texts().includes("2 / 2"))
+"""
+        run_steps(reverse+"""
+await app.press("Cancel")
+await app.press("Discard results")
+await app.waitFor("Changed files")
+""",env=f.env)
+        assert [p.read_text() for p in files]==["later\n","later\n","target\n"]
+        run_steps(reverse+"""
+await app.press("Accept right block")
+await app.waitFor("Ready to apply")
+await app.press("Apply result")
+await app.press("Confirm result")
+await app.waitFor("Revert Selected Changes succeeded")
+""",env=f.env)
+        assert [p.read_text() for p in files]==["base\n"]*3
+        assert f.git_strip("rev-parse","HEAD")==head and f.git_strip("write-tree")==tree

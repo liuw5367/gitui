@@ -132,6 +132,8 @@ export function MergeHeaderTools(p: { state: MergeHeader }) {
 export function MergeViewer(p: { w: Workbench; conflict: Conflict; source: MergeSource }) {
   const { w, conflict, source } = p;
   const path = conflict.file.path;
+  const review = w.historyMerge();
+  const history = review?.plan.conflicts[review.index] === conflict ? review : null;
   const saved = w.mergeDrafts.get(path);
   const stale = signal(!!saved && (saved.text !== source.text || saved.stages !== conflict.stages));
   const draft = stale() ? undefined : saved;
@@ -152,7 +154,7 @@ export function MergeViewer(p: { w: Workbench; conflict: Conflict; source: Merge
   const confirm = signal(false);
   const fileChoice = signal<Choice | null>(null);
   const compare = signal(true);
-  const previewMode = signal(w.compareConflict() ? "Compare sides" : "Merge view");
+  const previewMode = signal(!history && w.compareConflict() ? "Compare sides" : "Merge view");
   const inspecting = () => previewMode() !== "Merge view";
   const expanded = signal(true);
   const prefs = w.diffOptions;
@@ -210,6 +212,16 @@ export function MergeViewer(p: { w: Workbench; conflict: Conflict; source: Merge
     return sources()?.[left ? "head" : "target"];
   }
   function sourceLabel(left: boolean) {
+    if (history)
+      return left
+        ? "HEAD · " + history.plan.request.state.head.slice(0, 8)
+        : t(
+            history.plan.request.action === "Revert Selected Changes"
+              ? "Parent revision"
+              : "Selected revision",
+          ) +
+            " · " +
+            conflict.incoming?.slice(0, 8);
     const title = left ? (rebase ? "Rebase base" : "Yours") : rebase ? "Replayed commit" : "Theirs";
     const info = sourceInfo(left);
     const sha = info?.sha ?? (left ? conflict.operation?.head : conflict.incoming);
@@ -697,7 +709,15 @@ export function MergeViewer(p: { w: Workbench; conflict: Conflict; source: Merge
   }
   const canApply = () => !busy() && !stale() && !remaining() && !leftoverMarkers();
   function apply() {
-    if (!canApply() || w.preview().conflict !== conflict) return;
+    if (!canApply()) return;
+    if (history) {
+      if (w.historyMerge() === history) {
+        confirm.set(false);
+        void w.resolveHistory(full());
+      }
+      return;
+    }
+    if (w.preview().conflict !== conflict) return;
     const selected = picks().map((pick, i) => resultSelection(pick, fullSpans()[i], full())),
       text = full();
     confirm.set(false);
@@ -763,7 +783,19 @@ export function MergeViewer(p: { w: Workbench; conflict: Conflict; source: Merge
   function applyConfirmBar() {
     return (
       <>
-        <Label grow text={"Replace and stage " + path + "?"} tone="negative" />
+        <Label
+          grow
+          text={
+            history
+              ? t(
+                  history.index + 1 < history.plan.conflicts.length
+                    ? "Keep result and continue?"
+                    : "Apply selected changes without staging?",
+                )
+              : "Replace and stage " + path + "?"
+          }
+          tone="negative"
+        />
         <Button secondary label="Cancel" action={() => confirm.set(false)} />
         <Button primary label="Confirm result" disabled={!canApply()} action={apply} />
       </>
@@ -846,6 +878,7 @@ export function MergeViewer(p: { w: Workbench; conflict: Conflict; source: Merge
   };
   // 只在当前实例未过期时向 Viewer 标题栏提供工具栏，卸载或过期时让出位置。
   effect(() => {
+    if (history) return;
     if (stale() || inspecting()) {
       mergeHeader.set(null);
       return;
@@ -873,6 +906,12 @@ export function MergeViewer(p: { w: Workbench; conflict: Conflict; source: Merge
       }
     >
       <View class="flex-1 gap-1">
+        <If when={history && !inspecting()}>
+          <View class="flex-row items-center px-2">
+            <Label grow bold text={path} />
+            <MergeHeaderTools state={headerState} />
+          </View>
+        </If>
         <If
           when={inspecting()}
           else={

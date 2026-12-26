@@ -72,6 +72,8 @@ export class Git {
       operation === "hash-object" &&
       args.join(" ") === "hash-object -t tree --stdin" &&
       opts.input === "";
+    // 合并预览只读临时文件，结果经 stdout 返回，不能覆盖第一个输入文件。
+    const previewMerge = operation === "merge-file" && this.writable && args[1] === "--stdout";
     const inspectRemote = operation === "remote" && (args.length === 1 || args[1] === "get-url");
     const changeRemote = operation === "remote" && (args[1] === "set-url" || args[1] === "remove");
     const inspectFetchRefspec =
@@ -98,7 +100,8 @@ export class Git {
       throw Error("Unavailable stash operation");
     if (
       this.closed ||
-      (!inspectStash &&
+      (!previewMerge &&
+        !inspectStash &&
         !inspectRebase &&
         !inspectFetchRefspec &&
         !inspectRemote &&
@@ -147,6 +150,7 @@ export class Git {
 
     // 日志只保留操作本身的变更命令；校验、状态、引用和临时索引查询不进入日志。
     const query =
+      previewMerge ||
       emptyTree ||
       inspectRemote ||
       inspectFetchRefspec ||

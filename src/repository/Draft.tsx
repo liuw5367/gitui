@@ -134,6 +134,7 @@ export function Draft(p: { w: Workbench; group: string }) {
     !w.files().some((f) => f.source === "conflict") &&
     (!!included().length || !!amend());
   const disabled = () =>
+    !!w.historyMerge() ||
     !!w.review() ||
     !w.commitState() ||
     w.lines() ||

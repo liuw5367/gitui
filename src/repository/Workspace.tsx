@@ -1,3 +1,5 @@
+import { t } from "../settings/i18n";
+import { MergeViewer } from "./MergeViewer";
 import { CommitReview } from "./CommitReview";
 import { command } from "../settings/commands";
 import { FeedbackContext } from "../ui/Feedback";
@@ -125,6 +127,9 @@ export function Workspace(p: {
                 left={Math.min(width() - 336, layout.repositoryLeft + repositoryWidth() + 17)}
               />
               <RestoreDialog w={w} />
+              <If when={w.historyMerge()}>
+                <HistoryResolution w={w} />
+              </If>
               <If when={w.review()}>{(r) => <CommitReview w={w} amend={r().amend} />}</If>
               <If when={w.lines()}>
                 <LinePicker w={w} />
@@ -241,6 +246,7 @@ function SessionToolbar(
       !w.filtering() &&
       !w.rewrite() &&
       !w.restoring() &&
+      !w.historyMerge() &&
       !w.review() &&
       !w.lines() &&
       !w.discard().length &&
@@ -322,6 +328,7 @@ function SessionToolbar(
       () => {
         if (settingsOpen()) return;
         else if (errorsOpen()) errorsOpen.set(false);
+        else if (w.historyMerge()) return;
         else if (w.version()) w.version.set(null);
         else if (w.editorPath() !== null) p.closeEditor();
         else if (w.stashAction()) w.stashAction.set(null);
@@ -488,5 +495,43 @@ function SessionToolbar(
         )}
       </If>
     </>
+  );
+}
+
+function HistoryResolution(p: { w: Workbench }) {
+  const w = p.w;
+  const discard = signal(false);
+  const state = () => w.historyMerge()!;
+  return (
+    <View class="absolute inset-0 p-2 gap-2" style={{ backgroundColor: colors().canvas }}>
+      <View class="flex-row items-center gap-2 px-2">
+        <Label
+          bold
+          text={
+            t(state().plan.request.action) + " · " + state().plan.request.commit.sha.slice(0, 8)
+          }
+        />
+        <Label text={state().index + 1 + " / " + state().plan.conflicts.length} tone="muted" />
+        <View class="flex-1" />
+        <If
+          when={discard()}
+          else={<Button label="Cancel" disabled={!!w.writing()} action={() => discard.set(true)} />}
+        >
+          <Button label="Continue editing" action={() => discard.set(false)} />
+          <Button
+            tone="negative"
+            label="Discard results"
+            disabled={!!w.writing()}
+            action={() => w.closeHistoryMerge()}
+          />
+        </If>
+      </View>
+      <If when={w.errors().Write}>
+        <Label tone="negative" text={w.errors().Write} />
+      </If>
+      <Each of={[state().plan.conflicts[state().index]]} key={(c) => c.file.path}>
+        {(item) => <MergeViewer w={w} conflict={item()} source={item().merge} />}
+      </Each>
+    </View>
   );
 }

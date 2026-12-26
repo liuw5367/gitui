@@ -32,7 +32,7 @@ python3 scripts/integration/run.py history-paging      # 大仓库历史分页�
 python3 scripts/integration/run.py write               # 全部写入场景（提交、钩子、修订、推送与文件操作）
 python3 scripts/integration/run.py write-hooks         # 只跑提交钩子错误弹窗与修订
 python3 scripts/integration/run.py toolbar             # 变更列表工具栏
-python3 scripts/integration/run.py history-patch       # 历史目录回退、跨分支文件拣选、本地改动保护
+python3 scripts/integration/run.py history-patch       # 历史目录回退、跨分支拣选、本地改动保护、多文件冲突确认和取消
 python3 scripts/integration/run.py file-menu           # 文件右键菜单
 python3 scripts/integration/run.py navigation          # 差异块导航
 python3 scripts/integration/run.py editor tabs         # 只跑编辑器标签交互

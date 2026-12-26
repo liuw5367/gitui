@@ -89,7 +89,12 @@ function Preview(p: {
   const patch = () => preview().patch;
   const covered = () => w.editorPath() !== null || !!w.version();
   const shortcutEnabled = () =>
-    !covered() && !w.stashAction() && !w.filtering() && !w.review() && !w.lines();
+    !covered() &&
+    !w.historyMerge() &&
+    !w.stashAction() &&
+    !w.filtering() &&
+    !w.review() &&
+    !w.lines();
   function restoreActions() {
     const file = w.active();
     if (!file) return;

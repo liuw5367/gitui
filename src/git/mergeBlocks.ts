@@ -122,7 +122,10 @@ export function addedText(patch: string) {
 export function mergeSource(patch: string): MergeSource | undefined {
   const data = addedText(patch);
   if (!data) return;
-  const { pathHeader, text } = data;
+  return parseMergeText(data.text, data.pathHeader);
+}
+
+export function parseMergeText(text: string, pathHeader: string): MergeSource | undefined {
   const blocks: Block[] = [];
   let start = -1,
     left = -1,

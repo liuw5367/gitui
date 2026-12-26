@@ -208,7 +208,9 @@ test("an externally changed patch clears only the obsolete partial inclusion", a
     calls.push(args[0]);
     return patch.replace("+new", "+external");
   };
-  w.write = async (_, apply) => apply(git);
+  w.write = async (_, apply) => {
+    await apply(git);
+  };
   await expect(w.applyPartial(file, patch, 3, ids, "Stage lines")).rejects.toThrow();
   expect(calls).toEqual(["diff"]);
   expect(w.checked().has("work:a.txt")).toBe(false);

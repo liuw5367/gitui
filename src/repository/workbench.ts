@@ -1,4 +1,5 @@
-import { applyHistoryPatch, type HistoryPatch } from "../git/historyPatch";
+import { resolvedPatch, type HistoryMerge } from "../git/historyMerge";
+import { finishHistoryMerge, applyHistoryPatch, type HistoryPatch } from "../git/historyPatch";
 import { push, type PendingPush } from "../git/write";
 import {
   commitState,
@@ -265,7 +266,11 @@ export class Workbench extends Session {
   private finishOperation(id: number, state: OperationState, error?: string) {
     this.updateOperation(id, (op) => ({ ...op, state, error }));
   }
-  async write(label: string, run: (git: Git) => Promise<void>, preserveChecks = false) {
+  async write(
+    label: string,
+    run: (git: Git) => Promise<void | HistoryMerge>,
+    preserveChecks = false,
+  ) {
     if (
       this.disposed ||
       this.writing() ||
@@ -307,8 +312,14 @@ export class Workbench extends Session {
     // 读取可随视图销毁。写入必须等待 Git 退出，避免取消时留下不确定的索引状态。
     const git = new Git(this.repo.root, log, true);
     try {
-      await run(git);
+      const plan = await run(git);
       if (this.disposed) return;
+      if (plan) {
+        // 仅做了只读检查，等待解决后才产生写入记录和成功提示。
+        this.operations.update((rows) => rows.filter((row) => row.id !== operationId));
+        this.historyMerge.set({ plan, index: 0 });
+        return;
+      }
       this.finishOperation(operationId, "Succeeded");
       this.notice.set(label + " succeeded");
       if (!preserveChecks) this.checkFiles(new Set());
@@ -352,6 +363,7 @@ export class Workbench extends Session {
     this.range.set(null);
     this.trail.clear();
     this.resetGraph();
+    this.historyMerge.set(null);
     this.mergeDrafts.clear();
     this.fileDrafts.clear();
     super.dispose();
@@ -864,6 +876,40 @@ export class Workbench extends Session {
   }
   lists = signal(defaults());
   private appliedPaths: string[] = [];
+  historyMerge = signal<{ plan: HistoryMerge; index: number } | null>(null);
+  closeHistoryMerge() {
+    const state = this.historyMerge();
+    if (!state) return;
+    for (const conflict of state.plan.conflicts) this.mergeDrafts.delete(conflict.file.path);
+    this.historyMerge.set(null);
+    this.draftVersion.update((n) => n + 1);
+  }
+  resolveHistory(text: string) {
+    const state = this.historyMerge();
+    if (!state || this.writing()) return;
+    const { plan, index } = state;
+    let patch: string;
+    try {
+      patch = resolvedPatch(plan.conflicts[index], text);
+    } catch (error) {
+      this.setError("Write", String(error));
+      return;
+    }
+    const next = { ...plan, patches: [...plan.patches, patch] };
+    if (index + 1 < plan.conflicts.length) {
+      this.historyMerge.set({ plan: next, index: index + 1 });
+      return;
+    }
+    return this.write(
+      plan.request.action,
+      async (git) => {
+        if (plan.paths.some((path) => this.fileDrafts.has(path))) throw Error("Unsaved file draft");
+        this.appliedPaths = await finishHistoryMerge(git, next);
+        this.closeHistoryMerge();
+      },
+      true,
+    );
+  }
   applySelected(request: HistoryPatch) {
     if (this.pending()) return;
     return this.write(
@@ -875,7 +921,9 @@ export class Workbench extends Session {
           )
         )
           throw Error("Unsaved file draft");
-        this.appliedPaths = await applyHistoryPatch(git, request);
+        const result = await applyHistoryPatch(git, request);
+        if (!Array.isArray(result)) return result;
+        this.appliedPaths = result;
       },
       true,
     );
@@ -1169,6 +1217,7 @@ export class Workbench extends Session {
           const unresolved = new Set(
             rows.filter((f) => f.source === "conflict").map((f) => f.path),
           );
+          for (const c of this.historyMerge()?.plan.conflicts ?? []) unresolved.add(c.file.path);
           for (const key of this.mergeDrafts.keys())
             if (!unresolved.has(key)) this.mergeDrafts.delete(key);
         }
