@@ -1,3 +1,4 @@
+import { ContainingBranches } from "./ContainingBranches";
 import { uiFamily } from "../design/appearance";
 import { chinese } from "../settings/i18n";
 import { formatDate } from "../settings/format";
@@ -77,11 +78,11 @@ export function Details(p: { w: Workbench; gutter: number }) {
                       size="small"
                     />
                   </If>
-                  <If when={w.refs().some((r) => r.sha === commit().sha)}>
+                  <If when={w.refs().some((r) => r.kind === "Tags" && r.sha === commit().sha)}>
                     <Label
                       text={w
                         .refs()
-                        .filter((r) => r.sha === commit().sha)
+                        .filter((r) => r.kind === "Tags" && r.sha === commit().sha)
                         .map((r) => r.name)
                         .join(", ")}
                       size="meta"
@@ -91,6 +92,9 @@ export function Details(p: { w: Workbench; gutter: number }) {
                 </Selectable>
               </View>
             </Scroll>
+            <If when={!w.selectedStash()}>
+              <ContainingBranches w={w} />
+            </If>
             <View class="flex-row items-center gap-1">
               <Sha
                 value={commit().sha}

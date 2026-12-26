@@ -70,3 +70,20 @@ export async function references(git: Git) {
     return { refs, head: "Detached", sha: (await git.run(["rev-parse", "HEAD"])).trim() };
   }
 }
+
+// Git 的次排序键在前。完整引用名同时间先排 heads，再排 remotes。
+export async function containingBranches(git: Git, sha: string) {
+  const data = await git.run([
+    "for-each-ref",
+    "--contains=" + sha,
+    "--sort=refname",
+    "--sort=-committerdate",
+    "--format=%(refname)%00%(symref)",
+    "refs/heads",
+    "refs/remotes",
+  ]);
+  return data.split("\n").flatMap((line) => {
+    const [full, sym] = line.split("\0");
+    return full && !sym ? [full.split("/").slice(2).join("/")] : [];
+  });
+}
