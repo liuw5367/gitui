@@ -37,7 +37,20 @@ export function relativePath(file: string, href: string) {
   }
   return parts.join("/") || undefined;
 }
-function Illustration(p: { root: string; source: Target; url: string; alt: string }) {
+// 同一文档内串行解码插图，防止含大量图片的 README 同时创建大量系统进程。
+function imageQueue() {
+  let tail = Promise.resolve();
+  return (task: () => Promise<void>) => {
+    tail = tail.then(task).catch(() => {});
+  };
+}
+function Illustration(p: {
+  queue: ReturnType<typeof imageQueue>;
+  root: string;
+  source: Target;
+  url: string;
+  alt: string;
+}) {
   const picture = signal("");
   effect(() => {
     const path = relativePath(p.source.path, p.url);
@@ -45,11 +58,12 @@ function Illustration(p: { root: string; source: Target; url: string; alt: strin
     if (!path || !imagePath(path) || (!p.source.ref && p.source.oid)) return;
     const git = new Git(p.root);
     let active = true;
-    void images(git, [{ path, ref: p.source.ref, label: p.source.label }], -1)
-      .then((data) => {
-        if (active) picture.set(data?.media?.[0]?.src ?? "");
-      })
-      .catch(() => {});
+    const target = { path, ref: p.source.ref, label: p.source.label };
+    p.queue(async () => {
+      if (!active) return;
+      const data = await images(git, [target], -1);
+      if (active) picture.set(data?.media?.[0]?.src ?? "");
+    });
     return () => {
       active = false;
       git.cancel();
@@ -66,7 +80,10 @@ export function Markdown(p: {
   source: Target;
   text: string;
   open?: (path: string) => void;
+  position?: { readerY?: number };
 }) {
+  const queue = imageQueue();
+  const position = p.position;
   let ref: TextViewRef | undefined;
   const body = signal(p.text);
   effect(() => {
@@ -95,7 +112,16 @@ export function Markdown(p: {
     if (path) p.open?.(path);
   }
   return (
-    <Scroll class="flex-1" testID="markdown-preview">
+    <Scroll
+      class="flex-1"
+      testID="markdown-preview"
+      ref={(node) => {
+        if (position?.readerY) node.scrollTo({ y: position.readerY, animated: false });
+      }}
+      onScroll={(e) => {
+        if (position) position.readerY = e.offset.y;
+      }}
+    >
       <TextView
         class="p-4"
         ref={(node) => {
@@ -107,7 +133,13 @@ export function Markdown(p: {
         links="report"
         onLinkPress={(e) => follow(e.url)}
         renderImage={(item) => (
-          <Illustration root={p.root} source={p.source} url={item.src} alt={item.alt ?? ""} />
+          <Illustration
+            queue={queue}
+            root={p.root}
+            source={p.source}
+            url={item.src}
+            alt={item.alt ?? ""}
+          />
         )}
       />
     </Scroll>

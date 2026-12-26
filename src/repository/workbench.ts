@@ -349,7 +349,7 @@ export class Workbench extends Session {
   editorTabs = signal<Change[]>([]);
   editorLocations = new Map<
     string,
-    { selections?: EditorSelection[]; offset?: { x: number; y: number } }
+    { readerY?: number; selections?: EditorSelection[]; offset?: { x: number; y: number } }
   >();
   fileRequest = signal<FileRequest | null>(null);
   revealSequence = signal(0);

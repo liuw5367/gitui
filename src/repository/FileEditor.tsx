@@ -136,7 +136,13 @@ export function FileEditor(p: {
     const doc = original();
     if (!doc || doc.path !== disk.path) return;
     unavailable.set(false);
-    if (doc.text === disk.text && doc.mode === disk.mode && doc.pathHeader === disk.pathHeader) {
+    if (doc.text === disk.text && doc.mode === disk.mode) {
+      // 空文件首次保存后 Git 会生成真实的补丁头。仅校正头部，避免覆盖保存成功反馈。
+      if (doc.pathHeader !== disk.pathHeader) {
+        original.set(disk);
+        const draft = w.fileDrafts.get(doc.path);
+        if (draft) draft.original = disk;
+      }
       external.set(null);
       return;
     }
@@ -771,11 +777,22 @@ export function FileEditor(p: {
                       else={
                         <Markdown
                           root={w.repo.root}
+                          position={location()}
                           source={{ path: current()!.path, label: "Working Tree" }}
                           text={text()}
                           open={(path) => {
                             const file = w.workingFiles().find((item) => item.path === path);
-                            if (file) show(file);
+                            if (!file) {
+                              note.set(t("File not found"));
+                              return;
+                            }
+                            if (
+                              w
+                                .files()
+                                .some((item) => item.path === path && item.source === "conflict")
+                            )
+                              w.showInChanges(path);
+                            else w.openEditor(path);
                           }}
                         />
                       }

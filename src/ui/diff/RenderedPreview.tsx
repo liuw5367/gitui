@@ -1,13 +1,14 @@
 import { svgPath, staticSvg } from "./SvgPreview";
 import { ImagePreview } from "./ImagePreview";
 import type { MediaSide } from "../../git/media";
-import { effect, signal, View } from "nsh";
+import { Editor } from "nsh/base";
+import { computed, effect, signal, View } from "nsh";
 import { Git } from "../../git/executor";
-import { targetObject, type Target } from "../../git/media";
+import { imagePath, images, targetObject, type Target } from "../../git/media";
 import { readPreview } from "../../git/previewLimit";
 import { openDocument } from "../../git/editor";
-import { Markdown } from "../files/Markdown";
-import { Label } from "../Controls";
+import { Markdown, markdownPath } from "../files/Markdown";
+import { Button, Label } from "../Controls";
 import { t } from "../../settings/i18n";
 
 async function read(git: Git, source: Target) {
@@ -18,6 +19,13 @@ async function read(git: Git, source: Target) {
   return data.text;
 }
 function Page(p: { root: string; source: Target }) {
+  // 相对链接只替换点击的一侧，始终保留原来的树或索引，不把历史路径交给工作树。
+  const trail = signal<string[]>([]);
+  const source = computed(() =>
+    trail().length ? { ...p.source, path: trail().at(-1)!, oid: undefined } : p.source,
+  );
+  const picture = signal<MediaSide[] | null>(null);
+  const zoom = signal(-1);
   const body = signal<string | null>(null),
     note = signal("Loading…");
   effect(() => {
@@ -25,7 +33,23 @@ function Page(p: { root: string; source: Target }) {
     let live = true;
     body.set(null);
     note.set("Loading…");
-    void read(git, p.source)
+    picture.set(null);
+    const current = source();
+    if (imagePath(current.path)) {
+      void images(git, [current], zoom())
+        .then((result) => {
+          if (live && result?.media) picture.set(result.media);
+          else if (live) note.set("Unavailable");
+        })
+        .catch(() => {
+          if (live) note.set("Unavailable");
+        });
+      return () => {
+        live = false;
+        git.cancel();
+      };
+    }
+    void read(git, current)
       .then((text) => {
         if (!live) return;
         if (text.length > 524288) note.set("Diff exceeds preview limit");
@@ -43,9 +67,49 @@ function Page(p: { root: string; source: Target }) {
   });
   return (
     <View class="flex-1 min-w-0">
-      <Label text={t(p.source.label)} size="meta" bold />
-      <If when={body()} else={<Label text={t(note())} tone="muted" />}>
-        {(value) => <Markdown root={p.root} source={p.source} text={value()} />}
+      <View class="flex-row gap-1 items-center">
+        <If when={trail().length}>
+          <Button
+            compact
+            tiny
+            icon="ArrowLeft"
+            label="Back"
+            action={() => {
+              zoom.set(-1);
+              trail.set(trail().slice(0, -1));
+            }}
+          />
+        </If>
+        <Label
+          text={t(p.source.label) + (trail().length ? " · " + source().path : "")}
+          size="meta"
+          bold
+          grow
+        />
+      </View>
+      <If
+        when={picture()}
+        else={
+          <If when={body()} else={<Label text={t(note())} tone="muted" />}>
+            {(value) => (
+              <If
+                when={markdownPath(source().path)}
+                else={<Editor class="flex-1" readOnly value={value()} language={source().path} />}
+              >
+                <Markdown
+                  root={p.root}
+                  source={source()}
+                  text={value()}
+                  open={(path) => {
+                    if (path !== source().path) trail.set([...trail().slice(-31), path]);
+                  }}
+                />
+              </If>
+            )}
+          </If>
+        }
+      >
+        {(files) => <ImagePreview files={files()} initial={zoom()} reload={zoom.set} />}
       </If>
     </View>
   );
