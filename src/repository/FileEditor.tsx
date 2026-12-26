@@ -75,7 +75,10 @@ export function FileEditor(p: {
     if (saved) saved.mode = next;
     mode.set(next);
     if (next === "Preview") sourceEditor?.blur();
-    else sourceEditor?.focus();
+    else {
+      linked.claim(0);
+      sourceEditor?.focus();
+    }
   }
 
   const annotate = w.editorBlame,

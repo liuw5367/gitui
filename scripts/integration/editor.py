@@ -444,6 +444,34 @@ def markdown():
     try:
         (repo/"shape.svg").write_text('<svg xmlns="http://www.w3.org/2000/svg" width="60" height="32"><circle cx="16" cy="16" r="12" fill="blue"/></svg>')
         doc=repo/"Readme.md"
+        (repo/"long.md").write_text("".join(f"## Title {i}\n\nParagraph {i}\n\n" for i in range(120)))
+        drive("""
+await app.setViewport(1280,720)
+await app.press("Files")
+await app.press("long.md")
+await app.waitFor("File contents")
+await app.press("Split")
+await app.waitFor("id:markdown-body")
+await app.wait(400)
+const top = app.layout("id:markdown-body")!.y
+await app.keyboard.press("PageDown")
+await app.wait(180)
+await app.keyboard.press("PageDown")
+await app.wait(600)
+if(app.layout("id:markdown-body")!.y >= top-50) throw Error("Scroll did not follow "+JSON.stringify([top,app.layout("id:markdown-body"),app.texts().slice(-8)]))
+await app.waitUntil(()=>app.layout("id:markdown-body")!.y < top-50)
+await app.wait(300)
+const moved = app.layout("id:markdown-body")!.y
+await app.wait(400)
+if(Math.abs(app.layout("id:markdown-body")!.y-moved)>2) throw Error("Split scroll bounced")
+await app.scroll("id:markdown-preview",-200)
+await app.waitUntil(()=>app.layout("id:markdown-body")!.y > moved+20)
+await app.setViewport(760,500)
+await app.waitUntil(()=>!app.count("Resize document preview"))
+await app.waitFor("File contents")
+await app.setViewport(1280,720)
+await app.waitFor("Resize document preview")
+""","Changes")
         doc.write_text("# Native reader\n\n| A | B |\n|---|---|\n| a | b |\n")
         drive("""
 await app.setViewport(1350,780)

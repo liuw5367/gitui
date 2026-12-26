@@ -88,6 +88,18 @@ export function Markdown(p: {
   const position = p.position;
   const linked = p.linked;
   effect(() => () => linked?.detach(1));
+  // 原生 Scroll 初次布局可能尚未滚动，先把可滚范围交给同步器。
+  let viewport = 0,
+    content = 0,
+    readerY = position?.readerY ?? 0;
+  function measure() {
+    if (viewport && content)
+      linked?.scroll(1, {
+        offset: { x: 0, y: readerY },
+        size: { width: 0, height: viewport },
+        contentSize: { width: 0, height: content },
+      });
+  }
   let ref: TextViewRef | undefined;
   const body = signal(p.text);
   effect(() => {
@@ -119,6 +131,11 @@ export function Markdown(p: {
     <Scroll
       class="flex-1"
       testID="markdown-preview"
+      onLayout={(e) => {
+        viewport = e.bounds.size.height;
+        measure();
+      }}
+      onScrollDragStart={() => linked?.claim(1)}
       onWheel={() => linked?.claim(1)}
       onMouseMove={(e) => {
         if (e.pressedButton) linked?.claim(1);
@@ -130,11 +147,17 @@ export function Markdown(p: {
         if (position?.readerY) node.scrollTo({ y: position.readerY, animated: false });
       }}
       onScroll={(e) => {
-        if (position) position.readerY = e.offset.y;
+        readerY = e.offset.y;
+        if (position) position.readerY = readerY;
         linked?.scroll(1, e);
       }}
     >
       <TextView
+        testID="markdown-body"
+        onLayout={(e) => {
+          content = e.bounds.size.height;
+          measure();
+        }}
         class="p-4"
         ref={(node) => {
           ref = node;
