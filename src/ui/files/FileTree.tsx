@@ -40,6 +40,7 @@ export function FileTree(p: {
   groups: Group[];
   state?: FileTreeState;
   select: (file: Change) => void;
+  pin?: (file: Change) => void;
   current?: Change | null;
   actions?: string[];
   run?: (file: Change, id: string) => void;
@@ -535,7 +536,11 @@ export function FileTree(p: {
                   e.pagePosition,
                 ).catch((error) => p.error?.(String(error)));
               }}
-              onPress={(e) => choose(row(), e.modifiers)}
+              onPress={(e) =>
+                e.clickCount === 2 && row().file && p.pin
+                  ? p.pin(row().file!)
+                  : choose(row(), e.modifiers)
+              }
             >
               <Icon
                 name={

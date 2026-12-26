@@ -734,8 +734,11 @@ function FilesPanel(p: { w: Workbench; gutter: number }) {
         select={(f) =>
           changes().get(f.path)?.source === "conflict"
             ? w.showInChanges(f.path)
-            : w.openEditor(f.path)
+            : w.previewFile(f.path)
         }
+        pin={(f) => {
+          if (changes().get(f.path)?.source !== "conflict") w.openEditor(f.path);
+        }}
         context={context}
         loading={w.busy().includes("Working files")}
         empty={w.errors()["Working files"] || "No files"}

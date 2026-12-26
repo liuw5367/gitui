@@ -10,6 +10,7 @@ export type Preferences = {
   family: string;
   spacing: number;
   wrap: boolean;
+  previewTabs: boolean;
   numbers: boolean;
   syntax: boolean;
 };
@@ -22,6 +23,7 @@ export const defaults: Preferences = {
   family: "Menlo",
   spacing: 7,
   wrap: false,
+  previewTabs: false,
   numbers: true,
   syntax: true,
 };
@@ -43,6 +45,7 @@ export function parsePreferences(
       spacing: spacings.includes(data.spacing) ? data.spacing : defaults.spacing,
       size: sizes.includes(data.size) ? data.size : 12,
       wrap: data.wrap === true,
+      previewTabs: data.previewTabs === true,
       numbers: data.numbers !== false,
       syntax: data.syntax !== false,
     };

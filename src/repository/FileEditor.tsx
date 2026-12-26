@@ -399,6 +399,7 @@ export function FileEditor(p: {
   function edit(value: string) {
     const doc = original();
     if (!doc || w.writing()) return;
+    if (w.temporaryTab() === doc.path) w.temporaryTab.set("");
     text.set(value);
     if (value === doc.text) w.fileDrafts.delete(doc.path);
     else w.fileDrafts.set(doc.path, { original: doc, text: value });
@@ -552,7 +553,9 @@ export function FileEditor(p: {
                           accessibilityLabel={"Tab " + tab().path}
                           tooltip={<Hint label={tab().path} />}
                           style={{ maxWidth: 190, height: 29 }}
-                          onPress={() => {
+                          onPress={(e) => {
+                            if (e.clickCount === 2 && w.temporaryTab() === tab().path)
+                              w.temporaryTab.set("");
                             if (current()?.path !== tab().path) show(tab());
                           }}
                         >
@@ -560,8 +563,11 @@ export function FileEditor(p: {
                           <Label
                             size="meta"
                             text={
-                              (modified(tab()) ? "● " : "") +
-                              (titles().get(tab().path) ?? tab().path)
+                              (modified(tab())
+                                ? "● "
+                                : w.temporaryTab() === tab().path
+                                  ? "◇ "
+                                  : "") + (titles().get(tab().path) ?? tab().path)
                             }
                           />
                         </View>
@@ -835,7 +841,16 @@ export function FileEditor(p: {
                 }}
                 class="px-1"
               >
-                <Icon name="FolderOpen" size={13} color={colors().muted} />
+                <View class="flex-row items-center gap-1" style={{ maxWidth: 180 }}>
+                  <Icon name="FolderOpen" size={13} color={colors().muted} />
+                  <If when={width() > 900}>
+                    <Label
+                      size="meta"
+                      text={(current()?.path ?? "").split("/").join(" › ")}
+                      tone="muted"
+                    />
+                  </If>
+                </View>
               </View>
               <If when={w.trail.forward()}>
                 <Button

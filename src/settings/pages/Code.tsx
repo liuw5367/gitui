@@ -97,6 +97,11 @@ export function EditorPage(p: Props) {
           />
           <Toggle label="Soft Wrap" value={p.value.wrap} change={(wrap) => p.change({ wrap })} />
         </View>
+        <Toggle
+          label="Use preview tab in Files"
+          value={p.value.previewTabs}
+          change={(previewTabs) => p.change({ previewTabs })}
+        />
         <Label
           size="meta"
           tone="muted"

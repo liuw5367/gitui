@@ -519,6 +519,7 @@ const zh: Record<string, string> = {
   "Font size": "字号",
   "Syntax highlighting": "语法高亮",
   "Line numbers": "行号",
+  "Use preview tab in Files": "在文件树中使用临时预览标签",
   "Soft Wrap": "自动换行",
   "Soft Wrap on": "自动换行：开",
   "Soft Wrap off": "自动换行：关",

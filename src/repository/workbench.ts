@@ -425,8 +425,28 @@ export class Workbench extends Session {
     if (this.tab() === "Files")
       void this.read("Working files", workFiles, (files) => this.workingFiles.set(files));
   }
+  temporaryTab = signal("");
+  previewFile(path: string) {
+    if (this.writing()) return;
+    if (!this.diffOptions().previewTabs) return this.openEditor(path);
+    const tabs = this.editorTabs();
+    if (tabs.some((f) => f.path === path)) {
+      const temporary = this.temporaryTab() === path;
+      this.openEditor(path);
+      if (temporary) this.temporaryTab.set(path);
+      return;
+    }
+    const previous = this.temporaryTab();
+    if (previous && !this.fileDrafts.has(previous)) {
+      this.editorTabs.set(tabs.filter((f) => f.path !== previous));
+      this.editorLocations.delete(previous);
+    }
+    this.openEditor(path);
+    this.temporaryTab.set(path);
+  }
   openEditor(path: string, line: number | null = null) {
     if (this.writing() || !path) return;
+    if (this.temporaryTab() === path) this.temporaryTab.set("");
     this.sidebar.set(true);
     this.recentFiles.set([path, ...this.recentFiles().filter((f) => f !== path)].slice(0, 30));
     this.lastEditor = path;
@@ -438,6 +458,7 @@ export class Workbench extends Session {
     this.editorPath.set(path);
   }
   closeEditor() {
+    this.temporaryTab.set("");
     this.editorTabs.set([]);
     this.editorLocations.clear();
     this.lastEditor = null;
