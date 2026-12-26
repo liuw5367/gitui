@@ -17,7 +17,12 @@ sh scripts/integration/shots.sh            # 运行截图场景并写入 files.l
 
 `scripts/check-ui.sh` 是日常检查入口。其他脚本按用途放在 `scripts/integration/`（原生集成与截图）、`scripts/performance/`（压力与内存验证）、`scripts/fixtures/`（样例仓库）和 `scripts/release/`（打包发布与更新验证）。
 
+系统 Git、临时根目录、探针 PATH 和 NSH 入口集中在 [probe_paths.py](../scripts/probe_paths.py)。Shell 测试的系统搜索路径由 [test-env.sh](../scripts/test-env.sh) 设置。客户端固定调用的 macOS 系统工具见 [platform.ts](../src/platform.ts)，修改时需同步核对 nsh.json 的执行权限。
+
 ## 专项验证
+
+- `python3 scripts/performance/lifecycle.py --cycles 20` 在临时目录构建独立签名测试包，验证写入时关窗保护、Gallery 独立存活、最后窗口退出、重启、配置与日志轮换。脚本使用临时配置，禁用联网检查。
+- `python3 scripts/performance/memory.py --images --image-count 100 --regions` 依次加载 100 对图片。该探针会特意保留无窗口进程以测量资源回收。
 
 以下命令从仓库根目录运行。页面测试按功能和模块拆分，每个场景使用独立临时仓库与内存测试存储，可按改动范围只运行相关部分，不会读取或改动本机 Zars 配置。[组件设计](components.md)和 [Diff 设计](diff.md)列出 Gallery 的验收项。交互依赖由 `nsh.lock` 固定，Lucide SVG 常量和许可位于 `src/ui/`。
 
