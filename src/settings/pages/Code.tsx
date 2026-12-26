@@ -95,7 +95,7 @@ export function EditorPage(p: Props) {
             value={p.value.syntax}
             change={(syntax) => p.change({ syntax })}
           />
-          <Toggle label="Soft wrap" value={p.value.wrap} change={(wrap) => p.change({ wrap })} />
+          <Toggle label="Soft Wrap" value={p.value.wrap} change={(wrap) => p.change({ wrap })} />
         </View>
         <Label
           size="meta"

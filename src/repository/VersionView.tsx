@@ -21,11 +21,11 @@ import { diffStyles } from "../ui/diff/display";
 import type { Workbench } from "./workbench";
 
 export const versionActions = [
-  "Compare with Local",
+  "Compare with Working Tree",
   "Compare with Commit…",
-  "Compare previous version",
-  "Blame",
-  "Restore file…",
+  "Compare with Previous Revision",
+  "Annotate with Git Blame",
+  "Restore File…",
 ];
 export const localVersionActions = [
   "HEAD → Working Tree",
@@ -146,8 +146,9 @@ export function VersionView(p: { w: Workbench; request: Request }) {
       true,
     );
   }
-  if (mode === "Blame") return <Blame w={w} sha={revision.sha} path={file.path} close={close} />;
-  if (mode === "Compare previous version") {
+  if (mode === "Annotate with Git Blame")
+    return <Blame w={w} sha={revision.sha} path={file.path} close={close} />;
+  if (mode === "Compare with Previous Revision") {
     const rows = w.history();
     const i = rows.findIndex((c) => c.sha === revision.sha);
     const previous = rows[i + 1];
@@ -161,7 +162,7 @@ export function VersionView(p: { w: Workbench; request: Request }) {
       path.set(previous.historicalPath);
       compareCommit();
     } else {
-      caption.set(t("File history"));
+      caption.set(t("Show File History"));
       void w.read(
         "Version",
         (git) =>
@@ -178,7 +179,7 @@ export function VersionView(p: { w: Workbench; request: Request }) {
         },
       );
     }
-  } else if (mode === "Restore file…") {
+  } else if (mode === "Restore File…") {
     caption.set(t("Working Tree") + " → " + shortSha(revision.sha));
     void w.read(
       "Version",
@@ -198,7 +199,7 @@ export function VersionView(p: { w: Workbench; request: Request }) {
     previous = current;
     untracked(() => {
       if (local) compareLocal();
-      else if (mode === "Compare with Local") compare([revision.sha, "--", file.path]);
+      else if (mode === "Compare with Working Tree") compare([revision.sha, "--", file.path]);
       else if (compared && !restore()) compareCommit(compared.id, compared.path);
     });
   });
@@ -230,8 +231,8 @@ export function VersionView(p: { w: Workbench; request: Request }) {
             save={save}
             nav={nav}
             expanded={expanded()}
-            fixedPatch={mode === "Restore file…"}
-            expand={mode === "Restore file…" ? undefined : () => expanded.set(true)}
+            fixedPatch={mode === "Restore File…"}
+            expand={mode === "Restore File…" ? undefined : () => expanded.set(true)}
             collapse={() => expanded.set(false)}
           />
         </If>

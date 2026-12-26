@@ -121,7 +121,7 @@ export function MergeHeaderTools(p: { state: MergeHeader }) {
         compact
         icon={s.expanded() ? "FoldVertical" : "UnfoldVertical"}
         selected={s.expanded()}
-        label={s.expanded() ? "Collapse" : "Full text"}
+        label={s.expanded() ? "Collapse Unchanged Lines" : "Show Full File"}
         action={s.toggleExpanded}
       />
     </View>

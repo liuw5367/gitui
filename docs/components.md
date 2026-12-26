@@ -144,3 +144,7 @@ Commit 详情使用紧凑 Sha，复制完整 ID。FileTree 只在分组启用 su
 Comparison 按起点、终点垂直排列。优先从 History 和已选提交取摘要，再按固定 SHA 批量补齐缺失项。比较方向不表示父子关系。ChangeRevision 与文件版本比较共用单个提交表达式解析。
 
 CommitReview 显示即将提交的文件范围与只读差异。CommitPreview 仍用于同步和分支操作中的历史提交列表。预览关闭后取消当前读取，Esc 优先关闭弹层。
+
+### Git 菜单用词
+
+菜单使用动词开头的英文标题，需要用户继续输入或确认时加省略号。分组使用 Untracked Files，移动目标放在 Move to 中。Include / Exclude 管理提交范围，Stage / Unstage 操作 Index。Working Tree 指磁盘工作区，未保存的 Editor 草稿单独说明。历史操作用 Cherry-Pick、Revert、Restore、Reset 表达不同结果，显示名称与 Git 命令及改写操作标识分别维护。常驻选项使用短标签，Skip hooks 的提示说明具体跳过的钩子。

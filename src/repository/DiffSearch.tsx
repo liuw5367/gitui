@@ -35,8 +35,8 @@ export function diffSearch(
           class="flex-1"
           style={searchStyle()}
           value={query()}
-          accessibilityLabel="Find in changes"
-          placeholder={t("Find in changes")}
+          accessibilityLabel="Find in Changes"
+          placeholder={t("Find in Changes")}
           onChange={(e) => query.set(e.value)}
           onSubmit={() => findChange(1)}
         />

@@ -105,7 +105,7 @@ function Examples() {
             action={() => feedback.set("Refreshed")}
           />
           <Button
-            label="Soft wrap"
+            label="Soft Wrap"
             compact
             icon="WrapText"
             selected={wrap()}

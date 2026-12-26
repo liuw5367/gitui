@@ -69,7 +69,7 @@ await app.waitUntil(()=>app.texts().includes("Pop stash succeeded"))
     check()
     drive("""
 await app.rightClick("Incoming change")
-await app.chooseMenuItem("Cherry-pick")
+await app.chooseMenuItem("Cherry-Pick")
 await app.waitUntil(()=>app.texts().includes("Cherry-pick succeeded"))
 ""","Changes")
     check()

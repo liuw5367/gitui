@@ -148,7 +148,7 @@ export function installMenu(reopen: () => void, gallery: () => void) {
           divider,
           item("merge", "Merge into Current…", "合并到当前分支…"),
           item("rebase", "Rebase Current onto…", "将当前分支变基到…"),
-          item("pick", "Cherry-pick…", "拣选提交…"),
+          item("pick", "Cherry-Pick…", "拣选提交…"),
         ],
       },
       {

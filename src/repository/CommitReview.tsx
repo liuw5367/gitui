@@ -215,7 +215,7 @@ export function CommitReview(p: { w: Workbench; amend: string }) {
                     <If when={patch()}>
                       <Button
                         compact
-                        label="Find in changes"
+                        label="Find in Changes"
                         icon="Search"
                         selected={searchOpen()}
                         action={() => searchOpen.set(!searchOpen())}
@@ -236,7 +236,7 @@ export function CommitReview(p: { w: Workbench; amend: string }) {
                     <If when={expanded() && !patch() && note() !== t("Loading…")}>
                       <Button
                         compact
-                        label="Collapse"
+                        label="Collapse Unchanged Lines"
                         icon="FoldVertical"
                         action={() => show(data(), current()!)}
                       />

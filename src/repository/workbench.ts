@@ -1052,7 +1052,10 @@ export class Workbench extends Session {
       (revision) => {
         if (revision && file === this.active() && !this.writing())
           this.version.set({
-            file: mode === "Blame" && file.oldPath ? { ...file, path: file.oldPath } : file,
+            file:
+              mode === "Annotate with Git Blame" && file.oldPath
+                ? { ...file, path: file.oldPath }
+                : file,
             revision,
             mode,
           });

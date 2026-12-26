@@ -123,7 +123,7 @@ export function Sidebar(p: { model: Workspace }) {
             </Selectable>
             <View class="flex-row items-center">
               <Label text={w.commit().sha.slice(0, 8)} mono size="meta" tone="accent" />
-              <CopyButton label="Copy SHA" text={w.commit().sha} />
+              <CopyButton label="Copy Commit Hash" text={w.commit().sha} />
             </View>
           </View>
           <Files title="Changed files" model={w} files={w.commit().files} />

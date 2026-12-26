@@ -13,8 +13,8 @@ export const actions = {
   snapshot: ["Application", "Toggle repository tree", "切换提交完整仓库", "mod+4"],
   commit: ["Commit", "Commit checked files", "提交所选文件", "mod+enter"],
   save: ["Editor", "Save file", "保存文件", "mod+s"],
-  previous: ["Diff viewer", "Previous change", "上一处变更", "mod+["],
-  next: ["Diff viewer", "Next change", "下一处变更", "mod+]"],
+  previous: ["Diff viewer", "Previous Change", "上一处变更", "mod+["],
+  next: ["Diff viewer", "Next Change", "下一处变更", "mod+]"],
   previousConflict: ["Merge", "Previous conflict", "上一个冲突", "mod+alt+["],
   nextConflict: ["Merge", "Next conflict", "下一个冲突", "mod+alt+]"],
 } as const;

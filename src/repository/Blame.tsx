@@ -36,7 +36,7 @@ export function Blame(p: { w: Workbench; sha: string; path: string; close: () =>
         class="flex-row items-center gap-2 px-3 h-10"
         style={{ backgroundColor: colors().toolbar }}
       >
-        <Label text={t("Blame") + " · " + shortSha(p.sha)} bold />
+        <Label text={t("Git Blame") + " · " + shortSha(p.sha)} bold />
         <Label text={p.path} grow />
         <Button
           label="Previous page"

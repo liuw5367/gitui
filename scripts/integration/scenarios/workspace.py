@@ -50,7 +50,7 @@ SHOT resized
 await app.press("新名称.txt")
 await app.waitUntil(() => app.texts().includes("Renamed without text changes"))
 await app.press("App.tsx")
-await app.waitFor("Previous change")
+await app.waitFor("Previous Change")
 """
 
 

@@ -24,7 +24,7 @@ export function DiffToolbar(p: {
       <If when={p.lines}>
         <Button
           compact
-          label="Select changes…"
+          label="Select Changes…"
           icon="SquareCheck"
           disabled={p.lines?.disabled}
           action={() => p.selectLines?.()}
@@ -33,7 +33,7 @@ export function DiffToolbar(p: {
       <If when={p.nav.stats().hunks}>
         <Button
           compact
-          label="Previous change"
+          label="Previous Change"
           shortcut={shortcutLabel("previous")}
           icon="ArrowUp"
           action={() => void p.nav.jump(false)}
@@ -52,7 +52,7 @@ export function DiffToolbar(p: {
         </View>
         <Button
           compact
-          label="Next change"
+          label="Next Change"
           shortcut={shortcutLabel("next")}
           icon="ArrowDown"
           action={() => void p.nav.jump(true)}
@@ -64,7 +64,7 @@ export function DiffToolbar(p: {
         <Button
           compact
           selected={p.expanded}
-          label={p.expanded ? "Collapse" : "Full text"}
+          label={p.expanded ? "Collapse Unchanged Lines" : "Show Full File"}
           icon={p.expanded ? "FoldVertical" : "UnfoldVertical"}
           action={() => (p.expanded ? p.collapse?.() : p.expand?.())}
         />

@@ -436,7 +436,7 @@ function Preview(p: {
               <If when={file().source !== "conflict" && !file().object && !preview().media}>
                 <Button
                   compact
-                  label="Find in changes"
+                  label="Find in Changes"
                   icon="Search"
                   disabled={!patch()}
                   action={() => searchOpen.set(!searchOpen())}
@@ -455,7 +455,7 @@ function Preview(p: {
                 <Button
                   compact
                   icon="RotateCcwClock"
-                  label="File history"
+                  label="Show File History"
                   action={() => w.follow(file())}
                 />
               </If>

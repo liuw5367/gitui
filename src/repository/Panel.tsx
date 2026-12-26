@@ -220,12 +220,12 @@ export function Panel(p: { w: Workbench; width: number }) {
       }
       if (w.headSha() && file.source !== "untracked" && file.status !== "A") {
         const path = file.oldPath ?? file.path;
-        open.push(entry("File history", () => w.follow({ ...file, path })));
+        open.push(entry("Show File History", () => w.follow({ ...file, path })));
         if (!file.binary && file.source !== "conflict")
           open.push(
-            entry("Blame", () => {
+            entry("Annotate with Git Blame", () => {
               w.showFile(file);
-              w.compareLocal(file, "Blame");
+              w.compareLocal(file, "Annotate with Git Blame");
             }),
           );
       }

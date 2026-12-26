@@ -64,7 +64,10 @@ function refMenu(w: Workbench, ref: Ref): MenuItem[] {
           },
         ]
       : []),
-    { label: t("Compare with Local"), onSelect: () => w.compareBranch({ from: to, to: null }) },
+    {
+      label: t("Compare with Working Tree"),
+      onSelect: () => w.compareBranch({ from: to, to: null }),
+    },
     { label: t("Compare from branch"), onSelect: () => w.dialog.set({ compareTo: ref }) },
   ];
   return [
@@ -128,7 +131,7 @@ export function context(w: Workbench, target: Target, e: ContextMenuEvent) {
     action("Create", t("New branch")),
     action("Tag", t("New tag")),
     separator,
-    action("Cherry-pick", t("Cherry-pick")),
+    action("Cherry-pick", t("Cherry-Pick")),
     action("Detach", t("Checkout commit")),
     action("Merge", t("Merge into current")),
     action("Rebase", t("Rebase current onto")),
@@ -144,11 +147,11 @@ export function context(w: Workbench, target: Target, e: ContextMenuEvent) {
       submenu: resetModes.map((mode) => action(mode.action, t(mode.label))),
     },
     separator,
-    { label: t("Edit commit message"), onSelect: () => rewrite("Edit message") },
-    multiple && { label: t("Squash commits"), onSelect: () => rewrite("Squash") },
-    { label: t("Interactive rebase"), onSelect: () => rewrite("Interactive rebase") },
+    { label: t("Edit Commit Message…"), onSelect: () => rewrite("Edit message") },
+    multiple && { label: t("Squash Commits…"), onSelect: () => rewrite("Squash") },
+    { label: t("Interactive Rebase…"), onSelect: () => rewrite("Interactive rebase") },
     w.undo()?.sha === target.sha && {
-      label: t("Undo last rewrite"),
+      label: t("Undo Last History Rewrite…"),
       onSelect: () => w.restoring.set(true),
     },
   ]);

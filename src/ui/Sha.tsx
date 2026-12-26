@@ -11,7 +11,7 @@ export function HistorySha(p: { value: string }) {
     <View
       role="button"
       accessibilityLabel={"Copy history SHA " + shortSha(p.value)}
-      tooltip={<Hint label="Copy full SHA" />}
+      tooltip={<Hint label="Copy Commit Hash" />}
       class="justify-center active:opacity-60"
       onMouseEnter={() => hovered.set(true)}
       onMouseLeave={() => hovered.set(false)}
@@ -34,7 +34,7 @@ export function Sha(p: { value: string; label?: string; tiny?: boolean; toggle?:
           <ShortSha value={p.value} />
         </View>
       </If>
-      <CopyButton tiny={p.tiny} label={p.label ?? "Copy full SHA"} text={p.value} />
+      <CopyButton tiny={p.tiny} label={p.label ?? "Copy Commit Hash"} text={p.value} />
     </View>
   );
 }
