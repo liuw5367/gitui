@@ -1,6 +1,6 @@
 import { signal, View, keymap, cleanup } from "nsh";
 import { Input } from "nsh/base";
-import type { MenuItem } from "nsh/desktop";
+import { FileDialog as Picker, type MenuItem } from "nsh/desktop";
 import { run } from "process";
 import { destination, within, type FileRequest, type Operation } from "../git/fileOperation";
 import { imagePath } from "../git/media";
@@ -31,6 +31,11 @@ export function fileMenu(w: Workbench) {
           w.applyFilters();
         });
     } else {
+      const local = w.files().find((f) => f.path === path);
+      if (!tab)
+        add("Open", () =>
+          local?.source === "conflict" ? w.showInChanges(path) : w.openEditor(path),
+        );
       if (tab) {
         add("Reveal in Files", () => {
           w.openEditor(path);
@@ -42,10 +47,34 @@ export function fileMenu(w: Workbench) {
         add("Copy absolute paths", () => void copy(absolute));
       }
       add("Open with default app", () => void openExternalFile(w.repo.root, path).catch(report));
-      const local = w.files().find((f) => f.path === path);
+      add(
+        "Open With…",
+        () =>
+          void Picker.openFile({
+            title: t("Open With…"),
+            directory: "/Applications",
+            filters: [{ name: t("Applications"), extensions: ["app"] }],
+          })
+            .then(async (app) => {
+              if (!app) return;
+              if (!app.startsWith("/") || !app.endsWith(".app"))
+                throw Error(t("Choose an application"));
+              const result = await run("/usr/bin/open", ["-a", app, absolute], {
+                timeoutMs: 10000,
+              });
+              if (result.code) throw Error(result.stderr || t("Could not open file"));
+            })
+            .catch(report),
+      );
+      menu.push({ type: "separator" });
       const file = local ?? { path, status: "", source: "work" as const };
       if (local) add("Show in Changes", () => w.showInChanges(path));
       if (local?.source !== "untracked" && local?.source !== "conflict" && local?.status !== "A") {
+        if (w.headSha())
+          add("Compare with HEAD", () => {
+            w.switchPanel("Changes");
+            w.compareLocal(file, "HEAD → Working Tree", true);
+          });
         add("Show File History", () => w.follow(file));
         if (!file.binary && !imagePath(path))
           add("Annotate with Git Blame", () => {
