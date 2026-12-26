@@ -10,7 +10,7 @@ import { ChangeStats } from "./ChangeStats";
 import { fileIcon, statusLabel, statusTone } from "./appearance";
 import { cleanup, computed, effect, List, signal, untracked, View } from "nsh";
 import { Input } from "nsh/base";
-import type { InputRef, ListRef, Modifiers } from "nsh/types";
+import type { ViewRef, InputRef, ListRef, Modifiers } from "nsh/types";
 import { colors, glyph, layout, transition } from "../../design/theme";
 import { searchStyle, Button, Label } from "../Controls";
 import { Icon } from "../Icon";
@@ -78,6 +78,7 @@ export function FileTree(p: {
   const copy = useCopy();
   const saved = p.state;
   const mode = signal<Mode>(saved?.mode ?? "Tree");
+  let treeFocus: ViewRef | undefined;
   let searchInput: InputRef | undefined;
   const query = signal(saved?.search ?? "");
   const filter = signal(query());
@@ -395,7 +396,9 @@ export function FileTree(p: {
     if (p.check) {
       if (mods.platform && key.toLowerCase() === "f") return searchInput?.focus();
       if (mods.platform && key.toLowerCase() === "a") {
-        selected.set(new Set(items.filter((r) => r.file).map((r) => r.id)));
+        const files = items.filter((r) => r.file);
+        if (!row.file && files.length) cursor.set(files[0].id);
+        selected.set(new Set(files.map((r) => r.id)));
         return;
       }
       if (key === "Escape") {
@@ -628,6 +631,17 @@ export function FileTree(p: {
       </If>
       <View
         class="flex-1"
+        // 让列表容器持有键盘焦点，虚拟列表回收行后仍可继续导航。
+        focusable={!!p.check}
+        ref={(node) => {
+          treeFocus = node;
+        }}
+        captureKeys={p.check ? ["space", "enter", "mod+a", "mod+down"] : undefined}
+        onKeyDown={(e) => {
+          if (!p.check || e.isComposing) return;
+          const row = visible().find((i) => i.id === cursor());
+          if (row) move(row, e.code === "Space" ? " " : e.key, e.modifiers);
+        }}
         canDrop={
           p.moveToList
             ? (value) => Array.isArray((value as { gituiPaths?: unknown })?.gituiPaths)
@@ -675,7 +689,7 @@ export function FileTree(p: {
                     : undefined
                 }
                 role="button"
-                focusable
+                focusable={!p.check}
                 accessibilityLabel={row().file?.path ?? row().title}
                 class="flex-1 flex-row items-center gap-1 rounded-md hover:bg-black/5 dark:hover:bg-white/10 data-drag-over:bg-blue-500/20"
                 dragValue={drag(row())}
@@ -718,6 +732,7 @@ export function FileTree(p: {
                       : undefined,
                 }}
                 onKeyDown={(e) =>
+                  !p.check &&
                   move(visible().find((i) => i.id === cursor()) ?? row(), e.key, e.modifiers)
                 }
                 onContextMenu={(e) => {
@@ -778,11 +793,11 @@ export function FileTree(p: {
                     e.pagePosition,
                   ).catch((error) => p.error?.(String(error)));
                 }}
-                onPress={(e) =>
-                  e.clickCount === 2 && row().file && p.pin
-                    ? p.pin(row().file!)
-                    : choose(row(), e.modifiers)
-                }
+                onPress={(e) => {
+                  if (e.clickCount === 2 && row().file && p.pin) return p.pin(row().file!);
+                  choose(row(), e.modifiers);
+                  if (p.check) treeFocus?.focus();
+                }}
               >
                 <Icon
                   name={
