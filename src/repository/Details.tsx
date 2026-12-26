@@ -1,15 +1,15 @@
-import { t } from "../settings/i18n";
+import { t, chinese } from "../settings/i18n";
 import { childCommits } from "../git/history";
 import { MenuTrigger } from "../ui/MenuTrigger";
 import { ContainingBranches } from "./ContainingBranches";
 import { uiFamily } from "../design/appearance";
-import { chinese } from "../settings/i18n";
+
 import { formatDate } from "../settings/format";
 import { Sha } from "../ui/Sha";
-import { signal, Scroll, Text, View } from "nsh";
+import { effect, signal, Scroll, Text, View } from "nsh";
 import { colors, type } from "../design/theme";
 import { shortSha } from "../git/parse";
-import { Selectable } from "../ui/Copy";
+import { CopyButton, Selectable } from "../ui/Copy";
 import { Button, Label } from "../ui/Controls";
 import { ChangeStats } from "../ui/files/ChangeStats";
 import type { Workbench } from "./workbench";
@@ -19,6 +19,11 @@ export function Details(p: { w: Workbench; gutter: number }) {
   const expanded = signal("");
   const w = p.w;
   const children = signal<{ sha: string; ids: string[] } | null>(null);
+  effect(() => {
+    void w.refs();
+    void w.selected();
+    children.set(null);
+  });
   const sum = (key: "added" | "deleted") => w.detail().files.reduce((n, f) => n + (f[key] ?? 0), 0);
   return (
     <If when={w.selected()}>
@@ -231,6 +236,13 @@ export function Details(p: { w: Workbench; gutter: number }) {
                 toggle={() => expanded.set(expanded() === commit().sha ? "" : commit().sha)}
               />
               <View class="flex-1" />
+              <If when={!w.selectedStash() && !w.range()}>
+                <CopyButton
+                  tiny
+                  label="Copy commit message"
+                  text={commit().title + (w.detail().body ? "\n\n" + w.detail().body : "")}
+                />
+              </If>
               <If when={!w.tree()}>
                 <ChangeStats summary added={sum("added")} deleted={sum("deleted")} />
               </If>

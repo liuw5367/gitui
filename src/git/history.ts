@@ -159,7 +159,9 @@ export async function history(
   const page = result.slice(0, pageSize);
   // 至少四位十六进制字符才额外尝试用 Git 解析短提交号。
   if (!offset && isSha(text)) {
-    const hit = await commitById(git, text).catch(() => undefined);
+    const candidate = await commitById(git, text.toLowerCase()).catch(() => undefined);
+    // 纯十六进制的同名分支也能被 Git 解析，只有对象前缀确实匹配才视为 SHA。
+    const hit = candidate?.sha.startsWith(text.toLowerCase()) ? candidate : undefined;
     // SHA 只替代消息条件。首父、路径等条件需要沿相同的历史遍历判断。
     if (
       hit &&
@@ -179,7 +181,9 @@ export async function history(
       });
       if (!found) return { rows: page, more: result.length > pageSize };
     }
-    if (hit && !page.some((c) => c.sha === hit.sha)) {
+    if (hit) {
+      const i = page.findIndex((c) => c.sha === hit.sha);
+      if (i >= 0) page.splice(i, 1);
       page.unshift(hit);
       return { rows: page, more: result.length > pageSize, pinned: hit.sha };
     }

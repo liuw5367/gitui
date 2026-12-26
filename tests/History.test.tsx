@@ -128,3 +128,54 @@ test("comparison preserves direction for both trees and renamed binary files", (
   expect(targets({ ...f, status: "D" }, null).length).toBe(1);
   expect(targets({ ...f, status: "A" }, null)[0].ref).toBe(a.sha);
 });
+
+import { historyOffset, childCommits } from "../src/git/history";
+import type { Git } from "../src/git/executor";
+import { fromBase } from "../src/git/range";
+
+test("filtered navigation handles split records and rejects a vanished commit", async () => {
+  let args: string[] = [];
+  const git = {
+    run: async (a: string[], opts: { chunk: (v: string) => void }) => {
+      args = a;
+      opts.chunk("first\nsecond\nta");
+      opts.chunk("rget\nlast\n");
+      return "";
+    },
+  } as unknown as Git;
+  const q = { text: "review", options: { path: "src", firstParent: true } };
+  expect(await historyOffset(git, "target", 2, q)).toBe(2);
+  expect(args.slice(2).join()).toBe(filters(q).join());
+  let missing = "";
+  try {
+    await historyOffset(git, "gone", 2, q);
+  } catch (e) {
+    missing = String(e);
+  }
+  expect(missing.includes("Target moved")).toBe(true);
+  await historyOffset(git, "first", 2, { ...q, file: { revision: "HEAD", path: "file name" } });
+  expect(args.slice(-4).join()).toBe("--follow,HEAD,--,file name");
+});
+
+test("child traversal matches the full parent and accepts split output", async () => {
+  const git = {
+    run: async (_: string[], opts: { chunk: (v: string) => void }) => {
+      opts.chunk("ab12 other\nab chi");
+      opts.chunk("ld1 child2\n");
+      return "";
+    },
+  } as unknown as Git;
+  expect((await childCommits(git, "ab")).join()).toBe("child1,child2");
+});
+
+test("multiple best ancestors do not silently select an arbitrary merge base", async () => {
+  const git = { run: async () => "a\nb\n" } as unknown as Git;
+  const end = { label: "tip", sha: "a".repeat(40) };
+  let failed = false;
+  try {
+    await fromBase(git, { from: end, to: end });
+  } catch {
+    failed = true;
+  }
+  expect(failed).toBe(true);
+});

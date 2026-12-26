@@ -2,6 +2,7 @@ import { settings } from "./store";
 
 // 仅翻译界面文案。文件名、提交内容、分支名、用户输入和 Git 原始输出保持原样。
 const zh: Record<string, string> = {
+  "Copy commit message": "复制提交信息",
   "Compare revision": "比较版本",
   "Merge base": "共同祖先",
   "Swap sides": "交换方向",

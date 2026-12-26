@@ -1,3 +1,4 @@
+import { Spinner } from "../ui/Spinner";
 import { stashRowKey } from "../git/stash";
 import { stashMenu } from "./StashManager";
 import { splitPreference } from "../ui/split";
@@ -222,12 +223,10 @@ export function Timeline(p: { w: Workbench }) {
           )}
         </If>
         <If when={!p.w.fileScope()}>
-          <Label
-            text={p.w.busy().includes("History") ? "…" : String(p.w.historyTotal() ?? "…")}
-            tone="muted"
-            size="meta"
-            grow
-          />
+          <Label text={String(p.w.historyTotal() ?? "…")} tone="muted" size="meta" grow />
+          <If when={p.w.busy().includes("History")}>
+            <Spinner size={12} />
+          </If>
           <Each of={["Branches", "Authors"]}>
             {(tab) => {
               const count = () =>
@@ -288,6 +287,7 @@ export function Timeline(p: { w: Workbench }) {
               value={p.w.search()}
               placeholder={t(wide() ? "Message or SHA" : "Search commits")}
               onChange={(e) => {
+                p.w.exactSha.set("");
                 p.w.search.set(e.value);
                 p.w.cancel("History");
                 p.w.cancel("History count");
@@ -297,7 +297,8 @@ export function Timeline(p: { w: Workbench }) {
                 const owner = p.w;
                 const text = e.value;
                 delay = setTimeout(() => {
-                  if (p.w === owner && owner.search() === text) owner.applyFilters();
+                  if (p.w === owner && owner.search() === text && !owner.fileScope())
+                    owner.applyFilters();
                 }, 240);
               }}
               style={searchStyle(wide() ? 190 : 104)}
@@ -322,6 +323,14 @@ export function Timeline(p: { w: Workbench }) {
             size="meta"
             grow
           />
+          <If when={!!p.w.exactSha() && !p.w.fileScope()}>
+            <Button
+              small
+              labelSize="small"
+              label={"SHA · " + p.w.exactSha().slice(0, 8)}
+              action={() => p.w.jump(p.w.exactSha())}
+            />
+          </If>
           <If when={wide()}>
             <View class="self-stretch justify-center" style={{ width: author.value() }}>
               {grip(author)}

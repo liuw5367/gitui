@@ -1,4 +1,5 @@
 """仅在临时仓库构造第二父、符号引用和仅有标签的历史。"""
+from scenarios.common import ENV, run_steps
 import os
 import subprocess
 import tempfile
@@ -7,7 +8,7 @@ from pathlib import Path
 os.chdir(Path(__file__).resolve().parents[2])
 with tempfile.TemporaryDirectory(dir="/private/tmp") as root:
     def git(*args):
-        return subprocess.check_output(["/usr/bin/git", *args], cwd=root).decode().strip()
+        return subprocess.check_output(["/usr/bin/git", *args], cwd=root,env=ENV).decode().strip()
 
     git("init", "-qb", "main")
     git("config", "user.name", "Fixture")
@@ -43,6 +44,8 @@ await app.press("Open")
 await app.waitFor("Secondary")
 await app.press("Secondary")
 await app.waitFor("Show All (13)")
+await app.press("Copy commit message")
+await app.waitUntil(()=>app.clipboard()==="Secondary")
 await app.press("Show All (13)")
 await app.waitFor("Hide")
 await app.screenshot("files.local/shots/history-expanded.png")
@@ -120,6 +123,64 @@ await app.rightClick("Locate refs/heads/main >> nth=0")
 await app.chooseMenuItem("Compare from branch > topic")
 await app.waitUntil(()=>app.texts().includes("SECOND → TIP") && app.texts().includes("Changed files"))
 """
-    subprocess.run(["/opt/homebrew/bin/nsh", "test", "--target", "macos", "tests/DesktopPreview.tsx"],
-                   input=steps.replace("ROOT", root).replace("SECOND",second).replace("TIP",git("rev-parse","--short=8","main")), text=True, check=True)
+    steps += """
+await app.press("Separate")
+await app.press("Advanced filters")
+await app.press("Branches >> nth=1")
+await app.press("Current")
+await app.press("More")
+await app.press("First parent")
+await app.press("7 days")
+await app.press("Apply")
+await app.waitUntil(()=>app.texts().includes("Joined") && !app.texts().includes("Secondary") && !!app.layout("Loaded commits 1–3"))
+await app.type("Search commits","SECOND")
+await app.waitFor("No matching commits")
+await app.press("Clear filters")
+await app.waitFor("Secondary")
+await app.type("Search commits","SECOND")
+await app.waitFor("SHA · SECOND")
+await app.press("SHA · SECOND")
+await app.waitFor("Show All (13)")
+await app.press("Advanced filters")
+await app.press("Regex")
+await app.press("Match case")
+await app.press("Non-merges")
+await app.press("Apply")
+await app.type("Search commits","^Secon[d]ary$")
+await app.waitUntil(()=>app.texts().includes("Secondary") && !!app.layout("Loaded commits 1–1"))
+await app.clear("Search commits")
+await app.type("Search commits","^secondary$")
+await app.waitFor("No matching commits")
+await app.press("Clear filters")
+await app.waitFor("Ancestor")
+await app.press("Ancestor")
+await app.waitFor("Show All (13)")
+await app.press("Children")
+await app.waitFor("Choose child")
+await app.press("Choose child")
+await app.chooseMenuItem("SECOND")
+await app.waitUntil(()=>app.texts().includes("Secondary.txt") && !!app.layout("Show All (13)"))
+"""
+    steps += """
+await app.rightClick("id:history-list >> Secondary")
+await app.chooseMenuItem("New branch")
+await app.wait(250)
+await app.type("Branch name","extra")
+await app.press("Switch to new branch")
+await app.press("Create")
+await app.waitUntil(()=>app.texts().includes("Create succeeded"))
+await app.waitFor("Show All (14)")
+await app.rightClick("id:history-list >> Secondary")
+await app.chooseMenuItem("extra > Delete branch")
+await app.wait(250)
+await app.press("Confirm deletion")
+await app.press("Delete")
+await app.waitUntil(()=>app.texts().includes("Delete succeeded"))
+// 删除分支会按现有工作台约定重置导航，重新打开同一提交核对刷新结果。
+await app.press("id:history-list >> Secondary")
+await app.waitFor("Show All (13)")
+"""
+    run_steps(steps.replace("ROOT", root).replace("SECOND", second)
+              .replace("TIP", git("rev-parse", "--short=8", "main")), env=ENV)
     assert git("status", "--porcelain") == "M Secondary.txt"
+    assert not git("branch","--list","extra")

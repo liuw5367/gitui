@@ -535,10 +535,12 @@ export class Workbench extends Session {
   }
   private windowOptions = settings().performance;
   historyTotal = signal<number | null>(null);
+  exactSha = signal("");
   loadHistory(append = false, newer = false, locateSha = "", focusRevision = "", restore?: Visit) {
     if (append && (!this.more() || this.busy().includes("History"))) return;
     if (newer && (!this.start() || this.busy().includes("History"))) return;
     if (!newer && !append) {
+      this.exactSha.set("");
       this.cancel("History count");
       this.historyTotal.set(null);
       this.more.set(false);
@@ -639,6 +641,7 @@ export class Workbench extends Session {
         }
         this.more.set(newer ? trimmed || this.more() : page.more);
         if (!append && !newer) {
+          this.exactSha.set((offset ? undefined : page.pinned) ?? "");
           if (!page.more) this.historyTotal.set(offset + items.size);
           else
             void this.read(
@@ -688,6 +691,7 @@ export class Workbench extends Session {
     );
     if (tab !== this.tab()) transition();
     this.tab.set(tab);
+    this.cancel("Children");
     this.cancel("Merge base");
     this.cancel("Details");
     this.showFile(null);
@@ -1040,6 +1044,10 @@ export class Workbench extends Session {
     this.historyAfterWrite = "";
     if (focus) this.resetNavigation();
     this.loadHistory(false, false, "", focus);
+    // 固定版本比较不随 HEAD 漂移。工作区一端必须使用刷新的磁盘状态。
+    const range = this.range();
+    if (range && (!range.from || !range.to) && this.tab() === "Commit")
+      this.showTab("Commit", this.visit());
     this.cancel("Statistics");
     void this.read(
       "Changes",
