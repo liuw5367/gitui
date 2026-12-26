@@ -1,6 +1,10 @@
 import type { Change } from "../../git/parse";
 export type Mode = "List" | "Tree" | "Compact";
 export interface FileTreeState {
+  kind?: string;
+  selected?: Set<string>;
+  cursor?: string;
+  anchor?: string;
   mode?: Mode;
   search?: string;
   rootOnly?: boolean;

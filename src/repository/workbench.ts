@@ -414,6 +414,7 @@ export class Workbench extends Session {
     );
     if (focus && !this.disposed) this.openEditor(focus);
   }
+  workViews = new Map<string, FileTreeState>();
   filesTree: FileTreeState = {};
   workingFiles = signal<Change[]>([]);
   quickFile = signal(false);

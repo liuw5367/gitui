@@ -633,6 +633,7 @@ export function Panel(p: { w: Workbench; width: number }) {
         style={{ display: changes() || commit() ? "flex" : "none", flexDirection: "column" }}
       >
         <FileTree
+          workViews={w.workViews}
           gutter={gutter}
           actions={
             commit() && !w.selectedStash() && (!w.range() || w.range()?.to)

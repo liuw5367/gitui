@@ -1,3 +1,4 @@
+import * as Storage from "../../settings/storage";
 import { MenuTrigger } from "../MenuTrigger";
 import { Checkbox } from "nsh/base";
 import { Mark, boxStyle, selectionState } from "../Check";
@@ -7,7 +8,7 @@ import { Hint } from "../Controls";
 import { chinese, t } from "../../settings/i18n";
 import { ChangeStats } from "./ChangeStats";
 import { fileIcon, statusLabel, statusTone } from "./appearance";
-import { cleanup, computed, effect, List, signal, View } from "nsh";
+import { cleanup, computed, effect, List, signal, untracked, View } from "nsh";
 import { Input } from "nsh/base";
 import type { InputRef, ListRef, Modifiers } from "nsh/types";
 import { colors, glyph, layout, transition } from "../../design/theme";
@@ -43,6 +44,7 @@ export async function reveal(paths: string[]) {
 export function FileTree(p: {
   groups: Group[];
   state?: FileTreeState;
+  workViews?: Map<string, FileTreeState>;
   select: (file: Change) => void;
   pin?: (file: Change) => void;
   current?: Change | null;
@@ -140,19 +142,85 @@ export function FileTree(p: {
   const resetKey = signal<string | undefined>(undefined);
   let sequence = p.revealSequence;
   let revealed = saved?.search ? (saved.path ?? "") : "";
+  // 两种工作区模式分别恢复视图。历史快照不复用工作区搜索，避免过滤掉新提交。
+  function remember() {
+    const key = resetKey();
+    if (key !== "work" && key !== "staging") return;
+    p.workViews?.set(key, {
+      mode: mode(),
+      rootOnly: rootOnly(),
+      closed: closed(),
+      search: query(),
+      kind: kind(),
+      selected: selected(),
+      cursor: cursor(),
+      anchor: anchor(),
+    });
+  }
+  cleanup(remember);
   effect(() => {
     const key = p.resetKey;
     if (key === undefined || key === resetKey()) return;
-    revealed = "";
-    clearFilters();
-    mode.set("Tree");
-    rootOnly.set(p.rootOnly ?? (key === "work" || key === "staging"));
-    closed.set(new Set());
-    selected.set(new Set());
-    cursor.set("");
-    anchor.set("");
-    resetKey.set(key);
+    untracked(() => {
+      remember();
+      const view = p.workViews?.get(key);
+      revealed = "";
+      kind.set(view?.kind ?? "all");
+      search(view?.search ?? "");
+      mode.set(view?.mode ?? "Tree");
+      rootOnly.set(view?.rootOnly ?? p.rootOnly ?? (key === "work" || key === "staging"));
+      closed.set(view?.closed ?? new Set());
+      selected.set(view?.selected ?? new Set());
+      cursor.set(view?.cursor ?? "");
+      anchor.set(view?.anchor ?? "");
+      resetKey.set(key);
+    });
   });
+  // 只持久化视图和目录开合。搜索词与选中项留在本次会话；用户开始操作后，迟到的读取作废。
+  effect(() => {
+    const key = resetKey();
+    if (!p.root || !p.workViews || (key !== "work" && key !== "staging")) return;
+    const storageKey = "changes.view.v1:" + key + ":" + p.root;
+    const original = untracked(() => closed());
+    let live = true;
+    if (!p.workViews.has(key))
+      void Storage.getItem(storageKey)
+        .then((raw) => {
+          if (
+            !live ||
+            !raw ||
+            closed() !== original ||
+            mode() !== "Tree" ||
+            query() ||
+            p.revealCurrent
+          )
+            return;
+          const view = JSON.parse(raw);
+          if (
+            !["List", "Tree", "Compact"].includes(view.mode) ||
+            typeof view.rootOnly !== "boolean" ||
+            !Array.isArray(view.closed) ||
+            !view.closed.every((id: unknown) => typeof id === "string")
+          )
+            return;
+          mode.set(view.mode);
+          rootOnly.set(view.rootOnly);
+          closed.set(new Set<string>(view.closed));
+        })
+        .catch(() => {});
+    cleanup(() => {
+      live = false;
+    });
+  });
+  // 仅在用户调整展开或布局时写入，避免每次刷新都序列化同一份状态。
+  function persistView() {
+    const key = resetKey();
+    if (!p.root || !p.workViews || (key !== "work" && key !== "staging")) return;
+    void Storage.setItem(
+      "changes.view.v1:" + key + ":" + p.root,
+      JSON.stringify({ mode: mode(), rootOnly: rootOnly(), closed: [...closed()] }),
+    ).catch((error) => p.error?.(String(error)));
+  }
   // 文件树完成数据源切换后再定位，避免新展开的目录被重置。
   if (saved)
     cleanup(() =>
@@ -257,6 +325,7 @@ export function FileTree(p: {
       else hidden.delete(row.id);
       transition("control");
       closed.set(hidden);
+      persistView();
       return;
     }
     let next = new Set<string>();
@@ -406,6 +475,7 @@ export function FileTree(p: {
               rootOnly.set(false);
               closed.set(new Set());
             }
+            persistView();
           }}
         />
         <MenuTrigger
@@ -423,6 +493,7 @@ export function FileTree(p: {
               closed.set(new Set());
             }
             mode.set(e.id as Mode);
+            persistView();
           }}
         />
         <If when={p.repositoryTree}>
