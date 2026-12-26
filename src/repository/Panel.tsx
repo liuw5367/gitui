@@ -130,9 +130,41 @@ export function Panel(p: { w: Workbench; width: number }) {
       true,
     );
   }
+  // 扩大部分勾选前保留原范围，刷新、切换模式或重新选行后旧确认不可用。
+  const expansion = signal<{ count: number; apply: () => void } | null>(null);
+  effect(() => {
+    w.checked();
+    w.parts();
+    w.commitState();
+    w.tab();
+    expansion.set(null);
+  });
   function check(ids: Set<string>, touched: string[]) {
     if (!changes() || w.writing()) return;
-    if (!staging()) return w.checkFiles(ids, touched);
+    if (!staging()) {
+      const count = touched.filter((id) => ids.has(id) && mixed().has(id)).length;
+      if (!count) return w.checkFiles(ids, touched);
+      const parts = w.parts(),
+        checked = w.checked(),
+        state = w.commitState();
+      expansion.set({
+        count,
+        apply: () => {
+          expansion.set(null);
+          if (
+            changes() &&
+            !staging() &&
+            !w.writing() &&
+            state &&
+            state === w.commitState() &&
+            parts === w.parts() &&
+            checked === w.checked()
+          )
+            w.checkFiles(ids, touched);
+        },
+      });
+      return;
+    }
     const selected = new Set(touched);
     const files = actual(w.files().filter((f) => selected.has(identity(f))));
     const include = touched.some((id) => ids.has(id));
@@ -503,6 +535,24 @@ export function Panel(p: { w: Workbench; width: number }) {
       </If>
       <If when={w.tab() === "Changes"}>
         <ConfirmDiscard w={w} />
+        <If when={expansion()}>
+          {(request) => (
+            <View class="gap-1 p-2 rounded-md" style={{ backgroundColor: colors().canvas }}>
+              <Label
+                size="small"
+                text={
+                  chinese()
+                    ? "将 " + request().count + " 个部分勾选文件改为整文件？"
+                    : "Include all edits in " + request().count + " partially selected file(s)?"
+                }
+              />
+              <View class="flex-row gap-2 justify-end">
+                <Button label="Cancel" action={() => expansion.set(null)} />
+                <Button label="Include entire files" primary action={() => request().apply()} />
+              </View>
+            </View>
+          )}
+        </If>
         <If when={prompt()}>
           {(request) => (
             <View class="p-3 gap-2 rounded-md" style={{ backgroundColor: colors().canvas }}>
