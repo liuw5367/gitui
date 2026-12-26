@@ -630,6 +630,20 @@ export function Panel(p: { w: Workbench; width: number }) {
           error={(Menu) => w.errors.update((old) => ({ ...old, Menu }))}
           revealCurrent={changes() && !!w.revealChange()}
           current={w.active()}
+          pin={
+            changes()
+              ? (file) => {
+                  if (
+                    file.source === "conflict" ||
+                    file.submodule ||
+                    file.status === "D" ||
+                    file.path.endsWith("/")
+                  )
+                    return w.showFile(file);
+                  w.openEditor(file.path);
+                }
+              : undefined
+          }
           select={(f) => w.showFile(f)}
           loading={changes() && w.busy().includes("Changes")}
           clean={

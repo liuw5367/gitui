@@ -1,5 +1,5 @@
 import { test, expect, open } from "nsh/test";
-import { collapsedIds, firstTextFile, rows } from "../src/ui/files/tree";
+import { toggleScope, collapsedIds, firstTextFile, rows } from "../src/ui/files/tree";
 import { status } from "../src/git/parse";
 
 test("tree chains stop at files and search preserves collapsed IDs", () => {
@@ -136,4 +136,14 @@ test("refreshing changes keeps expanded folders", async () => {
   await app.press("Refresh changes");
   await app.wait(50);
   expect(app.texts()).toContain("leaf.ts");
+});
+
+test("keyboard inclusion cannot reach filtered or conflicting selections", () => {
+  const files = status(" M a/x\0 M b/y\0UU a/z\0");
+  const visible = rows([{ title: "Changes", files }], "List", "a/", new Set());
+  const selected = new Set(["work:a/x", "work:b/y", "conflict:a/z"]);
+  const { next, touched } = toggleScope(visible[1], visible, selected, new Set(["work:b/y"]));
+  expect(touched.join()).toBe("work:a/x");
+  expect(next.size).toBe(2);
+  expect(toggleScope(visible[1], visible, selected, next).next.has("work:b/y")).toBe(true);
 });

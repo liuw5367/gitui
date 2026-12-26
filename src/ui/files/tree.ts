@@ -211,3 +211,23 @@ export function firstTextFile(files: Change[]) {
   }
   return first;
 }
+
+// 键盘批量操作和右键只取仍然可见的选中行。冲突行只能查看，不能参与勾选。
+export function toggleScope(
+  row: Row,
+  visible: Row[],
+  selected: Set<string>,
+  checked: Set<string>,
+  mixed?: Set<string>,
+) {
+  const touched =
+    row.file && selected.has(row.id)
+      ? visible.flatMap((item) => (item.file && selected.has(item.id) ? (item.members ?? []) : []))
+      : (row.members ?? []);
+  const clear = touched.every((id) => checked.has(id) && !mixed?.has(id));
+  const next = new Set(checked);
+  for (const id of touched)
+    if (clear) next.delete(id);
+    else next.add(id);
+  return { next, touched };
+}

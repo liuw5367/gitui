@@ -9,12 +9,13 @@ import { ChangeStats } from "./ChangeStats";
 import { fileIcon, statusLabel, statusTone } from "./appearance";
 import { cleanup, computed, effect, List, signal, View } from "nsh";
 import { Input } from "nsh/base";
-import type { ListRef, Modifiers } from "nsh/types";
+import type { InputRef, ListRef, Modifiers } from "nsh/types";
 import { colors, glyph, layout, transition } from "../../design/theme";
 import { searchStyle, Button, Label } from "../Controls";
 import { Icon } from "../Icon";
 import { useCopy } from "../Copy";
 import {
+  toggleScope,
   collapsedIds,
   groupKey,
   identity,
@@ -72,6 +73,7 @@ export function FileTree(p: {
   const copy = useCopy();
   const saved = p.state;
   const mode = signal<Mode>(saved?.mode ?? "Tree");
+  let searchInput: InputRef | undefined;
   const query = signal(saved?.search ?? "");
   const filter = signal(query());
   let timer: number | undefined;
@@ -208,7 +210,7 @@ export function FileTree(p: {
     return row.file ? selection(row) : (row.members ?? []).flatMap((id) => byId().get(id) ?? []);
   }
   function drag(row: Row) {
-    if (!p.moveToList || (!row.file && !row.directory)) return;
+    if (filter() !== query() || !p.moveToList || (!row.file && !row.directory)) return;
     // 目录成员已经过分组和过滤，折叠状态不应改变移动范围。
     const gituiPaths = rowFiles(row)
       .filter((f) => f.source !== "conflict")
@@ -252,6 +254,35 @@ export function FileTree(p: {
   function move(row: Row, key: string, mods: Modifiers) {
     p.fileKey?.(row, key, mods);
     const items = visible();
+    if (p.check) {
+      if (mods.platform && key.toLowerCase() === "f") return searchInput?.focus();
+      if (mods.platform && key.toLowerCase() === "a") {
+        selected.set(new Set(items.filter((r) => r.file).map((r) => r.id)));
+        return;
+      }
+      if (key === "Escape") {
+        search("");
+        return;
+      }
+      if (key === " " || key === "Space") {
+        if (!p.disableCheck && filter() === query()) {
+          const { next, touched } = toggleScope(
+            row,
+            items,
+            selected(),
+            p.checked ?? new Set(),
+            p.mixed,
+          );
+          if (touched.length) p.check(next, touched);
+        }
+        return;
+      }
+      if (key === "Enter" || (mods.platform && key === "ArrowDown")) {
+        if (row.file && mods.platform && p.pin) p.pin(row.file);
+        else choose(row, mods);
+        return;
+      }
+    }
     let i = items.indexOf(row);
     if (key === "ArrowLeft" && !row.open) i = items.findIndex((r) => r.id === row.parent);
     else if (key === "ArrowDown" || (key === "ArrowRight" && row.open)) i++;
@@ -286,6 +317,12 @@ export function FileTree(p: {
         >
           <Icon name="Search" size={glyph.small} color={colors().muted} />
           <Input
+            ref={(node) => {
+              searchInput = node;
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") search("");
+            }}
             accessibilityLabel="Filter files"
             placeholder={t("Filter files")}
             class="flex-1"
@@ -429,7 +466,7 @@ export function FileTree(p: {
                 id={row().id}
                 toggle={() => toggle(row())}
                 staging={p.staging}
-                disabled={p.disableCheck}
+                disabled={p.disableCheck || filter() !== query()}
               />
             </If>
             <View
@@ -480,6 +517,7 @@ export function FileTree(p: {
                 move(visible().find((i) => i.id === cursor()) ?? row(), e.key, e.modifiers)
               }
               onContextMenu={(e) => {
+                if (filter() !== query()) return;
                 const file = row().file;
                 const path = file?.path ?? row().directory;
                 const files = rowFiles(row());
