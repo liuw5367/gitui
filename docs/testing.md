@@ -26,6 +26,8 @@ python3 scripts/integration/run.py diff                # 差异视图、工具�
 python3 scripts/integration/run.py output              # Git 输出日志、完整命令与输出、失败输出
 python3 scripts/integration/run.py repos               # 多仓库切换与历史导航
 python3 scripts/integration/run.py history             # 历史筛选、对比与文件历史
+python3 scripts/integration/run.py history-details     # 分支包含、父子导航、高级筛选与方向交换
+python3 scripts/integration/run.py history-large       # 100001 条历史、102 个分支、深页定位和返回
 python3 scripts/integration/run.py history-paging      # 大仓库历史分页与作者筛选
 python3 scripts/integration/run.py write               # 全部写入场景（提交、钩子、修订、推送与文件操作）
 python3 scripts/integration/run.py write-hooks         # 只跑提交钩子错误弹窗与修订
