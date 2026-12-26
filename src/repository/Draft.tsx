@@ -341,8 +341,12 @@ export function Draft(p: { w: Workbench; group: string }) {
           ]}
           onSelect={({ id }) => {
             const next = withPrefix(text(), id === "remove" ? "" : id);
-            if (next !== text()) edit(next);
             input?.focus();
+            if (next === text()) return;
+            if (!input) return edit(next);
+            // 只替换类型和范围，正文与输入法的撤销记录由原生输入框维护。
+            input.setSelection(0, commitPrefix(text())?.[0].length ?? 0);
+            input.insertText(id === "remove" ? "" : (commitPrefix(next)?.[0] ?? ""));
           }}
         />
         <MenuTrigger

@@ -173,6 +173,10 @@ for (const [item,result] of [["feat:","feat: Other draft"],["fix:","fix: Other d
   await app.chooseMenuItem(item)
   await app.waitUntil(()=>app.value("Draft")===result)
 }
+await app.keyboard.press("mod+z")
+await app.waitUntil(()=>app.value("Draft")==="fix: Other draft")
+await app.keyboard.press("mod+shift+z")
+await app.waitUntil(()=>app.value("Draft")==="Other draft")
 await app.press("Recent messages")
 await app.chooseMenuItem("Update workspace")
 await app.waitUntil(()=>app.value("Draft")==="Update workspace")
