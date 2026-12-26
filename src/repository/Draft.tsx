@@ -2,7 +2,7 @@ import { ChangeStats } from "../ui/files/ChangeStats";
 import { Icon } from "../ui/Icon";
 import { parsePatch } from "../git/partial";
 import { identity } from "../ui/files/tree";
-import { computed } from "nsh";
+
 import { MenuTrigger } from "../ui/MenuTrigger";
 import { Check } from "../ui/Check";
 import { command } from "../settings/commands";
@@ -14,7 +14,7 @@ import { chinese, t } from "../settings/i18n";
 import { commit, upstream } from "../git/write";
 import { Input } from "nsh/base";
 import { Button, Label } from "../ui/Controls";
-import { cleanup, View, signal } from "nsh";
+import { cleanup, computed, View, signal } from "nsh";
 import * as Storage from "../settings/storage";
 import { colors, type } from "../design/theme";
 import type { Workbench } from "./workbench";
@@ -22,7 +22,13 @@ import type { Workbench } from "./workbench";
 // 目录、分组组成稳定键，快速切换时不能把迟到结果写给其他分组。
 export function Draft(p: { w: Workbench; group: string }) {
   const key = "draft.v1:" + JSON.stringify([p.w.repo.root, p.group]);
-  const text = signal("");
+  const normal = signal("");
+  const amendment = signal("");
+  const amend = signal("");
+  const text = computed(() => (amend() ? amendment() : normal()));
+  const restore = signal<string | null>(null);
+  // 仅统计第一行的 Unicode 码点。推荐长度不影响提交和粘贴原文。
+  const length = computed(() => Array.from(text().split("\n", 1)[0]).length);
   let dirty = false;
   let edited = false;
   let timer: number | undefined;
@@ -34,12 +40,12 @@ export function Draft(p: { w: Workbench; group: string }) {
     clearTimeout(timer);
     if (!dirty) return;
     dirty = false;
-    const save = text() ? Storage.setItem(key, text()) : Storage.removeItem(key);
+    const save = normal() ? Storage.setItem(key, normal()) : Storage.removeItem(key);
     void save.catch(failed);
   }
   void Storage.getItem(key)
     .then((value) => {
-      if (!closed && !edited && value) text.set(value);
+      if (!closed && !edited && value) normal.set(value);
     })
     .catch(failed);
   cleanup(() => {
@@ -61,22 +67,26 @@ export function Draft(p: { w: Workbench; group: string }) {
     },
   );
   function edit(value: string) {
-    text.set(value);
+    if (amend()) {
+      amendment.set(value);
+      return;
+    }
+    normal.set(value);
     edited = dirty = true;
     clearTimeout(timer);
     timer = setTimeout(flush, 300);
   }
   const w = p.w;
-  const amend = signal("");
+
   const skip = signal(false);
   const pushAfterCommit = signal(false);
   const draftFocused = signal(false);
-  let previous = "";
+
   function toggleAmend() {
     if (w.writing() || w.busy().includes("Amend")) return;
     if (amend()) {
       amend.set("");
-      edit(previous);
+      restore.set(null);
       return;
     }
     const before = text();
@@ -86,7 +96,7 @@ export function Draft(p: { w: Workbench; group: string }) {
       (raw) => {
         if (closed || text() !== before) return;
         const [sha, body] = raw.split("\0");
-        previous = before;
+        restore.set(null);
         amend.set(sha);
         pushAfterCommit.set(false);
         edit(body.trimEnd());
@@ -159,11 +169,13 @@ export function Draft(p: { w: Workbench; group: string }) {
       const destination = sync ? await upstream(git) : null;
       await commit(git, files, message, state, target, bypass, parts, independent, expected);
       w.focusAfterWrite();
+      const unchanged = text() === message;
       amend.set("");
+      restore.set(null);
       skip.set(false);
       pushAfterCommit.set(false);
-      if (!closed && text() === message) {
-        if (settings().git.clearMessage) {
+      if (!closed && unchanged) {
+        if (!target && settings().git.clearMessage) {
           edit("");
           flush();
         }
@@ -172,6 +184,7 @@ export function Draft(p: { w: Workbench; group: string }) {
         );
       } else if (
         closed &&
+        !target &&
         settings().git.clearMessage &&
         (await Storage.getItem(key).catch(() => null)) === message
       ) {
@@ -205,6 +218,15 @@ export function Draft(p: { w: Workbench; group: string }) {
             if (canReview()) w.review.set({ amend: amend() });
           }}
         >
+          <If when={!w.lists().staging && p.group !== "default"}>
+            <View style={{ maxWidth: "35%" }}>
+              <Label
+                text={(w.lists().lists.find((l) => l.id === p.group)?.title ?? "") + " ·"}
+                size="meta"
+                tone="muted"
+              />
+            </View>
+          </If>
           <Label
             grow
             size="meta"
@@ -234,15 +256,38 @@ export function Draft(p: { w: Workbench; group: string }) {
           tone="muted"
           small
           accessibilityLabel="Recent messages"
-          disabled={!recent().length}
-          items={recent().map((m, i) => ({ id: String(i), label: m.split("\n")[0].slice(0, 72) }))}
-          onSelect={(e) => edit(recent()[Number(e.id)])}
+          disabled={!recent().length || !!w.writing()}
+          items={[
+            ...(restore() !== null
+              ? [{ id: "restore", label: chinese() ? "恢复原草稿" : "Restore draft" }]
+              : []),
+            ...recent().map((m, i) => ({
+              id: String(i),
+              label: m.split("\n")[0].slice(0, 72),
+              subtitle: m.split("\n").slice(1).join(" ").trim().slice(0, 80) || undefined,
+            })),
+          ]}
+          onSelect={(e) => {
+            if (e.id === "restore") {
+              edit(restore() ?? "");
+              restore.set(null);
+              return;
+            }
+            if (restore() === null) restore.set(text());
+            edit(recent()[Number(e.id)]);
+          }}
         />
       </View>
       <Input
         multiline
         accessibilityLabel="Draft"
-        placeholder={t("Commit message")}
+        placeholder={
+          canReview() && !text().trim()
+            ? chinese()
+              ? "请输入提交信息"
+              : "Enter a commit message"
+            : t("Commit message")
+        }
         value={text()}
         onFocus={() => draftFocused.set(true)}
         onBlur={() => {
@@ -262,7 +307,21 @@ export function Draft(p: { w: Workbench; group: string }) {
           fontSize: type.body,
         }}
       />
-      <View class="flex-row flex-wrap items-center gap-x-3 gap-y-1 py-1">
+      <If when={w.files().some((f) => f.source === "conflict")}>
+        <Label
+          size="small"
+          tone="modified"
+          text={chinese() ? "请先解决冲突" : "Resolve conflicts before committing"}
+        />
+      </If>
+      <If when={!!text() && !text().trim()}>
+        <Label
+          size="small"
+          tone="negative"
+          text={chinese() ? "提交信息不能为空" : "A commit message is required"}
+        />
+      </If>
+      <View class="flex-row flex-wrap items-center gap-x-2 gap-y-1 py-1">
         <Check
           small
           checked={!!amend()}
@@ -285,6 +344,10 @@ export function Draft(p: { w: Workbench; group: string }) {
           disabled={!!amend() || !!w.writing()}
           action={() => pushAfterCommit.set(!pushAfterCommit())}
         />
+        <If when={length() > 0}>
+          <View class="flex-1" />
+          <Label size="small" tone={length() > 72 ? "modified" : "muted"} text={length() + "/72"} />
+        </If>
       </View>
       <CommitBar amend={!!amend()} disabled={disabled()} submit={submit} />
     </View>
