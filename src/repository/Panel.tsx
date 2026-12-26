@@ -154,7 +154,7 @@ export function Panel(p: { w: Workbench; width: number }) {
       !!title &&
       ![
         "Conflicts",
-        "Unversioned Files",
+        "Untracked Files",
         "Changes",
         "Default Changelist",
         ...w.lists().lists.map((list) => list.title),
@@ -262,13 +262,14 @@ export function Panel(p: { w: Workbench; width: number }) {
           ? [{ label: t("Exclude") + " · " + ids.length, onSelect: () => include(false) }]
           : []),
       ]);
+      const assigned = shown.filter((f) => f.source === "untracked" && owners().has(f.path));
       const targets = state.lists.filter(
         (list) => list.id !== row.listId && paths.some((path) => owners().get(path) !== list.id),
       );
       if (paths.length)
         actions.push([
           {
-            label: t("Move to Changelist"),
+            label: t("Move to"),
             submenu: [
               ...targets.map((list) => ({
                 label:
@@ -279,6 +280,22 @@ export function Panel(p: { w: Workbench; width: number }) {
                   if (changes() && !staging()) w.moveFiles(paths, list.id);
                 },
               })),
+              ...(assigned.length
+                ? [
+                    {
+                      label: t("Untracked Files") + " · " + assigned.length,
+                      onSelect: () => {
+                        if (!changes() || staging() || w.writing()) return;
+                        const paths = new Set(assigned.map((f) => f.path));
+                        const current = w.lists();
+                        const owners = new Map(current.assignments);
+                        for (const f of w.files())
+                          if (f.source === "untracked" && paths.has(f.path)) owners.delete(f.path);
+                        w.updateLists({ ...current, assignments: [...owners] });
+                      },
+                    },
+                  ]
+                : []),
               entry("New Changelist…", () => {
                 if (!changes() || staging() || w.writing()) return;
                 name.set("");
@@ -287,27 +304,11 @@ export function Panel(p: { w: Workbench; width: number }) {
             ],
           },
         ]);
-      const assigned = shown.filter((f) => f.source === "untracked" && owners().has(f.path));
-      if (assigned.length)
-        actions.push([
-          {
-            label: t("Move Back to Unversioned Files") + " · " + assigned.length,
-            onSelect: () => {
-              if (!changes() || staging() || w.writing()) return;
-              const paths = new Set(assigned.map((f) => f.path));
-              const current = w.lists();
-              const owners = new Map(current.assignments);
-              for (const f of w.files())
-                if (f.source === "untracked" && paths.has(f.path)) owners.delete(f.path);
-              w.updateLists({ ...current, assignments: [...owners] });
-            },
-          },
-        ]);
       if (row.listId) {
         const id = row.listId;
         actions.push([
           {
-            ...entry("Set Active", () => w.updateLists({ ...w.lists(), active: id })),
+            ...entry("Set Active Changelist", () => w.updateLists({ ...w.lists(), active: id })),
             disabled: state.active === id,
           },
           entry("Add Changelist…", () => edit("Add")),

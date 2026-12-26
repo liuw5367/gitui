@@ -958,7 +958,7 @@ export class Workbench extends Session {
     const names = {
       conflict: "Conflicts",
       work: "Changes",
-      untracked: "Unversioned Files",
+      untracked: "Untracked Files",
     };
     const state = this.lists();
     if (!state.staging) {

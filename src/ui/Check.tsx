@@ -3,7 +3,7 @@ import { colorScheme } from "nsh";
 import { colors, focusRing } from "../design/theme";
 import { t } from "../settings/i18n";
 import { Icon } from "./Icon";
-import { Label } from "./Controls";
+import { Label, Hint } from "./Controls";
 
 export type State = boolean | "mixed";
 export function selectionState(count: number, total: number): State {
@@ -31,6 +31,7 @@ export function Mark(p: { state: State }) {
 export function Check(p: {
   label: string;
   name?: string;
+  hint?: string;
   checked: State;
   disabled?: boolean;
   action: () => void;
@@ -38,6 +39,7 @@ export function Check(p: {
 }) {
   return (
     <Checkbox
+      tooltip={p.hint ? <Hint label={p.hint} /> : undefined}
       accessibilityLabel={p.name ?? p.label}
       focusVisibleStyle={focusRing()}
       checked={p.checked === true}

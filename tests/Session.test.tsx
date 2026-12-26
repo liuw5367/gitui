@@ -187,7 +187,7 @@ test("one-pass groups keep staged and work paths together, with unassigned files
   expect(w.groups().map((group) => [group.title, group.files.map((file) => file.path)])).toEqual([
     ["Conflicts", ["conflict"]],
     ["Changes", ["a", "both"]],
-    ["Unversioned Files", ["assigned", "other"]],
+    ["Untracked Files", ["assigned", "other"]],
   ]);
   expect(w.groups()[1].files[1].source).toBe("work");
   w.dispose();

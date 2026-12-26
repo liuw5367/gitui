@@ -330,7 +330,8 @@ export function Draft(p: { w: Workbench; group: string }) {
         <Check
           small
           checked={skip()}
-          label="No-verify"
+          label="Skip hooks"
+          hint="Skip pre-commit and commit-msg hooks (--no-verify)"
           disabled={!!w.writing()}
           action={() => skip.set(!skip())}
         />
