@@ -1207,11 +1207,14 @@ export class Workbench extends Session {
   }
   moveFiles(paths: string[], id: string) {
     const state = this.lists();
-    if (this.writing() || !state.lists.some((list) => list.id === id)) return;
+    if (this.writing() || state.staging || (id && !state.lists.some((list) => list.id === id)))
+      return;
     const owners = new Map(state.assignments);
     const requested = new Set(paths);
     for (const file of this.files()) {
-      if (file.source !== "conflict" && requested.has(file.path)) owners.set(file.path, id);
+      if (file.source === "conflict" || !requested.has(file.path)) continue;
+      if (id) owners.set(file.path, id);
+      else if (file.source === "untracked") owners.delete(file.path);
     }
     this.updateLists({ ...state, assignments: [...owners] });
   }

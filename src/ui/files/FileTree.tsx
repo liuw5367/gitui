@@ -234,10 +234,16 @@ export function FileTree(p: {
       .map((f) => f.path);
     return gituiPaths.length ? { gituiPaths } : undefined;
   }
+  // 空目标只允许解除未跟踪项的本地归属，不能通过拖拽把已跟踪文件变成未跟踪。
+  function target(row: Row) {
+    return row.listId ?? (row.root && row.title === "Untracked Files" ? "" : undefined);
+  }
   function dropPaths(value: unknown, id: string) {
     const paths = (value as { gituiPaths?: unknown } | null)?.gituiPaths;
     return Array.isArray(paths) && paths.every((path) => typeof path === "string")
-      ? paths.filter((path) => p.owner?.(path) !== id)
+      ? paths.filter((path) =>
+          id ? p.owner?.(path) !== id : !!p.owner?.(path) && byId().has("untracked:" + path),
+        )
       : [];
   }
   function choose(row: Row, mods: Pick<Modifiers, "platform" | "shift">) {
@@ -533,15 +539,15 @@ export function FileTree(p: {
               class="flex-1 flex-row items-center gap-1 rounded-md hover:bg-black/5 dark:hover:bg-white/10 data-drag-over:bg-blue-500/20"
               dragValue={drag(row())}
               canDrop={
-                p.moveToList && row().listId
-                  ? (value) => dropPaths(value, row().listId!).length > 0
+                p.moveToList && target(row()) !== undefined
+                  ? (value) => dropPaths(value, target(row())!).length > 0
                   : undefined
               }
               onDrop={
-                p.moveToList && row().listId
+                p.moveToList && target(row()) !== undefined
                   ? ({ value }) => {
-                      const id = row().listId;
-                      if (id) {
+                      const id = target(row());
+                      if (id !== undefined) {
                         const paths = dropPaths(value, id);
                         if (paths.length) p.moveToList?.(paths, id);
                       }

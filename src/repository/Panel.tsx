@@ -287,12 +287,10 @@ export function Panel(p: { w: Workbench; width: number }) {
                       label: t("Untracked Files") + " · " + assigned.length,
                       onSelect: () => {
                         if (!changes() || staging() || w.writing()) return;
-                        const paths = new Set(assigned.map((f) => f.path));
-                        const current = w.lists();
-                        const owners = new Map(current.assignments);
-                        for (const f of w.files())
-                          if (f.source === "untracked" && paths.has(f.path)) owners.delete(f.path);
-                        w.updateLists({ ...current, assignments: [...owners] });
+                        w.moveFiles(
+                          assigned.map((f) => f.path),
+                          "",
+                        );
                       },
                     },
                   ]
@@ -312,6 +310,20 @@ export function Panel(p: { w: Workbench; width: number }) {
             ...entry("Set Active Changelist", () => w.updateLists({ ...w.lists(), active: id })),
             disabled: state.active === id,
           },
+          ...(ids.length
+            ? [
+                {
+                  label:
+                    (chinese() ? "只纳入此列表" : "Include Only This Changelist") +
+                    " · " +
+                    ids.length,
+                  onSelect: () => {
+                    // 保留目标列表内已有的部分行范围，避免扩大提交。
+                    if (changes() && !staging() && !w.writing()) w.checkFiles(new Set(ids));
+                  },
+                },
+              ]
+            : []),
           entry("Add Changelist…", () => edit("Add")),
           { ...entry("Rename…", () => edit("Rename", id)), disabled: id === "default" },
           {
