@@ -1,3 +1,4 @@
+import { MenuTrigger } from "../ui/MenuTrigger";
 import { DiffToolbar } from "./DiffToolbar";
 import { saveCodeStyle } from "../settings/code";
 import { defaults, type Preferences } from "../ui/diff/preferences";
@@ -105,10 +106,15 @@ export function VersionView(p: { w: Workbench; request: Request }) {
     void w.read(
       "Version",
       async (git) => {
-        // 限制为短或完整的十六进制提交号，避免将输入解析为 Git 参数。
-        if (!/^[a-f0-9]{4,64}$/i.test(id)) throw Error(t("Enter a commit SHA"));
-        const to = await commitById(git, id);
-        if (!to || !to.sha.startsWith(id.toLowerCase())) throw Error(t("Unknown commit"));
+        // 始终先在参数终止符后解析单个提交，文件查询只接收完整对象名。
+        if (!id || id.startsWith("-") || id.includes("\0")) throw Error(t("Unknown commit"));
+        const sha = (
+          await git.run(["rev-parse", "--verify", "--end-of-options", id + "^{commit}"])
+        ).trim();
+        // Git 可能展开多个父对象，拒绝多行和非 SHA-1/SHA-256 输出。
+        if (!/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(sha)) throw Error(t("Unknown commit"));
+        const to = await commitById(git, sha);
+        if (!to) throw Error(t("Unknown commit"));
         async function blob(commit: typeof revision, name: string) {
           if (!name) throw Error(t("File not found"));
           const entries = treeEntries(
@@ -264,7 +270,7 @@ export function VersionView(p: { w: Workbench; request: Request }) {
         <View class="flex-row items-center gap-2 px-3 py-1">
           <Input
             accessibilityLabel="Commit SHA"
-            placeholder="SHA"
+            placeholder={t("SHA or ref")}
             style={{ ...fieldStyle(), width: 126 }}
             value={target()}
             onChange={(e) => {
@@ -272,6 +278,16 @@ export function VersionView(p: { w: Workbench; request: Request }) {
               target.set(e.value);
             }}
             onSubmit={() => compareCommit()}
+          />
+          <MenuTrigger
+            icon="GitBranch"
+            accessibilityLabel="Select revision"
+            items={w.refs().map((r) => ({ id: r.full, label: r.full }))}
+            onSelect={(e) => {
+              resetResult();
+              target.set(e.id);
+              compareCommit(e.id);
+            }}
           />
           <Input
             accessibilityLabel="Revision path"
@@ -301,7 +317,7 @@ export function VersionView(p: { w: Workbench; request: Request }) {
                   w.busy().includes("Version")
                     ? "Loading…"
                     : choose && !caption()
-                      ? "Enter a commit SHA"
+                      ? "Enter a commit SHA, branch or tag"
                       : "No differences",
                 )
               }
