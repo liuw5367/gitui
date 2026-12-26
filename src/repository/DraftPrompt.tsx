@@ -48,7 +48,13 @@ export function DraftPrompt(p: {
   }
   return (
     <>
-      <View class="absolute inset-0" style={shade()} onPress={p.cancel} />
+      <View
+        class="absolute inset-0"
+        style={shade()}
+        onPress={() => {
+          if (!busy()) p.cancel();
+        }}
+      />
       <View
         testID="editor-draft-guard"
         class="absolute self-center gap-3 shadow-lg shrink"

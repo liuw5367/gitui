@@ -1,4 +1,4 @@
-import { saveDocument, type DraftFile } from "../git/editor";
+import { saveDocument } from "../git/editor";
 import type { Git } from "../git/executor";
 import type { Workbench } from "./workbench";
 
@@ -9,25 +9,27 @@ export async function saveDraftFiles(
   w: Pick<Workbench, "fileDrafts" | "write">,
   paths: readonly string[] = [...w.fileDrafts.keys()],
 ): Promise<void> {
-  for (const path of paths) {
-    const draft = w.fileDrafts.get(path) as DraftFile | undefined;
-    // 其他标签页可能已负责保存或放弃同一路径，跳过后不再写入。
-    if (!draft) continue;
-    let failed = "";
-    await w.write(
-      "Save file",
-      async (git: Git) => {
-        try {
+  // 单次写锁覆盖整批。逐个调用 write 会在第一份保存后刷新 Changes，挡住下一份。
+  if (!paths.some((path) => w.fileDrafts.has(path))) return;
+  let failed = "";
+  await w.write(
+    "Save file",
+    async (git: Git) => {
+      try {
+        for (const path of paths) {
+          const draft = w.fileDrafts.get(path);
+          if (!draft) continue;
           await saveDocument(git, draft.original, draft.text);
+          if (w.fileDrafts.get(path) !== draft) throw Error("Save was interrupted");
           w.fileDrafts.delete(path);
-        } catch (e) {
-          failed = String(e);
-          throw e;
         }
-      },
-      true,
-    );
-    if (failed) throw Error(failed);
-    if (w.fileDrafts.has(path)) throw Error("Save was interrupted");
-  }
+      } catch (e) {
+        failed = String(e);
+        throw e;
+      }
+    },
+    true,
+  );
+  if (failed) throw Error(failed);
+  if (paths.some((path) => w.fileDrafts.has(path))) throw Error("Save was interrupted");
 }

@@ -52,7 +52,18 @@ test("saveDraftFiles saves every draft and clears the map", async () => {
     ["a.txt", { original: await openDocument(git, "a.txt"), text: "new-a" }],
     ["b.txt", { original: await openDocument(git, "b.txt"), text: "new-b" }],
   ]);
-  await saveDraftFiles(stubWorkbench(git, fileDrafts));
+  const w = stubWorkbench(git, fileDrafts);
+  let batches = 0;
+  await saveDraftFiles({
+    fileDrafts,
+    write: async (label, run) => {
+      batches++;
+      await w.write(label, async (g) => {
+        await run(g);
+      });
+    },
+  });
+  expect(batches).toBe(1);
   expect(fileDrafts.size).toBe(0);
   expect(writes).toEqual([
     "apply --whitespace=nowarn --check",
