@@ -82,7 +82,17 @@ for (const [key,field] of [["mod+b","Find branch"],["mod+k","Repository path"],[
     await app.keyboard.press(key)
     await app.waitFor(field)
     await app.wait(150)
+    if (field !== "Repository path") {
+      await app.keyboard.press("mod+k")
+      await app.wait(100)
+      if(app.count("Repository path")) throw Error("Repository picker stacked over "+field)
+    }
     if(query) {
+      await app.compose(field,"pin")
+      await app.keyboard.press("Escape")
+      await app.wait(100)
+      if(!app.count(field)) throw Error("Escape dismissed picker during composition")
+      await app.compose(field,"")
       await app.type(field,query)
       await app.keyboard.press("ArrowDown")
     }
@@ -91,6 +101,14 @@ for (const [key,field] of [["mod+b","Find branch"],["mod+k","Repository path"],[
     if(app.count(field)) throw Error("Single Escape did not close "+field+" query="+query)
   }
 }
+await app.type("Draft","focus")
+await app.keyboard.press("mod+p")
+await app.waitFor("Find file by name")
+await app.keyboard.press("Escape")
+await app.wait(200)
+await app.keyboard.press("mod+a")
+await app.keyboard.press("Backspace")
+await app.waitUntil(()=>app.value("Draft")==="")
 await app.keyboard.press("mod+shift+1")
 await app.waitFor("Quick open")
 await app.keyboard.press("mod+shift+2")

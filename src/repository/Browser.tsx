@@ -187,7 +187,9 @@ export function Browser() {
     query.set("");
     error.set("");
     nav.reset();
+    if (!picker()) session()?.rememberFocus();
     picker.set(!picker());
+    if (!picker()) session()?.restoreFocus();
   }
   browserMenu.set({
     open: browse,
@@ -200,7 +202,12 @@ export function Browser() {
   pendingOpen.set(null);
   if (requested === "open") void browse();
   else if (requested) openPreferences(requested === "settings" ? "General" : requested);
-  shortcut("switcher", toggle);
+  shortcut(
+    "switcher",
+    toggle,
+    undefined,
+    () => !pendingExit() && (picker() || (session()?.canNavigate() ?? true)),
+  );
   const composing = pickerEscape(
     () => {
       if (picker()) toggle();

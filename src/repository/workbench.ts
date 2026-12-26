@@ -67,6 +67,38 @@ export function pendingWrite(root: string) {
 }
 
 export class Workbench extends Session {
+  promptOpen = signal(false);
+  canNavigate() {
+    return (
+      !this.version() &&
+      !this.writing() &&
+      !this.dialog() &&
+      !this.syncDialog() &&
+      !this.remoteDialog() &&
+      !this.stashAction() &&
+      !this.filtering() &&
+      !this.rewrite() &&
+      !this.restoring() &&
+      !this.historyMerge() &&
+      !this.review() &&
+      !this.lines() &&
+      !this.discard().length &&
+      !this.promptOpen() &&
+      !this.fileRequest() &&
+      !this.quickFile()
+    );
+  }
+  // 在弹层抢走焦点前记录来源。关闭时只恢复同一工作区里仍挂载的控件。
+  focusedControl?: () => void;
+  private previousControl?: () => void;
+  rememberFocus() {
+    this.previousControl = this.focusedControl;
+  }
+  restoreFocus() {
+    const restore = this.previousControl;
+    this.previousControl = undefined;
+    if (!this.disposed) restore?.();
+  }
   favorites = signal<string[]>([]);
   recentBranches = signal<string[]>([]);
   private branchStore(key: string) {
@@ -529,6 +561,7 @@ export class Workbench extends Session {
     this.historyMerge.set(null);
     this.mergeDrafts.clear();
     this.fileDrafts.clear();
+    this.previousControl = this.focusedControl = undefined;
     super.dispose();
     this.operations.set([]);
     this.failure.set("");

@@ -47,6 +47,9 @@ export function Workspace(p: {
   const draftPrompt = signal<{ paths: string[]; message: string; proceed: () => void } | null>(
     null,
   );
+  effect(() => {
+    p.w.promptOpen.set(!!draftPrompt() || errorsOpen());
+  });
   // 关闭标签页或编辑页前确认未保存草稿；没有受影响文件时直接执行。
   function guardDrafts(paths: string[], message: string, proceed: () => void) {
     const dirty = [...new Set(paths)].filter((path) => p.w.fileDrafts.has(path));
@@ -139,7 +142,10 @@ export function Workspace(p: {
                     w.closeQuickFile();
                     w.openEditor(file.path);
                   }}
-                  close={() => w.closeQuickFile()}
+                  close={() => {
+                    w.closeQuickFile();
+                    w.restoreFocus();
+                  }}
                 />
               </If>
               <If when={w.stashAction()}>{(req) => <StashConfirmation w={w} request={req()} />}</If>
@@ -231,7 +237,10 @@ function SessionToolbar(
     w.sidebar.set(!w.sidebar());
   }
   function branch() {
-    if (!w.writing() && !w.pending()) w.dialog.set("picker");
+    if (ready(true) && !w.pending()) {
+      w.rememberFocus();
+      w.dialog.set("picker");
+    }
   }
   function toggleOutput() {
     output.set(!output());
@@ -265,26 +274,7 @@ function SessionToolbar(
     w.stashAction.set({ action: "Save" });
   }
   function ready(navigation = false) {
-    return (
-      !w.version() &&
-      !p.picking &&
-      !w.writing() &&
-      !w.dialog() &&
-      !w.syncDialog() &&
-      !w.remoteDialog() &&
-      !w.stashAction() &&
-      !w.filtering() &&
-      !w.rewrite() &&
-      !w.restoring() &&
-      !w.historyMerge() &&
-      !w.review() &&
-      !w.lines() &&
-      !w.discard().length &&
-      !errorsOpen() &&
-      !w.fileRequest() &&
-      !w.quickFile() &&
-      (navigation || w.editorPath() === null)
-    );
+    return !p.picking && w.canNavigate() && (navigation || w.editorPath() === null);
   }
   const available = () => ready() && !output();
   const branchReady = () => available() && !w.pending() && !!w.headSha();
@@ -339,13 +329,13 @@ function SessionToolbar(
       () =>
         ready(["changes", "branches", "sidebar"].includes(id)) &&
         (!output() || id === "activity") &&
-        (id !== "switchBranch" || !w.pending()) &&
         (id !== "snapshot" || (!!w.selected() && !w.selectedStash() && w.picked().length <= 1)),
     );
   }
   shortcut("refresh", refresh, undefined, () => ready(true) && !output() && !refreshing());
   function quick() {
     if (!ready(true) || output()) return;
+    w.rememberFocus();
     w.quickFile.set(true);
     if (w.tab() !== "Files") w.loadWorkingFiles();
   }
@@ -385,7 +375,12 @@ function SessionToolbar(
     );
   }
   bind("sidebar", sidebar);
-  bind("switchBranch", branch);
+  shortcut(
+    "switchBranch",
+    branch,
+    { when: "notEditing" },
+    () => ready(true) && !output() && !w.pending(),
+  );
   bind("activity", toggleOutput);
   bind("changes", () => panel("Changes"));
   bind("branches", () => panel("Branches"));

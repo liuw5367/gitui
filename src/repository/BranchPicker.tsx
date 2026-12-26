@@ -70,7 +70,10 @@ export function BranchPicker(p: {
       );
   });
 
-  const composing = pickerEscape(() => w.dialog.set(null));
+  const composing = pickerEscape(() => {
+    w.dialog.set(null);
+    if (!p.compareTo) w.restoreFocus();
+  });
   const nav = listNavigation(
     matches,
     (r) => r.full,

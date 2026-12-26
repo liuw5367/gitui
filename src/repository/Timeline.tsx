@@ -91,6 +91,10 @@ export function Timeline(p: { w: Workbench }) {
   let ref: ListRef | undefined;
   let delay: number | undefined;
   let input: InputRef | undefined;
+  const restoreSearch = () => input?.focus();
+  cleanup(() => {
+    input = undefined;
+  });
   effect(() => {
     if (p.w.focusSearch()) {
       input?.focus();
@@ -363,6 +367,12 @@ export function Timeline(p: { w: Workbench }) {
                 input = node;
               }}
               accessibilityLabel="Search commits"
+              onFocus={() => {
+                p.w.focusedControl = restoreSearch;
+              }}
+              onBlur={() => {
+                if (p.w.focusedControl === restoreSearch) p.w.focusedControl = undefined;
+              }}
               onSubmit={() => {
                 clearTimeout(delay);
                 p.w.submitSearch();

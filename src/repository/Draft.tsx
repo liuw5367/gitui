@@ -123,6 +123,12 @@ export function Draft(p: { w: Workbench; group: string }) {
   const skip = signal(false);
   const pushAfterCommit = signal(false);
   const draftFocused = signal(false);
+  const restoreDraft = () => {
+    if (!closed) input?.focus();
+  };
+  cleanup(() => {
+    if (w.focusedControl === restoreDraft) w.focusedControl = undefined;
+  });
 
   function insertTemplate(auto = false) {
     if (amend() || w.writing() || w.busy().includes("Template")) return;
@@ -503,8 +509,12 @@ export function Draft(p: { w: Workbench; group: string }) {
             : t("Commit message")
         }
         value={text()}
-        onFocus={() => draftFocused.set(true)}
+        onFocus={() => {
+          draftFocused.set(true);
+          w.focusedControl = restoreDraft;
+        }}
         onBlur={() => {
+          if (w.focusedControl === restoreDraft) w.focusedControl = undefined;
           draftFocused.set(false);
           flush();
         }}

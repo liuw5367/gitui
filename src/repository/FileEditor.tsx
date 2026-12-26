@@ -43,6 +43,11 @@ export function FileEditor(p: {
     text = signal("");
   const preview = signal(false);
   let sourceEditor: EditorRef | undefined;
+  const restoreEditor = () => sourceEditor?.focus();
+  cleanup(() => {
+    if (w.focusedControl === restoreEditor) w.focusedControl = undefined;
+    sourceEditor = undefined;
+  });
   const mode = signal<DocumentMode>("Code");
   const ratio = splitPreference("layout.markdown", 0.5, 0.25, 0.75);
   let origin = 0;
@@ -725,7 +730,13 @@ export function FileEditor(p: {
                     onMouseMove={(e) => {
                       if (e.pressedButton) linked.claim(0);
                     }}
-                    onFocusIn={() => linked.claim(0)}
+                    onFocusIn={() => {
+                      linked.claim(0);
+                      w.focusedControl = restoreEditor;
+                    }}
+                    onFocusOut={() => {
+                      if (w.focusedControl === restoreEditor) w.focusedControl = undefined;
+                    }}
                     onKeyDown={() => linked.claim(0)}
                   >
                     <Editor
