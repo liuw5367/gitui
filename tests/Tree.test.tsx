@@ -161,3 +161,12 @@ test("filters keep partial and staged selections distinct from hidden paths", ()
   expect(filterGroups(group, "conflict")[0].files[0].path).toBe("d.ts");
   expect(filterGroups(group, "D")[0].files[0].path).toBe("b.ts");
 });
+
+test("folded custom list retains its members and temporarily opens for searches", () => {
+  const group = { title: "Task", listId: "23", custom: true, files: status(" M x.ts\0") };
+  const folded = new Set(["group:23"]);
+  const result = rows([group], "List", "", folded);
+  expect(result.length).toBe(1);
+  expect(result[0].members?.join()).toBe("work:x.ts");
+  expect(rows([group], "List", "x", folded).length).toBe(2);
+});

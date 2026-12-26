@@ -149,11 +149,11 @@ export function rows(
               { added: 0, deleted: 0 },
             )
           : undefined,
-      open: files.length ? true : undefined,
+      open: files.length ? !group.custom || open(id) : undefined,
       root: true,
     });
-    // 唯一根目录分组不可折叠，始终显示其顶层目录与文件。
-    if (!files.length) continue;
+    // 自定义列表折叠后保留标题和成员，仍可作为拖放目标。
+    if (!files.length || (group.custom && !open(id))) continue;
     const prune = !query && (!mergeChains || mode === "Compact") && (rootOnly || closed.size > 0);
     const root = directoryTree(
       files,

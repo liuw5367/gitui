@@ -324,10 +324,46 @@ export function FileTree(p: {
         )
       : [];
   }
+  // 指针离开拖放目标或松开时立即停止滚动，定时器不持有回收后的行组件。
+  let unfold: number | undefined,
+    edge: number | undefined,
+    delta = 0,
+    offset = 0;
+  function stopDrag() {
+    clearTimeout(unfold);
+    clearTimeout(edge);
+    delta = 0;
+  }
+  cleanup(stopDrag);
+  function hoverGroup(row: Row) {
+    stopDrag();
+    if (!row.custom || row.open !== false) return;
+    const id = row.id;
+    unfold = setTimeout(() => {
+      if (!p.moveToList || !closed().has(id)) return;
+      const next = new Set(closed());
+      next.delete(id);
+      closed.set(next);
+      persistView();
+    }, 450);
+  }
+  function stepEdge() {
+    if (!delta || !list || !p.moveToList) return;
+    offset = Math.max(0, offset + delta * (layout.fileRow + 2));
+    list.scrollToOffset({ offset, animated: false });
+    edge = setTimeout(stepEdge, 85);
+  }
+  function overEdge(e: { y: number; height: number }) {
+    const next = e.y < 22 ? -1 : e.y > e.height - 22 ? 1 : 0;
+    if (next === delta) return;
+    stopDrag();
+    delta = next;
+    if (next) edge = setTimeout(stepEdge, 200);
+  }
   function choose(row: Row, mods: Pick<Modifiers, "platform" | "shift">) {
     cursor.set(row.id);
     if (!row.file) {
-      if (row.open === undefined || row.root) return;
+      if (row.open === undefined || (row.root && !row.custom)) return;
       if (!row.open && row.directory) p.expandDirectory?.(row.directory.slice(0, -1));
       const hidden = new Set(closed());
       const inverted = rootOnly() && !!row.directory;
@@ -590,210 +626,230 @@ export function FileTree(p: {
           <Button compact icon="X" label="Clear filters" action={clearFilters} />
         </View>
       </If>
-      <List
+      <View
         class="flex-1"
-        style={{ marginRight: -(p.gutter ?? 0) }}
-        onContextMenu={
-          p.rootMenu ? (e) => void Menu.popup(p.rootMenu!(), e.pagePosition) : undefined
+        canDrop={
+          p.moveToList
+            ? (value) => Array.isArray((value as { gituiPaths?: unknown })?.gituiPaths)
+            : undefined
         }
-        each={visible()}
-        estimatedItemSize={layout.fileRow + 2}
-        separator={<View style={{ height: 2 }} />}
-        ref={(ref) => {
-          list = ref;
-        }}
-        keyExtractor={(r) => r.id}
+        onDragOver={p.moveToList ? overEdge : undefined}
+        onDragLeave={stopDrag}
+        onDrop={p.moveToList ? stopDrag : undefined}
       >
-        {(row) => (
-          <View class="flex-row items-center" style={{ paddingRight: p.gutter }}>
-            <If when={p.check && row().listId && !row().members?.length}>
-              <View style={{ width: 20 }} />
-            </If>
-            <If when={p.check && row().members?.length}>
-              <TreeCheck
-                state={() => mark(row())}
-                id={row().id}
-                toggle={() => toggle(row())}
-                staging={p.staging}
-                disabled={p.disableCheck || filter() !== query()}
-              />
-            </If>
-            <View
-              testID={
-                p.revealCurrent && selected().has(row().id)
-                  ? "editor-selected:" + row().file?.path
-                  : undefined
-              }
-              role="button"
-              focusable
-              accessibilityLabel={row().file?.path ?? row().title}
-              class="flex-1 flex-row items-center gap-1 rounded-md hover:bg-black/5 dark:hover:bg-white/10 data-drag-over:bg-blue-500/20"
-              dragValue={drag(row())}
-              canDrop={
-                p.moveToList && target(row()) !== undefined
-                  ? (value) => dropPaths(value, target(row())!).length > 0
-                  : undefined
-              }
-              onDrop={
-                p.moveToList && target(row()) !== undefined
-                  ? ({ value }) => {
-                      const id = target(row());
-                      if (id !== undefined) {
-                        const paths = dropPaths(value, id);
-                        if (paths.length) p.moveToList?.(paths, id);
-                      }
-                    }
-                  : undefined
-              }
-              style={{
-                height: layout.fileRow,
-                paddingLeft: Math.min(row().depth, 4) * 10 + 3,
-                paddingRight: 4,
-                backgroundColor:
-                  (row().file &&
-                    (selected().size
-                      ? selected().has(row().id) ||
-                        (p.samePath && p.current?.path === row().file!.path)
-                      : p.current &&
-                        (p.samePath
-                          ? p.current.path === row().file!.path
-                          : identity(p.current) === row().id))) ||
-                  (!row().file && cursor() === row().id)
-                    ? colors().selected
-                    : undefined,
-              }}
-              onKeyDown={(e) =>
-                move(visible().find((i) => i.id === cursor()) ?? row(), e.key, e.modifiers)
-              }
-              onContextMenu={(e) => {
-                if (filter() !== query()) return;
-                const file = row().file;
-                const path = file?.path ?? row().directory;
-                const files = rowFiles(row());
-                const actions =
-                  p.context?.(row(), files) ??
-                  (file && !file.submodule
-                    ? (p.actions ?? []).map((id) => ({
-                        label: t(id),
-                        onSelect: () => p.run?.(file, id),
-                      }))
-                    : []);
-                if (!actions.length && !path) return;
-                const paths = file
-                  ? [...new Set(files.map((f) => f.path))]
-                  : path
-                    ? [path.slice(0, -1)]
-                    : [];
-                const directory = file
-                  ? file.path.slice(0, file.path.lastIndexOf("/") + 1)
-                  : row().directory;
-                const root = p.root;
-                const absolute = paths.map((item) => root + "/" + item);
-                void Menu.popup(
-                  [
-                    ...actions,
-                    actions.length > 0 && paths.length > 0 && { type: "separator" },
-                    !!paths.length && {
-                      label: t("Copy names"),
-                      onSelect: () =>
-                        void copy(paths.map((item) => item.split("/").pop()).join("\n")),
-                    },
-                    !!paths.length && {
-                      label: t("Copy relative paths"),
-                      onSelect: () => void copy(paths.join("\n")),
-                    },
-                    !!root &&
-                      !!paths.length && {
-                        label: t("Copy absolute paths"),
-                        onSelect: () => void copy(absolute.join("\n")),
-                      },
-                    ((!!root && !!paths.length) || !!directory) && { type: "separator" },
-                    !!root &&
-                      !!paths.length &&
-                      (!p.context || !files.some((f) => f.status === "D")) && {
-                        label: t("Reveal in Finder"),
-                        onSelect: () =>
-                          void reveal(absolute).catch((error) => p.error?.(String(error))),
-                      },
-                    !!directory && {
-                      label: t("Filter by directory"),
-                      onSelect: () => search(directory),
-                    },
-                  ],
-                  e.pagePosition,
-                ).catch((error) => p.error?.(String(error)));
-              }}
-              onPress={(e) =>
-                e.clickCount === 2 && row().file && p.pin
-                  ? p.pin(row().file!)
-                  : choose(row(), e.modifiers)
-              }
-            >
-              <Icon
-                name={
-                  row().file
-                    ? fileIcon(row().file!)
-                    : row().root
-                      ? "Folder"
-                      : row().open === undefined
-                        ? "List"
-                        : row().open
-                          ? "ChevronDown"
-                          : "ChevronRight"
+        <List
+          onScroll={(e) => {
+            offset = e.offset.y;
+          }}
+          class="flex-1"
+          style={{ marginRight: -(p.gutter ?? 0) }}
+          onContextMenu={
+            p.rootMenu ? (e) => void Menu.popup(p.rootMenu!(), e.pagePosition) : undefined
+          }
+          each={visible()}
+          estimatedItemSize={layout.fileRow + 2}
+          separator={<View style={{ height: 2 }} />}
+          ref={(ref) => {
+            list = ref;
+          }}
+          keyExtractor={(r) => r.id}
+        >
+          {(row) => (
+            <View class="flex-row items-center" style={{ paddingRight: p.gutter }}>
+              <If when={p.check && row().listId && !row().members?.length}>
+                <View style={{ width: 20 }} />
+              </If>
+              <If when={p.check && row().members?.length}>
+                <TreeCheck
+                  state={() => mark(row())}
+                  id={row().id}
+                  toggle={() => toggle(row())}
+                  staging={p.staging}
+                  disabled={p.disableCheck || filter() !== query()}
+                />
+              </If>
+              <View
+                testID={
+                  p.revealCurrent && selected().has(row().id)
+                    ? "editor-selected:" + row().file?.path
+                    : undefined
                 }
-                size={glyph.file}
-                color={colors().muted}
-              />
-              <Label
-                text={row().depth || row().custom ? row().title : t(row().title)}
-                size="meta"
-                tone={statusTone(row().file?.status)}
-                bold={!row().depth}
-                grow={!row().stats}
-              />
-              <If when={row().folder}>
-                <View style={{ maxWidth: 60 }}>
-                  <Label text={row().folder!} tone="muted" size="small" />
-                </View>
-              </If>
-              <If when={row().active}>
-                <Label text={t("Active")} size="small" tone="accent" />
-              </If>
-              <If when={row().count !== undefined}>
-                <Label text={String(row().count)} size="small" tone="muted" />
-              </If>
-              <If when={row().stats}>
-                {(stats) => (
-                  <>
-                    <View class="flex-1" />
-                    <ChangeStats summary added={stats().added} deleted={stats().deleted} />
-                  </>
-                )}
-              </If>
-              <If when={row().file}>
-                {(file) => (
-                  <>
-                    <If
-                      when={
-                        file().source === "conflict" ? p.conflictStatus?.(file().path) : undefined
+                role="button"
+                focusable
+                accessibilityLabel={row().file?.path ?? row().title}
+                class="flex-1 flex-row items-center gap-1 rounded-md hover:bg-black/5 dark:hover:bg-white/10 data-drag-over:bg-blue-500/20"
+                dragValue={drag(row())}
+                canDrop={
+                  p.moveToList && target(row()) !== undefined
+                    ? (value) => dropPaths(value, target(row())!).length > 0
+                    : undefined
+                }
+                onDragEnter={
+                  p.moveToList && target(row()) !== undefined ? () => hoverGroup(row()) : undefined
+                }
+                onDragLeave={stopDrag}
+                onDrop={
+                  p.moveToList && target(row()) !== undefined
+                    ? ({ value }) => {
+                        stopDrag();
+                        const id = target(row());
+                        if (id !== undefined) {
+                          const paths = dropPaths(value, id);
+                          if (paths.length) p.moveToList?.(paths, id);
+                        }
                       }
-                    >
-                      {(status) => <Label text={status()} tone="modified" size="small" />}
-                    </If>
-                    <ChangeStats added={file().added} deleted={file().deleted} />
-                    <Label
-                      text={statusLabel(file().status)}
-                      size="small"
-                      bold
-                      tone={statusTone(file().status)}
-                    />
-                  </>
-                )}
-              </If>
+                    : undefined
+                }
+                style={{
+                  height: layout.fileRow,
+                  paddingLeft: Math.min(row().depth, 4) * 10 + 3,
+                  paddingRight: 4,
+                  backgroundColor:
+                    (row().file &&
+                      (selected().size
+                        ? selected().has(row().id) ||
+                          (p.samePath && p.current?.path === row().file!.path)
+                        : p.current &&
+                          (p.samePath
+                            ? p.current.path === row().file!.path
+                            : identity(p.current) === row().id))) ||
+                    (!row().file && cursor() === row().id)
+                      ? colors().selected
+                      : undefined,
+                }}
+                onKeyDown={(e) =>
+                  move(visible().find((i) => i.id === cursor()) ?? row(), e.key, e.modifiers)
+                }
+                onContextMenu={(e) => {
+                  if (filter() !== query()) return;
+                  const file = row().file;
+                  const path = file?.path ?? row().directory;
+                  const files = rowFiles(row());
+                  const actions =
+                    p.context?.(row(), files) ??
+                    (file && !file.submodule
+                      ? (p.actions ?? []).map((id) => ({
+                          label: t(id),
+                          onSelect: () => p.run?.(file, id),
+                        }))
+                      : []);
+                  if (!actions.length && !path) return;
+                  const paths = file
+                    ? [...new Set(files.map((f) => f.path))]
+                    : path
+                      ? [path.slice(0, -1)]
+                      : [];
+                  const directory = file
+                    ? file.path.slice(0, file.path.lastIndexOf("/") + 1)
+                    : row().directory;
+                  const root = p.root;
+                  const absolute = paths.map((item) => root + "/" + item);
+                  void Menu.popup(
+                    [
+                      ...actions,
+                      actions.length > 0 && paths.length > 0 && { type: "separator" },
+                      !!paths.length && {
+                        label: t("Copy names"),
+                        onSelect: () =>
+                          void copy(paths.map((item) => item.split("/").pop()).join("\n")),
+                      },
+                      !!paths.length && {
+                        label: t("Copy relative paths"),
+                        onSelect: () => void copy(paths.join("\n")),
+                      },
+                      !!root &&
+                        !!paths.length && {
+                          label: t("Copy absolute paths"),
+                          onSelect: () => void copy(absolute.join("\n")),
+                        },
+                      ((!!root && !!paths.length) || !!directory) && { type: "separator" },
+                      !!root &&
+                        !!paths.length &&
+                        (!p.context || !files.some((f) => f.status === "D")) && {
+                          label: t("Reveal in Finder"),
+                          onSelect: () =>
+                            void reveal(absolute).catch((error) => p.error?.(String(error))),
+                        },
+                      !!directory && {
+                        label: t("Filter by directory"),
+                        onSelect: () => search(directory),
+                      },
+                    ],
+                    e.pagePosition,
+                  ).catch((error) => p.error?.(String(error)));
+                }}
+                onPress={(e) =>
+                  e.clickCount === 2 && row().file && p.pin
+                    ? p.pin(row().file!)
+                    : choose(row(), e.modifiers)
+                }
+              >
+                <Icon
+                  name={
+                    row().file
+                      ? fileIcon(row().file!)
+                      : row().root && !row().custom
+                        ? "Folder"
+                        : row().open === undefined
+                          ? "List"
+                          : row().open
+                            ? "ChevronDown"
+                            : "ChevronRight"
+                  }
+                  size={glyph.file}
+                  color={colors().muted}
+                />
+                <Label
+                  text={row().depth || row().custom ? row().title : t(row().title)}
+                  size="meta"
+                  tone={statusTone(row().file?.status)}
+                  bold={!row().depth}
+                  grow={!row().stats}
+                />
+                <If when={row().folder}>
+                  <View style={{ maxWidth: 60 }}>
+                    <Label text={row().folder!} tone="muted" size="small" />
+                  </View>
+                </If>
+                <If when={row().active}>
+                  <Label text={t("Active")} size="small" tone="accent" />
+                </If>
+                <If when={row().count !== undefined}>
+                  <Label text={String(row().count)} size="small" tone="muted" />
+                </If>
+                <If when={row().stats}>
+                  {(stats) => (
+                    <>
+                      <View class="flex-1" />
+                      <ChangeStats summary added={stats().added} deleted={stats().deleted} />
+                    </>
+                  )}
+                </If>
+                <If when={row().file}>
+                  {(file) => (
+                    <>
+                      <If
+                        when={
+                          file().source === "conflict" ? p.conflictStatus?.(file().path) : undefined
+                        }
+                      >
+                        {(status) => <Label text={status()} tone="modified" size="small" />}
+                      </If>
+                      <ChangeStats added={file().added} deleted={file().deleted} />
+                      <Label
+                        text={statusLabel(file().status)}
+                        size="small"
+                        bold
+                        tone={statusTone(file().status)}
+                      />
+                    </>
+                  )}
+                </If>
+              </View>
             </View>
-          </View>
-        )}
-      </List>
+          )}
+        </List>
+      </View>
     </View>
   );
 }
