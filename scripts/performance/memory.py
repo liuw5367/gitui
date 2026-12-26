@@ -136,6 +136,8 @@ with tempfile.TemporaryDirectory(dir=TEMP, prefix="gitui-perf-") as directory:
         file.write_text(content.replace(old,new,1))
     # 探针使用独立应用 ID 的 NSH 存储，避免访问真实应用的配置目录。
     inject("src/settings/storage.ts","let testStorage: typeof LegacyStorage | undefined;","let testStorage: typeof LegacyStorage | undefined = LegacyStorage;")
+    # 此探针需要关窗后继续采样宿主，正式应用最后一个窗口关闭即退出。
+    inject("App.tsx",'Application.setQuitMode("lastWindowClosed");','Application.setQuitMode("explicit");')
     # 性能测试不访问 GitHub。
     inject("src/repository/Browser.tsx","if (alive) void checkOnLaunch","if (false) void checkOnLaunch")
     # 设置页从 updater 读取仓库名，保留元数据。上面已禁用启动检查。

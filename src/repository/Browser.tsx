@@ -1,3 +1,5 @@
+import { FeedbackContext } from "../ui/Feedback";
+import { drainStorage } from "../settings/storage";
 import { diagnostic } from "../diagnostics";
 import { absoluteFolder, hostPath } from "../platform";
 import { listNavigation, pickerEscape } from "../ui/listNavigation";
@@ -54,20 +56,51 @@ export function Browser() {
   const pendingCancel = signal<(() => void) | null>(null);
   const guardError = signal("");
   const guardBusy = signal(false);
+  const closing = signal(false);
+  const notify = FeedbackContext();
   // 会话销毁前统一拦截；写入进行中时拒绝离开，避免留下不确定的工作区状态。
   function guard(proceed: () => void, cancel?: () => void) {
     const w = session();
+    if (w?.writing() || guardBusy() || closing() || pendingExit()) {
+      if (w?.writing()) notify("Wait for the current operation to finish.");
+      cancel?.();
+      return;
+    }
     if (!w || (!w.fileDrafts.size && !w.mergeDrafts.size)) {
       proceed();
       return;
     }
-    if (w.writing() || pendingExit()) return;
     pendingCancel.set(cancel ?? null);
     guardError.set("");
     pendingExit.set(proceed);
   }
-  const stopQuit = Application.on("quitRequest", () => guard(() => Application.quit()));
-  exitGuard.set((proceed) => guard(proceed));
+  function requestExit(proceed: () => void, cancel?: () => void) {
+    if (closing() || pendingExit()) return;
+    guard(async () => {
+      closing.set(true);
+      try {
+        await drainStorage();
+        await diagnostic("window.closing");
+      } catch (e) {
+        diagnostic("settings.failed", { error: e });
+        closing.set(false);
+        notify(String(e), true);
+        cancel?.();
+        return;
+      }
+      if (!alive) return;
+      closing.set(false);
+      // 等待文件写入期间可能有新的快捷键操作，退出前再次核对仓库状态。
+      guard(proceed, cancel);
+    }, cancel);
+  }
+  const stopQuit = Application.on("quitRequest", () =>
+    requestExit(
+      () => Application.quit(),
+      () => Application.cancelQuitRequest(),
+    ),
+  );
+  exitGuard.set(requestExit);
   cleanup(() => {
     exitGuard.set(null);
     stopQuit();
@@ -79,6 +112,7 @@ export function Browser() {
     done();
   }
   function cancelGuard() {
+    if (guardBusy()) return;
     const cancel = pendingCancel();
     pendingCancel.set(null);
     pendingExit.set(null);
@@ -88,7 +122,7 @@ export function Browser() {
   function discardGuard() {
     const done = pendingExit(),
       w = session();
-    if (!done) return;
+    if (!done || guardBusy() || w?.writing()) return;
     if (w) {
       w.fileDrafts.clear();
       w.mergeDrafts.clear();
@@ -106,6 +140,7 @@ export function Browser() {
       // 冲突草稿不自动写盘，需回到逐块解决视图确认。
       if (w.fileDrafts.size || w.mergeDrafts.size)
         throw Error(t("Resolve merge drafts in the conflict view before leaving."));
+      guardBusy.set(false);
       finishGuard(done);
     } catch (e) {
       guardError.set(String(e));
@@ -118,7 +153,7 @@ export function Browser() {
     remember(next).catch(() => error.set("Could not save recent repositories"));
   }
   async function activate(path: string) {
-    if (settingsError() || writing() || !path || !alive) return;
+    if (closing() || settingsError() || writing() || !path || !alive) return;
     const token = ++generation;
     pending?.cancel();
     path = hostPath(path);
@@ -433,6 +468,9 @@ export function Browser() {
       <If when={preferences()}>
         <SettingsPanel close={() => preferences.set(false)} open={(path) => void activate(path)} />
       </If>
+      <If when={closing()}>
+        <View class="absolute inset-0" onPress={() => {}} />
+      </If>
       <If when={!!pendingExit()}>
         <>
           <View class="absolute inset-0" style={shade()} onPress={cancelGuard} />
@@ -474,8 +512,8 @@ export function Browser() {
               <Label text={guardError()} tone="negative" size="meta" />
             </If>
             <View class="flex-row items-center justify-end gap-2" style={footer()}>
-              <Button dialog label="Cancel" action={cancelGuard} />
-              <Button dialog label="Discard changes" action={discardGuard} />
+              <Button dialog label="Cancel" disabled={guardBusy()} action={cancelGuard} />
+              <Button dialog label="Discard changes" disabled={guardBusy()} action={discardGuard} />
               <Button
                 dialog
                 primary

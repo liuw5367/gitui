@@ -268,6 +268,7 @@ const zh: Record<string, string> = {
   "No matching repositories": "没有匹配的仓库",
   "No recent repositories": "暂无最近仓库",
   "Search or paste an absolute path": "搜索或粘贴绝对路径",
+  "Wait for the current operation to finish.": "请等待当前操作完成后再关闭。",
   "Opening repository…": "正在打开仓库…",
   Open: "打开",
   Close: "关闭",

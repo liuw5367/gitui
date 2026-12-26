@@ -19,7 +19,7 @@ type BrowserMenu = {
 };
 export const browserMenu = signal<BrowserMenu | null>(null);
 
-export function installMenu(reopen: () => void, gallery: () => void) {
+export function installMenu(reopen: () => void, gallery: () => void, closeWindow: () => void) {
   function launch(id: "open" | "settings" | "Shortcuts" | "Updates") {
     const browser = browserMenu();
     if (!browser) {
@@ -96,7 +96,7 @@ export function installMenu(reopen: () => void, gallery: () => void) {
           item("refresh"),
           item("save"),
           divider,
-          { role: "close" },
+          { label: title("Close Window", "关闭窗口"), shortcut: "mod+w", onSelect: closeWindow },
         ],
       },
       {
