@@ -1,3 +1,4 @@
+import { windows } from "../platform";
 import { signal, View, keymap, cleanup } from "nsh";
 import { Input } from "nsh/base";
 import { FileDialog as Picker, type MenuItem } from "nsh/desktop";
@@ -18,7 +19,7 @@ export function fileMenu(w: Workbench) {
     if (w.writing()) return menu;
     const add = (label: string, onSelect: () => void) => menu.push({ label: t(label), onSelect });
     const request = (action: Operation) =>
-      add(action, () => w.fileRequest.set({ action, path, folder }));
+      !windows && add(action, () => w.fileRequest.set({ action, path, folder }));
     const report = (error: unknown) => w.errors.update((e) => ({ ...e, Files: String(error) }));
     const absolute = w.repo.root + "/" + path;
     if (folder) {
@@ -41,32 +42,38 @@ export function fileMenu(w: Workbench) {
           w.openEditor(path);
           w.revealSequence.update((n) => n + 1);
         });
-        add("Reveal in Finder", () => void openExternalFile(w.repo.root, path, true).catch(report));
+        if (!windows)
+          add(
+            "Reveal in Finder",
+            () => void openExternalFile(w.repo.root, path, true).catch(report),
+          );
         add("Copy names", () => void copy(path.split("/").pop()!));
         add("Copy relative paths", () => void copy(path));
         add("Copy absolute paths", () => void copy(absolute));
       }
-      add("Open with default app", () => void openExternalFile(w.repo.root, path).catch(report));
-      add(
-        "Open With…",
-        () =>
-          void Picker.openFile({
-            title: t("Open With…"),
-            directory: "/Applications",
-            filters: [{ name: t("Applications"), extensions: ["app"] }],
-          })
-            .then(async (app) => {
-              if (!app) return;
-              if (!app.startsWith("/") || !app.endsWith(".app"))
-                throw Error(t("Choose an application"));
-              const result = await run("/usr/bin/open", ["-a", app, absolute], {
-                timeoutMs: 10000,
-              });
-              if (result.code) throw Error(result.stderr || t("Could not open file"));
+      if (!windows) {
+        add("Open with default app", () => void openExternalFile(w.repo.root, path).catch(report));
+        add(
+          "Open With…",
+          () =>
+            void Picker.openFile({
+              title: t("Open With…"),
+              directory: "/Applications",
+              filters: [{ name: t("Applications"), extensions: ["app"] }],
             })
-            .catch(report),
-      );
-      menu.push({ type: "separator" });
+              .then(async (app) => {
+                if (!app) return;
+                if (!app.startsWith("/") || !app.endsWith(".app"))
+                  throw Error(t("Choose an application"));
+                const result = await run("/usr/bin/open", ["-a", app, absolute], {
+                  timeoutMs: 10000,
+                });
+                if (result.code) throw Error(result.stderr || t("Could not open file"));
+              })
+              .catch(report),
+        );
+        menu.push({ type: "separator" });
+      }
       const file = local ?? { path, status: "", source: "work" as const };
       if (local) add("Show in Changes", () => w.showInChanges(path));
       if (local?.source !== "untracked" && local?.source !== "conflict" && local?.status !== "A") {
@@ -83,6 +90,7 @@ export function fileMenu(w: Workbench) {
           });
       }
     }
+    if (windows) return menu;
     const directory = folder ? absolute : absolute.slice(0, absolute.lastIndexOf("/"));
     add(
       "Open in Terminal",

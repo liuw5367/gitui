@@ -1,3 +1,4 @@
+import { windows } from "../../platform";
 import { Scroll, View } from "nsh";
 import { Label, Segments } from "../../ui/Controls";
 import { chinese as zh } from "../i18n";
@@ -45,7 +46,8 @@ export function GitPage(p: { value: GitPreferences; change: (git: GitPreferences
           <Segments
             label="Default file management"
             options={["Changelists", "Git Staging Area"]}
-            value={p.value.staging ? "Git Staging Area" : "Changelists"}
+            disabled={windows ? "Changelists" : undefined}
+            value={windows || p.value.staging ? "Git Staging Area" : "Changelists"}
             change={(v) => patch({ staging: v === "Git Staging Area" })}
           />
           {toggle("clearMessage", "Clear message after commit", "提交后清空提交信息")}

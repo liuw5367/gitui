@@ -1,3 +1,4 @@
+import { windows } from "../../platform";
 import { signal } from "nsh";
 import { FileDialog } from "nsh/desktop";
 import { run } from "process";
@@ -21,6 +22,7 @@ export function VersionActions(p: { root: string; files: MediaSide[] }) {
   const notify = FeedbackContext();
   const busy = signal(false);
   function items() {
+    if (windows) return [];
     return p.files.flatMap((file, i) => {
       const target = file.target;
       if (!target) return [];

@@ -1,3 +1,4 @@
+import { windows } from "../platform";
 import { FileDialog } from "./WorkingFileActions";
 import { t } from "../settings/i18n";
 import { MergeViewer } from "./MergeViewer";
@@ -541,12 +542,14 @@ function SessionToolbar(
               action={refresh}
             />
             <Button
+              disabled={windows}
               label="Open repository path"
               compact
               icon="FolderOpen"
               action={() => void openRepository()}
             />
             <Button
+              disabled={windows}
               label="Open in terminal"
               compact
               icon="FileTerminal"

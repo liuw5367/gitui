@@ -1,3 +1,4 @@
+import { windows } from "../platform";
 import { shortcutLabel } from "../settings/shortcuts";
 import { fileMenu } from "./WorkingFileActions";
 import type { HistoryPatch } from "../git/historyPatch";
@@ -253,15 +254,16 @@ export function Panel(p: { w: Workbench; width: number }) {
       if (disk) {
         if (!file.binary && file.source !== "conflict")
           open.push(entry("Open in Editor", () => w.openEditor(file.path)));
-        open.push(
-          entry(
-            "Open with default app",
-            () =>
-              void openExternalFile(w.repo.root, file.path).catch((error) =>
-                w.errors.update((old) => ({ ...old, Menu: String(error) })),
-              ),
-          ),
-        );
+        if (!windows)
+          open.push(
+            entry(
+              "Open with default app",
+              () =>
+                void openExternalFile(w.repo.root, file.path).catch((error) =>
+                  w.errors.update((old) => ({ ...old, Menu: String(error) })),
+                ),
+            ),
+          );
       }
       if (w.headSha() && file.source !== "untracked" && file.status !== "A") {
         const path = file.oldPath ?? file.path;
@@ -654,7 +656,7 @@ export function Panel(p: { w: Workbench; width: number }) {
               compact={p.width < 24 + 20 * type.body}
               icon="Layers"
               label={staging() ? "Changelists" : "Staging"}
-              disabled={!!w.writing()}
+              disabled={windows || !!w.writing()}
               action={() => w.setMode(!staging())}
             />
           </View>
@@ -824,7 +826,7 @@ function FilesPanel(p: { w: Workbench; gutter: number }) {
         rootMenu={() => menu("", true)}
         fileKey={(row, key, mods) => {
           const path = row.file?.path ?? row.directory?.slice(0, -1);
-          if (!path || w.writing() || w.fileRequest()) return;
+          if (windows || !path || w.writing() || w.fileRequest()) return;
           const action =
             key === "F2"
               ? "Rename…"

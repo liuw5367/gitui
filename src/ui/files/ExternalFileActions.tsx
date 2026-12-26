@@ -1,3 +1,4 @@
+import { windows, unsupported } from "../../platform";
 import { run } from "process";
 import { View } from "nsh";
 import { t } from "../../settings/i18n";
@@ -6,6 +7,7 @@ import { FeedbackContext } from "../Feedback";
 import { reveal } from "./FileTree";
 
 export async function openExternalFile(root: string, relative: string, finder = false) {
+  if (windows) throw Error(unsupported);
   if (
     !root.startsWith("/") ||
     relative.includes("\0") ||
@@ -21,6 +23,7 @@ export async function openExternalFile(root: string, relative: string, finder = 
 
 export function ExternalFileActions(p: { root: string; path: string }) {
   const notify = FeedbackContext();
+  if (windows) return <View />;
   const open = (finder: boolean) =>
     openExternalFile(p.root, p.path, finder).catch((error) => notify(String(error), true));
   return (

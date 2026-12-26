@@ -1,3 +1,4 @@
+import { windows, unsupported } from "../../platform";
 import * as Storage from "../../settings/storage";
 import { MenuTrigger } from "../MenuTrigger";
 import { Checkbox } from "nsh/base";
@@ -33,6 +34,7 @@ import type { Change } from "../../git/parse";
 
 // 只将绝对路径作为独立参数传入固定脚本，不拼接文件名到脚本中。
 export async function reveal(paths: string[]) {
+  if (windows) throw Error(unsupported);
   const script =
     'function run(paths) { ObjC.import("AppKit"); const urls=paths.map(path=>$.NSURL.fileURLWithPath(path)); $.NSWorkspace.sharedWorkspace.activateFileViewerSelectingURLs(urls); }';
   const result = await run("osascript", ["-l", "JavaScript", "-e", script, ...paths], {
@@ -780,6 +782,7 @@ export function FileTree(p: {
                       ((!!root && !!paths.length) || !!directory) && { type: "separator" },
                       !!root &&
                         !!paths.length &&
+                        !windows &&
                         (!p.context || !files.some((f) => f.status === "D")) && {
                           label: t("Reveal in Finder"),
                           onSelect: () =>

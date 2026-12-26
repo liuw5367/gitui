@@ -1,3 +1,4 @@
+import { windows } from "../platform";
 import { pickerEscape } from "../ui/listNavigation";
 import { containingBranches } from "../git/refs";
 import { splitPreference } from "../ui/split";
@@ -223,6 +224,7 @@ export function Draft(p: { w: Workbench; group: string }) {
     !!w.commitState() &&
     (amend() !== w.commitState()?.head || amendBranch() !== w.commitState()?.branch);
   const canReview = () =>
+    !windows &&
     !staleAmend() &&
     !!w.commitState() &&
     !w.pending() &&

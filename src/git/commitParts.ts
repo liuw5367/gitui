@@ -1,3 +1,4 @@
+import { windows } from "../platform";
 import { checkTree, checkState, commitState, scope, type CommitPlan } from "./commitScope";
 import { run } from "process";
 import { type Git } from "./executor";
@@ -34,6 +35,7 @@ export async function commitParts(
     if (!independent && base && (!fullIndex.some((s) => s.path === base.path) || base.oldPath))
       throw Error("Include the complete staged version first: " + f.path);
   }
+  if (windows) throw Error("Use Staging mode to commit on Windows");
   const tree = async () =>
     write ? (await git.run(["write-tree"])).trim() : git.previewIndexTree();
   const before = state.head,
