@@ -1,12 +1,22 @@
 import { t } from "../../settings/i18n";
-import { Image, Scroll, signal, View } from "nsh";
+import { ImageSurface, backgrounds, type Offset } from "./ImageSurface";
+import { signal, View } from "nsh";
 import type { MediaSide } from "../../git/media";
 import { colors } from "../../design/theme";
 import { Button, Label } from "../Controls";
 
-const scales = [0.125, 0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4];
+const scales = [0.125, 0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4, 8, 16, 32];
 
-function Pane(p: { file: MediaSide; scale: number }) {
+function Pane(p: {
+  file: MediaSide;
+  second?: MediaSide;
+  mode: string;
+  scale: number;
+  background: number;
+  offset: Offset;
+  move: (pos: Offset) => void;
+  toggle: () => void;
+}) {
   const failed = signal(false);
   const size = () => p.file.size ?? 0;
   const bytes = () => (size() < 1024 ? size() + " B" : (size() / 1024).toFixed(1) + " KiB");
@@ -16,7 +26,12 @@ function Pane(p: { file: MediaSide; scale: number }) {
         class="flex-row items-center px-2 gap-2"
         style={{ height: 26, backgroundColor: colors().toolbar }}
       >
-        <Label text={t(p.file.label)} size="meta" bold grow />
+        <Label
+          text={t(p.file.label) + (p.second ? " → " + t(p.second.label) : "")}
+          size="meta"
+          bold
+          grow
+        />
         <If when={p.file.width}>
           <Label text={p.file.width + " × " + p.file.height} size="small" mono />
         </If>
@@ -32,32 +47,17 @@ function Pane(p: { file: MediaSide; scale: number }) {
           </View>
         }
       >
-        <If
-          when={p.scale === 0}
-          else={
-            <Scroll class="flex-1">
-              <Scroll horizontal style={{ height: (p.file.height ?? 0) * p.scale }}>
-                <Image
-                  src={p.file.src}
-                  onError={() => failed.set(true)}
-                  style={{
-                    width: (p.file.width ?? 0) * p.scale,
-                    height: (p.file.height ?? 0) * p.scale,
-                  }}
-                />
-              </Scroll>
-            </Scroll>
-          }
-        >
-          <View class="flex-1 p-2">
-            <Image
-              class="flex-1"
-              src={p.file.src}
-              style={{ objectFit: "contain" }}
-              onError={() => failed.set(true)}
-            />
-          </View>
-        </If>
+        <ImageSurface
+          file={p.file}
+          second={p.second}
+          mode={p.mode}
+          background={p.background}
+          scale={p.scale}
+          offset={p.offset}
+          move={p.move}
+          toggle={p.toggle}
+          fail={() => failed.set(true)}
+        />
       </If>
     </View>
   );
@@ -68,6 +68,11 @@ export function ImagePreview(p: {
   initial: number;
   reload: (zoom: number) => void;
 }) {
+  const background = signal(0),
+    mode = signal("Side by Side"),
+    linked = signal(true);
+  const offsets = [signal({ x: 0, y: 0 }), signal({ x: 0, y: 0 })];
+  const pair = () => p.files.length === 2 && p.files.every((f) => !!f.src);
   const zoom = signal(p.initial);
   function change(next: number) {
     // 只有离开缩略图模式时才需要原图。返回 Fit 时释放大图引用。
@@ -77,9 +82,34 @@ export function ImagePreview(p: {
   }
   const scale = () => scales[zoom()] ?? 0;
   return (
-    <View class="flex-1">
+    <View
+      class="flex-1"
+      onKeyDown={(e) => {
+        if (!e.modifiers.platform) return;
+        if (e.key === "0") change(-1);
+        if (e.key === "+" || e.key === "=")
+          change(Math.min(scales.length - 1, (zoom() < 0 ? 4 : zoom()) + 1));
+        if (e.key === "-") change(Math.max(0, (zoom() < 0 ? 4 : zoom()) - 1));
+      }}
+    >
       <View class="flex-row gap-1 flex-1" style={{ backgroundColor: colors().line }}>
-        <Each of={p.files}>{(file) => <Pane file={file()} scale={scale()} />}</Each>
+        <Each of={mode() === "Side by Side" ? p.files : p.files.slice(0, 1)}>
+          {(file, index) => (
+            <Pane
+              file={file()}
+              scale={scale()}
+              mode={mode()}
+              second={mode() === "Side by Side" ? undefined : p.files[1]}
+              background={background()}
+              offset={offsets[index()]()}
+              move={(pos) => {
+                offsets[index()].set(pos);
+                if (linked()) offsets[1 - index()].set(pos);
+              }}
+              toggle={() => change(scale() === 1 ? -1 : 4)}
+            />
+          )}
+        </Each>
       </View>
       <View class="flex-row px-2 items-center gap-1" style={{ backgroundColor: colors().toolbar }}>
         <Label
@@ -93,6 +123,37 @@ export function ImagePreview(p: {
           grow
           tone="muted"
         />
+        <Button
+          small
+          label={backgrounds[background()]}
+          action={() => background.set((background() + 1) % 4)}
+        />
+        <If when={pair()}>
+          <Button
+            small
+            label={mode()}
+            action={() =>
+              mode.set(
+                mode() === "Side by Side"
+                  ? "Swipe"
+                  : mode() === "Swipe"
+                    ? "Overlay"
+                    : "Side by Side",
+              )
+            }
+          />
+          <If when={mode() === "Side by Side"}>
+            <Button
+              small
+              label="Sync pan"
+              selected={linked()}
+              action={() => {
+                if (!linked()) offsets[1].set(offsets[0]());
+                linked.set(!linked());
+              }}
+            />
+          </If>
+        </If>
         <Button label="Fit" selected={!scale()} action={() => change(-1)} />
         <Button label="Actual size" action={() => change(4)} />
         <Button
