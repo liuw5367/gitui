@@ -45,6 +45,19 @@ test("keyboard mapping rejects reserved and duplicate combinations and preserves
   expect(parseKeys({ refresh: "mod+1" }).sidebar).toBe("");
   expect(parseKeys({ refresh: "mod+1" }).refresh).toBe("mod+1");
   expect(parseKeys({ refresh: "mod+shift+f" }).searchHistory).toBe("");
+  const upgraded = parseKeys({
+    refresh: "mod+p",
+    changes: "mod+shift+1",
+    branches: "mod+shift+2",
+    save: "",
+  });
+  expect([upgraded.refresh, upgraded.changes, upgraded.branches, upgraded.save]).toEqual([
+    "mod+p",
+    "mod+shift+1",
+    "mod+shift+2",
+    "",
+  ]);
+  expect([upgraded.quickFile, upgraded.files, upgraded.details]).toEqual(["", "", ""]);
   expect(parseKeys({ refresh: "" }).refresh).toBe("");
   expect(
     recorded({
