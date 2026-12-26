@@ -12,6 +12,7 @@ export function MenuTrigger(
     text?: string;
     tone?: Tone;
     small?: boolean;
+    height?: number;
   },
 ) {
   const size = () => (p.small ? 22 : layout.button);
@@ -25,7 +26,7 @@ export function MenuTrigger(
       class={iconButtonClass + " gap-1"}
       focusVisibleStyle={focusRing()}
       style={{
-        height: size(),
+        height: p.height ?? size(),
         width: p.text ? undefined : size(),
         paddingHorizontal: p.text ? 5 : 0,
         borderRadius: layout.radius,

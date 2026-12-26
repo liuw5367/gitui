@@ -601,6 +601,7 @@ export function diffActions(
                   small
                   icon="Ellipsis"
                   text={narrow() ? undefined : t("More")}
+                  height={layout.search}
                   accessibilityLabel="More change actions"
                   items={menuItems()}
                   onSelect={(e) => choose(e.id, item())}
