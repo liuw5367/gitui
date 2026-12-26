@@ -5,7 +5,7 @@ import { containingBranches } from "../git/refs";
 import { chinese } from "../settings/i18n";
 import { Button, Label } from "../ui/Controls";
 import { Selectable } from "../ui/Copy";
-import { Icon } from "../ui/Icon";
+
 import type { Workbench } from "./workbench";
 
 export function ContainingBranches(p: { w: Workbench }) {
@@ -14,6 +14,13 @@ export function ContainingBranches(p: { w: Workbench }) {
   const list = signal<string[] | null>(null);
   const open = signal(false);
   const overflow = signal(false);
+  const width = signal(0);
+  const endX = signal(0);
+  const endY = signal(0);
+  const linkWidth = signal(0);
+  const hide = () => (chinese() ? "隐藏" : "Hide");
+  const all = () => (chinese() ? "全部" : "Show All") + " (" + (list()?.length ?? 0) + ")";
+  const inline = () => linkWidth() > 0 && endX() + linkWidth() <= width();
   const retry = signal(0);
   const key = "Containing branches";
   let generation = w.refs();
@@ -62,36 +69,52 @@ export function ContainingBranches(p: { w: Workbench }) {
           : "Loading branches…");
   const style = () => ({ fontFamily: uiFamily(), fontSize: type.meta, color: colors().accent });
   return (
-    <View class="flex-row gap-1" style={{ maxHeight: "25%" }} testID="containing-branches">
-      <View class="pt-1">
-        <Icon name="GitBranch" size={13} color={colors().muted} />
-      </View>
-      <View class="flex-1 justify-center">
-        {/* 以无按钮时的实际可用宽度测量两行，避免展开按钮挤占宽度后无法恢复。 */}
-        <If when={!open()}>
-          <Label size="meta" text={text()} tone="accent" />
+    <View
+      class="flex-row gap-1"
+      style={{ minHeight: 18, maxHeight: "25%" }}
+      testID="containing-branches"
+    >
+      <If when={!open()}>
+        <Label grow size="meta" text={text()} tone="accent" />
+        <If when={!!list()?.length && overflow()}>
+          <View
+            role="button"
+            accessibilityLabel={all()}
+            class="justify-center active:opacity-60"
+            onPress={() => open.set(true)}
+          >
+            <Label size="small" bold text={all()} />
+          </View>
         </If>
-        <If when={open()}>
-          <Scroll>
+      </If>
+      <If when={open()}>
+        <Scroll class="flex-1">
+          <View onLayout={(e) => width.set(e.bounds.size.width)}>
             <Selectable>
-              <Text style={style()}>{text()}</Text>
+              <Text
+                style={style()}
+                onTextLayout={(e) => {
+                  // 用原生排版后的末行宽度放置收起链接。宽度不足时让链接独占下一行。
+                  const line = e.lines[e.lines.length - 1]?.bounds;
+                  endX.set(line ? line.origin.x + line.size.width + 6 : 0);
+                  endY.set(line?.origin.y ?? 0);
+                }}
+              >
+                {text()}
+              </Text>
             </Selectable>
-          </Scroll>
-        </If>
-      </View>
-      <If when={!!list()?.length && (open() || overflow())}>
-        <Button
-          small
-          labelSize="small"
-          label={
-            open()
-              ? chinese()
-                ? "隐藏"
-                : "Hide"
-              : (chinese() ? "全部" : "Show All") + " (" + list()!.length + ")"
-          }
-          action={() => open.set(!open())}
-        />
+            <View
+              role="button"
+              accessibilityLabel={hide()}
+              class="self-start active:opacity-60"
+              style={inline() ? { position: "absolute", left: endX(), top: endY() } : {}}
+              onLayout={(e) => linkWidth.set(e.bounds.size.width)}
+              onPress={() => open.set(false)}
+            >
+              <Label size="meta" bold text={hide()} />
+            </View>
+          </View>
+        </Scroll>
       </If>
       <If when={!!w.errors()[key]}>
         <Button
@@ -103,11 +126,11 @@ export function ContainingBranches(p: { w: Workbench }) {
       </If>
       <View
         class="absolute"
-        style={{ opacity: 0, left: 17, right: 0, top: 0, height: 0, overflow: "hidden" }}
+        style={{ opacity: 0, left: 0, right: 0, top: 0, height: 0, overflow: "hidden" }}
       >
         <Text
           style={{ ...style(), numberOfLines: 2, flexShrink: 0 }}
-          onLayout={(e) => overflow.set(e.bounds.size.height > type.meta * 1.8)}
+          onTextLayout={(e) => overflow.set(e.lines.length > 1)}
         >
           {text()}
         </Text>
