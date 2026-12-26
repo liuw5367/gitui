@@ -1,3 +1,6 @@
+import { RenderedPreview } from "../ui/diff/RenderedPreview";
+import { markdownPath } from "../ui/files/Markdown";
+import { targets } from "../git/media";
 import { MenuTrigger } from "../ui/MenuTrigger";
 import { ExternalFileActions } from "../ui/files/ExternalFileActions";
 import { diffSearch } from "./DiffSearch";
@@ -86,9 +89,38 @@ function Preview(p: {
     return loadingNet() ? {} : w.preview();
   });
   const file = w.active;
-  const patch = () => preview().patch;
+  const rendered = signal(false);
+  effect(() => {
+    w.preview();
+    rendered.set(false);
+  });
+  const sources = computed(() => {
+    const row = file();
+    if (
+      !row ||
+      row.source === "conflict" ||
+      row.mode === "120000" ||
+      row.submodule ||
+      !markdownPath(row.path)
+    )
+      return [];
+    const revision = row.revision ?? w.selected();
+    // 暂存模式合并补丁显示 HEAD 到磁盘的净变化，渲染时沿用相同端点。
+    if (net())
+      return [
+        ...(w.headSha()
+          ? [{ label: "HEAD", ref: w.headSha()!, path: row.oldPath ?? row.path }]
+          : []),
+        { label: "Working Tree", path: row.path },
+      ];
+    return targets(row, revision).map((target) =>
+      row.object && revision ? { ...target, ref: revision.sha } : target,
+    );
+  });
+  const patch = () => (rendered() ? undefined : preview().patch);
   const covered = () => w.editorPath() !== null || !!w.version();
   const shortcutEnabled = () =>
+    !rendered() &&
     !covered() &&
     !w.historyMerge() &&
     !w.stashAction() &&
@@ -433,7 +465,16 @@ function Preview(p: {
               >
                 <CopyPath path={file().path} oldPath={file().oldPath} bold textWidth />
               </View>
-              <If when={file().source !== "conflict" && !file().object && !preview().media}>
+              <If when={sources().length && (preview().patch || preview().text)}>
+                <Button
+                  compact
+                  icon={rendered() ? "FileCode" : "Columns2"}
+                  label={rendered() ? "Source" : "Rendered preview"}
+                  selected={rendered()}
+                  action={() => rendered.set(!rendered())}
+                />
+              </If>
+              <If when={!!patch() && !rendered()}>
                 <Button
                   compact
                   label="Find in Changes"
@@ -491,7 +532,7 @@ function Preview(p: {
                   onSelect={(e) => w.compareLocal(file(), e.id)}
                 />
               </If>
-              <If when={file().source !== "conflict" && !file().object && !preview().media}>
+              <If when={!!patch() && !rendered()}>
                 <DiffToolbar
                   options={options()}
                   save={save}
@@ -522,11 +563,18 @@ function Preview(p: {
               />
               <Button compact label="Close diff" icon="X" action={() => w.showFile(null)} />
             </View>
-            <HeaderActions />
+            <If when={!rendered()}>
+              <HeaderActions />
+            </If>
             <If when={searchOpen() && !!patch() && !covered()}>
               <SearchBar />
             </If>
-            <DiffPane error={!net() && !loadingNet() ? w.errors().Diff : undefined} />
+            <If
+              when={rendered()}
+              else={<DiffPane error={!net() && !loadingNet() ? w.errors().Diff : undefined} />}
+            >
+              <RenderedPreview root={w.repo.root} targets={sources()} />
+            </If>
           </View>
         )}
       </If>

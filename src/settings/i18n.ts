@@ -585,6 +585,8 @@ const zh: Record<string, string> = {
   "Replace all": "全部替换",
   "Back to editor": "返回编辑",
   "Compare with Saved": "与已保存版本比较",
+  "Rendered preview": "渲染预览",
+  Source: "源码",
   Code: "代码",
   Preview: "预览",
   "Opened version": "打开时的版本",

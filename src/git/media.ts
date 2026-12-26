@@ -81,19 +81,14 @@ async function side(
   t: Target,
   mode: "size" | "fit" | "pair" | "image",
 ): Promise<MediaSide> {
-  const { label, path, ref } = t;
-  let oid = t.oid ?? "";
-  if (ref) {
-    const index = ref === ":";
-    const record = await git.run(
-      index ? ["ls-files", "--stage", "-z", "--", path] : ["ls-tree", "-z", ref, "--", path],
-      { limit: 65536 },
-    );
-    const tab = record.indexOf("\t");
-    if (tab < 0 || record.slice(tab + 1) !== path + "\0") return { label, message: "Unavailable" };
-    const fields = record.slice(0, tab).split(" ");
-    if (!fields[0].startsWith("100")) return { label, message: "Not a regular file" };
-    oid = fields[index ? 1 : 2];
+  const { label, path } = t;
+  let oid: string;
+  try {
+    oid = await targetObject(git, t);
+  } catch (error) {
+    if (error instanceof Error && ["Unavailable", "Not a regular file"].includes(error.message))
+      return { label, message: error.message };
+    throw error;
   }
   const { size, width, height, format, reduced, base64, message } = JSON.parse(
     await git.mediaInfo(path, oid, mode),
@@ -189,4 +184,22 @@ export async function comparePreview(
   const data = await read();
   if (data.message === "Binary file") return sizes(git, sides).catch(() => data);
   return data;
+}
+
+export async function targetObject(git: Git, t: Target) {
+  const { path, ref } = t;
+  let oid = t.oid ?? "";
+  if (ref) {
+    const index = ref === ":";
+    const record = await git.run(
+      index ? ["ls-files", "--stage", "-z", "--", path] : ["ls-tree", "-z", ref, "--", path],
+      { limit: 65536 },
+    );
+    const tab = record.indexOf("\t");
+    if (tab < 0 || record.slice(tab + 1) !== path + "\0") throw Error("Unavailable");
+    const fields = record.slice(0, tab).split(" ");
+    if (!fields[0].startsWith("100")) throw Error("Not a regular file");
+    oid = fields[index ? 1 : 2];
+  }
+  return oid;
 }

@@ -41,3 +41,5 @@ Working Tree 默认只显示根文件与折叠的一级目录。目录逐级打�
 Files 打开 Markdown 时默认进入 Preview，MDX 和从差异跳转到指定行时进入 Code。宽度足够时可选 Split，右侧在输入停顿约 200 毫秒后更新。切换视图保留草稿，Compare with Saved 可核对草稿和打开时的内容。超过 512 Ki 个 UTF-16 代码单元的文档仅提供源码。
 
 阅读使用 NSH TextView，HTML 按文字显示。图片仅从仓库相对路径加载，远程图片显示替代文字。点击 HTTPS 链接才交给系统打开。在工作树中可点击相对路径打开 Files 已列出的文件。执行 `python3 scripts/integration/run.py editor markdown` 验证分栏、切换和草稿。
+
+差异视图默认显示 Markdown 源码。点击渲染预览后按版本加载完整文档，新增或删除只展示存在的一侧。切回源码可继续按行操作。
