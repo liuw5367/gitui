@@ -1,6 +1,6 @@
 import { MenuTrigger } from "../ui/MenuTrigger";
 import { ExternalFileActions } from "../ui/files/ExternalFileActions";
-import { matchingChanges } from "../ui/diff/search";
+import { diffSearch } from "./DiffSearch";
 import { DiffToolbar } from "./DiffToolbar";
 import { VersionView, localVersionActions, versionActions } from "./VersionView";
 import { Filters } from "./Filters";
@@ -20,9 +20,9 @@ import { defaults, type Preferences } from "../ui/diff/preferences";
 import { ChangeStats } from "../ui/files/ChangeStats";
 import { navigation } from "../ui/diff/navigation";
 import { cleanup, computed, effect, untracked, signal, View } from "nsh";
-import { DiffView, Editor, Input } from "nsh/base";
+import { DiffView, Editor } from "nsh/base";
 import { colors, transition } from "../design/theme";
-import { Button, Label, searchStyle } from "../ui/Controls";
+import { Button, Label } from "../ui/Controls";
 import { CopyPath } from "../ui/Copy";
 import { Timeline } from "./Timeline";
 import type { Workbench } from "./workbench";
@@ -90,8 +90,6 @@ function Preview(p: {
   const covered = () => w.editorPath() !== null || !!w.version();
   const shortcutEnabled = () =>
     !covered() && !w.stashAction() && !w.filtering() && !w.review() && !w.lines();
-  const searchOpen = signal(false);
-  const query = signal("");
   function restoreActions() {
     const file = w.active();
     if (!file) return;
@@ -115,17 +113,7 @@ function Preview(p: {
       nav.go(Math.min(index, nav.stats().hunks - 1));
     }
   });
-  const results = computed(() => matchingChanges(patch() ?? "", query(), actions.hunks()));
-  function findChange(direction: number) {
-    const ids = results();
-    if (!ids.length) return;
-    const from = nav.current() ?? -1;
-    const target =
-      direction > 0
-        ? (ids.find((id) => id > from) ?? ids[0])
-        : (ids.findLast((id) => id < from) ?? ids.at(-1)!);
-    nav.go(target);
-  }
+  const { searchOpen, SearchBar } = diffSearch(patch, actions.hunks, nav);
   const canJump = () => shortcutEnabled() && !!patch();
   shortcut("next", () => void nav.jump(true), { when: "notEditing" }, canJump);
   shortcut("previous", () => void nav.jump(false), { when: "notEditing" }, canJump);
@@ -531,49 +519,7 @@ function Preview(p: {
             </View>
             <HeaderActions />
             <If when={searchOpen() && !!patch() && !covered()}>
-              <View
-                class="flex-row items-center gap-1 px-3 py-1"
-                style={{ backgroundColor: colors().toolbar }}
-              >
-                <Input
-                  autoFocus
-                  class="flex-1"
-                  style={searchStyle()}
-                  value={query()}
-                  accessibilityLabel="Find in changes"
-                  placeholder={t("Find in changes")}
-                  onChange={(e) => query.set(e.value)}
-                  onSubmit={() => findChange(1)}
-                />
-                <Label
-                  text={String(results().length) + " · " + t("Matching change blocks")}
-                  size="meta"
-                  tone="muted"
-                />
-                <Button
-                  compact
-                  icon="ArrowUp"
-                  label="Previous matching change"
-                  disabled={!results().length}
-                  action={() => findChange(-1)}
-                />
-                <Button
-                  compact
-                  icon="ArrowDown"
-                  label="Next matching change"
-                  disabled={!results().length}
-                  action={() => findChange(1)}
-                />
-                <Button
-                  compact
-                  icon="X"
-                  label="Close diff search"
-                  action={() => {
-                    searchOpen.set(false);
-                    query.set("");
-                  }}
-                />
-              </View>
+              <SearchBar />
             </If>
             <DiffPane error={!net() && !loadingNet() ? w.errors().Diff : undefined} />
           </View>
