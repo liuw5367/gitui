@@ -1,3 +1,4 @@
+import { containingBranches } from "../git/refs";
 import { splitPreference } from "../ui/split";
 import type { InputRef } from "nsh/types";
 import { prefixes, commitPrefix, withPrefix } from "./commitPrefix";
@@ -28,6 +29,8 @@ export function Draft(p: { w: Workbench; group: string }) {
   const normal = signal("");
   const amendment = signal("");
   const amend = signal("");
+  const amendBranch = signal("");
+  const published = signal("");
   const originalTitle = signal("");
   const text = computed(() => (amend() ? amendment() : normal()));
   let input: InputRef | undefined;
@@ -150,12 +153,27 @@ export function Draft(p: { w: Workbench; group: string }) {
       return;
     }
     const before = text();
+    const initial = w.commitState();
+    if (!initial) return;
     void w.read(
       "Amend",
       (git) => git.run(["log", "-1", "--format=%H%x00%B", "HEAD"]),
       (raw) => {
         if (closed || text() !== before) return;
         const [sha, body] = raw.split("\0");
+        if (w.commitState() !== initial || initial.head !== sha) return;
+        amendBranch.set(initial.branch);
+        published.set("");
+        // 仅读取本地远端跟踪引用，不发起网络请求，也不阻塞修订。
+        if (w.refs().some((r) => r.kind === "Remotes"))
+          void w.read(
+            "Amend refs",
+            (git) => containingBranches(git, sha),
+            (refs) => {
+              if (!closed && amend() === sha)
+                published.set(refs.find((ref) => ref.startsWith("refs/remotes/"))?.slice(13) ?? "");
+            },
+          );
         restore.set(null);
         originalTitle.set(body.split("\n")[0]);
         amend.set(sha);
@@ -188,7 +206,10 @@ export function Draft(p: { w: Workbench; group: string }) {
     }
     return { added, deleted, partial, known };
   });
-  const staleAmend = () => !!amend() && !!w.commitState() && amend() !== w.commitState()?.head;
+  const staleAmend = () =>
+    !!amend() &&
+    !!w.commitState() &&
+    (amend() !== w.commitState()?.head || amendBranch() !== w.commitState()?.branch);
   const canReview = () =>
     !staleAmend() &&
     !!w.commitState() &&
@@ -511,8 +532,8 @@ export function Draft(p: { w: Workbench; group: string }) {
           size="small"
           text={
             chinese()
-              ? "HEAD 已改变，请退出修订后重新选择"
-              : "HEAD changed. Exit Amend and review the new target."
+              ? "分支或 HEAD 已改变，请退出修订后重新选择"
+              : "Branch or HEAD changed. Exit Amend and review the new target."
           }
         />
       </If>
@@ -521,6 +542,16 @@ export function Draft(p: { w: Workbench; group: string }) {
           tone="modified"
           size="small"
           text={(chinese() ? "修订 " : "Amending ") + amend().slice(0, 8) + " · " + originalTitle()}
+        />
+      </If>
+      <If when={!!amend() && !staleAmend() && !!published()}>
+        <Label
+          size="small"
+          tone="modified"
+          text={
+            (chinese() ? "修订将改写远端跟踪分支已包含的提交 · " : "Rewrites a commit seen on ") +
+            published()
+          }
         />
       </If>
       <If when={!!text() && !text().trim()}>
@@ -535,7 +566,7 @@ export function Draft(p: { w: Workbench; group: string }) {
           small
           checked={!!amend()}
           label="Amend"
-          disabled={!!w.writing() || (!amend() && !w.headSha())}
+          disabled={!!w.writing() || (!amend() && !w.commitState()?.head)}
           action={toggleAmend}
         />
         <Check

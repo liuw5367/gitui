@@ -756,6 +756,9 @@ def retry_push():
         hook.chmod(0o755)
         (repo/"retry").write_text("once\n")
         drive("""
+await app.press("Amend")
+await app.waitFor("Rewrites a commit seen on origin/main")
+await app.press("Amend")
 await app.press("Include untracked:retry")
 await app.press("Push after commit")
 await app.type("Draft","Only once")
