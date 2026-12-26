@@ -124,6 +124,10 @@ export function CommitReview(p: { w: Workbench; amend: string }) {
       ...scope.excluded.map((file) => ({ file, included: false })),
     ];
   });
+  function editSelection(file: Change) {
+    close();
+    w.showInChanges(file.path);
+  }
   const total = (k: "added" | "deleted") =>
     result()?.files.reduce((n, f) => n + (f[k] ?? 0), 0) ?? 0;
   return (
@@ -149,6 +153,14 @@ export function CommitReview(p: { w: Workbench; amend: string }) {
                 <ChangeStats summary added={total("added")} deleted={total("deleted")} />
               </>
             )}
+          </If>
+          <If when={current()}>
+            <Button
+              compact
+              icon="Locate"
+              label="Show in Changes"
+              action={() => editSelection(current()!)}
+            />
           </If>
           <Button compact icon="X" label="Close commit preview" action={close} />
         </View>
@@ -178,6 +190,22 @@ export function CommitReview(p: { w: Workbench; amend: string }) {
                   }}
                   class="p-2"
                 >
+                  <If when={!!data().partial.size || !!data().excluded.length}>
+                    <Label
+                      size="small"
+                      tone="muted"
+                      text={[
+                        data().partial.size
+                          ? data().partial.size + (chinese() ? " 项部分纳入" : " partial")
+                          : "",
+                        data().excluded.length
+                          ? data().excluded.length + (chinese() ? " 项排除" : " excluded")
+                          : "",
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    />
+                  </If>
                   <List
                     class="flex-1"
                     each={rows()}
@@ -200,14 +228,22 @@ export function CommitReview(p: { w: Workbench; amend: string }) {
                         <View
                           role="button"
                           accessibilityLabel={(row().included ? "Preview " : "Excluded ") + path()}
-                          disabled={!row().included}
-                          tooltip={<Hint label={path()} />}
+                          disabled={!row().included && !w.files().some((f) => f.path === path())}
+                          tooltip={
+                            <Hint
+                              label={
+                                row().included ? path() : t("Show in Changes") + " · " + path()
+                              }
+                            />
+                          }
                           class="px-2 justify-center rounded-md"
                           style={{
                             height: 42,
                             backgroundColor: current() === file() ? colors().selected : undefined,
                           }}
-                          onPress={() => show(data(), file())}
+                          onPress={() =>
+                            row().included ? show(data(), file()) : editSelection(file())
+                          }
                         >
                           <Label
                             text={file().oldPath ? file().oldPath + " → " + path() : path()}
