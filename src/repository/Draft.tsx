@@ -227,8 +227,14 @@ export function Draft(p: { w: Workbench; group: string }) {
       bypass = skip();
     const sync = !target && (pushOverride || pushAfterCommit());
     void w.write(sync ? "Commit & Push" : target ? "Amend" : "Commit", async (git) => {
+      w.writing.set(chinese() ? "正在准备提交…" : "Preparing commit…");
       const destination = sync ? await upstream(git) : null;
-      await commit(git, plan, { message, skip: bypass, reviewed });
+      await commit(git, plan, {
+        message,
+        skip: bypass,
+        reviewed,
+        onCommit: () => w.writing.set(chinese() ? "正在创建提交…" : "Creating commit…"),
+      });
       w.focusAfterWrite();
       const unchanged = text() === message;
       amend.set("");

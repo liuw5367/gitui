@@ -1,6 +1,6 @@
 import { Heading, footer, shade, surface } from "../ui/Dialog";
 import { CopyButton, Selectable } from "../ui/Copy";
-import { failedLabel, t } from "../settings/i18n";
+import { chinese, failedLabel, t } from "../settings/i18n";
 import { uiFamily } from "../design/appearance";
 import { effect, Scroll, Text, View } from "nsh";
 import { colors, type } from "../design/theme";
@@ -68,6 +68,30 @@ export function ErrorDialog(p: { w: Workbench; close: () => void }) {
           </View>
         </Scroll>
         <View class="flex-row items-center justify-end gap-2" style={footer()}>
+          <If when={w.pendingErrors().some(([key]) => key === "Selection") && w.invalidSelection()}>
+            <Button
+              dialog
+              label={chinese() ? "检查修改" : "Review changes"}
+              action={() => {
+                const path = w.invalidSelection();
+                acknowledge();
+                if (path) w.showInChanges(path);
+              }}
+            />
+          </If>
+          <If when={w.retryPush()}>
+            {(retry) => (
+              <Button
+                dialog
+                label={chinese() ? "查看提交" : "View commit"}
+                action={() => {
+                  const sha = retry().sha;
+                  p.close();
+                  w.jump(sha);
+                }}
+              />
+            )}
+          </If>
           <If when={w.retryPush()}>
             {(retry) => (
               <Button

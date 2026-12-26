@@ -581,6 +581,7 @@ export class Workbench extends Session {
     };
   }
   reviewed = signal<ReviewedCommit | null>(null);
+  invalidSelection = signal("");
   checked = signal(new Set<string>());
   parts = signal(new Map<string, Part>());
   checkFiles(next: Set<string>, touched: string[] = []) {
@@ -1493,7 +1494,9 @@ export class Workbench extends Session {
         }
         // 钩子或外部编辑可能改变补丁。丢弃失效的部分选择，不能把它升级为整文件勾选。
         if (parts.size) {
+          const absent = new Set(parts.keys());
           for (const f of rows) {
+            absent.delete(identity(f));
             const id = identity(f),
               part = parts.get(id);
             if (
@@ -1503,6 +1506,7 @@ export class Workbench extends Session {
             )
               stale.add(id);
           }
+          for (const id of absent) stale.add(id);
         }
         const counts = {
           total: new Set(raw.map((file) => file.path)).size,
@@ -1555,7 +1559,15 @@ export class Workbench extends Session {
         this.checkFiles(kept);
         // 后台刷新不能默许更小的提交范围。只有用户重新勾选或预览才能替换旧计划。
         this.reviewed.set(reviewed);
-        if (stale.size) this.setError("Selection", "File changed. Select changes again.");
+        if (stale.size) {
+          const paths = rows.filter((f) => stale.has(identity(f))).map((f) => f.path);
+          this.invalidSelection.set(paths[0] ?? "");
+          this.setError(
+            "Selection",
+            "File changed. Select changes again." +
+              (paths.length ? "\n" + paths.slice(0, 5).join("\n") : ""),
+          );
+        }
         const active = this.active();
         let next: Change | undefined;
         if (completed && active?.source === "conflict" && active.path === completed) {

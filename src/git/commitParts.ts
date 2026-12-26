@@ -17,7 +17,7 @@ export async function commitParts(
   git: Git,
   all: Change[],
   plan: CommitPlan,
-  write?: { args: string[]; message: string; expectedTree?: string },
+  write?: { args: string[]; message: string; expectedTree?: string; onCommit?: () => void },
 ) {
   const { files, parts, independent, state } = plan;
   const work = files.filter((f) => f.source !== "index");
@@ -92,6 +92,7 @@ export async function commitParts(
     checkState(state, await commitState(git));
     checkTree(write?.expectedTree, proposed);
     if (!write) return scope(git, before, proposed, all, files, parts);
+    write.onCommit?.();
     await temp(write.args, write.message);
     // 只有工作区来源需要推进真实索引。部分暂存项保留原索引，剩余差异自然留在 Staged。
     if (work.length) {
