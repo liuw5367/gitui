@@ -412,11 +412,7 @@ export function SettingsPanel(p: { close: () => void; open: (path: string) => vo
                       <View class="flex-1 gap-1">
                         <Label text={appName + "  " + version} bold size="title" />
                         <Label text="Branch with clarity." size="meta" tone="muted" />
-                        <Label
-                          text={t("License") + " · MIT + No Claude"}
-                          size="meta"
-                          tone="muted"
-                        />
+                        <Label text={t("License") + " · MIT"} size="meta" tone="muted" />
                       </View>
                       <Button
                         label="Check for updates"

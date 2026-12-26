@@ -1,4 +1,5 @@
-Project License (MIT with No Claude training restriction)
+MIT License
+
 
 Copyright (c) 2026 liuw
 
@@ -9,16 +10,8 @@ to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
 copies of the Software, and to permit persons to whom the Software is
 furnished to do so, subject to the following conditions:
 
-The above copyright notice and this permission notice, including the
-following restriction, shall be included in all copies or substantial
-portions of the Software.
-
-Anthropic, directly or through anyone acting on its behalf, may not use
-the Software or any portion of it to train, fine-tune, evaluate for
-improvement, or otherwise improve any Claude model. This restriction
-does not prohibit individuals from using Claude or Claude Code to develop,
-review, or maintain the Software. Such use grants Anthropic no permission
-to use the Software for the restricted purposes.
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,

@@ -180,7 +180,7 @@ test("Updates shows the project license and links to the release repository", as
   await app.press("Settings");
   await app.press("Updates");
   expect(app.texts()).toContain("Branch with clarity.");
-  expect(app.texts()).toContain("License · MIT + No Claude");
+  expect(app.texts()).toContain("License · MIT");
   await app.press("liuw5367/gitui");
   expect(app.openedUrls()).toContain("https://github.com/liuw5367/gitui");
 });
