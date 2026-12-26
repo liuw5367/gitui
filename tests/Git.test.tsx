@@ -148,3 +148,18 @@ test("static vector preview refuses active and externally referenced content", (
     expect(staticSvg("<svg>" + item + "</svg>", "test").src).toBe(undefined);
   }
 });
+
+test("lists survive conflicts and reject dangling untracked owners and active ids", () => {
+  const state = defaults();
+  state.lists.push({ id: "feature", title: "Feature" });
+  state.active = "missing";
+  state.assignments = [
+    ["a", "feature"],
+    ["b", "missing"],
+  ];
+  const during = reconcile(state, status("UU a\0?? b\0 M c\0"));
+  expect(during.active).toBe("default");
+  expect(new Map(during.assignments).has("b")).toBe(false);
+  expect(new Map(during.assignments).get("c")).toBe("default");
+  expect(new Map(reconcile(during, status(" M a\0")).assignments).get("a")).toBe("feature");
+});

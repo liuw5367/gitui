@@ -21,9 +21,12 @@ export function reconcile(state: Lists, files: Change[]): Lists {
   const previous = new Map(state.assignments);
   const next = new Map<string, string>();
   const ids = new Set(state.lists.map((item) => item.id));
+  const active = ids.has(state.active) ? state.active : "default";
   for (const file of files) {
-    if (file.source === "untracked" && previous.has(file.path)) {
-      next.set(file.path, previous.get(file.path)!);
+    // 冲突暂时显示在独立分组，解决后仍回到原任务。无有效归属的未跟踪文件保持未分类。
+    if (file.source === "untracked" || file.source === "conflict") {
+      const owner = previous.get(file.path);
+      if (owner && ids.has(owner)) next.set(file.path, owner);
       continue;
     }
     if (file.source !== "work" && file.source !== "index") continue;
@@ -31,11 +34,11 @@ export function reconcile(state: Lists, files: Change[]): Lists {
       next.get(file.path) ??
       previous.get(file.path) ??
       (file.status === "R" && file.oldPath ? previous.get(file.oldPath) : undefined) ??
-      state.active;
+      active;
     next.set(file.path, ids.has(owner) ? owner : "default");
   }
 
-  return { ...state, assignments: [...next] };
+  return { ...state, active, assignments: [...next] };
 }
 
 export async function loadLists(root: string, staging = false) {
@@ -45,8 +48,14 @@ export async function loadLists(root: string, staging = false) {
       const data: Lists = JSON.parse(raw);
       if (
         data.lists.some((l) => l.id === "default") &&
-        data.lists.every((l) => typeof l.title === "string") &&
-        data.assignments.every((a) => Array.isArray(a) && a.length === 2) &&
+        new Set(data.lists.map((l) => l.id)).size === data.lists.length &&
+        data.lists.every(
+          (l) =>
+            typeof l.id === "string" && !!l.id && typeof l.title === "string" && !!l.title.trim(),
+        ) &&
+        data.assignments.every(
+          (a) => Array.isArray(a) && a.length === 2 && a.every((v) => typeof v === "string"),
+        ) &&
         typeof data.staging === "boolean"
       )
         return {
