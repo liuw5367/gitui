@@ -76,3 +76,25 @@ python3 scripts/performance/memory.py --cycles 30
 `history-details` 还会检查检出分支、标签、包含分支的上下顺序，复制完整 SHA 和长正文展开。settings 在宽窗口验证中文历史日期列，窄窗口验证只有一个当前分支时的提交详情。
 
 `python3 scripts/integration/run.py rewrite temp_failure` 配置临时仓库的必需 clean 过滤器拒绝新文件。核对未产生提交、文件与预先暂存的内容未变化、草稿与勾选保留、临时索引已清理。
+
+## Changes 与提交工作流回归
+
+以下用例均使用临时仓库，推送仅指向临时本地裸仓库。
+
+```sh
+python3 scripts/integration/run.py settings branches
+python3 scripts/integration/run.py toolbar file-menu history
+python3 scripts/integration/run.py rewrite workspace_cycles mode_guard message_template
+python3 scripts/integration/run.py rewrite partial_lines direct_line dense direct commit_parts amend_lines push_parts
+python3 scripts/integration/run.py rewrite stale_review preview_tree independent_commit temp_failure reject_message retry_push
+python3 scripts/integration/run.py stress
+```
+
+`workspace_cycles` 在同一窗口连续 20 轮打开部分行提交预览、返回 Changes、往返 Staging，检查每轮的草稿和选择，最后比较索引原始字节、工作区内容和提交数。`mode_guard` 在 Staging 中实际暂存文件，确认返回时不误用旧选行。
+
+性能探针按需传入本地 macOS 应用可执行文件。下例中 `ZARS_RUNNER` 为该文件的绝对路径。
+
+```sh
+python3 scripts/performance/memory.py --runner "$ZARS_RUNNER" --sidebar 2000 --cycles 20
+python3 scripts/performance/memory.py --runner "$ZARS_RUNNER" --sidebar 50000 --untracked --cycles 2
+```
