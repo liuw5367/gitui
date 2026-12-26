@@ -27,8 +27,10 @@ with tempfile.TemporaryDirectory(prefix="gitui-startup-", dir=TEMP) as folder:
     if (app.count("Open repository path")) throw Error("Unexpected opened repository");
   }}
 }});""")
+    other = Path(folder) / "Next repo"
+    subprocess.run([GIT, "init", "-qb", "next", str(other)], check=True)
     slow = Path(folder) / "git"
-    slow.write_text(f'#!/bin/sh\nsleep 2\nexec "{GIT}" "$@"\n')
+    slow.write_text(f'#!/bin/sh\ncase "$*" in *"Startup repo"*) sleep 2;; esac\nexec "{GIT}" "$@"\n')
     slow.chmod(0o755)
     data = {"gitui.settings.1": json.dumps({"tools":{"git":str(slow)}}), "recent.v1": json.dumps([str(repo)])}
     source.append(f"""test("slow discovery stays read-only and can be cancelled", async () => {{
@@ -38,6 +40,23 @@ with tempfile.TemporaryDirectory(prefix="gitui-startup-", dir=TEMP) as folder:
         throw Error("Expected only a pending workspace");
       await app.press("Cancel");
       await app.waitFor("Repository path");
+      await app.type("Repository path",{json.dumps(str(other))});
+      await app.press("Open");
+      await app.waitFor("Open repository path");
+      await app.waitFor("next · no commits");
+      await app.wait(2000);
+      if (!app.texts().includes("Next repo") || app.texts().includes("Startup repo"))
+        throw Error("Late discovery replaced the new repository");
+    }});""")
+    source.append(f"""test("close during discovery leaves only Gallery", async () => {{
+      const app = await open("./tests/DesktopPreview.tsx", {{platform:"macos", storage:{json.dumps(data)}}});
+      await app.waitFor("Opening repository…");
+      await app.keyboard.press("mod+shift+d");
+      await app.waitUntil(()=>app.windowIds().includes("gallery"));
+      await app.window("main").pressClose();
+      await app.waitUntil(()=>!app.windowIds().includes("main"));
+      await app.wait(2000);
+      if (app.windowIds().includes("main")) throw Error("Late discovery reopened a closed window");
     }});""")
     with tempfile.NamedTemporaryFile(mode="w", suffix=".test.tsx", dir=root) as script:
         script.write('import { open, test } from "nsh/test";\n' + "\n".join(source))
