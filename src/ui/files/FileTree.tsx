@@ -284,12 +284,19 @@ export function FileTree(p: {
   function collapse() {
     closed.set(collapsedIds(p.groups, mode()));
   }
-  function selection(row: Row) {
-    return selected().has(row.id)
+  // 多选时各可见行复用同一份过滤结果和拖拽数据，避免每行重新扫描整棵树。
+  const chosenFiles = computed(() =>
+    selected().size
       ? visible().flatMap((r) => (r.file && selected().has(r.id) ? [r.file] : []))
-      : row.file
-        ? [row.file]
-        : [];
+      : [],
+  );
+  const dragSelection = computed(() =>
+    chosenFiles()
+      .filter((f) => f.source !== "conflict")
+      .map((f) => f.path),
+  );
+  function selection(row: Row) {
+    return selected().has(row.id) ? chosenFiles() : row.file ? [row.file] : [];
   }
   function rowFiles(row: Row) {
     return row.file ? selection(row) : (row.members ?? []).flatMap((id) => byId().get(id) ?? []);
@@ -297,9 +304,12 @@ export function FileTree(p: {
   function drag(row: Row) {
     if (filter() !== query() || !p.moveToList || (!row.file && !row.directory)) return;
     // 目录成员已经过分组和过滤，折叠状态不应改变移动范围。
-    const gituiPaths = rowFiles(row)
-      .filter((f) => f.source !== "conflict")
-      .map((f) => f.path);
+    const gituiPaths =
+      row.file && selected().has(row.id)
+        ? dragSelection()
+        : rowFiles(row)
+            .filter((f) => f.source !== "conflict")
+            .map((f) => f.path);
     return gituiPaths.length ? { gituiPaths } : undefined;
   }
   // 空目标只允许解除未跟踪项的本地归属，不能通过拖拽把已跟踪文件变成未跟踪。
@@ -509,6 +519,16 @@ export function FileTree(p: {
           )}
         </If>
       </View>
+      <If when={!!p.moveToList && selected().size > 1 && dragSelection().length > 1}>
+        <Label
+          size="small"
+          tone="muted"
+          text={
+            dragSelection().length +
+            (chinese() ? " 个文件已选，可拖到变更列表" : " files selected · Drag to a changelist")
+          }
+        />
+      </If>
       <If when={visible().every((row) => row.count === 0)}>
         <If
           when={p.loading || (p.clean && !query().trim())}

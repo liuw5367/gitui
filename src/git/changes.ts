@@ -36,13 +36,13 @@ export async function workingChanges(git: Git, rows: Change[]) {
   const net: Change[] = changedPaths(raw)
     .filter((f) => !blocked.has(f.path))
     .map((f) => ({ ...f, source: "work", baseline: base }));
-  const known = new Set(net.map((f) => f.path));
+  const known = new Map(net.map((f, i) => [f.path, i]));
   // 暂存删除后重新创建的文件是工作树中实际存在的文件，不能同时显示删除记录。
   for (const f of rows.filter((f) => f.source === "untracked")) {
     if (!known.has(f.path)) net.push(f);
     else {
-      const i = net.findIndex((row) => row.path === f.path && row.status === "D");
-      if (i >= 0) {
+      const i = known.get(f.path)!;
+      if (net[i].status === "D") {
         // 当前索引已删除此路径，无法直接用普通 diff 读取净补丁；拒绝误把重建文件当新增。
         net[i] = { ...net[i], status: "M", netRecreated: true };
       }
@@ -67,6 +67,8 @@ export async function statistics(git: Git, files: Change[]) {
     withStats(rows, data).forEach((row, i) => result.set(rows[i], row));
   }
   const fresh = files.filter((f) => f.source === "untracked" && !f.path.endsWith("/"));
+  // 未跟踪项每个文件都需要一次独立 Git diff。大批量生成文件保留未知行数，提交预览按实际树统一统计。
+  if (fresh.length > 200) return files.map((f) => result.get(f) ?? f);
   let next = 0;
   await Promise.all(
     Array.from({ length: Math.min(fresh.length, 4) }, async () => {
