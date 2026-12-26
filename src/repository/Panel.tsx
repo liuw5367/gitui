@@ -287,6 +287,22 @@ export function Panel(p: { w: Workbench; width: number }) {
             ],
           },
         ]);
+      const assigned = shown.filter((f) => f.source === "untracked" && owners().has(f.path));
+      if (assigned.length)
+        actions.push([
+          {
+            label: t("Move Back to Unversioned Files") + " · " + assigned.length,
+            onSelect: () => {
+              if (!changes() || staging() || w.writing()) return;
+              const paths = new Set(assigned.map((f) => f.path));
+              const current = w.lists();
+              const owners = new Map(current.assignments);
+              for (const f of w.files())
+                if (f.source === "untracked" && paths.has(f.path)) owners.delete(f.path);
+              w.updateLists({ ...current, assignments: [...owners] });
+            },
+          },
+        ]);
       if (row.listId) {
         const id = row.listId;
         actions.push([

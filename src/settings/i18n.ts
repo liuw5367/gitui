@@ -525,6 +525,7 @@ const zh: Record<string, string> = {
   "Unstaged files will be restored from the index.": "未暂存文件将恢复为暂存区版本。",
   "Unselected changes will be kept, or rollback will stop.": "如无法保留未选中的更改，将停止回退。",
   "Included file actions": "已纳入文件的操作",
+  "Move Back to Unversioned Files": "移回未跟踪文件",
   "Move to Changelist": "移至变更列表",
   "Set Active": "设为活动列表",
   "Add Changelist…": "新建变更列表…",
