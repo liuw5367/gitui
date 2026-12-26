@@ -61,8 +61,8 @@ await app.waitUntil(()=>app.texts().includes("Symbolic link · target"))
     def png(width,height,color):
         def chunk(kind,data):
             return struct.pack(">I",len(data))+kind+data+struct.pack(">I",zlib.crc32(kind+data))
-        rows=b"".join(b"\0"+b"".join(bytes(color if (x//24+y//24)%2 else (225,230,239)) for x in range(width)) for y in range(height))
-        return (b"\x89PNG\r\n\x1a\n"+chunk(b"IHDR",struct.pack(">2I5B",width,height,8,2,0,0,0))+
+        rows=b"".join(b"\0"+b"".join(bytes(color if (x//24+y//24)%2 else ((225,230,239) if len(color)==3 else (0,0,0,0))) for x in range(width)) for y in range(height))
+        return (b"\x89PNG\r\n\x1a\n"+chunk(b"IHDR",struct.pack(">2I5B",width,height,8,2 if len(color)==3 else 6,0,0,0))+
                 chunk(b"IDAT",zlib.compress(rows))+chunk(b"IEND",b""))
     Path("files.local/shots").mkdir(parents=True,exist_ok=True)
     image=repo/"图 sample.png"
@@ -123,9 +123,19 @@ await app.press("图 sample.png")
 await app.waitUntil(()=>app.texts().includes("240 × 144"))
 """)
     assert before==(repo/".git/index").read_bytes()
+    (repo/"alpha.png").write_bytes(png(120,80,(52,106,200,255)))
     (repo/"large.png").write_bytes(png(1600,900,(50,120,200)))
     (repo/"wide.png").write_bytes(png(16385,1,(50,120,200)))
     drive("""
+await app.setViewport(760,480)
+await app.press("alpha.png")
+await app.waitFor("120 × 80")
+await app.waitFor("Checkerboard")
+await app.wait(300)
+await app.screenshot("files.local/shots/image-alpha.png")
+await app.press("Checkerboard")
+await app.waitFor("White")
+await app.setViewport(1140,740)
 await app.press("large.png")
 await app.waitUntil(()=>app.texts().includes("1600 × 900"))
 await app.press("Actual size")

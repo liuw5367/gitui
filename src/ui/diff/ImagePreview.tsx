@@ -18,10 +18,15 @@ function Pane(p: {
   toggle: () => void;
 }) {
   const failed = signal(false);
+  const width = signal(320);
   const size = () => p.file.size ?? 0;
   const bytes = () => (size() < 1024 ? size() + " B" : (size() / 1024).toFixed(1) + " KiB");
   return (
-    <View class="flex-1" style={{ backgroundColor: colors().sidebar }}>
+    <View
+      class="flex-1 min-w-0"
+      onLayout={(e) => width.set(e.bounds.size.width)}
+      style={{ backgroundColor: colors().sidebar }}
+    >
       <View
         class="flex-row items-center px-2 gap-2"
         style={{ height: 26, backgroundColor: colors().toolbar }}
@@ -35,7 +40,7 @@ function Pane(p: {
         <If when={p.file.width}>
           <Label text={p.file.width + " × " + p.file.height} size="small" mono />
         </If>
-        <If when={p.file.size !== undefined}>
+        <If when={width() >= 240 && p.file.size !== undefined}>
           <Label text={bytes()} size="small" tone="muted" />
         </If>
       </View>
@@ -74,6 +79,8 @@ export function ImagePreview(p: {
   const offsets = [signal({ x: 0, y: 0 }), signal({ x: 0, y: 0 })];
   const pair = () => p.files.length === 2 && p.files.every((f) => !!f.src);
   const zoom = signal(p.initial);
+  const width = signal(800);
+  const narrow = () => width() < 600;
   function change(next: number) {
     // 只有离开缩略图模式时才需要原图。返回 Fit 时释放大图引用。
     if ((next >= 0 && p.files.some((f) => f.reduced)) || (next < 0 && p.initial >= 0))
@@ -84,6 +91,7 @@ export function ImagePreview(p: {
   return (
     <View
       class="flex-1"
+      onLayout={(e) => width.set(e.bounds.size.width)}
       onKeyDown={(e) => {
         if (!e.modifiers.platform) return;
         if (e.key === "0") change(-1);
@@ -111,7 +119,10 @@ export function ImagePreview(p: {
           )}
         </Each>
       </View>
-      <View class="flex-row px-2 items-center gap-1" style={{ backgroundColor: colors().toolbar }}>
+      <View
+        class="flex-row flex-wrap px-2 items-center gap-1"
+        style={{ backgroundColor: colors().toolbar }}
+      >
         <Label
           text={
             p.files
@@ -125,12 +136,24 @@ export function ImagePreview(p: {
         />
         <Button
           small
+          compact={narrow()}
+          icon={narrow() ? "Palette" : undefined}
           label={backgrounds[background()]}
           action={() => background.set((background() + 1) % 4)}
         />
         <If when={pair()}>
           <Button
             small
+            compact={narrow()}
+            icon={
+              narrow()
+                ? mode() === "Side by Side"
+                  ? "Columns2"
+                  : mode() === "Swipe"
+                    ? "GitCompare"
+                    : "Layers"
+                : undefined
+            }
             label={mode()}
             action={() =>
               mode.set(
@@ -145,6 +168,8 @@ export function ImagePreview(p: {
           <If when={mode() === "Side by Side"}>
             <Button
               small
+              compact={narrow()}
+              icon={narrow() ? "UnfoldVertical" : undefined}
               label="Sync pan"
               selected={linked()}
               action={() => {
@@ -154,8 +179,19 @@ export function ImagePreview(p: {
             />
           </If>
         </If>
-        <Button label="Fit" selected={!scale()} action={() => change(-1)} />
-        <Button label="Actual size" action={() => change(4)} />
+        <Button
+          compact={narrow()}
+          icon={narrow() ? "Maximize2" : undefined}
+          label="Fit"
+          selected={!scale()}
+          action={() => change(-1)}
+        />
+        <Button
+          compact={narrow()}
+          icon={narrow() ? "Square" : undefined}
+          label="Actual size"
+          action={() => change(4)}
+        />
         <Button
           compact
           icon="Minus"

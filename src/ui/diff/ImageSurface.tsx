@@ -18,7 +18,7 @@ export function ImageSurface(p: {
   const size = signal({ width: 0, height: 0 });
   const fraction = signal(0.5);
   let last: Offset | undefined;
-  let adjusting = false;
+  let adjusting: boolean | undefined;
   const bounds = () => {
     const width = Math.max(p.file.width ?? 1, p.second?.width ?? 1),
       height = Math.max(p.file.height ?? 1, p.second?.height ?? 1);
@@ -75,20 +75,21 @@ export function ImageSurface(p: {
       }}
       onMouseLeave={() => {
         last = undefined;
-        adjusting = false;
+        adjusting = undefined;
       }}
       onMouseUp={() => {
-        adjusting = false;
+        adjusting = undefined;
         last = undefined;
       }}
       onMouseMove={(e) => {
         if (e.pressedButton === "left") {
-          if (!adjusting && p.second && (!last || Math.abs(last.x - divider()) < 10))
-            adjusting = true;
+          // 一次拖动只决定一次操作，平移经过分割线时不会突然改成调整透明度。
+          if (adjusting === undefined)
+            adjusting = !!p.second && Math.abs((last ?? e.position).x - divider()) < 10;
           if (adjusting)
             fraction.set(Math.max(0, Math.min(1, e.position.x / Math.max(1, size().width))));
           else if (last) pan(e.position.x - last.x, e.position.y - last.y);
-        } else adjusting = false;
+        } else adjusting = undefined;
         last = e.position;
       }}
     >

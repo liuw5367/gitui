@@ -103,6 +103,8 @@ with tempfile.TemporaryDirectory(dir="/private/tmp", prefix="gitui-perf-") as di
         for i in range(args.image_count):
             (repo/f"sample{i}.png").write_bytes(png(i))
         git("add",".")
+        # 默认 Changelists 比较 HEAD 与工作区，初始图片必须进入 HEAD 才会读取两侧。
+        git("-c","user.name=Probe","-c","user.email=probe@example.invalid","commit","-qm","Original images")
         for i in range(args.image_count):
             (repo/f"sample{i}.png").write_bytes(png(i+args.image_count))
     app=root/"probe"
@@ -364,8 +366,9 @@ with tempfile.TemporaryDirectory(dir="/private/tmp", prefix="gitui-perf-") as di
         inject(path,"</List>","</List></If>")
     if images:
         inject("probe.ts","sessions:0","loaded:0,sessions:0")
-        inject("src/ui/diff/ImagePreview.tsx","import { Image,", 'import { live } from "../../../probe";\nimport { Image,')
-        inject("src/ui/diff/ImagePreview.tsx",'<Image\n              class="flex-1"', '<Image onLoad={()=>live.loaded++} class="flex-1"')
+        # 在实际绘制的图层上统计原生加载完成次数，确保比较两侧都已经解码。
+        inject("src/ui/diff/ImageSurface.tsx","import { Canvas,", 'import { live } from "../../../probe";\nimport { Canvas,')
+        inject("src/ui/diff/ImageSurface.tsx","src={file.src!}", "onLoad={()=>live.loaded++} src={file.src!}")
         inject("src/repository/Workspace.tsx","  live.sessions++;", """
   live.sessions++;
   async function compare() {
