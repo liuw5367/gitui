@@ -169,14 +169,16 @@ export function FileTree(p: {
         ? [row.file]
         : [];
   }
+  function rowFiles(row: Row) {
+    return row.file ? selection(row) : (row.members ?? []).flatMap((id) => byId().get(id) ?? []);
+  }
   function drag(row: Row) {
-    return p.moveToList && row.file && row.file.source !== "conflict"
-      ? {
-          gituiPaths: selection(row)
-            .filter((f) => f.source !== "conflict")
-            .map((f) => f.path),
-        }
-      : undefined;
+    if (!p.moveToList || (!row.file && !row.directory)) return;
+    // 目录成员已经过分组和过滤，折叠状态不应改变移动范围。
+    const gituiPaths = rowFiles(row)
+      .filter((f) => f.source !== "conflict")
+      .map((f) => f.path);
+    return gituiPaths.length ? { gituiPaths } : undefined;
   }
   function dropPaths(value: unknown, id: string) {
     const paths = (value as { gituiPaths?: unknown } | null)?.gituiPaths;
@@ -440,9 +442,7 @@ export function FileTree(p: {
               onContextMenu={(e) => {
                 const file = row().file;
                 const path = file?.path ?? row().directory;
-                const files = file
-                  ? selection(row())
-                  : (row().members ?? []).flatMap((id) => byId().get(id) ?? []);
+                const files = rowFiles(row());
                 const actions =
                   p.context?.(row(), files) ??
                   (file && !file.submodule

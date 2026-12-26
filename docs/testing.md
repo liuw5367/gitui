@@ -60,7 +60,7 @@ python3 scripts/performance/memory.py --cycles 30
 
 `python3 scripts/integration/run.py rewrite stale_review retry_push reject_message` 用临时仓库验证预览后文件被改、切到同 SHA 的另一分支、外部暂存、钩子改写后拒绝以及临时裸仓库首次拒绝推送后重试。检查本地只产生一个新提交。
 
-`python3 scripts/integration/run.py change-lists file-menu write-commit write-actions` 覆盖批量新建并移动、活动列表草稿切换、刷新、Blame、暂存切换、提交和回滚。移动前后核对真实索引树。
+`python3 scripts/integration/run.py change-lists file-menu write-commit write-actions` 覆盖批量新建并移动、活动列表草稿切换、刷新、Blame、暂存切换、提交和回滚。拖入未跟踪文件和目录后刷新，核对列表归属、Git 状态与真实索引树。
 
 `python3 scripts/integration/run.py rewrite preview_tree` 覆盖空仓库首提，随后同时预览和提交重命名、删除、二进制与新增文件。校验 HEAD 路径、最终索引树和临时文件清理。
 

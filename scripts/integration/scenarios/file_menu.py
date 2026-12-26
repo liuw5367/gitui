@@ -93,6 +93,23 @@ def run(shots=False):
 def lists(shots=False):
     with Fixture() as f:
         tree=f.git_strip("write-tree")
+        before=f.git("status","--porcelain")
+        run_steps("""
+await app.type("Repository path","REPO")
+await app.press("Open")
+await app.waitFor("Unversioned Files")
+if (!app.layout("Collapse all")) await app.press("Expand all")
+await app.waitFor("new-file.txt")
+await app.drag("new-file.txt","Changes >> nth=1")
+await app.waitUntil(()=>app.layout("new-file.txt").y < app.layout("Unversioned Files").y)
+await app.drag("src/shell >> nth=1","Changes >> nth=1")
+await app.waitUntil(()=>!app.count("Unversioned Files"))
+await app.press("Refresh")
+await app.waitFor("new-file.txt")
+await app.waitFor("src/shell/Panel.tsx")
+if(app.count("Unversioned Files")) throw Error("Lost untracked assignment")
+""".replace("REPO",str(f.repo)),env=f.env)
+        assert f.git("status","--porcelain")==before
         run_steps("""
 await app.setViewport(780,540)
 await app.type("Repository path","REPO")
