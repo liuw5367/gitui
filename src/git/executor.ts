@@ -1,3 +1,4 @@
+import { exportScript } from "./exportBlob";
 import { checkName, fileScript } from "./fileOperation";
 import { runtime } from "../settings/tools";
 import { commandOutputLimit, formatCommand, type CommandLog } from "./commandLog";
@@ -256,6 +257,35 @@ export class Git {
     );
   }
 
+  async exportBlob(oid: string, name: string, dest: string) {
+    checkName(name);
+    // 只允许完整的 SHA-1 或 SHA-256 对象 ID，禁止引用、路径及参数。
+    if (!this.path || !/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(oid)) throw Error("Invalid blob");
+    if (
+      dest &&
+      (!dest.startsWith("/") ||
+        dest.split("/").some((n) => n.toLowerCase() === ".git" || n === ".."))
+    )
+      throw Error("Invalid export path");
+    return JSON.parse(
+      await this.execute(
+        "export",
+        "osascript",
+        [
+          "-l",
+          "JavaScript",
+          "-e",
+          exportScript,
+          this.path,
+          oid,
+          this.tools?.paths.git ?? "/usr/bin/git",
+          name,
+          dest,
+        ],
+        { timeout: 60000 },
+      ),
+    ) as string;
+  }
   async folders(path: string) {
     if (!this.path) throw Error("Missing repository");
     if (path) for (const part of path.split("/")) checkName(part);

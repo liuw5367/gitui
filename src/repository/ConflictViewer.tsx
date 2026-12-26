@@ -1,3 +1,4 @@
+import { VersionActions } from "../ui/files/VersionActions";
 import { cleanup } from "nsh";
 import { imagePath, images, type Preview, type Target } from "../git/media";
 import { ImagePreview } from "../ui/diff/ImagePreview";
@@ -257,6 +258,9 @@ function WholeFileView(p: {
     return (
       <View class="flex-1">
         {headers()}
+        <If when={picture()?.media}>
+          {(files) => <VersionActions root={w.repo.root} files={files()} />}
+        </If>
         <If when={c.base?.mode.startsWith("100") && picture()}>
           <Button
             small

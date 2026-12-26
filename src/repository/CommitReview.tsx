@@ -1,3 +1,4 @@
+import { VersionActions } from "../ui/files/VersionActions";
 import { RenderedPreview } from "../ui/diff/RenderedPreview";
 import { svgPath } from "../ui/diff/SvgPreview";
 import { markdownPath } from "../ui/files/Markdown";
@@ -95,7 +96,7 @@ export function CommitReview(p: { w: Workbench; amend: string }) {
         ),
       (data) => {
         sources.set(data.sources ?? []);
-        if (data.media) visual.set(data);
+        if (data.media || data.binary) visual.set(data);
         patch.set(data.patch ?? "");
         note.set(data.message ? [t(data.message), data.info].filter(Boolean).join(" · ") : "");
       },
@@ -232,6 +233,14 @@ export function CommitReview(p: { w: Workbench; amend: string }) {
                     <If when={current()} else={<Label text={t("No differences")} />}>
                       {(file) => <CopyPath path={file().path} oldPath={file().oldPath} bold />}
                     </If>
+                    <If when={visual()}>
+                      {(item) => (
+                        <VersionActions
+                          root={w.repo.root}
+                          files={item().binary ?? item().media ?? []}
+                        />
+                      )}
+                    </If>
                     <If when={canRender()}>
                       <Button
                         compact
@@ -277,7 +286,10 @@ export function CommitReview(p: { w: Workbench; amend: string }) {
                   <If
                     when={patch()}
                     else={
-                      <If when={visual()} else={<Label tone="muted" text={note()} />}>
+                      <If
+                        when={visual()?.media ? visual() : null}
+                        else={<Label tone="muted" text={note()} />}
+                      >
                         {(item) => (
                           <ImagePreview
                             files={item().media!}

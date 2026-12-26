@@ -1,3 +1,4 @@
+import { VersionActions } from "../ui/files/VersionActions";
 import { RenderedPreview } from "../ui/diff/RenderedPreview";
 import { svgPath } from "../ui/diff/SvgPreview";
 import { markdownPath } from "../ui/files/Markdown";
@@ -65,9 +66,9 @@ export function VersionView(p: { w: Workbench; request: Request }) {
   let reloadImage: (zoom: number) => void;
   function display(result: Preview) {
     sources.set(result.sources ?? []);
-    if (result.media) visual.set(result);
+    if (result.media || result.binary) visual.set(result);
     patch.set(result.patch ?? "");
-    if (result.message)
+    if (result.message && !result.binary)
       w.errors.update((e) => ({
         ...e,
         Version: [t(result.message!), result.info].filter(Boolean).join(" · "),
@@ -375,6 +376,11 @@ export function VersionView(p: { w: Workbench; request: Request }) {
       </If>
       <View class="flex-row items-center gap-1 px-3 py-2">
         <Label text={caption()} tone="accent" mono size="meta" grow />
+        <If when={visual()}>
+          {(item) => (
+            <VersionActions root={w.repo.root} files={item().binary ?? item().media ?? []} />
+          )}
+        </If>
         <If when={destination()}>
           {(end) => (
             <Button
@@ -411,11 +417,21 @@ export function VersionView(p: { w: Workbench; request: Request }) {
             }
           >
             {(item) => (
-              <ImagePreview
-                files={item().media!}
-                initial={item().zoom ?? -1}
-                reload={(zoom) => reloadImage(zoom)}
-              />
+              <If
+                when={item().media}
+                else={
+                  <View class="flex-1 items-center justify-center gap-2">
+                    <Label text={t("Binary file")} />
+                    <Label text={item().info ?? ""} tone="muted" />
+                  </View>
+                }
+              >
+                <ImagePreview
+                  files={item().media!}
+                  initial={item().zoom ?? -1}
+                  reload={(zoom) => reloadImage(zoom)}
+                />
+              </If>
             )}
           </If>
         }

@@ -66,7 +66,7 @@ function run(args){
  if(action==="New Folder…")ok=fm.createDirectoryAtPathWithIntermediateDirectoriesAttributesError(dest,false,$.NSDictionary.dictionary,error);
  if(action==="New File…")ok=$.NSData.data.writeToFileOptionsError(dest,8,error);
  }
- if(!ok)throw Error(error[0]?ObjC.unwrap(error[0].localizedDescription):"File operation failed");
+ if(!ok)throw Error("File operation failed");
 }
 `;
 export async function perform(git: Git, request: FileRequest, name: string) {

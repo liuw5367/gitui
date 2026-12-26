@@ -18,6 +18,8 @@ GitUI 是用 NSH 和 TSX 开发的 macOS 原生 Git 客户端，不依赖应用�
 
 NSH 的 `application` 权限用于注册 [macOS 原生菜单](docs/usage.md#macos-菜单)和处理应用重新打开。
 
+`picker` 用于历史版本另存为时选择目标文件，不增加用户主目录的通用读写权限。
+
 ```sh
 nsh --version
 nsh run --target macos

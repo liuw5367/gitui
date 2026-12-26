@@ -16,6 +16,7 @@ export interface MediaSide {
 }
 export interface Preview {
   sources?: Target[];
+  binary?: MediaSide[];
   conflict?: Conflict;
   patch?: string;
   text?: string;
@@ -155,8 +156,11 @@ export async function binaryDetails(
 async function sizes(git: Git, sides: Target[]): Promise<Preview> {
   const parts: string[] = [];
   const lengths: number[] = [];
+  const binary: MediaSide[] = [];
   for (const target of sides) {
-    const { label, size } = await side(git, target, "size");
+    const item = await side(git, target, "size");
+    binary.push(item);
+    const { label, size } = item;
     if (size !== undefined) {
       lengths.push(size);
       parts.push(label + " · " + size + " B");
@@ -164,6 +168,7 @@ async function sizes(git: Git, sides: Target[]): Promise<Preview> {
   }
   const delta = lengths[1] - lengths[0];
   return {
+    binary,
     message: "Binary file",
     info:
       parts.join(" → ") +

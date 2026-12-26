@@ -1,3 +1,4 @@
+import { VersionActions } from "../ui/files/VersionActions";
 import { svgPath } from "../ui/diff/SvgPreview";
 import { RenderedPreview } from "../ui/diff/RenderedPreview";
 import { markdownPath } from "../ui/files/Markdown";
@@ -466,6 +467,9 @@ function Preview(p: {
               >
                 <CopyPath path={file().path} oldPath={file().oldPath} bold textWidth />
               </View>
+              <If when={preview().media ?? preview().binary}>
+                {(files) => <VersionActions root={w.repo.root} files={files()} />}
+              </If>
               <If when={sources().length && (preview().patch || preview().text)}>
                 <Button
                   compact
