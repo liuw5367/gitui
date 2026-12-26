@@ -442,11 +442,18 @@ await app.waitFor("例 file.txt")
 def markdown():
     folder, repo, path, git, drive = prepare("markdown")
     try:
+        (repo/"shape.svg").write_text('<svg xmlns="http://www.w3.org/2000/svg" width="60" height="32"><circle cx="16" cy="16" r="12" fill="blue"/></svg>')
         doc=repo/"Readme.md"
         doc.write_text("# Native reader\n\n| A | B |\n|---|---|\n| a | b |\n")
         drive("""
 await app.setViewport(1350,780)
 await app.press("Files")
+await app.press("shape.svg")
+await app.waitFor("File contents")
+await app.press("Preview")
+await app.waitFor("60 × 32")
+await app.wait(250)
+if(app.count("Cannot display image"))throw Error("SVG failed")
 await app.press("Readme.md")
 await app.waitFor("id:markdown-preview")
 await app.waitFor("Split")

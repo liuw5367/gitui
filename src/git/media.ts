@@ -15,6 +15,7 @@ export interface MediaSide {
   message?: string;
 }
 export interface Preview {
+  sources?: Target[];
   conflict?: Conflict;
   patch?: string;
   text?: string;
@@ -183,7 +184,7 @@ export async function comparePreview(
   }
   const data = await read();
   if (data.message === "Binary file") return sizes(git, sides).catch(() => data);
-  return data;
+  return { ...data, sources: sides };
 }
 
 export async function targetObject(git: Git, t: Target) {

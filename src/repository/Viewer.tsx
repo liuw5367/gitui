@@ -1,3 +1,4 @@
+import { svgPath } from "../ui/diff/SvgPreview";
 import { RenderedPreview } from "../ui/diff/RenderedPreview";
 import { markdownPath } from "../ui/files/Markdown";
 import { targets } from "../git/media";
@@ -101,7 +102,7 @@ function Preview(p: {
       row.source === "conflict" ||
       row.mode === "120000" ||
       row.submodule ||
-      !markdownPath(row.path)
+      (!markdownPath(row.path) && !svgPath(row.path))
     )
       return [];
     const revision = row.revision ?? w.selected();

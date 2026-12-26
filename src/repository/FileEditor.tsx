@@ -1,3 +1,4 @@
+import { SvgPreview, svgPath } from "../ui/diff/SvgPreview";
 import { tabTitles, languageName } from "../ui/files/editorStatus";
 import { computed } from "nsh";
 import { fileMenu } from "./WorkingFileActions";
@@ -41,7 +42,9 @@ export function FileEditor(p: {
   const modes = new Map<string, string>();
   const wide = () => width() >= 630;
   const markdown = () =>
-    !!original() && markdownPath(current()?.path ?? "") && text().length <= 524288;
+    !!original() &&
+    (markdownPath(current()?.path ?? "") || svgPath(current()?.path ?? "")) &&
+    text().length <= 524288;
   const rendered = () => markdown() && (mode() === "Preview" || (mode() === "Split" && wide()));
   function chooseMode(next: string) {
     find.visible.set(false);
@@ -355,7 +358,9 @@ export function FileEditor(p: {
     column.set(1);
     current.set(file);
     mode.set(
-      (file.path === start && startLine !== null) || file.path.toLowerCase().endsWith(".mdx")
+      (file.path === start && startLine !== null) ||
+        file.path.toLowerCase().endsWith(".mdx") ||
+        svgPath(file.path)
         ? "Code"
         : (modes.get(file.path) ?? "Preview"),
     );
@@ -746,15 +751,22 @@ export function FileEditor(p: {
                     />
                   </If>
                   <If when={rendered()}>
-                    <Markdown
-                      root={w.repo.root}
-                      source={{ path: current()!.path, label: "Working Tree" }}
-                      text={text()}
-                      open={(path) => {
-                        const file = w.workingFiles().find((item) => item.path === path);
-                        if (file) show(file);
-                      }}
-                    />
+                    <If
+                      when={svgPath(current()?.path ?? "")}
+                      else={
+                        <Markdown
+                          root={w.repo.root}
+                          source={{ path: current()!.path, label: "Working Tree" }}
+                          text={text()}
+                          open={(path) => {
+                            const file = w.workingFiles().find((item) => item.path === path);
+                            if (file) show(file);
+                          }}
+                        />
+                      }
+                    >
+                      <SvgPreview text={text()} label="Working Tree" />
+                    </If>
                   </If>
                 </View>
               }

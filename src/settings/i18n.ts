@@ -604,6 +604,7 @@ const zh: Record<string, string> = {
   "Reload from Disk": "从磁盘重新加载",
   "Disk version": "磁盘版本",
   "Rendered preview": "渲染预览",
+  "Unsupported SVG · view source": "无法安全预览此 SVG，请查看源码",
   Source: "源码",
   Code: "代码",
   Preview: "预览",

@@ -1,3 +1,6 @@
+import { RenderedPreview } from "../ui/diff/RenderedPreview";
+import { svgPath } from "../ui/diff/SvgPreview";
+import { markdownPath } from "../ui/files/Markdown";
 import { comparePreview, type Preview, type Target } from "../git/media";
 import { describePatch } from "../git/diff";
 import type { Git } from "../git/executor";
@@ -53,8 +56,15 @@ export function VersionView(p: { w: Workbench; request: Request }) {
   const caption = signal(shortSha(revision.sha) + " → " + t("Working Tree"));
   const close = () => w.version.set(null);
   const visual = signal<Preview | null>(null);
+  const sources = signal<NonNullable<Preview["sources"]>>([]);
+  const rendered = signal(false);
+  const canRender = () =>
+    !!patch() &&
+    sources().length > 0 &&
+    sources().every((item) => markdownPath(item.path) || svgPath(item.path));
   let reloadImage: (zoom: number) => void;
   function display(result: Preview) {
+    sources.set(result.sources ?? []);
     if (result.media) visual.set(result);
     patch.set(result.patch ?? "");
     if (result.message)
@@ -75,6 +85,8 @@ export function VersionView(p: { w: Workbench; request: Request }) {
     w.cancel("Version");
     w.clearError("Version");
     visual.set(null);
+    rendered.set(false);
+    sources.set([]);
     patch.set("");
     caption.set("");
     compared = undefined;
@@ -94,6 +106,8 @@ export function VersionView(p: { w: Workbench; request: Request }) {
   function compare(args: string[], zoom = -1) {
     const diffFlags = flags();
     visual.set(null);
+    rendered.set(false);
+    sources.set([]);
     patch.set("");
     reloadImage = (next) => compare(args, next);
     const left = local === "Index → Working Tree" ? ":" : revision.sha;
@@ -140,6 +154,8 @@ export function VersionView(p: { w: Workbench; request: Request }) {
     destination.set(null);
     compared = { id, path: other };
     visual.set(null);
+    rendered.set(false);
+    sources.set([]);
     patch.set("");
     caption.set("");
     void w.read(
@@ -165,8 +181,8 @@ export function VersionView(p: { w: Workbench; request: Request }) {
           result: await load(
             git,
             [
-              { label: shortSha(revision.sha), path: file.path, oid: from },
-              { label: shortSha(to.sha), path: other, oid: dest },
+              { label: shortSha(revision.sha), path: file.path, ref: revision.sha, oid: from },
+              { label: shortSha(to.sha), path: other, ref: to.sha, oid: dest },
             ],
             zoom,
             ["diff", ...diffFlags, from, dest, "--"],
@@ -274,7 +290,16 @@ export function VersionView(p: { w: Workbench; request: Request }) {
       >
         <Label text={t(mode)} bold />
         <CopyPath path={file.path} />
-        <If when={patch()}>
+        <If when={canRender()}>
+          <Button
+            compact
+            icon={rendered() ? "FileCode" : "Columns2"}
+            label={rendered() ? "Source" : "Rendered preview"}
+            selected={rendered()}
+            action={() => rendered.set(!rendered())}
+          />
+        </If>
+        <If when={patch() && !rendered()}>
           <DiffToolbar
             options={options()}
             save={save}
@@ -395,27 +420,34 @@ export function VersionView(p: { w: Workbench; request: Request }) {
           </If>
         }
       >
-        <Each of={[patch()]}>
-          {(data) => (
-            <DiffView
-              accessibilityLabel="Version diff"
-              class="flex-1"
-              patch={data()}
-              ref={(node) => nav.attach(node, caption())}
-              onScroll={(e) => nav.scroll(e.offset.y, e.size.height, e.contentSize.height)}
-              styles={diffStyles()}
-              language={file.path}
-              inline={options().inline}
-              lineNumbers={options().numbers}
-              highlighting={options().syntax}
-              softWrap={options().wrap}
-              fontFamily={options().family}
-              fontSize={options().size}
-              lineHeight={options().size + options().spacing}
-              layout={options().mode === "Split" ? "split" : "unified"}
-            />
-          )}
-        </Each>
+        <If
+          when={rendered()}
+          else={
+            <Each of={[patch()]}>
+              {(data) => (
+                <DiffView
+                  accessibilityLabel="Version diff"
+                  class="flex-1"
+                  patch={data()}
+                  ref={(node) => nav.attach(node, caption())}
+                  onScroll={(e) => nav.scroll(e.offset.y, e.size.height, e.contentSize.height)}
+                  styles={diffStyles()}
+                  language={file.path}
+                  inline={options().inline}
+                  lineNumbers={options().numbers}
+                  highlighting={options().syntax}
+                  softWrap={options().wrap}
+                  fontFamily={options().family}
+                  fontSize={options().size}
+                  lineHeight={options().size + options().spacing}
+                  layout={options().mode === "Split" ? "split" : "unified"}
+                />
+              )}
+            </Each>
+          }
+        >
+          <RenderedPreview root={w.repo.root} targets={sources()} />
+        </If>
       </If>
     </View>
   );

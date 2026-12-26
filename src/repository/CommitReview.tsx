@@ -1,3 +1,6 @@
+import { RenderedPreview } from "../ui/diff/RenderedPreview";
+import { svgPath } from "../ui/diff/SvgPreview";
+import { markdownPath } from "../ui/files/Markdown";
 import { comparePreview, targets, type Preview } from "../git/media";
 import { ImagePreview } from "../ui/diff/ImagePreview";
 import { DiffToolbar } from "./DiffToolbar";
@@ -60,8 +63,16 @@ export function CommitReview(p: { w: Workbench; amend: string }) {
   const plan = w.planCommit(p.amend);
   const { state, parts, independent } = plan;
   const visual = signal<Preview | null>(null);
+  const sources = signal<NonNullable<Preview["sources"]>>([]);
+  const rendered = signal(false);
+  const canRender = () =>
+    !!patch() &&
+    sources().length > 0 &&
+    sources().every((item) => markdownPath(item.path) || svgPath(item.path));
   function show(scope: CommitScope, f: Change, full = false, zoom = -1) {
     visual.set(null);
+    rendered.set(false);
+    sources.set([]);
     generation++;
     nav.reset();
     hunks.set([]);
@@ -83,6 +94,7 @@ export function CommitReview(p: { w: Workbench; amend: string }) {
           diff(g, row, null, full ? 2097152 : options().context),
         ),
       (data) => {
+        sources.set(data.sources ?? []);
         if (data.media) visual.set(data);
         patch.set(data.patch ?? "");
         note.set(data.message ? [t(data.message), data.info].filter(Boolean).join(" · ") : "");
@@ -220,7 +232,16 @@ export function CommitReview(p: { w: Workbench; amend: string }) {
                     <If when={current()} else={<Label text={t("No differences")} />}>
                       {(file) => <CopyPath path={file().path} oldPath={file().oldPath} bold />}
                     </If>
-                    <If when={patch()}>
+                    <If when={canRender()}>
+                      <Button
+                        compact
+                        icon={rendered() ? "FileCode" : "Columns2"}
+                        label={rendered() ? "Source" : "Rendered preview"}
+                        selected={rendered()}
+                        action={() => rendered.set(!rendered())}
+                      />
+                    </If>
+                    <If when={patch() && !rendered()}>
                       <Button
                         compact
                         label="Find in Changes"
@@ -250,7 +271,7 @@ export function CommitReview(p: { w: Workbench; amend: string }) {
                       />
                     </If>
                   </View>
-                  <If when={searchOpen() && !!patch()}>
+                  <If when={searchOpen() && !!patch() && !rendered()}>
                     <SearchBar />
                   </If>
                   <If
@@ -268,38 +289,45 @@ export function CommitReview(p: { w: Workbench; amend: string }) {
                     }
                   >
                     {(text) => (
-                      <DiffView
-                        accessibilityLabel="Included diff"
-                        class="flex-1"
-                        ref={(node) => {
-                          const token = generation;
-                          nav.attach(
-                            node,
-                            current()!.path,
-                            options().mode + ":" + options().wrap + ":" + expanded(),
-                          );
-                          void node
-                            .hunks()
-                            .then((value) => {
-                              if (!closed && token === generation) hunks.set(value);
-                            })
-                            .catch(() => {});
-                        }}
-                        onScroll={(e) =>
-                          nav.scroll(e.offset.y, e.size.height, e.contentSize.height)
+                      <If
+                        when={rendered()}
+                        else={
+                          <DiffView
+                            accessibilityLabel="Included diff"
+                            class="flex-1"
+                            ref={(node) => {
+                              const token = generation;
+                              nav.attach(
+                                node,
+                                current()!.path,
+                                options().mode + ":" + options().wrap + ":" + expanded(),
+                              );
+                              void node
+                                .hunks()
+                                .then((value) => {
+                                  if (!closed && token === generation) hunks.set(value);
+                                })
+                                .catch(() => {});
+                            }}
+                            onScroll={(e) =>
+                              nav.scroll(e.offset.y, e.size.height, e.contentSize.height)
+                            }
+                            patch={text()}
+                            styles={diffStyles()}
+                            language={current()?.path}
+                            inline={options().inline}
+                            lineNumbers={options().numbers}
+                            highlighting={options().syntax}
+                            softWrap={options().wrap}
+                            fontFamily={options().family}
+                            fontSize={options().size}
+                            lineHeight={options().size + options().spacing}
+                            layout={options().mode === "Split" ? "split" : "unified"}
+                          />
                         }
-                        patch={text()}
-                        styles={diffStyles()}
-                        language={current()?.path}
-                        inline={options().inline}
-                        lineNumbers={options().numbers}
-                        highlighting={options().syntax}
-                        softWrap={options().wrap}
-                        fontFamily={options().family}
-                        fontSize={options().size}
-                        lineHeight={options().size + options().spacing}
-                        layout={options().mode === "Split" ? "split" : "unified"}
-                      />
+                      >
+                        <RenderedPreview root={w.repo.root} targets={sources()} />
+                      </If>
                     )}
                   </If>
                 </View>

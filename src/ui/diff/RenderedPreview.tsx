@@ -1,3 +1,6 @@
+import { svgPath, staticSvg } from "./SvgPreview";
+import { ImagePreview } from "./ImagePreview";
+import type { MediaSide } from "../../git/media";
 import { effect, signal, View } from "nsh";
 import { Git } from "../../git/executor";
 import { targetObject, type Target } from "../../git/media";
@@ -47,10 +50,43 @@ function Page(p: { root: string; source: Target }) {
     </View>
   );
 }
+function VectorComparison(p: { root: string; targets: Target[] }) {
+  const files = signal<MediaSide[]>([]);
+  effect(() => {
+    const git = new Git(p.root);
+    const targets = p.targets;
+    let active = true;
+    void Promise.all(
+      targets.map(async (source) => {
+        try {
+          return staticSvg(await read(git, source), source.label);
+        } catch {
+          return { label: source.label, message: "Unavailable" };
+        }
+      }),
+    ).then((rows) => {
+      if (active) files.set(rows);
+    });
+    return () => {
+      active = false;
+      git.cancel();
+    };
+  });
+  return (
+    <If when={files().length} else={<Label text={t("Loading…")} />}>
+      <ImagePreview files={files()} initial={-1} reload={() => {}} />
+    </If>
+  );
+}
 export function RenderedPreview(p: { root: string; targets: Target[] }) {
   return (
     <View testID="rendered-preview" class="flex-row flex-1 gap-2 px-2">
-      <Each of={p.targets}>{(source) => <Page root={p.root} source={source()} />}</Each>
+      <If
+        when={p.targets.some((item) => svgPath(item.path))}
+        else={<Each of={p.targets}>{(source) => <Page root={p.root} source={source()} />}</Each>}
+      >
+        <VectorComparison root={p.root} targets={p.targets} />
+      </If>
     </View>
   );
 }

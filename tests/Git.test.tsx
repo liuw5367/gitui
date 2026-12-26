@@ -131,3 +131,20 @@ test("editor tabs use only the parent directories needed for disambiguation", ()
   const names = tabTitles(["a/src/x.ts", "b/src/x.ts", "x.ts", "single/name.md"]);
   expect([...names.values()]).toEqual(["a/src/x.ts", "b/src/x.ts", "./x.ts", "name.md"]);
 });
+
+import { staticSvg } from "../src/ui/diff/SvgPreview";
+test("static vector preview refuses active and externally referenced content", () => {
+  const picture = staticSvg('<svg viewBox="0 0 24 18"><path d="M0 0L1 1"/></svg>', "Index");
+  expect(picture.width).toBe(24);
+  expect(picture.height).toBe(18);
+  for (const item of [
+    "<script/>",
+    '<image href="file:///tmp/x"/>',
+    '<path onload="a()"/>',
+    "<style/>",
+    '<path fill="url(https://example.com)"/>',
+    "<!ENTITY x>",
+  ]) {
+    expect(staticSvg("<svg>" + item + "</svg>", "test").src).toBe(undefined);
+  }
+});
