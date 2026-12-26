@@ -402,7 +402,38 @@ def guard_tab():
         folder.cleanup()
 
 
+def blame():
+    folder, repo, path, git, drive = prepare("blame")
+    try:
+        git("restore", "--staged", "--worktree", path.name)
+        git("mv",path.name,"renamed.txt")
+        git("commit","-qm","Rename file")
+        original=(repo/"renamed.txt").read_text()
+        status=git("status","--porcelain")
+        drive("""
+await app.press("Files")
+await app.waitFor("id:files-tree >> renamed.txt")
+await app.press("id:files-tree >> renamed.txt")
+await app.waitFor("File contents")
+await app.press("Line blame")
+await app.waitFor("Show line commit")
+await app.press("Show line commit")
+await app.waitFor("Changed files")
+await app.waitFor("例 file.txt")
+await app.press("History back")
+await app.waitFor("Tab renamed.txt")
+await app.waitFor("Show line commit")
+await app.press("History forward")
+await app.waitFor("Changed files")
+await app.waitFor("例 file.txt")
+""","Changes")
+        assert (repo/"renamed.txt").read_text()==original and git("status","--porcelain")==status
+    finally:
+        folder.cleanup()
+
+
 CASES = {
+    "blame": ("从编辑器跨改名定位行提交并返回", blame),
     "basics": ("目录树、预览、查找替换与保存", basics),
     "save": ("空文件保存与符号链接拒绝", save),
     "tabs": ("大量文件快速打开、标签溢出滚动与批量关闭", tabs),

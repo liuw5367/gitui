@@ -27,7 +27,7 @@ export function Blame(p: { w: Workbench; sha: string; path: string; close: () =>
     );
   }
   function open(line: Line) {
-    w.jump(line.sha);
+    w.jump(line.sha, line.path ?? p.path);
   }
   load(1);
   return (

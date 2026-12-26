@@ -589,10 +589,11 @@ export class Workbench extends Session {
     const to = this.trail.move(this.visit(), next);
     if (to) this.openVisit(to);
   }
-  jump(sha: string) {
+  editorBlame = signal(false);
+  jump(sha: string, path?: string) {
     if (!sha) return;
     this.remember();
-    this.openVisit({ query: { text: "" }, sha, tab: "Commit" });
+    this.openVisit({ query: { text: "" }, sha, path, tab: "Commit" });
   }
   private openVisit(to: Visit) {
     const q = to.query;

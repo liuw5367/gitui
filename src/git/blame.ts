@@ -2,6 +2,7 @@ import type { Git } from "./executor";
 
 export type Line = {
   sha: string;
+  path?: string;
   number: number;
   author: string;
   time: number;
@@ -19,6 +20,9 @@ export function blameLines(output: string) {
       row = { sha, number: Number(number), author: "", time: 0, title: "", text: "" };
     } else if (part.startsWith("author ")) row.author = part.slice(7);
     else if (part.startsWith("author-time ")) row.time = Number(part.slice(12));
+    // Git 对带控制字符的路径使用带引号的转义形式，无法直接对应时回退到当前文件名。
+    else if (part.startsWith("filename ") && !part.startsWith('filename "'))
+      row.path = part.slice(9);
     else if (part.startsWith("summary ")) row.title = part.slice(8);
     else if (part.startsWith("\t")) {
       row.text = part.slice(1);

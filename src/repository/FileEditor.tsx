@@ -33,11 +33,11 @@ export function FileEditor(p: {
   const original = signal<Document | null>(null),
     text = signal("");
   const preview = signal(false);
-  const annotate = signal(false),
+  const annotate = w.editorBlame,
     cursor = signal(1),
-    attribution = signal("");
+    attribution = signal<{ label: string; sha?: string; path?: string }>({ label: "" });
   effect(() => {
-    attribution.set("");
+    attribution.set({ label: "" });
     const doc = original();
     if (!annotate() || !doc || preview()) return;
     const line = cursor(),
@@ -54,7 +54,7 @@ export function FileEditor(p: {
                 let start = 0;
                 for (let n = 1; n < line; n++) {
                   start = input.indexOf("\n", start) + 1;
-                  if (!start || start === input.length) return "";
+                  if (!start || start === input.length) return { label: "" };
                 }
               }
               const raw = await git.run(
@@ -73,10 +73,14 @@ export function FileEditor(p: {
               );
               const row = blameLines(raw)[0];
               return row && row.sha !== "0".repeat(row.sha.length)
-                ? row.sha.slice(0, 8) + " · " + row.author + " · " + row.title
-                : t("Uncommitted line");
+                ? {
+                    label: row.sha.slice(0, 8) + " · " + row.author + " · " + row.title,
+                    sha: row.sha,
+                    path: row.path ?? doc.path,
+                  }
+                : { label: t("Uncommitted line") };
             } catch {
-              return t("Line blame unavailable");
+              return { label: t("Line blame unavailable") };
             }
           },
           (value) => attribution.set(value),
@@ -614,18 +618,48 @@ export function FileEditor(p: {
             </If>
           </If>
           <If when={original()}>
-            <View class="px-2 py-1" style={{ borderTopWidth: 1, borderColor: colors().line }}>
-              <Label
-                text={
-                  note() ||
-                  attribution() ||
-                  (dirty()
-                    ? "Draft · kept in this repository session until closed"
-                    : [shortcutLabel("save"), "Save without staging"].filter(Boolean).join(" · "))
-                }
-                tone="muted"
-                size="meta"
-              />
+            <View
+              class="flex-row items-center gap-1 px-2 py-1"
+              style={{ borderTopWidth: 1, borderColor: colors().line }}
+            >
+              <If when={attribution().sha}>
+                <View
+                  role="button"
+                  focusable
+                  accessibilityLabel="Show line commit"
+                  class="flex-1 rounded hover:bg-black/5 dark:hover:bg-white/10"
+                  tooltip={<Hint label={attribution().label} />}
+                  onPress={() => {
+                    const row = attribution();
+                    if (row.sha && !w.writing()) w.jump(row.sha, row.path);
+                  }}
+                >
+                  <Label text={attribution().label} tone="accent" size="meta" />
+                </View>
+              </If>
+              <If when={!attribution().sha || !!note()}>
+                <Label
+                  grow
+                  text={
+                    note() ||
+                    attribution().label ||
+                    (dirty()
+                      ? "Draft · kept in this repository session until closed"
+                      : [shortcutLabel("save"), "Save without staging"].filter(Boolean).join(" · "))
+                  }
+                  tone="muted"
+                  size="meta"
+                />
+              </If>
+              <If when={w.trail.forward()}>
+                <Button
+                  tiny
+                  icon="ArrowRight"
+                  label="History forward"
+                  disabled={w.busy().includes("History") || !!w.writing()}
+                  action={() => w.travel(true)}
+                />
+              </If>
             </View>
           </If>
         </View>
