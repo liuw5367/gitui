@@ -63,3 +63,5 @@ python3 scripts/performance/memory.py --cycles 30
 `python3 scripts/integration/run.py change-lists file-menu write-commit write-actions` 覆盖批量新建并移动、活动列表草稿切换、刷新、Blame、暂存切换、提交和回滚。移动前后核对真实索引树。
 
 `python3 scripts/integration/run.py rewrite preview_tree` 覆盖空仓库首提，随后同时预览和提交重命名、删除、二进制与新增文件。校验 HEAD 路径、最终索引树和临时文件清理。
+
+`history-details` 还会检查检出分支、标签、包含分支的上下顺序，复制完整 SHA 和长正文展开。settings 在宽窗口验证中文历史日期列，窄窗口验证只有一个当前分支时的提交详情。

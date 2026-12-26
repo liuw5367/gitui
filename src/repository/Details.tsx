@@ -19,6 +19,19 @@ import type { Workbench } from "./workbench";
 export function Details(p: { w: Workbench; gutter: number }) {
   const w = p.w;
   const endpoint = (sha: string) => ({ sha, label: shortSha(sha) });
+  const member = signal<boolean | null>(null);
+  const branchHint = () =>
+    (chinese() ? "当前检出 · " : "Checked out · ") +
+    w.head() +
+    (member() === null
+      ? ""
+      : member()
+        ? chinese()
+          ? " · 包含此提交"
+          : " · Contains this commit"
+        : chinese()
+          ? " · 不包含此提交"
+          : " · Does not contain this commit");
   const choose = signal(false);
   const single = computed(() => ({ from: endpoint(w.selected()?.sha ?? ""), to: null }));
   const tags = computed(() =>
@@ -204,20 +217,26 @@ export function Details(p: { w: Workbench; gutter: number }) {
                 <View
                   role="button"
                   accessibilityLabel="Locate checked out revision"
-                  tooltip={
-                    <Hint label={(chinese() ? "当前检出 · " : "Checked out · ") + w.head()} />
-                  }
+                  tooltip={<Hint label={branchHint()} />}
                   class="flex-row flex-1 items-center gap-1"
                   onPress={() => {
                     if (w.headSha()) w.jump(w.headSha());
                   }}
                 >
-                  <Icon name="GitBranch" size={13} color={colors().muted} />
+                  <Icon
+                    name="GitBranch"
+                    size={13}
+                    color={member() ? colors().accent : colors().muted}
+                  />
                   <Label
                     grow
                     size="meta"
                     bold
-                    text={w.head() === "Detached" ? "HEAD · " + shortSha(w.headSha()) : w.head()}
+                    text={
+                      !w.current() && w.head() === "Detached"
+                        ? "HEAD · " + shortSha(w.headSha())
+                        : w.head()
+                    }
                   />
                 </View>
                 <If when={children()?.sha === commit().sha}>
@@ -249,7 +268,9 @@ export function Details(p: { w: Workbench; gutter: number }) {
                       id,
                       label: t("Parent") + " " + (i + 1) + " · " + shortSha(id),
                     })),
-                    ...(w.headSha() ? [{ id: "head", label: "HEAD" }] : []),
+                    ...(w.headSha()
+                      ? [{ id: "head", label: "HEAD", disabled: w.headSha() === commit().sha }]
+                      : []),
                     { id: "local", label: t("Working Tree") },
                     { id: "other", label: t("Compare with Commit…") },
                     { id: "branch", label: t("Compare from branch") + "…" },
@@ -308,7 +329,7 @@ export function Details(p: { w: Workbench; gutter: number }) {
               <If when={choose()}>
                 <ChangeRevision w={w} side="to" range={single()} close={() => choose.set(false)} />
               </If>
-              <ContainingBranches w={w} />
+              <ContainingBranches w={w} membership={(value) => member.set(value)} />
             </If>
             <If when={expanded() === commit().sha}>
               <Selectable>

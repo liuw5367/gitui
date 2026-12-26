@@ -142,8 +142,16 @@ await app.press("Restore defaults")
 await app.press("General")
 await app.press("中文")
 await app.press("Close")
+// 窄窗口会省略历史标题及日期列。宽屏先核对列，再回到窄窗口检查详情。
+await app.setViewport(1200,720)
 await app.waitUntil(()=>app.texts().includes("历史") && app.texts().includes("变更"))
 await app.waitUntil(()=>app.texts().some(t=>t.length===19 && t[4]==="-" && t[7]==="-" && t[10]===" " && t[13]===":" && t[16]===":"))
+await app.setViewport(760,480)
+await app.press("Hook verification")
+await app.waitFor("Compare revision")
+await app.waitFor("Locate checked out revision")
+await app.waitUntil(()=>!app.layout("id:containing-branches") && app.texts().includes("变更文件"))
+await app.screenshot("files.local/shots/history-zh.png")
 """
     subprocess.run(["/opt/homebrew/bin/nsh","test","--target","macos","tests/DesktopPreview.tsx"],input=steps,text=True,env=env,check=True)
     assert git("log","-1","--format=%s")=="Hook verification"

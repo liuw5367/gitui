@@ -84,6 +84,6 @@ export async function containingBranches(git: Git, sha: string) {
   ]);
   return data.split("\n").flatMap((line) => {
     const [full, sym] = line.split("\0");
-    return full && !sym ? [full.split("/").slice(2).join("/")] : [];
+    return full && !sym ? [full] : [];
   });
 }

@@ -8,7 +8,10 @@ import { Selectable } from "../ui/Copy";
 
 import type { Workbench } from "./workbench";
 
-export function ContainingBranches(p: { w: Workbench }) {
+export function ContainingBranches(p: {
+  w: Workbench;
+  membership: (value: boolean | null) => void;
+}) {
   const w = p.w;
   const cache = new Map<string, string[]>();
   const list = signal<string[] | null>(null);
@@ -54,8 +57,18 @@ export function ContainingBranches(p: { w: Workbench }) {
       untracked(() => w.cancel(key));
     });
   });
+  // 用完整引用判断，避免同名的本地分支与远程跟踪分支混淆。
+  const current = () => w.current()?.full;
+  const onlyCurrent = () => list()?.length === 1 && list()?.[0] === current();
+  effect(() => {
+    const ref = current(),
+      all = list();
+    p.membership(ref && all ? all.includes(ref) : null);
+  });
   const text = () =>
-    list()?.join(", ") ||
+    list()
+      ?.map((full) => full.split("/").slice(2).join("/"))
+      .join(", ") ||
     (list()
       ? chinese()
         ? "无包含此提交的分支"
@@ -69,72 +82,74 @@ export function ContainingBranches(p: { w: Workbench }) {
           : "Loading branches…");
   const style = () => ({ fontFamily: uiFamily(), fontSize: type.meta, color: colors().accent });
   return (
-    <View
-      class="flex-row gap-1"
-      style={{ minHeight: 18, maxHeight: "25%" }}
-      testID="containing-branches"
-    >
-      <If when={!open()}>
-        <Label grow size="meta" text={text()} tone="accent" />
-        <If when={!!list()?.length && overflow()}>
-          <View
-            role="button"
-            accessibilityLabel={all()}
-            class="justify-center active:opacity-60"
-            onPress={() => open.set(true)}
-          >
-            <Label size="small" bold text={all()} />
-          </View>
-        </If>
-      </If>
-      <If when={open()}>
-        <Scroll class="flex-1">
-          <View onLayout={(e) => width.set(e.bounds.size.width)}>
-            <Selectable>
-              <Text
-                style={style()}
-                onTextLayout={(e) => {
-                  // 用原生排版后的末行宽度放置收起链接。宽度不足时让链接独占下一行。
-                  const line = e.lines[e.lines.length - 1]?.bounds;
-                  endX.set(line ? line.origin.x + line.size.width + 6 : 0);
-                  endY.set(line?.origin.y ?? 0);
-                }}
-              >
-                {text()}
-              </Text>
-            </Selectable>
+    <If when={!onlyCurrent()}>
+      <View
+        class="flex-row gap-1"
+        style={{ minHeight: 18, maxHeight: "25%" }}
+        testID="containing-branches"
+      >
+        <If when={!open()}>
+          <Label grow size="meta" text={text()} tone="accent" />
+          <If when={!!list()?.length && overflow()}>
             <View
               role="button"
-              accessibilityLabel={hide()}
-              class="self-start active:opacity-60"
-              style={inline() ? { position: "absolute", left: endX(), top: endY() } : {}}
-              onLayout={(e) => linkWidth.set(e.bounds.size.width)}
-              onPress={() => open.set(false)}
+              accessibilityLabel={all()}
+              class="justify-center active:opacity-60"
+              onPress={() => open.set(true)}
             >
-              <Label size="meta" bold text={hide()} />
+              <Label size="small" bold text={all()} />
             </View>
-          </View>
-        </Scroll>
-      </If>
-      <If when={!!w.errors()[key]}>
-        <Button
-          small
-          labelSize="small"
-          label={chinese() ? "重试" : "Retry"}
-          action={() => retry.update((n) => n + 1)}
-        />
-      </If>
-      <View
-        class="absolute"
-        style={{ opacity: 0, left: 0, right: 0, top: 0, height: 0, overflow: "hidden" }}
-      >
-        <Text
-          style={{ ...style(), numberOfLines: 2, flexShrink: 0 }}
-          onTextLayout={(e) => overflow.set(e.lines.length > 1)}
+          </If>
+        </If>
+        <If when={open()}>
+          <Scroll class="flex-1">
+            <View onLayout={(e) => width.set(e.bounds.size.width)}>
+              <Selectable>
+                <Text
+                  style={style()}
+                  onTextLayout={(e) => {
+                    // 用原生排版后的末行宽度放置收起链接。宽度不足时让链接独占下一行。
+                    const line = e.lines[e.lines.length - 1]?.bounds;
+                    endX.set(line ? line.origin.x + line.size.width + 6 : 0);
+                    endY.set(line?.origin.y ?? 0);
+                  }}
+                >
+                  {text()}
+                </Text>
+              </Selectable>
+              <View
+                role="button"
+                accessibilityLabel={hide()}
+                class="self-start active:opacity-60"
+                style={inline() ? { position: "absolute", left: endX(), top: endY() } : {}}
+                onLayout={(e) => linkWidth.set(e.bounds.size.width)}
+                onPress={() => open.set(false)}
+              >
+                <Label size="meta" bold text={hide()} />
+              </View>
+            </View>
+          </Scroll>
+        </If>
+        <If when={!!w.errors()[key]}>
+          <Button
+            small
+            labelSize="small"
+            label={chinese() ? "重试" : "Retry"}
+            action={() => retry.update((n) => n + 1)}
+          />
+        </If>
+        <View
+          class="absolute"
+          style={{ opacity: 0, left: 0, right: 0, top: 0, height: 0, overflow: "hidden" }}
         >
-          {text()}
-        </Text>
+          <Text
+            style={{ ...style(), numberOfLines: 2, flexShrink: 0 }}
+            onTextLayout={(e) => overflow.set(e.lines.length > 1)}
+          >
+            {text()}
+          </Text>
+        </View>
       </View>
-    </View>
+    </If>
   );
 }
