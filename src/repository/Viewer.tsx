@@ -209,6 +209,11 @@ function Preview(p: {
     };
     function sides() {
       const change = file();
+      if (change?.range)
+        return [
+          change.range.from?.label ?? "Working Tree",
+          change.range.to?.label ?? "Working Tree",
+        ];
       const revision = change?.revision ?? w.selected();
       if (change?.source === "commit" && revision) {
         const parent = revision.parents[0];
