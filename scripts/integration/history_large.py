@@ -70,7 +70,7 @@ await app.waitUntil(()=>app.texts().some(v=>v.startsWith("group/ref-000, main, g
 await app.press("Compare revision")
 await app.chooseMenuItem("HEAD")
 await app.waitUntil(()=>app.texts().includes("Record 000000") && app.texts().includes("Record 100000"))
-await app.press("Separate")
+await app.press("Exit comparison")
 await app.type("Search commits","Missing")
 await app.clear("Search commits")
 await app.type("Search commits","Record 099")

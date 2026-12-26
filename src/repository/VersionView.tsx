@@ -1,3 +1,4 @@
+import { resolveCommit } from "../git/history";
 import { MenuTrigger } from "../ui/MenuTrigger";
 import { DiffToolbar } from "./DiffToolbar";
 import { saveCodeStyle } from "../settings/code";
@@ -106,13 +107,7 @@ export function VersionView(p: { w: Workbench; request: Request }) {
     void w.read(
       "Version",
       async (git) => {
-        // 始终先在参数终止符后解析单个提交，文件查询只接收完整对象名。
-        if (!id || id.startsWith("-") || id.includes("\0")) throw Error(t("Unknown commit"));
-        const sha = (
-          await git.run(["rev-parse", "--verify", "--end-of-options", id + "^{commit}"])
-        ).trim();
-        // Git 可能展开多个父对象，拒绝多行和非 SHA-1/SHA-256 输出。
-        if (!/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(sha)) throw Error(t("Unknown commit"));
+        const sha = await resolveCommit(git, id);
         const to = await commitById(git, sha);
         if (!to) throw Error(t("Unknown commit"));
         async function blob(commit: typeof revision, name: string) {

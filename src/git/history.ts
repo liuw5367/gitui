@@ -210,3 +210,14 @@ export async function childCommits(git: Git, sha: string) {
   });
   return result;
 }
+
+export async function resolveCommit(git: Git, id: string) {
+  // 始终先在参数终止符后解析单个提交，文件查询只接收完整对象名。
+  if (!id || id.startsWith("-") || id.includes("\0")) throw Error("Unknown commit");
+  const sha = (
+    await git.run(["rev-parse", "--verify", "--end-of-options", id + "^{commit}"])
+  ).trim();
+  // Git 可能展开多个父对象，拒绝多行和非 SHA-1/SHA-256 输出。
+  if (!/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(sha)) throw Error("Unknown commit");
+  return sha;
+}

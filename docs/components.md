@@ -138,3 +138,5 @@ Browser 成功打开不同工作树时创建独立 Workbench。Workspace 保留�
 Gallery 的 Control states 页使用真实按钮、复选框、单选、搜索单选和命令菜单。三组分别以普通、选中和禁用状态打开。可移动指针检查悬停，按 Tab 对照焦点环。菜单只更新预览文字，不执行 Git 命令。
 
 Commit 详情使用紧凑 Sha，复制完整 ID。FileTree 只在分组启用 summary 时按过滤后的成员汇总行数，仓库浏览与普通工作区不受影响。文件数量紧跟分组名，统计沿用 ChangeStats。
+
+Comparison 按起点、终点垂直排列。优先从 History 和已选提交取摘要，再按固定 SHA 批量补齐缺失项。比较方向不表示父子关系。ChangeRevision 与文件版本比较共用单个提交表达式解析。

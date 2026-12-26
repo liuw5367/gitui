@@ -471,6 +471,8 @@ const zh: Record<string, string> = {
   Reload: "重新加载",
   Index: "暂存区",
   Compare: "比较",
+  "Exit comparison": "退出比较",
+  "Comparison options": "比较选项",
   Separate: "分别查看",
   Unified: "统一",
   Split: "分栏",

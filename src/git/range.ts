@@ -35,5 +35,5 @@ export async function fromBase(git: Git, range: Range) {
     .trim()
     .split("\n");
   if (bases.length !== 1 || !bases[0]) throw Error("No unique merge base");
-  return { from: { sha: bases[0], label: "Base " + bases[0].slice(0, 8) }, to: range.to };
+  return { from: { sha: bases[0], label: "Merge base" }, to: range.to };
 }
