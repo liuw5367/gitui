@@ -653,6 +653,7 @@ export function FileEditor(p: {
               </If>
               <If when={w.trail.forward()}>
                 <Button
+                  compact
                   tiny
                   icon="ArrowRight"
                   label="History forward"

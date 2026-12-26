@@ -330,6 +330,7 @@ export function Segments(p: {
                 </If>
                 <If when={item() === p.close?.item}>
                   <Button
+                    compact
                     tiny
                     icon="X"
                     label={p.close?.label ?? ""}

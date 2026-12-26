@@ -307,6 +307,7 @@ export function VersionView(p: { w: Workbench; request: Request }) {
         <If when={destination()}>
           {(end) => (
             <Button
+              compact
               tiny
               icon="GitCommitHorizontal"
               label="Reveal target in History"
