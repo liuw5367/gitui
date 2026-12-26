@@ -1,3 +1,4 @@
+import { monoFamily, windows } from "../platform";
 import { DocumentModes, type DocumentMode } from "./files/DocumentModes";
 import { ControlStates } from "./ControlStates";
 import { Heading, footer, surface, dialogField } from "./Dialog";
@@ -29,7 +30,9 @@ const pages = [
   {
     name: "File Tree",
     icon: "ListTree",
-    hint: "Sidebar width · ⌘ / Shift to select multiple files",
+    hint: windows
+      ? "Sidebar width · Ctrl / Shift to select multiple files"
+      : "Sidebar width · ⌘ / Shift to select multiple files",
   },
   {
     name: "Git details",
@@ -343,7 +346,7 @@ export function Gallery() {
                       </Section>
                     )}
                   </Each>
-                  <Text style={{ fontFamily: "Menlo", color: colors().ink }}>d00b0360</Text>
+                  <Text style={{ fontFamily: monoFamily, color: colors().ink }}>d00b0360</Text>
                 </Selectable>
               </If>
               <If when={page() === 2}>

@@ -1,3 +1,4 @@
+import { primaryModifier } from "../../platform";
 import { windows, unsupported } from "../../platform";
 import * as Storage from "../../settings/storage";
 import { MenuTrigger } from "../MenuTrigger";
@@ -363,7 +364,7 @@ export function FileTree(p: {
     delta = next;
     if (next) edge = setTimeout(stepEdge, 200);
   }
-  function choose(row: Row, mods: Pick<Modifiers, "platform" | "shift">) {
+  function choose(row: Row, mods: Pick<Modifiers, "platform" | "control" | "shift">) {
     cursor.set(row.id);
     if (!row.file) {
       if (row.open === undefined || (row.root && !row.custom)) return;
@@ -384,7 +385,7 @@ export function FileTree(p: {
       for (const r of visible().slice(Math.min(from, to), Math.max(from, to) + 1))
         if (r.file) next.add(r.id);
     } else {
-      if (mods.platform) next = new Set(selected());
+      if (primaryModifier(mods)) next = new Set(selected());
       if (next.has(row.id)) next.delete(row.id);
       else next.add(row.id);
       anchor.set(row.id);
@@ -396,8 +397,8 @@ export function FileTree(p: {
     p.fileKey?.(row, key, mods);
     const items = visible();
     if (p.check) {
-      if (mods.platform && key.toLowerCase() === "f") return searchInput?.focus();
-      if (mods.platform && key.toLowerCase() === "a") {
+      if (primaryModifier(mods) && key.toLowerCase() === "f") return searchInput?.focus();
+      if (primaryModifier(mods) && key.toLowerCase() === "a") {
         const files = items.filter((r) => r.file);
         if (!row.file && files.length) cursor.set(files[0].id);
         selected.set(new Set(files.map((r) => r.id)));
@@ -420,8 +421,8 @@ export function FileTree(p: {
         }
         return;
       }
-      if (key === "Enter" || (mods.platform && key === "ArrowDown")) {
-        if (row.file && mods.platform && p.pin) p.pin(row.file);
+      if (key === "Enter" || (primaryModifier(mods) && key === "ArrowDown")) {
+        if (row.file && primaryModifier(mods) && p.pin) p.pin(row.file);
         else choose(row, mods);
         return;
       }
@@ -481,7 +482,7 @@ export function FileTree(p: {
                 items.find((r) => r.file?.path.split("/").pop()?.toLowerCase() === name) ??
                 items.find((r) => r.file);
               if (!hit) return;
-              choose(hit, { platform: false, shift: false });
+              choose(hit, { platform: false, control: false, shift: false });
               list?.scrollToIndex({
                 index: items.indexOf(hit),
                 animated: false,

@@ -1,3 +1,4 @@
+import { monoFamily } from "../platform";
 import { shade, surface } from "../ui/Dialog";
 import { uiFamily } from "../design/appearance";
 import { t } from "../settings/i18n";
@@ -73,7 +74,7 @@ function OutputBlock(p: {
       </View>
       <View class="gap-1 px-2 pb-2">
         <Selectable>
-          <Text style={{ fontFamily: "Menlo", fontSize: type.meta, color: colors().ink }}>
+          <Text style={{ fontFamily: monoFamily, fontSize: type.meta, color: colors().ink }}>
             {shown()}
           </Text>
         </Selectable>
@@ -110,7 +111,7 @@ function Command(p: {
       <View class="flex-row items-start gap-2">
         <View class="flex-1 min-w-0">
           <Selectable>
-            <Text style={{ fontFamily: "Menlo", fontSize: type.meta, color: colors().ink }}>
+            <Text style={{ fontFamily: monoFamily, fontSize: type.meta, color: colors().ink }}>
               <Each of={commandParts(c.command)}>
                 {(part) => (
                   <Text

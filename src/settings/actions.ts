@@ -1,3 +1,4 @@
+import { windows } from "../platform";
 import type { KeyEvent } from "nsh/types";
 
 export const actions = {
@@ -15,8 +16,13 @@ export const actions = {
   quickFile: ["Application", "Quick open", "快速打开", "mod+p"],
   snapshot: ["Application", "Toggle repository tree", "切换提交完整仓库", "mod+4"],
   searchHistory: ["History", "Search commits", "搜索提交", "mod+shift+f"],
-  historyBack: ["History", "History back", "历史后退", "mod+ctrl+["],
-  historyForward: ["History", "History forward", "历史前进", "mod+ctrl+]"],
+  historyBack: ["History", "History back", "历史后退", windows ? "mod+shift+[" : "mod+ctrl+["],
+  historyForward: [
+    "History",
+    "History forward",
+    "历史前进",
+    windows ? "mod+shift+]" : "mod+ctrl+]",
+  ],
   commit: ["Commit", "Commit checked files", "提交所选文件", "mod+enter"],
   save: ["Editor", "Save file", "保存文件", "mod+s"],
   previous: ["Diff viewer", "Previous Change", "上一处变更", "mod+["],
@@ -77,9 +83,12 @@ export function allowed(combo: string) {
   // 普通打字、输入法和常用系统编辑按键留给原生控件。
   return parts.includes("mod") || parts.includes("ctrl") || (k.startsWith("f") && k.length > 1);
 }
-export function recorded(e: Pick<KeyEvent, "key" | "code" | "modifiers">) {
+export function recorded(e: Pick<KeyEvent, "key" | "code" | "modifiers">, win = windows) {
   const { platform, control, alt, shift } = e.modifiers;
-  const prefix = modifiers.filter((_, i) => [platform, control, alt, shift][i]);
+  if (win && platform) return "";
+  const prefix = modifiers.filter(
+    (_, i) => [win ? control : platform, !win && control, alt, shift][i],
+  );
   const k = e.code.startsWith("Key")
     ? e.code.slice(3)
     : e.code.startsWith("Digit")

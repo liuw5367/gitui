@@ -1,3 +1,4 @@
+import { windows } from "../../platform";
 import { surface, footer, Heading } from "../../ui/Dialog";
 import { cleanup, keymap, Scroll, signal, View } from "nsh";
 import { Input } from "nsh/base";
@@ -81,9 +82,13 @@ function Recorder(p: Props & { id: Action; initial?: string; close: () => void }
         size="meta"
         text={
           error()
-            ? zh()
-              ? "保留或无效组合，请使用 ⌘、⌃ 或功能键。"
-              : "Reserved or unsupported. Use ⌘, ⌃ or a function key."
+            ? windows
+              ? zh()
+                ? "保留或无效组合，请使用 Ctrl 或功能键。"
+                : "Reserved or unsupported. Use Ctrl or a function key."
+              : zh()
+                ? "保留或无效组合，请使用 ⌘、⌃ 或功能键。"
+                : "Reserved or unsupported. Use ⌘, ⌃ or a function key."
             : conflict()
               ? (zh() ? "替换会移除原绑定 · " : "Replaces shortcut for · ") + title(conflict()!)
               : zh()

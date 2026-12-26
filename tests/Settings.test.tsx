@@ -118,3 +118,19 @@ test("Windows host paths accept drives and shares without changing POSIX filenam
   expect(hostPath("/my\\repo", false)).toBe("/my\\repo");
   expect(absoluteFolder("D:/repo", false)).toBe(false);
 });
+
+import { primaryModifier } from "../src/platform";
+test("Windows records Control as mod and leaves the Windows key to the system", () => {
+  const event = {
+    key: "p",
+    code: "KeyP",
+    modifiers: { platform: false, control: true, shift: false, alt: false, altGraph: false },
+  };
+  expect(primaryModifier(event.modifiers, true)).toBe(true);
+  expect(primaryModifier(event.modifiers, false)).toBe(false);
+  expect(recorded(event, true)).toBe("mod+p");
+  expect(recorded(event, false)).toBe("ctrl+p");
+  expect(
+    recorded({ ...event, modifiers: { ...event.modifiers, platform: true, control: false } }, true),
+  ).toBe("");
+});

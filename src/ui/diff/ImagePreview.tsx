@@ -1,3 +1,4 @@
+import { primaryModifier } from "../../platform";
 import { t } from "../../settings/i18n";
 import { ImageSurface, backgrounds, type Offset } from "./ImageSurface";
 import { signal, View } from "nsh";
@@ -107,7 +108,7 @@ export function ImagePreview(p: {
       class="flex-1"
       onLayout={(e) => width.set(e.bounds.size.width)}
       onKeyDown={(e) => {
-        if (!e.modifiers.platform) return;
+        if (!primaryModifier(e.modifiers)) return;
         if (e.key === "0") change(-1);
         if (e.key === "+" || e.key === "=") step(1);
         if (e.key === "-") step(-1);

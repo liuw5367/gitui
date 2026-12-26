@@ -1,3 +1,4 @@
+import { monoFamily } from "../platform";
 import { Spinner } from "./Spinner";
 import { Select, Tooltip, type SelectItem } from "nsh/base";
 import { uiFamily } from "../design/appearance";
@@ -20,7 +21,7 @@ export function Label(p: {
       style={{
         color: colors()[p.tone ?? "ink"],
         fontSize: type[p.size ?? "body"],
-        fontFamily: p.mono ? "Menlo" : uiFamily(),
+        fontFamily: p.mono ? monoFamily : uiFamily(),
         fontWeight: p.bold ? 600 : 400,
         flex: p.grow ? 1 : undefined,
         flexShrink: 1,

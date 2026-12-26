@@ -1,3 +1,4 @@
+import { windows } from "../platform";
 import { appName } from "../appInfo";
 import { menuItems, keyTitle } from "./commands";
 import { cleanup, effect, signal } from "nsh";
@@ -65,10 +66,14 @@ export function installMenu(reopen: () => void, gallery: () => void) {
             onSelect: () => launch("Shortcuts"),
           },
           divider,
-          { role: "hide" },
-          { role: "hideOthers" },
-          { role: "showAll" },
-          divider,
+          ...(windows
+            ? []
+            : [
+                { role: "hide" } as const,
+                { role: "hideOthers" } as const,
+                { role: "showAll" } as const,
+                divider,
+              ]),
           { role: "quit" },
         ],
       },

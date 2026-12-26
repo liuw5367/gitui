@@ -22,3 +22,9 @@ export function absoluteFolder(path: string, win = windows) {
   );
 }
 export const unsupported = "This feature is unavailable on Windows";
+
+export const monoFamily = windows ? "Consolas" : "Menlo";
+// 原始事件的 platform 是 Command 或 Windows 键，和 keymap 的 mod 含义不同。
+export function primaryModifier(keys: { platform: boolean; control: boolean }, win = windows) {
+  return win ? keys.control : keys.platform;
+}

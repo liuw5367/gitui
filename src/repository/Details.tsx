@@ -1,3 +1,4 @@
+import { monoFamily } from "../platform";
 import { Comparison, ChangeRevision } from "./Comparison";
 import { t, chinese } from "../settings/i18n";
 import { childCommits } from "../git/history";
@@ -333,7 +334,7 @@ export function Details(p: { w: Workbench; gutter: number }) {
             </If>
             <If when={expanded() === commit().sha}>
               <Selectable>
-                <Text style={{ fontSize: type.small, fontFamily: "Menlo", color: colors().ink }}>
+                <Text style={{ fontSize: type.small, fontFamily: monoFamily, color: colors().ink }}>
                   {commit().sha}
                 </Text>
               </Selectable>

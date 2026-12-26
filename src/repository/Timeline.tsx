@@ -1,3 +1,4 @@
+import { primaryModifier } from "../platform";
 import { Menu, type MenuItem } from "nsh/desktop";
 import type { ContextMenuEvent } from "nsh/types";
 import { useCopy } from "../ui/Copy";
@@ -533,7 +534,10 @@ export function Timeline(p: { w: Workbench }) {
                   const stash = stashes().get(c().sha);
                   if (stash) p.w.selectStash(stash, c());
                   else if (currentRow(c().sha))
-                    p.w.select(c(), { platform: e.modifiers.platform, shift: e.modifiers.shift });
+                    p.w.select(c(), {
+                      platform: primaryModifier(e.modifiers),
+                      shift: e.modifiers.shift,
+                    });
                 }}
               >
                 <If

@@ -1,3 +1,4 @@
+import { monoFamily } from "../../platform";
 import { cleanup, signal, View } from "nsh";
 import { mergeScroll } from "./mergeScroll";
 import { diffStyles } from "./display";
@@ -151,7 +152,7 @@ export function MergeGallery() {
                         expandAll
                         styles={diffStyles()}
                         lineNumbers
-                        fontFamily="Menlo"
+                        fontFamily={monoFamily}
                         fontSize={12}
                         lineHeight={18}
                         softWrap={wrap()}
@@ -170,7 +171,7 @@ export function MergeGallery() {
                       readOnly
                       value={values[index()]}
                       language="sample.ts"
-                      fontFamily="Menlo"
+                      fontFamily={monoFamily}
                       fontSize={12}
                       lineHeight={18}
                       lineNumbers
@@ -194,7 +195,7 @@ export function MergeGallery() {
                   }}
                   language="sample.ts"
                   lineNumbers
-                  fontFamily="Menlo"
+                  fontFamily={monoFamily}
                   fontSize={12}
                   lineHeight={18}
                   softWrap={wrap()}

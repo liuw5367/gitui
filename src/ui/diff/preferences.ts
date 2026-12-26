@@ -1,4 +1,7 @@
-export const families = ["Menlo", "Monaco", "Courier New"];
+import { monoFamily, windows } from "../../platform";
+export const families = windows
+  ? [monoFamily, "Courier New"]
+  : [monoFamily, "Monaco", "Courier New"];
 export const sizes = Array.from({ length: 25 }, (_, i) => i + 8);
 export const spacings = Array.from({ length: 17 }, (_, i) => i);
 export type Preferences = {
@@ -20,7 +23,7 @@ export const defaults: Preferences = {
   ignore: false,
   inline: "word",
   size: 12,
-  family: "Menlo",
+  family: monoFamily,
   spacing: 7,
   wrap: false,
   previewTabs: false,
