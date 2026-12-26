@@ -27,6 +27,7 @@ export function Draft(p: { w: Workbench; group: string }) {
   const normal = signal("");
   const amendment = signal("");
   const amend = signal("");
+  const originalTitle = signal("");
   const text = computed(() => (amend() ? amendment() : normal()));
   let input: InputRef | undefined;
   const restore = signal<string | null>(null);
@@ -48,7 +49,9 @@ export function Draft(p: { w: Workbench; group: string }) {
   }
   void Storage.getItem(key)
     .then((value) => {
-      if (!closed && !edited && value) normal.set(value);
+      if (closed || edited) return;
+      if (value) normal.set(value);
+      else if (settings().git.loadTemplate) insertTemplate(true);
     })
     .catch(failed);
   cleanup(() => {
@@ -66,7 +69,7 @@ export function Draft(p: { w: Workbench; group: string }) {
         .filter(Boolean);
     },
     (values) => {
-      if (!closed) recent.set(values);
+      if (!closed) recent.set([...new Set(values)]);
     },
   );
   function edit(value: string) {
@@ -85,6 +88,33 @@ export function Draft(p: { w: Workbench; group: string }) {
   const pushAfterCommit = signal(false);
   const draftFocused = signal(false);
 
+  function insertTemplate(auto = false) {
+    if (amend() || w.writing() || w.busy().includes("Template")) return;
+    const before = text();
+    void w.read(
+      "Template",
+      async (git) => {
+        const content = await git.messageTemplate();
+        if (!auto && !content?.trim())
+          throw Error(
+            chinese()
+              ? "请检查 commit.template 配置和模板内容"
+              : "Check commit.template and its contents",
+          );
+        return content;
+      },
+      (content) => {
+        if (closed || !content?.trim() || amend() || w.writing() || text() !== before) return;
+        if (auto) {
+          if (!edited && !before) normal.set(content);
+          return;
+        }
+        if (restore() === null) restore.set(before);
+        edit(before ? before.trimEnd() + "\n\n" + content : content);
+        input?.focus();
+      },
+    );
+  }
   function toggleAmend() {
     if (w.writing() || w.busy().includes("Amend")) return;
     if (amend()) {
@@ -100,6 +130,7 @@ export function Draft(p: { w: Workbench; group: string }) {
         if (closed || text() !== before) return;
         const [sha, body] = raw.split("\0");
         restore.set(null);
+        originalTitle.set(body.split("\n")[0]);
         amend.set(sha);
         pushAfterCommit.set(false);
         edit(body.trimEnd());
@@ -130,13 +161,16 @@ export function Draft(p: { w: Workbench; group: string }) {
     }
     return { added, deleted, partial, known };
   });
+  const staleAmend = () => !!amend() && !!w.commitState() && amend() !== w.commitState()?.head;
   const canReview = () =>
+    !staleAmend() &&
     !!w.commitState() &&
     !w.pending() &&
     !w.writing() &&
     !w.files().some((f) => f.source === "conflict") &&
     (!!included().length || !!amend());
   const disabled = () =>
+    staleAmend() ||
     !!w.historyMerge() ||
     !!w.review() ||
     !w.commitState() ||
@@ -283,8 +317,13 @@ export function Draft(p: { w: Workbench; group: string }) {
           tone="muted"
           small
           accessibilityLabel="Recent messages"
-          disabled={!recent().length || !!w.writing()}
+          disabled={!!w.writing()}
           items={[
+            {
+              id: "template",
+              label: chinese() ? "插入提交模板" : "Insert commit template",
+              disabled: !!amend() || w.busy().includes("Template"),
+            },
             ...(restore() !== null
               ? [{ id: "restore", label: chinese() ? "恢复原草稿" : "Restore draft" }]
               : []),
@@ -295,6 +334,7 @@ export function Draft(p: { w: Workbench; group: string }) {
             })),
           ]}
           onSelect={(e) => {
+            if (e.id === "template") return insertTemplate();
             if (e.id === "restore") {
               edit(restore() ?? "");
               restore.set(null);
@@ -344,6 +384,24 @@ export function Draft(p: { w: Workbench; group: string }) {
           text={chinese() ? "请先解决冲突" : "Resolve conflicts before committing"}
         />
       </If>
+      <If when={staleAmend()}>
+        <Label
+          tone="negative"
+          size="small"
+          text={
+            chinese()
+              ? "HEAD 已改变，请退出修订后重新选择"
+              : "HEAD changed. Exit Amend and review the new target."
+          }
+        />
+      </If>
+      <If when={!!amend()}>
+        <Label
+          tone="modified"
+          size="small"
+          text={(chinese() ? "修订 " : "Amending ") + amend().slice(0, 8) + " · " + originalTitle()}
+        />
+      </If>
       <If when={!!text() && !text().trim()}>
         <Label
           size="small"
@@ -356,7 +414,7 @@ export function Draft(p: { w: Workbench; group: string }) {
           small
           checked={!!amend()}
           label="Amend"
-          disabled={!!w.writing()}
+          disabled={!!w.writing() || (!amend() && !w.headSha())}
           action={toggleAmend}
         />
         <Check

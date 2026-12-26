@@ -1,3 +1,4 @@
+import { templateScript } from "./messageTemplate";
 import { exportScript } from "./exportBlob";
 import { checkName, fileScript } from "./fileOperation";
 import { runtime } from "../settings/tools";
@@ -68,6 +69,38 @@ export class Git {
     for (const stop of this.tasks) stop();
   }
 
+  async messageTemplate() {
+    // 命令参数固定，模板路径只作为文件名传递。Git 负责展开用户目录和处理注释字符。
+    const args = ["--no-optional-locks", "-C", this.path];
+    let path: string;
+    try {
+      path = (
+        await this.execute(
+          "config",
+          "git",
+          [...args, "config", "--path", "--get", "commit.template"],
+          {},
+        )
+      ).trimEnd();
+    } catch (e) {
+      if (e instanceof GitFailure && e.code === 1) return null;
+      throw e;
+    }
+    if (!path) return null;
+    const absolute = path.startsWith("/") ? path : this.path + "/" + path;
+    const raw: string = JSON.parse(
+      await this.execute(
+        "template",
+        "osascript",
+        ["-l", "JavaScript", "-e", templateScript, absolute],
+        {},
+      ),
+    );
+    if (raw.includes("\0")) throw Error("Invalid commit template");
+    return this.execute("stripspace", "git", [...args, "stripspace", "--strip-comments"], {
+      input: raw,
+    });
+  }
   async run(args: string[], opts: Options = {}): Promise<string> {
     const operation = args[0];
     const emptyTree =

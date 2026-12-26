@@ -944,7 +944,27 @@ await app.waitUntil(()=>app.value("Draft")==="Keep this draft" && app.texts().in
     git("restore","--source=HEAD","--staged","--worktree","base")
     f.unlink()
 
-for case in [temp_failure,preview_tree,stale_review,retry_push,reject_message,independent_commit,rollback_groups,revert_reset,edges,cherry,conflict,reword,squash,interactive,undo,merge_pick,blocked,partial_lines,commit_parts,amend_lines,push_parts,dense,direct,direct_line]:
+def message_template():
+    path=repo/".git"/"模板 file"
+    path.write_text("Title\n\n; comment\nBody\n")
+    git("config","commit.template",".git/模板 file")
+    git("config","core.commentChar",";")
+    drive("""
+await app.type("Draft","Original")
+await app.press("Recent messages")
+await app.chooseMenuItem("Insert commit template")
+await app.waitUntil(()=>app.value("Draft").trim()==="Original\\n\\nTitle\\n\\nBody")
+await app.press("Recent messages")
+await app.chooseMenuItem("Restore draft")
+await app.waitUntil(()=>app.value("Draft")==="Original")
+await app.press("Amend")
+await app.waitUntil(()=>app.value("Draft")==="Seed")
+await app.press("Amend")
+await app.waitUntil(()=>app.value("Draft")==="Original")
+""")
+    assert git("rev-list","--count","HEAD")=="1"
+
+for case in [message_template,temp_failure,preview_tree,stale_review,retry_push,reject_message,independent_commit,rollback_groups,revert_reset,edges,cherry,conflict,reword,squash,interactive,undo,merge_pick,blocked,partial_lines,commit_parts,amend_lines,push_parts,dense,direct,direct_line]:
     if len(sys.argv)>1 and case.__name__ not in sys.argv[1:]:
         continue
     with tempfile.TemporaryDirectory(dir="/private/tmp",prefix="gitui-history-") as folder:

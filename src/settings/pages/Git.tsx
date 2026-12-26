@@ -6,7 +6,11 @@ import { card } from "../card";
 
 export function GitPage(p: { value: GitPreferences; change: (git: GitPreferences) => void }) {
   const patch = (v: Partial<GitPreferences>) => p.change({ ...p.value, ...v });
-  function toggle(key: "autoStash" | "clearMessage" | "autoAdvance", en: string, cn: string) {
+  function toggle(
+    key: "loadTemplate" | "autoStash" | "clearMessage" | "autoAdvance",
+    en: string,
+    cn: string,
+  ) {
     return (
       <View class="flex-row items-center">
         <Label grow text={zh() ? cn : en} />
@@ -45,6 +49,7 @@ export function GitPage(p: { value: GitPreferences; change: (git: GitPreferences
             change={(v) => patch({ staging: v === "Git Staging Area" })}
           />
           {toggle("clearMessage", "Clear message after commit", "提交后清空提交信息")}
+          {toggle("loadTemplate", "Load template for empty drafts", "空白草稿加载提交模板")}
           {toggle("autoAdvance", "Auto advance to next conflict", "解决冲突后自动定位下一处")}
           <View class="flex-row items-center">
             <Label grow text={zh() ? "最近提交信息数量" : "Recent messages"} />

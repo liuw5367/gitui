@@ -104,6 +104,7 @@ SCRIPTS = {
             "merge_pick",
             "blocked",
             "partial_lines",
+            "message_template",
             "commit_parts",
             "amend_lines",
             "push_parts",
