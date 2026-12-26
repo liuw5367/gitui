@@ -4,7 +4,7 @@ import { Mark, boxStyle, selectionState } from "../Check";
 import { Menu, type MenuItem } from "nsh/desktop";
 import { run } from "process";
 import { Hint } from "../Controls";
-import { t } from "../../settings/i18n";
+import { chinese, t } from "../../settings/i18n";
 import { ChangeStats } from "./ChangeStats";
 import { fileIcon, statusLabel, statusTone } from "./appearance";
 import { cleanup, computed, effect, List, signal, View } from "nsh";
@@ -15,6 +15,9 @@ import { searchStyle, Button, Label } from "../Controls";
 import { Icon } from "../Icon";
 import { useCopy } from "../Copy";
 import {
+  fileFilters,
+  filterGroups,
+  hiddenCount,
   toggleScope,
   collapsedIds,
   groupKey,
@@ -93,8 +96,21 @@ export function FileTree(p: {
   const selected = signal(new Set<string>());
   const cursor = signal("");
   const anchor = signal("");
+  const kind = signal("all");
+  const filtered = computed(() =>
+    kind() === "all" || !p.check ? p.groups : filterGroups(p.groups, kind(), p.checked, p.mixed),
+  );
+  const hiddenCountNow = computed(() =>
+    p.checked?.size && (kind() !== "all" || !!filter().trim())
+      ? hiddenCount(filtered(), filter(), p.checked, !!p.staging)
+      : 0,
+  );
+  function clearFilters() {
+    kind.set("all");
+    search("");
+  }
   const visible = computed(() =>
-    rows(p.groups, mode(), filter(), closed(), !!(p.check || p.context), rootOnly(), !p.rootOnly),
+    rows(filtered(), mode(), filter(), closed(), !!(p.check || p.context), rootOnly(), !p.rootOnly),
   );
   const byId = computed(() => {
     const index = new Map<string, Change>();
@@ -128,7 +144,7 @@ export function FileTree(p: {
     const key = p.resetKey;
     if (key === undefined || key === resetKey()) return;
     revealed = "";
-    search("");
+    clearFilters();
     mode.set("Tree");
     rootOnly.set(p.rootOnly ?? (key === "work" || key === "staging"));
     closed.set(new Set());
@@ -170,6 +186,7 @@ export function FileTree(p: {
     const group = p.groups.find((g) => g.files.some((file) => file.path === path));
     if (!group) return;
     revealed = path;
+    if (p.check) kind.set("all");
     if (!path.toLowerCase().includes(query().trim().toLowerCase())) search("");
     const groupId = groupKey(group);
     const next = new Set(closed());
@@ -261,7 +278,7 @@ export function FileTree(p: {
         return;
       }
       if (key === "Escape") {
-        search("");
+        clearFilters();
         return;
       }
       if (key === " " || key === "Space") {
@@ -321,7 +338,7 @@ export function FileTree(p: {
               searchInput = node;
             }}
             onKeyDown={(e) => {
-              if (e.key === "Escape") search("");
+              if (e.key === "Escape") clearFilters();
             }}
             accessibilityLabel="Filter files"
             placeholder={t("Filter files")}
@@ -349,6 +366,21 @@ export function FileTree(p: {
             style={searchStyle()}
           />
         </View>
+        <If when={!!p.check}>
+          <MenuTrigger
+            small
+            icon="Settings2"
+            tone={kind() === "all" ? "muted" : "accent"}
+            accessibilityLabel="Filter changes"
+            hint={chinese() ? "筛选更改" : "Filter changes"}
+            items={fileFilters.map(([id, en, zh]) => ({
+              id,
+              label: chinese() ? zh : en,
+              checked: id === kind(),
+            }))}
+            onSelect={(e) => kind.set(e.id)}
+          />
+        </If>
         <Button
           label={allExpanded() ? "Collapse all" : "Expand all"}
           icon={allExpanded() ? "Minimize2" : "Maximize2"}
@@ -440,6 +472,26 @@ export function FileTree(p: {
             </View>
           </View>
         </If>
+      </If>
+      <If when={!!p.check && (kind() !== "all" || !!hiddenCountNow())}>
+        <View class="flex-row items-center gap-1">
+          <Label
+            grow
+            tone="muted"
+            size="small"
+            text={[
+              kind() === "all"
+                ? ""
+                : fileFilters.find(([id]) => id === kind())?.[chinese() ? 2 : 1],
+              hiddenCountNow()
+                ? hiddenCountNow() + (chinese() ? " 项已选但隐藏" : " selected but hidden")
+                : "",
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          />
+          <Button compact icon="X" label="Clear filters" action={clearFilters} />
+        </View>
       </If>
       <List
         class="flex-1"

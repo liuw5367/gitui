@@ -1,3 +1,4 @@
+import { filterGroups, hiddenCount } from "../src/ui/files/tree";
 import { test, expect, open } from "nsh/test";
 import { toggleScope, collapsedIds, firstTextFile, rows } from "../src/ui/files/tree";
 import { status } from "../src/git/parse";
@@ -146,4 +147,17 @@ test("keyboard inclusion cannot reach filtered or conflicting selections", () =>
   expect(touched.join()).toBe("work:a/x");
   expect(next.size).toBe(2);
   expect(toggleScope(visible[1], visible, selected, next).next.has("work:b/y")).toBe(true);
+});
+
+test("filters keep partial and staged selections distinct from hidden paths", () => {
+  const group = [{ title: "Changes", files: status(" M a.ts\0 D b.ts\0?? c.ts\0UU d.ts\0") }];
+  const checked = new Set(["work:a.ts", "work:b.ts"]),
+    mixed = new Set(["work:a.ts"]);
+  const partial = filterGroups(group, "partial", checked, mixed);
+  expect(partial[0].files.length).toBe(1);
+  expect(hiddenCount(partial, "", checked, false)).toBe(1);
+  expect(hiddenCount(group, "a.", new Set(["index:a.ts"]), true)).toBe(0);
+  expect(filterGroups(group, "excluded", checked, mixed)[0].files[0].path).toBe("c.ts");
+  expect(filterGroups(group, "conflict")[0].files[0].path).toBe("d.ts");
+  expect(filterGroups(group, "D")[0].files[0].path).toBe("b.ts");
 });

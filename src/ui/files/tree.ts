@@ -231,3 +231,53 @@ export function toggleScope(
     else next.add(id);
   return { next, touched };
 }
+
+export const fileFilters = [
+  ["all", "All files", "所有文件"],
+  ["M", "Modified", "已修改"],
+  ["A", "Added", "新增"],
+  ["D", "Deleted", "已删除"],
+  ["R", "Renamed", "已重命名"],
+  ["untracked", "Untracked Files", "未跟踪文件"],
+  ["conflict", "Conflicts", "冲突"],
+  ["included", "Included only", "只看已纳入"],
+  ["excluded", "Excluded only", "只看未纳入"],
+  ["partial", "Partially included", "部分纳入"],
+] as const;
+export function filterGroups(
+  groups: Group[],
+  kind: string,
+  checked?: Set<string>,
+  mixed?: Set<string>,
+) {
+  if (kind === "all") return groups;
+  return groups.map((group) => ({
+    ...group,
+    files: group.files.filter((file) => {
+      if (file.source === "conflict" || kind === "untracked" || kind === "conflict")
+        return file.source === kind;
+      const id = identity(file);
+      if (kind === "partial") return mixed?.has(id);
+      if (kind === "included" || kind === "excluded")
+        return (!!checked?.has(id) || !!mixed?.has(id)) === (kind === "included");
+      return file.source !== "untracked" && file.status === kind;
+    }),
+  }));
+}
+
+// 暂存与工作区同时修改时只显示工作区行，隐藏计数要按暂存路径对齐。
+export function hiddenCount(
+  groups: Group[],
+  query: string,
+  checked: Set<string>,
+  staging: boolean,
+) {
+  const remaining = new Set(checked);
+  const term = query.trim().toLowerCase();
+  for (const group of groups)
+    for (const file of group.files) {
+      if (!term || file.path.toLowerCase().includes(term))
+        remaining.delete(staging ? "index:" + file.path : identity(file));
+    }
+  return remaining.size;
+}
