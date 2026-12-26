@@ -1,5 +1,7 @@
 import { expect, open, test } from "nsh/test";
 import { beforeExit, drainStorage } from "../src/settings/storage";
+import { exitController } from "../src/repository/exit";
+import { Workbench } from "../src/repository/workbench";
 
 test("main window close unloads the workspace", async () => {
   const app = await open("./DesktopPreview.tsx", { platform: "macos", storage: {} });
@@ -60,4 +62,61 @@ test("the close shortcut uses the window exit path", async () => {
   await app.keyboard.press("mod+w");
   await app.wait(100);
   expect(app.quit()).toBe(true);
+});
+
+test("no-draft writes and duplicate close requests cannot skip the exit guard", async () => {
+  const w = new Workbench({ root: "/tmp/guard", name: "guard", version: "" });
+  const exit = exitController(
+    () => w,
+    () => {},
+  );
+  let closed = 0,
+    cancelled = 0;
+  const close = () => closed++,
+    cancel = () => cancelled++;
+  w.writing.set("Commit");
+  exit.requestExit(close, cancel);
+  expect(cancelled).toBe(1);
+  expect(closed).toBe(0);
+  w.writing.set("");
+  w.mergeDrafts.set("f", { stages: "index", text: "conflict", picks: [], index: 0 });
+  exit.requestExit(close, cancel);
+  exit.requestExit(close, cancel);
+  expect(cancelled).toBe(2);
+  await exit.saveAllDrafts();
+  expect(!!exit.guardError()).toBe(true);
+  exit.cancelGuard();
+  expect(cancelled).toBe(3);
+  expect(w.mergeDrafts.size).toBe(1);
+  expect(closed).toBe(0);
+  exit.dispose();
+  w.dispose();
+});
+
+test("discard confirmation does not erase drafts if settings cannot be saved", async () => {
+  const w = new Workbench({ root: "/tmp/guard", name: "guard", version: "" });
+  w.mergeDrafts.set("f", { stages: "index", text: "conflict", picks: [], index: 0 });
+  const exit = exitController(
+    () => w,
+    () => {},
+  );
+  const remove = beforeExit(async () => {
+    throw Error("disk full");
+  });
+  let closed = false;
+  try {
+    await new Promise<void>((resolve) => {
+      exit.requestExit(() => {
+        closed = true;
+        resolve();
+      }, resolve);
+      exit.discardGuard();
+    });
+    expect(closed).toBe(false);
+    expect(w.mergeDrafts.size).toBe(1);
+  } finally {
+    remove();
+    exit.dispose();
+    w.dispose();
+  }
 });

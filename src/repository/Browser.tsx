@@ -1,5 +1,5 @@
 import { FeedbackContext } from "../ui/Feedback";
-import { drainStorage } from "../settings/storage";
+import { exitController } from "./exit";
 import { diagnostic } from "../diagnostics";
 import { absoluteFolder, hostPath } from "../platform";
 import { listNavigation, pickerEscape } from "../ui/listNavigation";
@@ -19,7 +19,6 @@ import { Input, TitleBar } from "nsh/base";
 import { colors, layout, type } from "../design/theme";
 import { Application } from "nsh/desktop";
 import { Git } from "../git/executor";
-import { saveDraftFiles } from "./draftGuard";
 import { Button, Label } from "../ui/Controls";
 import { Icon } from "../ui/Icon";
 import { chooseFolder, discover, recent, remember, repositoryPathKeys } from "./open";
@@ -52,48 +51,19 @@ export function Browser() {
     generation++;
     pending?.cancel();
   });
-  const pendingExit = signal<(() => void) | null>(null);
-  const pendingCancel = signal<(() => void) | null>(null);
-  const guardError = signal("");
-  const guardBusy = signal(false);
-  const closing = signal(false);
-  const notify = FeedbackContext();
-  // 会话销毁前统一拦截；写入进行中时拒绝离开，避免留下不确定的工作区状态。
-  function guard(proceed: () => void, cancel?: () => void) {
-    const w = session();
-    if (w?.writing() || guardBusy() || closing() || pendingExit()) {
-      if (w?.writing()) notify("Wait for the current operation to finish.");
-      cancel?.();
-      return;
-    }
-    if (!w || (!w.fileDrafts.size && !w.mergeDrafts.size)) {
-      proceed();
-      return;
-    }
-    pendingCancel.set(cancel ?? null);
-    guardError.set("");
-    pendingExit.set(proceed);
-  }
-  function requestExit(proceed: () => void, cancel?: () => void) {
-    if (closing() || pendingExit()) return;
-    guard(async () => {
-      closing.set(true);
-      try {
-        await drainStorage();
-        await diagnostic("window.closing");
-      } catch (e) {
-        diagnostic("settings.failed", { error: e });
-        closing.set(false);
-        notify(String(e), true);
-        cancel?.();
-        return;
-      }
-      if (!alive) return;
-      closing.set(false);
-      // 等待文件写入期间可能有新的快捷键操作，退出前再次核对仓库状态。
-      guard(proceed, cancel);
-    }, cancel);
-  }
+  const {
+    guard,
+    requestExit,
+    closing,
+    pendingExit,
+    guardError,
+    guardBusy,
+    cancelGuard,
+    discardGuard,
+    saveAllDrafts,
+    dispose,
+  } = exitController(session, FeedbackContext());
+  cleanup(dispose);
   const stopQuit = Application.on("quitRequest", () =>
     requestExit(
       () => Application.quit(),
@@ -105,49 +75,6 @@ export function Browser() {
     exitGuard.set(null);
     stopQuit();
   });
-  function finishGuard(done: () => void) {
-    pendingCancel.set(null);
-    pendingExit.set(null);
-    guardError.set("");
-    done();
-  }
-  function cancelGuard() {
-    if (guardBusy()) return;
-    const cancel = pendingCancel();
-    pendingCancel.set(null);
-    pendingExit.set(null);
-    guardError.set("");
-    cancel?.();
-  }
-  function discardGuard() {
-    const done = pendingExit(),
-      w = session();
-    if (!done || guardBusy() || w?.writing()) return;
-    if (w) {
-      w.fileDrafts.clear();
-      w.mergeDrafts.clear();
-    }
-    finishGuard(done);
-  }
-  async function saveAllDrafts() {
-    const w = session(),
-      done = pendingExit();
-    if (!w || !done || guardBusy() || w.writing()) return;
-    guardBusy.set(true);
-    guardError.set("");
-    try {
-      await saveDraftFiles(w);
-      // 冲突草稿不自动写盘，需回到逐块解决视图确认。
-      if (w.fileDrafts.size || w.mergeDrafts.size)
-        throw Error(t("Resolve merge drafts in the conflict view before leaving."));
-      guardBusy.set(false);
-      finishGuard(done);
-    } catch (e) {
-      guardError.set(String(e));
-    } finally {
-      guardBusy.set(false);
-    }
-  }
   function save(next: string[]) {
     paths.set(next);
     remember(next).catch(() => error.set("Could not save recent repositories"));
