@@ -96,6 +96,10 @@ export class Workbench extends Session {
   // 在弹层抢走焦点前记录来源。关闭时只恢复同一工作区里仍挂载的控件。
   focusedControl?: () => void;
   private previousControl?: () => void;
+  releaseFocus(restore: () => void) {
+    if (this.focusedControl === restore) this.focusedControl = undefined;
+    if (this.previousControl === restore) this.previousControl = undefined;
+  }
   rememberFocus() {
     this.previousControl = this.focusedControl;
   }
@@ -112,6 +116,7 @@ export class Workbench extends Session {
   private branchReady = Promise.all(
     ["favorites", "recent"].map(async (key) => {
       const raw = await Storage.getItem(this.branchStore(key));
+      if (this.disposed) return;
       const ids = JSON.parse(raw || "[]");
       if (Array.isArray(ids))
         (key === "favorites" ? this.favorites : this.recentBranches).set(
@@ -126,12 +131,14 @@ export class Workbench extends Session {
   }
   async favorite(full: string) {
     await this.branchReady;
+    if (this.disposed) return;
     const ids = this.favorites();
     this.favorites.set(ids.includes(full) ? ids.filter((id) => id !== full) : [full, ...ids]);
     this.saveBranches("favorites", this.favorites());
   }
   async rememberBranch() {
     await this.branchReady;
+    if (this.disposed) return;
     const full = this.current()?.full;
     if (!full || this.recentBranches()[0] === full) return;
     this.recentBranches.set(
@@ -577,6 +584,13 @@ export class Workbench extends Session {
     this.editorPath.set(null);
     this.workingFiles.set([]);
     this.editorTabs.set([]);
+    this.temporaryTab.set("");
+    this.editorOrigin = null;
+    this.lastEditor = null;
+    this.fileRequest.set(null);
+    this.recentFiles.set([]);
+    this.favorites.set([]);
+    this.recentBranches.set([]);
     this.editorLocations.clear();
     this.editorLine.set(null);
     this.selectedStash.set(null);

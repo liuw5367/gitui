@@ -40,7 +40,7 @@ host.add_argument("--runner",type=Path,help="copy an existing local application 
 host.add_argument("--linked",action="store_true",help="allow NSH to find the local linker for packaging only")
 parser.add_argument("--editor-control",choices=["plain","hidden"],help="compare editor with highlighting or native view removed")
 parser.add_argument("--history-size",type=int,default=3000,choices=[3000,100000])
-parser.add_argument("--image-count",type=int,default=10,choices=[10,50])
+parser.add_argument("--image-count",type=int,default=10,choices=[10,50,100])
 parser.add_argument("--untracked",action="store_true",help="use actual untracked files for sidebar measurements")
 args=parser.parse_args()
 if args.untracked and not args.sidebar: parser.error("--untracked requires --sidebar")
@@ -109,7 +109,7 @@ with tempfile.TemporaryDirectory(dir=TEMP, prefix="gitui-perf-") as directory:
         def png(n):
             def chunk(kind,data):
                 return struct.pack(">I",len(data))+kind+data+struct.pack(">I",zlib.crc32(kind+data))
-            rows=(b"\0"+bytes([2*n,100,150])*3200)*2000
+            rows=(b"\0"+bytes([n,100,150])*3200)*2000
             return (b"\x89PNG\r\n\x1a\n"+chunk(b"IHDR",struct.pack(">2I5B",3200,2000,8,2,0,0,0))+
                     chunk(b"IDAT",zlib.compress(rows))+chunk(b"IEND",b""))
         for i in range(args.image_count):

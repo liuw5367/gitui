@@ -292,3 +292,27 @@ test("history restores by verified page hint and drops evicted SHA positions", a
   w.dispose();
   expect(w.historyIndex("wanted")).toBe(-1);
 });
+
+test("detached editors cannot regain focus and a disposed session drops navigation data", async () => {
+  const w = new Workbench({ root: "/tmp/closed", name: "closed", version: "" });
+  let restored = false;
+  const focus = () => {
+    restored = true;
+  };
+  w.focusedControl = focus;
+  w.rememberFocus();
+  w.releaseFocus(focus);
+  w.restoreFocus();
+  expect(restored).toBe(false);
+  w.temporaryTab.set("file");
+  w.recentFiles.set(["file"]);
+  w.favorites.set(["main"]);
+  w.recentBranches.set(["main"]);
+  const change = w.favorite("feature");
+  w.dispose();
+  await change;
+  expect(w.temporaryTab()).toBe("");
+  expect(w.recentFiles()).toEqual([]);
+  expect(w.favorites()).toEqual([]);
+  expect(w.recentBranches()).toEqual([]);
+});

@@ -1,5 +1,5 @@
 import type { mergeScroll } from "../diff/mergeScroll";
-import { effect, Image, openUrl, Scroll, signal } from "nsh";
+import { cleanup, effect, Image, openUrl, Scroll, signal } from "nsh";
 import { TextView, type TextViewRef } from "nsh/base";
 import { Git } from "../../git/executor";
 import { images, imagePath, type Target } from "../../git/media";
@@ -87,7 +87,7 @@ export function Markdown(p: {
   const queue = imageQueue();
   const position = p.position;
   const linked = p.linked;
-  effect(() => () => linked?.detach(1));
+
   // 原生 Scroll 初次布局可能尚未滚动，先把可滚范围交给同步器。
   let viewport = 0,
     content = 0,
@@ -101,6 +101,10 @@ export function Markdown(p: {
       });
   }
   let ref: TextViewRef | undefined;
+  cleanup(() => {
+    linked?.detach(1);
+    ref = undefined;
+  });
   const body = signal(p.text);
   effect(() => {
     const next = p.text;

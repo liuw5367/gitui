@@ -45,7 +45,7 @@ export function FileEditor(p: {
   let sourceEditor: EditorRef | undefined;
   const restoreEditor = () => sourceEditor?.focus();
   cleanup(() => {
-    if (w.focusedControl === restoreEditor) w.focusedControl = undefined;
+    w.releaseFocus(restoreEditor);
     sourceEditor = undefined;
   });
   const mode = signal<DocumentMode>("Code");
@@ -219,6 +219,12 @@ export function FileEditor(p: {
     });
   });
   const tabRefs = new Map<string, ViewRef>();
+  cleanup(() => tabRefs.clear());
+  // 标签预览替换、重命名和批量关闭都可能移除节点，避免路径表一直持有旧原生视图。
+  effect(() => {
+    const open = new Set(tabs().map((file) => file.path));
+    for (const path of tabRefs.keys()) if (!open.has(path)) tabRefs.delete(path);
+  });
   // 当前标签或标签集合变化后确保活动标签完整可见，例如新开文件、切换或批量关闭。
   let revealedTabs = "";
   effect(() => {

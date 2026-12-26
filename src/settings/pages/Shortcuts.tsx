@@ -25,7 +25,7 @@ function Recorder(p: Props & { id: Action; initial?: string; close: () => void }
   const error = signal(false);
   const conflict = () =>
     ids.find((id) => id !== p.id && !!candidate() && p.value[id] === candidate());
-  keymap.bind("escape", p.close);
+  cleanup(keymap.bind("escape", p.close));
   let field: ViewRef | undefined;
   const timer = setTimeout(() => field?.focus(), 60);
   cleanup(() => clearTimeout(timer));
