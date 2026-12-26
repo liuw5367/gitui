@@ -19,7 +19,7 @@ parser.add_argument("--no-history",action="store_true")
 parser.add_argument("--no-graph",action="store_true")
 parser.add_argument("--no-timeline",action="store_true")
 scenario=parser.add_mutually_exclusive_group()
-scenario.add_argument("--sidebar",type=int,choices=[100,1000,10000,50000],help="exercise sidebar tabs and file tree")
+scenario.add_argument("--sidebar",type=int,choices=[50,100,500,1000,2000,10000,50000],help="exercise sidebar tabs and file tree")
 scenario.add_argument("--repositories",action="store_true",help="alternate two repositories")
 scenario.add_argument("--commits",action="store_true",help="select successive commits and wait for each diff")
 scenario.add_argument("--filters",action="store_true",help="open and close the actual history filters")
@@ -37,7 +37,9 @@ host.add_argument("--linked",action="store_true",help="allow NSH to find the loc
 parser.add_argument("--editor-control",choices=["plain","hidden"],help="compare editor with highlighting or native view removed")
 parser.add_argument("--history-size",type=int,default=3000,choices=[3000,100000])
 parser.add_argument("--image-count",type=int,default=10,choices=[10,50])
+parser.add_argument("--untracked",action="store_true",help="use actual untracked files for sidebar measurements")
 args=parser.parse_args()
+if args.untracked and not args.sidebar: parser.error("--untracked requires --sidebar")
 if (args.no_diff_view or args.no_details or args.timeline_only) and not args.commits: parser.error("panel controls require --commits")
 if (args.repositories or args.commits) and (args.images or args.no_history or args.welcome or (args.commits and args.no_timeline)): parser.error("requires repository history")
 if args.images and (args.idle or args.toggle_list or args.filters or args.welcome or args.no_history): parser.error("choose one scenario")
@@ -65,13 +67,19 @@ with tempfile.TemporaryDirectory(dir="/private/tmp", prefix="gitui-perf-") as di
         for i in range(args.history_size):
             message=f"Revision {i}"
             change=f"M 100644 inline sample.txt\ndata {len(message)}\n{message}\n" if args.commits else ""
-            if args.sidebar and i==args.history_size-1:
+            if args.sidebar and i==args.history_size-1-int(args.untracked):
                 # 索引记录这些文件，工作区保持为空，同时得到等量已跟踪删除和提交变更。
                 change="".join(f"M 100644 inline src/group{n//100}/nested/sample{n}.ts\ndata 1\nx\n" for n in range(args.sidebar))
+            if args.untracked and i==args.history_size-1: change="deleteall\n"
             yield f"commit refs/heads/main\ncommitter Test <probe@example.invalid> {1650000000+i} +0000\ndata {len(message)}\n{message}\n{change}\n"
         yield "done\n"
     git("fast-import","--quiet",data="".join(history()))
     if args.sidebar: git("read-tree","HEAD")
+    if args.untracked:
+        for n in range(args.sidebar):
+            path=repo/f"src/group{n//100}/nested/sample{n}.ts"
+            if n%100==0: path.parent.mkdir(parents=True)
+            path.write_text("untracked\n")
     if args.surface:
         git("config","user.name","Probe")
         git("config","user.email","probe@example.invalid")
@@ -153,7 +161,7 @@ with tempfile.TemporaryDirectory(dir="/private/tmp", prefix="gitui-perf-") as di
     inject("src/settings/menu.ts","import { menuItems", 'import { live } from "../../probe";\nimport { menuItems')
     inject("src/settings/menu.ts","    Menu.setApplicationMenu([","    live.menuBuilds++; Menu.setApplicationMenu([")
     executor="src/git/executor.ts"
-    inject(executor,'import { spawn }','import { live } from "../../probe";\nimport { spawn }')
+    inject(executor,'import { run, spawn }','import { live } from "../../probe";\nimport { run, spawn }')
     inject(executor,"      const stop = () => child.kill();", """      if(executable==="git"){live.gitStarted++;live.gitActive++;}
       const stop = () => child.kill();""")
     inject(executor,'child.on("exit", (e) => {','child.on("exit", (e) => { if(executable==="git") live.gitActive--;')
@@ -305,7 +313,7 @@ with tempfile.TemporaryDirectory(dir="/private/tmp", prefix="gitui-perf-") as di
       rootOnly.set(false); collapse(); await wait(150);
       // 样本全部在 src 下。折叠后保留分组和顶层目录，不能出现文件或展开的子目录。
       const collapsed=visible();
-      if(collapsed.filter(r=>r.root).length!==1 ||
+      if(collapsed.filter(r=>r.root).length!==ROOTS ||
          !collapsed.some(r=>r.directory) ||
          collapsed.some(r=>!r.root && (!r.directory || r.depth!==1 || r.open || r.file)))
         throw Error("Collapse failed: "+JSON.stringify(collapsed.slice(0,3).map(r=>[r.title,r.depth,r.open])));
@@ -317,13 +325,22 @@ with tempfile.TemporaryDirectory(dir="/private/tmp", prefix="gitui-perf-") as di
         mode.set(next); await wait(150);
         if(visible().filter(r=>r.file).length!==COUNT) throw Error(next);
       }
+      // 批量勾选使用根组的真实成员，清空时验证没有残留范围。
+      const group=visible().find(row=>row.root && row.members?.length===COUNT);
+      if(!group) throw Error("Missing root membership");
+      toggle(group);
+      await wait(80);
+      if(p.checked?.size!==COUNT)throw Error("Include all failed");
+      toggle(group);
+      await wait(80);
+      if(p.checked?.size)throw Error("Exclude all failed");
       live.visible=visible().length;
       live.treeMs=Date.now()-start;
     };
     live.step=step;
     cleanup(()=>{if(live.step===step) live.step=async()=>{};});
   }
-  function choose(""".replace("COUNT",str(args.sidebar)))
+  function choose(""".replace("COUNT",str(args.sidebar)).replace("ROOTS","2" if args.untracked else "1"))
         inject("probe.ts","sessions:0","tabs:async(_mark:(tab:string)=>Promise<void>)=>{},sessions:0")
         inject("src/repository/Workspace.tsx","  live.sessions++;","""
   live.sessions++;
@@ -457,6 +474,7 @@ with tempfile.TemporaryDirectory(dir="/private/tmp", prefix="gitui-perf-") as di
                     assert not state["preview"]
                 elif phase=="open":
                     if args.sidebar: assert state["files"]==args.sidebar and state["visible"]>args.sidebar and state["trees"]==state["mounts"]==1
+                    if args.untracked: assert state["gitStarted"] < 100+30*i, "Per-file Git process regression"
                     if args.surface and args.surface!="diff": assert state["mounted"]==1
                     if args.commits or args.surface: assert state["loaded"]==i+1
                     if args.repositories:
