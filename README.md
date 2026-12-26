@@ -14,7 +14,7 @@ Zars 是一款图形化 Git 客户端。沿着分支图追踪代码演进，选�
 
 ### Windows x64 试用包
 
-下载 `Zars-<版本>-windows-x86_64.zip`，解压并保留 `Zars.exe` 旁的 `nsh` 目录。工作流检查 ZIP、资源、版本和可执行文件架构，不启动客户端。Git 路径、访达等系统集成仍以 macOS 为主，Windows 运行兼容性待验证。
+下载 `Zars-<版本>-windows-x86_64.zip`，解压并保留 `Zars.exe` 旁的 `nsh` 目录。工作流检查 ZIP、资源、版本和可执行文件架构，不启动客户端。Windows 试用版按系统 PATH 查找 Git，请先安装 Git for Windows。可以选择仓库目录或输入盘符路径。默认使用 Git 暂存区，依赖 macOS 的扫描、图片解码、文件管理和部分提交等功能暂不可用。当前仅做代码级适配，未在 Windows 实机验收。排障时查看 `%USERPROFILE%\.config\gitui\application.log`，详见[应用日志](docs/settings.md#应用日志)。
 
 ## 开发
 
