@@ -152,6 +152,7 @@ function Preview(p: {
   }
   function linePart() {
     if (net()) {
+      if (!w.otherDiff()) return parts()[0];
       const selected = actions.selectedPart();
       return (
         selected &&
