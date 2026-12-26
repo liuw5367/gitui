@@ -83,6 +83,7 @@ SCRIPTS = {
         "历史改写、部分提交与回滚",
         "rewrite.py",
         [
+            "preview_tree",
             "stale_review",
             "retry_push",
             "reject_message",

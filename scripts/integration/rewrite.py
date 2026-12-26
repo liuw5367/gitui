@@ -828,12 +828,60 @@ await app.waitUntil(()=>app.value("Draft")==="Review")
             (repo/"external").unlink()
         git("restore","base")
 
-for case in [stale_review,retry_push,reject_message,independent_commit,rollback_groups,revert_reset,edges,cherry,conflict,reword,squash,interactive,undo,merge_pick,blocked,partial_lines,commit_parts,amend_lines,push_parts,dense,direct,direct_line]:
+def preview_tree():
+    # 首次提交使用空树。下一次包含重命名、删除、新文件与二进制内容。
+    (repo/"a").write_text("rename me\n")
+    (repo/"b").write_text("remove me\n")
+    drive("""
+await app.press("Include untracked:a")
+await app.press("Include untracked:b")
+await app.press("Commit preview")
+await app.waitFor("Preview a")
+await app.waitFor("Preview b")
+await app.waitFor("Included diff")
+await app.press("Close commit preview")
+await app.type("Draft","Seed")
+await app.press("Commit changes")
+await app.waitFor("Commit succeeded")
+""","Changelists","Changes")
+    assert git("rev-list","--count","HEAD")=="1"
+    git("mv","a","renamed")
+    (repo/"b").unlink()
+    (repo/"logo.bin").write_bytes(bytes(range(256)))
+    (repo/"new").write_text("new file\n")
+    drive("""
+await app.rightClick("Changes >> nth=1")
+await app.chooseMenuItem("Include · 2")
+await app.waitFor("2 included")
+await app.press("Include untracked:logo.bin")
+await app.waitFor("3 included")
+await app.press("Include untracked:new")
+await app.waitFor("4 included")
+await app.press("Commit preview")
+await app.waitFor("Preview renamed")
+await app.waitFor("Preview b")
+await app.press("Preview logo.bin")
+await app.waitFor("Binary file")
+await app.press("Preview new")
+await app.waitFor("Included diff")
+await app.waitUntil(()=>app.texts().includes("new file"))
+await app.press("Close commit preview")
+await app.type("Draft","Mixed")
+await app.press("Commit changes")
+await app.waitFor("Commit succeeded")
+""","Changes")
+    assert git("ls-tree","--name-only","HEAD").splitlines()==["logo.bin","new","renamed"]
+    assert git("show","HEAD:renamed")=="rename me"
+    assert git("write-tree")==git("rev-parse","HEAD^{tree}")
+    assert not list((repo/".git").glob("gitui-partial-*"))
+
+for case in [preview_tree,stale_review,retry_push,reject_message,independent_commit,rollback_groups,revert_reset,edges,cherry,conflict,reword,squash,interactive,undo,merge_pick,blocked,partial_lines,commit_parts,amend_lines,push_parts,dense,direct,direct_line]:
     if len(sys.argv)>1 and case.__name__ not in sys.argv[1:]:
         continue
     with tempfile.TemporaryDirectory(dir="/private/tmp",prefix="gitui-history-") as folder:
         repo=Path(folder)
         git("init","-qb","main")
-        add("base","Seed")
+        if case!=preview_tree:
+            add("base","Seed")
         case()
         assert not git("status","--porcelain")
