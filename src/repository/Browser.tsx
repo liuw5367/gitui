@@ -242,6 +242,7 @@ export function Browser() {
     return term() ? rows : rows.slice(0, 10);
   };
   const entries = computed(() => [...recentMatches(), ...scannedMatches()]);
+  let composing = false;
   const nav = listNavigation(
     entries,
     (path) => path,
@@ -300,7 +301,11 @@ export function Browser() {
           <View class="flex-row items-center gap-2">
             <Input
               autoFocus
+              onCompositionChange={(e) => {
+                composing = e.composing;
+              }}
               onKeyDown={(e) => {
+                if (composing) return;
                 if (e.key === "Escape" && picker()) toggle();
                 else nav.move(e.key);
               }}
@@ -312,7 +317,9 @@ export function Browser() {
                 query.set(e.value);
                 nav.reset();
               }}
-              onSubmit={() => openResult(query().startsWith("/") ? query() : (nav.active() ?? ""))}
+              onSubmit={() =>
+                !composing && openResult(query().startsWith("/") ? query() : (nav.active() ?? ""))
+              }
               style={dialogField()}
             />
             <Button

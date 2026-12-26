@@ -70,6 +70,7 @@ export function BranchPicker(p: {
       );
   });
 
+  let composing = false;
   const nav = listNavigation(
     matches,
     (r) => r.full,
@@ -116,7 +117,11 @@ export function BranchPicker(p: {
       </View>
       <Input
         autoFocus
+        onCompositionChange={(e) => {
+          composing = e.composing;
+        }}
         onKeyDown={(e) => {
+          if (composing) return;
           if (e.key === "Escape") w.dialog.set(null);
           else nav.move(e.key);
         }}
@@ -129,7 +134,7 @@ export function BranchPicker(p: {
         }}
         onSubmit={() => {
           const r = nav.active();
-          if (r) activate(r);
+          if (r && !composing) activate(r);
         }}
         style={dialogField()}
       />
