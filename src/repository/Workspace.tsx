@@ -143,7 +143,9 @@ export function Workspace(p: {
                   ]}
                   open={(file) => {
                     w.closeQuickFile();
-                    w.openEditor(file.path);
+                    if (w.files().some((f) => f.path === file.path && f.source === "conflict"))
+                      w.showInChanges(file.path);
+                    else w.openEditor(file.path);
                   }}
                   close={() => {
                     w.closeQuickFile();
@@ -325,12 +327,13 @@ function SessionToolbar(
       w.historyIndex(w.selected()?.sha) >= 0,
   );
   function bind(id: Parameters<typeof shortcut>[0], run: () => void) {
+    const navigation = ["changes", "branches", "sidebar"].includes(id);
     shortcut(
       id,
       run,
-      { when: "notEditing" },
+      navigation ? undefined : { when: "notEditing" },
       () =>
-        ready(["changes", "branches", "sidebar"].includes(id)) &&
+        ready(navigation) &&
         (!output() || id === "activity") &&
         (id !== "snapshot" || (!!w.selected() && !w.selectedStash() && w.picked().length <= 1)),
     );
@@ -364,9 +367,12 @@ function SessionToolbar(
   );
   shortcut(
     "searchHistory",
-    () => w.focusSearch.update((n) => n + 1),
+    () => {
+      if (w.editorPath() !== null) w.switchPanel("Changes");
+      w.focusSearch.update((n) => n + 1);
+    },
     undefined,
-    () => available() && !w.fileScope() && !w.full(),
+    () => ready(true) && !output() && !w.fileScope() && !w.full(),
   );
   for (const next of [false, true]) {
     shortcut(
