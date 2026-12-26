@@ -1,4 +1,4 @@
-import { windows, unsupported } from "../../platform";
+import { macTools, windows, unsupported } from "../../platform";
 import { run } from "process";
 import { View } from "nsh";
 import { t } from "../../settings/i18n";
@@ -17,7 +17,7 @@ export async function openExternalFile(root: string, relative: string, finder = 
     throw Error(t("Could not open file"));
   const path = root + "/" + relative;
   if (finder) return reveal([path]);
-  const result = await run("/usr/bin/open", [path], { timeoutMs: 10000 });
+  const result = await run(macTools.open, [path], { timeoutMs: 10000 });
   if (result.code !== 0) throw Error(result.stderr || t("Could not open file"));
 }
 

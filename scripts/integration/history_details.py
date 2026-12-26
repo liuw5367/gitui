@@ -4,11 +4,15 @@ import os
 import subprocess
 import tempfile
 from pathlib import Path
+import sys
 
-os.chdir(Path(__file__).resolve().parents[2])
-with tempfile.TemporaryDirectory(dir="/private/tmp") as root, tempfile.TemporaryDirectory(dir="/private/tmp") as other:
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from probe_paths import GIT, ROOT, TEMP
+
+os.chdir(ROOT)
+with tempfile.TemporaryDirectory(dir=TEMP) as root, tempfile.TemporaryDirectory(dir=TEMP) as other:
     def git(*args):
-        return subprocess.check_output(["/usr/bin/git", *args], cwd=root,env=ENV).decode().strip()
+        return subprocess.check_output([GIT, *args], cwd=root,env=ENV).decode().strip()
 
     git("init", "-qb", "main")
     git("config", "user.name", "Fixture")

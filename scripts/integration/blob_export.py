@@ -4,9 +4,13 @@ import os
 from pathlib import Path
 import subprocess
 import tempfile
+import sys
 
-script = (Path(__file__).resolve().parents[2]/"src/git/exportBlob.ts").read_text().split("`")[1]
-with tempfile.TemporaryDirectory(dir="/private/tmp") as root:
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from probe_paths import ROOT, GIT, TEMP
+
+script = (ROOT/"src/git/exportBlob.ts").read_text().split("`")[1]
+with tempfile.TemporaryDirectory(dir=TEMP) as root:
     repo=Path(root)
     env=dict(os.environ,TMPDIR=root+"/",GIT_CONFIG_GLOBAL="/dev/null",GIT_CONFIG_NOSYSTEM="1")
     subprocess.run(["git","init","-q"],cwd=root,env=env,check=True)
@@ -15,7 +19,7 @@ with tempfile.TemporaryDirectory(dir="/private/tmp") as root:
     name="原件 file.bin"
     (repo/name).write_bytes(b"changed")
     def export(dest):
-        return subprocess.run(["osascript","-l","JavaScript","-e",script,root,oid,"/usr/bin/git",name,dest],
+        return subprocess.run(["osascript","-l","JavaScript","-e",script,root,oid,GIT,name,dest],
                               capture_output=True,text=True,env=env)
     target=repo/"result"
     saved=export(str(target))

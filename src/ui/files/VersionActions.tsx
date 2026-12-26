@@ -1,4 +1,4 @@
-import { windows } from "../../platform";
+import { macTools, windows } from "../../platform";
 import { signal } from "nsh";
 import { FileDialog } from "nsh/desktop";
 import { run } from "process";
@@ -48,7 +48,7 @@ export function VersionActions(p: { root: string; files: MediaSide[] }) {
       const path = await new Git(p.root).exportBlob(target.oid, fileName, dest);
       if (dest) notify(t("File exported"));
       else {
-        const result = await run("/usr/bin/open", [path], { timeoutMs: 10000 });
+        const result = await run(macTools.open, [path], { timeoutMs: 10000 });
         if (result.code) throw Error(result.stderr || t("Could not open file"));
       }
     } catch (error) {

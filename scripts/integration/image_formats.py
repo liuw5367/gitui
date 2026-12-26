@@ -6,13 +6,17 @@ import struct
 import subprocess
 import tempfile
 import zlib
+import sys
 
-script=(Path(__file__).resolve().parents[2]/"src/git/imageScript.ts").read_text().split("`")[1]
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from probe_paths import ROOT, GIT, TEMP
+
+script=(ROOT/"src/git/imageScript.ts").read_text().split("`")[1]
 
 def chunk(kind,data):
     return struct.pack(">I",len(data))+kind+data+struct.pack(">I",zlib.crc32(kind+data))
 
-with tempfile.TemporaryDirectory(dir="/private/tmp") as root:
+with tempfile.TemporaryDirectory(dir=TEMP) as root:
     source=Path(root)/"test.png"
     pixels=(b"\0"+bytes([12,160,150])*32)*32
     png=(b"\x89PNG\r\n\x1a\n"+chunk(b"IHDR",struct.pack(">2I5B",32,32,8,2,0,0,0))+
@@ -33,7 +37,7 @@ with tempfile.TemporaryDirectory(dir="/private/tmp") as root:
                 assert fmt in ("webp","heif","avif","heic"),result.stderr
                 print(fmt,"encoder unavailable")
                 continue
-        output=subprocess.check_output(["osascript","-l","JavaScript","-e",script,root,target.name,"","fit","/usr/bin/git"])
+        output=subprocess.check_output(["osascript","-l","JavaScript","-e",script,root,target.name,"","fit",GIT])
         info=json.loads(output)
         print(fmt,info.get("format"),info.get("message"))
         assert info.get("base64") and info["width"]==info["height"]==(1 if fmt=="webp" else 32)

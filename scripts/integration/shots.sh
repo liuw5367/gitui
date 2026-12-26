@@ -2,5 +2,5 @@
 set -eu
 cd "$(dirname "$0")/../.."
 mkdir -p files.local/shots
-export PATH=/usr/bin:/bin:/usr/sbin:/sbin
+. ./scripts/test-env.sh
 python3 scripts/integration/run.py shots

@@ -3,15 +3,19 @@ from pathlib import Path
 import os
 import subprocess
 import tempfile
+import sys
 
-os.chdir(Path(__file__).resolve().parents[2])
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from probe_paths import GIT, NSH, ROOT, TEMP
+
+os.chdir(ROOT)
 env = dict(os.environ, GIT_ALLOW_PROTOCOL="", GIT_CONFIG_GLOBAL="/dev/null",
            GIT_CONFIG_NOSYSTEM="1", GIT_AUTHOR_NAME="Test", GIT_COMMITTER_NAME="Test",
            GIT_AUTHOR_EMAIL="a@example.invalid", GIT_COMMITTER_EMAIL="a@example.invalid")
 
 
 def git(*args):
-    return subprocess.check_output(["/usr/bin/git", *args], cwd=repo, env=env, text=True).strip()
+    return subprocess.check_output([GIT, *args], cwd=repo, env=env, text=True).strip()
 
 
 def add(name, subject):
@@ -19,7 +23,7 @@ def add(name, subject):
     git("add",name)
     git("commit","-qm",subject)
 
-with tempfile.TemporaryDirectory(dir="/private/tmp",prefix="gitui-settings-") as folder:
+with tempfile.TemporaryDirectory(dir=TEMP,prefix="gitui-settings-") as folder:
     root=Path(folder)
     repo=root/"工作 repo"
     alias=Path("/tmp")/root.name/repo.name
@@ -27,7 +31,7 @@ with tempfile.TemporaryDirectory(dir="/private/tmp",prefix="gitui-settings-") as
     second=root/"other scan"
     other=second/"Second repo"
     other.mkdir(parents=True)
-    subprocess.run(["/usr/bin/git","-C",str(other),"init","-qb","main"],check=True)
+    subprocess.run([GIT,"-C",str(other),"init","-qb","main"],check=True)
     git("init","-qb","main")
     add("base","Seed")
     (repo/"base").write_text("edited")
@@ -35,7 +39,7 @@ with tempfile.TemporaryDirectory(dir="/private/tmp",prefix="gitui-settings-") as
     tools.mkdir()
     for name in ["git","node","npx"]:
         target=tools/name
-        target.write_text("#!/bin/sh\n"+('echo invoked >> "'+str(root/'git-log')+'"\nexec /usr/bin/git "$@"\n' if name=="git" else 'echo fixture-'+name+'\n'))
+        target.write_text("#!/bin/sh\n"+('echo invoked >> "'+str(root/'git-log')+'"\nexec "'+GIT+'" "$@"\n' if name=="git" else 'echo fixture-'+name+'\n'))
         target.chmod(0o755)
     hook=repo/".git/hooks/pre-commit"
     hook.write_text('#!/bin/sh\nset -e\ntest "$(node --version)" = fixture-node\ntest "$(npx --version)" = fixture-npx\n')
@@ -155,6 +159,6 @@ await app.waitFor("Locate checked out revision")
 await app.waitUntil(()=>!app.layout("id:containing-branches") && app.texts().includes("变更文件"))
 await app.screenshot("files.local/shots/history-zh.png")
 """
-    subprocess.run([Path.cwd() / "scripts/nsh.sh","test","--target","macos","tests/DesktopPreview.tsx"],input=steps,text=True,env=env,check=True)
+    subprocess.run([NSH,"test","--target","macos","tests/DesktopPreview.tsx"],input=steps,text=True,env=env,check=True)
     assert git("log","-1","--format=%s")=="Hook verification"
     assert len((root/"git-log").read_text().splitlines())>2

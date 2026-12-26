@@ -1,8 +1,7 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")/.."
-export PATH=/usr/bin:/bin:/usr/sbin:/sbin
-unset CARGO_HOME RUSTUP_HOME RUSTC CARGO RUSTFLAGS
+. ./scripts/test-env.sh
 nsh=./scripts/nsh.sh
 "$nsh" check
 if [ "$#" -eq 0 ]; then

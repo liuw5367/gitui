@@ -3,11 +3,15 @@ import os
 from pathlib import Path
 import subprocess
 import tempfile
+import sys
 
-os.chdir(Path(__file__).resolve().parents[2])
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from probe_paths import GIT, NSH, ROOT, TEMP
+
+os.chdir(ROOT)
 env=dict(os.environ,GIT_CONFIG_GLOBAL="/dev/null",GIT_CONFIG_NOSYSTEM="1",GIT_ALLOW_PROTOCOL="")
 def git(*args):
-    subprocess.run(["/usr/bin/git",*args],cwd=repo,env=env,check=True)
+    subprocess.run([GIT,*args],cwd=repo,env=env,check=True)
 
 def drive(actions):
     start=f"""
@@ -16,10 +20,10 @@ await app.type("Repository path","{repo}")
 await app.press("Open")
 await app.waitUntil(()=>app.texts().includes("Changes") && app.texts().includes("Seed"))
 """
-    subprocess.run([Path.cwd() / "scripts/nsh.sh","test","--target","macos","App.tsx"],
+    subprocess.run([NSH,"test","--target","macos","App.tsx"],
                    input=start+actions,text=True,env=env,check=True)
 
-with tempfile.TemporaryDirectory(dir="/private/tmp",prefix="gitui-diff-") as folder:
+with tempfile.TemporaryDirectory(dir=TEMP,prefix="gitui-diff-") as folder:
     repo=Path(folder)
     git("init","-qb","main")
     git("config","user.name","Test")

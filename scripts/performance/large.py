@@ -5,12 +5,15 @@ import subprocess
 import tempfile
 import sys
 
-os.chdir(Path(__file__).resolve().parents[2])
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from probe_paths import NSH, ROOT, TEMP
+
+os.chdir(ROOT)
 env=dict(os.environ,GIT_CONFIG_GLOBAL="/dev/null",GIT_CONFIG_NOSYSTEM="1",GIT_ALLOW_PROTOCOL="")
 count=int(sys.argv[1]) if len(sys.argv)>1 else 10000
 size=int(sys.argv[2]) if len(sys.argv)>2 else 20000
 
-with tempfile.TemporaryDirectory(dir="/private/tmp",prefix="gitui-large-") as root:
+with tempfile.TemporaryDirectory(dir=TEMP,prefix="gitui-large-") as root:
     repo=Path(root)
     def git(*args):
         return subprocess.check_output(["git",*args],cwd=root,env=env,text=True).strip()
@@ -47,4 +50,4 @@ await app.press("Close diff")
 await app.type("Search commits","Record 0")
 await app.waitUntil(() => app.texts().includes("Record 0"),{{timeout:15000}})
 """
-    subprocess.run([Path.cwd() / "scripts/nsh.sh","test","--target","macos","App.tsx"],input=steps,env=env,text=True,check=True)
+    subprocess.run([NSH,"test","--target","macos","App.tsx"],input=steps,env=env,text=True,check=True)

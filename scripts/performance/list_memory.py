@@ -7,8 +7,12 @@ import shutil
 import subprocess
 import tempfile
 import time
+import sys
 
-source=Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from probe_paths import ROOT, NSH, SYSTEM_PATH, TEMP
+
+source=ROOT
 samples=[1,30,60]
 def probe(mode,root):
     shutil.copytree(source/"src",root/"src")
@@ -21,7 +25,7 @@ def probe(mode,root):
                   capabilities={"windows":True,"fs":{"read":[str(root)],"write":[str(root)]}})
     (root/"nsh.json").write_text(json.dumps(config))
     (root/"probe.ts").write_text(f'export const directory={json.dumps(str(root))},mode:string="{mode}",samples={samples};')
-    subprocess.run([source / "scripts/nsh.sh","package","--target","macos","--sign","-","-o","dist"],cwd=root,env=dict(os.environ,PATH="/usr/bin:/bin:/usr/sbin:/sbin"),check=True,timeout=60)
+    subprocess.run([NSH,"package","--target","macos","--sign","-","-o","dist"],cwd=root,env=dict(os.environ,PATH=SYSTEM_PATH),check=True,timeout=60)
     child=subprocess.Popen([str(root/"dist/ListProbe.app/Contents/MacOS/ListProbe")],cwd=root)
     try:
         for i in samples+[0]+([-1] if mode in ("commit","switch","remount") else []):
@@ -47,5 +51,5 @@ if __name__=="__main__":
     parser.add_argument("--mode",choices=modes,action="append")
     selected=parser.parse_args().mode
     for mode in (selected or modes):
-        with tempfile.TemporaryDirectory(dir="/private/tmp",prefix="gitui-list-") as folder:
+        with tempfile.TemporaryDirectory(dir=TEMP,prefix="gitui-list-") as folder:
             probe(mode,Path(folder))

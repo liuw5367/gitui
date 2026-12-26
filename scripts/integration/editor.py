@@ -5,18 +5,21 @@ import subprocess
 import sys
 import tempfile
 
-os.chdir(Path(__file__).resolve().parents[2])
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from probe_paths import GIT, NSH, ROOT, TEMP
+
+os.chdir(ROOT)
 env = dict(os.environ, GIT_ALLOW_PROTOCOL="", GIT_CONFIG_GLOBAL="/dev/null",
            GIT_CONFIG_NOSYSTEM="1", GIT_AUTHOR_NAME="Test", GIT_COMMITTER_NAME="Test",
            GIT_AUTHOR_EMAIL="a@example.invalid", GIT_COMMITTER_EMAIL="a@example.invalid")
 
 
 def prepare(case):
-    folder = tempfile.TemporaryDirectory(dir="/private/tmp", prefix="gitui-edit-")
+    folder = tempfile.TemporaryDirectory(dir=TEMP, prefix="gitui-edit-")
     repo = Path(folder.name)
 
     def git(*args):
-        return subprocess.check_output(["/usr/bin/git", *args], cwd=repo, env=env, text=True).strip()
+        return subprocess.check_output([GIT, *args], cwd=repo, env=env, text=True).strip()
 
     def add(name, subject):
         (repo / name).write_text(name + " content " + subject.lower() + "\n")
@@ -54,7 +57,7 @@ await app.press("Open")
 await app.waitUntil(() => app.texts().includes("Seed") && app.texts().includes("{ready}"))
 await app.wait(300)
 """
-        subprocess.run([Path.cwd() / "scripts/nsh.sh", "test", "--target", "macos", "tests/DesktopPreview.tsx"],
+        subprocess.run([NSH, "test", "--target", "macos", "tests/DesktopPreview.tsx"],
                        text=True, input=start + actions, env=env, check=True)
 
     return folder, repo, path, git, drive

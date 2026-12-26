@@ -5,14 +5,17 @@ import subprocess
 import sys
 import tempfile
 
-os.chdir(Path(__file__).resolve().parents[2])
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from probe_paths import GIT, NSH, ROOT, TEMP
+
+os.chdir(ROOT)
 env = dict(os.environ, GIT_ALLOW_PROTOCOL="", GIT_CONFIG_GLOBAL="/dev/null",
            GIT_CONFIG_NOSYSTEM="1", GIT_AUTHOR_NAME="Test", GIT_COMMITTER_NAME="Test",
            GIT_AUTHOR_EMAIL="a@example.invalid", GIT_COMMITTER_EMAIL="a@example.invalid")
 
 
 def git(*args):
-    return subprocess.check_output(["/usr/bin/git", *args], cwd=repo, env=env, text=True).strip()
+    return subprocess.check_output([GIT, *args], cwd=repo, env=env, text=True).strip()
 
 
 def drive(actions, ready="Working tree clean"):
@@ -23,7 +26,7 @@ await app.press("Open")
 await app.waitUntil(() => app.texts().includes("Seed") && app.texts().includes("{ready}"))
 await app.wait(300)
 """
-    subprocess.run([Path.cwd() / "scripts/nsh.sh","test","--target","macos","tests/DesktopPreview.tsx"],
+    subprocess.run([NSH,"test","--target","macos","tests/DesktopPreview.tsx"],
                    text=True,input=start+actions,env=env,check=True)
 
 
@@ -60,7 +63,7 @@ def choose_blocks(raw, picks):
 
 
 for style in sys.argv[1:] or ["merge","diff3","zdiff3","rebase","cherry-pick","stash","auto","auto-diff3","inline","full","suggestion","stress"]:
-    with tempfile.TemporaryDirectory(dir="/private/tmp",prefix="gitui-blocks-") as folder:
+    with tempfile.TemporaryDirectory(dir=TEMP,prefix="gitui-blocks-") as folder:
         repo=Path(folder)
         git("init","-qb","main")
         git("config","merge.conflictStyle","diff3" if style=="auto-diff3" else style if style in ["diff3","zdiff3"] else "merge")
@@ -78,7 +81,7 @@ for style in sys.argv[1:] or ["merge","diff3","zdiff3","rebase","cherry-pick","s
             git("switch","-q","main")
             file.write_text(large("left"))
             git("commit","-qam","Left")
-            assert subprocess.run(["/usr/bin/git","merge","topic"],cwd=repo,env=env).returncode==1
+            assert subprocess.run([GIT,"merge","topic"],cwd=repo,env=env).returncode==1
             original=file.read_bytes()
             drive("""
 await app.press("Review conflicts")
@@ -129,7 +132,7 @@ await app.waitUntil(()=>app.value("Result").includes("left 10\\n") && app.texts(
                 file.write_text(value+"\n")
                 git("add",".")
                 git("commit","-qm","Seed" if branch=="base" else branch)
-            assert subprocess.run(["/usr/bin/git","merge","topic"],cwd=repo,env=env).returncode==1
+            assert subprocess.run([GIT,"merge","topic"],cwd=repo,env=env).returncode==1
             original=file.read_bytes()
             drive("""
 await app.press("Review conflicts")
@@ -182,7 +185,7 @@ await app.waitUntil(()=>app.texts().includes("Apply result succeeded"))
             git("switch","-q","main")
             file.write_text("title\nA\nb\nlast\n")
             git("commit","-qam","Left")
-            assert subprocess.run(["/usr/bin/git","merge","topic"],cwd=repo,env=env).returncode==1
+            assert subprocess.run([GIT,"merge","topic"],cwd=repo,env=env).returncode==1
             original=file.read_bytes()
             drive("""
 await app.press("Review conflicts")
@@ -219,7 +222,7 @@ await app.waitUntil(()=>app.texts().includes("Apply result succeeded"))
         file.write_bytes(content("main one","main two"))
         git("commit","-qam","Main edit")
         args=["stash","apply"] if style=="stash" else [style if style in ["rebase","cherry-pick"] else "merge","topic"]
-        assert subprocess.run(["/usr/bin/git",*args],cwd=repo,env=env).returncode==1
+        assert subprocess.run([GIT,*args],cwd=repo,env=env).returncode==1
         file.write_bytes(file.read_bytes().replace(b"prefix",b"manual"))
         raw=file.read_bytes()
         if style=="inline":
@@ -265,7 +268,7 @@ await app.press("Confirm result")
 await app.waitUntil(()=>app.texts().includes("Apply result succeeded"))
 ""","Conflicts")
             assert file.read_bytes()==expected,(file.read_bytes(),expected)
-            assert subprocess.check_output(["/usr/bin/git","show",":"+file.name],cwd=repo,env=env)==expected
+            assert subprocess.check_output([GIT,"show",":"+file.name],cwd=repo,env=env)==expected
             assert not git("ls-files","-u")
             continue
         if style=="full":
@@ -302,7 +305,7 @@ await app.press("Confirm result")
 await app.waitUntil(()=>app.texts().includes("Apply result succeeded"))
 ""","Conflicts")
             assert file.read_bytes()==expected,(file.read_bytes(),expected)
-            assert subprocess.check_output(["/usr/bin/git","show",":"+file.name],cwd=repo,env=env)==expected
+            assert subprocess.check_output([GIT,"show",":"+file.name],cwd=repo,env=env)==expected
             assert not git("ls-files","-u")
             continue
         expected=choose_blocks(raw,["right","left"])
@@ -339,5 +342,5 @@ await app.waitUntil(()=>app.texts().includes("Apply result succeeded"))
         if style=="stash":
             assert git("stash","list")
         assert file.read_bytes()==expected,(style,file.read_bytes(),expected)
-        assert subprocess.check_output(["/usr/bin/git","show",":"+file.name],cwd=repo,env=env)==expected
+        assert subprocess.check_output([GIT,"show",":"+file.name],cwd=repo,env=env)==expected
         assert not git("ls-files","-u")

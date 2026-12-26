@@ -5,14 +5,17 @@ import subprocess
 import sys
 import tempfile
 
-os.chdir(Path(__file__).resolve().parents[2])
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from probe_paths import GIT, NSH, ROOT, TEMP
+
+os.chdir(ROOT)
 env = dict(os.environ, GIT_ALLOW_PROTOCOL="", GIT_CONFIG_GLOBAL="/dev/null",
            GIT_CONFIG_NOSYSTEM="1", GIT_AUTHOR_NAME="Test", GIT_COMMITTER_NAME="Test",
            GIT_AUTHOR_EMAIL="a@example.invalid", GIT_COMMITTER_EMAIL="a@example.invalid")
 
 
 def git(*args):
-    return subprocess.check_output(["/usr/bin/git", *args], cwd=repo, env=env, text=True).strip()
+    return subprocess.check_output([GIT, *args], cwd=repo, env=env, text=True).strip()
 
 
 def drive(actions, ready="Working tree clean"):
@@ -23,13 +26,13 @@ await app.press("Open")
 await app.waitUntil(() => app.texts().includes("Seed") && app.texts().includes("{ready}"))
 await app.wait(300)
 """
-    subprocess.run([Path.cwd() / "scripts/nsh.sh","test","--target","macos","tests/DesktopPreview.tsx"],
+    subprocess.run([NSH,"test","--target","macos","tests/DesktopPreview.tsx"],
                    text=True,input=start+actions,env=env,check=True)
 
 for case in sys.argv[1:] or ["merge","rebase","binary","delete","manual","orphan","cherry-pick","revert","advance"]:
     print(case,flush=True)
     if case=="advance":
-        with tempfile.TemporaryDirectory(dir="/private/tmp",prefix="gitui-resolution-") as folder:
+        with tempfile.TemporaryDirectory(dir=TEMP,prefix="gitui-resolution-") as folder:
             repo=Path(folder)
             git("init","-qb","main")
             for name in ["a.txt","b.txt","c.txt","d.txt"]:
@@ -44,7 +47,7 @@ for case in sys.argv[1:] or ["merge","rebase","binary","delete","manual","orphan
             for name in ["a.txt","b.txt","c.txt","d.txt"]:
                 (repo/name).write_text("main\n")
             git("commit","-qam","Main edit")
-            assert subprocess.run(["/usr/bin/git","merge","topic"],cwd=repo,env=env).returncode==1
+            assert subprocess.run([GIT,"merge","topic"],cwd=repo,env=env).returncode==1
             (repo/"c.txt").write_text("external\n")
             drive("""
 await app.press("Review conflicts")
@@ -75,7 +78,7 @@ await app.waitFor("Ready to continue")
             assert git("rev-parse","MERGE_HEAD")==git("rev-parse","topic")
             assert not git("ls-files","-u")
         continue
-    with tempfile.TemporaryDirectory(dir="/private/tmp",prefix="gitui-resolution-") as folder:
+    with tempfile.TemporaryDirectory(dir=TEMP,prefix="gitui-resolution-") as folder:
         repo=Path(folder)
         git("init","-qb","main")
         file=repo/"例 test.txt"
@@ -96,9 +99,9 @@ await app.waitFor("Ready to continue")
             git("checkout","-q","topic")
             file.write_text("later\n")
             git("commit","-qam","Later")
-            assert subprocess.run(["/usr/bin/git","revert","--no-edit","HEAD^"],cwd=repo,env=env).returncode==1
+            assert subprocess.run([GIT,"revert","--no-edit","HEAD^"],cwd=repo,env=env).returncode==1
         command=case if case in ["rebase","cherry-pick"] else "merge"
-        if case!="revert": assert subprocess.run(["/usr/bin/git",command,"topic"],cwd=repo,env=env).returncode==1
+        if case!="revert": assert subprocess.run([GIT,command,"topic"],cwd=repo,env=env).returncode==1
         if case=="orphan":
             git("merge","--quit")
         if case in ["manual","orphan"]:
@@ -152,4 +155,4 @@ await app.waitUntil(()=>app.texts().some(t=>t.includes("succeeded")))
         else:
             expected=b"edited\n" if case in ["manual","orphan"] else b"base\n" if case=="revert" else prefix+b"topic\n"
             assert file.read_bytes()==expected
-            assert subprocess.check_output(["/usr/bin/git","show",":"+file.name],cwd=repo,env=env)==expected
+            assert subprocess.check_output([GIT,"show",":"+file.name],cwd=repo,env=env)==expected

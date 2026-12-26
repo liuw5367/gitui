@@ -1,5 +1,5 @@
 import { diagnostic } from "../diagnostics";
-import { windows, unsupported } from "../platform";
+import { macTools, windows, unsupported } from "../platform";
 import { templateScript } from "./messageTemplate";
 import { exportScript } from "./exportBlob";
 import { checkName, fileScript } from "./fileOperation";
@@ -287,7 +287,7 @@ export class Git {
         path,
         oid,
         mode,
-        this.tools?.paths.git ?? "/usr/bin/git",
+        this.tools?.paths.git ?? macTools.git,
       ],
       { timeout: 15000, limit: 12 * 1024 * 1024 },
     );
@@ -322,7 +322,9 @@ export class Git {
       if (state.trim() === "missing") await this.run(["read-tree", "--empty"], { indexFile });
       return (await this.run(["write-tree"], { indexFile })).trim();
     } finally {
-      await run("/bin/rm", ["-f", "--", indexFile, indexFile + ".lock"], { timeoutMs: 10000 });
+      await run(macTools.remove, ["-f", "--", indexFile, indexFile + ".lock"], {
+        timeoutMs: 10000,
+      });
     }
   }
   async exportBlob(oid: string, name: string, dest: string) {
@@ -346,7 +348,7 @@ export class Git {
           exportScript,
           this.path,
           oid,
-          this.tools?.paths.git ?? "/usr/bin/git",
+          this.tools?.paths.git ?? macTools.git,
           name,
           dest,
         ],

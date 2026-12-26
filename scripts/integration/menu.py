@@ -5,13 +5,17 @@ from pathlib import Path
 import shutil
 import subprocess
 import tempfile
+import sys
 
-os.chdir(Path(__file__).resolve().parents[2])
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from probe_paths import GIT, NSH, ROOT, TEMP
+
+os.chdir(ROOT)
 env = dict(os.environ, GIT_ALLOW_PROTOCOL="file", GIT_CONFIG_GLOBAL="/dev/null",
            GIT_CONFIG_NOSYSTEM="1", GIT_AUTHOR_NAME="Test", GIT_COMMITTER_NAME="Test",
            GIT_AUTHOR_EMAIL="test@example.invalid", GIT_COMMITTER_EMAIL="test@example.invalid")
 
-with tempfile.TemporaryDirectory(dir="/private/tmp", prefix="gitui-menu-") as temp:
+with tempfile.TemporaryDirectory(dir=TEMP, prefix="gitui-menu-") as temp:
     root = Path(temp)
     app, repo = root/"probe", root/"work"
     shutil.copytree("src",app/"src")
@@ -43,7 +47,7 @@ function publish(items:MenuItem[]) {
 """.replace("KEYS",json.dumps(keys,ensure_ascii=False)))
     repo.mkdir()
     def git(*args):
-        return subprocess.check_output(["/usr/bin/git",*args],cwd=repo,env=env)
+        return subprocess.check_output([GIT,*args],cwd=repo,env=env)
     git("init","-qb","main")
     git("init","-q","--bare",str(root/"remote.git"))
     (repo/"sample").write_text("seed")
@@ -131,5 +135,5 @@ await app.waitUntil(()=>app.value("Search commits")==="s")
 await app.keyboard.press("mod+shift+1")
 await app.waitUntil(()=>app.value("File contents")===draft)
 """
-    subprocess.run([Path.cwd() / "scripts/nsh.sh","test","--target","macos","tests/DesktopPreview.tsx"],
+    subprocess.run([NSH,"test","--target","macos","tests/DesktopPreview.tsx"],
                    cwd=app,env=env,input=steps.replace("ROOT",str(repo)),text=True,check=True)

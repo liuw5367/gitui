@@ -5,14 +5,17 @@ import subprocess
 import sys
 import tempfile
 
-os.chdir(Path(__file__).resolve().parents[2])
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from probe_paths import GIT, NSH, ROOT, TEMP
+
+os.chdir(ROOT)
 env = dict(os.environ, GIT_ALLOW_PROTOCOL="", GIT_CONFIG_GLOBAL="/dev/null",
            GIT_CONFIG_NOSYSTEM="1", GIT_AUTHOR_NAME="Test", GIT_COMMITTER_NAME="Test",
            GIT_AUTHOR_EMAIL="a@example.invalid", GIT_COMMITTER_EMAIL="a@example.invalid")
 
 
 def git(*args):
-    return subprocess.check_output(["/usr/bin/git", *args], cwd=repo, env=env, text=True).strip()
+    return subprocess.check_output([GIT, *args], cwd=repo, env=env, text=True).strip()
 
 
 def add(name, subject):
@@ -29,7 +32,7 @@ await app.press("Open")
 await app.waitUntil(() => app.texts().includes("{latest}") && app.texts().includes("{ready}"))
 await app.wait(300)
 """
-    subprocess.run([Path.cwd() / "scripts/nsh.sh","test","--target","macos","tests/DesktopPreview.tsx"],
+    subprocess.run([NSH,"test","--target","macos","tests/DesktopPreview.tsx"],
                    text=True,input=start+actions,env=env,check=True)
 
 
@@ -709,7 +712,7 @@ await app.press("More change actions")
 await app.chooseMenuItem("Stage lines")
 await app.waitUntil(()=>app.texts().includes("Stage lines succeeded"))
 ""","Changes")
-    assert subprocess.check_output(["/usr/bin/git","show",":"+file.name],cwd=repo,env=env)==b"new\r\n"+middle+b"end"
+    assert subprocess.check_output([GIT,"show",":"+file.name],cwd=repo,env=env)==b"new\r\n"+middle+b"end"
     assert file.read_bytes()==after
     git("restore","--staged","--worktree","--",file.name)
 
@@ -1063,7 +1066,7 @@ for(let i=0;i<20;i++){
 for case in [workspace_cycles,mode_guard,message_template,temp_failure,preview_tree,stale_review,retry_push,reject_message,independent_commit,rollback_groups,revert_reset,edges,cherry,conflict,reword,squash,interactive,undo,merge_pick,blocked,partial_lines,commit_parts,amend_lines,push_parts,dense,direct,direct_line]:
     if len(sys.argv)>1 and case.__name__ not in sys.argv[1:]:
         continue
-    with tempfile.TemporaryDirectory(dir="/private/tmp",prefix="gitui-history-") as folder:
+    with tempfile.TemporaryDirectory(dir=TEMP,prefix="gitui-history-") as folder:
         repo=Path(folder)
         git("init","-qb","main")
         if case!=preview_tree:

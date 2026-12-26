@@ -1,4 +1,4 @@
-import { windows } from "../platform";
+import { macTools, windows } from "../platform";
 import { signal, View, keymap, cleanup } from "nsh";
 import { Input } from "nsh/base";
 import { FileDialog as Picker, type MenuItem } from "nsh/desktop";
@@ -65,7 +65,7 @@ export function fileMenu(w: Workbench) {
                 if (!app) return;
                 if (!app.startsWith("/") || !app.endsWith(".app"))
                   throw Error(t("Choose an application"));
-                const result = await run("/usr/bin/open", ["-a", app, absolute], {
+                const result = await run(macTools.open, ["-a", app, absolute], {
                   timeoutMs: 10000,
                 });
                 if (result.code) throw Error(result.stderr || t("Could not open file"));
@@ -95,7 +95,7 @@ export function fileMenu(w: Workbench) {
     add(
       "Open in Terminal",
       () =>
-        void run("/usr/bin/open", ["-b", "com.apple.Terminal", directory])
+        void run(macTools.open, ["-b", "com.apple.Terminal", directory])
           .then((result) => {
             if (result.code) report(result.stderr);
           })

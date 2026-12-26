@@ -1,4 +1,4 @@
-import { windows } from "../platform";
+import { macTools, windows } from "../platform";
 import { checkTree, checkState, commitState, scope, type CommitPlan } from "./commitScope";
 import { run } from "process";
 import { type Git } from "./executor";
@@ -106,6 +106,6 @@ export async function commitParts(
       }
     }
   } finally {
-    await run("/bin/rm", ["-f", "--", indexFile, indexFile + ".lock"], { timeoutMs: 10000 });
+    await run(macTools.remove, ["-f", "--", indexFile, indexFile + ".lock"], { timeoutMs: 10000 });
   }
 }

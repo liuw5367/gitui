@@ -3,12 +3,16 @@ import json
 import subprocess
 import tempfile
 from pathlib import Path
+import sys
 
-root = Path(__file__).resolve().parents[2]
-with tempfile.TemporaryDirectory(prefix="gitui-startup-", dir="/private/tmp") as folder:
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from probe_paths import ROOT, GIT, NSH, TEMP
+
+root = ROOT
+with tempfile.TemporaryDirectory(prefix="gitui-startup-", dir=TEMP) as folder:
     repo = Path(folder) / "Startup repo"
     repo.mkdir()
-    subprocess.run(["/usr/bin/git", "-C", str(repo), "init", "-qb", "main"], check=True)
+    subprocess.run([GIT, "-C", str(repo), "init", "-qb", "main"], check=True)
     source = []
     for mode, paths, repository in [("Welcome", [str(repo)], False), ("Repository", [str(repo)], True), ("Repository", [], False), ("Repository", [str(repo / "missing")], False)]:
         data = {"gitui.settings.1": json.dumps({"startupPage": mode}), "recent.v1": json.dumps(paths)}
@@ -26,4 +30,4 @@ with tempfile.TemporaryDirectory(prefix="gitui-startup-", dir="/private/tmp") as
     with tempfile.NamedTemporaryFile(mode="w", suffix=".test.tsx", dir=root) as script:
         script.write('import { open, test } from "nsh/test";\n' + "\n".join(source))
         script.flush()
-        subprocess.run([root / "scripts/nsh.sh", "test", "--target", "macos", Path(script.name).name], cwd=root, check=True)
+        subprocess.run([NSH, "test", "--target", "macos", Path(script.name).name], cwd=root, check=True)

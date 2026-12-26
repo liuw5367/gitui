@@ -7,12 +7,16 @@ from pathlib import Path
 import subprocess
 import tempfile
 import threading
+import sys
 
-os.chdir(Path(__file__).resolve().parents[2])
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from probe_paths import NSH, ROOT, SYSTEM_PATH, TEMP
+
+os.chdir(ROOT)
 config=json.loads(Path("nsh.json").read_text())
 version=config["version"]
 output=Path(".nsh/package")/("v"+version)
-with tempfile.TemporaryDirectory(dir="/private/tmp") as folder:
+with tempfile.TemporaryDirectory(dir=TEMP) as folder:
     root=Path(folder)
     public=root/"public"
     public.mkdir()
@@ -49,8 +53,8 @@ function App() {
 }
 mount(App);
 '''.replace("ROOT",folder))
-        env=dict(os.environ,PATH="/usr/bin:/bin:/usr/sbin:/sbin")
-        subprocess.run([Path.cwd() / "scripts/nsh.sh","package","--target","macos","--sign","-","-o","dist"],cwd=root,env=env,check=True)
+        env=dict(os.environ,PATH=SYSTEM_PATH)
+        subprocess.run([NSH,"package","--target","macos","--sign","-","-o","dist"],cwd=root,env=env,check=True)
         def check():
             subprocess.run([str(root/"dist/GitUIProbe.app/Contents/MacOS/GitUIProbe")],cwd=root,env=env,timeout=20,check=True)
             result=(root/"result").read_text()

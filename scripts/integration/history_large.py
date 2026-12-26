@@ -4,10 +4,14 @@ import tempfile
 import time
 from pathlib import Path
 from scenarios.common import ENV, run_steps
+import sys
 
-with tempfile.TemporaryDirectory(dir="/private/tmp") as root:
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from probe_paths import GIT, TEMP
+
+with tempfile.TemporaryDirectory(dir=TEMP) as root:
     def git(*args, data=None):
-        return subprocess.run(["/usr/bin/git", *args], cwd=root, text=True, env=ENV,
+        return subprocess.run([GIT, *args], cwd=root, text=True, env=ENV,
                               input=data, check=True, stdout=subprocess.PIPE).stdout.strip()
 
     git("init", "-qb", "main")

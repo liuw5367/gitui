@@ -2,9 +2,13 @@
 from pathlib import Path
 import subprocess
 import tempfile
+import sys
 
-script=(Path(__file__).resolve().parents[2]/"src/git/fileOperation.ts").read_text().split("`")[1]
-with tempfile.TemporaryDirectory(dir="/private/tmp") as root:
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from probe_paths import ROOT, TEMP
+
+script=(ROOT/"src/git/fileOperation.ts").read_text().split("`")[1]
+with tempfile.TemporaryDirectory(dir=TEMP) as root:
     def invoke(path,to,action,kind="file",stamp="",fail=False):
         result=subprocess.run(["osascript","-l","JavaScript","-e",script,root,path,to,action,kind,stamp],
                               capture_output=True,text=True)

@@ -28,3 +28,6 @@ export const monoFamily = windows ? "Consolas" : "Menlo";
 export function primaryModifier(keys: { platform: boolean; control: boolean }, win = windows) {
   return win ? keys.control : keys.platform;
 }
+
+// 原生操作固定使用系统工具，不受用户配置的 Git 和 hooks 搜索路径影响。
+export const macTools = { git: "/usr/bin/git", open: "/usr/bin/open", remove: "/bin/rm" } as const;

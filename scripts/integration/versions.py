@@ -3,11 +3,15 @@ from pathlib import Path
 import os
 import subprocess
 import tempfile
+import sys
 
-os.chdir(Path(__file__).resolve().parents[2])
-with tempfile.TemporaryDirectory(dir="/private/tmp") as root:
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from probe_paths import GIT, NSH, ROOT, TEMP
+
+os.chdir(ROOT)
+with tempfile.TemporaryDirectory(dir=TEMP) as root:
     def git(*args):
-        return subprocess.check_output(["/usr/bin/git",*args],cwd=root)
+        return subprocess.check_output([GIT,*args],cwd=root)
     git("init","-qb","main")
     git("config","user.name","Fixture")
     git("config","user.email","fixture@example.invalid")
@@ -89,6 +93,6 @@ await app.waitUntil(()=>app.texts().includes("Changed files")&&app.texts().inclu
 await app.press("demo.ts")
 await app.waitUntil(()=>app.texts().includes("Changed files") && app.texts().includes("const first = 1;"))
 """
-    subprocess.run([Path.cwd() / "scripts/nsh.sh","test","--target","macos","tests/DesktopPreview.tsx"],input=steps.replace("ROOT",root).replace("FIRST",sha[:8]),text=True,check=True)
+    subprocess.run([NSH,"test","--target","macos","tests/DesktopPreview.tsx"],input=steps.replace("ROOT",root).replace("FIRST",sha[:8]),text=True,check=True)
     assert f.read_bytes()==b"const second = 2;\n"
     assert git("show",":demo.ts")==b"const staged = 3;\n"

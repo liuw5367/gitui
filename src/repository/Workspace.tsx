@@ -1,4 +1,4 @@
-import { windows } from "../platform";
+import { macTools, windows } from "../platform";
 import { FileDialog } from "./WorkingFileActions";
 import { t } from "../settings/i18n";
 import { MergeViewer } from "./MergeViewer";
@@ -232,7 +232,7 @@ function SessionToolbar(
     // 固定应用和绝对目录参数，不经过 shell，也不依赖仓库路径的来源授权。
     const args = terminal ? ["-b", "com.apple.Terminal", w.repo.root] : [w.repo.root];
     try {
-      const result = await run("/usr/bin/open", args, { timeoutMs: 10000 });
+      const result = await run(macTools.open, args, { timeoutMs: 10000 });
       if (result.code !== 0) throw Error(result.stderr || "Could not open repository");
     } catch (error) {
       w.errors.update((old) => ({ ...old, Open: String(error) }));

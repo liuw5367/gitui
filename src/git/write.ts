@@ -1,4 +1,4 @@
-import { windows } from "../platform";
+import { macTools, windows } from "../platform";
 import {
   checkTree,
   checkState,
@@ -287,9 +287,13 @@ export async function changeFiles(git: Git, files: Change[], action: string, dir
     )
   ) {
     // 不加递归选项，因此即使目标在确认后变成目录，也不会删除其内容。
-    const result = await run("/bin/rm", ["--", ...names.map((name) => git.path + "/" + name)], {
-      timeoutMs: 10000,
-    });
+    const result = await run(
+      macTools.remove,
+      ["--", ...names.map((name) => git.path + "/" + name)],
+      {
+        timeoutMs: 10000,
+      },
+    );
     if (result.code !== 0) throw Error(result.stderr || "Could not delete untracked files");
     return;
   }

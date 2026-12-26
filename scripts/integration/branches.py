@@ -5,8 +5,11 @@ import os
 import subprocess
 import tempfile
 
-os.chdir(Path(__file__).resolve().parents[2])
-with tempfile.TemporaryDirectory(dir="/private/tmp",prefix="gitui-sync-") as folder:
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from probe_paths import GIT, NSH, ROOT, TEMP
+
+os.chdir(ROOT)
+with tempfile.TemporaryDirectory(dir=TEMP,prefix="gitui-sync-") as folder:
     root = Path(folder)
     repo, remote, peer = (root/name for name in ["work","remote.git","peer"])
     env = dict(os.environ,GIT_ALLOW_PROTOCOL="file",GIT_CONFIG_GLOBAL="/dev/null",GIT_CONFIG_NOSYSTEM="1",
@@ -15,7 +18,7 @@ with tempfile.TemporaryDirectory(dir="/private/tmp",prefix="gitui-sync-") as fol
 
     def git(*args, cwd=None, date=None):
         run_env = env if date is None else {**env, "GIT_AUTHOR_DATE": date, "GIT_COMMITTER_DATE": date}
-        return subprocess.check_output(["/usr/bin/git",*args],cwd=cwd or repo,env=run_env,text=True).strip()
+        return subprocess.check_output([GIT,*args],cwd=cwd or repo,env=run_env,text=True).strip()
 
     def drive(actions,ready="Working tree clean"):
         start = f"""
@@ -25,7 +28,7 @@ await app.press("Open")
 await app.waitUntil(() => app.texts().includes("Seed") && app.texts().includes("{ready}"))
 await app.wait(300)
 """
-        subprocess.run([Path.cwd() / "scripts/nsh.sh","test","--target","macos","tests/DesktopPreview.tsx"],
+        subprocess.run([NSH,"test","--target","macos","tests/DesktopPreview.tsx"],
                        text=True,input=start+actions,env=env,check=True)
 
     git("init","-q","-b","main",str(repo),cwd=root)

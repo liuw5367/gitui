@@ -3,9 +3,11 @@ from pathlib import Path
 import os
 import subprocess
 import tempfile
+import sys
 
-ROOT = Path(__file__).resolve().parents[3]
-NSH = ROOT / "scripts/nsh.sh"
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from probe_paths import GIT, NSH, TEMP
+
 
 ENV = dict(
     os.environ,
@@ -87,7 +89,7 @@ class Fixture:
         self.env = ENV
 
     def __enter__(self):
-        self.tmp = tempfile.TemporaryDirectory(prefix="gitui-", dir="/private/tmp")
+        self.tmp = tempfile.TemporaryDirectory(prefix="gitui-", dir=TEMP)
         self.folder = Path(self.tmp.name)
         self.repo = self.folder / self.name
         self.repo.mkdir()
@@ -100,7 +102,7 @@ class Fixture:
 
     def git(self, *args, cwd=None, env=None, text=True):
         return subprocess.check_output(
-            ["/usr/bin/git", *args],
+            [GIT, *args],
             cwd=cwd or self.repo,
             env=env or self.env,
             text=text,
@@ -174,7 +176,7 @@ class Fixture:
             yield "done\n"
 
         subprocess.run(
-            ["/usr/bin/git", "fast-import", "--quiet"],
+            [GIT, "fast-import", "--quiet"],
             cwd=huge,
             input="".join(generate()),
             text=True,

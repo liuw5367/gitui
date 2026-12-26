@@ -9,6 +9,10 @@ import time
 import argparse
 import struct
 import zlib
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from probe_paths import NSH, ROOT, SYSTEM_PATH, TEMP
 
 parser=argparse.ArgumentParser()
 mode=parser.add_mutually_exclusive_group()
@@ -53,13 +57,13 @@ if args.cycles<1:
 images=args.images
 cycles=1 if images else args.cycles
 
-os.chdir(Path(__file__).resolve().parents[2])
-with tempfile.TemporaryDirectory(dir="/private/tmp", prefix="gitui-perf-") as directory:
+os.chdir(ROOT)
+with tempfile.TemporaryDirectory(dir=TEMP, prefix="gitui-perf-") as directory:
     root=Path(directory)
     repo=root/"sample"
     repo.mkdir()
     env=dict(os.environ, GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_NOSYSTEM="1",
-             PATH="/usr/bin:/bin:/usr/sbin:/sbin",GIT_ALLOW_PROTOCOL="file")
+             PATH=SYSTEM_PATH,GIT_ALLOW_PROTOCOL="file")
     def git(*args, data=None):
         subprocess.run(["git",*args],input=data,cwd=repo,env=env,text=True,check=True)
     git("init","-qb","main")
@@ -410,7 +414,7 @@ with tempfile.TemporaryDirectory(dir="/private/tmp", prefix="gitui-perf-") as di
 """.replace("ROOT",directory).replace("IMAGE_COUNT",str(args.image_count)))
         inject("src/repository/Workspace.tsx","import { live }",'import { writeFile } from "fs/promises";\nimport { Window } from "nsh/desktop";\nimport { live }')
         inject("App.tsx","await wait(600);","while(visible()) await wait(100);")
-    subprocess.run([Path.cwd() / "scripts/nsh.sh","package","--target","macos","--sign","-","-o","dist"],
+    subprocess.run([NSH,"package","--target","macos","--sign","-","-o","dist"],
                    cwd=app,env=dict(env,PATH=os.environ["PATH"]) if args.linked else env,check=True)
     bundle=app/"dist/GitUIMemory.app"
     if args.runner:
