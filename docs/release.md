@@ -1,5 +1,9 @@
 # 打包与发布
 
+## 0.5.0 升级检查
+
+应用 ID 从 `dev.gitui.desktop` 改为 `com.liuw5367.gitui`，配置文件仍为 `~/.config/gitui/storage.json`。发布前用旧版安装包验证更新、重启和设置保留情况，尤其检查尚未迁移的 NSH Storage 数据。
+
 ## macOS 打包
 
 本地验收用临时签名，不需要更新签名密钥，也不会上传产物：
