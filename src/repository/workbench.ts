@@ -12,7 +12,9 @@ import { graph } from "../git/graph";
 import { Trail, type Visit } from "./trail";
 import { partial, StalePartialPreview, type PartialAction } from "../git/partial";
 import type { Part } from "../git/commitParts";
-import type { DraftFile } from "../git/editor";
+import { workFiles, type DraftFile } from "../git/editor";
+import type { EditorSelection } from "nsh/base";
+import type { FileTreeState } from "../ui/files/tree";
 import { stashFiles, stashHistory } from "../git/stashHistory";
 import type { MergeDraft } from "../git/mergeBlocks";
 import { stashRowKey, type Stash } from "../git/stash";
@@ -339,12 +341,72 @@ export class Workbench extends Session {
   }
   // 写入完成回调可能继续持有工作台。关窗或切库时先断开大对象引用，不等待子进程退出。
   fileDrafts = new Map<string, DraftFile>();
+  // 切换工作区时只保留文件标识、定位与草稿，不保留原生编辑器和完整文件列表。
   editorPath = signal<string | null>(null);
   editorLine = signal<number | null>(null);
+  editorTabs = signal<Change[]>([]);
+  editorLocations = new Map<
+    string,
+    { selections?: EditorSelection[]; offset?: { x: number; y: number } }
+  >();
+  filesTree: FileTreeState = {};
+  workingFiles = signal<Change[]>([]);
+  quickFile = signal(false);
+  private lastEditor: string | null = null;
+  private editorOrigin: Change | null = null;
+  private beforeCommit = "Changes";
+  changeCount = signal({ total: 0, untracked: 0, conflicts: 0 });
+  loadWorkingFiles() {
+    if (this.tab() === "Files")
+      void this.read("Working files", workFiles, (files) => this.workingFiles.set(files));
+  }
   openEditor(path: string, line: number | null = null) {
-    if (this.writing() || this.editorPath() !== null) return;
+    if (this.writing() || !path) return;
+    this.sidebar.set(true);
+    this.lastEditor = path;
     this.editorLine.set(line);
+    if (this.tab() !== "Files") {
+      this.editorOrigin = this.tab() === "Changes" ? this.active() : null;
+      this.switchPanel("Files");
+    }
     this.editorPath.set(path);
+  }
+  closeEditor() {
+    this.editorTabs.set([]);
+    this.editorLocations.clear();
+    this.lastEditor = null;
+    this.editorPath.set(null);
+    const origin = this.editorOrigin;
+    this.switchPanel("Changes");
+    // 保存后文件可能已无变更，不能重新打开旧补丁。
+    if (origin) {
+      const file = this.files().find((f) => identity(f) === identity(origin));
+      if (file) this.showFile(file);
+    }
+  }
+  switchPanel(tab: string) {
+    if (tab === this.tab()) return;
+    if (this.tab() === "Commit") {
+      // 只保留历史列表的单行定位，不让隐藏的多选或比较继续影响操作范围。
+      if (this.selectedStash()) this.selected.set(null);
+      this.selectedStash.set(null);
+      this.picked.set([]);
+      this.anchor = this.selected()?.sha ?? "";
+      this.range.set(null);
+      this.tree.set(false);
+    }
+    this.showTab(tab);
+  }
+  leaveCommit() {
+    if (this.tab() === "Commit") this.switchPanel(this.beforeCommit);
+  }
+  revealChange = signal<Change | null>(null);
+  showInChanges(path: string) {
+    const file = this.files().find((f) => f.path === path);
+    if (!file) return;
+    this.switchPanel("Changes");
+    this.revealChange.set(file);
+    this.showFile(file);
   }
   mergeDrafts = new Map<string, MergeDraft>();
   lastConflict = "";
@@ -371,6 +433,9 @@ export class Workbench extends Session {
     this.failure.set("");
     this.version.set(null);
     this.editorPath.set(null);
+    this.workingFiles.set([]);
+    this.editorTabs.set([]);
+    this.editorLocations.clear();
     this.editorLine.set(null);
     this.selectedStash.set(null);
     this.pages = [];
@@ -755,8 +820,24 @@ export class Workbench extends Session {
         !this.tree() &&
         (!!this.active() || (this.holdDiff() && this.busy().includes("Details"))),
     );
-    if (tab !== this.tab()) transition();
+    const previous = this.tab();
+    if (tab !== previous) {
+      transition();
+      if (tab === "Commit") this.beforeCommit = previous;
+      if (previous === "Files") {
+        this.editorOrigin = null;
+        this.lastEditor = this.editorPath();
+        this.editorPath.set(null);
+        this.quickFile.set(false);
+        this.cancel("Working files");
+        this.workingFiles.set([]);
+      }
+    }
     this.tab.set(tab);
+    if (tab === "Files" && previous !== tab) {
+      this.loadWorkingFiles();
+      this.editorPath.set(this.lastEditor);
+    }
     this.cancel("Children");
     this.cancel("Merge base");
     this.cancel("Details");
@@ -844,7 +925,7 @@ export class Workbench extends Session {
     this.range.set(null);
     this.picked.set(selected);
     this.selected.set(selected.find((row) => row.sha === c.sha) ?? selected[0] ?? null);
-    if (!selected.length) return this.showTab("Changes");
+    if (!selected.length) return this.leaveCommit();
     this.sidebar.set(true);
     this.showTab("Commit");
   }
@@ -1043,14 +1124,17 @@ export class Workbench extends Session {
     if (revision && file.source === "commit" && !this.writing())
       this.version.set({ file, revision, mode });
   }
-  compareLocal(file: Change, mode: string) {
+  compareLocal(file: Change, mode: string, fromTree = false) {
+    // 从文件树进入时可以没有本地差异，切换文件或面板由 showFile 取消旧请求。
+    const current = () =>
+      fromTree ? this.tab() === "Changes" && !this.active() : file === this.active();
     const head = this.headSha();
-    if (!head || file !== this.active() || this.writing()) return;
+    if (!head || !current() || this.writing()) return;
     void this.read(
       "Compare source",
       (git) => commitById(git, head),
       (revision) => {
-        if (revision && file === this.active() && !this.writing())
+        if (revision && current() && !this.writing())
           this.version.set({
             file:
               mode === "Annotate with Git Blame" && file.oldPath
@@ -1067,6 +1151,7 @@ export class Workbench extends Session {
   otherDiff = signal<{ file: Change; preview: Preview; error?: string } | null>(null);
   lineSelection = signal<{ file: Change; patch: string } | null>(null);
   showFile(file: Change | null, expanded = false, zoom = -1, compareConflict = false) {
+    if (file !== this.revealChange()) this.revealChange.set(null);
     this.restoreHunk.set(null);
     this.diffHunk = undefined;
     this.compareConflict.set(compareConflict);
@@ -1166,6 +1251,7 @@ export class Workbench extends Session {
   refresh() {
     if (this.writing()) return;
     this.discard.set([]);
+    this.loadWorkingFiles();
     const focus = this.historyAfterWrite;
     this.historyAfterWrite = "";
     if (focus) this.resetNavigation();
@@ -1199,9 +1285,15 @@ export class Workbench extends Session {
               stale.add(id);
           }
         }
-        return [rows, lists, state, stale] as const;
+        const counts = {
+          total: new Set(raw.map((file) => file.path)).size,
+          untracked: raw.filter((file) => file.source === "untracked").length,
+          conflicts: raw.filter((file) => file.source === "conflict").length,
+        };
+        return [rows, lists, state, stale, counts] as const;
       },
-      ([rows, lists, state, stale]) => {
+      ([rows, lists, state, stale, counts]) => {
+        this.changeCount.set(counts);
         this.commitState.set(state);
         // 补丁新增文件仍是未跟踪状态，和拖入活动列表一样只记录归属。
         if (this.appliedPaths.length && !lists.staging) {

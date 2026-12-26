@@ -6,7 +6,8 @@ import { FeedbackContext } from "../ui/Feedback";
 import { run } from "process";
 import { shortcut, settingsOpen } from "../settings/shortcuts";
 import { RemoteDialog } from "./RemotePanel";
-import { FileEditor } from "./FileEditor";
+import { QuickFile } from "./QuickFile";
+import { FileEditor, type EditorTools } from "./FileEditor";
 import { DraftPrompt } from "./DraftPrompt";
 import { StashConfirmation } from "./StashManager";
 import { RewriteDialog, RestoreDialog } from "./RewriteDialog";
@@ -39,6 +40,7 @@ export function Workspace(p: {
   const sidebar = splitPreference("layout.sidebar", layout.sidebar, 264, 480);
   const panelWidth = () => Math.min(sidebar.value(), Math.max(264, width() - 482));
   let origin = 0;
+  const tools: EditorTools = signal<null | (() => import("nsh/types").JSX.Element)>(null);
   const output = signal(false);
   const errorsOpen = signal(false);
   const draftPrompt = signal<{ paths: string[]; message: string; proceed: () => void } | null>(
@@ -57,7 +59,7 @@ export function Workspace(p: {
   function closeEditor() {
     if (p.w.writing() || p.w.editorPath() === null) return;
     guardDrafts([...p.w.fileDrafts.keys()], "Save changes before closing?", () =>
-      p.w.editorPath.set(null),
+      p.w.closeEditor(),
     );
   }
   // 工作台会话独立销毁，只有历史列表跨仓库保持挂载。
@@ -70,6 +72,7 @@ export function Workspace(p: {
       <Each of={[p.w]}>
         {(item) => (
           <SessionToolbar
+            tools={tools}
             w={item()}
             settings={p.settings}
             picking={p.picking}
@@ -107,15 +110,31 @@ export function Workspace(p: {
             </If>
           )}
         </Each>
-        <Viewer w={p.w} />
+        <View class="flex-1" style={{ display: p.w.editorPath() === null ? "flex" : "none" }}>
+          <Viewer w={p.w} />
+        </View>
+        <Each of={[p.w]}>
+          {(item) => (
+            <If when={item().editorPath() !== null}>
+              <FileEditor w={item()} tools={tools} close={closeEditor} guard={guardDrafts} />
+            </If>
+          )}
+        </Each>
       </View>
       <Each of={[p.w]}>
         {(item) => {
           const w = item();
           return (
             <>
-              <If when={w.editorPath() !== null}>
-                <FileEditor w={w} close={closeEditor} guard={guardDrafts} />
+              <If when={w.quickFile()}>
+                <QuickFile
+                  files={w.workingFiles()}
+                  open={(file) => {
+                    w.quickFile.set(false);
+                    w.openEditor(file.path);
+                  }}
+                  close={() => w.quickFile.set(false)}
+                />
               </If>
               <If when={w.stashAction()}>{(req) => <StashConfirmation w={w} request={req()} />}</If>
               <SyncDialog w={w} />
@@ -166,6 +185,7 @@ export function Workspace(p: {
 
 function SessionToolbar(
   p: Parameters<typeof Workspace>[0] & {
+    tools: EditorTools;
     narrow: boolean;
     measure: (width: number) => void;
     output: ReturnType<typeof signal<boolean>>;
@@ -209,7 +229,8 @@ function SessionToolbar(
   }
   function panel(tab: string) {
     w.sidebar.set(true);
-    w.showTab(tab);
+    if (tab === "Commit") w.showTab(tab);
+    else w.switchPanel(tab);
   }
   const notify = FeedbackContext();
   effect(() => {
@@ -234,7 +255,7 @@ function SessionToolbar(
     if (!w.files().length) return notify("No changes to stash");
     w.stashAction.set({ action: "Save" });
   }
-  function ready() {
+  function ready(navigation = false) {
     return (
       !w.version() &&
       !p.picking &&
@@ -251,7 +272,8 @@ function SessionToolbar(
       !w.lines() &&
       !w.discard().length &&
       !errorsOpen() &&
-      w.editorPath() === null
+      !w.quickFile() &&
+      (navigation || w.editorPath() === null)
     );
   }
   const available = () => ready() && !output();
@@ -305,13 +327,19 @@ function SessionToolbar(
       run,
       { when: "notEditing" },
       () =>
-        ready() &&
+        ready(["changes", "branches", "sidebar"].includes(id)) &&
         (!output() || id === "activity") &&
         (id !== "switchBranch" || !w.pending()) &&
         (id !== "snapshot" || (!!w.selected() && !w.selectedStash() && w.picked().length <= 1)),
     );
   }
   shortcut("refresh", refresh, undefined, () => available() && !refreshing());
+  function quick() {
+    if (ready(true) && !output()) w.quickFile.set(true);
+  }
+  effect(() => {
+    if (w.tab() === "Files") return keymap.bind("mod+p", quick);
+  });
   bind("sidebar", sidebar);
   bind("switchBranch", branch);
   bind("activity", toggleOutput);
@@ -330,7 +358,7 @@ function SessionToolbar(
         else if (errorsOpen()) errorsOpen.set(false);
         else if (w.historyMerge()) return;
         else if (w.version()) w.version.set(null);
-        else if (w.editorPath() !== null) p.closeEditor();
+        else if (w.quickFile()) w.quickFile.set(false);
         else if (w.stashAction()) w.stashAction.set(null);
         else if (output()) output.set(false);
         else if (w.review()) w.review.set(null);
@@ -346,7 +374,8 @@ function SessionToolbar(
         } else if (w.full()) {
           transition();
           w.full.set(false);
-        }
+        } else if (w.tab() === "Commit") w.leaveCommit();
+        else if (w.editorPath() !== null) p.closeEditor();
       },
       { passThrough: true },
     ),
@@ -429,41 +458,45 @@ function SessionToolbar(
               }}
             />
           </If>
-          <SyncMenu w={w} available={available} />
-          <Button
-            label="Stash changes…"
-            icon="Archive"
-            compact
-            disabled={stashBusy()}
-            action={stash}
-          />
-          <Button
-            label={refreshing() ? "Refreshing…" : "Refresh"}
-            icon="RefreshCw"
-            compact
-            disabled={refreshing() || !!w.writing()}
-            action={refresh}
-          />
-          <Button
-            label="Open repository path"
-            compact
-            icon="FolderOpen"
-            action={() => void openRepository()}
-          />
-          <Button
-            label="Open in terminal"
-            compact
-            icon="FileTerminal"
-            action={() => void openRepository(true)}
-          />
-          <Button
-            label="Open file editor"
-            compact
-            icon="FileCode"
-            action={() =>
-              w.editorPath.set(w.active()?.source === "commit" ? "" : (w.active()?.path ?? ""))
-            }
-          />
+          <If when={w.tab() === "Files"}>
+            <Button compact icon="PanelLeft" label="Toggle file tree" action={sidebar} />
+            <Button compact icon="FolderOpen" label="Quick open" shortcut="⌘P" action={quick} />
+          </If>
+          <If when={w.editorPath() === null}>
+            <SyncMenu w={w} available={available} />
+            <Button
+              label="Stash changes…"
+              icon="Archive"
+              compact
+              disabled={stashBusy()}
+              action={stash}
+            />
+            <Button
+              label={refreshing() ? "Refreshing…" : "Refresh"}
+              icon="RefreshCw"
+              compact
+              disabled={refreshing() || !!w.writing()}
+              action={refresh}
+            />
+            <Button
+              label="Open repository path"
+              compact
+              icon="FolderOpen"
+              action={() => void openRepository()}
+            />
+            <Button
+              label="Open in terminal"
+              compact
+              icon="FileTerminal"
+              action={() => void openRepository(true)}
+            />
+          </If>
+          <If when={p.tools()}>
+            {(component) => {
+              const Tools = component();
+              return <Tools />;
+            }}
+          </If>
           <Button label="Git output" icon="RotateCcwClock" compact action={toggleOutput} />
           <Button
             label="Settings"

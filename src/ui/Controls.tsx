@@ -281,6 +281,8 @@ export function Segments(p: {
   value: string;
   change: (v: string) => void;
   disabled?: string;
+  badge?: { item: string; text: string; hint: string; warning: boolean };
+  close?: { item: string; label: string; action: () => void };
 }) {
   return (
     <Tabs.Root
@@ -296,9 +298,14 @@ export function Segments(p: {
       >
         <Each of={p.options}>
           {(item) => (
-            <Tabs.Tab value={item()} label={item()} disabled={item() === p.disabled} class="flex-1">
+            <Tabs.Tab
+              value={item()}
+              label={item()}
+              disabled={item() === p.disabled}
+              class={item() === p.badge?.item ? "flex-[1.25]" : "flex-1"}
+            >
               <View
-                class="items-center justify-center hover:bg-black/5 dark:hover:bg-white/10 active:opacity-60"
+                class="flex-row items-center justify-center hover:bg-black/5 dark:hover:bg-white/10 active:opacity-60"
                 style={{
                   height: layout.segment,
                   borderRadius: layout.radius,
@@ -307,6 +314,28 @@ export function Segments(p: {
                 }}
               >
                 <Label text={t(item())} size="meta" bold={p.value === item()} />
+                <If when={item() === p.badge?.item}>
+                  <View
+                    testID="segment-count"
+                    class="ml-1 px-1 rounded-md"
+                    style={{ backgroundColor: colors().chip }}
+                  >
+                    <Label
+                      text={p.badge?.text ?? ""}
+                      tone={p.badge?.warning ? "negative" : "muted"}
+                      size="meta"
+                    />
+                    <Hint label={p.badge?.hint ?? ""} />
+                  </View>
+                </If>
+                <If when={item() === p.close?.item}>
+                  <Button
+                    tiny
+                    icon="X"
+                    label={p.close?.label ?? ""}
+                    action={() => p.close?.action()}
+                  />
+                </If>
               </View>
             </Tabs.Tab>
           )}

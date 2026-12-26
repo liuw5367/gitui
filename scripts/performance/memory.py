@@ -268,7 +268,7 @@ with tempfile.TemporaryDirectory(dir="/private/tmp", prefix="gitui-perf-") as di
     const kind:string="KIND", wait=(ms:number)=>new Promise<void>(done=>setTimeout(done,ms));
     const file=w.files().find(f=>f.path==="sample"+(kind==="merge"?0:i%12)+".ts");
     if(!file)throw Error("fixture file unavailable");
-    if(kind==="editor")w.editorPath.set(file.path);
+    if(kind==="editor")w.openEditor(file.path);
     else w.showFile(file);
     for(let n=0;n<100;n++){
       if(kind==="editor"?live.loaded===i+1:kind==="merge"?live.mounted===1:!!w.preview().patch)break;
@@ -279,7 +279,7 @@ with tempfile.TemporaryDirectory(dir="/private/tmp", prefix="gitui-perf-") as di
   };
   cleanup(()=>{live.visit=async()=>{};});""".replace("KIND",args.surface))
         inject("probe.ts","sessions:0","hide:()=>{},sessions:0")
-        inject("src/repository/Workspace.tsx","  live.sessions++;","  live.sessions++; live.hide=()=>{w.editorPath.set(null);w.showFile(null);};cleanup(()=>{live.hide=()=>{};});")
+        inject("src/repository/Workspace.tsx","  live.sessions++;","  live.sessions++; live.hide=()=>{w.closeEditor();w.showFile(null);};cleanup(()=>{live.hide=()=>{};});")
         inject("App.tsx",'      await writeFile("'+directory+'/open','      await live.visit(round);\n      await writeFile("'+directory+'/open')
         inject("App.tsx","await wait(600);","live.hide();await wait(120);if(live.mounted)throw Error('Surface retained');if(round+1<"+str(cycles)+")continue;await wait(600);")
     if args.idle:

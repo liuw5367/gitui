@@ -5,7 +5,7 @@ import type { MenuItem } from "nsh/desktop";
 import { canRollback, changeFiles, ignoreRule } from "../git/write";
 import type { Change } from "../git/parse";
 import { identity, type Row } from "../ui/files/tree";
-import { t } from "../settings/i18n";
+import { chinese, t } from "../settings/i18n";
 import { ConfirmDiscard } from "./FileActions";
 import { Input } from "nsh/base";
 import { dialogField } from "../ui/Dialog";
@@ -401,6 +401,19 @@ export function Panel(p: { w: Workbench; width: number }) {
       .flatMap((items, i) => (i ? [{ type: "separator" } as const, ...items] : items));
   }
   // 滚动容器延伸到分隔线，内容在容器内保留与工具栏相同的右边距。
+  const badge = computed(() => {
+    const { total, conflicts, untracked } = w.changeCount();
+    return total
+      ? {
+          item: "Changes",
+          text: total > 99 ? "99+" : String(total),
+          warning: conflicts > 0,
+          hint: chinese()
+            ? `本地变更 ${total} · 未跟踪 ${untracked} · 冲突 ${conflicts}`
+            : `${total} changed files · ${untracked} untracked · ${conflicts} conflicts`,
+        }
+      : undefined;
+  });
   const gutter = 12;
   return (
     <View
@@ -409,11 +422,19 @@ export function Panel(p: { w: Workbench; width: number }) {
     >
       <Segments
         label="Workspace"
-        options={["Changes", "Branches", "Commit"]}
+        options={["Changes", "Branches", w.tab() === "Commit" ? "Commit" : "Files"]}
+        badge={badge()}
+        close={{
+          item: "Commit",
+          label: "Close commit details",
+          action: () => w.switchPanel("Files"),
+        }}
         value={w.tab()}
-        change={(v) => w.showTab(v)}
-        disabled={w.selected() ? undefined : "Commit"}
+        change={(v) => w.switchPanel(v)}
       />
+      <If when={w.tab() === "Files"}>
+        <FilesPanel w={w} gutter={gutter} />
+      </If>
       <If when={w.tab() === "Commit"}>
         <If when={!patch()}>
           <Details w={w} gutter={gutter} />
@@ -606,6 +627,7 @@ export function Panel(p: { w: Workbench; width: number }) {
               : undefined
           }
           error={(Menu) => w.errors.update((old) => ({ ...old, Menu }))}
+          revealCurrent={changes() && !!w.revealChange()}
           current={w.active()}
           select={(f) => w.showFile(f)}
           loading={changes() && w.busy().includes("Changes")}
@@ -626,6 +648,61 @@ export function Panel(p: { w: Workbench; width: number }) {
       <If when={changes()}>
         <Each of={[w.lists().active]}>{(id) => <Draft w={w} group={id()} />}</Each>
       </If>
+    </View>
+  );
+}
+
+function FilesPanel(p: { w: Workbench; gutter: number }) {
+  const w = p.w;
+  const changes = computed(() => new Map(w.files().map((f) => [f.path, f] as const)));
+  const rows = computed(() =>
+    w.workingFiles().map((f) => ({ ...f, status: changes().get(f.path)?.status ?? "" })),
+  );
+  function context(row: Row): MenuItem[] {
+    const f = row.file;
+    if (!f || w.writing()) return [];
+    const local = changes().get(f.path);
+    const menu: MenuItem[] = [];
+    if (local) menu.push({ label: t("Show in Changes"), onSelect: () => w.showInChanges(f.path) });
+    if (local?.source !== "untracked" && local?.source !== "conflict" && local?.status !== "A") {
+      menu.push(
+        {
+          label: t("Show File History"),
+          onSelect: () => {
+            w.switchPanel("Changes");
+            w.follow(local ?? f);
+          },
+        },
+        {
+          label: t("Annotate with Git Blame"),
+          onSelect: () => {
+            w.switchPanel("Changes");
+            w.compareLocal(local ?? f, "Annotate with Git Blame", true);
+          },
+        },
+      );
+    }
+    return menu;
+  }
+  return (
+    <View testID="files-tree" class="flex-1">
+      <FileTree
+        rootOnly
+        revealCurrent
+        state={w.filesTree}
+        gutter={p.gutter}
+        root={w.repo.root}
+        groups={[{ title: "Working tree", files: rows() }]}
+        current={w.editorTabs().find((f) => f.path === w.editorPath())}
+        select={(f) =>
+          changes().get(f.path)?.source === "conflict"
+            ? w.showInChanges(f.path)
+            : w.openEditor(f.path)
+        }
+        context={context}
+        loading={w.busy().includes("Working files")}
+        empty={w.errors()["Working files"] || "No files"}
+      />
     </View>
   );
 }

@@ -2,8 +2,6 @@ import { Image } from "nsh";
 import { imagePath, imagePreview } from "../git/media";
 import { blameLines } from "../git/blame";
 import { editorMarks } from "../ui/diff/editorMarks";
-import { QuickFile } from "./QuickFile";
-import { splitPreference } from "../ui/split";
 import { ExternalFileActions } from "../ui/files/ExternalFileActions";
 import { fileIcon } from "../ui/files/appearance";
 import { Icon } from "../ui/Icon";
@@ -11,33 +9,27 @@ import { editorSearch } from "../ui/EditorSearch";
 import { diffStyles } from "../ui/diff/display";
 import { shortcut, shortcutLabel } from "../settings/shortcuts";
 import { t } from "../settings/i18n";
-import { cleanup, effect, keymap, signal, Scroll, View } from "nsh";
+import { cleanup, effect, untracked, keymap, signal, Scroll, View } from "nsh";
 import { Menu } from "nsh/desktop";
 import { Editor, DiffView } from "nsh/base";
 import type { ContextMenuEvent, ViewRef } from "nsh/types";
-import {
-  UnsupportedDocument,
-  openDocument,
-  saveDocument,
-  workFiles,
-  type Document,
-} from "../git/editor";
+import { UnsupportedDocument, openDocument, saveDocument, type Document } from "../git/editor";
 import type { Change } from "../git/parse";
 import { colors, layout } from "../design/theme";
 import { Button, Label, Hint } from "../ui/Controls";
-import { FileTree } from "../ui/files/FileTree";
 import type { Workbench } from "./workbench";
 
+export type EditorTools = ReturnType<typeof signal<null | (() => import("nsh/types").JSX.Element)>>;
 export function FileEditor(p: {
   w: Workbench;
+  tools: EditorTools;
   close: () => void;
   guard: (paths: string[], message: string, proceed: () => void) => void;
 }) {
   const w = p.w;
   const picture = signal("");
   const unsupported = signal("");
-  const files = signal<Change[]>([]),
-    current = signal<Change | null>(null);
+  const current = signal<Change | null>(null);
   const original = signal<Document | null>(null),
     text = signal("");
   const preview = signal(false);
@@ -109,17 +101,8 @@ export function FileEditor(p: {
   const dirty = () => !!original() && original()!.text !== text();
   const blocked = () => !!w.writing() || w.busy().includes("Changes");
   const prefs = w.diffOptions;
-  const quick = signal(false);
-  const openQuick = () => {
-    if (!w.writing() && !reload()) quick.set(true);
-  };
-  cleanup(keymap.bind("mod+p", openQuick));
-  const tree = splitPreference("editor.sidebar", 246, 202, 520);
   const width = signal(760),
-    sidebar = signal(true);
-  const treeWidth = () => Math.min(tree.value(), Math.max(202, width() - 475));
-  let origin = 0;
-  const tabs = signal<Change[]>([]);
+    tabs = w.editorTabs;
   const tabRefs = new Map<string, ViewRef>();
   // 当前标签或标签集合变化后确保活动标签完整可见，例如新开文件、切换或批量关闭。
   let revealedTabs = "";
@@ -144,6 +127,7 @@ export function FileEditor(p: {
   function resetDocument() {
     w.cancel("Document");
     current.set(null);
+    w.editorPath.set(null);
     original.set(null);
     text.set("");
     note.set("");
@@ -165,6 +149,7 @@ export function FileEditor(p: {
     const i = tabs().findIndex((t) => t.path === file.path);
     if (i === -1) return;
     const next = tabs().filter((t) => t.path !== file.path);
+    w.editorLocations.delete(file.path);
     tabs.set(next);
     if (current()?.path !== file.path) return;
     if (next.length) return show(next[Math.min(i, next.length - 1)]);
@@ -176,6 +161,9 @@ export function FileEditor(p: {
   }
   // 批量关闭后若活动标签被移除，优先选中触发菜单的标签；否则保留当前文档。
   function applyTabs(next: Change[], selected: Change) {
+    const kept = new Set(next.map((file) => file.path));
+    for (const path of w.editorLocations.keys())
+      if (!kept.has(path)) w.editorLocations.delete(path);
     tabs.set(next);
     if (next.some((t) => t.path === current()?.path)) return;
     show(next.find((t) => t.path === selected.path) ?? next[0]);
@@ -208,6 +196,7 @@ export function FileEditor(p: {
     if (w.writing() || !tabs().length) return;
     const removed = tabs();
     p.guard(changedPaths(removed), closingMessage, () => {
+      w.editorLocations.clear();
       tabs.set([]);
       resetDocument();
     });
@@ -269,6 +258,8 @@ export function FileEditor(p: {
     w.cancel("Editor picture");
     if (!tabs().some((t) => t.path === file.path)) tabs.set([...tabs(), file]);
     current.set(file);
+    w.editorPath.set(file.path);
+    if (!w.editorLocations.has(file.path)) w.editorLocations.set(file.path, {});
     cursor.set(1);
     original.set(null);
     text.set("");
@@ -339,130 +330,86 @@ export function FileEditor(p: {
   let startLine = w.editorLine();
   w.editorLine.set(null);
   if (start) show({ path: start, status: "", source: "work" });
-  void w.read("Working files", workFiles, (rows) => files.set(rows));
+  effect(() => {
+    const path = w.editorPath();
+    untracked(() => {
+      if (path && current()?.path !== path) show({ path, status: "", source: "work" });
+    });
+  });
+  const location = () => w.editorLocations.get(current()?.path ?? "");
   cleanup(() => {
     w.cancel("Document");
-    w.cancel("Working files");
+    p.tools.set(null);
     w.cancel("Editor picture");
   });
+  p.tools.set(() => (
+    <View desktop={{ windowDrag: false }} class="flex-row gap-1 items-center">
+      <Button
+        compact
+        icon="Search"
+        label="Find text"
+        disabled={!original() || reload()}
+        action={openSearch}
+      />
+      <Button
+        compact
+        icon={preview() ? "FileCode" : "Columns2"}
+        label={preview() ? "Back to editor" : "Preview edits"}
+        disabled={!dirty() || reload()}
+        action={() => {
+          find.visible.set(false);
+          preview.set(!preview());
+        }}
+      />
+      <Button
+        compact
+        icon="GitCommitHorizontal"
+        label="Line blame"
+        selected={annotate()}
+        disabled={!original() || preview()}
+        action={() => annotate.set(!annotate())}
+      />
+      <If
+        when={reload()}
+        else={
+          <>
+            <Button
+              compact
+              icon="RefreshCw"
+              label="Reload"
+              disabled={!current() || !!w.writing()}
+              action={() => (dirty() ? reload.set(true) : show(current()!))}
+            />
+            <Button
+              compact
+              icon="Save"
+              label="Save"
+              disabled={blocked() || !dirty()}
+              action={save}
+            />
+          </>
+        }
+      >
+        <Button label="Cancel" action={() => reload.set(false)} />
+        <Button
+          label="Discard draft"
+          action={() => {
+            w.fileDrafts.delete(current()!.path);
+            show(current()!);
+          }}
+        />
+      </If>
+      <Button compact label="Close editor" icon="X" action={p.close} />
+    </View>
+  ));
   return (
     <View
       testID="editor-surface"
       onLayout={(e) => width.set(e.bounds.size.width)}
-      class="absolute inset-0"
+      class="flex-1 min-w-0"
       style={{ backgroundColor: colors().canvas }}
     >
-      <View
-        desktop={{ windowDrag: true }}
-        class="flex-row items-center gap-2 pr-2"
-        style={{
-          height: layout.toolbar,
-          paddingLeft: layout.repositoryLeft,
-          backgroundColor: colors().toolbar,
-          borderBottomWidth: 1,
-          borderColor: colors().line,
-        }}
-      >
-        <View testID="editor-title" class="flex-row flex-1 items-center gap-2">
-          <View desktop={{ windowDrag: false }}>
-            <Button
-              compact
-              icon="PanelLeft"
-              label="Toggle file tree"
-              action={() => sidebar.set(!sidebar())}
-            />
-          </View>
-          <If when={width() > 880 || !current()}>
-            <Label text={t("Working tree")} bold />
-          </If>
-          <Label text={(dirty() ? "● " : "") + (current()?.path ?? "")} grow mono />
-        </View>
-        <View desktop={{ windowDrag: false }} class="flex-row gap-1 items-center">
-          <Button compact icon="FolderOpen" label="Quick open" shortcut="⌘P" action={openQuick} />
-          <Button
-            compact
-            icon="Search"
-            label="Find text"
-            disabled={!original() || reload()}
-            action={openSearch}
-          />
-          <Button
-            compact
-            icon={preview() ? "FileCode" : "Columns2"}
-            label={preview() ? "Back to editor" : "Preview edits"}
-            disabled={!dirty() || reload()}
-            action={() => {
-              find.visible.set(false);
-              preview.set(!preview());
-            }}
-          />
-          <Button
-            compact
-            icon="GitCommitHorizontal"
-            label="Line blame"
-            selected={annotate()}
-            disabled={!original() || preview()}
-            action={() => annotate.set(!annotate())}
-          />
-          <If
-            when={reload()}
-            else={
-              <>
-                <Button
-                  compact
-                  icon="RefreshCw"
-                  label="Reload"
-                  disabled={!current() || !!w.writing()}
-                  action={() => (dirty() ? reload.set(true) : show(current()!))}
-                />
-                <Button
-                  compact
-                  icon="Save"
-                  label="Save"
-                  disabled={blocked() || !dirty()}
-                  action={save}
-                />
-              </>
-            }
-          >
-            <Button label="Cancel" action={() => reload.set(false)} />
-            <Button
-              label="Discard draft"
-              action={() => {
-                w.fileDrafts.delete(current()!.path);
-                show(current()!);
-              }}
-            />
-          </If>
-          <Button compact label="Close editor" icon="X" action={p.close} />
-        </View>
-      </View>
       <View class="flex-1 flex-row">
-        <If when={sidebar()}>
-          <View class="p-2" style={{ width: treeWidth(), backgroundColor: colors().sidebar }}>
-            <FileTree
-              rootOnly
-              revealCurrent
-              gutter={8}
-              groups={[{ title: "Files", files: files() }]}
-              select={show}
-              current={current()}
-              empty={w.errors()["Working files"] || "No files"}
-            />
-          </View>
-          <View
-            testID="file-editor-divider"
-            accessibilityLabel="Resize file tree"
-            style={{ width: 1, backgroundColor: colors().line, cursor: "col-resize" }}
-            hitSlop={{ left: 4, right: 4 }}
-            onTouchStart={(e) => {
-              tree.begin();
-              origin = treeWidth() - e.pageX;
-            }}
-            onTouchMove={(e) => tree.move(Math.round(Math.min(width() - 475, origin + e.pageX)))}
-            onTouchEnd={() => tree.save()}
-          />
-        </If>
         <View testID="editor-content" class="flex-1 min-w-0">
           <If when={tabs().length > 0}>
             <View
@@ -563,7 +510,7 @@ export function FileEditor(p: {
                           testID="editor-picture"
                           src={picture()}
                           style={{
-                            width: Math.min(480, width() - treeWidth() - 60),
+                            width: Math.min(480, width() - 60),
                             height: 190,
                             objectFit: "contain",
                           }}
@@ -587,7 +534,15 @@ export function FileEditor(p: {
                 <Editor
                   ref={(node) => {
                     find.attach(node);
-                    if (startLine === null || current()?.path !== start) return;
+                    if (startLine === null || current()?.path !== start) {
+                      const saved = location();
+                      if (saved?.selections) {
+                        node.setSelections(saved.selections);
+                        cursor.set((saved.selections.at(-1)?.head.line ?? 0) + 1);
+                      }
+                      if (saved?.offset) node.setScrollOffset(saved.offset);
+                      return;
+                    }
                     let offset = 0,
                       line = 0;
                     while (line < startLine - 1) {
@@ -617,7 +572,15 @@ export function FileEditor(p: {
                   value={text()}
                   readOnly={!!w.writing()}
                   language={current()?.path}
-                  onSelectionChange={(e) => cursor.set((e.selections.at(-1)?.head.line ?? 0) + 1)}
+                  onScroll={(e) => {
+                    const l = location();
+                    if (l) l.offset = e.offset;
+                  }}
+                  onSelectionChange={(e) => {
+                    const l = location();
+                    if (l) l.selections = e.selections;
+                    cursor.set((e.selections.at(-1)?.head.line ?? 0) + 1);
+                  }}
                   onChange={(e) => edit(e.value)}
                   fontFamily={prefs().family}
                   fontSize={prefs().size}
@@ -667,16 +630,6 @@ export function FileEditor(p: {
           </If>
         </View>
       </View>
-      <If when={quick()}>
-        <QuickFile
-          files={files()}
-          open={(file) => {
-            quick.set(false);
-            show(file);
-          }}
-          close={() => quick.set(false)}
-        />
-      </If>
     </View>
   );
 }

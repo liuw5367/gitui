@@ -35,6 +35,7 @@ python3 scripts/integration/run.py toolbar             # 变更列表工具栏
 python3 scripts/integration/run.py history-patch       # 历史目录回退、跨分支拣选、本地改动保护、多文件冲突确认和取消
 python3 scripts/integration/run.py file-menu           # 文件右键菜单
 python3 scripts/integration/run.py navigation          # 差异块导航
+python3 scripts/integration/run.py editor guard        # 切换侧栏、退出提交详情、恢复草稿与关闭确认
 python3 scripts/integration/run.py editor tabs         # 只跑编辑器标签交互
 python3 scripts/integration/run.py branches tag-order  # 只跑分支模块的标签排序
 python3 scripts/integration/run.py rewrite cherry conflict

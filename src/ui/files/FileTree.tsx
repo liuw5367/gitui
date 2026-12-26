@@ -14,7 +14,16 @@ import { colors, glyph, layout, transition } from "../../design/theme";
 import { searchStyle, Button, Label } from "../Controls";
 import { Icon } from "../Icon";
 import { useCopy } from "../Copy";
-import { collapsedIds, identity, rows, type Group, type Mode, type Row } from "./tree";
+import {
+  collapsedIds,
+  groupKey,
+  identity,
+  rows,
+  type Group,
+  type Mode,
+  type FileTreeState,
+  type Row,
+} from "./tree";
 import type { Change } from "../../git/parse";
 
 // 只将绝对路径作为独立参数传入固定脚本，不拼接文件名到脚本中。
@@ -29,6 +38,7 @@ export async function reveal(paths: string[]) {
 
 export function FileTree(p: {
   groups: Group[];
+  state?: FileTreeState;
   select: (file: Change) => void;
   current?: Change | null;
   actions?: string[];
@@ -55,9 +65,10 @@ export function FileTree(p: {
   root?: string;
 }) {
   const copy = useCopy();
-  const mode = signal<Mode>("Tree");
-  const query = signal("");
-  const filter = signal("");
+  const saved = p.state;
+  const mode = signal<Mode>(saved?.mode ?? "Tree");
+  const query = signal(saved?.search ?? "");
+  const filter = signal(query());
   let timer: number | undefined;
 
   function search(text: string) {
@@ -68,8 +79,10 @@ export function FileTree(p: {
       timer = setTimeout(() => filter.set(text), 120);
     else filter.set(text);
   }
-  const rootOnly = signal(p.rootOnly ?? (p.resetKey === "work" || p.resetKey === "staging"));
-  const closed = signal(new Set<string>());
+  const rootOnly = signal(
+    saved?.rootOnly ?? p.rootOnly ?? (p.resetKey === "work" || p.resetKey === "staging"),
+  );
+  const closed = signal(saved?.closed ?? new Set<string>());
   const selected = signal(new Set<string>());
   const cursor = signal("");
   const anchor = signal("");
@@ -101,11 +114,12 @@ export function FileTree(p: {
   });
   // 提交切换时复用虚拟列表和工具栏，清空上一版本的搜索、折叠和选择状态。
   // resetKey 表达式会订阅工作台状态；后台刷新只更新数据而键值不变，不能据此清空用户的展开状态。
-  let resetKey: string | undefined;
+  const resetKey = signal<string | undefined>(undefined);
+  let revealed = saved?.search ? (saved.path ?? "") : "";
   effect(() => {
     const key = p.resetKey;
-    if (key === undefined || key === resetKey) return;
-    resetKey = key;
+    if (key === undefined || key === resetKey()) return;
+    revealed = "";
     search("");
     mode.set("Tree");
     rootOnly.set(p.rootOnly ?? (key === "work" || key === "staging"));
@@ -113,13 +127,27 @@ export function FileTree(p: {
     selected.set(new Set());
     cursor.set("");
     anchor.set("");
+    resetKey.set(key);
   });
-  // 只在编辑器切换文件时定位，允许用户随后自由滚动、筛选或折叠目录。
-  let revealed = "";
+  // 文件树完成数据源切换后再定位，避免新展开的目录被重置。
+  if (saved)
+    cleanup(() =>
+      Object.assign(saved, {
+        mode: mode(),
+        search: query(),
+        rootOnly: rootOnly(),
+        closed: closed(),
+        path: revealed,
+      }),
+    );
   let scrollTimer: number | undefined;
   cleanup(() => clearTimeout(scrollTimer));
   effect(() => {
-    if (!p.revealCurrent) return;
+    if (!p.revealCurrent) {
+      revealed = "";
+      return;
+    }
+    if (resetKey() !== p.resetKey) return;
     const path = p.current?.path ?? "";
     if (path === revealed) return;
     clearTimeout(scrollTimer);
@@ -134,7 +162,7 @@ export function FileTree(p: {
     if (!group) return;
     revealed = path;
     if (!path.toLowerCase().includes(query().trim().toLowerCase())) search("");
-    const groupId = "group:" + group.title;
+    const groupId = groupKey(group);
     const next = new Set(closed());
     let changed = next.delete(groupId);
     // 默认折叠时集合记录展开的目录，全部展开后则记录折叠的目录。

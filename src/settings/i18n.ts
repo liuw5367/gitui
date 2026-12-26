@@ -119,7 +119,6 @@ const zh: Record<string, string> = {
   "Toggle sidebar": "切换侧栏",
   "Open repository path": "在访达打开仓库目录",
   "Open in terminal": "在终端打开",
-  "Open file editor": "打开文件编辑器",
   "Quick open": "快速打开",
   "Find file by name": "按文件名或路径搜索",
   "Toggle file tree": "切换文件树",
@@ -152,6 +151,8 @@ const zh: Record<string, string> = {
   "Expand all": "全部展开",
   "Collapse all": "全部折叠",
   Files: "文件",
+  "Close commit details": "关闭提交详情",
+  "Show in Changes": "在变更中显示",
   "Copy Commit Hash": "复制提交哈希",
 
   "Copy path": "复制路径",

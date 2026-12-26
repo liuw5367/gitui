@@ -25,6 +25,8 @@ export function Timeline(p: { w: Workbench }) {
   }
   // 原生 List 预建多屏单元格，离开可见区的行只保留标题和交互。
   const windowRows = signal({ first: 0, last: 24 });
+  const listHeight = signal(0);
+  const rowsHeight = () => historyRows().length * layout.historyRow;
   const wide = signal(true);
   const narrow = signal(false);
   const author = splitPreference("history.author", 105, 80, 200);
@@ -350,152 +352,166 @@ export function Timeline(p: { w: Workbench }) {
             <Label text={p.w.errors().History || t("No matching commits")} tone="muted" />
           </View>
         </If>
-        <List
-          testID="history-list"
-          accessibilityLabel={
-            t("Loaded commits") +
-            " " +
-            (p.w.start() + 1) +
-            "–" +
-            (p.w.start() + p.w.history().length)
-          }
-          onLoadMoreAtStart={() => p.w.loadHistory(false, true)}
-          class="flex-1"
-          maintainVisibleContentPosition={{}}
-          each={historyRows()}
-          onViewableItemsChange={({ viewableItems }) => {
-            if (!viewableItems.length) return;
-            const indices = viewableItems.map((item) => item.index);
-            const first = Math.min(...indices),
-              last = Math.max(...indices);
-            p.w.historyTop = historyRows()[first]?.sha ?? "";
-            if (first >= windowRows().first + 2 && last <= windowRows().last - 2) return;
-            windowRows.set({ first: first - 6, last: last + 6 });
-          }}
-          estimatedItemSize={layout.historyRow}
-          keyExtractor={(item) => item.sha}
-          ref={(node) => {
-            ref = node;
-          }}
-          onLoadMore={() => p.w.loadHistory(true)}
-          loadMoreThreshold={1}
-          onKeyDown={(e) => {
-            if (p.w.filtering()) return;
-            const step =
-              e.key === "ArrowUp"
-                ? -1
-                : e.key === "ArrowDown"
-                  ? 1
-                  : e.key === "Home"
-                    ? -p.w.history().length
-                    : e.key === "End"
-                      ? p.w.history().length
-                      : 0;
-            if (step) move(step, e.modifiers.shift);
-          }}
-        >
-          {(c, index) => (
-            <View
-              class="flex-row items-center px-4 gap-3 hover:bg-black/5 dark:hover:bg-white/10"
-              style={{
-                height: layout.historyRow,
-                backgroundColor: (
-                  stashes().has(c().sha)
-                    ? (p.w.selectedStash()?.oid === stashes().get(c().sha)?.oid &&
-                        p.w.selectedStash()?.index === stashes().get(c().sha)?.index) ||
-                      p.w.target()?.sha === c().sha
-                    : picked().size
-                      ? picked().has(c().sha)
-                      : p.w.selected()?.sha === c().sha
-                )
-                  ? colors().selected
-                  : parents().has(c().sha)
-                    ? colors().chip
-                    : undefined,
-              }}
-              onContextMenu={(e) => {
-                const stash = stashes().get(c().sha);
-                if (stash) stashMenu(p.w, stash, e);
-                else if (currentRow(c().sha))
-                  context(
-                    p.w,
-                    { kind: "Commit", name: c().title, sha: c().sha, current: false },
-                    e,
-                  );
-              }}
-              tooltip={
-                <Hint
-                  label={
+        <View class="flex-1" onLayout={(e) => listHeight.set(e.bounds.size.height)}>
+          <List
+            testID="history-list"
+            accessibilityLabel={
+              t("Loaded commits") +
+              " " +
+              (p.w.start() + 1) +
+              "–" +
+              (p.w.start() + p.w.history().length)
+            }
+            onLoadMoreAtStart={() => p.w.loadHistory(false, true)}
+            class="flex-1"
+            maintainVisibleContentPosition={{}}
+            each={historyRows()}
+            onViewableItemsChange={({ viewableItems }) => {
+              if (!viewableItems.length) return;
+              const indices = viewableItems.map((item) => item.index);
+              const first = Math.min(...indices),
+                last = Math.max(...indices);
+              p.w.historyTop = historyRows()[first]?.sha ?? "";
+              if (first >= windowRows().first + 2 && last <= windowRows().last - 2) return;
+              windowRows.set({ first: first - 6, last: last + 6 });
+            }}
+            estimatedItemSize={layout.historyRow}
+            keyExtractor={(item) => item.sha}
+            ref={(node) => {
+              ref = node;
+            }}
+            onLoadMore={() => p.w.loadHistory(true)}
+            loadMoreThreshold={1}
+            onKeyDown={(e) => {
+              if (p.w.filtering()) return;
+              const step =
+                e.key === "ArrowUp"
+                  ? -1
+                  : e.key === "ArrowDown"
+                    ? 1
+                    : e.key === "Home"
+                      ? -p.w.history().length
+                      : e.key === "End"
+                        ? p.w.history().length
+                        : 0;
+              if (step) move(step, e.modifiers.shift);
+            }}
+          >
+            {(c, index) => (
+              <View
+                class="flex-row items-center px-4 gap-3 hover:bg-black/5 dark:hover:bg-white/10"
+                style={{
+                  height: layout.historyRow,
+                  backgroundColor: (
                     stashes().has(c().sha)
-                      ? c().title
-                      : c().title + " · " + c().author + " <" + c().email + ">"
-                  }
-                />
-              }
-              role="button"
-              focusable
-              onPress={(e) => {
-                const stash = stashes().get(c().sha);
-                if (stash) p.w.selectStash(stash, c());
-                else if (currentRow(c().sha))
-                  p.w.select(c(), { platform: e.modifiers.platform, shift: e.modifiers.shift });
-              }}
-            >
-              <If
-                when={index() >= windowRows().first && index() <= windowRows().last}
-                else={<Label text={c().title || "(no subject)"} size="meta" grow />}
+                      ? (p.w.selectedStash()?.oid === stashes().get(c().sha)?.oid &&
+                          p.w.selectedStash()?.index === stashes().get(c().sha)?.index) ||
+                        p.w.target()?.sha === c().sha
+                      : picked().size
+                        ? picked().has(c().sha)
+                        : p.w.selected()?.sha === c().sha
+                  )
+                    ? colors().selected
+                    : parents().has(c().sha)
+                      ? colors().chip
+                      : undefined,
+                }}
+                onContextMenu={(e) => {
+                  const stash = stashes().get(c().sha);
+                  if (stash) stashMenu(p.w, stash, e);
+                  else if (currentRow(c().sha))
+                    context(
+                      p.w,
+                      { kind: "Commit", name: c().title, sha: c().sha, current: false },
+                      e,
+                    );
+                }}
+                tooltip={
+                  <Hint
+                    label={
+                      stashes().has(c().sha)
+                        ? c().title
+                        : c().title + " · " + c().author + " <" + c().email + ">"
+                    }
+                  />
+                }
+                role="button"
+                focusable
+                onPress={(e) => {
+                  const stash = stashes().get(c().sha);
+                  if (stash) p.w.selectStash(stash, c());
+                  else if (currentRow(c().sha))
+                    p.w.select(c(), { platform: e.modifiers.platform, shift: e.modifiers.shift });
+                }}
               >
                 <If
-                  when={showGraph() && lanes().has(c().sha)}
-                  else={
-                    <Icon
-                      name={c().parents.length > 1 ? "GitMerge" : "GitCommitHorizontal"}
-                      color={colors().accent}
-                    />
-                  }
+                  when={index() >= windowRows().first && index() <= windowRows().last}
+                  else={<Label text={c().title || "(no subject)"} size="meta" grow />}
                 >
-                  <View accessibilityLabel="Commit graph" role="image">
-                    <Graph
-                      row={lanes().get(c().sha)!}
-                      width={graphWidth()}
-                      parent={parents().has(c().sha)}
-                      selected={p.w.selected()?.sha === c().sha}
+                  <If
+                    when={showGraph() && lanes().has(c().sha)}
+                    else={
+                      <Icon
+                        name={c().parents.length > 1 ? "GitMerge" : "GitCommitHorizontal"}
+                        color={colors().accent}
+                      />
+                    }
+                  >
+                    <View accessibilityLabel="Commit graph" role="image">
+                      <Graph
+                        row={lanes().get(c().sha)!}
+                        width={graphWidth()}
+                        parent={parents().has(c().sha)}
+                        selected={p.w.selected()?.sha === c().sha}
+                        head={c().sha === p.w.headSha()}
+                      />
+                    </View>
+                  </If>
+                  <If when={c().sha === p.w.headSha() || badges().has(c().sha)}>
+                    <RefBadges
                       head={c().sha === p.w.headSha()}
+                      items={badges().get(c().sha) ?? []}
+                      wide={wide()}
+                    />
+                  </If>
+                  <If when={stashes().get(c().sha)}>
+                    {(stash) => (
+                      <Label
+                        text={"stash@{" + stash().index + "}"}
+                        tone="accent"
+                        size="small"
+                        bold
+                      />
+                    )}
+                  </If>
+                  <Label text={c().title || "(no subject)"} size="meta" grow />
+                  <If when={wide()}>
+                    <View style={{ width: author.value() }}>
+                      <Label text={c().author} size="meta" tone="muted" />
+                    </View>
+                  </If>
+                  <View style={{ width: dateWidth() }}>
+                    <Label
+                      text={formatDate(c().time, false, wide() ? settings().date : "Compact")}
+                      size="meta"
+                      tone="muted"
                     />
                   </View>
-                </If>
-                <If when={c().sha === p.w.headSha() || badges().has(c().sha)}>
-                  <RefBadges
-                    head={c().sha === p.w.headSha()}
-                    items={badges().get(c().sha) ?? []}
-                    wide={wide()}
-                  />
-                </If>
-                <If when={stashes().get(c().sha)}>
-                  {(stash) => (
-                    <Label text={"stash@{" + stash().index + "}"} tone="accent" size="small" bold />
-                  )}
-                </If>
-                <Label text={c().title || "(no subject)"} size="meta" grow />
-                <If when={wide()}>
-                  <View style={{ width: author.value() }}>
-                    <Label text={c().author} size="meta" tone="muted" />
+                  <View style={{ width: shaWidth() }}>
+                    <HistorySha value={stashes().get(c().sha)?.oid ?? c().sha} />
                   </View>
                 </If>
-                <View style={{ width: dateWidth() }}>
-                  <Label
-                    text={formatDate(c().time, false, wide() ? settings().date : "Compact")}
-                    size="meta"
-                    tone="muted"
-                  />
-                </View>
-                <View style={{ width: shaWidth() }}>
-                  <HistorySha value={stashes().get(c().sha)?.oid ?? c().sha} />
-                </View>
-              </If>
-            </View>
-          )}
-        </List>
+              </View>
+            )}
+          </List>
+          <If when={p.w.tab() === "Commit" && rowsHeight() < listHeight()}>
+            <View
+              class="absolute inset-x-0 bottom-0"
+              style={{ top: rowsHeight() }}
+              onPress={() => p.w.leaveCommit()}
+            />
+          </If>
+        </View>
       </View>
     </View>
   );

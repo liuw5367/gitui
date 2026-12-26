@@ -159,7 +159,8 @@ function Examples() {
         <View style={{ maxWidth: 310 }}>
           <Segments
             label="Sidebar"
-            options={["Changes", "Branches", "Commit"]}
+            options={["Changes", "Branches", "Files"]}
+            badge={{ item: "Changes", text: "12", warning: false, hint: "12 changed files" }}
             value={tab()}
             change={(value) => {
               transition();

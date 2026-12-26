@@ -1,5 +1,12 @@
 import type { Change } from "../../git/parse";
 export type Mode = "List" | "Tree" | "Compact";
+export interface FileTreeState {
+  mode?: Mode;
+  search?: string;
+  rootOnly?: boolean;
+  closed?: Set<string>;
+  path?: string;
+}
 export interface Group {
   summary?: boolean;
   listId?: string;
@@ -75,13 +82,16 @@ function displayDir(child: Dir, mode: Mode) {
   return child;
 }
 
+export function groupKey(group: Group) {
+  return "group:" + (group.listId === "default" ? group.title : (group.listId ?? group.title));
+}
+
 // 全部折叠只收起目录；根分组行代表树本身，始终保留展开，无需生成文件行或勾选集合。
 export function collapsedIds(groups: Group[], mode: Mode) {
   const ids = new Set<string>();
   for (const group of groups) {
     if (!group.files.length) continue;
-    const id =
-      "group:" + (group.listId === "default" ? group.title : (group.listId ?? group.title));
+    const id = groupKey(group);
     if (mode === "List") continue;
     function collect(node: Dir) {
       for (const entry of node.dirs.values()) {
@@ -114,8 +124,7 @@ export function rows(
       ? group.files
       : group.files.filter((f) => f.path.toLowerCase().includes(query));
     if (!files.length && !group.listId) continue;
-    const id =
-      "group:" + (group.listId === "default" ? group.title : (group.listId ?? group.title));
+    const id = groupKey(group);
     out.push({
       id,
       listId: group.listId,
