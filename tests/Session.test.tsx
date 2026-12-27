@@ -308,6 +308,10 @@ test("detached editors cannot regain focus and a disposed session drops navigati
   w.recentFiles.set(["file"]);
   w.favorites.set(["main"]);
   w.recentBranches.set(["main"]);
+  w.workViews.set("work", { selected: new Set(["file"]) });
+  w.filesTree = { closed: new Set(["folder"]) };
+  w.closedGroups.set(new Set(["Tags"]));
+  w.expandedFolders.set(new Set(["Local/feature"]));
   const change = w.favorite("feature");
   w.dispose();
   await change;
@@ -315,6 +319,10 @@ test("detached editors cannot regain focus and a disposed session drops navigati
   expect(w.recentFiles()).toEqual([]);
   expect(w.favorites()).toEqual([]);
   expect(w.recentBranches()).toEqual([]);
+  expect(w.workViews.size).toBe(0);
+  expect(w.filesTree).toEqual({});
+  expect(w.closedGroups().size).toBe(0);
+  expect(w.expandedFolders().size).toBe(0);
 });
 
 test("local writes skip history and refs, failures and pending activation reconcile the repository", async () => {

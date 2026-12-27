@@ -576,7 +576,7 @@ export class Workbench extends Session {
   closedGroups = signal(new Set<string>());
   expandedFolders = signal(new Set<string>());
   private resumeFile = "";
-  private savedWorkspace = "";
+  private savedWorkspace?: string;
   restoreWorkspace(state: ReturnType<typeof workspaceState>) {
     this.savedWorkspace = JSON.stringify(state);
     this.recentFiles.set(state.recent);
@@ -586,7 +586,8 @@ export class Workbench extends Session {
     this.resumeFile = state.file;
   }
   async saveWorkspace() {
-    if (this.disposed) return;
+    // 未从仓库读取过偏好的临时工作台没有写回权限。
+    if (this.disposed || this.savedWorkspace === undefined) return;
     const tab = this.tab() === "Commit" ? this.beforeCommit : this.tab();
     const active = this.active();
     const state = {
@@ -603,7 +604,7 @@ export class Workbench extends Session {
     if (serialized === this.savedWorkspace) return;
     try {
       await saveWorkspace(this.repo.root, state);
-      this.savedWorkspace = serialized;
+      if (!this.disposed) this.savedWorkspace = serialized;
     } catch (error) {
       diagnostic("settings.failed", { error });
     }
@@ -614,6 +615,16 @@ export class Workbench extends Session {
     this.actionChoices.set(null);
     this.reflog.set(false);
     this.range.set(null);
+    this.savedWorkspace = undefined;
+    this.resumeFile = "";
+    this.closedGroups.set(new Set());
+    this.expandedFolders.set(new Set());
+    this.workViews.clear();
+    this.filesTree = {};
+    this.fileOrigin = undefined;
+    this.displayed = { text: "" };
+    this.search.set("");
+    this.appliedPaths = [];
     this.trail.clear();
     this.resetGraph();
     this.historyMerge.set(null);
