@@ -402,7 +402,12 @@ export function FileEditor(p: {
     const busy = !!w.writing();
     void Menu.popup(
       fileActions(menu(file.path, false, true), [
-        { label: t("Close"), disabled: busy, onSelect: () => closeTab(file) },
+        {
+          label: t("Close"),
+          shortcut: current()?.path === file.path ? "mod+w" : undefined,
+          disabled: busy,
+          onSelect: () => closeTab(file),
+        },
         { type: "separator" },
         { label: t("Close left"), disabled: busy || i === 0, onSelect: () => closeLeft(file) },
         {

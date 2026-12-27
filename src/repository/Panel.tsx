@@ -394,11 +394,15 @@ export function Panel(p: { openLinked: (path: string) => void; w: Workbench; wid
     const file = row.file;
     if (!changes() || w.writing()) return [];
     const open: MenuItem[] = [];
+    const inspect: MenuItem[] = [];
     if (file && shown.length <= 1 && !file.submodule) {
       const disk = file.status !== "D" && !file.path.endsWith("/");
       if (disk) {
         if (!file.binary && file.source !== "conflict")
-          open.push(entry("Open in Editor", () => w.openEditor(file.path)));
+          open.push({
+            ...entry("Open in Editor", () => w.openEditor(file.path)),
+            shortcut: "mod+down",
+          });
         if (!windows)
           open.push(
             entry(
@@ -412,9 +416,9 @@ export function Panel(p: { openLinked: (path: string) => void; w: Workbench; wid
       }
       if (w.headSha() && file.source !== "untracked" && file.status !== "A") {
         const path = file.oldPath ?? file.path;
-        open.push(entry("Show File History", () => w.follow({ ...file, path })));
+        inspect.push(entry("Show File History", () => w.follow({ ...file, path })));
         if (!file.binary && file.source !== "conflict")
-          open.push(
+          inspect.push(
             entry("Annotate with Git Blame", () => {
               w.showFile(file);
               w.compareLocal(file, "Annotate with Git Blame");
@@ -429,17 +433,23 @@ export function Panel(p: { openLinked: (path: string) => void; w: Workbench; wid
           entry("Compare sides", () => w.showFile(file, false, -1, true)),
         ],
         open,
+        inspect,
       );
-    if (resolving()) return open;
+    if (resolving()) return menuGroups(open, inspect);
     const files = actual(shown);
     const ids = shown.filter((f) => f.source !== "conflict").map(rowIdentity);
     const paths = [...new Set(shown.filter((f) => f.source !== "conflict").map((f) => f.path))];
     const state = w.lists();
     const stage = files.filter((f) => f.source === "work" || f.source === "untracked");
     const unstage = files.filter((f) => f.source === "index");
-    const actions: MenuItem[][] = [open];
+    const actions: MenuItem[][] = [open, inspect];
     function entry(label: string, onSelect: () => void): MenuItem {
-      return { label: t(label), onSelect };
+      return {
+        label: t(label),
+        onSelect: () => {
+          if (changes() && !w.writing()) onSelect();
+        },
+      };
     }
     function include(on: boolean) {
       const next = new Set(checked());

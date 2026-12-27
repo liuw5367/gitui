@@ -18,14 +18,33 @@ export function fileMenu(w: Workbench) {
   const copy = useCopy();
   return (path: string, folder: boolean, tab = false) => {
     const menu: MenuItem[] = [];
-    if (w.writing()) return menu;
-    const add = (label: string, onSelect: () => void) => menu.push({ label: t(label), onSelect });
+    const busy = !!w.writing() || !!w.fileRequest();
+    const add = (label: string, onSelect: () => void) =>
+      menu.push({
+        label: t(label),
+        disabled: busy,
+        onSelect: () => {
+          if (!w.writing() && !w.fileRequest()) onSelect();
+        },
+      });
     const request = (action: Operation) =>
       !windows &&
       menu.push({
         label: t(action),
+        shortcut: tab
+          ? undefined
+          : action === "Rename…"
+            ? "f2"
+            : action === "Duplicate…"
+              ? "mod+d"
+              : action === "Move to Trash…"
+                ? "mod+backspace"
+                : undefined,
+        disabled: busy,
         destructive: action === "Move to Trash…",
-        onSelect: () => w.fileRequest.set({ action, path, folder }),
+        onSelect: () => {
+          if (!w.writing() && !w.fileRequest()) w.fileRequest.set({ action, path, folder });
+        },
       });
     const report = (error: unknown) => w.errors.update((e) => ({ ...e, Files: String(error) }));
     const absolute = w.repo.root + "/" + path;
@@ -84,6 +103,7 @@ export function fileMenu(w: Workbench) {
         menu.push({ type: "separator" });
       }
       const file = local ?? { path, status: "", source: "work" as const };
+      menu.push({ type: "separator" });
       if (local) add("Show in Changes", () => w.showInChanges(path));
       if (local?.source !== "untracked" && local?.source !== "conflict" && local?.status !== "A") {
         if (w.headSha())
@@ -115,6 +135,7 @@ export function fileMenu(w: Workbench) {
       menu.push({ type: "separator" });
       request("Rename…");
       request("Duplicate…");
+      menu.push({ type: "separator" });
       request("Move to Trash…");
     }
     return menuGroups(menu);
