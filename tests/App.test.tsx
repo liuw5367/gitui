@@ -105,7 +105,9 @@ test("Gallery controls and Git details share desktop components", async () => {
   expect(app.texts()).toContain("Committed");
   await app.press("Refresh");
   expect(app.texts()).toContain("Refreshed");
+  expect(app.texts()).toContain("No files");
   await app.type("Gallery search", "App.tsx");
+  await app.waitFor("No matching files");
   expect(app.value("Gallery search")).toBe("App.tsx");
   await app.press("Git details");
   await app.waitUntil(() => app.texts().includes("1a527a90"));

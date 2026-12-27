@@ -34,6 +34,29 @@ export function Label(p: {
   );
 }
 
+// 过滤不应掩盖读取失败。原始错误可选择复制，不按界面词条翻译。
+export function ListStatus(p: {
+  error?: string;
+  loading?: boolean;
+  empty: string;
+  filtered?: boolean;
+  noMatch?: string;
+}) {
+  const failure = () => !p.loading && p.error;
+  return (
+    <View selectable>
+      <Label
+        tone={failure() ? "negative" : "muted"}
+        text={
+          p.loading
+            ? t("Loading…")
+            : p.error || (p.filtered ? t(p.noMatch ?? "No results") : t(p.empty))
+        }
+      />
+    </View>
+  );
+}
+
 // 保留原生 Input 的焦点、编辑和提交行为，外层负责分配宽度。
 export function searchStyle(width?: number) {
   return {

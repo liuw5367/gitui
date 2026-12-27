@@ -971,18 +971,11 @@ export function Panel(p: { openLinked: (path: string) => void; w: Workbench; wid
               }
             }
           }}
-          loading={changes() && w.busy().includes("Changes")}
-          clean={
-            changes() && !w.files().length && !w.busy().includes("Changes") && !w.errors().Changes
-          }
+          loading={w.busy().includes(changes() ? "Changes" : "Details")}
+          loadError={w.errors()[changes() ? "Changes" : "Details"]}
+          clean={changes() && !w.files().length && !w.errors().Changes}
           empty={
-            changes()
-              ? w.busy().includes("Changes")
-                ? t("Loading…")
-                : w.errors().Changes || t("Working tree clean")
-              : w.busy().includes("Details")
-                ? t("Loading…")
-                : w.errors().Details || t(w.range() ? "No differences" : "Empty commit")
+            changes() ? t("Working tree clean") : t(w.range() ? "No differences" : "Empty commit")
           }
         />
       </View>
@@ -1106,7 +1099,8 @@ function FilesPanel(p: { w: Workbench; gutter: number }) {
         }}
         context={context}
         loading={w.busy().includes("Working files")}
-        empty={w.errors()["Working files"] || "No files"}
+        loadError={w.errors()["Working files"]}
+        empty={t("No files")}
       />
     </View>
   );

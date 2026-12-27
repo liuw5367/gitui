@@ -21,7 +21,16 @@ import { Selectable } from "./Copy";
 import { colorScheme, signal, Scroll, Text, View } from "nsh";
 import { Window } from "nsh/desktop";
 import { colors, glyph, layout, transition, type, type Tone } from "../design/theme";
-import { Button, fieldStyle, Hint, Label, searchStyle, Segments, SelectControl } from "./Controls";
+import {
+  Button,
+  fieldStyle,
+  Hint,
+  Label,
+  ListStatus,
+  searchStyle,
+  Segments,
+  SelectControl,
+} from "./Controls";
 import { Icon, type IconName } from "./Icon";
 
 const pages = [
@@ -218,6 +227,7 @@ function Examples() {
             style={fieldStyle()}
           />
         </View>
+        <ListStatus empty="No files" filtered={!!query().trim()} noMatch="No matching files" />
       </Section>
     </View>
   );

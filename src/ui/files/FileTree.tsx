@@ -15,7 +15,7 @@ import { cleanup, computed, effect, List, signal, untracked, View } from "nsh";
 import { Input } from "nsh/base";
 import type { ViewRef, InputRef, ListRef, Modifiers } from "nsh/types";
 import { colors, glyph, layout, transition } from "../../design/theme";
-import { searchStyle, Button, Label } from "../Controls";
+import { searchStyle, Button, Label, ListStatus } from "../Controls";
 import { Icon } from "../Icon";
 import { useCopy } from "../Copy";
 import {
@@ -82,6 +82,7 @@ export function FileTree(p: {
   mixed?: Set<string>;
   check?: (ids: Set<string>, touched: string[]) => void;
   empty?: string;
+  loadError?: string;
   clean?: boolean;
   loading?: boolean;
   root?: string;
@@ -688,15 +689,17 @@ export function FileTree(p: {
         <If
           when={p.loading || (p.clean && !query().trim())}
           else={
-            <Label
-              text={query() ? t("No matching files") : (p.empty ?? t("No changes"))}
-              tone="muted"
+            <ListStatus
+              error={p.loadError}
+              filtered={!!query().trim()}
+              empty={p.empty ?? "No changes"}
+              noMatch="No matching files"
             />
           }
         >
           <View
             class="items-center gap-2 py-5"
-            accessibilityLabel={p.loading ? "Loading working tree" : "Clean working tree"}
+            accessibilityLabel={p.loading ? t("Loading…") : t("Working tree clean")}
           >
             <View
               class="items-center justify-center rounded-lg"

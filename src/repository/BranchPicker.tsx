@@ -13,6 +13,7 @@ import {
   SelectControl,
   Button,
   Hint,
+  ListStatus,
   Label,
   iconButtonClass,
   iconButtonStyle,
@@ -153,7 +154,12 @@ export function BranchPicker(p: {
         style={dialogField()}
       />
       <If when={!matches().length}>
-        <Label tone="muted" text={t("No results")} />
+        <ListStatus
+          loading={w.busy().includes("Branches")}
+          error={w.errors().Branches}
+          filtered={!!query().trim()}
+          empty={p.compareTo ? "No other references" : "No branches"}
+        />
       </If>
       <List
         class="flex-1"

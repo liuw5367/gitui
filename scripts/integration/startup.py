@@ -44,6 +44,7 @@ with tempfile.TemporaryDirectory(prefix="gitui-startup-", dir=TEMP) as folder:
       await app.press("Open");
       await app.waitFor("Open repository path");
       await app.waitFor("next · no commits");
+      await app.waitFor("No commits yet");
       await app.wait(2000);
       if (!app.texts().includes("Next repo") || app.texts().includes("Startup repo"))
         throw Error("Late discovery replaced the new repository");

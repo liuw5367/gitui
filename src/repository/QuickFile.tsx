@@ -5,7 +5,7 @@ import { colors } from "../design/theme";
 import { t } from "../settings/i18n";
 import type { Change } from "../git/parse";
 import { dialogField, shade, surface } from "../ui/Dialog";
-import { Button, Hint, Label } from "../ui/Controls";
+import { Button, Hint, Label, ListStatus } from "../ui/Controls";
 import { Icon } from "../ui/Icon";
 import { fileIcon } from "../ui/files/appearance";
 
@@ -95,7 +95,7 @@ export function QuickFile(p: {
           </View>
         </If>
         <If when={!p.loading && !p.error && !hits().length}>
-          <Label text={t(query().trim() ? "No results" : "No files")} tone="muted" />
+          <ListStatus filtered={!!query().trim()} empty="No files" noMatch="No matching files" />
         </If>
         <Each of={hits()}>
           {(file, i) => (

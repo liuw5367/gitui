@@ -7,7 +7,7 @@ import { Mark, boxStyle } from "../ui/Check";
 import { t } from "../settings/i18n";
 import { cleanup, computed, Scroll, List, signal, View } from "nsh";
 import { Input } from "nsh/base";
-import { Button, Label, Segments } from "../ui/Controls";
+import { Button, ListStatus, Label, Segments } from "../ui/Controls";
 import { colors, layout } from "../design/theme";
 import { Icon } from "../ui/Icon";
 import type { Workbench } from "./workbench";
@@ -208,13 +208,12 @@ export function Filters(p: { w: Workbench; width: number; height: number; close:
             action={selectMatches}
           />
         </View>
-        <If when={!branch() && !!w.errors().Authors}>
-          <Label text={w.errors().Authors} tone="negative" />
-        </If>
-        <If when={!options().length && (branch() || !w.errors().Authors)}>
-          <Label
-            text={t(!branch() && w.busy().includes("Authors") ? "Loading authors…" : "No results")}
-            tone="muted"
+        <If when={!options().length || !!w.errors()[branch() ? "Branches" : "Authors"]}>
+          <ListStatus
+            error={w.errors()[branch() ? "Branches" : "Authors"]}
+            loading={w.busy().includes(branch() ? "Branches" : "Authors")}
+            filtered={!!query().trim()}
+            empty={branch() ? "No branches" : "No authors"}
           />
         </If>
         <List

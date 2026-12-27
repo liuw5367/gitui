@@ -20,7 +20,7 @@ import { Input } from "nsh/base";
 import { shortcutLabel } from "../settings/shortcuts";
 import type { InputRef, ListRef } from "nsh/types";
 import { colors, glyph, layout, type } from "../design/theme";
-import { searchStyle, Hint, Label, Button } from "../ui/Controls";
+import { searchStyle, Hint, ListStatus, Label, Button } from "../ui/Controls";
 import { Icon } from "../ui/Icon";
 import type { Workbench } from "./workbench";
 
@@ -662,7 +662,20 @@ export function Timeline(p: { w: Workbench }) {
         </View>
         <If when={!p.w.history().length && !p.w.busy().includes("History")}>
           <View class="items-center py-8">
-            <Label text={p.w.errors().History || t("No matching commits")} tone="muted" />
+            <ListStatus
+              error={p.w.errors().History}
+              empty="No commits yet"
+              noMatch="No matching commits"
+              filtered={
+                !!(
+                  p.w.search().trim() ||
+                  p.w.filtered() ||
+                  p.w.fileScope() ||
+                  p.w.exclusive() ||
+                  p.w.range()
+                )
+              }
+            />
           </View>
         </If>
         <View class="flex-1" onLayout={(e) => listHeight.set(e.bounds.size.height)}>
