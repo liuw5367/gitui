@@ -10,6 +10,7 @@ export interface Lane {
   outgoing: number[];
   tone: number;
   incomingTones: number[];
+  join?: { column: number; tone: number; id: string };
   outgoingTones: number[];
 }
 
@@ -72,12 +73,23 @@ export function graph(
     for (let i = 0; i < visible && i < lanes.length; i++) if (lanes[i]) incoming.push(i);
     const incomingIds = incoming.map((i) => lanes[i]);
     const incomingTones = incoming.map((i) => tones[i]);
-    const column = columns.get(c.sha) ?? start(c.sha, free);
+    const continued = columns.get(c.sha);
+    const column = continued ?? start(c.sha, free);
     const tone = tones[column];
     columns.delete(c.sha);
     lanes[column] = "";
     free = Math.min(free, column);
-    if (c.parents.length && !columns.has(c.parents[0])) occupy(c.parents[0], column, tone);
+    // 拓扑顺序常先列出旁支。若旁支已预占共同祖先，让它在此行下半段并回原来的主线。
+    const parent = c.parents[0];
+    const source = columns.get(parent);
+    let join: Lane["join"];
+    if (continued === 0 && source !== undefined && source > 0 && c.parents.length === 1) {
+      join = { column: source, tone: tones[source], id: parent };
+      lanes[source] = "";
+      columns.delete(parent);
+      free = Math.min(free, source);
+    }
+    if (parent && !columns.has(parent)) occupy(parent, column, tone);
     const outgoingIds = firstParent ? c.parents.slice(0, 1) : c.parents;
     const outgoing = outgoingIds.map((id) => fork(id, column));
     result.set(c.sha, {
@@ -88,6 +100,7 @@ export function graph(
       incomingIds,
       outgoingIds,
       incomingTones,
+      join,
       outgoingTones: outgoing.map((i) => tones[i]),
       merge: c.parents.length > 1,
     });

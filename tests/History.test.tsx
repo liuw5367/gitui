@@ -291,3 +291,29 @@ test("focus stops at a shared parent and ignores sibling edges", () => {
   expect(focusedEdge(focus, 3, "right", true)).toBe(false);
   expect(focusedEdge(focus, 1, "left", false)).toBe(false);
 });
+
+test("a side branch reaching the ancestor first joins the primary lane across pages", () => {
+  const seed = emptyBoundary();
+  graph(
+    [
+      { sha: "tip", parents: ["main", "topic"] },
+      { sha: "topic", parents: ["root"] },
+    ],
+    0,
+    undefined,
+    seed,
+  );
+  const rows = graph(
+    [
+      { sha: "main", parents: ["root"] },
+      { sha: "root", parents: ["older"] },
+    ],
+    9,
+    seed,
+  );
+  const main = rows.get("main")!;
+  expect(main.join?.column).toBe(1);
+  expect(main.outgoing).toEqual([0]);
+  expect(rows.get("root")!.incoming).toEqual([0]);
+  expect(rows.get("root")!.tone).toBe(main.tone);
+});

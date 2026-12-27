@@ -91,7 +91,7 @@ export function visibleBadges(items: Badge[], wide: boolean) {
 // 分支前缀通常相同，窄标签优先显示能区分任务的末段，完整引用仍在提示和菜单中。
 export function badgeName(ref: Badge, compact: boolean) {
   const name = ref.kind === "Remotes" ? ref.name.slice(ref.name.indexOf("/") + 1) : ref.name;
-  const limit = compact ? 7 : 13;
+  const limit = compact ? 8 : 13;
   if (Array.from(name).length <= limit) return name;
   const last = name.slice(name.lastIndexOf("/") + 1);
   if (last !== name && Array.from(last).length <= limit) return last;
@@ -152,7 +152,9 @@ export function RefBadges(p: {
                     ? 90
                     : 124
                   : visible().length > 1
-                    ? 62
+                    ? ref().kind === "Tags"
+                      ? 80
+                      : 62
                     : 88,
                 backgroundColor: palette()[index() + 1],
               }}

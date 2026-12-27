@@ -55,7 +55,14 @@ export function Graph(p: {
           if (x(i) > p.width) continue;
           edge(row.incomingIds[index], false, row.incomingTones[index]);
           ctx.moveTo(x(i), 0);
-          ctx.lineTo(x(i), i === row.column ? mid : height);
+          ctx.lineTo(x(i), i === row.column || i === row.join?.column ? mid : height);
+          ctx.stroke();
+        }
+        if (row.join) {
+          const from = Math.min(x(row.join.column), p.width + 4);
+          edge(row.join.id, false, row.join.tone);
+          ctx.moveTo(from, mid);
+          ctx.bezierCurveTo(from, bend, node, bend, node, height);
           ctx.stroke();
         }
         // 窗口外的节点仍可能回到可见父列。仅裁剪连接线，不能丢掉这一段或伪造边缘节点。
