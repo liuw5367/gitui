@@ -107,7 +107,7 @@ export function RefBadges(p: {
   showHistory?: (full: string) => void;
   context?: (full: string, remote: string | undefined, e: ContextMenuEvent) => void;
 }) {
-  const visible = computed(() => visibleBadges(p.items, p.wide));
+  const visible = computed(() => visibleBadges(p.items, p.wide).slice(0, p.narrow ? 1 : 2));
   const copy = useCopy();
   const extra = () => p.items.length - visible().length;
   const index = () => (colorScheme() === "dark" ? 2 : 0);

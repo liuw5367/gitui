@@ -51,10 +51,13 @@ export function Details(p: { w: Workbench; gutter: number }) {
     choose.set(false);
   });
   const more = signal("");
-  const long = signal(false);
+  const long = signal(false),
+    longTitle = signal(false);
   effect(() => {
     void w.selected();
     more.set("");
+    long.set(false);
+    longTitle.set(false);
   });
   return (
     <If when={w.selected()}>
@@ -114,12 +117,32 @@ export function Details(p: { w: Workbench; gutter: number }) {
                           fontFamily: uiFamily(),
                           fontSize: type.body,
                           fontWeight: 600,
+                          numberOfLines: more() ? undefined : 2,
+                          textOverflow: "ellipsis",
                           color: colors().ink,
                         }}
                       >
                         {commit().title}
                       </Text>
                     </Selectable>
+                    <View
+                      class="absolute inset-x-0"
+                      accessibilityElementsHidden
+                      style={{ opacity: 0, height: 0, overflow: "hidden" }}
+                    >
+                      <Text
+                        style={{
+                          fontFamily: uiFamily(),
+                          fontSize: type.body,
+                          fontWeight: 600,
+                          numberOfLines: 3,
+                          flexShrink: 0,
+                        }}
+                        onTextLayout={(e) => longTitle.set(e.lines.length > 2)}
+                      >
+                        {commit().title}
+                      </Text>
+                    </View>
                   </View>
                   <If when={!w.selectedStash()}>
                     <CopyButton
@@ -159,23 +182,23 @@ export function Details(p: { w: Workbench; gutter: number }) {
                       {w.detail().body}
                     </Text>
                   </View>
-                  <If when={long()}>
-                    <View class="flex-row">
-                      <Button
-                        small
-                        label={
-                          more()
-                            ? chinese()
-                              ? "收起"
-                              : "Show less"
-                            : chinese()
-                              ? "展开"
-                              : "Show more"
-                        }
-                        action={() => more.set(more() ? "" : commit().sha)}
-                      />
-                    </View>
-                  </If>
+                </If>
+                <If when={longTitle() || (!!w.detail().body && long())}>
+                  <View class="flex-row">
+                    <Button
+                      small
+                      label={
+                        more()
+                          ? chinese()
+                            ? "收起"
+                            : "Show less"
+                          : chinese()
+                            ? "展开"
+                            : "Show more"
+                      }
+                      action={() => more.set(more() ? "" : commit().sha)}
+                    />
+                  </View>
                 </If>
                 <Selectable>
                   <Text

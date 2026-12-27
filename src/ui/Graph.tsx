@@ -48,7 +48,7 @@ export function Graph(p: {
         function edge(id: string, outgoing: boolean, tone: number) {
           const active = focusedEdge(p.focus, p.index, id, outgoing);
           ctx.lineWidth = active ? 2.8 : 1.6;
-          ctx.globalAlpha = active || !p.focus ? 1 : p.focus.hover ? 0.38 : 0.72;
+          ctx.globalAlpha = active ? 1 : !p.focus ? 0.82 : p.focus.hover ? 0.38 : 0.65;
           ctx.strokeStyle = color(tone);
           ctx.beginPath();
         }

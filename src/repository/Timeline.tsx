@@ -62,6 +62,8 @@ export function Timeline(p: { w: Workbench }) {
   const listHeight = signal(0);
   const rowsHeight = () => displayRows().length * layout.historyRow;
   const wide = signal(true);
+  const showAuthor = signal(true);
+  const showDate = signal(true);
   const narrow = signal(false);
   const author = splitPreference("history.author", 105, 80, 200);
   const date = splitPreference("history.date.extra", 0, 0, 75);
@@ -84,10 +86,12 @@ export function Timeline(p: { w: Workbench }) {
     );
   }
   const dateWidth = () =>
-    narrow()
+    !showDate()
       ? 0
-      : (wide() ? date.value() : 0) +
-        Math.ceil(((settings().date === "Absolute" ? 145 : 85) * type.meta) / 12);
+      : narrow()
+        ? Math.ceil((76 * type.meta) / 12)
+        : (wide() ? date.value() : 0) +
+          Math.ceil(((settings().date === "Absolute" ? 145 : 85) * type.meta) / 12);
   const shaWidth = () => Math.ceil((58 * type.small) / 11);
   let ref: ListRef | undefined;
   let delay: number | undefined;
@@ -340,7 +344,11 @@ export function Timeline(p: { w: Workbench }) {
     <View
       class="flex-1"
       onLayout={(e) => {
-        wide.set(e.bounds.size.width > 670);
+        // 收窄时依次让出 SHA、作者、时间的位置，优先保证提交说明可读。
+        const width = e.bounds.size.width;
+        wide.set(width > 670);
+        showAuthor.set(width >= 560);
+        showDate.set(width >= 375);
         narrow.set(e.bounds.size.width < 530);
       }}
     >
@@ -618,19 +626,27 @@ export function Timeline(p: { w: Workbench }) {
               action={() => p.w.jump(p.w.exactSha())}
             />
           </If>
-          <If when={wide()}>
+          <If when={showAuthor()}>
             <View class="self-stretch justify-center" style={{ width: author.value() }}>
               {grip(author)}
               <Label text={t("Author")} size="meta" tone="muted" />
             </View>
           </If>
-          <View class="self-stretch justify-center" style={{ width: dateWidth() }}>
-            <If when={wide()}>{grip(date)}</If>
-            <Label text={t("Date")} size="meta" tone="muted" />
-          </View>
-          <View style={{ width: shaWidth() }}>
-            <Label text={t("SHA")} size="meta" tone="muted" />
-          </View>
+          <If when={showDate()}>
+            <View
+              testID="history-date"
+              class="self-stretch justify-center"
+              style={{ width: dateWidth() }}
+            >
+              <If when={wide()}>{grip(date)}</If>
+              <Label text={t("Date")} size="meta" tone="muted" />
+            </View>
+          </If>
+          <If when={wide()}>
+            <View testID="history-sha" style={{ width: shaWidth() }}>
+              <Label text={t("SHA")} size="meta" tone="muted" />
+            </View>
+          </If>
         </View>
         <If when={!p.w.history().length && !p.w.busy().includes("History")}>
           <View class="items-center py-8">
@@ -845,21 +861,32 @@ export function Timeline(p: { w: Workbench }) {
                       )}
                     </If>
                     <Label text={c().title || "(no subject)"} size="meta" grow />
-                    <If when={wide()}>
+                    <If when={showAuthor()}>
                       <View style={{ width: author.value() }}>
                         <Label text={c().author} size="meta" tone="muted" />
                       </View>
                     </If>
-                    <View style={{ width: dateWidth() }}>
-                      <Label
-                        text={formatDate(c().time, false, wide() ? settings().date : "Compact")}
-                        size="meta"
-                        tone="muted"
-                      />
-                    </View>
-                    <View style={{ width: shaWidth() }}>
-                      <HistorySha value={stashes().get(c().sha)?.oid ?? c().sha} />
-                    </View>
+                    <If when={showDate()}>
+                      <View
+                        style={{ width: dateWidth() }}
+                        tooltip={<Hint label={formatDate(c().time, true, "Absolute")} />}
+                      >
+                        <Label
+                          text={formatDate(
+                            c().time,
+                            false,
+                            wide() ? settings().date : narrow() ? "Relative" : "Compact",
+                          )}
+                          size="meta"
+                          tone="muted"
+                        />
+                      </View>
+                    </If>
+                    <If when={wide()}>
+                      <View style={{ width: shaWidth() }}>
+                        <HistorySha value={stashes().get(c().sha)?.oid ?? c().sha} />
+                      </View>
+                    </If>
                   </If>
                 </If>
               </View>
