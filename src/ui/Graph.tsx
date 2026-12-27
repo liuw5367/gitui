@@ -31,6 +31,7 @@ export function Graph(p: {
   focus?: GraphFocus;
   index: number;
   selected?: boolean;
+  folded?: boolean;
 }) {
   return (
     <Canvas
@@ -80,6 +81,11 @@ export function Graph(p: {
         if (outside) {
           ctx.fillStyle = p.selected || p.head ? colors().accent : color(row.tone);
           ctx.fillRect(p.width - 4, mid - 3, 4, 6);
+          return;
+        }
+        if (p.folded) {
+          ctx.fillStyle = color(row.tone);
+          for (const y of [-4, 0, 4]) ctx.fillRect(node - 2, mid + y - 1, 4, 2);
           return;
         }
         const ring = (radius: number, tint: string, width: number) => {

@@ -140,3 +140,46 @@ export function graphWidth(rows: Map<string, Lane>, limit: number) {
   }
   return 16 + 12 * last;
 }
+
+// 仅压缩两端都有已加载邻居、没有其他入边的直线段。每段留一个真实提交作为阅读锚点。
+export function linearRuns(
+  rows: Pick<Commit, "sha" | "parents">[],
+  lanes: Map<string, Lane>,
+  keep: Set<string>,
+) {
+  const children = new Map<string, number>();
+  for (const row of rows)
+    for (const parent of row.parents) children.set(parent, (children.get(parent) ?? 0) + 1);
+  const result: string[][] = [];
+  let run: string[] = [];
+  function flush() {
+    if (run.length >= 5) result.push(run);
+    run = [];
+  }
+  for (let i = 1; i + 1 < rows.length; i++) {
+    const { sha, parents } = rows[i],
+      lane = lanes.get(sha),
+      above = rows[i - 1];
+    if (
+      run.length === 12 ||
+      keep.has(sha) ||
+      sha.startsWith("stash:") ||
+      above.parents.length !== 1 ||
+      above.parents[0] !== sha ||
+      children.get(sha) !== 1 ||
+      parents.length !== 1 ||
+      parents[0] !== rows[i + 1].sha ||
+      !lane ||
+      lane.join ||
+      lane.column !== lane.outgoing[0] ||
+      lane.column >= 9 ||
+      !lane.incomingIds.includes(sha)
+    ) {
+      flush();
+      continue;
+    }
+    run.push(sha);
+  }
+  flush();
+  return result;
+}

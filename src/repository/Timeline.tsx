@@ -11,7 +11,7 @@ import { t } from "../settings/i18n";
 import { settings } from "../settings/store";
 import { formatDate } from "../settings/format";
 import { context, refMenu } from "./BranchMenu";
-import { graph, graphWidth as laneWidth } from "../git/graph";
+import { graph, linearRuns, graphWidth as laneWidth } from "../git/graph";
 import { groupBadges, RefBadges } from "../ui/RefBadges";
 import { Graph } from "../ui/Graph";
 import { HistorySha } from "../ui/Sha";
@@ -60,7 +60,7 @@ export function Timeline(p: { w: Workbench }) {
   // 原生 List 预建多屏单元格，离开可见区的行只保留标题和交互。
   const windowRows = signal({ first: 0, last: 24 });
   const listHeight = signal(0);
-  const rowsHeight = () => historyRows().length * layout.historyRow;
+  const rowsHeight = () => displayRows().length * layout.historyRow;
   const wide = signal(true);
   const narrow = signal(false);
   const author = splitPreference("history.author", 105, 80, 200);
@@ -235,11 +235,66 @@ export function Timeline(p: { w: Workbench }) {
   }
   const graphWidth = computed(() => laneWidth(lanes(), wide() ? 9 : narrow() ? 4 : 6));
   const badges = computed(() => groupBadges(p.w.refs()));
+  const folded = signal<string[][]>([]);
+  effect(() => {
+    void p.w;
+    folded.set([]);
+    hover.set("");
+  });
+  function canFold(run: string[]) {
+    return run.every(
+      (sha) => !picked().has(sha) && p.w.selected()?.sha !== sha && p.w.target()?.sha !== sha,
+    );
+  }
+  const foldable = computed(() => {
+    if (!showGraph() || p.w.filtered() || p.w.exclusive() || p.w.range()) return [];
+    const keep = new Set(badges().keys());
+    keep.add(p.w.headSha());
+    return linearRuns(historyRows(), lanes(), keep);
+  });
+  // 只保留用户主动折叠且仍与当前拓扑一致的区段，追加页面不会自动隐藏新加载的提交。
+  const shownFolds = computed(() => {
+    if (!folded().length) return [];
+    const starts = new Map(foldable().map((run) => [run[0], run]));
+    return folded().filter((run) => {
+      const current = starts.get(run[0]);
+      return (
+        current?.length === run.length && run.every((sha, i) => sha === current[i]) && canFold(run)
+      );
+    });
+  });
+  effect(() => {
+    const valid = shownFolds();
+    if (valid.length !== folded().length) folded.set(valid);
+  });
+  const summaries = computed(() => new Map(shownFolds().map((run) => [run[0], run])));
+  const displayRows = computed(() => {
+    if (!shownFolds().length) return historyRows();
+    const hidden = new Set(shownFolds().flatMap((run) => run.slice(1)));
+    return historyRows().filter((c) => !hidden.has(c.sha));
+  });
+  function changeFolds(runs: string[][]) {
+    const top = p.w.historyTop;
+    hover.set("");
+    folded.set(runs);
+    if (top) p.w.scrollAnchor.set({ sha: runs.find((run) => run.includes(top))?.[0] ?? top });
+  }
+  function toggleFolds() {
+    changeFolds(shownFolds().length ? [] : foldable().filter(canFold));
+  }
+  function expand(first: string) {
+    changeFolds(shownFolds().filter((run) => run[0] !== first));
+  }
+  function rawIndex(sha: string) {
+    return stashes().has(sha)
+      ? stashRows().findIndex((s) => s.sha === sha)
+      : p.w.historyIndex(sha) + stashRows().length;
+  }
   // 刷新时按可见行定位，保持分支目标、提交多选及当前比较不变。
   effect(() => {
     const anchor = p.w.scrollAnchor();
     if (!anchor) return;
-    const index = historyRows().findIndex((row) => row.sha === anchor.sha);
+    const index = displayRows().findIndex((row) => row.sha === anchor.sha);
     p.w.scrollAnchor.set(null);
     if (index >= 0) ref?.scrollToIndex({ index, viewPosition: 0, animated: false });
   });
@@ -252,7 +307,8 @@ export function Timeline(p: { w: Workbench }) {
   effect(() => {
     const target = p.w.target();
     if (!target || scrolled === target || p.w.busy().includes("History")) return;
-    const index = historyRows().findIndex((c) => c.sha === (target.top || target.sha));
+    let index = displayRows().findIndex((c) => c.sha === (target.top || target.sha));
+    if (index < 0 && target.top) index = displayRows().findIndex((c) => c.sha === target.sha);
     if (index >= 0) {
       const timer = setTimeout(() => {
         ref?.scrollToIndex({ index, viewPosition: target.top ? 0 : 0.35, animated: false });
@@ -267,8 +323,12 @@ export function Timeline(p: { w: Workbench }) {
     const i = current < 0 ? (delta > 1 ? last : 0) : Math.max(0, Math.min(last, current + delta));
     if (i === current) return;
     if (p.w.history()[i]) {
-      p.w.select(p.w.history()[i], { platform: false, shift });
-      ref?.scrollToIndex({ index: i + stashRows().length, viewPosition: 0.5, animated: false });
+      const row = p.w.history()[i];
+      const compressed = shownFolds().length > 0;
+      p.w.select(row, { platform: false, shift });
+      if (compressed) p.w.target.set({ sha: row.sha });
+      else
+        ref?.scrollToIndex({ index: i + stashRows().length, viewPosition: 0.5, animated: false });
     }
   }
   const versionIndex = () => p.w.historyIndex(p.w.selected()?.sha);
@@ -540,6 +600,16 @@ export function Timeline(p: { w: Workbench }) {
             size="meta"
             grow
           />
+          <If when={foldable().some(canFold)}>
+            <Button
+              compact
+              tiny
+              icon={shownFolds().length ? "UnfoldVertical" : "FoldVertical"}
+              selected={shownFolds().length > 0}
+              label={shownFolds().length ? "Expand linear history" : "Collapse linear history"}
+              action={toggleFolds}
+            />
+          </If>
           <If when={!!p.w.exactSha() && !p.w.fileScope()}>
             <Button
               small
@@ -580,14 +650,15 @@ export function Timeline(p: { w: Workbench }) {
             onLoadMoreAtStart={() => p.w.loadHistory({ direction: "newer" })}
             class="flex-1"
             maintainVisibleContentPosition={{}}
-            each={historyRows()}
+            each={displayRows()}
             onViewableItemsChange={({ viewableItems }) => {
               if (!viewableItems.length) return;
-              hover.set("");
               const indices = viewableItems.map((item) => item.index);
               const first = Math.min(...indices),
                 last = Math.max(...indices);
-              p.w.historyTop = historyRows()[first]?.sha ?? "";
+              const rows = displayRows();
+              if (hover() && !indices.some((i) => rows[i]?.sha === hover())) hover.set("");
+              p.w.historyTop = rows[first]?.sha ?? "";
               if (first >= windowRows().first + 2 && last <= windowRows().last - 2) return;
               windowRows.set({ first: first - 6, last: last + 6 });
             }}
@@ -643,19 +714,29 @@ export function Timeline(p: { w: Workbench }) {
                       ? colors().chip
                       : undefined,
                 }}
-                onContextMenu={(e) => rowMenu(c(), e)}
+                onContextMenu={(e) => {
+                  if (!summaries().has(c().sha)) rowMenu(c(), e);
+                }}
+                accessibilityLabel={
+                  summaries().has(c().sha) ? "Expand commits " + shortSha(c().sha) : undefined
+                }
                 tooltip={
                   <Hint
                     label={
-                      stashes().has(c().sha)
-                        ? c().title
-                        : c().title + " · " + c().author + " <" + c().email + ">"
+                      summaries().has(c().sha)
+                        ? t("Expand linear history")
+                        : stashes().has(c().sha)
+                          ? c().title
+                          : c().title + " · " + c().author + " <" + c().email + ">"
                     }
                   />
                 }
                 role="button"
                 focusable
                 onPress={(e) => {
+                  if (summaries().has(c().sha)) return expand(c().sha);
+                  // 跨折叠区间的 Shift 操作先展开，避免隐式选中不可见提交。
+                  if (e.modifiers.shift && shownFolds().length) return changeFolds([]);
                   const stash = stashes().get(c().sha);
                   ref?.focus();
                   if (stash) p.w.selectStash(stash, c());
@@ -667,96 +748,116 @@ export function Timeline(p: { w: Workbench }) {
                 }}
               >
                 <If
-                  when={index() >= windowRows().first && index() <= windowRows().last}
-                  else={<Label text={c().title || "(no subject)"} size="meta" grow />}
+                  when={!summaries().has(c().sha)}
+                  else={
+                    <View class="flex-row items-center gap-3 flex-1">
+                      <Graph
+                        row={lanes().get(c().sha)!}
+                        index={rawIndex(c().sha)}
+                        width={graphWidth()}
+                        folded
+                      />
+                      <Icon name="UnfoldVertical" size={12} color={colors().muted} />
+                      <Label
+                        text={String(summaries().get(c().sha)?.length ?? 0) + " " + t("commits")}
+                        tone="accent"
+                        size="meta"
+                      />
+                    </View>
+                  }
                 >
                   <If
-                    when={showGraph() && lanes().has(c().sha)}
-                    else={
-                      <Icon
-                        name={c().parents.length > 1 ? "GitMerge" : "GitCommitHorizontal"}
-                        color={colors().accent}
-                      />
-                    }
+                    when={index() >= windowRows().first && index() <= windowRows().last}
+                    else={<Label text={c().title || "(no subject)"} size="meta" grow />}
                   >
-                    <View
-                      accessibilityLabel="Commit graph"
-                      onMouseEnter={() => hover.set(c().sha)}
-                      onMouseLeave={() => {
-                        if (hover() === c().sha) hover.set("");
-                      }}
-                      tooltip={
-                        <Hint
-                          label={[
-                            describe(c().sha),
-                            ...c().parents.map(
-                              (id, i) =>
-                                t("Parent") +
-                                " " +
-                                (i + 1) +
-                                " · " +
-                                describe(id) +
-                                (i < 2 && c().parents.length > 1 ? (i ? "  ⇧→" : "  ⇧←") : ""),
-                            ),
-                          ].join("\n")}
+                    <If
+                      when={showGraph() && lanes().has(c().sha)}
+                      else={
+                        <Icon
+                          name={c().parents.length > 1 ? "GitMerge" : "GitCommitHorizontal"}
+                          color={colors().accent}
                         />
                       }
-                      role="image"
-                      testID={"graph:" + shortSha(c().sha)}
-                      onContextMenu={(e) => rowMenu(c(), e)}
                     >
-                      <Graph
-                        index={index()}
-                        focus={focus()}
-                        child={
-                          !!children()
-                            .get(focus()?.sha ?? "")
-                            ?.includes(c().sha)
+                      <View
+                        accessibilityLabel="Commit graph"
+                        onMouseEnter={() => hover.set(c().sha)}
+                        onMouseLeave={() => {
+                          if (hover() === c().sha) hover.set("");
+                        }}
+                        tooltip={
+                          <Hint
+                            label={[
+                              describe(c().sha),
+                              ...c().parents.map(
+                                (id, i) =>
+                                  t("Parent") +
+                                  " " +
+                                  (i + 1) +
+                                  " · " +
+                                  describe(id) +
+                                  (i < 2 && c().parents.length > 1 ? (i ? "  ⇧→" : "  ⇧←") : ""),
+                              ),
+                            ].join("\n")}
+                          />
                         }
-                        row={lanes().get(c().sha)!}
-                        width={graphWidth()}
-                        parent={focus()?.parents.has(c().sha)}
-                        selected={p.w.selected()?.sha === c().sha}
+                        role="image"
+                        testID={"graph:" + shortSha(c().sha)}
+                        onContextMenu={(e) => rowMenu(c(), e)}
+                      >
+                        <Graph
+                          index={rawIndex(c().sha)}
+                          focus={focus()}
+                          child={
+                            !!children()
+                              .get(focus()?.sha ?? "")
+                              ?.includes(c().sha)
+                          }
+                          row={lanes().get(c().sha)!}
+                          width={graphWidth()}
+                          parent={focus()?.parents.has(c().sha)}
+                          selected={p.w.selected()?.sha === c().sha}
+                          head={c().sha === p.w.headSha()}
+                        />
+                      </View>
+                    </If>
+                    <If when={c().sha === p.w.headSha() || badges().has(c().sha)}>
+                      <RefBadges
+                        lane={lanes().get(c().sha)?.tone}
+                        narrow={narrow()}
+                        context={p.w.fileScope() ? undefined : refActions}
                         head={c().sha === p.w.headSha()}
+                        items={badges().get(c().sha) ?? []}
+                        wide={wide()}
                       />
-                    </View>
-                  </If>
-                  <If when={c().sha === p.w.headSha() || badges().has(c().sha)}>
-                    <RefBadges
-                      lane={lanes().get(c().sha)?.tone}
-                      narrow={narrow()}
-                      context={p.w.fileScope() ? undefined : refActions}
-                      head={c().sha === p.w.headSha()}
-                      items={badges().get(c().sha) ?? []}
-                      wide={wide()}
-                    />
-                  </If>
-                  <If when={stashes().get(c().sha)}>
-                    {(stash) => (
+                    </If>
+                    <If when={stashes().get(c().sha)}>
+                      {(stash) => (
+                        <Label
+                          text={"stash@{" + stash().index + "}"}
+                          tone="accent"
+                          size="small"
+                          bold
+                        />
+                      )}
+                    </If>
+                    <Label text={c().title || "(no subject)"} size="meta" grow />
+                    <If when={wide()}>
+                      <View style={{ width: author.value() }}>
+                        <Label text={c().author} size="meta" tone="muted" />
+                      </View>
+                    </If>
+                    <View style={{ width: dateWidth() }}>
                       <Label
-                        text={"stash@{" + stash().index + "}"}
-                        tone="accent"
-                        size="small"
-                        bold
+                        text={formatDate(c().time, false, wide() ? settings().date : "Compact")}
+                        size="meta"
+                        tone="muted"
                       />
-                    )}
-                  </If>
-                  <Label text={c().title || "(no subject)"} size="meta" grow />
-                  <If when={wide()}>
-                    <View style={{ width: author.value() }}>
-                      <Label text={c().author} size="meta" tone="muted" />
+                    </View>
+                    <View style={{ width: shaWidth() }}>
+                      <HistorySha value={stashes().get(c().sha)?.oid ?? c().sha} />
                     </View>
                   </If>
-                  <View style={{ width: dateWidth() }}>
-                    <Label
-                      text={formatDate(c().time, false, wide() ? settings().date : "Compact")}
-                      size="meta"
-                      tone="muted"
-                    />
-                  </View>
-                  <View style={{ width: shaWidth() }}>
-                    <HistorySha value={stashes().get(c().sha)?.oid ?? c().sha} />
-                  </View>
                 </If>
               </View>
             )}

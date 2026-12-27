@@ -317,3 +317,15 @@ test("a side branch reaching the ancestor first joins the primary lane across pa
   expect(rows.get("root")!.incoming).toEqual([0]);
   expect(rows.get("root")!.tone).toBe(main.tone);
 });
+
+import { linearRuns } from "../src/git/graph";
+test("folds only straight interior runs, retaining refs, merges, and fork points", () => {
+  const rows = Array.from({ length: 42 }, (_, i) => ({ sha: String(i), parents: [String(i + 1)] }));
+  rows[7].parents.push("22");
+  const runs = linearRuns(rows, graph(rows), new Set(["14", "30"]));
+  const hidden = new Set(runs.flat());
+  for (const sha of ["0", "7", "14", "22", "30", "41"]) expect(hidden.has(sha)).toBe(false);
+  expect(hidden.has("36")).toBe(true);
+  expect(runs.every((run) => run.length >= 5 && run.length <= 12)).toBe(true);
+  expect(linearRuns(rows, new Map(), new Set())).toEqual([]);
+});
