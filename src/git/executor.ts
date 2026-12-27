@@ -6,7 +6,7 @@ import { exportScript } from "./exportBlob";
 import { checkName, fileScript } from "./fileOperation";
 import { runtime } from "../settings/tools";
 import { promptHelper, remoteOperation, cleanRemoteMessage } from "./askPass";
-import { commandOutputLimit, formatCommand, redactArgument, type CommandLog } from "./commandLog";
+import { commandOutputLimit, formatCommand, type CommandLog } from "./commandLog";
 import { imageScript } from "./imageScript";
 import { run, spawn } from "process";
 
@@ -505,7 +505,9 @@ export class Git {
         return reject(Error(unsupported));
       }
       const tools = !windows && executable === "git" ? this.tools : undefined;
-      const auth = !windows && executable === "git" && remoteOperation(operation);
+      // Windows 不注入 macOS 凭据助手，但同样要清理远端输出。
+      const remote = executable === "git" && remoteOperation(operation);
+      const auth = !windows && remote;
       const wrapped = !!tools || !!opts.indexFile || auth;
       const child = spawn(
         wrapped ? "env" : executable,
@@ -542,7 +544,7 @@ export class Git {
       };
       child.on("stderr", (text) => {
         if (command) capture("err", text);
-        error = (error + text).slice(0, auth ? 8192 : 1024);
+        error = (error + text).slice(0, remote ? 8192 : 1024);
       });
       child.on("stdout", (text) => {
         if (command) capture("out", text);
@@ -561,6 +563,12 @@ export class Git {
       child.on("exit", (e) => {
         this.tasks.delete(stop);
         const code = e.code ?? null;
+        if (remote) {
+          failure = cleanRemoteMessage(failure || e.error || "");
+          error = cleanRemoteMessage(error);
+          capturedOut = cleanRemoteMessage(capturedOut);
+          capturedErr = cleanRemoteMessage(capturedErr);
+        }
         // 忽略常规探测的空结果和 diff --no-index 表示不同的返回码。
         const failed = !!(failure || e.error || (code !== 0 && !(code === 1 && noIndex && output)));
         if (
@@ -580,13 +588,6 @@ export class Git {
             ms: Date.now() - started,
             error: failed ? failure || e.error || error || e.signal || "failed" : undefined,
           });
-        if (auth) {
-          // Git 可能在取消提示时回显整段 helper 命令。只清洗远端消息，不修改文件或补丁内容。
-          const sanitize = (value: string) => redactArgument(cleanRemoteMessage(value));
-          error = sanitize(error);
-          capturedOut = sanitize(capturedOut);
-          capturedErr = sanitize(capturedErr);
-        }
         // 命令日志只保存在内存中；完整命令在格式化时脱敏 URL 凭据，stdin 不记录。
         if (command)
           this.log?.(
