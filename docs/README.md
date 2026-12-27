@@ -2,7 +2,10 @@
 
 ## 开始使用
 
+操作示例默认使用 macOS 的菜单和快捷键。Windows x64 试用包使用 Git 暂存区，不能切换到 Changelists。请先查看 [Windows 安装与功能限制](../README.md#windows-x64-试用包)和[快捷键差异](settings.md#快捷键)。
+
 - [下载安装](../README.md#下载安装) · [打开和关闭仓库窗口](usage.md#启动和关闭)
+- [准备一次提交](usage.md#准备一次提交) · [选择撤销方式](usage.md#如何选择撤销方式)
 - [日常操作](usage.md) · [快捷键](settings.md#快捷键) · [查找操作](usage.md#查找操作与弹窗)
 - [设置和自动更新](settings.md) · [常见问题](settings.md#常见问题) · [应用日志](settings.md#应用日志)
 
