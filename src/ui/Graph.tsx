@@ -95,10 +95,10 @@ export function Graph(p: {
           ctx.lineWidth = width;
           ctx.stroke();
         };
-        if (p.selected) ring(6.4, colors().accent, 1.8);
-        else if (p.focus?.index === p.index) ring(6, colors().accent, 1.5);
-        else if (p.parent || p.child) ring(5.5, p.parent ? colors().accent : color(row.tone), 1);
         const tint = p.head ? colors().accent : color(row.tone);
+        if (p.selected) ring(6.4, tint, 1.8);
+        else if (p.focus?.index === p.index) ring(6, tint, 1.5);
+        else if (p.parent || p.child) ring(5.5, tint, 1);
         ctx.beginPath();
         const radius = p.head ? 4.1 : row.merge ? 3.8 : 3;
         ctx.arc(node, mid, radius, 0, Math.PI * 2);
