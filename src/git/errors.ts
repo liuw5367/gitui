@@ -1,10 +1,27 @@
 // 先匹配 Git 的具体原因，再匹配操作系统通用错误。诊断文件只写入类别。
 const patterns = {
   cancelled: ["git authentication dialog' told us to quit"],
-  ssh: [
-    "permission denied (publickey",
+  hostKey: [
     "host key verification failed",
+    "remote host identification has changed",
+    "no matching host key type found",
+  ],
+  agent: [
+    "agent refused operation",
+    "sign_and_send_pubkey: signing failed",
+    "too many authentication failures",
     "could not open a connection to your authentication agent",
+  ],
+  ssh: ["permission denied (publickey", "no such identity:", "bad permissions: ignore key"],
+  remoteHook: ["pre-receive hook declined", "update hook declined"],
+  hookPath: [
+    "node: command not found",
+    "npx: command not found",
+    "node: no such file or directory",
+    "node: not found",
+    "npx: not found",
+    "pnpm: not found",
+    "npm: not found",
   ],
   authentication: [
     "authentication failed",
@@ -58,9 +75,25 @@ const hints: Partial<Record<ReturnType<typeof reason>, [string, string]>> = {
     "Sign-in cancelled. Run the operation again to sign in.",
     "已取消登录。重新执行操作即可再次登录。",
   ],
+  hostKey: [
+    "Verify the server fingerprint with the administrator before updating known_hosts.",
+    "请先向管理员核实服务器指纹，再检查 known_hosts 中的主机记录。",
+  ],
+  agent: [
+    "Check the SSH agent, unlock the key and verify the identity configured for this host.",
+    "请检查 SSH 代理，解锁密钥并核对该主机使用的身份。",
+  ],
+  remoteHook: [
+    "The server rejected the update. Check the remote policy and the output in Git Console.",
+    "服务器钩子拒绝了更新。请查看 Git 控制台的远端输出并核对仓库规则。",
+  ],
+  hookPath: [
+    "Check Node and npx in Settings → Tools. Hooks inherit the app PATH and may not load your shell profile.",
+    "请在设置 → 工具中检查 Node 和 npx。钩子继承应用的 PATH，可能未加载终端配置。",
+  ],
   ssh: [
-    "Check the SSH host key, agent and repository access.",
-    "请检查 SSH 主机密钥、代理和仓库访问权限。",
+    "Check the SSH key, remote username and repository access.",
+    "请核对 SSH 密钥、远端用户名和仓库访问权限。",
   ],
   authentication: [
     "Check the account, token and saved credentials for this remote.",

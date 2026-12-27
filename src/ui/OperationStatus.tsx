@@ -1,5 +1,5 @@
 import { Spinner } from "./Spinner";
-import { View } from "nsh";
+import { cleanup, signal, View } from "nsh";
 import { colors } from "../design/theme";
 import { t } from "../settings/i18n";
 import { Hint, Label } from "./Controls";
@@ -7,10 +7,14 @@ import { Icon } from "./Icon";
 
 // 顶部工具栏 Fetch 左侧的写入进度胶囊；等待状态不挤占分支与同步操作。
 export function OperationStatus(p: { label: string; cancel?: () => void; narrow?: boolean }) {
+  const started = Date.now();
+  const seconds = signal(0);
+  const timer = setInterval(() => seconds.set(Math.floor((Date.now() - started) / 1000)), 1000);
+  cleanup(() => clearInterval(timer));
   return (
     <View
       testID="operation-status"
-      accessibilityLiveRegion="polite"
+
       class="flex-row items-center gap-1.5 pl-2"
       style={{
         height: 24,
@@ -23,7 +27,12 @@ export function OperationStatus(p: { label: string; cancel?: () => void; narrow?
       }}
     >
       <Spinner size={12} />
-      <Label text={t(p.label) + "…"} tone="accent" size="meta" bold />
+      <View accessibilityLiveRegion="polite">
+        <Label text={t(p.label) + "…"} tone="accent" size="meta" bold />
+      </View>
+      <If when={seconds() >= 3}>
+        <Label text={seconds() + "s"} tone="muted" size="meta" />
+      </If>
       <If when={!!p.cancel}>
         <View
           role="button"
