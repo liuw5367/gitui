@@ -65,6 +65,12 @@ Review conflicts 保留当前冲突文件，返回时优先打开最近处理的
 - 解决文件不会自动继续操作。重新打开仓库后读取 Git 状态恢复操作栏。Continue 要求没有冲突并直接执行，Mark resolved 经文件面板确认后暂存磁盘版本；Skip 仅用于变基或 Cherry-pick。Abort 和 Skip 会丢弃解决编辑，均需要再次确认。
 - 运行 python3 scripts/integration/conflicts.py 验证双方取舍、删除冲突的 DiffView 渲染与完整工具栏（变更导航、布局、Soft Wrap、全文折叠）、二进制摘要、手动解决、无操作遗留冲突和取消确认。运行 python3 scripts/integration/branches.py conflict 与 python3 scripts/integration/rewrite.py conflict 验证原有恢复流程。所有写操作使用独立临时仓库。
 
+## 检查合并草稿
+
+冲突导航菜单按自动合并、手动解决和待解决分类，可逐类跳转。中栏标明当前块采用的内容。通过 Conflict view 选择 Result vs base、Result vs left 或 Result vs right 可以只读比较完整草稿。共同祖先不可用时隐藏对应选项。返回合并视图保留草稿和块撤销记录，审查本身不写入文件或暂存区。
+
+有多个冲突文件时，点击操作栏的 Analyze conflicts 按钮可按文件查看自动合并候选和需人工检查的块数。已有草稿单独列出。分析不暂存、不写文件，也不会覆盖草稿。选择文件时重新读取冲突内容，逐个确认后再处理下一个文件。
+
 ## 三栏联动
 
 三栏始终展示完整结果。左右将冲突块替换为各自的内容，保留共同的非冲突上下文和已有手工修改。原生 DiffView 标示左侧删除、右侧新增。这里对照的是当前工作区冲突的两种处理方式，不等同于两条分支的原始文件快照。中间为实际合并结果，可切换到仅显示结果。
@@ -104,9 +110,3 @@ Manage stashes 支持完整储藏列表、第三父提交中的未跟踪文件�
 - `python3 scripts/performance/memory.py --surface merge --cycles 50` 检查关闭后残留的挂载、会话、行和 Git 任务。常驻内存变化见[性能记录](performance.md)。
 
 原生自动定位能检查延迟回调造成的回跳。实机复查时，先在左栏快速滚动，在惯性结束前切到右栏反向滚动，再在中栏接受变长块。确认松手后视口静止，关闭联动后其余栏保持原位。
-
-### 检查合并草稿
-
-冲突导航菜单按自动合并、手动解决和待解决分类，可逐类跳转。中栏标明当前块采用的内容。通过 Conflict view 选择 Result vs base、Result vs left 或 Result vs right 可以只读比较完整草稿。共同祖先不可用时隐藏对应选项。返回合并视图保留草稿和块撤销记录，审查本身不写入文件或暂存区。
-
-有多个冲突文件时，点击操作栏的 Analyze conflicts 按钮可按文件查看自动合并候选和需人工检查的块数。已有草稿单独列出。分析不暂存、不写文件，也不会覆盖草稿。选择文件时重新读取冲突内容，逐个确认后再处理下一个文件。
