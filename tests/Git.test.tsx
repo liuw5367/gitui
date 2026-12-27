@@ -203,3 +203,25 @@ test("identical image objects decode once while working tree paths stay independ
   await images(git, sides, -1);
   expect(calls).toBe(3);
 });
+
+import { Git } from "../src/git/executor";
+import { workingChanges, statistics } from "../src/git/changes";
+test("refresh reuses only the current HEAD, skips clean scans and leaves write checks independent", async () => {
+  const git = new Git(".");
+  const calls: string[][] = [];
+  git.run = async (args) => {
+    calls.push(args);
+    return args[0] === "diff" ? "M\0x\0" : "abc\n";
+  };
+  const fresh = status("?? new\0".repeat(201));
+  expect(await workingChanges(git, [], "abc")).toEqual([]);
+  expect((await workingChanges(git, fresh, "abc")) === fresh).toBe(true);
+  expect((await statistics(git, fresh)) === fresh).toBe(true);
+  expect(calls.length).toBe(0);
+  const work = status(" M x\0");
+  expect((await workingChanges(git, work, "abc"))[0].baseline).toBe("abc");
+  expect(calls[0].includes("abc")).toBe(true);
+  await workingChanges(git, work, "");
+  await workingChanges(git, work);
+  expect(calls.map((c) => c[0])).toEqual(["diff", "hash-object", "diff", "rev-parse", "diff"]);
+});

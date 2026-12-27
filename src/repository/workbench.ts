@@ -1783,7 +1783,9 @@ export class Workbench extends Session {
         void this.readPreview(
           "Staging Diff",
           async (git) => {
-            const head = await git.run(["rev-parse", "--verify", "HEAD"]).catch(() => "");
+            const head =
+              this.commitState()?.head ??
+              (await git.run(["rev-parse", "--verify", "HEAD"]).catch(() => ""));
             const baseline =
               head.trim() ||
               (await git.run(["hash-object", "-t", "tree", "--stdin"], { input: "" })).trim();
@@ -1892,7 +1894,7 @@ export class Workbench extends Session {
           ),
           commitState(git),
         ]);
-        const rows = lists.staging ? raw : await workingChanges(git, raw);
+        const rows = lists.staging ? raw : await workingChanges(git, raw, state.head);
         const splits = new Map<string, Split>();
         const branch = state.branch || state.head;
         const dropped: string[] = [];

@@ -14,14 +14,19 @@ export async function changes(git: Git) {
   return status(data);
 }
 // Changelists 只看 HEAD 与磁盘的净变化；真实索引仅用于识别新文件和冲突。
-export async function workingChanges(git: Git, rows: Change[]) {
-  let base = "HEAD";
-  try {
-    await git.run(["rev-parse", "--verify", "HEAD"]);
-  } catch (error) {
-    if (!(error instanceof GitFailure) || error.code !== 128) throw error;
-    base = (await git.run(["hash-object", "-t", "tree", "--stdin"], { input: "" })).trim();
+export async function workingChanges(git: Git, rows: Change[], snapshotHead?: string) {
+  // 仅界面刷新传入本轮 commitState。写操作仍独立验证 HEAD 和工作树。
+  if (snapshotHead !== undefined && rows.every((f) => f.source === "untracked")) return rows;
+  let base = snapshotHead;
+  if (base === undefined) {
+    try {
+      await git.run(["rev-parse", "--verify", "HEAD"]);
+      base = "HEAD";
+    } catch (error) {
+      if (!(error instanceof GitFailure) || error.code !== 128) throw error;
+    }
   }
+  if (!base) base = (await git.run(["hash-object", "-t", "tree", "--stdin"], { input: "" })).trim();
   const raw = await git.run([
     "diff",
     ...diffFlags,
@@ -68,7 +73,7 @@ export async function statistics(git: Git, files: Change[]) {
   }
   const fresh = files.filter((f) => f.source === "untracked" && !f.path.endsWith("/"));
   // 未跟踪项每个文件都需要一次独立 Git diff。大批量生成文件保留未知行数，提交预览按实际树统一统计。
-  if (fresh.length > 200) return files.map((f) => result.get(f) ?? f);
+  if (fresh.length > 200) return result.size ? files.map((f) => result.get(f) ?? f) : files;
   let next = 0;
   await Promise.all(
     Array.from({ length: Math.min(fresh.length, 4) }, async () => {
@@ -100,5 +105,5 @@ export async function statistics(git: Git, files: Change[]) {
       }
     }),
   );
-  return files.map((f) => result.get(f) ?? f);
+  return result.size ? files.map((f) => result.get(f) ?? f) : files;
 }
