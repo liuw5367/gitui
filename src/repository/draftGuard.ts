@@ -29,6 +29,7 @@ export async function saveDraftFiles(
       }
     },
     true,
+    "changes",
   );
   if (failed) throw Error(failed);
   if (paths.some((path) => w.fileDrafts.has(path))) throw Error("Save was interrupted");

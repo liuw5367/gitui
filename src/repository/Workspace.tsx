@@ -564,12 +564,14 @@ function SessionToolbar(
   let active = lifecycle() === "active";
   effect(() => {
     const next = lifecycle() === "active";
-    if (!active && next) {
-      const timer = setTimeout(refresh, 200);
-      active = next;
-      return () => clearTimeout(timer);
-    }
+    if (!active && next) w.activationPending.set(true);
+    if (!next) w.activationPending.set(false);
     active = next;
+  });
+  effect(() => {
+    if (!w.activationPending() || refreshing() || !ready(true) || settingsOpen()) return;
+    const timer = setTimeout(refresh, 200);
+    return () => clearTimeout(timer);
   });
   w.refresh();
   return (

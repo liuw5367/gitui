@@ -135,6 +135,7 @@ export function Panel(p: { w: Workbench; width: number }) {
         await changeFiles(git, selection, action, directory);
       },
       true,
+      "changes",
     );
   }
   // 扩大部分勾选前保留原范围，刷新、切换模式或重新选行后旧确认不可用。

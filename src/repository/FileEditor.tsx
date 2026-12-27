@@ -480,6 +480,7 @@ export function FileEditor(p: {
         }
       },
       true,
+      "changes",
     );
   }
   shortcut("save", save, undefined, () => !!original() && dirty() && !blocked() && !reload());

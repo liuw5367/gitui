@@ -158,7 +158,15 @@ export function Timeline(p: { w: Workbench }) {
     ),
   );
   const badges = computed(() => groupBadges(p.w.refs()));
-  // 新查询与刷新回到首行，防止旧滚动位置在新列表底部立即触发翻页。
+  // 刷新时按可见行定位，保持分支目标、提交多选及当前比较不变。
+  effect(() => {
+    const anchor = p.w.scrollAnchor();
+    if (!anchor) return;
+    const index = historyRows().findIndex((row) => row.sha === anchor.sha);
+    p.w.scrollAnchor.set(null);
+    if (index >= 0) ref?.scrollToIndex({ index, viewPosition: 0, animated: false });
+  });
+  // 新查询回到首行，防止旧滚动位置在新列表底部立即触发翻页。
   effect(() => {
     void p.w.historyReset();
     ref?.scrollToOffset({ offset: 0, animated: false });

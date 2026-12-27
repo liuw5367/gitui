@@ -322,6 +322,7 @@ export class Workbench extends Session {
     label: string,
     run: (git: Git) => Promise<void | HistoryMerge>,
     preserveChecks = false,
+    refreshScope: "all" | "changes" = "all",
   ) {
     if (
       this.disposed ||
@@ -364,6 +365,7 @@ export class Workbench extends Session {
     };
     // 读取可随视图销毁。写入必须等待 Git 退出，避免取消时留下不确定的索引状态。
     const git = new Git(this.repo.root, log, true);
+    let completed = false;
     try {
       const plan = await run(git);
       diagnostic("write.done", { ms: Date.now() - operation.at });
@@ -374,6 +376,7 @@ export class Workbench extends Session {
         this.historyMerge.set({ plan, index: 0 });
         return;
       }
+      completed = true;
       this.finishOperation(operationId, "Succeeded");
       this.notice.set(label + " succeeded");
       if (!preserveChecks) this.checkFiles(new Set());
@@ -389,7 +392,8 @@ export class Workbench extends Session {
       done();
       this.pushing.set(null);
       this.writing.set("");
-      if (!this.disposed) this.refresh();
+      // 失败时可能已发生部分写入，按整个仓库重新校验。
+      if (!this.disposed) this.refresh(completed ? refreshScope : "all");
     }
   }
   // 写入完成回调可能继续持有工作台。关窗或切库时先断开大对象引用，不等待子进程退出。
@@ -575,6 +579,9 @@ export class Workbench extends Session {
     });
   }
   override dispose() {
+    this.activationPending.set(false);
+    this.actionChoices.set(null);
+    this.reflog.set(false);
     this.range.set(null);
     this.trail.clear();
     this.resetGraph();
@@ -703,6 +710,7 @@ export class Workbench extends Session {
         if (selection && this.parts().get(id) === selection) this.setPart(id);
       },
       true,
+      "changes",
     );
   }
   included() {
@@ -857,6 +865,7 @@ export class Workbench extends Session {
   more = signal(false);
   start = signal(0);
   historyReset = signal(0);
+  scrollAnchor = signal<{ sha: string } | null>(null);
   private pages: Commit[][] = [];
   graphSeed = signal<string[]>([]);
   private boundaries = new Map<number, string[]>();
@@ -884,6 +893,7 @@ export class Workbench extends Session {
     focusRevision = "",
     restore?: Visit,
     stepFrom?: string,
+    refreshTop = "",
   ) {
     if (append && (!this.more() || this.busy().includes("History"))) return;
     if (newer && (!this.start() || this.busy().includes("History"))) return;
@@ -892,7 +902,7 @@ export class Workbench extends Session {
       this.cancel("History count");
       this.historyTotal.set(null);
       this.more.set(false);
-      if (!locateSha) this.historyReset.update((value) => value + 1);
+      if (!locateSha && !refreshTop) this.historyReset.update((value) => value + 1);
     }
     // 同一次翻页序列沿用原来的页长；只有重新加载第一页才切换到新配置。
     const options = append || newer ? this.windowOptions : settings().performance;
@@ -913,6 +923,20 @@ export class Workbench extends Session {
     void this.read(
       "History",
       async (git) => {
+        if (refreshTop) {
+          // 只读锚点所在页。跨页移动才重新定位，引用被删除时安全回到首页。
+          const position = this.start() + this.historyIndex(refreshTop);
+          const offset = position - (position % pageSize);
+          const page = await history(git, query, offset, pageSize);
+          if (page.rows.some((row) => row.sha === refreshTop))
+            return { page, offset, target: undefined };
+          const moved = await historyOffset(git, refreshTop, pageSize, query).catch(() => 0);
+          return {
+            offset: moved,
+            page: moved === offset ? page : await history(git, query, moved, pageSize),
+            target: undefined,
+          };
+        }
         const sha = focusRevision
           ? (await git.run(["rev-parse", "--verify", focusRevision])).trim()
           : locateSha;
@@ -986,7 +1010,12 @@ export class Workbench extends Session {
             rows[index] = row;
           }
         this.positions = items;
+        const stillHere = this.historyTop === refreshTop;
         this.history.set(rows);
+        if (refreshTop && stillHere) {
+          if (items.has(refreshTop)) this.scrollAnchor.set({ sha: refreshTop });
+          else this.historyReset.update((n) => n + 1);
+        }
         if (this.firstHistory) {
           this.firstHistory = false;
           diagnostic("history.ready", { ms: Date.now() - this.openedAt });
@@ -1312,7 +1341,7 @@ export class Workbench extends Session {
     this.checkFiles(new Set());
     this.lists.set({ ...this.lists(), staging });
     this.persist();
-    this.refresh();
+    this.refresh("changes");
   }
   private persist() {
     void saveLists(this.repo.root, this.lists()).catch(() =>
@@ -1532,14 +1561,23 @@ export class Workbench extends Session {
       );
     }
   }
-  refresh() {
-    if (this.writing()) return;
+  // 激活窗口的延迟刷新遇到手动全量刷新时合并；遇到局部写入则在写入完成后补全。
+  activationPending = signal(false);
+  refresh(scope: "all" | "changes" = "all") {
+    if (this.disposed || this.writing()) return;
+    const full = scope === "all" || this.activationPending() || !!this.historyAfterWrite;
+    if (full) this.activationPending.set(false);
     this.discard.set([]);
     this.loadWorkingFiles();
     const focus = this.historyAfterWrite;
     this.historyAfterWrite = "";
     if (focus) this.resetNavigation();
-    this.loadHistory(false, false, "", focus);
+    if (full) {
+      const top = this.historyTop;
+      const index = this.historyIndex(top);
+      const preserve = !focus && index >= 0 && (this.start() > 0 || index > 0);
+      this.loadHistory(false, false, "", focus, undefined, undefined, preserve ? top : "");
+    }
     // 固定版本比较不随 HEAD 漂移。工作区一端必须使用刷新的磁盘状态。
     const range = this.range();
     if (range && (!range.from || !range.to) && this.tab() === "Commit")
@@ -1664,11 +1702,18 @@ export class Workbench extends Session {
           next = target ? remaining.get(target.path) : remaining.values().next().value;
         }
         if (next) this.showFile(next);
-        else if (active && active.source !== "commit")
+        else if (active && active.source !== "commit") {
+          const file = nextChange(active, previous, rows) ?? null;
+          const same = file && identity(file) === identity(active);
+          const hunk = same ? this.diffHunk : undefined;
           this.showFile(
-            nextChange(active, previous, rows) ?? null,
-            lists.staging && this.expandedDiff(),
+            file,
+            !!(same || lists.staging) && this.expandedDiff(),
+            -1,
+            !!same && this.compareConflict(),
           );
+          if (hunk !== undefined) this.restoreHunk.set(hunk);
+        }
         if (rows.length)
           void this.read(
             "Statistics",
@@ -1677,6 +1722,7 @@ export class Workbench extends Session {
           );
       },
     );
+    if (!full) return;
     void this.read("Stash", stashHistory, (rows) => {
       this.stashes.set(rows);
       const selected = this.selectedStash();

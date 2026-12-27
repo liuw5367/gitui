@@ -316,3 +316,32 @@ test("detached editors cannot regain focus and a disposed session drops navigati
   expect(w.favorites()).toEqual([]);
   expect(w.recentBranches()).toEqual([]);
 });
+
+test("local writes skip history and refs, failures and pending activation reconcile the repository", async () => {
+  const w = new Workbench({ root: "/tmp/refresh-scope", name: "test", version: "" });
+  const reads: string[] = [];
+  w.read = async (key) => {
+    reads.push(key);
+  };
+  await w.write("Stage", async () => {}, true, "changes");
+  expect(reads).toEqual(["Changes"]);
+  reads.length = 0;
+  w.activationPending.set(true);
+  await w.write("Save file", async () => {}, true, "changes");
+  expect(reads.filter((k) => k === "History").length).toBe(1);
+  expect(w.activationPending()).toBe(false);
+  reads.length = 0;
+  await w.write(
+    "Stage",
+    async () => {
+      throw Error("stale");
+    },
+    true,
+    "changes",
+  );
+  expect(reads.includes("Branches")).toBe(true);
+  w.dispose();
+  reads.length = 0;
+  w.refresh();
+  expect(reads.length).toBe(0);
+});
