@@ -170,3 +170,22 @@ test("folded custom list retains its members and temporarily opens for searches"
   expect(result[0].members?.join()).toBe("work:x.ts");
   expect(rows([group], "List", "x", folded).length).toBe(2);
 });
+
+import { fileActions, menuGroups } from "../src/ui/menu";
+test("menus omit empty sections and place destructive file actions after common actions", () => {
+  const divider = { type: "separator" } as const;
+  const open = { label: "Open" },
+    copy = { label: "Copy" },
+    discard = { label: "Discard", destructive: true };
+  expect(menuGroups([false, divider], [], [open, divider, divider], [null, copy, divider])).toEqual(
+    [open, divider, copy],
+  );
+  expect(fileActions([open, divider, discard], [copy], [false])).toEqual([
+    open,
+    divider,
+    copy,
+    divider,
+    discard,
+  ]);
+  expect(fileActions([], [], [false])).toEqual([]);
+});

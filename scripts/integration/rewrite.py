@@ -589,7 +589,7 @@ def hunk_lists():
     git("branch","other")
     drive("""
 await app.rightClick("Changes >> nth=1")
-await app.chooseMenuItem("Add Changelist…")
+await app.chooseMenuItem("New Changelist…")
 await app.waitFor("List name")
 await app.type("List name","Review")
 await app.press("Add")

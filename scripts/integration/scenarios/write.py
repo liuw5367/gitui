@@ -61,7 +61,7 @@ await app.press("Changelists")
             """
 await app.press("Include untracked:new-file.txt")
 await app.rightClick("Changes >> nth=1")
-await app.chooseMenuItem("Add Changelist…")
+await app.chooseMenuItem("New Changelist…")
 await app.waitFor("List name")
 await app.type("List name","Local edits")
 await app.press("Add")
@@ -204,7 +204,7 @@ await app.waitFor("Discard Changes succeeded")
                 f,
                 f"""
 await app.rightClick("{name}")
-await app.chooseMenuItem("Add to .gitignore")
+await app.chooseMenuItem("Add to .gitignore…")
 await app.waitFor("Ignore")
 await app.press("Ignore")
 await app.waitUntil(() => app.texts().includes("Ignore succeeded"))

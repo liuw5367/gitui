@@ -1,3 +1,4 @@
+import { fileActions } from "../menu";
 import { primaryModifier } from "../../platform";
 import { windows, unsupported } from "../../platform";
 import * as Storage from "../../settings/storage";
@@ -798,37 +799,39 @@ export function FileTree(p: {
                   const root = p.root;
                   const absolute = paths.map((item) => root + "/" + item);
                   void Menu.popup(
-                    [
-                      ...actions,
-                      actions.length > 0 && paths.length > 0 && { type: "separator" },
-                      !!paths.length && {
-                        label: t("Copy names"),
-                        onSelect: () =>
-                          void copy(paths.map((item) => item.split("/").pop()).join("\n")),
-                      },
-                      !!paths.length && {
-                        label: t("Copy relative paths"),
-                        onSelect: () => void copy(paths.join("\n")),
-                      },
-                      !!root &&
+                    fileActions(
+                      actions,
+                      [
                         !!paths.length && {
-                          label: t("Copy absolute paths"),
-                          onSelect: () => void copy(absolute.join("\n")),
-                        },
-                      ((!!root && !!paths.length) || !!directory) && { type: "separator" },
-                      !!root &&
-                        !!paths.length &&
-                        !windows &&
-                        (!p.context || !files.some((f) => f.status === "D")) && {
-                          label: t("Reveal in Finder"),
+                          label: t("Copy names"),
                           onSelect: () =>
-                            void reveal(absolute).catch((error) => p.error?.(String(error))),
+                            void copy(paths.map((item) => item.split("/").pop()).join("\n")),
                         },
-                      !!directory && {
-                        label: t("Filter by directory"),
-                        onSelect: () => search(directory),
-                      },
-                    ],
+                        !!paths.length && {
+                          label: t("Copy relative paths"),
+                          onSelect: () => void copy(paths.join("\n")),
+                        },
+                        !!root &&
+                          !!paths.length && {
+                            label: t("Copy absolute paths"),
+                            onSelect: () => void copy(absolute.join("\n")),
+                          },
+                      ],
+                      [
+                        !!root &&
+                          !!paths.length &&
+                          !windows &&
+                          (!p.context || !files.some((f) => f.status === "D")) && {
+                            label: t("Reveal in Finder"),
+                            onSelect: () =>
+                              void reveal(absolute).catch((error) => p.error?.(String(error))),
+                          },
+                        !!directory && {
+                          label: t("Filter by directory"),
+                          onSelect: () => search(directory),
+                        },
+                      ],
+                    ),
                     e.pagePosition,
                   ).catch((error) => p.error?.(String(error)));
                 }}

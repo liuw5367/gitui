@@ -1,3 +1,4 @@
+import { menuGroups } from "../ui/menu";
 import { validListName } from "./MoveList";
 import { selectedLines, segments } from "./hunkLists";
 import { sliceId, rowIdentity } from "../ui/files/tree";
@@ -289,18 +290,20 @@ export function Panel(p: { openLinked: (path: string) => void; w: Workbench; wid
       }
     }
     if (file?.source === "conflict")
-      return [
-        entry("Open conflict", () => w.showFile(file)),
-        entry("Compare sides", () => w.showFile(file, false, -1, true)),
-        ...open,
-      ];
+      return menuGroups(
+        [
+          entry("Open conflict", () => w.showFile(file)),
+          entry("Compare sides", () => w.showFile(file, false, -1, true)),
+        ],
+        open,
+      );
     const files = actual(shown);
     const ids = shown.filter((f) => f.source !== "conflict").map(rowIdentity);
     const paths = [...new Set(shown.filter((f) => f.source !== "conflict").map((f) => f.path))];
     const state = w.lists();
     const stage = files.filter((f) => f.source === "work" || f.source === "untracked");
     const unstage = files.filter((f) => f.source === "index");
-    const actions: MenuItem[][] = [];
+    const actions: MenuItem[][] = [open];
     function entry(label: string, onSelect: () => void): MenuItem {
       return { label: t(label), onSelect };
     }
@@ -378,10 +381,7 @@ export function Panel(p: { openLinked: (path: string) => void; w: Workbench; wid
           ...(ids.length
             ? [
                 {
-                  label:
-                    (chinese() ? "只纳入此列表" : "Include Only This Changelist") +
-                    " · " +
-                    ids.length,
+                  label: t("Include Only This Changelist") + " · " + ids.length,
                   onSelect: () => {
                     // 保留目标列表内已有的部分行范围，避免扩大提交。
                     if (changes() && !staging() && !w.writing())
@@ -390,8 +390,10 @@ export function Panel(p: { openLinked: (path: string) => void; w: Workbench; wid
                 },
               ]
             : []),
-          entry(chinese() ? "编辑列表说明…" : "Edit Description…", () => edit("Save", id)),
-          entry("Add Changelist…", () => w.moveDialog.set({ paths: [], create: true })),
+        ]);
+        actions.push([
+          entry("New Changelist…", () => w.moveDialog.set({ paths: [], create: true })),
+          entry("Edit Description…", () => edit("Save", id)),
           { ...entry("Rename…", () => edit("Rename", id)), disabled: id === "default" },
           {
             ...entry("Delete Changelist…", () => edit("Delete", id)),
@@ -440,7 +442,7 @@ export function Panel(p: { openLinked: (path: string) => void; w: Workbench; wid
       actions.push([
         ...(ignore
           ? [
-              entry("Add to .gitignore", () =>
+              entry("Add to .gitignore…", () =>
                 prompt.set({ kind: "Ignore", files: fresh, directory }),
               ),
             ]
@@ -502,10 +504,7 @@ export function Panel(p: { openLinked: (path: string) => void; w: Workbench; wid
         },
       ]);
     }
-    if (open.length) actions.push(open);
-    return actions
-      .filter((items) => items.length)
-      .flatMap((items, i) => (i ? [{ type: "separator" } as const, ...items] : items));
+    return menuGroups(...actions);
   }
   // 滚动容器延伸到分隔线，内容在容器内保留与工具栏相同的右边距。
   const badge = computed(() => {
@@ -624,9 +623,7 @@ export function Panel(p: { openLinked: (path: string) => void; w: Workbench; wid
                 bold
                 text={t(
                   request().kind === "Save"
-                    ? chinese()
-                      ? "编辑列表说明…"
-                      : "Edit Description…"
+                    ? "Edit Description…"
                     : request().kind === "Ignore"
                       ? "Add to .gitignore"
                       : request().kind === "Rename"
