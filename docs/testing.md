@@ -1,5 +1,33 @@
 # 测试与验证
 
+## 开发
+
+下列命令均在仓库根目录运行。Zars 使用 NSH 和 TSX 开发，不依赖应用层 Rust、Node.js 运行时或 WebView。开发和验证环境为 Apple Silicon、macOS 15 或更新版本、Apple Git 和通过 Homebrew 安装的 NSH 0.11.1。原生集成脚本还需要 Python 3。首次运行需要联网下载锁定的依赖。
+
+NSH 的 `application` 权限用于注册 [macOS 原生菜单](usage.md#macos-菜单)和处理应用重新打开。
+
+`picker` 用于历史版本另存为时选择目标文件，不增加用户主目录的通用读写权限。
+
+```sh
+nsh --version
+nsh run --target macos
+```
+
+`nsh run --target macos` 从根目录加载 `App.tsx` 和 `nsh.json`，启动支持热重载的 AppKit 开发宿主。按 ⌘⇧D 打开组件 Gallery。
+
+### 提交时格式化
+
+开发机需要 Node.js 22.22.1 或更新版本和 pnpm 12，仅用于开发，不是应用运行时依赖。每次克隆后在仓库根目录安装本地依赖并启用钩子。
+
+```sh
+pnpm install --frozen-lockfile --ignore-scripts
+pnpm run hooks:install
+```
+
+提交时，Oxfmt 会格式化已暂存的 TS、TSX、JSON、Markdown 和 YAML（`.yaml`、`.yml`），并将结果纳入提交。部分暂存文件中的未暂存改动不会一并提交。修改钩子命令后，重新运行 `pnpm run hooks:install`。
+
+## 检查入口
+
 测试、性能探针与发布脚本通过 [scripts/nsh.sh](../scripts/nsh.sh) 调用 NSH。优先使用环境变量 `NSH_BIN` 指定的可执行文件，其次查找当前脚本的 PATH，最后检查 Homebrew 常用目录。部分测试会精简 PATH，自定义安装时可先执行 `export NSH_BIN="$(command -v nsh)"`。
 
 ```sh

@@ -4,47 +4,39 @@
 
 **Branch with clarity.**
 
-Zars 是一款图形化 Git 客户端。沿着分支图追踪代码演进，选中提交即可查看文件差异，按 ⌘4 可浏览该次提交的完整仓库。
+Zars 是一款桌面 Git 客户端。沿分支图查看提交历史，在同一个窗口里审查差异、整理本地修改和解决合并冲突。
 
-用 Changelists 整理改动，按需暂存和提交。你也可以管理分支、同步远程仓库、变基、解决冲突和储藏改动。详见[使用说明](docs/usage.md)和[文档索引](docs/README.md)。
+[下载安装](#下载安装) · [使用说明](docs/usage.md) · [文档索引](docs/README.md)
+
+![浅色模式下的分支、标签和提交历史](files.local/shots/atlas-light.webp)
+
+## 日常操作
+
+- **追溯代码**　选中提交查看改动，按 ⌘4 浏览该提交的完整仓库。通过文件历史和 Git Blame 查找某一行的来源。
+- **整理提交**　用 Changelists 按任务分组，按文件、修改块或行选择提交范围。也可以切换到 Git 暂存区模式。
+- **管理分支**　切换分支、管理标签、同步远程仓库，在 Branches 面板查看工作树和子模块。
+- **解决冲突**　在三栏视图中对照双方改动，逐块选择或直接编辑中间的合并结果。
+- **查看文件**　在 Files 中编辑代码、预览图片，或并排查看 Markdown 源文和渲染结果。
+
+![深色模式下的变更列表和代码差异](files.local/shots/atlas-dark.webp)
 
 ## 下载安装
 
-从 [GitHub Releases](https://github.com/liuw5367/gitui/releases) 下载对应平台的归档。macOS 包使用临时签名，未经 Apple 公证，Gatekeeper 可能拦截安装。
+从 [GitHub Releases](https://github.com/liuw5367/gitui/releases) 下载对应平台的归档。Zars 调用系统 Git，打开仓库前请确认已安装 Git。
+
+### macOS Apple Silicon
+
+下载 `Zars-<版本>-macos-aarch64.tar.gz`，解压后将 `Zars.app` 放入「应用程序」。macOS 包使用临时签名，未经 Apple 公证，Gatekeeper 可能拦截安装。
 
 ### Windows x64 试用包
 
 下载 `Zars-<版本>-windows-x86_64.zip`，解压并保留 `Zars.exe` 旁的 `nsh` 目录。工作流检查 ZIP、资源、版本和可执行文件架构，不启动客户端。Windows 试用版按系统 PATH 查找 Git，请先安装 Git for Windows。可以选择仓库目录或输入盘符路径。默认使用 Git 暂存区，依赖 macOS 的扫描、图片解码、文件管理和部分提交等功能暂不可用。当前仅做代码级适配，未在 Windows 实机验收。排障时查看 `%USERPROFILE%\.config\gitui\application.log`，详见[应用日志](docs/settings.md#应用日志)。
 
-## 开发
+## 开发与验证
 
-下列命令均在仓库根目录运行。Zars 使用 NSH 和 TSX 开发，不依赖应用层 Rust、Node.js 运行时或 WebView。开发和验证环境为 Apple Silicon、macOS 15 或更新版本、Apple Git 和通过 Homebrew 安装的 NSH 0.11.1。原生集成脚本还需要 Python 3。首次运行需要联网下载锁定的依赖。
+使用 Apple Silicon Mac、macOS 15 或更新版本和 NSH 0.11.1。在仓库根目录运行 `nsh run --target macos` 启动开发宿主，运行 `sh scripts/check-ui.sh` 检查类型、测试和构建。
 
-NSH 的 `application` 权限用于注册 [macOS 原生菜单](docs/usage.md#macos-菜单)和处理应用重新打开。
-
-`picker` 用于历史版本另存为时选择目标文件，不增加用户主目录的通用读写权限。
-
-```sh
-nsh --version
-nsh run --target macos
-```
-
-`nsh run --target macos` 从根目录加载 `App.tsx` 和 `nsh.json`，启动支持热重载的 AppKit 开发宿主。按 ⌘⇧D 打开组件 Gallery。
-
-### 提交时格式化
-
-开发机需要 Node.js 22.22.1 或更新版本和 pnpm 12，仅用于开发，不是应用运行时依赖。每次克隆后在仓库根目录安装本地依赖并启用钩子：
-
-```sh
-pnpm install --frozen-lockfile --ignore-scripts
-pnpm run hooks:install
-```
-
-提交时，Oxfmt 会格式化已暂存的 TS、TSX、JSON、Markdown 和 YAML（`.yaml`、`.yml`），并将结果纳入提交。部分暂存文件中的未暂存改动不会一并提交。修改钩子命令后，重新运行 `pnpm run hooks:install`。
-
-## 验证与发布
-
-运行 `sh scripts/check-ui.sh` 执行类型检查、无头测试和 Release 构建。原生场景与截图见[测试指南](docs/testing.md)，打包和自动更新见[发布流程](docs/release.md)。
+[开发环境与测试](docs/testing.md) · [打包与发布](docs/release.md)
 
 ## 许可
 
