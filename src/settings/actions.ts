@@ -25,6 +25,8 @@ export const actions = {
     windows ? "mod+shift+]" : "mod+ctrl+]",
   ],
   commit: ["Commit", "Commit checked files", "提交所选文件", "mod+enter"],
+  recentTab: ["Editor", "Switch to Recent Tab", "切换最近标签", windows ? "" : "ctrl+tab"],
+  reopenTab: ["Editor", "Reopen Closed Tab", "重新打开关闭的标签", "mod+shift+t"],
   save: ["Editor", "Save file", "保存文件", "mod+s"],
   previousFile: ["Diff viewer", "Previous File", "上一个文件", windows ? "" : "mod+shift+["],
   nextFile: ["Diff viewer", "Next File", "下一个文件", windows ? "" : "mod+shift+]"],
@@ -80,6 +82,7 @@ const keys = new Set([
 ]);
 
 export function allowed(combo: string) {
+  if (combo === "ctrl+tab" && !windows) return true;
   const parts = combo.split("+");
   const k = parts.pop()!;
   if (!keys.has(k) || reserved.has(combo)) return false;
@@ -121,6 +124,8 @@ export function parseKeys(value?: Partial<Bindings>): Bindings {
     "details",
     "findAction",
     "quickFile",
+    "recentTab",
+    "reopenTab",
     "snapshot",
     "searchHistory",
     "historyBack",

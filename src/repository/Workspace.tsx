@@ -537,6 +537,32 @@ function SessionToolbar(
     undefined,
     () => ready(true),
   );
+  function lastClosed() {
+    const files = w.workingFiles();
+    return w.closedFiles().find((path) => !files.length || files.some((f) => f.path === path));
+  }
+  shortcut(
+    "reopenTab",
+    () => {
+      const path = lastClosed();
+      if (path) w.openEditor(path);
+    },
+    undefined,
+    () => ready(true) && !!lastClosed(),
+  );
+  shortcut(
+    "recentTab",
+    () => {
+      const others = w.editorTabs().filter((f) => f.path !== w.editorPath());
+      const path = w.recentFiles().find((p) => others.some((f) => f.path === p)) ?? others[0]?.path;
+      if (path) {
+        if (w.temporaryTab() === path) w.previewFile(path);
+        else w.openEditor(path);
+      }
+    },
+    undefined,
+    () => ready(true) && !!w.editorPath() && w.editorTabs().length > 1,
+  );
   shortcut("quickFile", quick, undefined, () => ready(true));
   shortcut(
     "files",

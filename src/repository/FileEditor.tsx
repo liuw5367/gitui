@@ -331,6 +331,7 @@ export function FileEditor(p: {
   function removeTab(file: Change) {
     const i = tabs().findIndex((t) => t.path === file.path);
     if (i === -1) return;
+    w.rememberClosed([file]);
     const next = tabs().filter((t) => t.path !== file.path);
     w.editorLocations.delete(file.path);
     tabs.set(next);
@@ -352,6 +353,7 @@ export function FileEditor(p: {
   // 批量关闭后若活动标签被移除，优先选中触发菜单的标签；否则保留当前文档。
   function applyTabs(next: Change[], selected: Change) {
     const kept = new Set(next.map((file) => file.path));
+    w.rememberClosed(tabs().filter((f) => !kept.has(f.path)));
     for (const path of w.editorLocations.keys())
       if (!kept.has(path)) w.editorLocations.delete(path);
     tabs.set(next);
@@ -386,6 +388,7 @@ export function FileEditor(p: {
     if (w.writing() || !tabs().length) return;
     const removed = tabs();
     p.guard(changedPaths(removed), closingMessage, () => {
+      w.rememberClosed(removed);
       w.editorLocations.clear();
       tabs.set([]);
       resetDocument();
@@ -478,6 +481,7 @@ export function FileEditor(p: {
         ? "Code"
         : (w.editorLocations.get(file.path)?.mode ?? "Code"),
     );
+    w.visitEditor(file.path);
     w.editorPath.set(file.path);
     if (!w.editorLocations.has(file.path)) w.editorLocations.set(file.path, {});
     cursor.set(1);
@@ -705,11 +709,15 @@ export function FileEditor(p: {
                           <Label
                             size="meta"
                             text={
+                              (current()?.path === tab().path && (external() || unavailable())
+                                ? "! "
+                                : "") +
                               (modified(tab())
                                 ? "● "
                                 : w.temporaryTab() === tab().path
                                   ? "◇ "
-                                  : "") + (titles().get(tab().path) ?? tab().path)
+                                  : "") +
+                              (titles().get(tab().path) ?? tab().path)
                             }
                           />
                         </View>

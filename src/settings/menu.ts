@@ -129,6 +129,8 @@ export function installMenu(reopen: () => void, gallery: () => void, closeWindow
           item("details"),
           item("findAction"),
           item("quickFile"),
+          item("recentTab"),
+          item("reopenTab"),
           item("snapshot"),
           divider,
           item("searchHistory"),

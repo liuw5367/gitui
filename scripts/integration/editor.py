@@ -237,6 +237,8 @@ await app.type("Find file by name","row-02.txt")
 await app.waitFor("Open row-02.txt")
 await app.keyboard.press("Enter")
 await app.waitFor("Tab row-02.txt")
+await app.keyboard.press("ctrl+tab")
+await app.waitFor("id:editor-selected:row-01.txt")
 await app.rightClick("Tab row-01.txt")
 await app.chooseMenuItem("Close all")
 await app.waitUntil(()=>!app.count("Tab row-01.txt") && !app.count("Tab row-02.txt"))
@@ -250,6 +252,8 @@ await app.rightClick("Tab row-79.txt")
 await app.chooseMenuItem("Close")
 await app.waitUntil(()=>!app.count("Tab row-79.txt"))
 await app.waitUntil(()=>!app.count("id:editor-surface") && !!app.count("id:history-list") && !!app.count("id:files-tree"))
+await app.keyboard.press("mod+shift+t")
+await app.waitFor("Tab row-79.txt")
 """
 
 

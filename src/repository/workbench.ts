@@ -443,6 +443,13 @@ export class Workbench extends Session {
   >();
   fileRequest = signal<FileRequest | null>(null);
   revealSequence = signal(0);
+  closedFiles = signal<string[]>([]);
+  rememberClosed(files: Change[]) {
+    const paths = files.map((f) => f.path).reverse();
+    const active = this.editorPath();
+    if (active && paths.includes(active)) paths.unshift(active);
+    this.closedFiles.set([...new Set([...paths, ...this.closedFiles()])].slice(0, 20));
+  }
   recentFiles = signal<string[]>([]);
   async applyFile(request: FileRequest, name: string) {
     const { action, path } = request;
@@ -485,6 +492,7 @@ export class Workbench extends Session {
           });
         }
         this.editorTabs.set(tabs);
+        this.closedFiles.set(this.closedFiles().map(remap).filter(Boolean));
         this.recentFiles.set(this.recentFiles().map(remap).filter(Boolean));
         if (this.lastEditor) this.lastEditor = remap(this.lastEditor) || null;
         if (active && within(active, path)) {
@@ -549,7 +557,7 @@ export class Workbench extends Session {
     if (this.writing() || !path) return;
     if (this.temporaryTab() === path) this.temporaryTab.set("");
     this.sidebar.set(true);
-    this.recentFiles.set([path, ...this.recentFiles().filter((f) => f !== path)].slice(0, 30));
+    this.visitEditor(path);
     this.lastEditor = path;
     this.editorLine.set(line);
     if (this.tab() !== "Files") {
@@ -558,7 +566,14 @@ export class Workbench extends Session {
     }
     this.editorPath.set(path);
   }
+  visitEditor(path: string) {
+    if (this.closedFiles().includes(path))
+      this.closedFiles.set(this.closedFiles().filter((f) => f !== path));
+    if (this.recentFiles()[0] !== path)
+      this.recentFiles.set([path, ...this.recentFiles().filter((f) => f !== path)].slice(0, 30));
+  }
   closeEditor() {
+    this.rememberClosed(this.editorTabs());
     this.temporaryTab.set("");
     this.editorTabs.set([]);
     this.editorLocations.clear();
@@ -690,6 +705,7 @@ export class Workbench extends Session {
     this.editorOrigin = null;
     this.lastEditor = null;
     this.fileRequest.set(null);
+    this.closedFiles.set([]);
     this.recentFiles.set([]);
     this.favorites.set([]);
     this.recentBranches.set([]);
