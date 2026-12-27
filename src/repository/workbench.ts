@@ -605,6 +605,8 @@ export class Workbench extends Session {
   lastConflict = "";
   compareConflict = signal(false);
   draftVersion = signal(0);
+  // 仅统计本次操作在应用内实际解决且已从未合并列表消失的文件。
+  resolvedFiles = signal(new Set<string>());
   private resolvedPath = "";
   // 成功后交给 Changes 的最新查询定位，写入失败或用户已切换文件时不跳转。
   resolveConflict(path: string, label: string, run: (git: Git) => Promise<void>) {
@@ -1922,6 +1924,17 @@ export class Workbench extends Session {
         const completed = this.resolvedPath;
         this.resolvedPath = "";
         const previous = this.files();
+        if (completed || this.resolvedFiles().size) {
+          const resolved = new Set(this.resolvedFiles());
+          if (completed) resolved.add(completed);
+          let conflicts = false;
+          for (const row of rows)
+            if (row.source === "conflict") {
+              conflicts = true;
+              resolved.delete(row.path);
+            }
+          this.resolvedFiles.set(conflicts || this.pending() ? resolved : new Set<string>());
+        }
         this.files.set(rows);
         if (this.firstChanges) {
           this.firstChanges = false;
@@ -2023,7 +2036,12 @@ export class Workbench extends Session {
       this.stash.set(rows[0] ?? null);
       this.recoveryStash.set(rows.find((row) => row.title.includes(": Auto · ")) ?? null);
     });
-    void this.read("Operation", pending, (state) => this.pending.set(state));
+    void this.read("Operation", pending, (state) => {
+      const old = this.pending();
+      if (old?.kind !== state?.kind || old?.head !== state?.head || old?.target !== state?.target)
+        this.resolvedFiles.set(new Set<string>());
+      this.pending.set(state);
+    });
     void this.read("Remotes", remotes, (value) => this.remotes.set(value));
     void this.read("Branches", references, (value) => {
       const undo = this.undo();

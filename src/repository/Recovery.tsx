@@ -27,6 +27,39 @@ export function Recovery(p: { w: Workbench }) {
     return () => w.cancel("Recovery preview");
   });
   const conflicts = () => w.files().filter((f) => f.source === "conflict");
+  const reviewing = () =>
+    w.editorPath() === null &&
+    !w.version() &&
+    !!w.preview().conflict &&
+    w.active()?.source === "conflict";
+  function ReviewButton() {
+    return (
+      <If
+        when={!reviewing()}
+        else={
+          <If when={conflicts().length > 1}>
+            <Button
+              label="Next conflicted file"
+              primary
+              disabled={!!w.writing()}
+              action={() => {
+                const list = conflicts();
+                const file =
+                  list[(list.findIndex((f) => f.path === w.active()?.path) + 1) % list.length];
+                if (!file || w.writing()) return;
+                w.sidebar.set(true);
+                w.showTab("Changes");
+                w.revealChange.set(file);
+                w.showFile(file);
+              }}
+            />
+          </If>
+        }
+      >
+        <Button label="Review conflicts" primary action={review} />
+      </If>
+    );
+  }
   const review = () => {
     w.sidebar.set(true);
     if (w.tab() !== "Changes") w.showTab("Changes");
@@ -86,7 +119,7 @@ export function Recovery(p: { w: Workbench }) {
                 action={() => w.conflictReview.set(true)}
               />
             </If>
-            <Button label="Review conflicts" primary action={review} />
+            <ReviewButton />
           </View>
         </If>
       }
@@ -111,10 +144,10 @@ export function Recovery(p: { w: Workbench }) {
                   conflicts().length
                     ? conflicts().length +
                       (chinese()
-                        ? " 个冲突"
+                        ? " 个冲突文件"
                         : conflicts().length === 1
-                          ? " conflict"
-                          : " conflicts")
+                          ? " conflicted file"
+                          : " conflicted files")
                     : t("Ready to continue")
                 }
                 size="meta"
@@ -159,7 +192,7 @@ export function Recovery(p: { w: Workbench }) {
                         action={() => w.conflictReview.set(true)}
                       />
                     </If>
-                    <Button label="Review conflicts" primary action={review} />
+                    <ReviewButton />
                   </If>
                 </View>
               }

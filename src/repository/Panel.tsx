@@ -97,9 +97,31 @@ export function Panel(p: { openLinked: (path: string) => void; w: Workbench; wid
     directory?: string;
   } | null>(null);
   const name = signal("");
+  const conflicts = computed(() => w.files().filter((f) => f.source === "conflict"));
+  const resolving = () => !!conflicts().length || !!(w.pending() && w.resolvedFiles().size);
+  const progress = () =>
+    w.resolvedFiles().size + " / " + (w.resolvedFiles().size + conflicts().length);
+  function changeGroups() {
+    const normal = w.groups();
+    if (!resolving()) return normal;
+    const resolved: Change[] = [],
+      other: Change[] = [];
+    const seen = new Set<string>();
+    for (const g of normal)
+      for (const file of g.files) {
+        if (file.source === "conflict" || seen.has(identity(file))) continue;
+        seen.add(identity(file));
+        (w.resolvedFiles().has(file.path) ? resolved : other).push(file);
+      }
+    return [
+      { title: "Conflicts", files: conflicts() },
+      { title: "Resolved files", files: resolved },
+      { title: "Other changes", files: other },
+    ].filter((g) => g.files.length);
+  }
   const groups = computed(() =>
     changes()
-      ? w.groups()
+      ? changeGroups()
       : commit()
         ? (w.detail().groups ?? [
             {
@@ -302,6 +324,7 @@ export function Panel(p: { openLinked: (path: string) => void; w: Workbench; wid
     if (
       !w.canNavigate() ||
       !changes() ||
+      resolving() ||
       !f ||
       w.pending() ||
       w.busy().includes("Changes") ||
@@ -407,6 +430,7 @@ export function Panel(p: { openLinked: (path: string) => void; w: Workbench; wid
         ],
         open,
       );
+    if (resolving()) return open;
     const files = actual(shown);
     const ids = shown.filter((f) => f.source !== "conflict").map(rowIdentity);
     const paths = [...new Set(shown.filter((f) => f.source !== "conflict").map((f) => f.path))];
@@ -807,7 +831,7 @@ export function Panel(p: { openLinked: (path: string) => void; w: Workbench; wid
         <FileTree
           workViews={w.workViews}
           changeMode={
-            changes()
+            changes() && !resolving()
               ? { disabled: windows || !!w.writing(), toggle: () => w.setMode(!staging()) }
               : undefined
           }
@@ -815,7 +839,7 @@ export function Panel(p: { openLinked: (path: string) => void; w: Workbench; wid
             !!commit() && !w.tree() && groups().reduce((n, g) => n + g.files.length, 0) <= 5
           }
           cleanActions={
-            changes()
+            changes() && !resolving()
               ? {
                   refresh: () => w.refresh(),
                   history: () => {
@@ -856,14 +880,16 @@ export function Panel(p: { openLinked: (path: string) => void; w: Workbench; wid
                   JSON.stringify(w.range()) +
                   String(w.tree())
                 : w.tab() === "Changes"
-                  ? staging()
-                    ? "staging"
-                    : "work"
+                  ? resolving()
+                    ? "resolving"
+                    : staging()
+                      ? "staging"
+                      : "work"
                   : "hidden"
           }
           mixed={changes() ? mixed() : undefined}
-          checked={changes() ? checked() : undefined}
-          check={changes() ? check : undefined}
+          checked={changes() && !resolving() ? checked() : undefined}
+          check={changes() && !resolving() ? check : undefined}
           staging={changes() && staging()}
           samePath={changes() && staging()}
           disableCheck={
@@ -876,7 +902,7 @@ export function Panel(p: { openLinked: (path: string) => void; w: Workbench; wid
           }}
           owner={(path) => owners().get(path)}
           pickList={
-            changes() && !staging() && !w.writing()
+            changes() && !resolving() && !staging() && !w.writing()
               ? (files) => {
                   const paths = [
                     ...new Set(files.filter((f) => f.source !== "conflict").map((f) => f.path)),
@@ -886,7 +912,7 @@ export function Panel(p: { openLinked: (path: string) => void; w: Workbench; wid
               : undefined
           }
           moveToList={
-            changes() && !staging() && !w.writing()
+            changes() && !resolving() && !staging() && !w.writing()
               ? (paths, id) => w.moveFiles(paths, id)
               : undefined
           }
@@ -948,7 +974,35 @@ export function Panel(p: { openLinked: (path: string) => void; w: Workbench; wid
         />
       </View>
       <If when={changes()}>
-        <Each of={[w.lists().active]}>{(id) => <Draft w={w} group={id()} />}</Each>
+        <If
+          when={resolving()}
+          else={<Each of={[w.lists().active]}>{(id) => <Draft w={w} group={id()} />}</Each>}
+        >
+          <View class="gap-1 py-2" testID="conflict-progress">
+            <Label
+              text={progress() + (chinese() ? " 个文件已解决" : " files resolved")}
+              size="meta"
+              bold
+            />
+            <View
+              style={{
+                height: 4,
+                borderRadius: 2,
+                backgroundColor: colors().line,
+                overflow: "hidden",
+              }}
+            >
+              <View
+                style={{
+                  height: 4,
+                  backgroundColor: colors().positive,
+                  width:
+                    `${(100 * w.resolvedFiles().size) / Math.max(1, w.resolvedFiles().size + conflicts().length)}%` as const,
+                }}
+              />
+            </View>
+          </View>
+        </If>
       </If>
     </View>
   );

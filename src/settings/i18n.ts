@@ -2,6 +2,9 @@ import { settings } from "./store";
 
 // 仅翻译界面文案。文件名、提交内容、分支名、用户输入和 Git 原始输出保持原样。
 const zh: Record<string, string> = {
+  "Resolved files": "已解决文件",
+  "Other changes": "其他更改",
+  "Next conflicted file": "下一个冲突文件",
   "Refresh Changes": "刷新更改",
   "Search files": "搜索文件",
   "View History": "查看历史",

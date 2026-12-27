@@ -456,7 +456,7 @@ await app.waitUntil(() => app.texts().includes("Rebase succeeded") && app.texts(
         before=git("rev-parse","HEAD")
         for action in ["Merge","Rebase"]:
             drive(integrate("left",action)+f"""
-await app.waitUntil(() => app.texts().includes("{action} in progress") && app.texts().includes("1 conflict"))
+await app.waitUntil(() => app.texts().includes("{action} in progress") && app.texts().includes("1 conflicted file"))
 const abort=app.layout("Abort"), review=app.layout("Review conflicts")
 if (!abort || !review || app.layout("Resolved files") || !(abort.x < review.x)) throw Error("Review conflicts is not the rightmost action")
 await app.press("Abort")
@@ -473,11 +473,11 @@ await app.waitUntil(() => app.texts().includes("Abort succeeded"))
             assert not git("status","--porcelain")
             assert git("branch","--show-current")=="right"
         drive(integrate("left","Merge")+"""
-await app.waitUntil(() => app.texts().includes("Merge in progress") && app.texts().includes("1 conflict"))
+await app.waitUntil(() => app.texts().includes("Merge in progress") && app.texts().includes("1 conflicted file"))
 """)
         (repo/"readme").write_text("Resolved\n")
         drive("""
-await app.waitUntil(() => app.texts().includes("Merge in progress") && app.texts().includes("1 conflict"))
+await app.waitUntil(() => app.texts().includes("Merge in progress") && app.texts().includes("1 conflicted file"))
 await app.press("Review conflicts")
 await app.waitFor("Mark resolved")
 await app.press("Mark resolved")
@@ -490,11 +490,11 @@ await app.waitUntil(() => app.texts().includes("Continue succeeded"))
         assert git("show","HEAD:readme")=="Resolved"
         git("switch","-qc","replay",before)
         drive(integrate("left","Rebase")+"""
-await app.waitUntil(() => app.texts().includes("Rebase in progress") && app.texts().includes("1 conflict"))
+await app.waitUntil(() => app.texts().includes("Rebase in progress") && app.texts().includes("1 conflicted file"))
 """)
         (repo/"readme").write_text("Replayed\n")
         drive("""
-await app.waitUntil(() => app.texts().includes("Rebase in progress") && app.texts().includes("1 conflict"))
+await app.waitUntil(() => app.texts().includes("Rebase in progress") && app.texts().includes("1 conflicted file"))
 await app.press("Review conflicts")
 await app.waitFor("Mark resolved")
 await app.press("Mark resolved")

@@ -66,7 +66,7 @@ def conflict():
         drive(f"""
 await app.rightClick("Conflicting patch")
 await app.chooseMenuItem("Cherry-Pick")
-await app.waitUntil(() => app.texts().includes("Cherry-pick in progress") && app.texts().includes("1 conflict"))
+await app.waitUntil(() => app.texts().includes("Cherry-pick in progress") && app.texts().includes("1 conflicted file"))
 await app.press("{action}")
 await app.press("Confirm {action}")
 await app.waitUntil(() => app.texts().includes("{action} succeeded"))
