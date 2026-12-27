@@ -31,11 +31,14 @@ export function mergeScroll(
   }
   let timer: ReturnType<typeof setTimeout> | undefined;
   let epoch = 0;
-  function claim(i: number) {
-    if (owner === i) return;
+  function invalidate() {
     if (timer !== undefined) clearTimeout(timer);
     timer = undefined;
     epoch++;
+  }
+  function claim(i: number) {
+    if (owner === i) return;
+    invalidate();
     owner = i;
   }
   function suspend() {
@@ -47,7 +50,9 @@ export function mergeScroll(
     const max = Math.max(0, e.contentSize.height - e.size.height);
     const y = Math.min(max, Math.max(0, e.offset.y));
     const previous = pane.y,
-      resize = pane.max !== max;
+      resize = pane.max !== max || pane.viewport !== e.size.height;
+    // 任意一栏重排都可能改变映射关系。丢弃旧读数，下一次真实滚动仍由原主动栏驱动。
+    if (resize && pane.max >= 0) invalidate();
     pane.y = y;
     pane.viewport = e.size.height;
     if (previous !== y) offset?.(i, y);
@@ -110,7 +115,10 @@ export function mergeScroll(
     jump,
     claim,
     suspend,
-    detach: (i: number) => panes.delete(i),
+    detach: (i: number) => {
+      invalidate();
+      panes.delete(i);
+    },
     clear: () => {
       suspend();
       panes.clear();

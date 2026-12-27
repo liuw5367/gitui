@@ -305,3 +305,57 @@ test("stage anchors preserve manual context outside the conflict", () => {
   expect(data.blocks[0].base).toBe("base\n");
   expect(assemble(data, [])).toBe("manual\nbase\ntail");
 });
+
+test("layout changes invalidate an in-flight native merge scroll measurement", async () => {
+  const writes: number[] = [];
+  let resolve!: (point: { x: number; y: number }) => void;
+  const pending = new Promise<{ x: number; y: number }>((done) => {
+    resolve = done;
+  });
+  let started!: () => void;
+  const reading = new Promise<void>((done) => {
+    started = done;
+  });
+  const linked = mergeScroll(
+    () => [],
+    () => 20,
+    () => true,
+  );
+  const fire = (i: number, y: number, height = 1200) =>
+    linked.scroll(i, {
+      offset: { x: 0, y },
+      size: { width: 300, height: 200 },
+      contentSize: { width: 300, height },
+    });
+  for (let i = 0; i < 3; i++) {
+    linked.attach(i, {
+      scrollOffset: () => {
+        started();
+        return pending;
+      },
+      setScrollOffset: ({ y }) => writes.push(y),
+    });
+    fire(i, 0);
+  }
+  linked.claim(0);
+  fire(0, 500);
+  await reading;
+  // 等待原生读数时编辑中栏改变了高度，旧的百分比不能再写进新布局。
+  fire(1, 100, 1800);
+  resolve({ x: 0, y: 500 });
+  await new Promise<void>((done) => setTimeout(done, 30));
+  linked.clear();
+  expect(writes).toEqual([]);
+});
+
+test("automatic conflict decisions preserve Unicode, CRLF and ambiguous insertion boundaries", () => {
+  const block = source(first)!.blocks[0];
+  expect(autoPick({ ...block, left: "😄\r\n", right: "😄\r\n" })).toEqual({
+    text: "😄\r\n",
+    automatic: true,
+  });
+  expect(autoPick({ ...block, base: "a\nb\n", left: "a\nx\nb\n", right: "a\ny\nb\n" })).toBe(
+    undefined,
+  );
+  expect(autoPick({ ...block, base: undefined, left: "", right: "b\n" })).toBe(undefined);
+});
