@@ -1,3 +1,4 @@
+import { validListName } from "./MoveList";
 import { selectedLines, segments } from "./hunkLists";
 import { sliceId, rowIdentity } from "../ui/files/tree";
 import { windows } from "../platform";
@@ -68,11 +69,10 @@ export function Panel(p: { openLinked: (path: string) => void; w: Workbench; wid
   const staging = () => w.lists().staging;
   const owners = computed(() => new Map(w.lists().assignments));
   const prompt = signal<{
-    kind: "Add" | "Rename" | "Delete" | "Save" | "Ignore";
+    kind: "Rename" | "Delete" | "Save" | "Ignore";
     id?: string;
     files?: Change[];
     directory?: string;
-    move?: string[];
   } | null>(null);
   const name = signal("");
   const groups = computed(() =>
@@ -211,7 +211,7 @@ export function Panel(p: { openLinked: (path: string) => void; w: Workbench; wid
       ),
     );
   }
-  function edit(kind: "Add" | "Rename" | "Delete" | "Save", id?: string) {
+  function edit(kind: "Rename" | "Delete" | "Save", id?: string) {
     name.set(
       kind === "Save"
         ? (w.lists().lists.find((l) => l.id === id)?.description ?? "")
@@ -222,17 +222,7 @@ export function Panel(p: { openLinked: (path: string) => void; w: Workbench; wid
     prompt.set({ kind, id });
   }
   function validName() {
-    const title = name().trim().toLowerCase();
-    return (
-      !!title &&
-      ![
-        "Conflicts",
-        "Untracked Files",
-        "Changes",
-        "Default Changelist",
-        ...w.lists().lists.map((list) => list.title),
-      ].some((value) => value.toLowerCase() === title)
-    );
+    return validListName(w.lists(), name());
   }
   function finish() {
     const request = prompt();
@@ -255,23 +245,6 @@ export function Panel(p: { openLinked: (path: string) => void; w: Workbench; wid
           path,
           id === request.id ? "default" : id,
         ]),
-      });
-    } else if (request.kind === "Add" && validName()) {
-      let id = Date.now();
-      while (state.lists.some((list) => list.id === String(id))) id++;
-      const assignments = new Map(state.assignments);
-      const move = new Set(request.move);
-      for (const file of w.files())
-        if (file.source !== "conflict" && move.has(file.path))
-          assignments.set(file.path, String(id));
-      w.updateLists({
-        ...state,
-        hunks: state.hunks?.filter(
-          (a) =>
-            !move.has(a.path) || a.branch !== (w.commitState()?.branch || w.commitState()?.head),
-        ),
-        assignments: [...assignments],
-        lists: [...state.lists, { id: String(id), title: name().trim() }],
       });
     } else if (request.kind === "Rename" && request.id !== "default" && validName()) {
       w.updateLists({
@@ -349,21 +322,26 @@ export function Panel(p: { openLinked: (path: string) => void; w: Workbench; wid
       ]);
       const assigned = shown.filter((f) => f.source === "untracked" && owners().has(f.path));
       const split = paths.some((path) => w.splits().has(path));
-      const targets = state.lists.filter(
-        (list) =>
-          split || (list.id !== row.listId && paths.some((path) => owners().get(path) !== list.id)),
-      );
+      const targets = state.lists;
+      const current = (id: string) => !split && paths.every((path) => owners().get(path) === id);
       if (paths.length)
         actions.push([
           {
             label: t(split ? "Move Entire File to" : "Move to"),
             submenu: [
-              ...targets.map((list) => ({
+              ...(targets.length > 8
+                ? [entry("Find Changelist…", () => w.moveDialog.set({ paths }))]
+                : []),
+              ...targets.slice(0, 8).map((list) => ({
+                checked: current(list.id),
+                disabled: current(list.id),
                 label:
                   (list.id === "default" ? t(list.title) : list.title) +
                   " · " +
-                  paths.filter((path) => w.splits().has(path) || owners().get(path) !== list.id)
-                    .length,
+                  (current(list.id)
+                    ? paths.length
+                    : paths.filter((path) => w.splits().has(path) || owners().get(path) !== list.id)
+                        .length),
                 onSelect: () => {
                   if (changes() && !staging()) w.moveFiles(paths, list.id);
                 },
@@ -384,8 +362,7 @@ export function Panel(p: { openLinked: (path: string) => void; w: Workbench; wid
                 : []),
               entry("New Changelist…", () => {
                 if (!changes() || staging() || w.writing()) return;
-                name.set("");
-                prompt.set({ kind: "Add", move: paths });
+                w.moveDialog.set({ paths, create: true });
               }),
             ],
           },
@@ -395,6 +372,7 @@ export function Panel(p: { openLinked: (path: string) => void; w: Workbench; wid
         actions.push([
           {
             ...entry("Set Active Changelist", () => w.updateLists({ ...w.lists(), active: id })),
+            checked: state.active === id,
             disabled: state.active === id,
           },
           ...(ids.length
@@ -413,7 +391,7 @@ export function Panel(p: { openLinked: (path: string) => void; w: Workbench; wid
               ]
             : []),
           entry(chinese() ? "编辑列表说明…" : "Edit Description…", () => edit("Save", id)),
-          entry("Add Changelist…", () => edit("Add")),
+          entry("Add Changelist…", () => w.moveDialog.set({ paths: [], create: true })),
           { ...entry("Rename…", () => edit("Rename", id)), disabled: id === "default" },
           {
             ...entry("Delete Changelist…", () => edit("Delete", id)),
@@ -624,14 +602,12 @@ export function Panel(p: { openLinked: (path: string) => void; w: Workbench; wid
                       : "Edit Description…"
                     : request().kind === "Ignore"
                       ? "Add to .gitignore"
-                      : request().kind === "Add"
-                        ? "Add Changelist…"
-                        : request().kind === "Rename"
-                          ? "Rename…"
-                          : "Delete Changelist…",
+                      : request().kind === "Rename"
+                        ? "Rename…"
+                        : "Delete Changelist…",
                 )}
               />
-              <If when={request().kind === "Add" || request().kind === "Rename"}>
+              <If when={request().kind === "Rename"}>
                 <Input
                   autoFocus
                   accessibilityLabel="List name"
@@ -678,9 +654,7 @@ export function Panel(p: { openLinked: (path: string) => void; w: Workbench; wid
                 <Button
                   primary
                   label={request().kind}
-                  disabled={
-                    (request().kind === "Add" || request().kind === "Rename") && !validName()
-                  }
+                  disabled={request().kind === "Rename" && !validName()}
                   action={finish}
                 />
               </View>
@@ -745,6 +719,16 @@ export function Panel(p: { openLinked: (path: string) => void; w: Workbench; wid
             return draft ? (draft.remaining === 0 ? t("Pending apply") : t("Draft")) : "";
           }}
           owner={(path) => owners().get(path)}
+          pickList={
+            changes() && !staging() && !w.writing()
+              ? (files) => {
+                  const paths = [
+                    ...new Set(files.filter((f) => f.source !== "conflict").map((f) => f.path)),
+                  ];
+                  if (paths.length && w.canNavigate()) w.moveDialog.set({ paths });
+                }
+              : undefined
+          }
           moveToList={
             changes() && !staging() && !w.writing()
               ? (paths, id) => w.moveFiles(paths, id)

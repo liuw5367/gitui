@@ -55,6 +55,7 @@ export function FileTree(p: {
   actions?: string[];
   run?: (file: Change, id: string) => void;
   context?: (row: Row, files: Change[]) => MenuItem[];
+  pickList?: (files: Change[]) => void;
   moveToList?: (paths: string[], id: string) => void;
   conflictStatus?: (path: string) => string;
   owner?: (path: string) => string | undefined;
@@ -420,6 +421,10 @@ export function FileTree(p: {
     if (next.has(row.id)) p.select(row.file);
   }
   function move(row: Row, key: string, mods: Modifiers) {
+    if (p.pickList && primaryModifier(mods) && mods.shift && key.toLowerCase() === "m") {
+      if (filter() === query()) p.pickList(rowFiles(row));
+      return;
+    }
     p.fileKey?.(row, key, mods);
     const items = visible();
     if (p.check) {
@@ -665,7 +670,11 @@ export function FileTree(p: {
         ref={(node) => {
           treeFocus = node;
         }}
-        captureKeys={p.check ? ["space", "enter", "mod+a", "mod+down"] : undefined}
+        captureKeys={
+          p.check
+            ? ["space", "enter", "mod+a", "mod+down", ...(p.pickList ? ["mod+shift+m"] : [])]
+            : undefined
+        }
         onKeyDown={(e) => {
           if (!p.check || e.isComposing) return;
           const row = visible().find((i) => i.id === cursor());

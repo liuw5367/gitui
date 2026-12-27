@@ -412,7 +412,8 @@ export function diffActions(
     if (editorRow(item)) entries.push("Open line in editor");
     if (regular()) entries.push("Copy patch");
     if (writable() && !index() && narrow()) entries.push("Discard…");
-    const items = entries.map((id) => ({ id, label: t(id) }));
+    const items: { id: string; label: string; checked?: boolean; disabled?: boolean }[] =
+      entries.map((id) => ({ id, label: t(id) }));
     const file = fileForSide();
     if (
       item.hunk !== undefined &&
@@ -428,13 +429,16 @@ export function diffActions(
       const owner = split
         ? [...split.groups].find(([, ids]) => ids.includes(line))?.[0]
         : new Map(w.lists().assignments).get(file.path);
-      for (const list of w.lists().lists)
-        if (owner !== list.id)
-          items.push({
-            id: "move:" + list.id,
-            label:
-              t("Move Change to") + " · " + (list.id === "default" ? t(list.title) : list.title),
-          });
+      const lists = w.lists().lists;
+      if (lists.length > 8) items.push({ id: "search-list", label: t("Find Changelist…") });
+      for (const list of lists.slice(0, 8))
+        items.push({
+          id: "move:" + list.id,
+          checked: owner === list.id,
+          disabled: owner === list.id,
+          label: t("Move Change to") + " · " + (list.id === "default" ? t(list.title) : list.title),
+        });
+      items.push({ id: "new-list", label: t("New Changelist…") });
     }
     return items;
   }
@@ -451,12 +455,27 @@ export function diffActions(
         toggleIncluded(group);
       return;
     }
-    if (id.startsWith("move:") && item.hunk !== undefined) {
+    if (
+      (id.startsWith("move:") || id === "new-list" || id === "search-list") &&
+      item.hunk !== undefined
+    ) {
       const file = fileForSide(),
         patch = patchForSide(),
         ids = edits().groups[item.hunk];
-      if (file && patch && ids?.length && writable() && !busy())
-        w.moveBlock(file, patch, ids, id.slice(5));
+      if (file && patch && ids?.length && writable() && !busy()) {
+        if (id.startsWith("move:")) w.moveBlock(file, patch, ids, id.slice(5));
+        else {
+          const split = w.splits().get(file.path);
+          const owner = split
+            ? [...split.groups].find(([, lines]) => lines.includes(ids[0]))?.[0]
+            : new Map(w.lists().assignments).get(file.path);
+          w.moveDialog.set({
+            paths: [file.path],
+            create: id === "new-list",
+            block: { file, preview: patch, ids, owner },
+          });
+        }
+      }
       return;
     }
     if (id === "Open line in editor") return void openEditor(item);

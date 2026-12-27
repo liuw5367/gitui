@@ -12,6 +12,8 @@ const zh: Record<string, string> = {
   Hunks: "部分修改块",
   Lines: "部分行",
   "Open in Editor": "在编辑器中打开",
+  "Move to Changelist": "移至变更列表",
+  "Find Changelist…": "查找变更列表…",
   "New Changelist…": "新建变更列表…",
   "Retry push": "重试推送",
   "Merge base": "共同祖先",

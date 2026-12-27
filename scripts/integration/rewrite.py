@@ -481,6 +481,34 @@ await app.waitUntil(()=>app.texts().includes("Unstage lines succeeded"))
     git("restore","--staged","--worktree",file.name)
 
 
+def list_moves():
+    file=repo/"base"
+    file.write_text("before\n"+file.read_text())
+    drive("""
+await app.press("base")
+await app.waitFor("Include 1")
+await app.hover("Include 1")
+await app.waitFor("More change actions")
+await app.press("More change actions")
+await app.chooseMenuItem("New Changelist…")
+await app.waitFor("List name")
+await app.type("List name","Feature task")
+await app.press("Set Active Changelist")
+await app.press("Add")
+await app.waitUntil(()=>app.texts().some(t=>t.includes("Feature task ·")))
+await app.press("base >> nth=0")
+await app.keyboard.press("mod+shift+m")
+await app.waitFor("Move Entire File to")
+await app.type("Move Entire File to","Changes")
+await app.keyboard.press("Enter")
+await app.waitFor("Include work:base")
+await app.press("Refresh")
+await app.waitFor("Feature task")
+""","Changes")
+    assert file.read_text().startswith("before\n") and not git("diff","--cached")
+    git("restore","base")
+
+
 def hunk_lists():
     Path("files.local/shots").mkdir(parents=True,exist_ok=True)
     file=repo/"part.txt"
@@ -1117,7 +1145,7 @@ for(let i=0;i<20;i++){
     assert f.read_text().startswith("first\nsecond\n")
     git("restore","base")
 
-for case in [workspace_cycles,mode_guard,message_template,temp_failure,preview_tree,stale_review,retry_push,reject_message,independent_commit,rollback_groups,revert_reset,edges,cherry,conflict,reword,squash,interactive,undo,merge_pick,blocked,partial_lines,hunk_lists,commit_parts,amend_lines,push_parts,dense,direct,direct_line]:
+for case in [workspace_cycles,mode_guard,message_template,temp_failure,preview_tree,stale_review,retry_push,reject_message,independent_commit,rollback_groups,revert_reset,edges,cherry,conflict,reword,squash,interactive,undo,merge_pick,blocked,partial_lines,list_moves,hunk_lists,commit_parts,amend_lines,push_parts,dense,direct,direct_line]:
     if len(sys.argv)>1 and case.__name__ not in sys.argv[1:]:
         continue
     with tempfile.TemporaryDirectory(dir=TEMP,prefix="gitui-history-") as folder:

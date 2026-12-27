@@ -16,6 +16,7 @@ import { RemoteDialog } from "./RemotePanel";
 import { QuickFile, recentFirst } from "./QuickFile";
 import { FileEditor, type EditorTools } from "./FileEditor";
 import { DraftPrompt } from "./DraftPrompt";
+import { MoveList } from "./MoveList";
 import { StashConfirmation } from "./StashManager";
 import { RewriteDialog, RestoreDialog } from "./RewriteDialog";
 import { LinePicker } from "./LinePicker";
@@ -241,6 +242,7 @@ export function Workspace(p: {
               <If when={w.conflictReview()}>
                 <ConflictReview w={w} />
               </If>
+              <If when={w.moveDialog()}>{(req) => <MoveList w={w} request={req()} />}</If>
               <If when={w.actionChoices()}>
                 {(rows) => (
                   <ActionPicker
@@ -550,7 +552,7 @@ function SessionToolbar(
         else if (errorsOpen()) errorsOpen.set(false);
         else if (w.historyMerge()) return;
         else if (w.version()) w.version.set(null);
-        else if (w.conflictReview() || w.actionChoices() || w.reflog()) return;
+        else if (w.conflictReview() || w.moveDialog() || w.actionChoices() || w.reflog()) return;
         else if (w.quickFile()) w.closeQuickFile();
         else if (w.stashAction()) w.stashAction.set(null);
         else if (w.review()) w.review.set(null);

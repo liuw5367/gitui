@@ -42,6 +42,7 @@ const reserved = new Set([
   "mod+w",
   "mod+h",
   "mod+m",
+  "mod+shift+m",
   "mod+ctrl+f",
   "mod+alt+h",
   "mod+shift+d",

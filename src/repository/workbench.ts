@@ -81,6 +81,7 @@ export class Workbench extends Session {
       !this.tagDetails() &&
       !this.remoteDialog() &&
       !this.stashAction() &&
+      !this.moveDialog() &&
       !this.filtering() &&
       !this.rewrite() &&
       !this.restoring() &&
@@ -151,6 +152,7 @@ export class Workbench extends Session {
   }
   stashes = signal<Stash[]>([]);
   revealStashes = signal(0);
+  moveDialog = signal<import("./MoveList").MoveRequest | null>(null);
   stashAction = signal<
     { action: "Save" } | { stash: Stash; action: "Apply" | "Pop" | "Drop" } | null
   >(null);
@@ -677,6 +679,7 @@ export class Workbench extends Session {
     this.refs.set([]);
     this.stash.set(null);
     this.stashes.set([]);
+    this.moveDialog.set(null);
     this.stashAction.set(null);
     this.linkedDialog.set(null);
     this.tagDetails.set(null);
@@ -732,9 +735,8 @@ export class Workbench extends Session {
   checked = signal(new Set<string>());
   committedPaths = new Set<string>();
   splits = signal(new Map<string, Split>());
-  moveBlock(file: Change, preview: string, ids: number[], list: string) {
-    const state = this.lists(),
-      base = this.commitState();
+  moveBlock(file: Change, preview: string, ids: number[], list: string, state = this.lists()) {
+    const base = this.commitState();
     if (
       !base ||
       this.writing() ||
@@ -1455,8 +1457,7 @@ export class Workbench extends Session {
       true,
     );
   }
-  moveFiles(paths: string[], id: string) {
-    const state = this.lists();
+  moveFiles(paths: string[], id: string, state = this.lists()) {
     if (this.writing() || state.staging || (id && !state.lists.some((list) => list.id === id)))
       return;
     const owners = new Map(state.assignments);
