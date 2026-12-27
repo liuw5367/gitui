@@ -39,6 +39,7 @@ python3 scripts/integration/run.py history-large       # 100001 条历史、102 
 python3 scripts/integration/run.py history-paging      # 大仓库历史分页与作者筛选
 python3 scripts/integration/run.py write               # 全部写入场景（提交、钩子、修订、推送与文件操作）
 python3 scripts/integration/run.py write-cancel        # 取消 Pull 确认、停止抓取和推送、检查进程退出并再次抓取
+python3 scripts/integration/run.py write-permission    # 临时仓库的分支引用只读，核对提交失败保护
 python3 scripts/integration/run.py write-guarded       # 外部索引锁、切换受阻和自动储藏还原
 python3 scripts/integration/run.py write-hooks         # 只跑提交钩子错误弹窗与修订
 python3 scripts/integration/run.py toolbar             # 变更列表工具栏

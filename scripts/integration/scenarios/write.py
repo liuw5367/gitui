@@ -310,6 +310,33 @@ await app.waitFor("Review stash")
         assert f.git("show", "stash@{0}^2:src/shell/App.tsx") == "const value = 2;\n"
 
 
+def permission(shots=False):
+    """拒绝更新分支引用时不推进 HEAD，不丢失索引、草稿或选择。"""
+    with Fixture() as f:
+        head = f.git_strip("rev-parse", "HEAD")
+        index = f.git("ls-files", "--stage")
+        refs = f.repo / ".git/refs/heads"
+        mode = refs.stat().st_mode & 0o777
+        try:
+            refs.chmod(0o555)
+            drive(f, """
+await app.press("Include untracked:new-file.txt")
+await app.type("Draft","Keep on permission failure")
+await app.press("Commit changes")
+await app.waitFor("View errors")
+await app.press("View errors")
+await app.waitFor("Check access permissions for the file or remote repository.")
+await app.press("OK")
+await app.waitUntil(() => app.value("Draft") === "Keep on permission failure" && app.texts().some(t => t.includes("1 included")))
+""")
+        finally:
+            refs.chmod(mode)
+        assert f.git_strip("rev-parse", "HEAD") == head
+        assert f.git("ls-files", "--stage") == index
+        assert (f.repo / "new-file.txt").read_text() == "untracked\n"
+        assert not list((f.repo / ".git").glob("gitui-partial-*"))
+
+
 def cancel_transfer(shots=False):
     """临时远端延迟传输，验证取消后进程退出且写入锁释放。"""
     import os
@@ -366,6 +393,7 @@ await app.waitUntil(()=>app.texts().includes("Fetch succeeded"))
 
 
 CASES = {
+    "write-permission": ("分支引用无写入权限时保留提交现场", permission),
     "write-cancel": ("取消传输并验证子进程退出", cancel_transfer),
     "write-guarded": ("外部索引锁与切换分支失败保护", guarded),
     "write-commit": ("输入快捷键、暂存切换与变更列表提交", commit),
