@@ -399,18 +399,22 @@ export function FileEditor(p: {
     if (!original() || reload()) return;
     preview.set(false);
     if (rendered() && mode() === "Preview") mode.set("Code");
-    find.visible.set(true);
+    find.open();
   }
   effect(() => {
     if (!settingsOpen() && w.canNavigate() && w.editorPath())
       return keymap.bind("mod+f", openSearch);
   });
   effect(() => {
-    if (!settingsOpen() && w.canNavigate() && (find.visible() || preview()))
-      return keymap.bind("escape", () => {
-        if (preview()) preview.set(false);
-        else find.close();
-      });
+    if (!settingsOpen() && w.canNavigate() && !find.composing() && (find.visible() || preview()))
+      return keymap.bind(
+        "escape",
+        () => {
+          if (preview()) preview.set(false);
+          else find.close();
+        },
+        { when: "always", overFocused: true },
+      );
   });
   function loadPicture(file: Change, zoom: number) {
     picture.set(null);

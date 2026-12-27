@@ -1,3 +1,4 @@
+import type { InputRef } from "nsh/types";
 import { cleanup, signal, View } from "nsh";
 import { Input, type EditorRef, type EditorSearchResult } from "nsh/base";
 import { t } from "../settings/i18n";
@@ -12,6 +13,15 @@ export function editorSearch(blocked: () => boolean) {
     matchCase = signal(false);
   const stats = signal<EditorSearchResult>({ count: 0 });
   const notify = FeedbackContext();
+  const composing = signal(false);
+  let input: InputRef | undefined;
+  function open() {
+    if (!visible()) visible.set(true);
+    else {
+      input?.focus();
+      input?.selectAll();
+    }
+  }
   let editor: EditorRef | undefined;
   function detach() {
     editor = undefined;
@@ -32,6 +42,10 @@ export function editorSearch(blocked: () => boolean) {
           <View class="flex-row items-center gap-1">
             <Input
               autoFocus
+              ref={(node) => {
+                input = node;
+              }}
+              onCompositionChange={(e) => composing.set(e.composing)}
               accessibilityLabel="Find text"
               class="flex-1"
               style={fieldStyle()}
@@ -64,6 +78,7 @@ export function editorSearch(blocked: () => boolean) {
           </View>
           <View class="flex-row items-center gap-1">
             <Input
+              onCompositionChange={(e) => composing.set(e.composing)}
               accessibilityLabel="Replace with"
               class="flex-1"
               style={fieldStyle()}
@@ -91,6 +106,8 @@ export function editorSearch(blocked: () => boolean) {
     );
   }
   return {
+    open,
+    composing,
     visible,
     close,
     Bar,

@@ -281,7 +281,7 @@ await app.chooseMenuItem("{title}")
 await app.wait(240)
 {enter}
 {'await app.press("Confirm deletion")' if action=="Delete" else ""}
-await app.press("{action}")
+{'await app.keyboard.press("Enter")' if action=="Rename" else f'await app.press("{action}")'}
 await app.waitUntil(() => app.texts().includes("{action} succeeded"))
 await app.wait(350)
 """

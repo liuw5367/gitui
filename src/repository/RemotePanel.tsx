@@ -1,3 +1,4 @@
+import { pickerEscape } from "../ui/listNavigation";
 import { Heading, surface, shade, footer, dialogField } from "../ui/Dialog";
 import { signal, View } from "nsh";
 import { Input } from "nsh/base";
@@ -13,6 +14,7 @@ export function RemoteDialog(p: {
   const { remote, remove } = p.request;
   const url = signal(remote.fetch[0] ?? "");
   const close = () => p.w.remoteDialog.set(null);
+  const composing = pickerEscape(close);
   const disabled = () =>
     !!p.w.writing() || p.w.busy().includes("Changes") || (!remove && !url().trim());
   function submit() {
@@ -50,6 +52,11 @@ export function RemoteDialog(p: {
           <Label text={t("Remote URL")} size="meta" />
           <Input
             autoFocus
+            selectTextOnFocus
+            onCompositionChange={(e) => composing.set(e.composing)}
+            onSubmit={() => {
+              if (!composing() && !remove) submit();
+            }}
             accessibilityLabel="Remote URL"
             style={dialogField()}
             value={url()}

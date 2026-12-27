@@ -305,18 +305,11 @@ export function MergeViewer(p: { w: Workbench; conflict: Conflict; source: Merge
   function move(delta: number) {
     if (!locked()) jump(index() + delta);
   }
-  shortcut(
-    "nextConflict",
-    () => move(1),
-    undefined,
-    () => w.canNavigate(),
-  );
-  shortcut(
-    "previousConflict",
-    () => move(-1),
-    undefined,
-    () => w.canNavigate(),
-  );
+  // 历史补丁冲突也有独立的合并视图，只让最上层的合并视图处理导航。
+  const canMove = () =>
+    !locked() && (history ? w.historyMerge() === history && !w.promptOpen() : w.canNavigate());
+  shortcut("nextConflict", () => move(1), undefined, canMove);
+  shortcut("previousConflict", () => move(-1), undefined, canMove);
 
   // 完整结果中每个冲突块的位置在软换行时通过原生 rangeBounds 取得，换行关闭时按行高计算。
   const wrappedTops = signal<Record<number, number> | null>(null);

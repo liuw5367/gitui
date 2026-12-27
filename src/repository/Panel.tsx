@@ -1,3 +1,4 @@
+import { pickerEscape } from "../ui/listNavigation";
 import { menuGroups } from "../ui/menu";
 import { validListName } from "./MoveList";
 import { selectedLines, segments } from "./hunkLists";
@@ -188,6 +189,18 @@ export function Panel(p: { openLinked: (path: string) => void; w: Workbench; wid
   }
   // 扩大部分勾选前保留原范围，刷新、切换模式或重新选行后旧确认不可用。
   const expansion = signal<{ count: number; apply: () => void } | null>(null);
+  // 侧栏的就地确认只在当前面板可见且没有上层弹窗时处理 Esc。
+  const composing = pickerEscape(
+    () => {
+      if (patch()) patch.set(null);
+      else if (prompt()) prompt.set(null);
+      else expansion.set(null);
+    },
+    () =>
+      w.canNavigate() &&
+      ((w.tab() === "Changes" && !!(prompt() || expansion())) ||
+        (w.tab() === "Commit" && !!patch())),
+  );
   effect(() => {
     w.checked();
     w.parts();
@@ -658,12 +671,14 @@ export function Panel(p: { openLinked: (path: string) => void; w: Workbench; wid
               <If when={request().kind === "Rename"}>
                 <Input
                   autoFocus
+                  selectTextOnFocus
+                  onCompositionChange={(e) => composing.set(e.composing)}
                   accessibilityLabel="List name"
                   value={name()}
                   style={dialogField()}
                   onChange={(e) => name.set(e.value)}
                   onSubmit={() => {
-                    if (validName()) finish();
+                    if (!composing() && validName()) finish();
                   }}
                 />
               </If>
@@ -671,6 +686,7 @@ export function Panel(p: { openLinked: (path: string) => void; w: Workbench; wid
                 <Input
                   multiline
                   autoFocus
+                  onCompositionChange={(e) => composing.set(e.composing)}
                   accessibilityLabel="Changelist description"
                   value={name()}
                   style={{ ...dialogField(), height: 72 }}

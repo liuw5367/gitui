@@ -46,6 +46,10 @@ export function Favorite(p: { w: Workbench; full: string; dense?: boolean }) {
   );
 }
 
+function cancelDialog(w: Workbench) {
+  w.dialog.set(null);
+  w.restoreFocus();
+}
 export function BranchPicker(p: {
   w: Workbench;
   compareTo?: Pick<Ref, "sha" | "name"> & { full?: string };
@@ -74,10 +78,7 @@ export function BranchPicker(p: {
       );
   });
 
-  const composing = pickerEscape(() => {
-    w.dialog.set(null);
-    if (!p.compareTo) w.restoreFocus();
-  });
+  const composing = pickerEscape(() => cancelDialog(w));
   const nav = listNavigation(
     matches,
     (r) => r.full,
@@ -92,7 +93,7 @@ export function BranchPicker(p: {
       w.compareBranch({ from, to: { sha: dest.sha, label: dest.name } });
       return;
     }
-    if (r.current) return w.dialog.set(null);
+    if (r.current) return cancelDialog(w);
     if (r.worktree && r.kind === "Local") {
       w.dialog.set(null);
       w.openLinked?.(r.worktree);
@@ -266,7 +267,14 @@ function Confirm(p: { w: Workbench; request: Request }) {
   }
   const stash = signal(true);
   const input = ["Track", "Create", "Rename", "Tag"].includes(req.action);
-  const name = signal(req.action === "Track" ? req.target.name.split("/").slice(1).join("/") : "");
+  const composing = pickerEscape(() => cancelDialog(w));
+  const name = signal(
+    req.action === "Rename"
+      ? req.target.name
+      : req.action === "Track"
+        ? req.target.name.split("/").slice(1).join("/")
+        : "",
+  );
   const switchAfterCreate = signal(req.switchAfterCreate ?? true);
   const message = signal("");
   const confirmDelete = signal(false),
@@ -318,6 +326,7 @@ function Confirm(p: { w: Workbench; request: Request }) {
     !!w.writing() ||
     w.busy().includes("Changes") ||
     (input && !name().trim()) ||
+    (req.action === "Rename" && name().trim() === req.target.name) ||
     (req.action === "Reset hard" && !confirmDelete()) ||
     (applyCommit && !!merge && (req.commits?.length !== 1 || !parent()));
   function execute(remote?: string) {
@@ -515,16 +524,21 @@ function Confirm(p: { w: Workbench; request: Request }) {
       <If when={input}>
         <Input
           autoFocus
+          selectTextOnFocus
+          onCompositionChange={(e) => composing.set(e.composing)}
           accessibilityLabel={req.action === "Tag" ? "Tag name" : "Branch name"}
           placeholder={t(req.action === "Tag" ? "Tag name" : "New branch name")}
           value={name()}
           onChange={(e) => name.set(e.value)}
-          onSubmit={req.action === "Create" ? () => execute() : undefined}
+          onSubmit={() => {
+            if (!composing() && (req.action === "Create" || req.action === "Rename")) execute();
+          }}
           style={dialogField()}
         />
       </If>
       <If when={req.action === "Tag"}>
         <Input
+          onCompositionChange={(e) => composing.set(e.composing)}
           accessibilityLabel="Tag message"
           placeholder={t("Tag message (optional)")}
           value={message()}
@@ -553,7 +567,7 @@ function Confirm(p: { w: Workbench; request: Request }) {
         </View>
       </If>
       <View class="flex-row justify-end items-center gap-2" style={footer()}>
-        <Button dialog label="Cancel" action={() => w.dialog.set(null)} />
+        <Button dialog label="Cancel" action={() => cancelDialog(w)} />
         <If when={req.action === "Tag" && w.remotes().length === 1}>
           <Button
             dialog
@@ -601,7 +615,7 @@ export function BranchDialog(p: { w: Workbench; left: number }) {
           <View
             class="absolute inset-0"
             style={{ backgroundColor: picker() ? undefined : shade().backgroundColor }}
-            onPress={() => w.dialog.set(null)}
+            onPress={() => cancelDialog(w)}
           />
           <View
             class="absolute self-center shadow-lg"

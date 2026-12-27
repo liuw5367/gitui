@@ -128,6 +128,7 @@ export function Workspace(p: {
       return;
     }
     if (p.w.writing() || draftPrompt()) return;
+    p.w.rememberFocus();
     draftPrompt.set({ paths: dirty, message, proceed });
   }
   function closeEditor() {
@@ -316,7 +317,10 @@ export function Workspace(p: {
             w={p.w}
             paths={request().paths}
             message={request().message}
-            cancel={() => draftPrompt.set(null)}
+            cancel={() => {
+              draftPrompt.set(null);
+              p.w.restoreFocus();
+            }}
             proceed={() => {
               const run = request().proceed;
               draftPrompt.set(null);
@@ -568,7 +572,7 @@ function SessionToolbar(
       () => {
         if (settingsOpen() || p.picking) return;
         else if (errorsOpen()) errorsOpen.set(false);
-        else if (w.historyMerge()) return;
+        else if (w.promptOpen() || w.fileRequest() || w.historyMerge()) return;
         else if (w.version()) w.version.set(null);
         else if (w.conflictReview() || w.moveDialog() || w.actionChoices() || w.reflog()) return;
         else if (w.quickFile()) w.closeQuickFile();
@@ -581,7 +585,8 @@ function SessionToolbar(
         else if (w.linkedDialog()) w.linkedDialog.set(null);
         else if (w.remoteDialog()) w.remoteDialog.set(null);
         else if (w.syncDialog()) w.syncDialog.set(null);
-        else if (w.dialog()) w.dialog.set(null);
+        else if (w.dialog()) return;
+        else if (w.discard().length) w.discard.set([]);
         else if (w.filtering()) {
           transition();
           w.filtering.set(false);

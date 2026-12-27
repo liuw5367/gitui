@@ -1,3 +1,4 @@
+import { pickerEscape } from "../ui/listNavigation";
 import { selectionIssue, saveSelectedStash } from "../git/selectedStash";
 import { Heading, surface, shade, footer, dialogField } from "../ui/Dialog";
 import { Check } from "../ui/Check";
@@ -55,6 +56,7 @@ export function StashConfirmation(p: {
       ? !scope().some((f) => include() || f.source !== "untracked")
       : req.action !== "Drop" && w.files().some((f) => f.source !== "untracked"));
   const close = () => w.stashAction.set(null);
+  const composing = pickerEscape(close);
   function execute() {
     if (disabled()) return;
     const paths = selection ? new Set(selected().map((file) => file.path)) : null;
@@ -101,7 +103,10 @@ export function StashConfirmation(p: {
         >
           <Input
             autoFocus
-            onSubmit={execute}
+            onCompositionChange={(e) => composing.set(e.composing)}
+            onSubmit={() => {
+              if (!composing() && req.action === "Save") execute();
+            }}
             accessibilityLabel="Stash name"
             placeholder={t("Stash name")}
             value={name()}

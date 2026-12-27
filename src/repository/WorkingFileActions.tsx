@@ -1,6 +1,7 @@
+import { pickerEscape } from "../ui/listNavigation";
 import { menuGroups } from "../ui/menu";
 import { macTools, windows } from "../platform";
-import { signal, View, keymap, cleanup } from "nsh";
+import { signal, View, cleanup } from "nsh";
 import { Input } from "nsh/base";
 import { FileDialog as Picker, type MenuItem } from "nsh/desktop";
 import { run } from "process";
@@ -146,7 +147,7 @@ export function FileDialog(p: {
   );
   cleanup(() => p.w.cancel("File operation"));
   const close = () => p.w.fileRequest.set(null);
-  cleanup(keymap.bind("escape", close));
+  const composing = pickerEscape(close);
   async function submit() {
     await inspect;
     if (!stamp || p.w.busy().includes("Changes")) return;
@@ -186,11 +187,15 @@ export function FileDialog(p: {
         >
           <Input
             autoFocus
+            selectTextOnFocus
+            onCompositionChange={(e) => composing.set(e.composing)}
             accessibilityLabel="File name"
             style={dialogField()}
             value={name()}
             onChange={(e) => name.set(e.value)}
-            onSubmit={submit}
+            onSubmit={() => {
+              if (!composing()) void submit();
+            }}
           />
         </If>
         <If when={error()}>

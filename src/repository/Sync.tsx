@@ -1,3 +1,4 @@
+import { pickerEscape } from "../ui/listNavigation";
 import { Spinner } from "../ui/Spinner";
 import { Heading, surface, shade, footer, dialogField } from "../ui/Dialog";
 import { Check } from "../ui/Check";
@@ -304,6 +305,7 @@ function PushDialog(p: { w: Workbench; request: SyncRequest }) {
       return r.kind === "Remotes" && to?.remote === remote() ? [to.ref.slice(11)] : [];
     });
   const close = () => w.syncDialog.set(null);
+  const composing = pickerEscape(close);
   const disabled = () =>
     !source() ||
     !targetBranch().trim() ||
@@ -388,6 +390,8 @@ function PushDialog(p: { w: Workbench; request: SyncRequest }) {
                 autoFocus
                 class="flex-1"
                 style={dialogField()}
+                selectTextOnFocus
+                onCompositionChange={(e) => composing.set(e.composing)}
                 accessibilityLabel="Target branch"
                 value={targetBranch()}
                 onChange={(e) => {

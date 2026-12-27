@@ -1,3 +1,4 @@
+import { pickerEscape } from "../ui/listNavigation";
 import { cleanup, computed, effect, signal, Text, View } from "nsh";
 import { Menu, type MenuItem } from "nsh/desktop";
 import { Input } from "nsh/base";
@@ -200,6 +201,7 @@ export function LinkedDialog(p: { w: Workbench; request: LinkedAction }) {
   const existing = () =>
     w.refs().some((ref) => ref.kind === "Local" && ref.name === branch().trim());
   const close = () => w.linkedDialog.set(null);
+  const composing = pickerEscape(close);
   const disabled = () =>
     !!w.writing() ||
     w.busy().includes("Changes") ||
@@ -225,6 +227,7 @@ export function LinkedDialog(p: { w: Workbench; request: LinkedAction }) {
             />
             <Input
               autoFocus
+              onCompositionChange={(e) => composing.set(e.composing)}
               accessibilityLabel="Worktree branch"
               style={dialogField()}
               value={branch()}
@@ -232,6 +235,7 @@ export function LinkedDialog(p: { w: Workbench; request: LinkedAction }) {
             />
             <Label text={t("Absolute directory path")} size="meta" />
             <Input
+              onCompositionChange={(e) => composing.set(e.composing)}
               accessibilityLabel="Worktree path"
               style={dialogField()}
               placeholder={w.repo.root + "-" + (branch().trim().split("/").join("-") || "topic")}
