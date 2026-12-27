@@ -23,6 +23,13 @@ with zipfile.ZipFile(archive) as bundle:
     app = json.loads(bundle.read(f"{name}/nsh/app.json"))
     if any(app.get(key) != config[key] for key in ("id", "version")):
         raise SystemExit("Windows archive does not match nsh.json")
+    # Windows 直接调用 PATH 中的 git。缺少进程、选目录或重启权限的包不应发布。
+    permissions = json.loads(bundle.read(f"{name}/nsh/capabilities.json"))
+    if "git" not in permissions.get("process", {}).get("execute", []):
+        raise SystemExit("Windows archive cannot run Git")
+    for capability in ("application", "picker", "homeDir"):
+        if permissions.get(capability) is not True:
+            raise SystemExit("Missing Windows capability: " + capability)
     with bundle.open(f"{name}/{name}.exe") as exe:
         header = exe.read(64)
         if header[:2] != b"MZ":
