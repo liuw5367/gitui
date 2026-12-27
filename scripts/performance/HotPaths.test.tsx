@@ -1,5 +1,5 @@
 import { test, expect } from "nsh/test";
-import { rows, toggleScope } from "../../src/ui/files/tree";
+import { rows, toggleScope, reviewFiles } from "../../src/ui/files/tree";
 import { graph, emptyBoundary } from "../../src/git/graph";
 
 // 固定数据与工作量，用 NSH 测试报告的耗时比较同机多次运行。正确性不依赖机器速度。
@@ -38,9 +38,7 @@ test("five visible history pages", () => {
   expect(lanes.get("2499")?.outgoingIds[0]).toBe("2500");
 });
 test("50k review order", () => {
-  const order = rows(groups, "Tree", "", new Set(), false).flatMap((row) =>
-    row.file && row.file.source !== "conflict" && !row.file.path.endsWith("/") ? [row.file] : [],
-  );
+  const order = reviewFiles(groups, "Tree", "");
   expect(order.length).toBe(files.length);
   expect(order[0].path).toBe("src/g0/nested/sample0.ts");
 });

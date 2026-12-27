@@ -198,3 +198,21 @@ test("inline menu sections preserve command state and skip empty groups", () => 
   expect(groups.every((group) => group.inline)).toBe(true);
   expect(buttonGroups([], [])).toEqual([]);
 });
+
+import { reviewFiles } from "../src/ui/files/tree";
+test("review navigation matches expanded files across filters, modes and groups", () => {
+  const groups = [
+    {
+      title: "Changes",
+      files: status(" M z\0 M a/z.ts\0 M a/a/deep.ts\0 M a/f.ts\0UU conflict.ts\0"),
+    },
+    { title: "Other", files: status("?? sub/other.ts\0?? dir/\0") },
+  ];
+  for (const mode of ["List", "Compact", "Tree"] as const)
+    for (const query of ["", " .TS ", "deep", "missing"]) {
+      const expected = rows(groups, mode, query, new Set(), false).flatMap((r) =>
+        r.file && r.file.source !== "conflict" ? [r.file] : [],
+      );
+      expect(reviewFiles(groups, mode, query)).toEqual(expected);
+    }
+});

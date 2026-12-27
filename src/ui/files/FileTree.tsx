@@ -27,6 +27,7 @@ import {
   groupKey,
   rowIdentity as identity,
   rows,
+  reviewFiles,
   type Group,
   type Mode,
   type FileTreeState,
@@ -132,26 +133,24 @@ export function FileTree(p: {
     search("");
   }
   // 审查顺序遵循当前筛选与目录排序，不受折叠影响。只在有消费者时建立。
+  const listByFile = computed(() => {
+    const index = new Map<string, Group>();
+    for (const group of filtered())
+      if (group.listId) for (const f of group.files) index.set(identity(f), group);
+    return index;
+  });
   const scope = computed(() => {
     const current = p.current;
+    if (!current || current.source === "conflict") return null;
     const groups = filtered();
-    const list =
-      current &&
-      groups.find((g) => g.listId && g.files.some((f) => identity(f) === identity(current)));
-    return list || groups;
+    return groups.some((g) => g.listId) ? (listByFile().get(identity(current)) ?? groups) : groups;
   });
   effect(() => {
     if (!p.onReviewOrder) return;
     const group = scope();
-    const files = rows(
-      Array.isArray(group) ? group : [group],
-      mode(),
-      filter(),
-      new Set(),
-      false,
-    ).flatMap((row) =>
-      row.file && row.file.source !== "conflict" && !row.file.path.endsWith("/") ? [row.file] : [],
-    );
+    const files = group
+      ? reviewFiles(Array.isArray(group) ? group : [group], mode(), filter())
+      : [];
     untracked(() => p.onReviewOrder?.(files));
   });
   const visible = computed(() =>
@@ -166,8 +165,9 @@ export function FileTree(p: {
   // 刷新沿用列表与滚动位置。清除失效选项，避免旧选择遮住新的预览行。
   effect(() => {
     if (!p.context || p.loading || resetKey() !== p.resetKey) return;
-    const ids = byId(),
-      old = selected();
+    const old = selected();
+    if (!old.size) return;
+    const ids = byId();
     const kept = new Set([...old].filter((id) => ids.has(id)));
     if (kept.size !== old.size) {
       selected.set(kept);

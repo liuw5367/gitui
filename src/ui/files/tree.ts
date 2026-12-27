@@ -114,6 +114,24 @@ export function collapsedIds(groups: Group[], mode: Mode) {
   return ids;
 }
 
+function byPath(a: { path: string }, b: { path: string }) {
+  return a.path.localeCompare(b.path);
+}
+function matching(files: Change[], query: string) {
+  return query ? files.filter((f) => f.path.toLowerCase().includes(query)) : files;
+}
+// 审查顺序与展开整棵树相同，但不创建目录行、成员集合和每个文件的展示对象。
+export function reviewFiles(groups: Group[], mode: Mode, search: string) {
+  const query = search.toLowerCase().trim();
+  const result: Change[] = [];
+  function visit(node: Dir) {
+    for (const child of [...node.dirs.values()].sort(byPath)) visit(displayDir(child, mode));
+    for (const file of node.files.sort(byPath)) if (file.source !== "conflict") result.push(file);
+  }
+  for (const group of groups) visit(directoryTree(matching(group.files, query), mode, false));
+  return result;
+}
+
 export function rows(
   groups: Group[],
   mode: Mode,
@@ -129,11 +147,15 @@ export function rows(
   const open = (key: string, directory = false) =>
     Boolean(query) || (directory && rootOnly ? closed.has(key) : !closed.has(key));
   for (const group of groups) {
-    const files = !query
-      ? group.files
-      : group.files.filter((f) => f.path.toLowerCase().includes(query));
+    const files = matching(group.files, query);
     if (!files.length && !group.listId) continue;
     const id = groupKey(group);
+    const members = selectable ? ([] as string[]) : undefined;
+    let count = 0;
+    for (const file of files) {
+      if (!file.path.endsWith("/")) count++;
+      if (members && file.source !== "conflict") members.push(rowIdentity(file));
+    }
     out.push({
       id,
       listId: group.listId,
@@ -141,10 +163,8 @@ export function rows(
       custom: group.custom,
       title: group.title,
       depth: 0,
-      members: selectable
-        ? files.filter((f) => f.source !== "conflict").map(rowIdentity)
-        : undefined,
-      count: files.filter((f) => !f.path.endsWith("/")).length,
+      members,
+      count,
       stats:
         group.summary && files.some((f) => f.added !== undefined || f.deleted !== undefined)
           ? files.reduce(
@@ -168,7 +188,7 @@ export function rows(
       prune ? (path) => open(id + "/" + path, true) : undefined,
     );
     function walk(node: Dir, parent: string, depth: number) {
-      for (let child of [...node.dirs.values()].sort((a, b) => a.path.localeCompare(b.path))) {
+      for (let child of [...node.dirs.values()].sort(byPath)) {
         if (mergeChains) child = displayDir(child, mode);
         const key = id + "/" + child.path;
         out.push({
@@ -182,7 +202,7 @@ export function rows(
         });
         if (open(key, true)) walk(child, key, depth + 1);
       }
-      for (const file of node.files.sort((a, b) => a.path.localeCompare(b.path))) {
+      for (const file of node.files.sort(byPath)) {
         const cut = file.path.lastIndexOf("/") + 1;
         const key = rowIdentity(file);
         out.push({
