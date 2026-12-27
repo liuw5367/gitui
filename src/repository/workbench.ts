@@ -78,6 +78,7 @@ export class Workbench extends Session {
   diffFocused = signal(false);
   canNavigate() {
     return (
+      !this.disposed &&
       !this.repositoryPicker() &&
       !this.version() &&
       !this.writing() &&
@@ -556,7 +557,7 @@ export class Workbench extends Session {
     this.temporaryTab.set(path);
   }
   openEditor(path: string, line: number | null = null) {
-    if (this.writing() || !path) return;
+    if (this.disposed || this.writing() || !path) return;
     if (this.temporaryTab() === path) this.temporaryTab.set("");
     this.sidebar.set(true);
     this.visitEditor(path);
@@ -673,7 +674,22 @@ export class Workbench extends Session {
     }
   }
   override dispose() {
+    if (this.disposed) return;
     void this.saveWorkspace();
+    // 先断开窗口回调并停止读取，避免清空信号时重新发起请求。写操作继续持有自己的锁。
+    super.dispose();
+    this.repositoryPicker = () => false;
+    this.openLinked = undefined;
+    this.closeActiveTab = undefined;
+    this.revealChange.set(null);
+    this.resolvedFiles.set(new Set());
+    this.resolvedPath = "";
+    this.lastConflict = "";
+    this.pending.set(null);
+    this.scrollAnchor.set(null);
+    this.historyTop = "";
+    this.remotes.set([]);
+    this.recentAuthors.set([]);
     this.activationPending.set(false);
     this.conflictReview.set(false);
     this.actionChoices.set(null);
@@ -700,7 +716,6 @@ export class Workbench extends Session {
     this.mergeDrafts.clear();
     this.fileDrafts.clear();
     this.previousControl = this.focusedControl = undefined;
-    super.dispose();
     this.operations.set([]);
     this.failure.set("");
     this.version.set(null);
@@ -1738,6 +1753,7 @@ export class Workbench extends Session {
   otherDiff = signal<{ file: Change; preview: Preview; error?: string } | null>(null);
   lineSelection = signal<{ file: Change; patch: string } | null>(null);
   showFile(file: Change | null, expanded = false, zoom = -1, compareConflict = false) {
+    if (this.disposed) return;
     if (file !== this.revealChange()) this.revealChange.set(null);
     this.restoreHunk.set(null);
     this.diffHunk = undefined;
