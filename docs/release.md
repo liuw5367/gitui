@@ -35,9 +35,30 @@ du -h .nsh/size-check/*.tar.gz
 1. 在 GitHub 仓库 Settings → Secrets and variables → Actions 添加 `GITUI_UPDATE_SECRET`，值为当前 `updater.publicKey` 对应的 NSH `.secret` 文件内容。不要重新生成一对密钥来替换旧客户端已信任的公钥，也不要把私钥提交到 Git 或上传为附件。发布使用 Actions 自带的 `GITHUB_TOKEN`，发布任务需要 `contents: write`。
 2. `Release` 只监听 `main`。比较推送前后的 `nsh.json.version`，只接受递增的三段正式版本。首次建分支、之前没有配置文件、版本相同或只改 `build` 时跳过。版本回退、非法版本和指向其他提交的同名标签会阻止发布。首版也需要在已有 `main` 上提高版本。
 3. 两个只读打包任务使用 NSH 0.11.1 并执行类型检查。macOS 15 ARM64 解压最终归档，校验临时签名、ARM64 架构和版本，Windows Server 2022 检查 ZIP 完整性、应用 ID、资源、版本、PE x64 架构，以及运行 Git、选择目录、获取主目录和应用重启所需的权限。任一任务失败都不会进入发布。归档及各自的 SHA-256 校验文件保留七天。
-4. Ubuntu 发布任务取回两个归档，核对打包时生成的 SHA-256 摘要并复查 Windows 包。发布说明取上一正式版到当前提交的标题和短 SHA，首版使用截至该提交的历史。仅在合并清单签名步骤读取更新密钥。
+4. Ubuntu 发布任务取回两个归档，核对打包时生成的 SHA-256 摘要并复查 Windows 包。按上一正式版到目标提交的范围[生成发布说明](#自动整理发布说明)，首版使用截至该提交的历史。仅在合并清单签名步骤读取更新密钥。
 5. 同一份 `v<版本>` 草稿上传 `Zars-<版本>-macos-aarch64.tar.gz`、`Zars-<版本>-windows-x86_64.zip`、`latest.json`、`latest.json.sig` 和 `SHA256SUMS`，以及清单中列出的可用补丁。全部上传成功后公开为 Latest。失败时重跑原工作流，过期归档需重跑所有任务。同一提交可继续使用草稿，已公开版本不覆盖。
 6. 更新窗口的「安装并重启」通过 NSH 应用权限退出并重新启动进程，`nsh.json` 必须保留 `capabilities.application: true`。打包脚本会检查产物中的 `capabilities.json`，缺少权限时拒绝出包。0.1.0 未包含该权限，更新时会下载并替换应用，但旧进程不退出、新版本不启动；使用 0.1.0 的机器需手动安装 0.2.0 或更新版本一次，之后可通过更新窗口安装并重启。
+
+### 自动整理发布说明
+
+在 GitHub 仓库的 Settings → Secrets and variables → Actions → New repository secret 中添加 `DEEPSEEK_API_KEY`。此密钥可选，仅注入正式发布任务的 Write release notes 步骤。应用和安装包不包含密钥。推送 develop、普通构建和离线测试均不会请求 DeepSeek。
+
+两个平台的归档校验通过后，[生成脚本](../scripts/release/release_notes.py)读取目标提交的应用名称、版本和上一正式标签，按标题去重后向 DeepSeek 发送提交标题和简短正文。单条标题最多 240 个字符，正文最多 320 个字符。脚本跳过常见凭据、邮箱、链接和代码块，不读取文件差异或作者字段。过滤无法识别所有敏感内容，启用前请确认提交消息可以交给外部服务处理。
+
+- 使用 `deepseek-flash` 生成中文分类摘要，脚本校验分类、条目数量和文本格式后生成 Markdown。更新清单与 GitHub Release 复用同一份正文。有上一正式标签时，GitHub 页面另附完整变更链接。
+- 网络错误、超时、HTTP 408、429 或服务端错误会在 2 秒后重试一次，单次请求最多等待 60 秒。缺少密钥、输入超限、鉴权失败、响应异常或重试失败时，回退到原有的提交标题和短 SHA 列表。回退列表直接使用 Git 提交标题，请勿在标题里放置敏感信息。
+- 查看 Actions 日志中的警告即可判断是否回退。Git 读取、写文件、归档校验和签名失败仍会阻止发布。
+
+在仓库根目录离线检查，可将 `v0.3.0` 替换为本地已有的正式标签。首版省略 `--base`。以下命令不会创建标签或发布版本。
+
+```sh
+python3 scripts/release/test_release_notes.py
+mkdir -p .tmp
+python3 scripts/release/release_notes.py --offline --base v0.3.0 --head HEAD \
+  --output .tmp/release-notes.md --github-output .tmp/github-notes.md
+```
+
+如需本地预览真实摘要，在当前终端单独配置 `DEEPSEEK_API_KEY` 并移除 `--offline`。这会向 DeepSeek 发送上述数据并消耗 API 额度。GitHub Actions 的 Secret 不会自动同步到本机。
 
 ### 桌面增量更新
 

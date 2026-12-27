@@ -30,6 +30,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - run: python3 scripts/release/test_plan.py
+      - run: python3 scripts/release/test_release_notes.py
       - name: Check release version
         id: version
         env:
@@ -128,11 +129,12 @@ jobs:
           (cd "$out" && shasum -a 256 -c "$APP_NAME-$VERSION-macos-aarch64.tar.gz.sha256" "$APP_NAME-$VERSION-windows-x86_64.zip.sha256")
           python3 scripts/release/windows-zip.py "$out/$APP_NAME-$VERSION-windows-x86_64.zip"
       - name: Write release notes
-        shell: bash
+        env:
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
         run: |
-          range=HEAD
-          if [[ -n "$BASE" ]]; then range="refs/tags/$BASE..HEAD"; fi
-          git log --format='- %s (%h)' "$range" > "$RUNNER_TEMP/release-notes.md"
+          python3 scripts/release/release_notes.py --base "$BASE" --head "$GITHUB_SHA" \
+            --output "$RUNNER_TEMP/release-notes.md" \
+            --github-output "$RUNNER_TEMP/github-notes.md"
       - name: Fetch verified bases for desktop patches
         if: needs.plan.outputs.base != ''
         env:
@@ -155,4 +157,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          bash scripts/release/publish-release.sh "$TAG" "$GITHUB_SHA" "$RUNNER_TEMP/release-notes.md" ".nsh/package/v$VERSION"
+          bash scripts/release/publish-release.sh "$TAG" "$GITHUB_SHA" "$RUNNER_TEMP/github-notes.md" ".nsh/package/v$VERSION"
