@@ -203,7 +203,7 @@ export class Workbench extends Session {
   current() {
     return this.refs().find((r) => r.current);
   }
-  request(action: Action, target: Target, switchAfterCreate?: boolean) {
+  request(action: Action, target: Target, switchAfterCreate?: boolean, confirm = false) {
     if (this.pending() || this.writing()) return;
     // 历史按拓扑逆序显示，重放时先应用祖先。右键未选行仅操作该行。
     const commits =
@@ -221,7 +221,7 @@ export class Workbench extends Session {
       sha: this.headSha(),
       ref: this.current(),
     };
-    if (this.runDirect(action, request)) return;
+    if (!confirm && this.runDirect(action, request)) return;
     this.dialog.set(request);
   }
   // 参数明确且可恢复的分支操作直接执行；需要输入、危险确认或冲突时才打开确认窗。

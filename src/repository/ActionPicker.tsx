@@ -1,3 +1,4 @@
+import { searchActions } from "../settings/actionSearch";
 import { computed, List, signal, View } from "nsh";
 import { Input } from "nsh/base";
 import { colors } from "../design/theme";
@@ -11,10 +12,12 @@ export interface Choice {
   title: string;
   detail: string;
   keywords: string;
+  disabled?: boolean;
   run: () => void;
 }
 
 export function ActionPicker(p: {
+  ranked?: boolean;
   label: string;
   rows: Choice[];
   close: () => void;
@@ -23,6 +26,7 @@ export function ActionPicker(p: {
 }) {
   const query = signal("");
   const hits = computed(() => {
+    if (p.ranked) return searchActions(p.rows, query());
     const words = query().toLowerCase().trim().split(" ");
     return p.rows.filter((row) => {
       const text = [row.title, row.keywords, row.detail].join(" ").toLowerCase();
@@ -57,7 +61,7 @@ export function ActionPicker(p: {
             if (!composing()) nav.move(e.key);
           }}
           onSubmit={() => {
-            if (!composing()) nav.active()?.run();
+            if (!composing() && !nav.active()?.disabled) nav.active()?.run();
           }}
         />
         <If when={!!p.hint}>
@@ -81,9 +85,12 @@ export function ActionPicker(p: {
               class="flex-row items-center gap-2 px-2 rounded-md hover:bg-black/5 dark:hover:bg-white/10"
               style={{
                 height: 30,
+                opacity: row().disabled ? 0.6 : 1,
                 backgroundColor: nav.active()?.id === row().id ? colors().selected : undefined,
               }}
-              onPress={() => row().run()}
+              onPress={() => {
+                if (!row().disabled) row().run();
+              }}
             >
               <Label text={row().title} grow />
               <Label text={row().detail} tone="muted" size="meta" mono />

@@ -13,6 +13,7 @@ import { DiffToolbar } from "./DiffToolbar";
 import { VersionView, localVersionActions, versionGroups } from "./VersionView";
 import { Filters } from "./Filters";
 import { Hint } from "../ui/Controls";
+import { command } from "../settings/commands";
 import { shortcut } from "../settings/shortcuts";
 import { saveCodeStyle } from "../settings/code";
 import { t } from "../settings/i18n";
@@ -188,6 +189,31 @@ function Preview(p: {
     w.reviewOrder().length > 1 &&
     w.reviewOrder().some((f) => f.path === file()?.path);
   const canJump = () => shortcutEnabled() && !!patch();
+  const tracked = () => w.canNavigate() && !covered() && !!file() && showHistory();
+  command("fileHistory", () => w.follow(file()), tracked);
+  command(
+    "compareFile",
+    () => w.inspectVersion(file()!, "Compare with Working Tree"),
+    () => tracked() && file()?.source === "commit",
+  );
+  command(
+    "blame",
+    () => {
+      const mode = "Annotate with Git Blame";
+      if (file()?.source === "commit") w.inspectVersion(file()!, mode);
+      else w.compareLocal(file()!, mode);
+    },
+    () =>
+      tracked() &&
+      !file()?.binary &&
+      file()?.status !== "D" &&
+      (file()?.source === "commit" || !!w.headSha()),
+  );
+  command(
+    "findDiff",
+    () => searchOpen.set(true),
+    () => w.canNavigate() && canJump(),
+  );
   shortcut("next", () => void nav.jump(true), { when: "notEditing" }, canJump);
   shortcut("previous", () => void nav.jump(false), { when: "notEditing" }, canJump);
   const options = w.diffOptions;

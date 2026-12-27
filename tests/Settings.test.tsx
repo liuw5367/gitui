@@ -134,3 +134,21 @@ test("Windows records Control as mod and leaves the Windows key to the system", 
     recorded({ ...event, modifiers: { ...event.modifiers, platform: true, control: false } }, true),
   ).toBe("");
 });
+
+import { searchActions } from "../src/settings/actionSearch";
+test("action results prefer enabled matches, exact names and recent ties", () => {
+  const rows = ["Push All", "Push origin", "Push", "Pull"].map((title) => ({
+    title,
+    detail: "",
+    keywords: "推送 push",
+    disabled: title === "Pull",
+  }));
+  expect(searchActions(rows, "push").map((x) => x.title)).toEqual([
+    "Push",
+    "Push All",
+    "Push origin",
+    "Pull",
+  ]);
+  expect(searchActions(rows, "推送 ORIGIN")).toEqual([rows[1]]);
+  expect(searchActions(rows, "")).toEqual(rows);
+});

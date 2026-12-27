@@ -246,6 +246,7 @@ export function Workspace(p: {
               <If when={w.actionChoices()}>
                 {(rows) => (
                   <ActionPicker
+                    ranked
                     label="Find Action"
                     rows={rows()}
                     close={() => {
@@ -448,19 +449,36 @@ function SessionToolbar(
         !target()?.current &&
         target()?.kind !== "Tags",
     );
-  command(
-    "pick",
-    () => {
-      const c = w.selected();
-      if (c)
-        w.request("Cherry-pick", { kind: "Commit", name: c.title, sha: c.sha, current: false });
-    },
-    () =>
-      branchReady() &&
-      !!w.selected() &&
-      !w.selectedStash() &&
-      w.historyIndex(w.selected()?.sha) >= 0,
-  );
+  // 搜索结果由回车触发，改写历史前始终显示操作目标和确认界面。
+  const historyCommands = {
+    pick: "Cherry-pick",
+    revertCommit: "Revert",
+    resetSoft: "Reset soft",
+    resetMixed: "Reset mixed",
+    resetHard: "Reset hard",
+  } as const;
+  for (const id of Object.keys(historyCommands) as (keyof typeof historyCommands)[]) {
+    command(
+      id,
+      () => {
+        const c = w.selected();
+        if (c)
+          w.request(
+            historyCommands[id],
+            { kind: "Commit", name: c.title, sha: c.sha, current: false },
+            undefined,
+            true,
+          );
+      },
+      () =>
+        branchReady() &&
+        !!w.selected() &&
+        !w.selectedStash() &&
+        !w.range() &&
+        w.historyIndex(w.selected()?.sha) >= 0 &&
+        (id === "pick" || (!!w.current() && w.picked().length <= 1)),
+    );
+  }
   function bind(id: Parameters<typeof shortcut>[0], run: () => void) {
     const navigation = ["changes", "branches", "sidebar"].includes(id);
     shortcut(
