@@ -6,6 +6,8 @@ import type { Repository } from "./open";
 // 同一类读取只有最新一轮可以更新视图。取消进程与丢弃迟到结果分别处理。
 export class Session {
   private tasks = new Map<string, Git>();
+  private starts = new Map<string, number>();
+  private waiting = new Map<string, () => void>();
   protected disposed = false;
   busy = signal<string[]>([]);
   errors = signal<Record<string, string>>({});
@@ -39,21 +41,54 @@ export class Session {
   cancel(key: string) {
     const task = this.tasks.get(key);
     if (!task) return;
+    this.waiting.get(key)?.();
     task.cancel();
     this.tasks.delete(key);
     this.busy.set([...this.tasks.keys()]);
   }
   dispose() {
     this.disposed = true;
+    for (const stop of this.waiting.values()) stop();
+    this.starts.clear();
     for (const git of this.tasks.values()) git.cancel();
     this.tasks.clear();
     this.busy.set([]);
     this.errors.set({});
     this.acknowledged.set({});
   }
+  // 首次选择立即开始，连续移动光标时只让最后停留的预览启动子进程。
+  readPreview<T>(
+    key: "Diff" | "Other Diff" | "Staging Diff" | "Document",
+    load: (git: Git) => Promise<T>,
+    apply: (data: T) => void,
+  ) {
+    if (this.disposed) return Promise.resolve();
+    const now = Date.now(),
+      last = this.starts.get(key);
+    this.starts.set(key, now);
+    if (last === undefined || now - last >= 120) return this.read(key, load, apply);
+    return this.read(
+      key,
+      async (git) => {
+        await new Promise<void>((resolve) => {
+          const finish = () => {
+            clearTimeout(timer);
+            this.waiting.delete(key);
+            resolve();
+          };
+          const timer = setTimeout(finish, 40);
+          this.waiting.set(key, finish);
+        });
+        if (this.tasks.get(key) !== git) throw Error("Cancelled");
+        return load(git);
+      },
+      apply,
+    );
+  }
   async read<T>(key: string, load: (git: Git) => Promise<T>, apply: (data: T) => void) {
     if (this.disposed) return;
     const previous = this.tasks.get(key);
+    this.waiting.get(key)?.();
     previous?.cancel();
     // 读取会话不写操作日志；只有 Workbench.write 传入日志回调。
     const git = new Git(this.repo.root);

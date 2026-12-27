@@ -1764,7 +1764,7 @@ export class Workbench extends Session {
       const revision = file.revision ?? this.selected();
       const { context, ignore } = this.diffOptions();
       if (stable)
-        void this.read(
+        void this.readPreview(
           "Staging Diff",
           async (git) => {
             const head = await git.run(["rev-parse", "--verify", "HEAD"]).catch(() => "");
@@ -1803,7 +1803,7 @@ export class Workbench extends Session {
         );
         if (other) {
           this.otherDiff.set({ file: other, preview: {} });
-          void this.read(
+          void this.readPreview(
             "Other Diff",
             async (git) => {
               try {
@@ -1816,7 +1816,7 @@ export class Workbench extends Session {
           );
         }
       }
-      void this.read<Preview>(
+      void this.readPreview<Preview>(
         "Diff",
         (git) => load(git, file),
         (data) => {

@@ -507,7 +507,7 @@ export function FileEditor(p: {
     text.set("");
     reload.set(false);
     note.set("");
-    void w.read(
+    void w.readPreview(
       "Document",
       (git) =>
         openDocument(git, file.path).catch((error) => {

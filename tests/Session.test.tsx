@@ -353,3 +353,26 @@ test("local writes skip history and refs, failures and pending activation reconc
   w.refresh();
   expect(reads.length).toBe(0);
 });
+
+test("rapid previews skip intermediate loaders and dispose settles queued reads", async () => {
+  const session = new Session({ root: "/tmp", name: "preview", version: "" });
+  const started: number[] = [],
+    shown: number[] = [];
+  const read = (n: number) =>
+    session.readPreview(
+      "Diff",
+      async () => {
+        started.push(n);
+        return n;
+      },
+      (n) => shown.push(n),
+    );
+  await Promise.all([read(1), read(2), read(3), read(4)]);
+  expect(started).toEqual([1, 4]);
+  expect(shown).toEqual([4]);
+  const pending = read(5);
+  session.dispose();
+  await pending;
+  expect(started).toEqual([1, 4]);
+  expect(session.busy()).toEqual([]);
+});
