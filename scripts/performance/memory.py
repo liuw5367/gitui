@@ -151,16 +151,24 @@ with tempfile.TemporaryDirectory(dir=TEMP, prefix="gitui-perf-") as directory:
     if args.no_timeline:
         inject("src/repository/Viewer.tsx","<Timeline w={p.w} />","<View />")
     if args.no_history:
-        inject("src/repository/workbench.ts","    this.loadHistory();\n    this.cancel(\"Statistics\");",'    this.cancel("Statistics");')
+        inject("src/repository/workbench.ts","    if (full) {\n      const top = this.historyTop;", "    if (false) {\n      const top = this.historyTop;")
     inject("src/repository/Browser.tsx","recent().catch",'Promise.resolve([]).catch' if args.welcome else f'Promise.resolve(["{repo}"]).catch')
     inject("src/repository/Browser.tsx","save([repo.root, ...paths().filter((p) => p !== repo.root)].slice(0, 20));","")
-    inject("src/repository/Workspace.tsx","cleanup(() => w.dispose());","cleanup(() => { w.dispose(); live.commits=w.history().length; });")
+    # 在释放点只保留计数，避免探针本身持有工作台。累计值能发现切库时的残留。
+    inject("src/repository/Workspace.tsx","cleanup(() => w.dispose());", """cleanup(() => {
+      w.dispose();
+      live.commits = w.history().length;
+      const preview = w.preview();
+      live.retained += w.editorTabs().length + w.editorLocations.size + w.fileDrafts.size
+        + w.mergeDrafts.size + w.workViews.size + w.expandedFolders().size
+        + Number(!!preview.media || !!preview.patch || !!preview.text);
+    });""")
     inject("src/repository/Workspace.tsx","  w.refresh();", """  w.refresh();
   live.sessions++;
   cleanup(()=>{live.sessions--;});
   effect(()=>{live.commits=w.history().length;});""")
     inject("src/repository/Workspace.tsx","import { Recovery }",'import { live } from "../../probe";\nimport { Recovery }')
-    (app/"probe.ts").write_text("export const live={sessions:0,commits:0};")
+    (app/"probe.ts").write_text("export const live={sessions:0,commits:0,retained:0};")
     # 在临时副本统计实际启动的 Git 命令，避免低频进程采样漏掉短命令。
     inject("probe.ts","sessions:0","gitStarted:0,gitActive:0,sessions:0")
     inject("probe.ts","sessions:0","menuBuilds:0,sessions:0")
@@ -479,6 +487,7 @@ with tempfile.TemporaryDirectory(dir=TEMP, prefix="gitui-perf-") as directory:
                 elif phase=="released":
                     assert not state["preview"]
                 elif phase=="open":
+                    assert state["retained"] == 0, "Previous workspace data retained"
                     if args.sidebar: assert state["files"]==args.sidebar and state["visible"]>args.sidebar and state["trees"]==state["mounts"]==1
                     if args.untracked: assert state["gitStarted"] < 100+30*i, "Per-file Git process regression"
                     if args.surface and args.surface!="diff": assert state["mounted"]==1
@@ -495,6 +504,9 @@ with tempfile.TemporaryDirectory(dir=TEMP, prefix="gitui-perf-") as directory:
                         assert initial_rows>0 and state["created"]<initial_rows*2, "History list rebuilt"
                     assert state["sessions"]==(0 if args.welcome else 1) and state["commits"]==(0 if args.welcome or args.no_history else 200)
                 else:
+                    assert state["gitActive"] == 0, "Git processes still active after close"
+                    assert state["retained"] == 0, "Editor or preview data still retained after close"
+                    assert not state.get("mounted") or args.repositories, "View still mounted after close"
                     assert not state.get("trees")
                     assert not state.get("rows") and not state["open"] and not state["sessions"] and not state["commits"]
                     if images: print("sampled peak",max(peak,rss),"KiB")
