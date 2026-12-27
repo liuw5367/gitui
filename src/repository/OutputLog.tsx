@@ -2,10 +2,11 @@ import { monoFamily } from "../platform";
 import { uiFamily } from "../design/appearance";
 import { t } from "../settings/i18n";
 import { Spinner } from "../ui/Spinner";
-import { cleanup, Scroll, Text, View, signal } from "nsh";
+import { Input } from "nsh/base";
+import { computed, cleanup, Scroll, Text, View, signal } from "nsh";
 import { Icon } from "../ui/Icon";
 import { colors, type } from "../design/theme";
-import { Button, Label } from "../ui/Controls";
+import { searchStyle, Button, Label } from "../ui/Controls";
 import { CopyButton, Selectable } from "../ui/Copy";
 import { formatDuration, formatTimestamp } from "../settings/format";
 import {
@@ -115,6 +116,7 @@ function Command(p: {
             </Text>
           </Selectable>
         </View>
+        <CopyButton tiny label="Copy command" text={c.command} />
         <If when={c.code !== undefined && c.code !== 0}>
           <Label
             text={c.code === null ? t("Stopped") : t("Exit") + " " + c.code}
@@ -169,10 +171,39 @@ export function OutputLog(p: {
   resize: () => void;
 }) {
   const w = p.w;
-  const visible = () =>
-    w.consoleTarget() === null
-      ? w.operations()
-      : w.operations().filter((op) => op.id === w.consoleTarget());
+  const query = signal("");
+  const failedOnly = signal(false);
+  const filtering = () => !!query().trim() || failedOnly();
+  const overrides = signal(new Map<number, boolean>());
+  const visible = computed(() => {
+    const target = w.consoleTarget();
+    if (target !== null) return w.operations().filter((op) => op.id === target);
+    const needle = query().trim().toLowerCase();
+    const match = (s?: string) => s?.toLowerCase().includes(needle);
+    return w
+      .operations()
+      .filter(
+        (op) =>
+          (!failedOnly() || op.state === "Failed") &&
+          (!needle ||
+            match(t(op.label)) ||
+            match(op.label) ||
+            match(operationError(op)) ||
+            op.commands.some((c) => match(c.command) || match(c.stdout) || match(c.stderr))),
+      );
+  });
+  function isOpen(op: OperationLog) {
+    return (
+      overrides().get(op.id) ??
+      (op.state !== "Succeeded" || !!query().trim() || w.consoleTarget() === op.id)
+    );
+  }
+  function fold(op: OperationLog) {
+    const next = new Map(overrides());
+    for (const id of next.keys()) if (!w.operations().some((row) => row.id === id)) next.delete(id);
+    next.set(op.id, !isOpen(op));
+    overrides.set(next);
+  }
   cleanup(() => w.consoleTarget.set(null));
   const expanded = signal(new Set<string>());
   function toggle(key: string) {
@@ -197,15 +228,38 @@ export function OutputLog(p: {
         <Label text={t("Git Console")} bold size="meta" />
         <Label text={w.repo.version + " · " + w.repo.root} tone="muted" size="meta" grow />
         <If when={w.consoleTarget() !== null}>
-          <Button small label="Show all operations" action={() => w.consoleTarget.set(null)} />
+          <Button
+            small
+            label="Show all operations"
+            action={() => {
+              query.set("");
+              failedOnly.set(false);
+              w.consoleTarget.set(null);
+            }}
+          />
         </If>
         <If when={w.consoleTarget() === null}>
+          <Input
+            accessibilityLabel="Filter Git Console"
+            placeholder={t("Filter Git Console")}
+            value={query()}
+            onChange={(e) => query.set(e.value)}
+            style={searchStyle(142)}
+          />
+          <Button
+            compact
+            icon="CircleAlert"
+            selected={failedOnly()}
+            label="Failed only"
+            action={() => failedOnly.set(!failedOnly())}
+          />
           <Button
             small
             label="Clear"
-            disabled={!w.operations().some((op) => op.state !== "Running")}
+            disabled={filtering() || !w.operations().some((op) => op.state !== "Running")}
             action={() => {
               w.operations.update((rows) => rows.filter((op) => op.state === "Running"));
+              overrides.set(new Map());
               expanded.set(new Set<string>());
             }}
           />
@@ -224,7 +278,11 @@ export function OutputLog(p: {
             <View class="px-3">
               <If when={!visible().length}>
                 <View class="py-3">
-                  <Label text={t("No Git operations yet")} tone="muted" size="meta" />
+                  <Label
+                    text={t(filtering() ? "No matching operations" : "No Git operations yet")}
+                    tone="muted"
+                    size="meta"
+                  />
                 </View>
               </If>
               <Each of={visible()} key={(op) => op.id}>
@@ -235,6 +293,12 @@ export function OutputLog(p: {
                     style={{ borderBottomWidth: 1, borderColor: colors().line }}
                   >
                     <View class="flex-row items-center gap-2">
+                      <Button
+                        compact
+                        icon={isOpen(operation()) ? "ChevronDown" : "ChevronRight"}
+                        label={isOpen(operation()) ? "Collapse operation" : "Expand operation"}
+                        action={() => fold(operation())}
+                      />
                       <Label text={formatTimestamp(operation().at)} tone="muted" size="meta" mono />
                       <Label text={t(operation().label)} bold size="meta" grow />
                       <If when={operation().state === "Running"}>
@@ -265,43 +329,45 @@ export function OutputLog(p: {
                         />
                       </If>
                     </View>
-                    <Each
-                      of={operation().commands}
-                      key={(command) => command.id + ":" + command.code + ":" + operation().state}
-                    >
-                      {(command) => (
-                        <View class="pl-1">
-                          <Command
-                            command={command()}
-                            failed={operation().state === "Failed"}
-                            keyPrefix={operation().id + ":" + command().id}
-                            expanded={expanded}
-                            toggle={toggle}
-                          />
-                        </View>
-                      )}
-                    </Each>
-                    <If when={!!operationError(operation())}>
-                      <View
-                        class="p-2.5 rounded-md"
-                        style={{
-                          backgroundColor: colors().sidebar,
-                          borderWidth: 1,
-                          borderColor: colors().line,
-                        }}
+                    <If when={isOpen(operation())}>
+                      <Each
+                        of={operation().commands}
+                        key={(command) => command.id + ":" + command.code + ":" + operation().state}
                       >
-                        <Selectable>
-                          <Text
-                            style={{
-                              color: colors().ink,
-                              fontFamily: uiFamily(),
-                              fontSize: type.meta,
-                            }}
-                          >
-                            {operationError(operation())}
-                          </Text>
-                        </Selectable>
-                      </View>
+                        {(command) => (
+                          <View class="pl-1">
+                            <Command
+                              command={command()}
+                              failed={operation().state === "Failed"}
+                              keyPrefix={operation().id + ":" + command().id}
+                              expanded={expanded}
+                              toggle={toggle}
+                            />
+                          </View>
+                        )}
+                      </Each>
+                      <If when={!!operationError(operation())}>
+                        <View
+                          class="p-2.5 rounded-md"
+                          style={{
+                            backgroundColor: colors().sidebar,
+                            borderWidth: 1,
+                            borderColor: colors().line,
+                          }}
+                        >
+                          <Selectable>
+                            <Text
+                              style={{
+                                color: colors().ink,
+                                fontFamily: uiFamily(),
+                                fontSize: type.meta,
+                              }}
+                            >
+                              {operationError(operation())}
+                            </Text>
+                          </Selectable>
+                        </View>
+                      </If>
                     </If>
                   </View>
                 )}
