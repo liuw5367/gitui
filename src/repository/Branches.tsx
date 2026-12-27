@@ -16,8 +16,8 @@ import type { Workbench } from "./workbench";
 
 export function Branches(p: { w: Workbench; gutter: number }) {
   const query = signal("");
-  const closed = signal(new Set<string>());
-  const expanded = signal(new Set<string>());
+  const closed = p.w.closedGroups;
+  const expanded = p.w.expandedFolders;
   effect(() => {
     if (!p.w.revealStashes()) return;
     p.w.revealStashes.set(0);

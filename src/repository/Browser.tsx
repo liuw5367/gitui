@@ -1,3 +1,4 @@
+import { readWorkspace } from "./workspaceState";
 import { FeedbackContext } from "../ui/Feedback";
 import { exitController } from "./exit";
 import { diagnostic } from "../diagnostics";
@@ -103,7 +104,11 @@ export function Browser() {
           ),
         );
         if (!allowed || token !== generation || !alive) return;
-        session.set(new Workbench(repo));
+        const state = await readWorkspace(repo.root);
+        if (writing() || token !== generation || !alive) return;
+        const next = new Workbench(repo);
+        next.restoreWorkspace(state);
+        session.set(next);
       }
       diagnostic("repository.ready", { ms: Date.now() - started });
       save([repo.root, ...paths().filter((p) => p !== repo.root)].slice(0, 20));

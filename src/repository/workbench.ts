@@ -50,6 +50,7 @@ import type { Commit } from "../git/parse";
 import { references, type Ref } from "../git/refs";
 import { nextChange, defaults, loadLists, reconcile, saveLists } from "./changelists";
 import { signal } from "nsh";
+import { saveWorkspace, type workspaceState } from "./workspaceState";
 import * as Storage from "../settings/storage";
 import { changes, statistics, workingChanges } from "../git/changes";
 import type { Change } from "../git/parse";
@@ -572,7 +573,31 @@ export class Workbench extends Session {
       this.resolvedPath = path;
     });
   }
+  closedGroups = signal(new Set<string>());
+  expandedFolders = signal(new Set<string>());
+  private resumeFile = "";
+  restoreWorkspace(state: ReturnType<typeof workspaceState>) {
+    this.tab.set(state.tab);
+    this.closedGroups.set(new Set(state.closed));
+    this.expandedFolders.set(new Set(state.expanded));
+    this.resumeFile = state.file;
+  }
+  async saveWorkspace() {
+    if (this.disposed) return;
+    const tab = this.tab() === "Commit" ? this.beforeCommit : this.tab();
+    const active = this.active();
+    await saveWorkspace(this.repo.root, {
+      tab,
+      closed: [...this.closedGroups()].slice(0, 200),
+      expanded: [...this.expandedFolders()].slice(0, 200),
+      file:
+        this.tab() === "Changes" && active && active.source !== "conflict"
+          ? identity(active)
+          : this.resumeFile,
+    }).catch((error) => diagnostic("settings.failed", { error }));
+  }
   override dispose() {
+    void this.saveWorkspace();
     this.activationPending.set(false);
     this.actionChoices.set(null);
     this.reflog.set(false);
@@ -1076,6 +1101,7 @@ export class Workbench extends Session {
     );
     const previous = this.tab();
     if (tab !== previous) {
+      this.resumeFile = "";
       transition();
       if (tab === "Commit") this.beforeCommit = previous;
       if (previous === "Files") {
@@ -1656,6 +1682,9 @@ export class Workbench extends Session {
         }
         const active = this.active();
         let next: Change | undefined;
+        if (this.resumeFile && !active && this.tab() === "Changes")
+          next = rows.find((f) => f.source !== "conflict" && identity(f) === this.resumeFile);
+        this.resumeFile = "";
         if (completed && active?.source === "conflict" && active.path === completed) {
           const remaining = new Map(
             rows.filter((f) => f.source === "conflict").map((f) => [f.path, f]),

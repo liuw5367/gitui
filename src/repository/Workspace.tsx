@@ -25,6 +25,7 @@ import { Viewer } from "./Viewer";
 import { cleanup, effect, keymap, lifecycle, signal, untracked, View } from "nsh";
 import { colors, glyph, layout, transition } from "../design/theme";
 import { Button, Hint, Label, Segments } from "../ui/Controls";
+import { beforeExit } from "../settings/storage";
 import { OperationStatus } from "../ui/OperationStatus";
 import { Icon } from "../ui/Icon";
 import type { Workbench } from "./workbench";
@@ -338,6 +339,7 @@ function SessionToolbar(
   effect(() => {
     p.onWriting(!!w.writing());
   });
+  cleanup(beforeExit(() => w.saveWorkspace()));
   cleanup(() => w.dispose());
   const failed = () => w.pendingErrors().length > 0;
   const refreshing = () => w.busy().some((key) => ["Changes", "Branches", "History"].includes(key));

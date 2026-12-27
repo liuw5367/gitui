@@ -25,3 +25,21 @@ test("picker follows identity, clamps navigation and drops stale results", () =>
   nav.reset();
   expect(nav.active()).toBe("b");
 });
+
+import { workspaceState } from "../src/repository/workspaceState";
+
+test("workspace restores only durable panels and bounded branch keys", () => {
+  expect(workspaceState("{").tab).toBe("Changes");
+  expect(workspaceState("null").file).toBe("");
+  expect(workspaceState('{"tab":"Commit","closed":[null,"Tags"]}').closed).toEqual(["Tags"]);
+  expect(workspaceState('{"tab":"Commit"}').tab).toBe("Changes");
+  const state = workspaceState(
+    JSON.stringify({
+      tab: "Files",
+      expanded: Array(300).fill("folder"),
+      file: "work:a",
+    }),
+  );
+  expect(state.tab).toBe("Files");
+  expect(state.expanded.length).toBe(200);
+});
