@@ -69,7 +69,7 @@ export type MergeSource = { text: string; pathHeader: string; blocks: Block[] };
 const markerPrefixes = ["<<<<<<<", "|||||||", "=======", ">>>>>>>"];
 
 export function hasConflictMarkers(text: string) {
-  return text.split("\n").some((line) => markerPrefixes.some((prefix) => line.startsWith(prefix)));
+  return markerPrefixes.some((prefix) => text.startsWith(prefix) || text.includes("\n" + prefix));
 }
 
 // 未决定的祖先内容和手工编辑都不能仅凭正文没有标记就推断为已解决。
@@ -111,11 +111,16 @@ export function addedText(patch: string) {
   if (lines.pop() !== "") return;
   const ending = lines.at(-1)?.startsWith("\\ ") ? "" : "\n";
   if (!ending) lines.pop();
-  const body = lines.slice(header + 3);
-  if (lines[header + 2] !== "@@ -0,0 +1" + (body.length === 1 ? "" : "," + body.length) + " @@")
-    return;
-  if (body.some((row) => !row.startsWith("+"))) return;
-  const text = body.map((row) => row.slice(1)).join("\n") + ending;
+  const first = header + 3,
+    count = lines.length - first;
+  if (lines[header + 2] !== "@@ -0,0 +1" + (count === 1 ? "" : "," + count) + " @@") return;
+  // 复用拆分补丁的数组，避免同时保留正文切片和去掉前缀后的第二份行数组。
+  for (let i = first; i < lines.length; i++) {
+    if (!lines[i].startsWith("+")) return;
+    lines[i - first] = lines[i].slice(1);
+  }
+  lines.length = count;
+  const text = lines.join("\n") + ending;
   return { pathHeader, text };
 }
 
@@ -135,9 +140,16 @@ export function parseMergeText(text: string, pathHeader: string): MergeSource | 
     right = -1,
     line = 0,
     offset = 0;
-  for (const [index, raw] of text.split("\n").entries()) {
+  for (let index = 0; offset < text.length; index++) {
+    const end = text.indexOf("\n", offset);
+    const next = end < 0 ? text.length : end + 1;
+    // 普通行只推进位置，三栏大文件不再为每行分配字符串。
+    if (!markerPrefixes.some((prefix) => text.startsWith(prefix, offset))) {
+      offset = next;
+      continue;
+    }
+    const raw = text.slice(offset, end < 0 ? text.length : end);
     const mark = raw.endsWith("\r") ? raw.slice(0, -1) : raw;
-    const next = Math.min(text.length, offset + raw.length + 1);
     // 仅接受行首的标准七字符标记。嵌套或缺失标记时交给手动解决。
     if (mark.startsWith("<<<<<<< ")) {
       if (start !== -1) return;
@@ -163,10 +175,7 @@ export function parseMergeText(text: string, pathHeader: string): MergeSource | 
         line,
       });
       start = left = base = middle = right = -1;
-    } else if (
-      ["<<<<<<<", "|||||||", "=======", ">>>>>>>"].some((prefix) => mark.startsWith(prefix))
-    )
-      return;
+    } else return;
     offset = next;
   }
   if (start === -1 && blocks.length) return { text, pathHeader, blocks };

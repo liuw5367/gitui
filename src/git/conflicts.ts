@@ -3,6 +3,7 @@ import {
   hasConflictMarkers,
   recoverBase,
   mergeSource,
+  parseMergeText,
   mergePatch,
   type MergeSource,
   type Selection,
@@ -120,14 +121,14 @@ export async function conflictPreview(git: Git, file: Change) {
   ) {
     const patch = await readWorking(git, file.path).catch(() => undefined);
     if (patch) {
-      conflict.merge = mergeSource(patch);
-      if (!conflict.merge)
-        conflict.workingText =
-          addedText(patch)?.text ??
-          (patch.trimEnd().split("\n").length === 3 &&
-          patch.trimEnd().split("\n")[2].startsWith("index ")
-            ? ""
-            : undefined);
+      const data = addedText(patch);
+      if (data) {
+        conflict.merge = parseMergeText(data.text, data.pathHeader);
+        if (!conflict.merge) conflict.workingText = data.text;
+      } else {
+        const header = patch.trimEnd().split("\n", 4);
+        if (header.length === 3 && header[2].startsWith("index ")) conflict.workingText = "";
+      }
     }
   }
   const base = stage(conflict.stages, 1);

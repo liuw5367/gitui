@@ -78,7 +78,7 @@ export async function openDocument(git: Git, path: string): Promise<Document> {
   if (!mode?.startsWith("new file mode 100")) throw Error("Only regular files can be edited.");
   const data = addedText(patch);
   if (data) return { path, mode, ...data };
-  if (patch.trimEnd().split("\n").length === 3 && !patch.includes("Binary files "))
+  if (patch.trimEnd().split("\n", 4).length === 3 && !patch.includes("Binary files "))
     return { path, mode, text: "", pathHeader: JSON.stringify("b/" + path) };
   throw new UnsupportedDocument(
     patch.includes("Binary files ") || patch.includes("\0")

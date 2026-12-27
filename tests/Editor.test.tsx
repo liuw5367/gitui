@@ -36,3 +36,20 @@ test("working tree marks follow insertions, replacements and deletions", () => {
   expect(editorMarks("a", "a")).toEqual([]);
   expect(editorMarks("a", "x\n".repeat(600)).length).toBe(500);
 });
+
+import { addedText, parseMergeText, hasConflictMarkers } from "../src/git/mergeBlocks";
+test("large added files preserve CRLF, missing final newline and merge offsets", () => {
+  const prefix = "ordinary\r\n".repeat(10000);
+  const text = prefix + "<<<<<<< ours\r\nours\r\n=======\r\ntheirs\r\n>>>>>>> theirs";
+  const lines = text.split("\n");
+  const header = "--- /dev/null\n+++ b/f\n@@ -0,0 +1," + lines.length + " @@\n";
+  const body = lines.map((line) => "+" + line).join("\n") + "\n\\ No newline at end of file\n";
+  expect(addedText(header + body)?.text === text).toBe(true);
+  expect(addedText(header + body.replace("+ours", "-ours"))).toBe(undefined);
+  const block = parseMergeText(text, "b/f")?.blocks[0];
+  expect(block?.start).toBe(prefix.length);
+  expect(block?.line).toBe(10001);
+  expect(block?.right).toBe("theirs\r\n");
+  expect(hasConflictMarkers(prefix + "x<<<<<<< ours")).toBe(false);
+  expect(hasConflictMarkers(text)).toBe(true);
+});
