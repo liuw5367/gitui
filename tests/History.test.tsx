@@ -1,6 +1,6 @@
 import { test, expect } from "nsh/test";
 import { graph } from "../src/git/graph";
-import { shortSha } from "../src/git/parse";
+import { shortSha, fullObjectId } from "../src/git/parse";
 
 test("merge lanes converge on the same ancestor", () => {
   const map = graph([
@@ -178,4 +178,13 @@ test("multiple best ancestors do not silently select an arbitrary merge base", a
     failed = true;
   }
   expect(failed).toBe(true);
+});
+
+test("object arguments require one complete lowercase Git object ID", () => {
+  for (const n of [40, 64]) {
+    const id = "a".repeat(n);
+    expect(fullObjectId(id)).toBe(true);
+    for (const value of [id.slice(1), id + "^", id + "\n" + id, "--" + id])
+      expect(fullObjectId(value)).toBe(false);
+  }
 });

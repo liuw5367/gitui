@@ -92,3 +92,14 @@ test("stale preview stops before apply and final newline needs a whole block", a
   ).rejects.toThrow();
   expect(calls).toEqual(["diff"]);
 });
+
+test("index paths resembling app temporary names cannot authorize an index write", async () => {
+  const git = new Git(".", undefined, true);
+  let error = "";
+  try {
+    await git.run(["write-tree"], { indexFile: "/tmp/gitui-partial-other/index" });
+  } catch (e) {
+    error = String(e);
+  }
+  expect(error).toBe("Error: Unexpected temporary index");
+});

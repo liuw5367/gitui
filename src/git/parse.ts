@@ -1,3 +1,8 @@
+// 只接受 Git 已解析的完整 SHA-1 或 SHA-256 对象名，拒绝缩写、修订表达式和多行输入。
+export function fullObjectId(value: string) {
+  return /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(value);
+}
+
 export type Source = "index" | "work" | "untracked" | "conflict" | "commit";
 export interface Change {
   range?: import("./range").Range;

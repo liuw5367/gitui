@@ -1,6 +1,6 @@
 import type { Git } from "./executor";
 import { diffFlags } from "./changes";
-import { changedPaths, withStats } from "./parse";
+import { fullObjectId, changedPaths, withStats } from "./parse";
 
 // null 明确表示工作树。提交端点固定为完整对象 ID，避免比较期间分支移动。
 export type Endpoint = { sha: string; label: string };
@@ -15,7 +15,7 @@ export function rangeArgs(range: Range) {
   for (const end of [range.from, range.to])
     if (end) {
       // 比较只接受 Git 已解析的 SHA-1 或 SHA-256 对象名。
-      if (!/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(end.sha)) throw Error("Invalid revision");
+      if (!fullObjectId(end.sha)) throw Error("Invalid revision");
       args.push(end.sha);
     }
   return args;

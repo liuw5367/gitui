@@ -1,6 +1,5 @@
-import { macTools, windows } from "../platform";
+import { windows } from "../platform";
 import { checkTree, checkState, commitState, scope, type CommitPlan } from "./commitScope";
-import { run } from "process";
 import { type Git } from "./executor";
 import type { Change } from "./parse";
 import { diff } from "./diff";
@@ -40,13 +39,9 @@ export async function commitParts(
     write ? (await git.run(["write-tree"])).trim() : git.previewIndexTree();
   const before = state.head,
     original = await tree();
-  const root = (await git.run(["rev-parse", "--absolute-git-dir"])).slice(0, -1);
-  if (!root.startsWith("/") || root.includes("\uFFFD")) throw Error("Unsupported Git directory");
-  const indexFile =
-    root + "/gitui-partial-" + Date.now() + "-" + Math.random().toString(36).slice(2);
-  const temp = (command: string[], input?: string) =>
-    git.run(command, { indexFile, input, timeout: 120000 });
-  try {
+  return git.withTemporaryIndex(async (indexFile) => {
+    const temp = (command: string[], input?: string) =>
+      git.run(command, { indexFile, input, timeout: 120000 });
     await temp(before ? ["read-tree", before] : ["read-tree", "--empty"]);
     // 完整暂存项从索引树复制，不能用磁盘内容覆盖同路径的未暂存修改。
     if (fullIndex.length)
@@ -105,7 +100,5 @@ export async function commitParts(
         throw Error("Committed locally. Check the index before continuing: " + String(error));
       }
     }
-  } finally {
-    await run(macTools.remove, ["-f", "--", indexFile, indexFile + ".lock"], { timeoutMs: 10000 });
-  }
+  });
 }

@@ -1,4 +1,4 @@
-import { commits, format } from "./parse";
+import { fullObjectId, commits, format } from "./parse";
 import type { Git } from "./executor";
 
 import { historyDefaults } from "../settings/performance";
@@ -218,6 +218,6 @@ export async function resolveCommit(git: Git, id: string) {
     await git.run(["rev-parse", "--verify", "--end-of-options", id + "^{commit}"])
   ).trim();
   // Git 可能展开多个父对象，拒绝多行和非 SHA-1/SHA-256 输出。
-  if (!/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(sha)) throw Error("Unknown commit");
+  if (!fullObjectId(sha)) throw Error("Unknown commit");
   return sha;
 }

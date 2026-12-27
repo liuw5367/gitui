@@ -1,3 +1,4 @@
+import { fullObjectId } from "./parse";
 import { diagnostic } from "../diagnostics";
 import { macTools, windows, unsupported } from "../platform";
 import { templateScript } from "./messageTemplate";
@@ -21,7 +22,7 @@ export class GitFailure extends Error {
 
 function editor(id: string) {
   // 仅允许完整的 SHA-1 或 SHA-256 对象名，拒绝额外字符或命令。
-  if (!/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(id)) throw Error("Invalid editor object");
+  if (!fullObjectId(id)) throw Error("Invalid editor object");
   return "gitui_edit() { git cat-file blob " + id + ' > "$1"; }; gitui_edit';
 }
 
@@ -176,12 +177,7 @@ export class Git {
     )
       throw Error("Unavailable Git operation");
     if (operation === "read-tree" && !opts.indexFile) throw Error("Expected a temporary index");
-    if (
-      opts.indexFile &&
-      (!this.writable ||
-        !opts.indexFile.startsWith("/") ||
-        !opts.indexFile.includes("/gitui-partial-"))
-    )
+    if (opts.indexFile !== undefined && !this.temporaryIndexes.has(opts.indexFile))
       throw Error("Unexpected temporary index");
     if (opts.rewrite && (!this.writable || operation !== "rebase" || args[1] !== "-i"))
       throw Error("Unexpected editor request");
@@ -265,7 +261,7 @@ export class Git {
       throw Error("Invalid image path");
     if (oid) {
       // 只允许完整的 Git 对象名，不传引用、路径或选项给子进程。
-      if (!/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(oid)) throw Error("Invalid blob");
+      if (!fullObjectId(oid)) throw Error("Invalid blob");
       const size = Number(
         await this.execute(
           "cat-file",
@@ -297,15 +293,29 @@ export class Git {
     );
   }
 
-  // write-tree 即使使用 --no-optional-locks 也可能回写缓存树。预览只操作独立副本，
-  // 保留真实索引中的 skip-worktree、intent-to-add、分离索引等信息。
-  async previewIndexTree() {
+  // 预览与部分提交共用申请和释放路径。执行时校验当前实例的活动索引，拒绝任意传入路径。
+  private readonly temporaryIndexes = new Set<string>();
+  async withTemporaryIndex<T>(work: (indexFile: string, root: string) => Promise<T>) {
     if (windows) throw Error(unsupported);
     if (!this.writable || !this.path) throw Error("Missing repository");
     const root = (await this.run(["rev-parse", "--absolute-git-dir"])).slice(0, -1);
     if (!root.startsWith("/") || root.includes("\uFFFD")) throw Error("Unsupported Git directory");
     const indexFile =
-      root + "/gitui-partial-preview-" + Date.now() + "-" + Math.random().toString(36).slice(2);
+      root + "/gitui-partial-" + Date.now() + "-" + Math.random().toString(36).slice(2);
+    this.temporaryIndexes.add(indexFile);
+    try {
+      return await work(indexFile, root);
+    } finally {
+      this.temporaryIndexes.delete(indexFile);
+      await run(macTools.remove, ["-f", "--", indexFile, indexFile + ".lock"], {
+        timeoutMs: 10000,
+      });
+    }
+  }
+
+  // write-tree 即使使用 --no-optional-locks 也可能回写缓存树。预览只操作独立副本，
+  // 保留真实索引中的 skip-worktree、intent-to-add、分离索引等信息。
+  async previewIndexTree() {
     const script = `
       ObjC.import("Foundation");
       function run(args){
@@ -316,7 +326,7 @@ export class Git {
            !fm.copyItemAtPathToPathError(args[0],args[1],null))throw Error("Cannot snapshot Git index");
         return "copied";
       }`;
-    try {
+    return this.withTemporaryIndex(async (indexFile, root) => {
       const state = await this.execute(
         "snapshot",
         "osascript",
@@ -325,16 +335,12 @@ export class Git {
       );
       if (state.trim() === "missing") await this.run(["read-tree", "--empty"], { indexFile });
       return (await this.run(["write-tree"], { indexFile })).trim();
-    } finally {
-      await run(macTools.remove, ["-f", "--", indexFile, indexFile + ".lock"], {
-        timeoutMs: 10000,
-      });
-    }
+    });
   }
   async exportBlob(oid: string, name: string, dest: string) {
     checkName(name);
     // 只允许完整的 SHA-1 或 SHA-256 对象 ID，禁止引用、路径及参数。
-    if (!this.path || !/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(oid)) throw Error("Invalid blob");
+    if (!this.path || !fullObjectId(oid)) throw Error("Invalid blob");
     if (
       dest &&
       (!dest.startsWith("/") ||
