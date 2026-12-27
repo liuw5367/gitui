@@ -134,6 +134,17 @@ export function refMenu(w: Workbench, ref: Ref, copy: Copy): MenuItem[] {
       label: t(ref.kind === "Tags" ? "Copy Tag Name" : "Copy Branch Name"),
       onSelect: () => copy(ref.name),
     },
+    ...(ref.kind === "Remotes"
+      ? [
+          {
+            label: t("Copy Short Branch Name"),
+            onSelect: () => copy(ref.name.slice(ref.name.indexOf("/") + 1)),
+          },
+        ]
+      : []),
+    ...(ref.kind === "Tags"
+      ? [{ label: t("Copy Commit Hash"), onSelect: () => copy(ref.sha) }]
+      : []),
     { label: t("Copy reference"), onSelect: () => copy(ref.full) },
   ];
 }
@@ -179,7 +190,7 @@ export function context(w: Workbench, target: Target, e: ContextMenuEvent, copy:
     disabled: busy,
     onSelect: () => w.request(id, target),
   });
-  const refs = commitRefs(w, target.sha, copy);
+  const refs = multiple ? [] : commitRefs(w, target.sha, copy);
   const endpoint = (sha: string) => ({ sha, label: shortSha(sha) });
   const selected = multiple ? picked : commits;
   show([
@@ -209,33 +220,44 @@ export function context(w: Workbench, target: Target, e: ContextMenuEvent, copy:
         label: t("Add to selection"),
         onSelect: () => w.select(commits[0], { platform: true, shift: false }),
       },
-    action("Create", t("New branch")),
-    action("Tag", t("New tag")),
-    separator,
-    action("Cherry-pick", t("Cherry-Pick")),
-    action("Detach", t("Checkout commit")),
-    action("Merge", t("Merge into current")),
-    action("Rebase", t("Rebase current onto selected")),
-    separator,
-    {
-      label: t("Revert Commit"),
-      disabled: busy || !w.current(),
-      onSelect: () => w.request("Revert", target),
-    },
-    {
-      label: t("Reset to This Commit"),
-      disabled: busy || !w.current(),
-      submenu: resetModes.map((mode) => action(mode.action, t(mode.label))),
-    },
-    separator,
-    { label: t("Edit Commit Message…"), disabled: busy, onSelect: () => rewrite("Edit message") },
-    multiple && { label: t("Squash Commits…"), disabled: busy, onSelect: () => rewrite("Squash") },
-    {
-      label: t("Interactive Rebase…"),
-      disabled: busy,
-      onSelect: () => rewrite("Interactive rebase"),
-    },
-    separator,
+    ...(multiple
+      ? [
+          action("Cherry-pick", t("Cherry-Pick")),
+          { label: t("Squash Commits…"), disabled: busy, onSelect: () => rewrite("Squash") },
+          separator,
+        ]
+      : [
+          action("Create", t("New branch")),
+          action("Tag", t("New tag")),
+          separator,
+          action("Cherry-pick", t("Cherry-Pick")),
+          action("Detach", t("Checkout commit")),
+          action("Merge", t("Merge into current")),
+          action("Rebase", t("Rebase current onto selected")),
+          separator,
+          {
+            label: t("Revert Commit"),
+            disabled: busy || !w.current(),
+            onSelect: () => w.request("Revert", target),
+          },
+          {
+            label: t("Reset to This Commit"),
+            disabled: busy || !w.current(),
+            submenu: resetModes.map((mode) => action(mode.action, t(mode.label))),
+          },
+          separator,
+          {
+            label: t("Edit Commit Message…"),
+            disabled: busy,
+            onSelect: () => rewrite("Edit message"),
+          },
+          {
+            label: t("Interactive Rebase…"),
+            disabled: busy,
+            onSelect: () => rewrite("Interactive rebase"),
+          },
+          separator,
+        ]),
     {
       label: t(multiple ? "Copy Commit Hashes" : "Copy Commit Hash"),
       onSelect: () => copy(multiple ? selected.map((c) => c.sha).join("\n") : target.sha),
@@ -260,16 +282,17 @@ export function context(w: Workbench, target: Target, e: ContextMenuEvent, copy:
         );
       },
     },
-    ...(commits[0]?.parents ?? []).map((sha, i) => ({
+    ...(multiple ? [] : (commits[0]?.parents ?? [])).map((sha, i) => ({
       label: t("Parent") + " " + (i + 1) + " · " + shortSha(sha),
       onSelect: () => {
         if (w.historyIndex(target.sha) >= 0) w.jump(sha);
       },
     })),
-    w.undo()?.sha === target.sha && {
-      label: t("Undo Last History Rewrite…"),
-      disabled: busy,
-      onSelect: () => w.restoring.set(true),
-    },
+    !multiple &&
+      w.undo()?.sha === target.sha && {
+        label: t("Undo Last History Rewrite…"),
+        disabled: busy,
+        onSelect: () => w.restoring.set(true),
+      },
   ]);
 }

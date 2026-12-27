@@ -1122,8 +1122,8 @@ export class Workbench extends Session {
   compare(range: Range | null) {
     if (!range && this.comparisonOrigin) {
       const back = this.comparisonOrigin;
-      this.comparisonOrigin = undefined;
       this.remember();
+      this.comparisonOrigin = undefined;
       this.openVisit(back);
       return;
     }

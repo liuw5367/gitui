@@ -34,6 +34,7 @@ const zh: Record<string, string> = {
   "Lightweight tag": "轻量标签",
   "Annotated tag": "附注标签",
   "Copy Tag Name": "复制标签名",
+  "Copy Short Branch Name": "复制不含远程名的分支名称",
   "Copy Branch Name": "复制分支名",
   "Copy reference": "复制引用",
   "Reveal target in History": "在历史中定位目标版本",
