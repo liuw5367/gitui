@@ -737,6 +737,7 @@ export function Timeline(p: { w: Workbench }) {
                   </If>
                   <If when={c().sha === p.w.headSha() || badges().has(c().sha)}>
                     <RefBadges
+                      lane={lanes().get(c().sha)?.column}
                       context={p.w.fileScope() ? undefined : refActions}
                       head={c().sha === p.w.headSha()}
                       items={badges().get(c().sha) ?? []}

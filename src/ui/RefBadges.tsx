@@ -89,6 +89,7 @@ export function visibleBadges(items: Badge[], wide: boolean) {
 }
 
 export function RefBadges(p: {
+  lane?: number;
   items: Badge[];
   wide: boolean;
   head: boolean;
@@ -118,9 +119,11 @@ export function RefBadges(p: {
         {(ref, i) => {
           const palette = () => {
             if (ref().kind === "Tags") return tagColors;
-            let slot = ref().slot ?? branchColor(ref().full);
+            // 可见主引用跟随图线色系，隐藏图时继续使用稳定的引用色。
+            const first = p.lane === undefined ? p.items[0].slot : p.lane % branchColors.length;
+            let slot = (!i() ? first : ref().slot) ?? branchColor(ref().full);
             // 同行两条分支散列碰撞时，将第二条挪到相邻色。
-            if (i() && slot === p.items[0].slot) slot = (slot + 1) % branchColors.length;
+            if (i() && slot === first) slot = (slot + 1) % branchColors.length;
             return branchColors[slot];
           };
           return (
