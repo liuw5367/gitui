@@ -147,6 +147,7 @@ export function Workspace(p: {
             narrow={narrow()}
             measure={(v) => repositoryWidth.set(v)}
             output={output}
+            restoreContent={() => maximized.set(false)}
             errorsOpen={errorsOpen}
             closeEditor={closeEditor}
           />
@@ -302,6 +303,7 @@ function SessionToolbar(
     tools: EditorTools;
     narrow: boolean;
     measure: (width: number) => void;
+    restoreContent: () => void;
     output: ReturnType<typeof signal<boolean>>;
     errorsOpen: ReturnType<typeof signal<boolean>>;
     closeEditor: () => void;
@@ -458,15 +460,18 @@ function SessionToolbar(
     undefined,
     () => ready(true) && !!detailTarget() && w.tab() !== "Commit",
   );
-  shortcut(
-    "searchHistory",
-    () => {
-      if (w.editorPath() !== null) w.switchPanel("Changes");
-      w.focusSearch.update((n) => n + 1);
-    },
-    undefined,
-    () => ready(true) && !w.fileScope() && !w.full(),
-  );
+  const historyVisible = () => ready(true) && !w.fileScope() && !w.full();
+  function searchHistory() {
+    p.restoreContent();
+    if (w.editorPath() !== null) w.switchPanel("Changes");
+    w.focusSearch.update((n) => n + 1);
+  }
+  shortcut("searchHistory", searchHistory, undefined, historyVisible);
+  // 编辑器保留本地查找，跨面板搜索继续使用可配置的搜索提交快捷键。
+  effect(() => {
+    if (settingsOpen() || !historyVisible() || w.editorPath() !== null) return;
+    return keymap.bind("mod+f", searchHistory);
+  });
   for (const next of [false, true]) {
     shortcut(
       next ? "historyForward" : "historyBack",
