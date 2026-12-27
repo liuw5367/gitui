@@ -109,6 +109,7 @@ await app.waitUntil(() => app.clipboard()?.includes("rejected"))
 await app.press("OK")
 await app.waitUntil(() => !app.count("View errors") && app.count("Git Console") === 1)
 await app.waitUntil(() => app.value("Draft") === "Blocked new file")
+await app.waitUntil(() => app.texts().some(t => t.includes("1 included")))
 """,
         )
         assert "?? src/shell/Panel.tsx" in f.git("status", "--porcelain")
@@ -249,7 +250,51 @@ await app.press("OK")
         assert f.git_strip("--git-dir=" + str(remote), "rev-parse", "main") == previous
 
 
+def guarded(shots=False):
+    """外部锁和切换冲突均不得改变分支、索引、草稿或工作区。"""
+    with Fixture() as f:
+        head = f.git_strip("rev-parse", "HEAD")
+        index = f.git("ls-files", "--stage")
+        content = f.file.read_bytes()
+        lock = f.repo / ".git/index.lock"
+        lock.write_text("owned by another process")
+        drive(f, """
+await app.press("Include untracked:new-file.txt")
+await app.type("Draft","Keep this draft")
+await app.press("Commit changes")
+await app.waitFor("View errors")
+await app.press("View errors")
+await app.waitFor("Check for another Git process and verify write access to the index.")
+await app.press("OK")
+await app.waitUntil(() => app.value("Draft") === "Keep this draft" && app.texts().some(t => t.includes("1 included")))
+""")
+        assert lock.read_text() == "owned by another process"
+        assert f.git_strip("rev-parse", "HEAD") == head
+        assert f.git("ls-files", "--stage") == index
+        lock.unlink()
+        # 目标分支跟踪 old.txt，自动储藏不会移走这个同名未跟踪文件。
+        obstacle = f.repo / "old.txt"
+        obstacle.write_text("local only")
+        drive(f, """
+await app.press("Switch branch")
+await app.type("Find branch","feature/test")
+await app.keyboard.press("Enter")
+await app.waitFor("View errors")
+await app.press("View errors")
+await app.waitFor("Review local files and commit, stash or back them up first.")
+await app.press("OK")
+await app.waitFor("main")
+""")
+        assert f.git_strip("branch", "--show-current") == "main"
+        assert f.git_strip("rev-parse", "HEAD") == head
+        assert f.git("ls-files", "--stage") == index
+        assert f.file.read_bytes() == content
+        assert obstacle.read_text() == "local only"
+        assert not f.git_strip("stash", "list")
+
+
 CASES = {
+    "write-guarded": ("外部索引锁与切换分支失败保护", guarded),
     "write-commit": ("输入快捷键、暂存切换与变更列表提交", commit),
     "write-hooks": ("拒绝提交的错误弹窗、修订提交与跳过钩子", hooks),
     "write-sync": ("提交并推送已暂存内容", sync),

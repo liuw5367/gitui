@@ -337,6 +337,29 @@ export class Git {
     }
   }
 
+  // 临时索引的 commit 不会检查真实索引锁。不要删除或接管其他进程持有的锁。
+  async checkIndexLock() {
+    if (windows || !this.writable || !this.path) throw Error(unsupported);
+    const index = (
+      await this.run(["rev-parse", "--path-format=absolute", "--git-path", "index"])
+    ).slice(0, -1);
+    if (!index.startsWith("/") || index.includes("\uFFFD"))
+      throw Error("Unsupported Git index path");
+    const script = `
+      ObjC.import("Foundation");
+      function run(args) {
+        const attrs = $.NSFileManager.defaultManager.attributesOfItemAtPathError(args[0], null);
+        return attrs && !attrs.isNil() ? "locked" : "free";
+      }`;
+    const result = await this.execute(
+      "index-lock",
+      "osascript",
+      ["-l", "JavaScript", "-e", script, index + ".lock"],
+      {},
+    );
+    if (result.trim() !== "free") throw Error("Git index.lock exists. Commit was not started.");
+  }
+
   // write-tree 即使使用 --no-optional-locks 也可能回写缓存树。预览只操作独立副本，
   // 保留真实索引中的 skip-worktree、intent-to-add、分离索引等信息。
   async previewIndexTree() {

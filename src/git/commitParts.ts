@@ -86,6 +86,7 @@ export async function commitParts(
           "Selected changes overlap externally staged changes. Use Staging mode or unstage them first.",
         );
     }
+    if (write) await git.checkIndexLock();
     checkState(state, await commitState(git));
     checkTree(write?.expectedTree, proposed);
     if (!write) return scope(git, before, proposed, all, files, parts);

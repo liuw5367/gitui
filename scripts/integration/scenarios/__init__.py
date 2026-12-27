@@ -9,6 +9,7 @@ SCENARIOS = {
     "history": ("历史筛选、对比与文件历史", history.history),
     "history-paging": ("大仓库历史分页与作者筛选", history.paging),
     "write-commit": write.CASES["write-commit"],
+    "write-guarded": write.CASES["write-guarded"],
     "write-hooks": write.CASES["write-hooks"],
     "write-sync": write.CASES["write-sync"],
     "write-actions": write.CASES["write-actions"],
