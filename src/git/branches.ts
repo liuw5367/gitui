@@ -54,6 +54,7 @@ export interface Request extends Base {
   switchAfterCreate?: boolean;
   tagMessage?: string;
   confirmDelete?: boolean;
+  forceDelete?: boolean;
 }
 
 export async function verify(git: Git, request: Base) {
@@ -178,8 +179,14 @@ export async function branchAction(
     await checkName(git, name);
     return git.run(["branch", "-m", "--", target.name, name]);
   }
-  if (action === "Delete" && target.kind === "Local" && !target.current && request.confirmDelete)
-    return git.run(["branch", "-D", "--", target.name]);
+  if (action === "Delete" && target.kind === "Local" && !target.current && request.confirmDelete) {
+    // -d 有上游时只检查上游，另行保证普通删除不会丢掉当前 HEAD 尚未包含的提交。
+    if (!request.forceDelete) {
+      if (!request.sha) throw Error("No HEAD to compare.");
+      await git.run(["merge-base", "--is-ancestor", target.sha, request.sha]);
+    }
+    return git.run(["branch", request.forceDelete ? "-D" : "-d", "--", target.name]);
+  }
   if (action === "Switch" && target.kind === "Local")
     return git.run(["switch", "--no-guess", "--", target.name]);
   if (action === "Track" && target.kind === "Remotes") {

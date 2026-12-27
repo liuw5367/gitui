@@ -9,6 +9,7 @@ export interface BranchRunOptions {
   switchAfterCreate?: boolean;
   tagMessage?: string;
   confirmDelete?: boolean;
+  forceDelete?: boolean;
   removeRemote?: boolean;
   upstream?: Ref;
   autoStash?: boolean;
@@ -47,6 +48,7 @@ export function runBranch(w: Workbench, req: Request, options: BranchRunOptions 
           {
             ...req,
             confirmDelete: !!options.confirmDelete,
+            forceDelete: !!options.forceDelete,
             mainline: options.mainline ?? 0,
             switchAfterCreate: options.switchAfterCreate ?? false,
             tagMessage: (options.tagMessage ?? "").trim(),
