@@ -44,7 +44,13 @@ import {
   recorded,
 } from "../src/settings/actions";
 test("keyboard mapping rejects reserved and duplicate combinations and preserves cleared actions", () => {
-  expect(Object.values(defaultKeys).every(allowed)).toBe(true);
+  const defaults = Object.values(defaultKeys);
+  expect(
+    Object.keys(defaultKeys).filter((id) => !defaultKeys[id as keyof typeof defaultKeys]),
+  ).toEqual(windows ? ["recentTab", "previousFile", "nextFile"] : []);
+  const assigned = defaults.filter(Boolean);
+  expect(assigned.every(allowed)).toBe(true);
+  expect(new Set(assigned).size).toBe(assigned.length);
   for (const key of ["mod+q", "mod+c", "mod+ctrl+f", "a", "shift+s", "escape", "ctrl+ctrl+a"])
     expect(allowed(key)).toBe(false);
   expect(parseKeys({ refresh: "mod+o" })).toEqual(defaultKeys);
@@ -69,7 +75,7 @@ test("keyboard mapping rejects reserved and duplicate combinations and preserves
     recorded({
       code: "KeyR",
       key: "R",
-      modifiers: { platform: true, control: false, alt: false, altGraph: false, shift: true },
+      modifiers: { platform: !windows, control: windows, alt: false, altGraph: false, shift: true },
     }),
   ).toBe("mod+shift+r");
 });
@@ -135,7 +141,7 @@ test("Windows repository protection compares host paths without changing Git pat
   expect(repositoryKey(String.raw`/A\B`, false)).toBe(String.raw`/A\B`);
 });
 
-import { primaryModifier } from "../src/platform";
+import { primaryModifier, windows } from "../src/platform";
 test("Windows records Control as mod and leaves the Windows key to the system", () => {
   const event = {
     key: "p",
@@ -146,6 +152,9 @@ test("Windows records Control as mod and leaves the Windows key to the system", 
   expect(primaryModifier(event.modifiers, false)).toBe(false);
   expect(recorded(event, true)).toBe("mod+p");
   expect(recorded(event, false)).toBe("ctrl+p");
+  expect(
+    recorded({ ...event, modifiers: { ...event.modifiers, alt: true, altGraph: true } }, true),
+  ).toBe("");
   expect(
     recorded({ ...event, modifiers: { ...event.modifiers, platform: true, control: false } }, true),
   ).toBe("");

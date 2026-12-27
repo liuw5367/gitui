@@ -92,7 +92,8 @@ export function allowed(combo: string) {
 }
 export function recorded(e: Pick<KeyEvent, "key" | "code" | "modifiers">, win = windows) {
   const { platform, control, alt, shift } = e.modifiers;
-  if (win && platform) return "";
+  // Windows 的 AltGr 可能同时带 Ctrl 和 Alt，输入字符时不应录成快捷键。
+  if (win && (platform || e.modifiers.altGraph)) return "";
   const prefix = modifiers.filter(
     (_, i) => [win ? control : platform, !win && control, alt, shift][i],
   );
