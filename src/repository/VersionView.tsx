@@ -28,13 +28,12 @@ import { CopyPath } from "../ui/Copy";
 import { diffStyles } from "../ui/diff/display";
 import type { Workbench } from "./workbench";
 
-export const versionActions = [
+export const versionComparisons = [
   "Compare with Working Tree",
   "Compare with Commit…",
   "Compare with Previous Revision",
-  "Annotate with Git Blame",
-  "Restore File…",
 ];
+export const versionActions = [...versionComparisons, "Annotate with Git Blame", "Restore File…"];
 export const localVersionActions = [
   "HEAD → Working Tree",
   "HEAD → Index",

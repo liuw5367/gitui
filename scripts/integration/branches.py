@@ -132,6 +132,7 @@ await app.waitUntil(()=>app.texts().includes("Fetch succeeded"))
 await app.rightClick("Seed")
 await app.waitUntil(()=>!!app.menu()?.length)
 const labels=app.menu().map(item=>item.label)
+if(labels.indexOf("Copy Commit Hash")<0 || labels.indexOf("Copy Commit Hash")>=labels.indexOf("Cherry-Pick") || !labels.at(-1).startsWith("Reset to This Commit > "))throw Error("Unexpected commit menu order: "+labels.join(", "))
 for(const [prefix,first,last] of [["local","Switch","Delete branch"],["origin/topic","Create Tracking Branch","Delete remote branch"],["test/seed","Show Tag Details","Delete local tag"]]){
   const entries=labels.filter(label=>label.startsWith(prefix+" > "))
   if(entries[0]!==prefix+" > "+first || entries.at(-1)!==prefix+" > "+last)throw Error("Reference command order: "+entries.join(", "))

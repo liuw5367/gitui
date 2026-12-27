@@ -7,7 +7,7 @@ import { shortcutLabel } from "../settings/shortcuts";
 import { fileMenu } from "./WorkingFileActions";
 import type { HistoryPatch } from "../git/historyPatch";
 import { openExternalFile } from "../ui/files/ExternalFileActions";
-import { versionActions } from "./VersionView";
+import { versionActions, versionComparisons } from "./VersionView";
 import type { MenuItem } from "nsh/desktop";
 import { canRollback, changeFiles, ignoreRule } from "../git/write";
 import type { Change } from "../git/parse";
@@ -42,30 +42,53 @@ export function Panel(p: { openLinked: (path: string) => void; w: Workbench; wid
     if (request && (!single() || request.commit.sha !== w.selected()?.sha)) patch.set(null);
   });
   function historyContext(row: Row, files: Change[]): MenuItem[] {
-    const items: MenuItem[] = [];
     const file = row.file;
-    if (file && !file.submodule && files.length === 1)
-      for (const id of versionActions)
-        items.push({ label: t(id), onSelect: () => w.inspectVersion(file, id) });
     const state = w.commitState(),
       c = w.selected();
-    if (
+    if (!c || !single()) return [];
+    const canInspect = !!file && !file.submodule && files.length === 1;
+    const inspect = (mode: string): MenuItem => ({
+      label: t(mode),
+      disabled: !!w.writing(),
+      destructive: mode === "Restore File…",
+      onSelect: () => {
+        if (!file || !single() || w.selected()?.sha !== c.sha || w.writing()) return;
+        if (mode === "Show File History") w.follow(file);
+        else w.inspectVersion(file, mode);
+      },
+    });
+    const apply =
       state &&
-      c &&
       !w.pending() &&
       !w.writing() &&
       (file || row.directory) &&
       files.length &&
-      !files.some((f) => f.submodule)
-    ) {
-      if (items.length) items.push({ type: "separator" });
-      for (const action of ["Revert Selected Changes", "Cherry-Pick Selected Changes"] as const)
-        items.push({
-          label: t(action) + "…",
-          onSelect: () => patch.set({ commit: c, state, files, action }),
-        });
-    }
-    return items;
+      !files.some((f) => f.submodule);
+    return menuGroups(
+      canInspect ? versionComparisons.map(inspect) : [],
+      canInspect
+        ? [
+            inspect("Show File History"),
+            ...(!file.binary && file.status !== "D" ? [inspect("Annotate with Git Blame")] : []),
+          ]
+        : [],
+      apply
+        ? (["Cherry-Pick Selected Changes", "Revert Selected Changes"] as const).map((action) => ({
+            label: t(action) + "…",
+            onSelect: () => {
+              if (
+                single() &&
+                w.selected()?.sha === c.sha &&
+                state === w.commitState() &&
+                !w.pending() &&
+                !w.writing()
+              )
+                patch.set({ commit: c, state, files, action });
+            },
+          }))
+        : [],
+      canInspect ? [inspect("Restore File…")] : [],
+    );
   }
   const staging = () => w.lists().staging;
   const owners = computed(() => new Map(w.lists().assignments));
