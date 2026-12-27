@@ -6,6 +6,7 @@ export interface Lists {
   active: string;
   assignments: [string, string][];
   staging: boolean;
+  hunks?: import("./hunkLists").Assignment[];
 }
 
 export function defaults(): Lists {
@@ -64,6 +65,14 @@ export async function loadLists(root: string, staging = false) {
       )
         return {
           ...data,
+          hunks: Array.isArray(data.hunks)
+            ? data.hunks.filter(
+                (a) =>
+                  a &&
+                  [a.path, a.branch, a.list, a.key].every((x) => typeof x === "string") &&
+                  data.lists.some((l) => l.id === a.list),
+              )
+            : [],
           lists: data.lists.map((list) =>
             list.id === "default" ? { ...list, title: "Changes" } : list,
           ),

@@ -40,6 +40,7 @@ import {
   type OperationLog,
   type OperationState,
 } from "../git/commandLog";
+import { t } from "../settings/i18n";
 import { settings } from "../settings/store";
 import { codeStyle } from "../settings/code";
 import { diff } from "../git/diff";
@@ -48,6 +49,8 @@ import { transition } from "../design/theme";
 import { type HistoryOptions, type HistoryQuery, commitById, historyCount } from "../git/history";
 import type { Commit } from "../git/parse";
 import { references, type Ref } from "../git/refs";
+import { partition, segments, selectedLines, type Split } from "./hunkLists";
+import { sliceId } from "../ui/files/tree";
 import { nextChange, defaults, loadLists, reconcile, saveLists } from "./changelists";
 import { signal } from "nsh";
 import { saveWorkspace, type workspaceState } from "./workspaceState";
@@ -640,6 +643,8 @@ export class Workbench extends Session {
     this.displayed = { text: "" };
     this.search.set("");
     this.appliedPaths = [];
+    this.committedPaths.clear();
+    this.splits.set(new Map());
     this.reviewOrder.set([]);
     this.trail.clear();
     this.comparisonOrigin = undefined;
@@ -725,6 +730,81 @@ export class Workbench extends Session {
   reviewed = signal<ReviewedCommit | null>(null);
   invalidSelection = signal("");
   checked = signal(new Set<string>());
+  committedPaths = new Set<string>();
+  splits = signal(new Map<string, Split>());
+  moveBlock(file: Change, preview: string, ids: number[], list: string) {
+    const state = this.lists(),
+      base = this.commitState();
+    if (
+      !base ||
+      this.writing() ||
+      state.staging ||
+      file.source !== "work" ||
+      file.status !== "M" ||
+      this.preview().patch !== preview ||
+      !state.lists.some((l) => l.id === list)
+    )
+      return;
+    const wanted = new Set(ids);
+    const runs = segments(preview).filter((r) => r.ids.some((i) => wanted.has(i)));
+    if (!runs.length || runs.some((r) => !r.unique || r.ids.some((i) => !wanted.has(i)))) {
+      this.setError("Changelist", t("This change cannot be identified uniquely."));
+      return;
+    }
+    const path = file.path,
+      branch = base.branch || base.head;
+    const keys = new Set(runs.map((r) => r.key));
+    const saved = state.hunks ?? [];
+    const other = saved.filter((a) => a.path !== path || a.branch !== branch);
+    const owner = new Map(state.assignments).get(path) ?? state.active;
+    const entries = saved.filter((a) => a.path === path && a.branch === branch && !keys.has(a.key));
+    const existing = this.splits().get(path);
+    if (existing && existing.preview !== preview) {
+      this.refresh("changes");
+      return;
+    }
+    if (list !== owner) for (const key of keys) entries.push({ path, branch, key, list });
+    const { kept, split } = partition(preview, this.diffOptions().context, owner, entries);
+    const next = new Map(this.splits());
+    if (kept.length) next.set(path, split);
+    else next.delete(path);
+    this.splits.set(next);
+    this.updateLists({ ...state, hunks: [...other, ...kept] });
+    if (this.active()?.path === path)
+      this.active.set({ ...file, listSlice: kept.length ? list : undefined });
+  }
+  // 树里的多个分组副本合成为一个工作区文件的行选择，沿用原来的预览与提交校验。
+  checkRows(next: Set<string>, touched: string[], only = false) {
+    const files = new Set(next),
+      reset = new Set(touched);
+    const updates = new Map<string, Part | undefined>();
+    for (const [path, split] of this.splits()) {
+      const id = "work:" + path;
+      const previous = selectedLines(split, this.checked().has(id), this.parts().get(id));
+      const selected = only ? new Set<number>() : new Set(previous);
+      let dirty = only;
+      for (const [list, lines] of split.groups) {
+        const key = sliceId(id, list);
+        const on = files.delete(key);
+        if (!only && !reset.has(key)) continue;
+        dirty = true;
+        const preserve = only && lines.some((i) => previous.has(i));
+        for (const line of lines)
+          if (on && (!preserve || previous.has(line))) selected.add(line);
+          else selected.delete(line);
+      }
+      if (!dirty && this.checked().has(id)) files.add(id);
+      if (dirty)
+        updates.set(
+          id,
+          selected.size
+            ? { preview: split.preview, context: split.context, total: split.total, ids: selected }
+            : undefined,
+        );
+    }
+    this.checkFiles(files, only ? [] : touched);
+    for (const [id, part] of updates) this.setPart(id, part);
+  }
   parts = signal(new Map<string, Part>());
   checkFiles(next: Set<string>, touched: string[] = []) {
     this.reviewed.set(null);
@@ -1386,10 +1466,34 @@ export class Workbench extends Session {
       if (id) owners.set(file.path, id);
       else if (file.source === "untracked") owners.delete(file.path);
     }
-    this.updateLists({ ...state, assignments: [...owners] });
+    this.updateLists({
+      ...state,
+      assignments: [...owners],
+      hunks: state.hunks?.filter(
+        (a) =>
+          !requested.has(a.path) ||
+          a.branch !== (this.commitState()?.branch || this.commitState()?.head),
+      ),
+    });
   }
   updateLists(state: ReturnType<typeof defaults>) {
-    this.lists.set(reconcile(state, this.files()));
+    const owners = new Map(state.assignments);
+    const valid = new Set(state.lists.map((l) => l.id));
+    const hunks = state.hunks?.filter((a) => valid.has(a.list)) ?? [];
+    const updated = new Map<string, Split>();
+    for (const [path, split] of this.splits()) {
+      const entries = hunks.filter(
+        (a) =>
+          a.path === path && a.branch === (this.commitState()?.branch || this.commitState()?.head),
+      );
+      if (entries.length)
+        updated.set(
+          path,
+          partition(split.preview, split.context, owners.get(path) ?? state.active, entries).split,
+        );
+    }
+    this.splits.set(updated);
+    this.lists.set(reconcile({ ...state, hunks }, this.files()));
     this.persist();
   }
   // 临时查看真实索引时冻结本仓库的勾选。快照只在会话中有效，返回时先验证再显示。
@@ -1431,7 +1535,12 @@ export class Workbench extends Session {
       for (const file of this.files()) {
         if (file.source === "conflict") conflicts.push(file);
         else if (file.source === "untracked" && !owners.has(file.path)) untracked.push(file);
-        else if (file.source !== "commit")
+        else if (this.splits().has(file.path)) {
+          for (const list of this.splits().get(file.path)!.groups.keys())
+            buckets
+              .get(list)
+              ?.push({ ...file, listSlice: list, added: undefined, deleted: undefined });
+        } else if (file.source !== "commit")
           buckets.get(owners.get(file.path) ?? "default")?.push(file);
       }
       return [
@@ -1664,6 +1773,50 @@ export class Workbench extends Session {
           commitState(git),
         ]);
         const rows = lists.staging ? raw : await workingChanges(git, raw);
+        const splits = new Map<string, Split>();
+        const branch = state.branch || state.head;
+        const dropped: string[] = [];
+        if (!lists.staging && lists.hunks?.length) {
+          const saved = lists.hunks;
+          lists.hunks = saved.filter((a) => a.branch !== branch);
+          const owners = new Map(reconcile(lists, rows).assignments);
+          const context = this.diffOptions().context;
+          for (const file of rows) {
+            const entries = saved.filter(
+              (a) =>
+                a.branch === branch &&
+                (a.path === file.path || (file.status === "R" && a.path === file.oldPath)),
+            );
+            if (!entries.length) continue;
+            if (file.status === "R" || file.source === "conflict") {
+              lists.hunks.push(...entries.map((a) => ({ ...a, path: file.path })));
+              continue;
+            }
+            if (file.status !== "M" || file.source !== "work") {
+              dropped.push(file.path);
+              continue;
+            }
+            try {
+              const preview = (await diff(git, file, null, context)).patch;
+              if (!preview) throw Error();
+              const { kept, split } = partition(
+                preview,
+                context,
+                owners.get(file.path) ?? lists.active,
+                entries,
+              );
+              if (kept.length) {
+                splits.set(file.path, split);
+                lists.hunks.push(...kept);
+              }
+              if (kept.length < entries.length && !this.committedPaths.has(file.path))
+                dropped.push(file.path);
+            } catch {
+              lists.hunks.push(...entries);
+              dropped.push(file.path);
+            }
+          }
+        }
         const resume = lists.staging ? null : this.pausedPlan;
         const parts = resume?.parts ?? this.parts();
         const stale = new Set<string>();
@@ -1698,10 +1851,19 @@ export class Workbench extends Session {
           untracked: raw.filter((file) => file.source === "untracked").length,
           conflicts: raw.filter((file) => file.source === "conflict").length,
         };
-        return [rows, lists, state, stale, counts, resume] as const;
+        return [rows, lists, state, stale, counts, resume, splits, dropped] as const;
       },
-      ([rows, lists, state, stale, counts, resume]) => {
+      ([rows, lists, state, stale, counts, resume, splits, dropped]) => {
         const priorOrder = this.reviewOrder();
+        this.committedPaths.clear();
+        this.splits.set(splits);
+        if (dropped.length)
+          this.setError(
+            "Changelist",
+            t("Unmatched changes returned to the file changelist.") +
+              " " +
+              dropped.slice(0, 5).join(", "),
+          );
         this.changeCount.set(counts);
         this.commitState.set(state);
         // 补丁新增文件仍是未跟踪状态，和拖入活动列表一样只记录归属。
@@ -1776,7 +1938,9 @@ export class Workbench extends Session {
         if (next) this.showFile(next);
         else if (active && active.source !== "commit") {
           const order = priorOrder;
-          const file = nextChange(active, order.length ? order : previous, rows) ?? null;
+          let file = nextChange(active, order.length ? order : previous, rows) ?? null;
+          if (file && active.listSlice && splits.get(file.path)?.groups.has(active.listSlice))
+            file = { ...file, listSlice: active.listSlice };
           if (file && file.path !== active.path) this.revealChange.set(file);
           const same = file && identity(file) === identity(active);
           const hunk = same ? this.diffHunk : undefined;

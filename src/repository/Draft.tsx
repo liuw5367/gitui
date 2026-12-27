@@ -281,6 +281,7 @@ export function Draft(p: { w: Workbench; group: string }) {
         reviewed,
         onCommit: () => w.writing.set(chinese() ? "正在创建提交…" : "Creating commit…"),
       });
+      w.committedPaths = new Set(plan.files.map((file) => file.path));
       w.focusAfterWrite();
       const unchanged = text() === message;
       amend.set("");

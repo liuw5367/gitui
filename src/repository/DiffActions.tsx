@@ -412,7 +412,31 @@ export function diffActions(
     if (editorRow(item)) entries.push("Open line in editor");
     if (regular()) entries.push("Copy patch");
     if (writable() && !index() && narrow()) entries.push("Discard…");
-    return entries.map((id) => ({ id, label: t(id) }));
+    const items = entries.map((id) => ({ id, label: t(id) }));
+    const file = fileForSide();
+    if (
+      item.hunk !== undefined &&
+      file?.source === "work" &&
+      file.status === "M" &&
+      writable() &&
+      !busy() &&
+      !w.lists().staging &&
+      edits().groups[item.hunk]?.length
+    ) {
+      const split = w.splits().get(file.path);
+      const line = edits().groups[item.hunk][0];
+      const owner = split
+        ? [...split.groups].find(([, ids]) => ids.includes(line))?.[0]
+        : new Map(w.lists().assignments).get(file.path);
+      for (const list of w.lists().lists)
+        if (owner !== list.id)
+          items.push({
+            id: "move:" + list.id,
+            label:
+              t("Move Change to") + " · " + (list.id === "default" ? t(list.title) : list.title),
+          });
+    }
+    return items;
   }
   const menuItems = computed(() => {
     const item = target();
@@ -425,6 +449,14 @@ export function diffActions(
       const group = edits().groups[anchor(item)];
       if (group?.length && allIncluded(group) === (id === "Exclude Entire Change"))
         toggleIncluded(group);
+      return;
+    }
+    if (id.startsWith("move:") && item.hunk !== undefined) {
+      const file = fileForSide(),
+        patch = patchForSide(),
+        ids = edits().groups[item.hunk];
+      if (file && patch && ids?.length && writable() && !busy())
+        w.moveBlock(file, patch, ids, id.slice(5));
       return;
     }
     if (id === "Open line in editor") return void openEditor(item);

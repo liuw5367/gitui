@@ -43,6 +43,9 @@ interface Dir {
   files: Change[];
 }
 const dir = (path: string): Dir => ({ path, members: [], dirs: new Map(), files: [] });
+export const rowIdentity = (f: Change) =>
+  f.listSlice ? sliceId(identity(f), f.listSlice) : identity(f);
+export const sliceId = (id: string, list: string) => JSON.stringify([id, list]);
 export const identity = (f: Change) =>
   (f.revision ? f.revision.sha + ":" : "") + f.source + ":" + f.path;
 
@@ -59,7 +62,7 @@ function directoryTree(
       root.files.push(file);
       continue;
     }
-    const member = selectable && file.source !== "conflict" ? identity(file) : undefined;
+    const member = selectable && file.source !== "conflict" ? rowIdentity(file) : undefined;
     let node = root;
     const path = file.path;
     let end = mode === "Compact" ? path.lastIndexOf("/") : path.indexOf("/");
@@ -137,7 +140,9 @@ export function rows(
       custom: group.custom,
       title: group.title,
       depth: 0,
-      members: selectable ? files.filter((f) => f.source !== "conflict").map(identity) : undefined,
+      members: selectable
+        ? files.filter((f) => f.source !== "conflict").map(rowIdentity)
+        : undefined,
       count: files.filter((f) => !f.path.endsWith("/")).length,
       stats:
         group.summary && files.some((f) => f.added !== undefined || f.deleted !== undefined)
@@ -178,7 +183,7 @@ export function rows(
       }
       for (const file of node.files.sort((a, b) => a.path.localeCompare(b.path))) {
         const cut = file.path.lastIndexOf("/") + 1;
-        const key = identity(file);
+        const key = rowIdentity(file);
         out.push({
           id: key,
           members: !selectable || file.source === "conflict" ? undefined : [key],
@@ -260,7 +265,7 @@ export function filterGroups(
     files: group.files.filter((file) => {
       if (file.source === "conflict" || kind === "untracked" || kind === "conflict")
         return file.source === kind;
-      const id = identity(file);
+      const id = rowIdentity(file);
       if (kind === "partial") return mixed?.has(id);
       if (kind === "included" || kind === "excluded")
         return (!!checked?.has(id) || !!mixed?.has(id)) === (kind === "included");
@@ -281,7 +286,7 @@ export function hiddenCount(
   for (const group of groups)
     for (const file of group.files) {
       if (!term || file.path.toLowerCase().includes(term))
-        remaining.delete(staging ? "index:" + file.path : identity(file));
+        remaining.delete(staging ? "index:" + file.path : rowIdentity(file));
     }
   return remaining.size;
 }

@@ -24,7 +24,7 @@ import {
   toggleScope,
   collapsedIds,
   groupKey,
-  identity,
+  rowIdentity as identity,
   rows,
   type Group,
   type Mode,

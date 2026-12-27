@@ -1,3 +1,5 @@
+import { selectedLines, segments } from "./hunkLists";
+import { sliceId, rowIdentity } from "../ui/files/tree";
 import { windows } from "../platform";
 import { shortcutLabel } from "../settings/shortcuts";
 import { fileMenu } from "./WorkingFileActions";
@@ -95,6 +97,32 @@ export function Panel(p: { openLinked: (path: string) => void; w: Workbench; wid
           .map((f) => f.path),
       ),
   );
+  const currentRow = computed(() => {
+    const file = w.active();
+    if (!file || !changes()) return file;
+    const split = w.splits().get(file.path);
+    const listSlice =
+      split && file.listSlice && split.groups.has(file.listSlice)
+        ? file.listSlice
+        : split?.groups.keys().next().value;
+    return listSlice === file.listSlice ? file : { ...file, listSlice };
+  });
+  const rowSelection = computed(() => {
+    const checked = new Set(w.checked()),
+      mixed = new Set([...w.parts()].filter(([, p]) => p.ids.size < p.total).map(([id]) => id));
+    for (const [path, split] of w.splits()) {
+      const id = "work:" + path;
+      const selected = selectedLines(split, checked.delete(id), w.parts().get(id));
+      mixed.delete(id);
+      for (const [list, lines] of split.groups) {
+        const key = sliceId(id, list),
+          count = lines.filter((i) => selected.has(i)).length;
+        if (count) checked.add(key);
+        if (count && count < lines.length) mixed.add(key);
+      }
+    }
+    return { checked, mixed };
+  });
   const checked = computed(() =>
     staging()
       ? new Set(
@@ -103,7 +131,7 @@ export function Panel(p: { openLinked: (path: string) => void; w: Workbench; wid
             .filter((f) => f.source === "index")
             .map(identity),
         )
-      : w.checked(),
+      : rowSelection().checked,
   );
   const mixed = computed(() =>
     staging()
@@ -115,7 +143,7 @@ export function Panel(p: { openLinked: (path: string) => void; w: Workbench; wid
             )
             .map(identity),
         )
-      : new Set([...w.parts()].filter(([, p]) => p.ids.size < p.total).map(([id]) => id)),
+      : rowSelection().mixed,
   );
   function actual(files: Change[]) {
     if (!staging()) return files;
@@ -151,7 +179,7 @@ export function Panel(p: { openLinked: (path: string) => void; w: Workbench; wid
     if (!changes() || w.writing()) return;
     if (!staging()) {
       const count = touched.filter((id) => ids.has(id) && mixed().has(id)).length;
-      if (!count) return w.checkFiles(ids, touched);
+      if (!count) return w.checkRows(ids, touched);
       const parts = w.parts(),
         checked = w.checked(),
         state = w.commitState();
@@ -168,7 +196,7 @@ export function Panel(p: { openLinked: (path: string) => void; w: Workbench; wid
             parts === w.parts() &&
             checked === w.checked()
           )
-            w.checkFiles(ids, touched);
+            w.checkRows(ids, touched);
         },
       });
       return;
@@ -238,6 +266,10 @@ export function Panel(p: { openLinked: (path: string) => void; w: Workbench; wid
           assignments.set(file.path, String(id));
       w.updateLists({
         ...state,
+        hunks: state.hunks?.filter(
+          (a) =>
+            !move.has(a.path) || a.branch !== (w.commitState()?.branch || w.commitState()?.head),
+        ),
         assignments: [...assignments],
         lists: [...state.lists, { id: String(id), title: name().trim() }],
       });
@@ -290,7 +322,7 @@ export function Panel(p: { openLinked: (path: string) => void; w: Workbench; wid
         ...open,
       ];
     const files = actual(shown);
-    const ids = shown.filter((f) => f.source !== "conflict").map(identity);
+    const ids = shown.filter((f) => f.source !== "conflict").map(rowIdentity);
     const paths = [...new Set(shown.filter((f) => f.source !== "conflict").map((f) => f.path))];
     const state = w.lists();
     const stage = files.filter((f) => f.source === "work" || f.source === "untracked");
@@ -300,7 +332,7 @@ export function Panel(p: { openLinked: (path: string) => void; w: Workbench; wid
       return { label: t(label), onSelect };
     }
     function include(on: boolean) {
-      const next = new Set(w.checked());
+      const next = new Set(checked());
       for (const id of ids)
         if (on) next.add(id);
         else next.delete(id);
@@ -308,27 +340,30 @@ export function Panel(p: { openLinked: (path: string) => void; w: Workbench; wid
     }
     if (!staging()) {
       actions.push([
-        ...(ids.some((id) => !w.checked().has(id) || mixed().has(id))
+        ...(ids.some((id) => !checked().has(id) || mixed().has(id))
           ? [{ label: t("Include") + " · " + ids.length, onSelect: () => include(true) }]
           : []),
-        ...(ids.some((id) => w.checked().has(id))
+        ...(ids.some((id) => checked().has(id))
           ? [{ label: t("Exclude") + " · " + ids.length, onSelect: () => include(false) }]
           : []),
       ]);
       const assigned = shown.filter((f) => f.source === "untracked" && owners().has(f.path));
+      const split = paths.some((path) => w.splits().has(path));
       const targets = state.lists.filter(
-        (list) => list.id !== row.listId && paths.some((path) => owners().get(path) !== list.id),
+        (list) =>
+          split || (list.id !== row.listId && paths.some((path) => owners().get(path) !== list.id)),
       );
       if (paths.length)
         actions.push([
           {
-            label: t("Move to"),
+            label: t(split ? "Move Entire File to" : "Move to"),
             submenu: [
               ...targets.map((list) => ({
                 label:
                   (list.id === "default" ? t(list.title) : list.title) +
                   " · " +
-                  paths.filter((path) => owners().get(path) !== list.id).length,
+                  paths.filter((path) => w.splits().has(path) || owners().get(path) !== list.id)
+                    .length,
                 onSelect: () => {
                   if (changes() && !staging()) w.moveFiles(paths, list.id);
                 },
@@ -371,7 +406,8 @@ export function Panel(p: { openLinked: (path: string) => void; w: Workbench; wid
                     ids.length,
                   onSelect: () => {
                     // 保留目标列表内已有的部分行范围，避免扩大提交。
-                    if (changes() && !staging() && !w.writing()) w.checkFiles(new Set(ids));
+                    if (changes() && !staging() && !w.writing())
+                      w.checkRows(new Set(ids), ids, true);
                   },
                 },
               ]
@@ -440,7 +476,7 @@ export function Panel(p: { openLinked: (path: string) => void; w: Workbench; wid
             ]
           : []),
       ]);
-      const rollback = files.filter(canRollback);
+      const rollback = paths.some((path) => w.splits().has(path)) ? [] : files.filter(canRollback);
       const sides = [
         rollback.filter((f) => f.source === "index"),
         rollback.filter((f) => f.source === "work"),
@@ -730,7 +766,7 @@ export function Panel(p: { openLinked: (path: string) => void; w: Workbench; wid
           error={(Menu) => w.errors.update((old) => ({ ...old, Menu }))}
           onReviewOrder={w.reviewOrder.set}
           revealCurrent={!!w.revealChange()}
-          current={w.active()}
+          current={currentRow()}
           pin={
             changes()
               ? (file) => {
@@ -745,7 +781,17 @@ export function Panel(p: { openLinked: (path: string) => void; w: Workbench; wid
                 }
               : undefined
           }
-          select={(f) => w.showFile(f)}
+          select={(f) => {
+            w.showFile(f);
+            if (f.listSlice) {
+              const split = w.splits().get(f.path);
+              const first = split?.groups.get(f.listSlice)?.[0];
+              if (split && first !== undefined && split.context === w.diffOptions().context) {
+                const index = segments(split.preview).findIndex((r) => r.ids.includes(first));
+                if (index >= 0) w.restoreHunk.set(index);
+              }
+            }
+          }}
           loading={changes() && w.busy().includes("Changes")}
           clean={
             changes() && !w.files().length && !w.busy().includes("Changes") && !w.errors().Changes

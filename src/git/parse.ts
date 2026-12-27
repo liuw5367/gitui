@@ -5,6 +5,8 @@ export function fullObjectId(value: string) {
 
 export type Source = "index" | "work" | "untracked" | "conflict" | "commit";
 export interface Change {
+  /** 仅文件树分组副本使用，Git 操作仍按原始路径和来源识别。 */
+  listSlice?: string;
   range?: import("./range").Range;
   baseline?: string;
   netRecreated?: boolean;
