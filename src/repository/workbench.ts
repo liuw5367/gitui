@@ -167,6 +167,7 @@ export class Workbench extends Session {
       this.busy().includes("History")
     ) {
       this.fileScope.set(null);
+      this.exclusive.set(undefined);
       this.options.set({});
       this.branches.set([]);
       this.authors.set([]);
@@ -269,6 +270,7 @@ export class Workbench extends Session {
     this.branches.set([]);
     this.authors.set([]);
     this.fileScope.set(null);
+    this.exclusive.set(undefined);
     this.filtering.set(false);
     this.showTab("Changes");
   }
@@ -631,6 +633,7 @@ export class Workbench extends Session {
     this.search.set("");
     this.appliedPaths = [];
     this.trail.clear();
+    this.comparisonOrigin = undefined;
     this.resetGraph();
     this.historyMerge.set(null);
     this.mergeDrafts.clear();
@@ -668,6 +671,7 @@ export class Workbench extends Session {
     this.target.set(null);
     this.undo.set(null);
     this.fileScope.set(null);
+    this.exclusive.set(undefined);
     this.syncDialog.set(null);
     this.selected.set(null);
     this.picked.set([]);
@@ -788,6 +792,7 @@ export class Workbench extends Session {
     return {
       offset: index < 0 ? undefined : this.start() + index - (index % size),
       query: this.displayed,
+      comparisonOrigin: this.range() || this.exclusive() ? this.comparisonOrigin : undefined,
       range: this.range(),
       sha:
         this.selectedStash() || (this.displayed.file && index < 0)
@@ -819,10 +824,12 @@ export class Workbench extends Session {
   }
   private openVisit(to: Visit) {
     const q = to.query;
+    this.comparisonOrigin = to.comparisonOrigin;
     this.search.set(q.text);
     this.branches.set(q.branches ?? []);
     this.authors.set(q.authors ?? []);
     if (!q.file) this.fileOrigin = undefined;
+    this.exclusive.set(q.exclusive);
     this.fileScope.set(q.file ?? null);
     this.options.set(q.options ?? {});
     this.filtering.set(false);
@@ -865,9 +872,21 @@ export class Workbench extends Session {
         : "HEAD";
     if (this.tab() === "Files") this.switchPanel("Changes");
     const path = file?.source === "commit" ? file.path : (file?.oldPath ?? file?.path);
+    this.exclusive.set(undefined);
     this.fileScope.set(path && revision ? { path, revision } : null);
     this.full.set(false);
     this.loadHistory();
+  }
+  exclusive = signal<HistoryQuery["exclusive"]>(undefined);
+  onlyIn(range: Range, side: "from" | "to") {
+    if (!range.from || !range.to) return;
+    this.remember();
+    this.openVisit({
+      comparisonOrigin: this.comparisonOrigin,
+      query: { text: "", exclusive: { from: range.from, to: range.to, side } },
+      sha: "",
+      tab: "Branches",
+    });
   }
   branches = signal<string[]>([]);
   authors = signal<string[]>([]);
@@ -878,6 +897,7 @@ export class Workbench extends Session {
   }
   applyFilters() {
     this.remember();
+    if (this.branches().length) this.exclusive.set(undefined);
     this.target.set(null);
     this.selectedStash.set(null);
     this.picked.set([]);
@@ -962,6 +982,7 @@ export class Workbench extends Session {
         ? this.start() + this.pages.length * pageSize
         : 0;
     const query = {
+      exclusive: this.exclusive(),
       file: this.fileScope(),
       options: this.options(),
       text: this.search(),
@@ -997,7 +1018,7 @@ export class Workbench extends Session {
           !Object.values(query.options).some(Boolean)
         ) {
           const prefix =
-            !this.start() && !query.branches.length
+            !this.start() && !query.exclusive && !query.branches.length
               ? this.stashes().map((s) => ({
                   sha: stashRowKey(s),
                   parents: s.parent ? [s.parent] : [],
@@ -1088,7 +1109,16 @@ export class Workbench extends Session {
   picked = signal<Commit[]>([]);
   tree = signal(false);
   range = signal<Range | null>(null);
+  private comparisonOrigin?: Visit;
   compare(range: Range | null) {
+    if (!range && this.comparisonOrigin) {
+      const back = this.comparisonOrigin;
+      this.comparisonOrigin = undefined;
+      this.remember();
+      this.openVisit(back);
+      return;
+    }
+    if (range && !this.range() && !this.exclusive()) this.comparisonOrigin = this.visit();
     const previous = this.visit(),
       file = this.active();
     this.remember();
@@ -1104,8 +1134,15 @@ export class Workbench extends Session {
   compareBranch(range: Range) {
     const endpoint = range.to ?? range.from;
     if (!endpoint) return;
+    if (!this.exclusive() && !this.range()) this.comparisonOrigin = this.visit();
     this.remember();
-    this.openVisit({ query: { text: "" }, sha: endpoint.sha, range, tab: "Commit" });
+    this.openVisit({
+      comparisonOrigin: this.comparisonOrigin,
+      query: { text: "" },
+      sha: endpoint.sha,
+      range,
+      tab: "Commit",
+    });
   }
   compareBase() {
     const range = this.range();
@@ -1267,6 +1304,7 @@ export class Workbench extends Session {
     this.selected.set(row ?? null);
     if (!row) {
       this.fileScope.set(null);
+      this.exclusive.set(undefined);
       this.options.set({});
       this.branches.set([]);
       this.authors.set([]);

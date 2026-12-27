@@ -4,6 +4,7 @@ import type { HistoryQuery } from "../git/history";
 // 仅持有标识和查询条件，避免将列表、文件内容和差异带入后退栈。
 export interface Visit {
   query: HistoryQuery;
+  comparisonOrigin?: Visit;
   range?: import("../git/range").Range | null;
   sha: string;
   top?: string;

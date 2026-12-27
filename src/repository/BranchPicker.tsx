@@ -63,7 +63,9 @@ export function BranchPicker(p: {
       .refs()
       .filter(
         (r) =>
-          r.kind !== "Tags" && r.full !== p.compareTo?.full && r.name.toLowerCase().includes(term),
+          (!!p.compareTo || r.kind !== "Tags") &&
+          r.full !== p.compareTo?.full &&
+          r.name.toLowerCase().includes(term),
       )
       .sort(
         (a, b) =>

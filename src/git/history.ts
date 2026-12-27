@@ -11,7 +11,13 @@ export interface HistoryOptions {
   regex?: boolean;
   matchCase?: boolean;
 }
+export interface ExclusiveHistory {
+  from: import("./range").Endpoint;
+  to: import("./range").Endpoint;
+  side: "from" | "to";
+}
 export interface HistoryQuery {
+  exclusive?: ExclusiveHistory;
   options?: HistoryOptions;
   file?: { path: string; revision: string } | null;
   text: string;
@@ -81,6 +87,15 @@ function boundary(value: string, end = false) {
 
 export function filters(query: HistoryQuery) {
   const o = query.options ?? {};
+  const scope = query.exclusive;
+  if (scope && (!fullObjectId(scope.from.sha) || !fullObjectId(scope.to.sha)))
+    throw Error("Invalid revision");
+  // 正向与反向分别排除另一端的全部祖先，不能把分支名作为额外的正向端点。
+  const revisions = scope
+    ? [scope[scope.side].sha, "^" + scope[scope.side === "to" ? "from" : "to"].sha]
+    : query.branches?.length
+      ? query.branches
+      : ["--exclude=refs/stash", "--all"];
   if (o.since && o.until && o.since > o.until) throw Error("Invalid date range");
   if (o.path && (o.path.startsWith("/") || o.path.split("/").includes("..")))
     throw Error("Use a repository-relative path");
@@ -96,12 +111,7 @@ export function filters(query: HistoryQuery) {
   if (o.merges === "Non-merges") args.push("--no-merges");
   if (o.firstParent) args.push("--first-parent");
   if (query.text.trim()) args.push("--grep=" + query.text.trim());
-  return [
-    ...args,
-    ...(query.branches?.length ? query.branches : ["--exclude=refs/stash", "--all"]),
-    "--",
-    ...(o.path ? [o.path] : []),
-  ];
+  return [...args, ...revisions, "--", ...(o.path ? [o.path] : [])];
 }
 
 export async function historyCount(git: Git, query: HistoryQuery, pinned?: string) {
@@ -171,7 +181,8 @@ export async function history(
     // SHA 只替代消息条件。首父、路径等条件需要沿相同的历史遍历判断。
     if (
       hit &&
-      (query.authors?.length ||
+      (query.exclusive ||
+        query.authors?.length ||
         query.branches?.length ||
         (query.options && Object.values(query.options).some(Boolean)))
     ) {

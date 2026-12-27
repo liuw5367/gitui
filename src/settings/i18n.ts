@@ -24,6 +24,7 @@ const zh: Record<string, string> = {
   "Copy Commit Hashes": "复制提交哈希列表",
   "Copy Short Commit Hash": "复制短提交哈希",
   "Copy Commit Messages": "复制多条提交信息",
+  "Only in": "仅存在于",
   "Show Tag Details": "查看标签详情",
   "Delete local tag": "删除本地标签",
   "Rebase current onto selected": "将当前分支变基到所选版本",

@@ -226,3 +226,20 @@ test("refresh checks the visible page first and only falls back to page one for 
   expect(message).toBe("Error: read failed");
   expect(offsets).toEqual([2, 2, 4, 2, 0, 2]);
 });
+
+test("exclusive history keeps both directions pinned to object IDs across filters", () => {
+  const from = { sha: "a".repeat(40), label: "main" },
+    to = { sha: "b".repeat(40), label: "topic" };
+  for (const side of ["from", "to"] as const) {
+    const args = filters({
+      text: "fix",
+      branches: ["refs/heads/other"],
+      exclusive: { from, to, side },
+    });
+    expect(args.slice(-3).join()).toBe(
+      [side === "to" ? to.sha : from.sha, "^" + (side === "to" ? from.sha : to.sha), "--"].join(),
+    );
+    expect(args.includes("--grep=fix")).toBe(true);
+    expect(args.includes("--all")).toBe(false);
+  }
+});
