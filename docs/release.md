@@ -6,16 +6,23 @@
 
 ## macOS 打包
 
-本地验收用临时签名，不需要更新签名密钥，也不会上传产物：
+本地验收默认使用预构建宿主，跳过 Rust 编译。仅对打包命令精简 `PATH`，保留当前终端的工具配置。以下命令使用临时签名，无需更新签名密钥，也不会上传产物。
 
 ```sh
-nsh package --target macos --sign - -o .nsh/package
+PATH=/usr/bin:/bin:/usr/sbin:/sbin ./scripts/nsh.sh package --target macos --sign - -o .nsh/package
 codesign --verify --deep --strict .nsh/package/Zars.app
 ```
 
-NSH 在打包机有可用工具时按应用功能裁剪宿主，缺少工具时可回退到完整预构建宿主。使用者无需安装 Rust。
+脚本会查找 Homebrew 安装的 NSH。其他安装位置可先执行 `export NSH_BIN="$(command -v nsh)"`。
 
-打包机的 `PATH` 中有 `cargo` 和 `rustc` 时，NSH 会从自带的宿主源码编译裁剪版 macOS 宿主，并在仓库根目录生成 `target/` 缓存和 `target/runner/nsh-app--macos-app`；这不是应用层 Rust，也不影响运行时依赖。裁剪后的归档约 14–15 MiB，完整预构建宿主约 22 MiB。`target/` 已在 `.gitignore` 中，可安全删除，下次打包会重新编译；不想生成它时可让 `PATH` 中找不到 Cargo 以回退完整宿主，例如 `PATH=/usr/bin:/bin:/usr/sbin:/sbin nsh package --target macos --sign - -o .nsh/package`。
+仅在验证客户端体积时保留包含 `cargo` 和 `rustc` 的原始 `PATH`，让 NSH 编译裁剪版宿主。单独输出到体积验证目录，检查日志确认未回退到预构建宿主。
+
+```sh
+./scripts/nsh.sh package --target macos --sign - -o .nsh/size-check
+du -h .nsh/size-check/*.tar.gz
+```
+
+裁剪版归档曾约为 14–15 MiB，完整预构建版约为 22 MiB，实际体积以本次产物为准。编译缓存位于已忽略的 `target/`，删除后下次编译会重新生成。使用者无需安装 Rust。
 
 ## GitHub Release
 
