@@ -13,6 +13,7 @@ from probe_paths import GIT, NSH, ROOT, SYSTEM_PATH, TEMP
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--cycles", type=int, default=2)
+parser.add_argument("--change-id", action="store_true", help="首次退出后更换临时应用 ID，验证磁盘配置保留")
 args = parser.parse_args()
 if args.cycles < 2:
     parser.error("至少两次启动才能检查恢复")
@@ -33,7 +34,8 @@ with tempfile.TemporaryDirectory(prefix="zars-exit-", dir=TEMP) as temp:
     config["capabilities"]["fs"] = {"read": [temp], "write": [temp]}
     (app / "nsh.json").write_text(json.dumps(config))
     storage = root / "storage.json"
-    storage.write_text(json.dumps({"recent.v1": json.dumps([str(repo)]),
+    draft = "draft.v1:" + json.dumps([str(repo), "default"], separators=(",", ":"))
+    storage.write_text(json.dumps({draft: "fix: keep my draft", "recent.v1": json.dumps([str(repo)]),
                                    "gitui.settings.1": json.dumps({"startupPage": "Repository"})}))
 
     def patch(name, old, new):
@@ -92,10 +94,15 @@ import { Recovery }""")
       Window.get("gallery")!.close();
     }
   })();""")
-    subprocess.run([NSH, "package", "--target", "macos", "--sign", "-", "-o", "dist"],
-                   cwd=app, env=env, check=True, timeout=90)
-    runner = app / "dist/ZarsExit.app/Contents/MacOS/ZarsExit"
     for i in range(args.cycles):
+        if not i or (i == 1 and args.change_id):
+            if i:
+                config["id"] += ".upgraded"
+                (app / "nsh.json").write_text(json.dumps(config))
+            out = f"dist-{i}"
+            subprocess.run([NSH, "package", "--target", "macos", "--sign", "-", "-o", out],
+                           cwd=app, env=env, check=True, timeout=90)
+            runner = app / out / "ZarsExit.app/Contents/MacOS/ZarsExit"
         try:
             subprocess.run([runner], cwd=app, env=env, check=True, timeout=12)
         except subprocess.TimeoutExpired:
@@ -103,6 +110,9 @@ import { Recovery }""")
             raise
         data = json.loads(storage.read_text())
         assert data.get("round") == str(i + 1) and data.get("gallery") == "ok", data.keys()
+        assert data.get(draft) == "fix: keep my draft"
+        assert json.loads(data["recent.v1"])[0] == str(repo)
+        assert json.loads(data["gitui.settings.1"])["startupPage"] == "Repository"
         log = (root / "application.log").read_text()
         events = [json.loads(line)["event"] for line in log.splitlines()]
         assert "repository.ready" in events and "window.closing" in events and temp not in log, events

@@ -131,3 +131,10 @@ python3 scripts/integration/media.py
 4. 修改两个文件，只暂存一个并提交。用 `git status --short` 和 `git show --stat` 确认未暂存的修改仍在。查看文本 Diff 和图片变更，图片按二进制信息处理。
 5. 打开非仓库目录，检查失败提示与[应用日志](settings.md#应用日志)。复制当前日志后重启，检查上次日志是否保留。如果启动失败且没有新日志，记录系统报错和启动时间。
 6. 有正式更新时检查版本和下载目标是否为 Windows x64。更新后确认能启动并重新打开最近仓库。
+
+## 关联仓库与发布前本地检查
+
+- `python3 scripts/integration/run.py linked` 在临时仓库验证新分支、已有分支、工作树打开和移除保护，以及带空格路径的子模块初始化、打开。子模块仅使用本地文件协议。
+- `python3 scripts/integration/run.py merge-blocks merge` 在部分解决冲突后请求关窗，取消后检查手动结果仍在，再完成解决并独立验证磁盘及索引。
+- `python3 scripts/performance/lifecycle.py --change-id --cycles 3` 在首次退出后切换临时包 ID。验证已有 storage.json 中的最近仓库、设置、提交说明和工作区状态。两包使用同一份源码，不能覆盖只有旧 ID 的 NSH Storage 还保留数据的情况。
+- `python3 scripts/release/test_plan.py` 检查发版判断。`python3 scripts/release/rehearse.py` 在临时目录生成 macOS 临时签名包，检查架构、应用 ID、版本、权限、许可和归档，再用一次性密钥测试更新清单的发现与篡改拒绝。不使用正式密钥，不安装或发布。实际交付还需要按[发布前验收](release.md#发布前验收)复核正式产物。
