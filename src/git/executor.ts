@@ -107,6 +107,26 @@ export class Git {
   }
   async run(args: string[], opts: Options = {}): Promise<string> {
     const operation = args[0];
+    const listTrees =
+      operation === "worktree" &&
+      args.length === 4 &&
+      args[1] === "list" &&
+      args[2] === "--porcelain" &&
+      args[3] === "-z";
+    const linkedWrite =
+      (operation === "worktree" &&
+        ((args[1] === "remove" && args[2] === "--" && args.length === 4) ||
+          (args[1] === "add" &&
+            args[2] === "-b" &&
+            args[4] === "--" &&
+            args[6] === "HEAD" &&
+            args.length === 7))) ||
+      (operation === "submodule" &&
+        args.length === 6 &&
+        args[1] === "update" &&
+        args[2] === "--init" &&
+        args[3] === "--checkout" &&
+        args[4] === "--");
     const emptyTree =
       operation === "hash-object" &&
       args.join(" ") === "hash-object -t tree --stdin" &&
@@ -139,7 +159,8 @@ export class Git {
       throw Error("Unavailable stash operation");
     if (
       this.closed ||
-      (!previewMerge &&
+      (!listTrees &&
+        !previewMerge &&
         !inspectStash &&
         !inspectRebase &&
         !inspectFetchRefspec &&
@@ -149,7 +170,8 @@ export class Git {
         !(
           this.path &&
           this.writable &&
-          (changeRemote ||
+          (linkedWrite ||
+            changeRemote ||
             [
               "stash",
               "commit",
@@ -184,6 +206,7 @@ export class Git {
 
     // 日志只保留操作本身的变更命令；校验、状态、引用和临时索引查询不进入日志。
     const query =
+      listTrees ||
       previewMerge ||
       emptyTree ||
       inspectRemote ||

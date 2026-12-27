@@ -39,7 +39,8 @@ function run(args) {
 // Git 以 shell 调用固定的 helper，并把 get/store/erase 作为最后一个参数。
 export const promptHelper =
   "!/usr/bin/osascript -l JavaScript -e '" + promptScript.replaceAll("'", "'\\''") + "' --";
-export const remoteOperation = (operation: string) => ["fetch", "pull", "push"].includes(operation);
+export const remoteOperation = (operation: string) =>
+  ["fetch", "pull", "push", "submodule"].includes(operation);
 export function cleanRemoteMessage(value: string) {
   return value.replaceAll(promptHelper, "Git authentication dialog");
 }

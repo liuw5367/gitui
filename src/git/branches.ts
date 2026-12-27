@@ -189,7 +189,7 @@ export async function branchAction(
   throw Error("Invalid branch action");
 }
 
-async function checkName(git: Git, name: string) {
+export async function checkName(git: Git, name: string) {
   if (!name || name.startsWith("-") || name === "HEAD" || name.includes("\uFFFD"))
     throw Error("Invalid branch name");
   await git.run(["check-ref-format", "refs/heads/" + name]);

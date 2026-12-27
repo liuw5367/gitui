@@ -24,7 +24,7 @@ type Event =
   | "read.failed"
   | "unsupported";
 const commands = new Set(
-  "git --version rev-parse status diff diff-tree show log rev-list merge-base symbolic-ref for-each-ref ls-tree ls-files cat-file blame config remote fetch push pull commit add reset restore switch checkout branch tag stash merge rebase cherry-pick revert apply write-tree read-tree hash-object image template folders export".split(
+  "git --version worktree submodule rev-parse status diff diff-tree show log rev-list merge-base symbolic-ref for-each-ref ls-tree ls-files cat-file blame config remote fetch push pull commit add reset restore switch checkout branch tag stash merge rebase cherry-pick revert apply write-tree read-tree hash-object image template folders export".split(
     " ",
   ),
 );
