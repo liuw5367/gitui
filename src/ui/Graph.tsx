@@ -26,11 +26,8 @@ export function Graph(p: {
   row: Lane;
   width: number;
   head?: boolean;
-  parent?: boolean;
-  child?: boolean;
   focus?: GraphFocus;
   index: number;
-  selected?: boolean;
   folded?: boolean;
 }) {
   return (
@@ -79,7 +76,7 @@ export function Graph(p: {
         }
         ctx.globalAlpha = 1;
         if (outside) {
-          ctx.fillStyle = p.selected || p.head ? colors().accent : color(row.tone);
+          ctx.fillStyle = color(row.tone);
           ctx.fillRect(p.width - 4, mid - 3, 4, 6);
           return;
         }
@@ -88,24 +85,20 @@ export function Graph(p: {
           for (const y of [-4, 0, 4]) ctx.fillRect(node - 2, mid + y - 1, 4, 2);
           return;
         }
-        const ring = (radius: number, tint: string, width: number) => {
+        const tint = color(row.tone);
+        ctx.strokeStyle = tint;
+        if (p.head) {
           ctx.beginPath();
-          ctx.arc(node, mid, radius, 0, Math.PI * 2);
-          ctx.strokeStyle = tint;
-          ctx.lineWidth = width;
+          ctx.arc(node, mid, 6.4, 0, Math.PI * 2);
+          ctx.lineWidth = 2.2;
           ctx.stroke();
-        };
-        const tint = p.head ? colors().accent : color(row.tone);
-        if (p.selected) ring(6.4, tint, 1.8);
-        else if (p.focus?.index === p.index) ring(6, tint, 1.5);
-        else if (p.parent || p.child) ring(5.5, tint, 1);
+        }
         ctx.beginPath();
-        const radius = p.head ? 4.1 : row.merge ? 3.8 : 3;
-        ctx.arc(node, mid, radius, 0, Math.PI * 2);
+        ctx.arc(node, mid, row.merge ? 3.8 : 3, 0, Math.PI * 2);
         ctx.fillStyle = row.merge ? colors().canvas : tint;
         ctx.fill();
-        ring(radius, tint, row.merge || p.head ? 2 : 1.2);
-        if (p.head) ring(1.3, row.merge ? tint : colors().canvas, 1.4);
+        ctx.lineWidth = row.merge ? 2 : 1.2;
+        ctx.stroke();
       }}
     />
   );

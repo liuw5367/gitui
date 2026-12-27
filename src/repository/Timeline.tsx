@@ -824,15 +824,8 @@ export function Timeline(p: { w: Workbench }) {
                         <Graph
                           index={rawIndex(c().sha)}
                           focus={focus()}
-                          child={
-                            !!children()
-                              .get(focus()?.sha ?? "")
-                              ?.includes(c().sha)
-                          }
                           row={lanes().get(c().sha)!}
                           width={graphWidth()}
-                          parent={focus()?.parents.has(c().sha)}
-                          selected={p.w.selected()?.sha === c().sha}
                           head={c().sha === p.w.headSha()}
                         />
                       </View>

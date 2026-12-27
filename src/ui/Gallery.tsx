@@ -237,7 +237,7 @@ function GitExamples() {
     <View>
       <Section name="Commit">
         <View class="flex-row items-center gap-2">
-          <Graph row={merge} width={28} index={0} head selected />
+          <Graph row={merge} width={28} index={0} head />
           <Label text="History" grow />
           <RefBadges
             head
