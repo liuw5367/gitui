@@ -51,6 +51,7 @@ export function FileTree(p: {
   compactSearch?: boolean;
   cleanActions?: { refresh: () => void; history: () => void; disabled: boolean };
   onReviewOrder?: (files: Change[]) => void;
+  requestFocus?: () => number;
   state?: FileTreeState;
   workViews?: Map<string, FileTreeState>;
   select: (file: Change) => void;
@@ -84,7 +85,11 @@ export function FileTree(p: {
   root?: string;
 }) {
   const copy = useCopy();
+  // resetKey 表达式会订阅工作台状态；后台刷新只更新数据而键值不变，不能据此清空用户的展开状态。
+  const resetKey = signal<string | undefined>(undefined);
   const saved = p.state;
+  let offset = saved?.offset ?? 0;
+  const pendingOffset = signal<number | undefined>(saved?.offset);
   const mode = signal<Mode>(saved?.mode ?? "Tree");
   let treeFocus: ViewRef | undefined;
   let searchInput: InputRef | undefined;
@@ -110,9 +115,9 @@ export function FileTree(p: {
     saved?.rootOnly ?? p.rootOnly ?? (p.resetKey === "work" || p.resetKey === "staging"),
   );
   const closed = signal(saved?.closed ?? new Set<string>());
-  const selected = signal(new Set<string>());
-  const cursor = signal("");
-  const anchor = signal("");
+  const selected = signal(saved?.selected ?? new Set<string>());
+  const cursor = signal(saved?.cursor ?? "");
+  const anchor = signal(saved?.anchor ?? "");
   const kind = signal("all");
   const filtered = computed(() =>
     kind() === "all" || !p.check ? p.groups : filterGroups(p.groups, kind(), p.checked, p.mixed),
@@ -160,7 +165,7 @@ export function FileTree(p: {
   });
   // 刷新沿用列表与滚动位置。清除失效选项，避免旧选择遮住新的预览行。
   effect(() => {
-    if (!p.context) return;
+    if (!p.context || p.loading || resetKey() !== p.resetKey) return;
     const ids = byId(),
       old = selected();
     const kept = new Set([...old].filter((id) => ids.has(id)));
@@ -175,11 +180,9 @@ export function FileTree(p: {
     clearTimeout(timer);
     list = undefined;
   });
-  // 提交切换时复用虚拟列表和工具栏，清空上一版本的搜索、折叠和选择状态。
-  // resetKey 表达式会订阅工作台状态；后台刷新只更新数据而键值不变，不能据此清空用户的展开状态。
-  const resetKey = signal<string | undefined>(undefined);
+
   let sequence = p.revealSequence;
-  let revealed = saved?.search ? (saved.path ?? "") : "";
+  let revealed = saved?.path ?? "";
   // 两种工作区模式分别恢复视图。历史快照不复用工作区搜索，避免过滤掉新提交。
   function remember() {
     const key = resetKey();
@@ -190,6 +193,7 @@ export function FileTree(p: {
       closed: closed(),
       search: query(),
       kind: kind(),
+      offset,
       selected: selected(),
       cursor: cursor(),
       anchor: anchor(),
@@ -202,6 +206,8 @@ export function FileTree(p: {
     untracked(() => {
       remember();
       const view = p.workViews?.get(key);
+      offset = view?.offset ?? 0;
+      pendingOffset.set(offset);
       finding.set(false);
       revealed = "";
       kind.set(view?.kind ?? "all");
@@ -269,8 +275,27 @@ export function FileTree(p: {
         rootOnly: rootOnly(),
         closed: closed(),
         path: revealed,
+        offset,
+        cursor: cursor(),
+        anchor: anchor(),
+        selected: selected(),
       }),
     );
+  // 等待异步文件列表就绪。显式定位（例如从编辑器显示文件）优先于上次滚动位置。
+  effect(() => {
+    const y = pendingOffset();
+    if (y === undefined || p.loading || !visible().length || resetKey() !== p.resetKey) return;
+    const task = setTimeout(() => {
+      pendingOffset.set(undefined);
+      list?.scrollToOffset({ offset: y, animated: false });
+    }, 0);
+    return () => clearTimeout(task);
+  });
+  effect(() => {
+    if (!p.requestFocus?.()) return;
+    const task = setTimeout(() => treeFocus?.focus(), 0);
+    return () => clearTimeout(task);
+  });
   let scrollTimer: number | undefined;
   cleanup(() => clearTimeout(scrollTimer));
   effect(() => {
@@ -311,6 +336,7 @@ export function FileTree(p: {
     if (changed) closed.set(next);
     const row = visible().find((item) => item.file && matches(item.file));
     if (!row || (cursor() === row.id && selected().has(row.id))) return;
+    pendingOffset.set(undefined);
     selected.set(new Set([row.id]));
     cursor.set(row.id);
     anchor.set(row.id);
@@ -368,8 +394,7 @@ export function FileTree(p: {
   // 指针离开拖放目标或松开时立即停止滚动，定时器不持有回收后的行组件。
   let unfold: number | undefined,
     edge: number | undefined,
-    delta = 0,
-    offset = 0;
+    delta = 0;
   function stopDrag() {
     clearTimeout(unfold);
     clearTimeout(edge);
@@ -726,7 +751,7 @@ export function FileTree(p: {
       <View
         class="flex-1"
         // 让列表容器持有键盘焦点，虚拟列表回收行后仍可继续导航。
-        focusable={!!p.check}
+        focusable
         ref={(node) => {
           treeFocus = node;
         }}
@@ -751,7 +776,7 @@ export function FileTree(p: {
       >
         <List
           onScroll={(e) => {
-            offset = e.offset.y;
+            if (pendingOffset() === undefined && resetKey() !== "hidden") offset = e.offset.y;
           }}
           class="flex-1"
           style={{ marginRight: -(p.gutter ?? 0) }}

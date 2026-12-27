@@ -303,8 +303,20 @@ export function Timeline(p: { w: Workbench }) {
     if (index >= 0) ref?.scrollToIndex({ index, viewPosition: 0, animated: false });
   });
   // 新查询回到首行，防止旧滚动位置在新列表底部立即触发翻页。
+  let initialTop = p.w.historyTop;
   effect(() => {
     void p.w.historyReset();
+    // 从编辑器返回时列表可能已重新挂载。只在首次挂载恢复，显式定位优先。
+    const top = initialTop;
+    initialTop = "";
+    const index = top ? untracked(() => displayRows().findIndex((row) => row.sha === top)) : -1;
+    if (index > 0 && !untracked(() => p.w.target())) {
+      const timer = setTimeout(
+        () => ref?.scrollToIndex({ index, viewPosition: 0, animated: false }),
+        0,
+      );
+      return () => clearTimeout(timer);
+    }
     ref?.scrollToOffset({ offset: 0, animated: false });
   });
   let scrolled: ReturnType<typeof p.w.target> = null;

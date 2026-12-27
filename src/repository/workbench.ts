@@ -678,6 +678,7 @@ export class Workbench extends Session {
     this.resumeFile = "";
     this.closedGroups.set(new Set());
     this.expandedFolders.set(new Set());
+    this.previousChange = undefined;
     this.workViews.clear();
     this.filesTree = {};
     this.fileOrigin = undefined;
@@ -1064,6 +1065,22 @@ export class Workbench extends Session {
     );
   }
   focusSearch = signal(0);
+  focusTree = signal(0);
+  private previousChange?: { id: string; hunk?: number };
+  // 只在用户主动切换面板时恢复预览，命令跳转自行指定目标。
+  activatePanel(tab: string, keyboard = false) {
+    const returning = this.tab() !== tab && tab === "Changes";
+    this.switchPanel(tab);
+    if (returning && this.previousChange && !this.active()) {
+      const prev = this.previousChange;
+      const file = this.files().find((f) => identity(f) === prev.id);
+      if (file) {
+        this.showFile(file);
+        if (prev.hunk !== undefined) this.restoreHunk.set(prev.hunk);
+      }
+    }
+    if (keyboard) this.focusTree.update((n) => n + 1);
+  }
   search = signal("");
   history = signal<Commit[]>([]);
   // 索引和可见历史窗口一起替换，不保留已淘汰页的提交对象。
@@ -1320,6 +1337,14 @@ export class Workbench extends Session {
     );
     const previous = this.tab();
     if (tab !== previous) {
+      this.focusTree.set(0);
+      if (previous === "Changes") {
+        const active = this.active();
+        this.previousChange =
+          active && active.source !== "conflict"
+            ? { id: identity(active), hunk: this.diffHunk }
+            : undefined;
+      }
       this.resumeFile = "";
       transition();
       if (tab === "Commit") this.beforeCommit = previous;

@@ -672,7 +672,7 @@ export function Panel(p: { openLinked: (path: string) => void; w: Workbench; wid
           action: () => w.switchPanel("Files"),
         }}
         value={w.tab()}
-        change={(v) => w.switchPanel(v)}
+        change={(v) => w.activatePanel(v)}
       />
       <If when={w.tab() === "Files"}>
         <FilesPanel w={w} gutter={gutter} />
@@ -829,6 +829,7 @@ export function Panel(p: { openLinked: (path: string) => void; w: Workbench; wid
         style={{ display: changes() || commit() ? "flex" : "none", flexDirection: "column" }}
       >
         <FileTree
+          requestFocus={() => (changes() ? w.focusTree() : 0)}
           workViews={w.workViews}
           changeMode={
             changes() && !resolving()
@@ -1081,6 +1082,7 @@ function FilesPanel(p: { w: Workbench; gutter: number }) {
           if (action) w.fileRequest.set({ path, folder: !row.file, action });
         }}
         error={(message) => w.errors.update((e) => ({ ...e, Files: message }))}
+        requestFocus={() => w.focusTree()}
         state={w.filesTree}
         gutter={p.gutter}
         root={w.repo.root}

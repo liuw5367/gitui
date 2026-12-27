@@ -386,7 +386,7 @@ function SessionToolbar(
   function panel(tab: string) {
     w.sidebar.set(true);
     if (tab === "Commit") w.showTab(tab);
-    else w.switchPanel(tab);
+    else w.activatePanel(tab, true);
   }
   const notify = FeedbackContext();
   effect(() => {
