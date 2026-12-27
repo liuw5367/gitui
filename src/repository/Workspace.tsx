@@ -3,6 +3,7 @@ import { FileDialog } from "./WorkingFileActions";
 import { t } from "../settings/i18n";
 import { MergeViewer } from "./MergeViewer";
 import { CommitReview } from "./CommitReview";
+import { Reflog } from "./Reflog";
 import { ActionPicker } from "./ActionPicker";
 import { actionChoices, command } from "../settings/commands";
 import { FeedbackContext } from "../ui/Feedback";
@@ -229,6 +230,9 @@ export function Workspace(p: {
           const w = item();
           return (
             <>
+              <If when={w.reflog()}>
+                <Reflog w={w} />
+              </If>
               <If when={w.actionChoices()}>
                 {(rows) => (
                   <ActionPicker
@@ -392,6 +396,14 @@ function SessionToolbar(
   }
   const available = () => ready();
   const branchReady = () => available() && !w.pending() && !!w.headSha();
+  command(
+    "reflog",
+    () => {
+      w.rememberFocus();
+      w.reflog.set(true);
+    },
+    branchReady,
+  );
   command("stash", stash, () => available() && !stashBusy());
   command(
     "stashes",
@@ -526,7 +538,7 @@ function SessionToolbar(
         else if (errorsOpen()) errorsOpen.set(false);
         else if (w.historyMerge()) return;
         else if (w.version()) w.version.set(null);
-        else if (w.actionChoices()) return;
+        else if (w.actionChoices() || w.reflog()) return;
         else if (w.quickFile()) w.closeQuickFile();
         else if (w.stashAction()) w.stashAction.set(null);
         else if (w.review()) w.review.set(null);

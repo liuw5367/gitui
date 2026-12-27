@@ -151,6 +151,7 @@ export function installMenu(reopen: () => void, gallery: () => void, closeWindow
           item("stash"),
           item("stashes"),
           divider,
+          item("reflog"),
           item("activity"),
         ],
       },

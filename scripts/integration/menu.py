@@ -53,6 +53,11 @@ function publish(items:MenuItem[]) {
     (repo/"sample").write_text("seed")
     git("add",".")
     git("commit","-qm","Seed")
+    (repo/"sample").write_text("old content")
+    git("commit","-qam","Recover this commit")
+    lost = git("rev-parse","HEAD")
+    git("reset","--hard","HEAD~1")
+    original = git("rev-parse","HEAD")
     git("remote","add","origin",str(root/"remote.git"))
     git("push","-qu","origin","main")
     steps="""
@@ -78,6 +83,18 @@ for(const [key,field] of [["mod+7","Auto stash"],["mod+8","Source branch"],["mod
   await app.press("Cancel")
   await app.wait(250)
 }
+await app.keyboard.press("mod+shift+a")
+await app.waitFor("Find Action")
+await app.type("Find Action","Reflog")
+await app.keyboard.press("Enter")
+await app.waitFor("Search HEAD reflog")
+await app.type("Search HEAD reflog","Recover this commit")
+await app.waitUntil(()=>app.texts().some(s=>s.includes("Recover this commit")))
+await app.keyboard.press("Enter")
+await app.waitFor("Branch name")
+await app.type("Branch name","recovered")
+await app.press("Create")
+await app.waitUntil(()=>app.texts().includes("Create succeeded"))
 await app.keyboard.press("mod+shift+a")
 await app.waitFor("Find Action")
 await app.type("Find Action","控制台")
@@ -157,3 +174,8 @@ await app.waitUntil(()=>app.value("File contents")===draft)
 """
     subprocess.run([NSH,"test","--target","macos","tests/DesktopPreview.tsx"],
                    cwd=app,env=env,input=steps.replace("ROOT",str(repo)),text=True,check=True)
+
+    assert git("rev-parse","recovered")==lost
+    assert git("rev-parse","HEAD")==original
+    assert git("branch","--show-current").strip()==b"main"
+    assert (repo/"sample").read_text()=="seed"

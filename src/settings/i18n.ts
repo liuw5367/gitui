@@ -130,6 +130,10 @@ const zh: Record<string, string> = {
   "Open repository path": "在访达打开仓库目录",
   "Open in terminal": "在终端打开",
   "Quick open": "快速打开",
+  "Search HEAD reflog": "搜索 HEAD 引用日志",
+  "Last 200 HEAD entries · Enter to preview and create a branch":
+    "最近 200 条 HEAD 变更 · 回车预览提交并新建分支",
+  "No reflog entries": "暂无引用日志",
   "Find Action": "查找操作",
   "Find file by name": "按文件名或路径搜索",
   "Toggle file tree": "切换文件树",

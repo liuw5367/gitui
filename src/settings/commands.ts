@@ -5,6 +5,7 @@ import { chinese } from "./i18n";
 import type { MenuItem } from "nsh/desktop";
 
 const gitLabels = {
+  reflog: ["Show Reflog…", "查看引用日志 Reflog…"],
   commitPush: ["Commit and Push", "提交并推送"],
   fetch: ["Fetch", "抓取"],
   fetchAll: ["Fetch All", "抓取全部"],

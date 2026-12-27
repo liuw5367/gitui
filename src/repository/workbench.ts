@@ -90,6 +90,7 @@ export class Workbench extends Session {
       !this.discard().length &&
       !this.promptOpen() &&
       !this.fileRequest() &&
+      !this.reflog() &&
       !this.actionChoices() &&
       !this.quickFile()
     );
@@ -193,7 +194,7 @@ export class Workbench extends Session {
   current() {
     return this.refs().find((r) => r.current);
   }
-  request(action: Action, target: Target) {
+  request(action: Action, target: Target, switchAfterCreate?: boolean) {
     if (this.pending() || this.writing()) return;
     // 历史按拓扑逆序显示，重放时先应用祖先。右键未选行仅操作该行。
     const commits =
@@ -205,6 +206,7 @@ export class Workbench extends Session {
     const request: Request = {
       action,
       target,
+      switchAfterCreate,
       commits,
       head: this.head(),
       sha: this.headSha(),
@@ -471,6 +473,7 @@ export class Workbench extends Session {
   workViews = new Map<string, FileTreeState>();
   filesTree: FileTreeState = {};
   workingFiles = signal<Change[]>([]);
+  reflog = signal(false);
   actionChoices = signal<import("./ActionPicker").Choice[] | null>(null);
   quickFile = signal(false);
   private lastEditor: string | null = null;

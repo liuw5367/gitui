@@ -254,7 +254,7 @@ function Confirm(p: { w: Workbench; request: Request }) {
   const stash = signal(true);
   const input = ["Track", "Create", "Rename", "Tag"].includes(req.action);
   const name = signal(req.action === "Track" ? req.target.name.split("/").slice(1).join("/") : "");
-  const switchAfterCreate = signal(true);
+  const switchAfterCreate = signal(req.switchAfterCreate ?? true);
   const message = signal("");
   const confirmDelete = signal(false),
     removeRemote = signal(false);
