@@ -329,3 +329,24 @@ test("folds only straight interior runs, retaining refs, merges, and fork points
   expect(runs.every((run) => run.length >= 5 && run.length <= 12)).toBe(true);
   expect(linearRuns(rows, new Map(), new Set())).toEqual([]);
 });
+
+test("eviction only advances graph lanes and preserves first-parent and octopus topology", () => {
+  const rows = [
+    { sha: "a", parents: ["b", "c", "d"] },
+    { sha: "c", parents: ["e"] },
+    { sha: "b", parents: ["e"] },
+    { sha: "d", parents: ["e", "f"] },
+    { sha: "e", parents: ["f"] },
+  ];
+  for (const firstParent of [true, false]) {
+    let seed = emptyBoundary();
+    for (const row of rows) {
+      const full = emptyBoundary(),
+        next = emptyBoundary();
+      graph([row], 9, seed, full, firstParent);
+      expect(graph([row], 0, seed, next, firstParent).size).toBe(0);
+      expect(next).toEqual(full);
+      seed = next;
+    }
+  }
+});

@@ -681,11 +681,17 @@ export function Timeline(p: { w: Workbench }) {
             each={displayRows()}
             onViewableItemsChange={({ viewableItems }) => {
               if (!viewableItems.length) return;
-              const indices = viewableItems.map((item) => item.index);
-              const first = Math.min(...indices),
-                last = Math.max(...indices);
-              const rows = displayRows();
-              if (hover() && !indices.some((i) => rows[i]?.sha === hover())) hover.set("");
+              const rows = displayRows(),
+                over = hover();
+              let first = viewableItems[0].index,
+                last = first,
+                hoverVisible = false;
+              for (const { index } of viewableItems) {
+                first = Math.min(first, index);
+                last = Math.max(last, index);
+                if (over && rows[index]?.sha === over) hoverVisible = true;
+              }
+              if (over && !hoverVisible) hover.set("");
               p.w.historyTop = rows[first]?.sha ?? "";
               if (first >= windowRows().first + 2 && last <= windowRows().last - 2) return;
               windowRows.set({ first: first - 6, last: last + 6 });

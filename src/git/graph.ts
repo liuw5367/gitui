@@ -68,11 +68,18 @@ export function graph(
     }
     return start(id, free);
   }
+  // 淘汰页只推进边界。仍须处理全部父列及合流，但不建立随即丢弃的绘图数据。
+  const boundaryOnly = visible === 0 && !!boundary;
   for (const c of items) {
-    const incoming: number[] = [];
-    for (let i = 0; i < visible && i < lanes.length; i++) if (lanes[i]) incoming.push(i);
-    const incomingIds = incoming.map((i) => lanes[i]);
-    const incomingTones = incoming.map((i) => tones[i]);
+    const incoming: number[] = [],
+      incomingIds: string[] = [],
+      incomingTones: number[] = [];
+    for (let i = 0; i < visible && i < lanes.length; i++)
+      if (lanes[i]) {
+        incoming.push(i);
+        incomingIds.push(lanes[i]);
+        incomingTones.push(tones[i]);
+      }
     const continued = columns.get(c.sha);
     const column = continued ?? start(c.sha, free);
     const tone = tones[column];
@@ -90,8 +97,18 @@ export function graph(
       free = Math.min(free, source);
     }
     if (parent && !columns.has(parent)) occupy(parent, column, tone);
-    const outgoingIds = firstParent ? c.parents.slice(0, 1) : c.parents;
-    const outgoing = outgoingIds.map((id) => fork(id, column));
+    if (boundaryOnly) {
+      if (!firstParent) for (let i = 1; i < c.parents.length; i++) fork(c.parents[i], column);
+      continue;
+    }
+    const outgoingIds = firstParent && c.parents.length > 1 ? c.parents.slice(0, 1) : c.parents;
+    const outgoing: number[] = [],
+      outgoingTones: number[] = [];
+    for (const id of outgoingIds) {
+      const slot = fork(id, column);
+      outgoing.push(slot);
+      outgoingTones.push(tones[slot]);
+    }
     result.set(c.sha, {
       column,
       tone,
@@ -101,7 +118,7 @@ export function graph(
       outgoingIds,
       incomingTones,
       join,
-      outgoingTones: outgoing.map((i) => tones[i]),
+      outgoingTones,
       merge: c.parents.length > 1,
     });
   }
