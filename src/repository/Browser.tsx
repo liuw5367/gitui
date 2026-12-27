@@ -80,7 +80,7 @@ export function Browser() {
     paths.set(next);
     remember(next).catch(() => error.set("Could not save recent repositories"));
   }
-  async function activate(path: string) {
+  async function activate(path: string, linked = false) {
     if (closing() || settingsError() || writing() || !path || !alive) return;
     const token = ++generation;
     pending?.cancel();
@@ -92,6 +92,8 @@ export function Browser() {
     error.set("");
     try {
       const repo = await discover(path, pending);
+      if (linked && repo.root !== path)
+        throw Error(t("Open a worktree root or initialize the submodule first."));
       const previous = pendingWrite(repo.root);
       if (previous) await previous;
       if (writing() || token !== generation || !alive) return;
@@ -117,7 +119,8 @@ export function Browser() {
     } catch (e) {
       if (token === generation) {
         diagnostic("repository.failed", { error: e });
-        error.set(String(e));
+        if (linked) session()?.errors.update((old) => ({ ...old, Open: String(e) }));
+        else error.set(String(e));
       }
     } finally {
       if (token === generation) {
@@ -264,6 +267,7 @@ export function Browser() {
       </If>
       <If when={!!session()}>
         <Workspace
+          openLinked={(path) => void activate(path, true)}
           picking={picker()}
           w={session()!}
           settings={() => openPreferences()}

@@ -74,6 +74,7 @@ export class Workbench extends Session {
       !this.writing() &&
       !this.dialog() &&
       !this.syncDialog() &&
+      !this.linkedDialog() &&
       !this.remoteDialog() &&
       !this.stashAction() &&
       !this.filtering() &&
@@ -181,6 +182,7 @@ export class Workbench extends Session {
   rewrite = signal<Rewrite | null>(null);
   pending = signal<Pending | null>(null);
   remotes = signal<string[]>([]);
+  linkedDialog = signal<import("../git/linked").LinkedAction | null>(null);
   remoteDialog = signal<{ remote: Remote; remove: boolean } | null>(null);
   syncDialog = signal<SyncRequest | null>(null);
   dialog = signal<
@@ -656,6 +658,7 @@ export class Workbench extends Session {
     this.stash.set(null);
     this.stashes.set([]);
     this.stashAction.set(null);
+    this.linkedDialog.set(null);
     this.remoteDialog.set(null);
     this.recoveryStash.set(null);
     this.target.set(null);

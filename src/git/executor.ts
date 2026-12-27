@@ -116,6 +116,7 @@ export class Git {
     const linkedWrite =
       (operation === "worktree" &&
         ((args[1] === "remove" && args[2] === "--" && args.length === 4) ||
+          (args[1] === "add" && args[2] === "--" && args.length === 5) ||
           (args[1] === "add" &&
             args[2] === "-b" &&
             args[4] === "--" &&

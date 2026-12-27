@@ -1,3 +1,4 @@
+import { LinkedGroups } from "./Linked";
 import { MenuTrigger } from "../ui/MenuTrigger";
 import { remoteDetails, type Remote } from "../git/remotes";
 import { stashRowKey } from "../git/stash";
@@ -14,7 +15,7 @@ import { searchStyle, Hint, Label } from "../ui/Controls";
 import { Icon } from "../ui/Icon";
 import type { Workbench } from "./workbench";
 
-export function Branches(p: { w: Workbench; gutter: number }) {
+export function Branches(p: { openLinked: (path: string) => void; w: Workbench; gutter: number }) {
   const query = signal("");
   const closed = p.w.closedGroups;
   const expanded = p.w.expandedFolders;
@@ -168,7 +169,7 @@ export function Branches(p: { w: Workbench; gutter: number }) {
     <View class="flex-1 gap-2">
       <Input
         accessibilityLabel="Search branches and tags"
-        placeholder={t("Search branches and tags")}
+        placeholder={t("Search branches, tags and paths")}
         value={query()}
         onChange={(e) => query.set(e.value)}
         style={searchStyle()}
@@ -262,6 +263,7 @@ export function Branches(p: { w: Workbench; gutter: number }) {
               </Each>
             </If>
           </If>
+          <LinkedGroups w={p.w} query={query()} open={p.openLinked} toggle={toggle} />
         </View>
       </Scroll>
     </View>

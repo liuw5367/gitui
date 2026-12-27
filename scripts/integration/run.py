@@ -22,6 +22,7 @@ sys.path.insert(0, str(HERE))
 from scenarios import DEFAULT_SCENARIOS, SCENARIOS  # noqa: E402
 
 SCRIPTS = {
+    "linked": ("工作树与子模块", "linked.py", []),
     "askpass": ("隔离凭据助手和交互回退", "askpass.py", []),
     "history-large": ("十万条历史与跨页比较", "history_large.py", []),
     "history-details": ("提交包含分支和历史导航", "history_details.py", []),

@@ -26,7 +26,7 @@ export function sidebarStyle(width: number) {
   return { width, paddingHorizontal: gutter, backgroundColor: colors().sidebar };
 }
 
-export function Panel(p: { w: Workbench; width: number }) {
+export function Panel(p: { openLinked: (path: string) => void; w: Workbench; width: number }) {
   const w = p.w;
   const changes = () => w.tab() === "Changes" && !w.discard().length && !prompt();
   const commit = () => w.tab() === "Commit" && w.selected();
@@ -554,7 +554,7 @@ export function Panel(p: { w: Workbench; width: number }) {
         </If>
       </If>
       <If when={w.tab() === "Branches"}>
-        <Branches w={w} gutter={gutter} />
+        <Branches openLinked={p.openLinked} w={w} gutter={gutter} />
       </If>
       <If when={w.tab() === "Changes"}>
         <ConfirmDiscard w={w} />

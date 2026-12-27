@@ -11,7 +11,7 @@ export interface Worktree {
   missing: boolean;
 }
 export type LinkedAction =
-  | { kind: "New worktree" }
+  | { kind: "New worktree"; existing?: boolean }
   | { kind: "Remove worktree"; tree: Worktree }
   | { kind: "Initialize or update"; path: string; oid: string };
 
@@ -68,7 +68,11 @@ export async function changeLinked(
   if (action.kind === "New worktree") {
     if (!absoluteFolder(location)) throw Error("Invalid worktree path or branch");
     await checkName(git, branch);
-    await git.run(["worktree", "add", "-b", branch, "--", location, "HEAD"], { timeout: 120000 });
+    if (action.existing) {
+      await git.run(["rev-parse", "--verify", "refs/heads/" + branch]);
+      await git.run(["worktree", "add", "--", location, branch], { timeout: 120000 });
+    } else
+      await git.run(["worktree", "add", "-b", branch, "--", location, "HEAD"], { timeout: 120000 });
   } else if (action.kind === "Remove worktree") {
     const old = action.tree;
     const tree = (await worktrees(git)).find((t) => t.path === old.path);

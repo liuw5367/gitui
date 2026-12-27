@@ -9,6 +9,7 @@ import { actionChoices, command } from "../settings/commands";
 import { FeedbackContext } from "../ui/Feedback";
 import { run } from "process";
 import { shortcut, shortcutLabel, settingsOpen } from "../settings/shortcuts";
+import { LinkedDialog } from "./Linked";
 import { RemoteDialog } from "./RemotePanel";
 import { QuickFile, recentFirst } from "./QuickFile";
 import { FileEditor, type EditorTools } from "./FileEditor";
@@ -81,6 +82,7 @@ export function OpeningWorkspace(p: { name: string; cancel: () => void }) {
 }
 
 export function Workspace(p: {
+  openLinked: (path: string) => void;
   w: Workbench;
   settings: () => void;
   switcher: () => void;
@@ -160,7 +162,7 @@ export function Workspace(p: {
         <Each of={[p.w]}>
           {(item) => (
             <If when={item().sidebar()}>
-              <Panel w={item()} width={panelWidth()} />
+              <Panel openLinked={p.openLinked} w={item()} width={panelWidth()} />
               <View
                 accessibilityLabel="Resize sidebar"
                 class="items-center hover:bg-black/5 dark:hover:bg-white/10"
@@ -266,6 +268,9 @@ export function Workspace(p: {
               </If>
               <If when={w.stashAction()}>{(req) => <StashConfirmation w={w} request={req()} />}</If>
               <SyncDialog w={w} />
+              <If when={w.linkedDialog()}>
+                {(request) => <LinkedDialog w={w} request={request()} />}
+              </If>
               <If when={w.remoteDialog()}>
                 {(request) => <RemoteDialog w={w} request={request()} />}
               </If>
@@ -316,7 +321,7 @@ export function Workspace(p: {
 }
 
 function SessionToolbar(
-  p: Parameters<typeof Workspace>[0] & {
+  p: Omit<Parameters<typeof Workspace>[0], "openLinked"> & {
     tools: EditorTools;
     narrow: boolean;
     measure: (width: number) => void;
@@ -546,6 +551,7 @@ function SessionToolbar(
         else if (w.lines()) w.lines.set(false);
         else if (w.restoring()) w.restoring.set(false);
         else if (w.rewrite()) w.rewrite.set(null);
+        else if (w.linkedDialog()) w.linkedDialog.set(null);
         else if (w.remoteDialog()) w.remoteDialog.set(null);
         else if (w.syncDialog()) w.syncDialog.set(null);
         else if (w.dialog()) w.dialog.set(null);
