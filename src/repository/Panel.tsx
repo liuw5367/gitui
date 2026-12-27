@@ -540,7 +540,12 @@ export function Panel(p: { openLinked: (path: string) => void; w: Workbench; wid
       : undefined;
   });
   return (
-    <View class="py-2 gap-2" style={sidebarStyle(p.width)}>
+    <View
+      onFocusIn={() => w.diffFocused.set(false)}
+      onTouchStart={() => w.diffFocused.set(false)}
+      class="py-2 gap-2"
+      style={sidebarStyle(p.width)}
+    >
       <Segments
         label="Workspace"
         options={["Changes", "Branches", w.tab() === "Commit" ? "Commit" : "Files"]}

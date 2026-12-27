@@ -1,7 +1,7 @@
 import { startDiagnostics, diagnostic } from "./src/diagnostics";
 import { isolatedStorage } from "./src/settings/storage";
 import { appName } from "./src/appInfo";
-import { installMenu } from "./src/settings/menu";
+import { installMenu, browserMenu } from "./src/settings/menu";
 import { settingsOpen } from "./src/settings/shortcuts";
 import { layout } from "./src/design/theme";
 import { Feedback } from "./src/ui/Feedback";
@@ -22,7 +22,7 @@ function App() {
   function closeFocusedWindow() {
     const gallery = Window.get("gallery");
     if (gallery && (gallery.state()?.focused || !visible())) gallery.close();
-    else requestClose();
+    else if (!browserMenu()?.closeTab()) requestClose();
   }
   cleanup(keymap.bind("mod+w", closeFocusedWindow, { when: "always" }));
   installMenu(

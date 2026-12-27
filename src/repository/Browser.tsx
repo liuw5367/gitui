@@ -109,6 +109,7 @@ export function Browser() {
         const state = await readWorkspace(repo.root);
         if (writing() || token !== generation || !alive) return;
         const next = new Workbench(repo);
+        next.repositoryPicker = picker;
         next.openLinked = (path) => {
           if (session() === next) void activate(path, true);
         };
@@ -193,7 +194,17 @@ export function Browser() {
   browserMenu.set({
     open: browse,
     preferences: openPreferences,
-    locked: writing,
+    locked: () => writing() || !!pendingExit() || (session() !== null && !session()!.canNavigate()),
+    closeTab: () => {
+      const w = session();
+      if (preferences() || pendingExit() || picker()) return true;
+      if (!w) return false;
+      if (!w.canNavigate()) return true;
+      if (!w.editorPath() || !w.closeActiveTab) return false;
+      w.closeActiveTab();
+      return true;
+    },
+    editing: () => !!session()?.editorPath(),
     recent: () => paths().map((path) => ({ label: path, onSelect: () => void activate(path) })),
   });
   cleanup(() => browserMenu.set(null));

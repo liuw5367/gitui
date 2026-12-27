@@ -244,18 +244,10 @@ export function Draft(p: { w: Workbench; group: string }) {
     (!!included().length || !!amend());
   const disabled = () =>
     staleAmend() ||
-    !!w.historyMerge() ||
-    !!w.review() ||
+    !w.canNavigate() ||
     !w.commitState() ||
-    w.lines() ||
     w.files().some((f) => f.source === "conflict") ||
-    w.restoring() ||
-    !!w.rewrite() ||
-    !!w.dialog() ||
-    !!w.syncDialog() ||
-    !!w.stashAction() ||
     !!w.pending() ||
-    !!w.writing() ||
     w.busy().includes("Changes") ||
     !text().trim() ||
     w.busy().includes("Amend") ||

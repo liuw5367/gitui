@@ -540,7 +540,7 @@ function SessionToolbar(
   shortcut("searchHistory", searchHistory, undefined, historyVisible);
   // 编辑器保留本地查找，跨面板搜索继续使用可配置的搜索提交快捷键。
   effect(() => {
-    if (settingsOpen() || !historyVisible() || w.editorPath() !== null) return;
+    if (settingsOpen() || !historyVisible() || w.editorPath() !== null || w.diffFocused()) return;
     return keymap.bind("mod+f", searchHistory);
   });
   for (const next of [false, true]) {
@@ -566,7 +566,7 @@ function SessionToolbar(
     keymap.bind(
       "escape",
       () => {
-        if (settingsOpen()) return;
+        if (settingsOpen() || p.picking) return;
         else if (errorsOpen()) errorsOpen.set(false);
         else if (w.historyMerge()) return;
         else if (w.version()) w.version.set(null);

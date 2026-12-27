@@ -16,7 +16,7 @@ import { fileIcon } from "../ui/files/appearance";
 import { Icon } from "../ui/Icon";
 import { editorSearch } from "../ui/EditorSearch";
 import { diffStyles } from "../ui/diff/display";
-import { shortcut, shortcutLabel } from "../settings/shortcuts";
+import { shortcut, shortcutLabel, settingsOpen } from "../settings/shortcuts";
 import { t } from "../settings/i18n";
 import { cleanup, effect, untracked, keymap, signal, Scroll, View } from "nsh";
 import { exists, writeFile } from "fs/promises";
@@ -306,6 +306,13 @@ export function FileEditor(p: {
     if (next.length) return show(next[Math.min(i, next.length - 1)]);
     resetDocument();
   }
+  w.closeActiveTab = () => {
+    const file = current();
+    if (file && w.canNavigate()) closeTab(file);
+  };
+  cleanup(() => {
+    w.closeActiveTab = undefined;
+  });
   function closeTab(file: Change) {
     if (w.writing()) return;
     p.guard(changedPaths([file]), closingMessage, () => removeTab(file));
@@ -394,9 +401,12 @@ export function FileEditor(p: {
     if (rendered() && mode() === "Preview") mode.set("Code");
     find.visible.set(true);
   }
-  cleanup(keymap.bind("mod+f", openSearch));
   effect(() => {
-    if (find.visible() || preview())
+    if (!settingsOpen() && w.canNavigate() && w.editorPath())
+      return keymap.bind("mod+f", openSearch);
+  });
+  effect(() => {
+    if (!settingsOpen() && w.canNavigate() && (find.visible() || preview()))
       return keymap.bind("escape", () => {
         if (preview()) preview.set(false);
         else find.close();
@@ -514,7 +524,14 @@ export function FileEditor(p: {
     "save",
     save,
     undefined,
-    () => !!original() && dirty() && !blocked() && !reload() && !external() && !unavailable(),
+    () =>
+      w.canNavigate() &&
+      !!original() &&
+      dirty() &&
+      !blocked() &&
+      !reload() &&
+      !external() &&
+      !unavailable(),
   );
   const start = w.editorPath();
   let startLine = w.editorLine();

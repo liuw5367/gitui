@@ -1,4 +1,5 @@
-import { computed, signal, View } from "nsh";
+import type { InputRef } from "nsh/types";
+import { computed, signal, View, effect, keymap, cleanup } from "nsh";
 import { Input, type DiffHunk } from "nsh/base";
 import { colors } from "../design/theme";
 import { t } from "../settings/i18n";
@@ -10,9 +11,34 @@ export function diffSearch(
   patch: () => string | undefined,
   hunks: () => DiffHunk[],
   nav: ReturnType<typeof navigation>,
+  active: () => boolean,
 ) {
   const searchOpen = signal(false);
   const query = signal("");
+  const composing = signal(false);
+  let input: InputRef | undefined;
+  function open() {
+    if (searchOpen()) {
+      input?.focus();
+      input?.selectAll();
+    } else searchOpen.set(true);
+  }
+  function close() {
+    searchOpen.set(false);
+    query.set("");
+  }
+  effect(() => {
+    if (!active() || !patch()) return;
+    const off = keymap.bind("mod+f", open);
+    const escape =
+      searchOpen() && !composing()
+        ? keymap.bind("escape", close, { when: "always", overFocused: true })
+        : undefined;
+    return () => {
+      off();
+      escape?.();
+    };
+  });
   const results = computed(() => matchingChanges(patch() ?? "", query(), hunks()));
   function findChange(direction: number) {
     const ids = results();
@@ -25,12 +51,19 @@ export function diffSearch(
     nav.go(target);
   }
   function SearchBar() {
+    cleanup(() => {
+      input = undefined;
+    });
     return (
       <View
         class="flex-row items-center gap-1 px-3 py-1"
         style={{ backgroundColor: colors().toolbar }}
       >
         <Input
+          onCompositionChange={(e) => composing.set(e.composing)}
+          ref={(node) => {
+            input = node;
+          }}
           autoFocus
           class="flex-1"
           style={searchStyle()}
@@ -59,17 +92,9 @@ export function diffSearch(
           disabled={!results().length}
           action={() => findChange(1)}
         />
-        <Button
-          compact
-          icon="X"
-          label="Close diff search"
-          action={() => {
-            searchOpen.set(false);
-            query.set("");
-          }}
-        />
+        <Button compact icon="X" label="Close diff search" action={close} />
       </View>
     );
   }
-  return { searchOpen, SearchBar };
+  return { searchOpen, SearchBar, open };
 }

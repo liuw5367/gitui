@@ -14,7 +14,7 @@ import { VersionView, localVersionActions, versionGroups } from "./VersionView";
 import { Filters } from "./Filters";
 import { Hint } from "../ui/Controls";
 import { command } from "../settings/commands";
-import { shortcut } from "../settings/shortcuts";
+import { shortcut, settingsOpen } from "../settings/shortcuts";
 import { saveCodeStyle } from "../settings/code";
 import { t } from "../settings/i18n";
 import { ConflictHeaderTools, ConflictViewer, conflictHeader } from "./ConflictViewer";
@@ -62,6 +62,8 @@ export function Viewer(p: { w: Workbench }) {
     >
       <View
         class="overflow-hidden"
+        onFocusIn={() => p.w.diffFocused.set(false)}
+        onTouchStart={() => p.w.diffFocused.set(false)}
         style={{ height: !p.w.active() && !pending() ? height() : p.w.full() ? 0 : top() }}
       >
         <Timeline w={p.w} />
@@ -174,7 +176,23 @@ function Preview(p: {
       nav.go(Math.min(index, nav.stats().hunks - 1));
     }
   });
-  const { searchOpen, SearchBar } = diffSearch(patch, actions.hunks, nav);
+  const {
+    searchOpen,
+    SearchBar,
+    open: findChange,
+  } = diffSearch(
+    patch,
+    actions.hunks,
+    nav,
+    () => !settingsOpen() && w.canNavigate() && shortcutEnabled() && w.diffFocused(),
+  );
+  // 原生 Diff 拖选时未必触发焦点事件。更换文件或补丁后让查找回到历史。
+  effect(() => {
+    file();
+    patch();
+    w.diffFocused.set(false);
+  });
+  cleanup(() => w.diffFocused.set(false));
   const showHistory = () =>
     !w.selectedStash() &&
     (!file()?.range || !!file()?.range?.to) &&
@@ -188,7 +206,7 @@ function Preview(p: {
     !mergeHeader() &&
     w.reviewOrder().length > 1 &&
     w.reviewOrder().some((f) => f.path === file()?.path);
-  const canJump = () => shortcutEnabled() && !!patch();
+  const canJump = () => w.canNavigate() && shortcutEnabled() && !!patch();
   const tracked = () => w.canNavigate() && !covered() && !!file() && showHistory();
   command("fileHistory", () => w.follow(file()), tracked);
   command(
@@ -209,11 +227,7 @@ function Preview(p: {
       file()?.status !== "D" &&
       (file()?.source === "commit" || !!w.headSha()),
   );
-  command(
-    "findDiff",
-    () => searchOpen.set(true),
-    () => w.canNavigate() && canJump(),
-  );
+  command("findDiff", findChange, canJump);
   shortcut("next", () => void nav.jump(true), { when: "notEditing" }, canJump);
   shortcut("previous", () => void nav.jump(false), { when: "notEditing" }, canJump);
   const options = w.diffOptions;
@@ -389,6 +403,7 @@ function Preview(p: {
             </If>
             <View
               class="flex-1 flex-row overflow-hidden"
+              onTouchStart={() => w.diffFocused.set(true)}
               onLayout={(e) => actions.size.set(e.bounds.size)}
               onMouseMove={(e) => {
                 if (!e.pressedButton) actions.hover(e.position.y);
@@ -401,7 +416,10 @@ function Preview(p: {
               <Each of={[renderKey()]}>
                 {() => (
                   <DiffView
+                    onMouseUp={() => w.diffFocused.set(true)}
                     accessibilityLabel="Code diff"
+                    onFocusIn={() => w.diffFocused.set(true)}
+                    onFocusOut={() => w.diffFocused.set(false)}
                     selectLineOnPress
                     onLineSelectionChange={(e) => actions.line(e.range)}
                     onHunkBoundsChange={(e) => actions.bounds.set(e.hunkBounds)}
@@ -664,7 +682,12 @@ function Preview(p: {
               <HeaderActions />
             </If>
             <If when={searchOpen() && !!patch() && !covered()}>
-              <SearchBar />
+              <View
+                onFocusIn={() => w.diffFocused.set(true)}
+                onFocusOut={() => w.diffFocused.set(false)}
+              >
+                <SearchBar />
+              </View>
             </If>
             <If
               when={snapshot()}

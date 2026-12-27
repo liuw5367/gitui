@@ -16,6 +16,8 @@ type BrowserMenu = {
   preferences: (page: string) => void;
   recent: () => MenuItem[];
   locked: () => boolean;
+  closeTab: () => boolean;
+  editing: () => boolean;
 };
 export const browserMenu = signal<BrowserMenu | null>(null);
 
@@ -96,7 +98,13 @@ export function installMenu(reopen: () => void, gallery: () => void, closeWindow
           item("refresh"),
           item("save"),
           divider,
-          { label: title("Close Window", "关闭窗口"), shortcut: "mod+w", onSelect: closeWindow },
+          {
+            label: browser?.editing()
+              ? title("Close Tab", "关闭标签")
+              : title("Close Window", "关闭窗口"),
+            shortcut: "mod+w",
+            onSelect: closeWindow,
+          },
         ],
       },
       {

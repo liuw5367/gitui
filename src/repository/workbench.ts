@@ -71,8 +71,12 @@ export class Workbench extends Session {
   private firstHistory = true;
   private firstChanges = true;
   promptOpen = signal(false);
+  repositoryPicker: () => boolean = () => false;
+  closeActiveTab?: () => void;
+  diffFocused = signal(false);
   canNavigate() {
     return (
+      !this.repositoryPicker() &&
       !this.version() &&
       !this.writing() &&
       !this.dialog() &&

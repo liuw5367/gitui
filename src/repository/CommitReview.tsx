@@ -8,7 +8,7 @@ import { ImagePreview } from "../ui/diff/ImagePreview";
 import { DiffToolbar } from "./DiffToolbar";
 import { diffSearch } from "./DiffSearch";
 import { navigation } from "../ui/diff/navigation";
-import { shortcut } from "../settings/shortcuts";
+import { shortcut, settingsOpen } from "../settings/shortcuts";
 import { saveCodeStyle } from "../settings/code";
 import { CopyPath } from "../ui/Copy";
 import { cleanup, computed, signal, View, List } from "nsh";
@@ -38,7 +38,13 @@ export function CommitReview(p: { w: Workbench; amend: string }) {
   const hunks = signal<DiffHunk[]>([]);
   const report = (message: string) => w.errors.update((old) => ({ ...old, Review: message }));
   const nav = navigation(report);
-  const { searchOpen, SearchBar } = diffSearch(patch, hunks, nav);
+  const rendered = signal(false);
+  const { searchOpen, SearchBar } = diffSearch(
+    patch,
+    hunks,
+    nav,
+    () => !settingsOpen() && !w.promptOpen() && !rendered(),
+  );
   shortcut(
     "next",
     () => void nav.jump(true),
@@ -66,7 +72,7 @@ export function CommitReview(p: { w: Workbench; amend: string }) {
   const { state, parts, independent } = plan;
   const visual = signal<Preview | null>(null);
   const sources = signal<NonNullable<Preview["sources"]>>([]);
-  const rendered = signal(false);
+
   const canRender = () =>
     !!patch() &&
     sources().length > 0 &&
