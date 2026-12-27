@@ -155,6 +155,9 @@ export function MergeViewer(p: { w: Workbench; conflict: Conflict; source: Merge
   const fileChoice = signal<Choice | null>(null);
   const compare = signal(true);
   const previewMode = signal(!history && w.compareConflict() ? "Compare sides" : "Merge view");
+  const reviewing = () => previewMode().startsWith("Result vs ");
+  const reviewBase = () => previewMode() === "Result vs base";
+  const reviewRight = () => previewMode() === "Result vs right";
   const inspecting = () => previewMode() !== "Merge view";
   const expanded = signal(true);
   const prefs = w.diffOptions;
@@ -175,6 +178,22 @@ export function MergeViewer(p: { w: Workbench; conflict: Conflict; source: Merge
     })(),
   );
   const remaining = () => unresolvedBlocks(source, picks(), fullSpans(), full());
+  const automatic = (i: number) =>
+    !!picks()[i]?.automatic && !fullSpans()[i].manual && resolvedAt(i);
+  const autoCount = computed(() => source.blocks.filter((_, i) => automatic(i)).length);
+  function resolution(i: number) {
+    if (!resolvedAt(i)) return t("Unresolved");
+    if (automatic(i)) return t("Auto merged");
+    if (fullSpans()[i].manual || !fullSpans()[i].reliable) return t("Edited");
+    const selection = selections()[i],
+      block = source.blocks[i];
+    if (selection === "Left") return t("Accepted left");
+    if (selection === "Right") return t("Accepted right");
+    if (selection === "Both") return t("Accepted both");
+    if (selection && selection.text === block.base) return t("Kept base");
+    if (selection && selection.text === block.right + block.left) return t("Accepted both");
+    return t("Edited");
+  }
   const leftoverMarkers = () => hasConflictMarkers(full());
 
   function remember() {
@@ -643,11 +662,7 @@ export function MergeViewer(p: { w: Workbench; conflict: Conflict; source: Merge
           style={{ height: 32, backgroundColor: colors().sidebar }}
         >
           <Label
-            text={
-              picks()[index()]?.automatic && !fullSpans()[index()].manual
-                ? t("Auto merged")
-                : t("Result")
-            }
+            text={resolvedAt(index()) ? resolution(index()) : t("Result")}
             bold
             size="meta"
             grow
@@ -818,6 +833,16 @@ export function MergeViewer(p: { w: Workbench; conflict: Conflict; source: Merge
   const headerState: MergeHeader = {
     remaining: () => remaining(),
     destinations: () => [
+      ...(autoCount() ? [{ id: "automatic", label: t("Auto merged") + " · " + autoCount() }] : []),
+      ...(source.blocks.length - remaining() - autoCount()
+        ? [
+            {
+              id: "resolved",
+              label:
+                t("Resolved manually") + " · " + (source.blocks.length - remaining() - autoCount()),
+            },
+          ]
+        : []),
       ...(remaining()
         ? [
             { id: "previous", label: t("Previous unresolved") },
@@ -826,11 +851,18 @@ export function MergeViewer(p: { w: Workbench; conflict: Conflict; source: Merge
         : []),
       ...source.blocks.map((block, i) => ({
         id: String(i),
-        label: (resolvedAt(i) ? "✓ " : "") + (i + 1) + " · L" + block.line,
+        label: (resolvedAt(i) ? "✓ " : "") + (i + 1) + " · L" + block.line + " · " + resolution(i),
       })),
     ],
     navigate: (id) => {
       if (locked()) return;
+      if (id === "automatic" || id === "resolved") {
+        for (let step = 1; step <= source.blocks.length; step++) {
+          const i = (index() + step) % source.blocks.length;
+          if (resolvedAt(i) && automatic(i) === (id === "automatic")) return jump(i);
+        }
+        return;
+      }
       if (id === "previous" || id === "next") {
         const n = source.blocks.length;
         for (let step = 1; step <= n; step++) {
@@ -930,15 +962,31 @@ export function MergeViewer(p: { w: Workbench; conflict: Conflict; source: Merge
               else={
                 <View class="flex-1">
                   <View class="flex-row items-center px-2 h-8">
-                    <Label grow text={sourceLabel(true)} bold size="meta" />
-                    <Label grow text={sourceLabel(false)} bold size="meta" />
+                    <Label
+                      grow
+                      text={reviewBase() ? t("Common ancestor") : sourceLabel(!reviewRight())}
+                      bold
+                      size="meta"
+                    />
+                    <Label
+                      grow
+                      text={reviewing() ? t("Result") : sourceLabel(false)}
+                      bold
+                      size="meta"
+                    />
                   </View>
                   <DiffView
                     class="flex-1"
-                    accessibilityLabel="Conflict file diff"
+                    accessibilityLabel={reviewing() ? "Review result" : "Conflict file diff"}
                     language={path}
-                    oldValue={conflict.ours?.text ?? leftText}
-                    newValue={conflict.theirs?.text ?? rightText}
+                    oldValue={
+                      reviewBase()
+                        ? conflict.ancestor
+                        : reviewRight()
+                          ? (conflict.theirs?.text ?? rightText)
+                          : (conflict.ours?.text ?? leftText)
+                    }
+                    newValue={reviewing() ? full() : (conflict.theirs?.text ?? rightText)}
                     layout="split"
                     expandAll
                     styles={diffStyles()}
@@ -986,13 +1034,17 @@ export function MergeViewer(p: { w: Workbench; conflict: Conflict; source: Merge
               items={[
                 "Merge view",
                 "Compare sides",
-                ...(conflict.ancestor !== undefined ? ["Common ancestor"] : []),
+                ...(conflict.ancestor !== undefined ? ["Common ancestor", "Result vs base"] : []),
+                "Result vs left",
+                "Result vs right",
               ].map((value) => ({ value, title: t(value) }))}
               change={(value) => {
+                if (navigation !== undefined) clearTimeout(navigation);
                 linked.clear();
                 sides.clear();
                 fullEditor = undefined;
                 previewMode.set(value);
+                if (value === "Merge view") position(index());
               }}
             />
           </If>
@@ -1001,7 +1053,13 @@ export function MergeViewer(p: { w: Workbench; conflict: Conflict; source: Merge
             else={
               <>
                 <View class="flex-1" />
-                <Button label="Back to merge" action={() => previewMode.set("Merge view")} />
+                <Button
+                  label="Back to merge"
+                  action={() => {
+                    previewMode.set("Merge view");
+                    position(index());
+                  }}
+                />
               </>
             }
           >

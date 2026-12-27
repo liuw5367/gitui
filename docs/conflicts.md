@@ -104,3 +104,7 @@ Manage stashes 支持完整储藏列表、第三父提交中的未跟踪文件�
 - `python3 scripts/performance/memory.py --surface merge --cycles 50` 检查关闭后残留的挂载、会话、行和 Git 任务。常驻内存变化见[性能记录](performance.md)。
 
 原生自动定位能检查延迟回调造成的回跳。实机复查时，先在左栏快速滚动，在惯性结束前切到右栏反向滚动，再在中栏接受变长块。确认松手后视口静止，关闭联动后其余栏保持原位。
+
+### 检查合并草稿
+
+冲突导航菜单按自动合并、手动解决和待解决分类，可逐类跳转。中栏标明当前块采用的内容。通过 Conflict view 选择 Result vs base、Result vs left 或 Result vs right 可以只读比较完整草稿。共同祖先不可用时隐藏对应选项。返回合并视图保留草稿和块撤销记录，审查本身不写入文件或暂存区。
