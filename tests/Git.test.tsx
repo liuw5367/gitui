@@ -90,6 +90,10 @@ test("file refresh follows a rename then the next surviving neighbour", () => {
   expect(nextChange(before[1], before, status("R  new\0old\0 M first\0"))?.path).toBe("new");
   expect(nextChange(before[1], before, status(" M first\0 M last\0"))?.path).toBe("last");
   expect(nextChange(before[1], before, status(" M first\0"))?.path).toBe("first");
+  const both = status("MM last\0");
+  expect(nextChange(before[1], before, both)?.source).toBe("work");
+  expect(nextChange(before[1], before, [...both].reverse())?.source).toBe("work");
+  expect(nextChange(before[1], before, status("R  after\0last\0 M first\0"))?.path).toBe("after");
   expect(nextChange(before[1], before, status("UU other\0"))).toBe(undefined);
 });
 

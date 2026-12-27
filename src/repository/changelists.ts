@@ -95,13 +95,24 @@ export function nextChange(active: Change, previous: Change[], rows: Change[]) {
   if (same || active.source === "conflict") return same;
   const index = previous.findIndex((f) => f.source === active.source && f.path === active.path);
   if (index < 0) return;
-  const byPath = new Map(rows.filter((f) => f.source !== "conflict").map((f) => [f.path, f]));
+  // 暂存和未暂存可能各有一行。先找相同来源，避免 Git 返回顺序决定落在哪一侧。
+  const byPath = new Map<string, Change>();
+  const bySource = new Map<string, Change>();
+  const renamed = new Map<string, Change>();
+  for (const file of rows) {
+    if (file.source === "conflict") continue;
+    byPath.set(file.path, file);
+    bySource.set(file.source + ":" + file.path, file);
+    if (file.status === "R" && file.oldPath) renamed.set(file.oldPath, file);
+  }
+  const surviving = (file: Change) =>
+    bySource.get(file.source + ":" + file.path) ?? byPath.get(file.path) ?? renamed.get(file.path);
   for (let i = index + 1; i < previous.length; i++) {
-    const next = byPath.get(previous[i].path);
+    const next = surviving(previous[i]);
     if (next) return next;
   }
   for (let i = index - 1; i >= 0; i--) {
-    const next = byPath.get(previous[i].path);
+    const next = surviving(previous[i]);
     if (next) return next;
   }
 }

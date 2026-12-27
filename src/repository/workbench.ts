@@ -66,6 +66,8 @@ export function pendingWrite(root: string) {
   return writes.get(root);
 }
 
+type ChangeVisit = Pick<Visit, "path" | "source" | "listSlice" | "hunk" | "expanded">;
+
 export class Workbench extends Session {
   private readonly openedAt = Date.now();
   private firstHistory = true;
@@ -946,15 +948,18 @@ export class Workbench extends Session {
       listSlice: this.active()?.listSlice,
     };
   }
-  private restoreChange(to: Visit) {
+  private restoreChange(to: ChangeVisit, reveal = true) {
     if (!to.path || this.tab() !== "Changes") return;
-    const file = this.files().find((f) => f.path === to.path && f.source === to.source);
+    const file =
+      this.files().find((f) => f.path === to.path && f.source === to.source) ??
+      this.files().find((f) => f.source === to.source && f.status === "R" && f.oldPath === to.path);
     if (!file) return;
     const target =
       to.listSlice && this.splits().get(file.path)?.groups.has(to.listSlice)
         ? { ...file, listSlice: to.listSlice }
         : file;
-    this.revealChange.set(target);
+    // 普通面板切换保留筛选与多选。后退和显式跳转才展开目录定位。
+    if (reveal) this.revealChange.set(target);
     this.showFile(target, !!to.expanded);
     if (to.hunk !== undefined) this.restoreHunk.set(to.hunk);
   }
@@ -1084,19 +1089,13 @@ export class Workbench extends Session {
   }
   focusSearch = signal(0);
   focusTree = signal(0);
-  private previousChange?: { id: string; hunk?: number };
+  private previousChange?: ChangeVisit;
   // 只在用户主动切换面板时恢复预览，命令跳转自行指定目标。
   activatePanel(tab: string, keyboard = false) {
     const returning = this.tab() !== tab && tab === "Changes";
     this.switchPanel(tab);
-    if (returning && this.previousChange && !this.active()) {
-      const prev = this.previousChange;
-      const file = this.files().find((f) => identity(f) === prev.id);
-      if (file) {
-        this.showFile(file);
-        if (prev.hunk !== undefined) this.restoreHunk.set(prev.hunk);
-      }
-    }
+    if (returning && this.previousChange && !this.active())
+      this.restoreChange(this.previousChange, false);
     if (keyboard) this.focusTree.update((n) => n + 1);
   }
   search = signal("");
@@ -1351,7 +1350,13 @@ export class Workbench extends Session {
         const active = this.active();
         this.previousChange =
           active && active.source !== "conflict"
-            ? { id: identity(active), hunk: this.diffHunk }
+            ? {
+                path: active.path,
+                source: active.source,
+                listSlice: active.listSlice,
+                hunk: this.diffHunk,
+                expanded: this.expandedDiff(),
+              }
             : undefined;
       }
       this.resumeFile = "";

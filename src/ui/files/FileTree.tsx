@@ -343,7 +343,8 @@ export function FileTree(p: {
     // 等待虚拟列表应用展开后的行，再按最新索引滚动。
     scrollTimer = setTimeout(() => {
       const index = visible().findIndex((item) => item.id === row.id);
-      if (index >= 0) list?.scrollToIndex({ index, animated: false, viewPosition: 0.5 });
+      if (index >= 0 && (index <= firstVisible || index >= lastVisible))
+        list?.scrollToIndex({ index, animated: false, viewPosition: 0.5 });
     }, 0);
   });
   // 搜索时所有匹配目录临时展开；其余情况按根层默认折叠与关闭集合判断是否已全部展开。
@@ -821,6 +822,7 @@ export function FileTree(p: {
           onContextMenu={
             p.rootMenu ? (e) => void Menu.popup(p.rootMenu!(), e.pagePosition) : undefined
           }
+          maintainVisibleContentPosition={{}}
           each={visible()}
           estimatedItemSize={layout.fileRow + 2}
           separator={<View style={{ height: 2 }} />}
