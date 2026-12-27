@@ -124,11 +124,7 @@ export function refMenu(w: Workbench, ref: Ref, copy: Copy): MenuItem[] {
     separator,
     {
       label: t("Show in History"),
-      onSelect: () => {
-        if (!w.refs().some((r) => r.full === ref.full)) return;
-        w.branches.set([ref.full]);
-        w.applyFilters();
-      },
+      onSelect: () => w.showRefHistory(ref.full),
     },
     {
       label: t(ref.kind === "Tags" ? "Copy Tag Name" : "Copy Branch Name"),

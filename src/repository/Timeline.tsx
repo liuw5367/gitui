@@ -825,6 +825,9 @@ export function Timeline(p: { w: Workbench }) {
                       <RefBadges
                         lane={lanes().get(c().sha)?.tone}
                         narrow={narrow()}
+                        showHistory={
+                          p.w.fileScope() ? undefined : (full) => p.w.showRefHistory(full)
+                        }
                         context={p.w.fileScope() ? undefined : refActions}
                         head={c().sha === p.w.headSha()}
                         items={badges().get(c().sha) ?? []}

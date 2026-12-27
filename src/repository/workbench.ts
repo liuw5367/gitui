@@ -996,6 +996,12 @@ export class Workbench extends Session {
   submitSearch() {
     if (this.displayed.text !== this.search()) this.applyFilters();
   }
+  showRefHistory(full: string) {
+    if (this.fileScope() || !this.refs().some((r) => r.full === full)) return;
+    if (this.branches().length === 1 && this.branches()[0] === full) return;
+    this.branches.set([full]);
+    this.applyFilters();
+  }
   applyFilters() {
     this.remember();
     if (this.branches().length) this.exclusive.set(undefined);

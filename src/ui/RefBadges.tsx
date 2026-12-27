@@ -104,6 +104,7 @@ export function RefBadges(p: {
   items: Badge[];
   wide: boolean;
   head: boolean;
+  showHistory?: (full: string) => void;
   context?: (full: string, remote: string | undefined, e: ContextMenuEvent) => void;
 }) {
   const visible = computed(() => visibleBadges(p.items, p.wide));
@@ -140,6 +141,8 @@ export function RefBadges(p: {
           return (
             <View
               class="flex-row items-center gap-1 rounded px-1 py-0.5"
+              role={p.showHistory ? "button" : undefined}
+              onPress={p.showHistory ? () => p.showHistory?.(ref().full) : undefined}
               onContextMenu={
                 p.context ? (e) => p.context?.(ref().full, ref().mergedRemote, e) : undefined
               }
