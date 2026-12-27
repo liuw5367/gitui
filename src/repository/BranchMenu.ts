@@ -1,3 +1,4 @@
+import { menuGroups } from "../ui/menu";
 import { shortSha } from "../git/parse";
 import { t } from "../settings/i18n";
 import { Menu, type MenuItem } from "nsh/desktop";
@@ -8,23 +9,17 @@ import { resetModes, type Action, type Target } from "../git/branches";
 import type { Workbench } from "./workbench";
 
 const separator = { type: "separator" } as const;
-type Option = { id: Action; label: string; disabled?: boolean };
+type Option = { id: Action; label: string; disabled?: boolean; destructive?: boolean };
 
-function grouped<T>(groups: T[][]): (T | typeof separator)[] {
-  return groups
-    .filter((group) => group.length)
-    .flatMap((group, i) => (i ? [separator, ...group] : group));
-}
-
-export function options(target: Ref, remotes: string[]): Option[][] {
+export function options(target: Ref, remotes: string[], busy = false) {
   const checkout: Option[] =
     target.kind === "Local"
       ? target.current
         ? []
         : [{ id: "Switch", label: t("Switch") }]
       : target.kind === "Remotes"
-        ? [{ id: "Track", label: t("Checkout tracking branch") }]
-        : [{ id: "Detach", label: t("Checkout commit") }];
+        ? [{ id: "Track", label: t("Create Tracking Branch") }]
+        : [{ id: "Detach", label: t("Check Out Detached HEAD") }];
   const integrate: Option[] = target.current
     ? []
     : [
@@ -49,7 +44,23 @@ export function options(target: Ref, remotes: string[]): Option[][] {
     });
   }
   checkout.push({ id: "Create", label: t("New branch") });
-  return [checkout, integrate, manage].filter((group) => group.length);
+  // 分支切换器和右键菜单共用同一套可用性，其他工作树正在使用的分支不能切换或删除。
+  const shape = (item: Option) => ({
+    ...item,
+    disabled:
+      busy ||
+      !!item.disabled ||
+      (!!target.worktree && (item.id === "Switch" || item.id === "Delete")),
+    destructive:
+      item.id === "Delete" || item.id === "Delete tag" || item.id === "Delete remote branch",
+  });
+  const management = manage.map(shape);
+  return [
+    checkout.map(shape),
+    integrate.map(shape),
+    management.filter((i) => !i.destructive),
+    management.filter((i) => i.destructive),
+  ] as const;
 }
 
 type Copy = (text: string) => void;
@@ -57,100 +68,110 @@ export function refMenu(w: Workbench, ref: Ref, copy: Copy): MenuItem[] {
   const busy = !!w.writing() || !!w.pending();
   const to = { sha: ref.sha, label: ref.name };
 
+  function compare(from: typeof to, destination: typeof to | null) {
+    w.dialog.set(null);
+    w.compareBranch({ from, to: destination });
+  }
   const comparison: MenuItem[] = [
     ...(w.headSha()
       ? [
           {
             label: t("Compare with HEAD"),
-            onSelect: () =>
-              w.compareBranch({ from: { sha: w.headSha(), label: w.head() || "HEAD" }, to }),
+            onSelect: () => compare({ sha: w.headSha(), label: w.head() || "HEAD" }, to),
           },
         ]
       : []),
     {
       label: t("Compare with Working Tree"),
-      onSelect: () => w.compareBranch({ from: to, to: null }),
+      onSelect: () => compare(to, null),
     },
-    { label: t("Compare from branch"), onSelect: () => w.dialog.set({ compareTo: ref }) },
+    {
+      label: t("Compare from Branch or Tag") + "…",
+      onSelect: () => w.dialog.set({ compareTo: ref }),
+    },
   ];
-  return [
-    ...(ref.kind === "Tags"
-      ? [
-          {
-            label: t("Show Tag Details"),
-            onSelect: () => {
-              w.dialog.set(null);
-              w.tagDetails.set(ref);
-            },
-          },
-        ]
-      : []),
-    ...(ref.kind === "Local"
-      ? [
-          ref.worktree && !ref.current
-            ? {
-                label: t("Open worktree"),
-                disabled: !!w.writing(),
-                onSelect: () => {
-                  w.dialog.set(null);
-                  w.openLinked?.(ref.worktree!);
-                },
-              }
-            : {
-                label: t("New worktree"),
-                disabled: busy,
-                onSelect: () => {
-                  w.dialog.set(null);
-                  w.linkedDialog.set({
-                    kind: "New worktree",
-                    branch: ref.current ? undefined : ref.name,
-                  });
-                },
+  const [checkout, integrate, manage, remove] = options(ref, w.remotes(), busy).map((group) =>
+    group.map(({ id, ...item }) => ({ ...item, onSelect: () => w.request(id, ref) })),
+  );
+  return menuGroups(
+    [
+      ...(ref.kind === "Tags"
+        ? [
+            {
+              label: t("Show Tag Details"),
+              onSelect: () => {
+                w.dialog.set(null);
+                w.tagDetails.set(ref);
               },
-        ]
-      : []),
-    ...comparison,
-    separator,
-    ...grouped(
-      options(ref, w.remotes()).map((group) =>
-        group.map(({ id, ...item }) => ({
-          ...item,
-          disabled:
-            busy || item.disabled || (!!ref.worktree && (id === "Switch" || id === "Delete")),
-          onSelect: () => w.request(id, ref),
-        })),
-      ),
-    ),
-    separator,
-    {
-      label: t("Show in History"),
-      onSelect: () => w.showRefHistory(ref.full),
-    },
-    {
-      label: t(ref.kind === "Tags" ? "Copy Tag Name" : "Copy Branch Name"),
-      onSelect: () => copy(ref.name),
-    },
-    ...(ref.kind === "Remotes"
-      ? [
-          {
-            label: t("Copy Short Branch Name"),
-            onSelect: () => copy(ref.name.slice(ref.name.indexOf("/") + 1)),
-          },
-        ]
-      : []),
-    ...(ref.kind === "Tags"
-      ? [{ label: t("Copy Commit Hash"), onSelect: () => copy(ref.sha) }]
-      : []),
-    { label: t("Copy reference"), onSelect: () => copy(ref.full) },
-  ];
+            },
+          ]
+        : []),
+      ...checkout,
+      ...(ref.kind === "Local"
+        ? [
+            ref.worktree && !ref.current
+              ? {
+                  label: t("Open worktree"),
+                  disabled: !!w.writing(),
+                  onSelect: () => {
+                    w.dialog.set(null);
+                    w.openLinked?.(ref.worktree!);
+                  },
+                }
+              : {
+                  label: t("New worktree"),
+                  disabled: busy,
+                  onSelect: () => {
+                    w.dialog.set(null);
+                    w.linkedDialog.set({
+                      kind: "New worktree",
+                      branch: ref.current ? undefined : ref.name,
+                    });
+                  },
+                },
+          ]
+        : []),
+    ],
+    [
+      {
+        label: t("Show in History"),
+        onSelect: () => {
+          w.dialog.set(null);
+          w.showRefHistory(ref.full);
+        },
+      },
+      ...comparison,
+    ],
+    integrate,
+    manage,
+    [
+      {
+        label: t(ref.kind === "Tags" ? "Copy Tag Name" : "Copy Branch Name"),
+        onSelect: () => copy(ref.name),
+      },
+      ...(ref.kind === "Remotes"
+        ? [
+            {
+              label: t("Copy Short Branch Name"),
+              onSelect: () => copy(ref.name.slice(ref.name.indexOf("/") + 1)),
+            },
+          ]
+        : []),
+      ...(ref.kind === "Tags"
+        ? [{ label: t("Copy Commit Hash"), onSelect: () => copy(ref.sha) }]
+        : []),
+      { label: t("Copy reference"), onSelect: () => copy(ref.full) },
+    ],
+    remove,
+  );
 }
 
 function commitRefs(w: Workbench, sha: string, copy: Copy): MenuItem[] {
   const refs = w.refs().filter((ref) => ref.sha === sha);
   const counts = new Map<string, number>();
   for (const ref of refs) counts.set(ref.name, (counts.get(ref.name) ?? 0) + 1);
-  return grouped(
-    (["Local", "Remotes", "Tags"] as const).map((kind) =>
+  return menuGroups(
+    ...(["Local", "Remotes", "Tags"] as const).map((kind) =>
       refs
         .filter((ref) => ref.kind === kind)
         .map((ref) => ({
@@ -229,7 +250,7 @@ export function context(w: Workbench, target: Target, e: ContextMenuEvent, copy:
           action("Tag", t("New tag")),
           separator,
           action("Cherry-pick", t("Cherry-Pick")),
-          action("Detach", t("Checkout commit")),
+          action("Detach", t("Check Out Detached HEAD")),
           action("Merge", t("Merge into current")),
           action("Rebase", t("Rebase current onto selected")),
           separator,

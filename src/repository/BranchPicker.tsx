@@ -105,7 +105,9 @@ export function BranchPicker(p: {
       <View class="flex-row items-center">
         <Label
           text={
-            p.compareTo ? t("Compare from branch") + " → " + p.compareTo.name : t("Switch branch")
+            p.compareTo
+              ? t("Compare from Branch or Tag") + " → " + p.compareTo.name
+              : t("Switch branch")
           }
           bold
           size="title"
@@ -206,12 +208,14 @@ export function BranchPicker(p: {
                 icon="Ellipsis"
                 hint="Branch actions"
                 accessibilityLabel={"Actions " + r().name}
-                items={options(r(), w.remotes()).map((items, i) => ({
-                  id: "group-" + i,
-                  label: "",
-                  inline: true,
-                  items,
-                }))}
+                items={options(r(), w.remotes(), !!w.writing() || !!w.pending())
+                  .filter((group) => group.length)
+                  .map((items, i) => ({
+                    id: "group-" + i,
+                    label: "",
+                    inline: true,
+                    items,
+                  }))}
                 onSelect={(e) => w.request(e.id as Action, r())}
               />
             </If>

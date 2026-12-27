@@ -274,7 +274,7 @@ export function Details(p: { w: Workbench; gutter: number }) {
                       : []),
                     { id: "local", label: t("Working Tree") },
                     { id: "other", label: t("Compare with Commit…") },
-                    { id: "branch", label: t("Compare from branch") + "…" },
+                    { id: "branch", label: t("Compare from Branch or Tag") + "…" },
                     ...commit().parents.map((id, i) => ({
                       id: "jump:" + id,
                       label:

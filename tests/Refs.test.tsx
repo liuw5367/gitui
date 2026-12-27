@@ -113,3 +113,24 @@ test("compact reference labels keep the distinctive suffix", () => {
   expect(badgeName(local("release-2026-1234"), true)).toBe("r…1234");
   expect(badgeName(local("topic"), false)).toBe("topic");
 });
+
+import { options } from "../src/repository/BranchMenu";
+test("reference actions respect linked worktrees, active branches, and busy state", () => {
+  const linked = options({ ...local("topic"), worktree: "/other" }, []).flat();
+  expect(linked.filter((item) => item.disabled).map((item) => item.id)).toEqual([
+    "Switch",
+    "Push ref",
+    "Delete",
+  ]);
+  expect(linked.at(-1)?.destructive).toBe(true);
+  expect(
+    options({ ...local("main"), current: true }, [])
+      .flat()
+      .map((item) => item.id),
+  ).toEqual(["Create", "Push ref", "Rename"]);
+  expect(
+    options(tag("v1", 1), ["origin"], true)
+      .flat()
+      .every((item) => item.disabled),
+  ).toBe(true);
+});
