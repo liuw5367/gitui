@@ -162,3 +162,16 @@ await app.waitUntil(()=>app.texts().some(t=>t.includes("succeeded")))
             expected=b"edited\n" if case in ["manual","orphan"] else b"base\n" if case=="revert" else prefix+b"topic\n"
             assert file.read_bytes()==expected
             assert subprocess.check_output([GIT,"show",":"+file.name],cwd=repo,env=env)==expected
+        if case in ["merge", "rebase", "cherry-pick", "revert"]:
+            # 在解决并暂存后完全重开，恢复入口必须来自磁盘上的 Git 操作状态。
+            kind = case.capitalize()
+            drive("""
+await app.waitFor("Ready to continue")
+await app.press("Continue")
+await app.waitFor("Continue succeeded")
+""", kind + " in progress")
+            assert not git("status", "--porcelain")
+            assert git("branch", "--show-current") == ("topic" if case == "revert" else "main")
+            assert subprocess.check_output([GIT, "show", "HEAD:" + file.name], cwd=repo, env=env) == expected
+            for name in ("MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "rebase-merge", "rebase-apply"):
+                assert not (repo / ".git" / name).exists(), name
