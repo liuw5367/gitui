@@ -92,6 +92,19 @@ export function Workspace(p: {
   let origin = 0;
   const tools: EditorTools = signal<null | (() => import("nsh/types").JSX.Element)>(null);
   const output = signal(false);
+  const maximized = signal(false);
+  const contentHeight = signal(0);
+  const consoleSize = splitPreference("layout.consoleHeight", 0, 120, 4096);
+  const heightLimit = () => Math.max(0, Math.min(contentHeight() * 0.7, contentHeight() - 160));
+  const consoleHeight = () =>
+    Math.min(
+      heightLimit(),
+      consoleSize.value() || Math.max(120, Math.round(contentHeight() * 0.3)),
+    );
+  let dragStart = 0;
+  effect(() => {
+    if (!output()) maximized.set(false);
+  });
   const errorsOpen = signal(false);
   const draftPrompt = signal<{ paths: string[]; message: string; proceed: () => void } | null>(
     null,
@@ -163,16 +176,51 @@ export function Workspace(p: {
             </If>
           )}
         </Each>
-        <View class="flex-1" style={{ display: p.w.editorPath() === null ? "flex" : "none" }}>
-          <Viewer w={p.w} />
+        <View
+          class="flex-1 overflow-hidden"
+          onLayout={(e) => contentHeight.set(e.bounds.size.height)}
+        >
+          <View class="flex-1 overflow-hidden" style={{ display: maximized() ? "none" : "flex" }}>
+            <View class="flex-1" style={{ display: p.w.editorPath() === null ? "flex" : "none" }}>
+              <Viewer w={p.w} />
+            </View>
+            <Each of={[p.w]}>
+              {(item) => (
+                <If when={item().editorPath() !== null}>
+                  <FileEditor w={item()} tools={tools} close={closeEditor} guard={guardDrafts} />
+                </If>
+              )}
+            </Each>
+          </View>
+          <If when={output()}>
+            <View
+              testID="output-log"
+              style={{ height: maximized() ? contentHeight() : consoleHeight() }}
+            >
+              <If when={!maximized()}>
+                <View
+                  accessibilityLabel="Resize Git Console"
+                  hitSlop={{ top: 3, bottom: 3 }}
+                  style={{ height: 1, cursor: "row-resize", backgroundColor: colors().line }}
+                  onTouchStart={(e) => {
+                    consoleSize.begin();
+                    dragStart = consoleHeight() + e.pageY;
+                  }}
+                  onTouchMove={(e) =>
+                    consoleSize.move(Math.min(heightLimit(), Math.round(dragStart - e.pageY)))
+                  }
+                  onTouchEnd={() => consoleSize.save()}
+                />
+              </If>
+              <OutputLog
+                w={p.w}
+                close={() => output.set(false)}
+                maximized={maximized()}
+                resize={() => maximized.set(!maximized())}
+              />
+            </View>
+          </If>
         </View>
-        <Each of={[p.w]}>
-          {(item) => (
-            <If when={item().editorPath() !== null}>
-              <FileEditor w={item()} tools={tools} close={closeEditor} guard={guardDrafts} />
-            </If>
-          )}
-        </Each>
       </View>
       <Each of={[p.w]}>
         {(item) => {
@@ -220,9 +268,6 @@ export function Workspace(p: {
                 <LinePicker w={w} />
               </If>
               <If when={w.rewrite()}>{(req) => <RewriteDialog w={w} request={req()} />}</If>
-              <If when={output()}>
-                <OutputLog w={w} close={() => output.set(false)} />
-              </If>
               <If when={errorsOpen()}>
                 <ErrorDialog w={w} close={() => errorsOpen.set(false)} />
               </If>
@@ -330,7 +375,7 @@ function SessionToolbar(
   function ready(navigation = false) {
     return !p.picking && w.canNavigate() && (navigation || w.editorPath() === null);
   }
-  const available = () => ready() && !output();
+  const available = () => ready();
   const branchReady = () => available() && !w.pending() && !!w.headSha();
   command("stash", stash, () => available() && !stashBusy());
   command(
@@ -383,23 +428,22 @@ function SessionToolbar(
       navigation ? undefined : { when: "notEditing" },
       () =>
         ready(navigation) &&
-        (!output() || id === "activity") &&
         (id !== "snapshot" || (!!w.selected() && !w.selectedStash() && w.picked().length <= 1)),
     );
   }
-  shortcut("refresh", refresh, undefined, () => ready(true) && !output() && !refreshing());
+  shortcut("refresh", refresh, undefined, () => ready(true) && !refreshing());
   function quick() {
-    if (!ready(true) || output()) return;
+    if (!ready(true)) return;
     w.rememberFocus();
     w.quickFile.set(true);
     if (w.tab() !== "Files") w.loadWorkingFiles();
   }
-  shortcut("quickFile", quick, undefined, () => ready(true) && !output());
+  shortcut("quickFile", quick, undefined, () => ready(true));
   shortcut(
     "files",
     () => panel("Files"),
     undefined,
-    () => ready(true) && !output(),
+    () => ready(true),
   );
   const detailTarget = () => w.history().find((c) => c.sha === w.selected()?.sha) ?? w.history()[0];
   shortcut(
@@ -412,7 +456,7 @@ function SessionToolbar(
       }
     },
     undefined,
-    () => ready(true) && !output() && !!detailTarget() && w.tab() !== "Commit",
+    () => ready(true) && !!detailTarget() && w.tab() !== "Commit",
   );
   shortcut(
     "searchHistory",
@@ -421,7 +465,7 @@ function SessionToolbar(
       w.focusSearch.update((n) => n + 1);
     },
     undefined,
-    () => ready(true) && !output() && !w.fileScope() && !w.full(),
+    () => ready(true) && !w.fileScope() && !w.full(),
   );
   for (const next of [false, true]) {
     shortcut(
@@ -433,12 +477,7 @@ function SessionToolbar(
     );
   }
   bind("sidebar", sidebar);
-  shortcut(
-    "switchBranch",
-    branch,
-    { when: "notEditing" },
-    () => ready(true) && !output() && !w.pending(),
-  );
+  shortcut("switchBranch", branch, { when: "notEditing" }, () => ready(true) && !w.pending());
   bind("activity", toggleOutput);
   bind("changes", () => panel("Changes"));
   bind("branches", () => panel("Branches"));
@@ -457,7 +496,6 @@ function SessionToolbar(
         else if (w.version()) w.version.set(null);
         else if (w.quickFile()) w.closeQuickFile();
         else if (w.stashAction()) w.stashAction.set(null);
-        else if (output()) output.set(false);
         else if (w.review()) w.review.set(null);
         else if (w.lines()) w.lines.set(false);
         else if (w.restoring()) w.restoring.set(false);
@@ -468,7 +506,8 @@ function SessionToolbar(
         else if (w.filtering()) {
           transition();
           w.filtering.set(false);
-        } else if (w.full()) {
+        } else if (output()) output.set(false);
+        else if (w.full()) {
           transition();
           w.full.set(false);
         } else if (w.tab() === "Commit") w.leaveCommit();
@@ -546,7 +585,6 @@ function SessionToolbar(
               compact
               tone="negative"
               action={() => {
-                output.set(false);
                 errorsOpen.set(true);
               }}
             />
@@ -605,10 +643,11 @@ function SessionToolbar(
             }}
           </If>
           <Button
-            label="Git output"
+            label="Git Console"
             shortcut={shortcutLabel("activity")}
             icon="RotateCcwClock"
             compact
+            selected={output()}
             action={toggleOutput}
           />
           <Button

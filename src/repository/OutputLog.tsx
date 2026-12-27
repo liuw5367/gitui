@@ -1,5 +1,4 @@
 import { monoFamily } from "../platform";
-import { shade, surface } from "../ui/Dialog";
 import { uiFamily } from "../design/appearance";
 import { t } from "../settings/i18n";
 import { createMotion, effect, Scroll, Text, View, signal } from "nsh";
@@ -127,7 +126,6 @@ function Command(p: {
             </Text>
           </Selectable>
         </View>
-        <Label text={c.ms === undefined ? "…" : formatDuration(c.ms)} tone="muted" size="meta" />
         <If when={c.code !== undefined && c.code !== 0}>
           <Label
             text={c.code === null ? t("Stopped") : t("Exit") + " " + c.code}
@@ -175,7 +173,12 @@ function Command(p: {
   );
 }
 
-export function OutputLog(p: { w: Workbench; close: () => void }) {
+export function OutputLog(p: {
+  w: Workbench;
+  close: () => void;
+  maximized: boolean;
+  resize: () => void;
+}) {
   const w = p.w;
   const expanded = signal(new Set<string>());
   function toggle(key: string) {
@@ -187,98 +190,122 @@ export function OutputLog(p: { w: Workbench; close: () => void }) {
     });
   }
   return (
-    <>
-      <View class="absolute inset-0" style={shade()} onPress={p.close} />
+    <View class="flex-1 overflow-hidden" style={{ backgroundColor: colors().canvas }}>
       <View
-        testID="output-log"
-        class="absolute top-11 right-3 gap-2 p-3 shadow-lg"
-        style={{ ...surface("popover"), width: 560, height: "76%" }}
+        class="flex-row items-center gap-2 pl-3 pr-1"
+        style={{
+          height: 32,
+          backgroundColor: colors().sidebar,
+          borderBottomWidth: 1,
+          borderColor: colors().line,
+        }}
       >
-        <View class="flex-row items-center">
-          <Label text={t("Git output")} bold size="title" grow />
-          <Button compact label="Close Git output" icon="X" action={p.close} />
-        </View>
-        <Label text={w.repo.version + " · " + w.repo.root} tone="muted" size="meta" />
-        <Scroll class="flex-1" style={{ marginRight: -12 }}>
-          <View style={{ paddingRight: 12 }}>
-            <If when={!w.operations().length}>
-              <View class="py-3">
-                <Label text={t("No Git operations yet")} tone="muted" size="meta" />
-              </View>
-            </If>
-            <Each of={w.operations()} key={(op) => op.id}>
-              {(operation) => (
-                <View
-                  testID={"operation-" + operation().id}
-                  class="gap-2 py-2"
-                  style={{ borderBottomWidth: 1, borderColor: colors().line }}
-                >
-                  <View class="flex-row items-center gap-2">
-                    <Label text={formatTimestamp(operation().at)} tone="muted" size="meta" mono />
-                    <Label text={t(operation().label)} bold size="meta" grow />
-                    <If when={operation().state === "Running"}>
-                      <RunningIcon />
-                      <Label text={t("Running…")} tone="accent" size="meta" />
-                    </If>
-                    <If when={operation().state === "Failed"}>
-                      <Icon name="CircleAlert" size={14} color={colors().negative} />
-                    </If>
-                    <If when={operation().state !== "Running"}>
-                      <Label
-                        text={formatDuration(totalDuration(operation()))}
-                        tone="muted"
-                        size="meta"
-                      />
-                    </If>
-                    <If when={operation().commands.length > 0}>
-                      <CopyButton
-                        tiny
-                        text={operationCopy(operation(), formatTimestamp(operation().at))}
-                        label="Copy operation"
-                      />
-                    </If>
-                  </View>
-                  <Each of={operation().commands} key={(command) => command.id}>
-                    {(command) => (
-                      <View class="pl-1">
-                        <Command
-                          command={command()}
-                          failed={operation().state === "Failed"}
-                          keyPrefix={operation().id + ":" + command().id}
-                          expanded={expanded}
-                          toggle={toggle}
-                        />
-                      </View>
-                    )}
-                  </Each>
-                  <If when={!!operationError(operation())}>
-                    <View
-                      class="p-2.5 rounded-md"
-                      style={{
-                        backgroundColor: colors().sidebar,
-                        borderWidth: 1,
-                        borderColor: colors().line,
-                      }}
-                    >
-                      <Selectable>
-                        <Text
-                          style={{
-                            color: colors().ink,
-                            fontFamily: uiFamily(),
-                            fontSize: type.meta,
-                          }}
-                        >
-                          {operationError(operation())}
-                        </Text>
-                      </Selectable>
-                    </View>
+        <Label text={t("Git Console")} bold size="meta" />
+        <Label text={w.repo.version + " · " + w.repo.root} tone="muted" size="meta" grow />
+        <Button
+          small
+          label="Clear"
+          disabled={!w.operations().some((op) => op.state !== "Running")}
+          action={() => {
+            w.operations.update((rows) => rows.filter((op) => op.state === "Running"));
+            expanded.set(new Set<string>());
+          }}
+        />
+        <Button
+          compact
+          label={p.maximized ? "Restore Git Console" : "Maximize Git Console"}
+          icon={p.maximized ? "Minimize2" : "Maximize2"}
+          action={p.resize}
+        />
+        <Button compact label="Hide Git Console" icon="Minus" action={p.close} />
+      </View>
+      <Scroll class="flex-1">
+        <View class="px-3">
+          <If when={!w.operations().length}>
+            <View class="py-3">
+              <Label text={t("No Git operations yet")} tone="muted" size="meta" />
+            </View>
+          </If>
+          <Each of={w.operations()} key={(op) => op.id}>
+            {(operation) => (
+              <View
+                testID={"operation-" + operation().id}
+                class="gap-2 py-2"
+                style={{ borderBottomWidth: 1, borderColor: colors().line }}
+              >
+                <View class="flex-row items-center gap-2">
+                  <Label text={formatTimestamp(operation().at)} tone="muted" size="meta" mono />
+                  <Label text={t(operation().label)} bold size="meta" grow />
+                  <If when={operation().state === "Running"}>
+                    <RunningIcon />
+                    <Label text={t("Running…")} tone="accent" size="meta" />
+                  </If>
+                  <If when={operation().state === "Failed"}>
+                    <Icon name="CircleAlert" size={14} color={colors().negative} />
+                  </If>
+                  <If
+                    when={
+                      operation().state !== "Running" &&
+                      operation().commands.some((c) => c.ms !== undefined)
+                    }
+                  >
+                    <Label
+                      text={formatDuration(totalDuration(operation()))}
+                      tone="muted"
+                      size="meta"
+                    />
+                  </If>
+                  <If when={operation().commands.length > 0}>
+                    <CopyButton
+                      tiny
+                      text={operationCopy(operation(), formatTimestamp(operation().at))}
+                      label="Copy operation"
+                    />
                   </If>
                 </View>
-              )}
-            </Each>
-          </View>
-        </Scroll>
-      </View>
-    </>
+                <Each
+                  of={operation().commands}
+                  key={(command) => command.id + ":" + command.code + ":" + operation().state}
+                >
+                  {(command) => (
+                    <View class="pl-1">
+                      <Command
+                        command={command()}
+                        failed={operation().state === "Failed"}
+                        keyPrefix={operation().id + ":" + command().id}
+                        expanded={expanded}
+                        toggle={toggle}
+                      />
+                    </View>
+                  )}
+                </Each>
+                <If when={!!operationError(operation())}>
+                  <View
+                    class="p-2.5 rounded-md"
+                    style={{
+                      backgroundColor: colors().sidebar,
+                      borderWidth: 1,
+                      borderColor: colors().line,
+                    }}
+                  >
+                    <Selectable>
+                      <Text
+                        style={{
+                          color: colors().ink,
+                          fontFamily: uiFamily(),
+                          fontSize: type.meta,
+                        }}
+                      >
+                        {operationError(operation())}
+                      </Text>
+                    </Selectable>
+                  </View>
+                </If>
+              </View>
+            )}
+          </Each>
+        </View>
+      </Scroll>
+    </View>
   );
 }

@@ -8,7 +8,7 @@ export const actions = {
   refresh: ["Application", "Refresh repository", "刷新仓库", "mod+r"],
   sidebar: ["Application", "Toggle sidebar", "切换侧栏", "mod+1"],
   switchBranch: ["Application", "Switch branch", "切换分支", "mod+b"],
-  activity: ["Application", "Git output", "Git 日志", "mod+shift+l"],
+  activity: ["Application", "Git Console", "Git 控制台", "mod+shift+l"],
   changes: ["Application", "Show changes panel", "打开更改面板", "mod+2"],
   branches: ["Application", "Show branches panel", "打开分支面板", "mod+3"],
   files: ["Application", "Show files panel", "打开文件面板", "mod+shift+1"],
