@@ -109,3 +109,20 @@ macOS 15.7.7 上运行 `python3 scripts/performance/memory.py --runner "$ZARS_RU
 关窗时活动 Git、会话、页面、保留数据计数均归零。以上是各一次短周期采样，Diff 略高，不能据此推断长期泄漏或整体内存下降。使用 `python3 scripts/performance/lifecycle.py` 单独检查最后关窗后进程退出。
 
 连续切换同类预览间隔小于 120 ms 时，等 40 ms 再启动最新读取，替换或关窗会取消等待。读任务和写任务隔离。工作区刷新仅复用本轮取得的 HEAD，写入前仍独立校验。耗时读取见[应用日志](settings.md#应用日志)。
+
+## Phase 53 连续操作与大文件
+
+2026-12-28 使用 macOS、NSH 0.11.1 预构建宿主和临时仓库。以下各项独立运行。
+
+- `python3 scripts/performance/memory.py --cycles 12` 保留宿主反复开关窗口，关窗后活动 Git、会话、历史行和保留数据计数均归零。`python3 scripts/performance/lifecycle.py --cycles 5 --change-id` 另验正常关窗，5 次进程均退出。
+- 将前一条内存命令的参数换成 `--repositories --cycles 40`，首次打开后切库 39 次，累计创建 68 个历史行组件。换成 `--commits --cycles 120`，120 次提交补丁均加载完成。
+- `python3 scripts/performance/memory.py --surface diff --surface-lines 30000 --cycles 40 --regions` 逐轮检查视图挂载及隐藏后的清理。Diff 样本只有少量改动，另用 `python3 scripts/performance/diff_stress.py` 覆盖十万行、多块和超长行。下表替换 surface 参数分别运行，记录 vmmap 的 Physical footprint（MiB）。最后两列保留宿主。
+
+| 场景                                |  首轮 | 第 40 轮 |  关窗 | 关窗 10 秒后 |
+| ----------------------------------- | ----: | -------: | ----: | -----------: |
+| diff                                |  50.9 |     61.0 |  56.3 |         56.2 |
+| editor                              |  67.7 |    109.2 |  98.5 |         98.4 |
+| editor 加 `--editor-control hidden` |  48.2 |     80.4 |  76.8 |         76.7 |
+| merge                               | 103.4 |    137.0 | 109.7 |        109.7 |
+
+隐藏原生编辑控件仍有增长。组件计数归零只能确认对应清理回调执行。关窗后 10 秒占用变化很小，尤其需要继续观察 Editor 多小时运行时的趋势。这里的占用与上表 RSS 口径不同，不能直接比较。

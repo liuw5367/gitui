@@ -156,7 +156,6 @@ with tempfile.TemporaryDirectory(dir=TEMP, prefix="gitui-perf-") as directory:
     if args.no_history:
         inject("src/repository/workbench.ts","    if (full) {\n      const top = this.historyTop;", "    if (false) {\n      const top = this.historyTop;")
     inject("src/repository/Browser.tsx","recent().catch",'Promise.resolve([]).catch' if args.welcome else f'Promise.resolve(["{repo}"]).catch')
-    inject("src/repository/Browser.tsx","save([repo.root, ...paths().filter((p) => p !== repo.root)].slice(0, 20));","")
     # 在释放点只保留计数，避免探针本身持有工作台。累计值能发现切库时的残留。
     inject("src/repository/Workspace.tsx","cleanup(() => w.dispose());", """cleanup(() => {
       w.dispose();
@@ -290,6 +289,15 @@ with tempfile.TemporaryDirectory(dir=TEMP, prefix="gitui-perf-") as directory:
             else:
                 inject(editor,"highlighting={prefs().syntax}","highlighting={false}")
         # 可解析的冲突已默认直达三栏，探针仅统计真实组件的挂载和释放。
+        if args.surface=="diff" and not args.no_diff_view:
+            # 在真实 DiffView 所在的 Each 生命周期计数，不能只凭补丁已经返回判断视图释放。
+            viewer="src/repository/Viewer.tsx"
+            inject(viewer,"import { DiffView,", 'import { live } from "../../probe";\nimport { DiffView,')
+            source=(app/viewer).read_text()
+            start=source.rindex("{() => (",0,source.index("<DiffView\n"))
+            row=source[start:source.index("</Each>",start)].strip()
+            assert row.endswith(")}") and row.count("<DiffView")==1
+            inject(viewer,row,"{() => { live.mounted++; cleanup(()=>{live.mounted--;}); return ("+row[len("{() => ("):-2]+"); }}")
         if args.surface!="diff":
             view="FileEditor" if args.surface=="editor" else "MergeViewer"
             path="src/repository/"+view+".tsx"
@@ -309,7 +317,7 @@ with tempfile.TemporaryDirectory(dir=TEMP, prefix="gitui-perf-") as directory:
       if(kind==="editor"?live.loaded===i+1:kind==="merge"?live.mounted===1:!!w.preview().patch)break;
       await wait(50);
     }
-    if(kind==="merge"&&live.mounted===1||kind==="diff"&&w.preview().patch)live.loaded++;
+    if(kind==="merge"&&live.mounted===1||kind==="diff"&&w.active()?.path===file.path&&w.preview().patch?.includes(file.path))live.loaded++;
     await wait(180);
   };
   cleanup(()=>{live.visit=async()=>{};});""".replace("KIND",args.surface))
@@ -480,7 +488,7 @@ with tempfile.TemporaryDirectory(dir=TEMP, prefix="gitui-perf-") as directory:
                     heap.check_returncode()
                     result=subprocess.run(["vmmap","-summary",str(child.pid)],capture_output=True,text=True,timeout=15)
                     result.check_returncode()
-                    if args.repositories and phase=="closed":
+                    if (args.repositories or args.surface) and phase=="closed":
                         # 保持窗口关闭，等待运行时和原生分配器延迟回收，再用相同口径采样。
                         time.sleep(10)
                         later=subprocess.check_output(["vmmap","-summary",str(child.pid)],text=True,timeout=10)
@@ -496,7 +504,7 @@ with tempfile.TemporaryDirectory(dir=TEMP, prefix="gitui-perf-") as directory:
                     assert state["retained"] == 0, "Previous workspace data retained"
                     if args.sidebar: assert state["files"]==args.sidebar and state["visible"]>args.sidebar and state["trees"]==state["mounts"]==1
                     if args.untracked: assert state["gitStarted"] < 100+30*i, "Per-file Git process regression"
-                    if args.surface and args.surface!="diff": assert state["mounted"]==1
+                    if args.surface and not (args.surface=="diff" and args.no_diff_view): assert state["mounted"]==1
                     if args.commits or args.surface: assert state["loaded"]==i+1
                     if args.repositories:
                         assert state["root"]==str(other if i%2 else repo)
