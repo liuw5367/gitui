@@ -455,6 +455,8 @@ export function FileTree(p: {
     selected.set(next);
     if (next.has(row.id)) p.select(row.file);
   }
+  let firstVisible = -1,
+    lastVisible = -1;
   function move(row: Row, key: string, mods: Modifiers) {
     if (p.pickList && primaryModifier(mods) && mods.shift && key.toLowerCase() === "m") {
       if (filter() === query()) p.pickList(rowFiles(row));
@@ -487,22 +489,34 @@ export function FileTree(p: {
         }
         return;
       }
-      if (key === "Enter" || (primaryModifier(mods) && key === "ArrowDown")) {
-        if (row.file && primaryModifier(mods) && p.pin) p.pin(row.file);
-        else choose(row, mods);
-        return;
-      }
     }
+    if (
+      key === "Enter" ||
+      (primaryModifier(mods) && key === "ArrowDown") ||
+      (!p.check && key === " ")
+    ) {
+      if (row.file && p.pin && (primaryModifier(mods) || (p.rootOnly && key === "Enter")))
+        p.pin(row.file);
+      else choose(row, mods);
+      return;
+    }
+    if (primaryModifier(mods) || mods.alt || mods.control) return;
     let i = items.indexOf(row);
     if (key === "ArrowLeft" && !row.open) i = items.findIndex((r) => r.id === row.parent);
-    else if (key === "ArrowDown" || (key === "ArrowRight" && row.open)) i++;
+    else if (
+      key === "ArrowDown" ||
+      (key === "ArrowRight" && row.open && items[i + 1]?.parent === row.id)
+    )
+      i++;
     else if (key === "ArrowUp") i--;
-    else if (!row.file && (key === "ArrowRight" || key === "ArrowLeft")) return choose(row, mods);
+    else if (!row.file && ((key === "ArrowRight" && !row.open) || key === "ArrowLeft"))
+      return choose(row, mods);
     else return;
     if (!items[i]) return;
     cursor.set(items[i].id);
     if (items[i].file) choose(items[i], mods);
-    list?.scrollToIndex({ index: i, animated: false, viewPosition: 0.5 });
+    if (i <= firstVisible || i >= lastVisible)
+      list?.scrollToIndex({ index: i, animated: false, viewPosition: i <= firstVisible ? 0 : 1 });
   }
   function mark(row: Row) {
     const ids = row.members ?? [];
@@ -755,15 +769,33 @@ export function FileTree(p: {
         ref={(node) => {
           treeFocus = node;
         }}
-        captureKeys={
-          p.check
-            ? ["space", "enter", "mod+a", "mod+down", ...(p.pickList ? ["mod+shift+m"] : [])]
-            : undefined
-        }
+        captureKeys={[
+          "left",
+          "right",
+          "up",
+          "down",
+          "shift+up",
+          "shift+down",
+          "space",
+          "enter",
+          "mod+down",
+          ...(p.check ? ["mod+a"] : []),
+          ...(p.pickList ? ["mod+shift+m"] : []),
+        ]}
         onKeyDown={(e) => {
-          if (!p.check || e.isComposing) return;
-          const row = visible().find((i) => i.id === cursor());
-          if (row) move(row, e.code === "Space" ? " " : e.key, e.modifiers);
+          if (e.isComposing || filter() !== query()) return;
+          const items = visible();
+          const row =
+            items.find((i) => i.id === cursor()) ??
+            items.find((i) => i.file && selected().has(i.id));
+          if (row) return move(row, e.code === "Space" ? " " : e.key, e.modifiers);
+          // 没有光标时，方向键从当前视口开始。不能让 Space 误勾选整个分组。
+          if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+            const item = items[Math.max(0, e.key === "ArrowDown" ? firstVisible : lastVisible)];
+            if (item?.file) choose(item, e.modifiers);
+            else if (item) cursor.set(item.id);
+          } else if (items.length && primaryModifier(e.modifiers) && e.key.toLowerCase() === "a")
+            move(items[0], e.key, e.modifiers);
         }}
         canDrop={
           p.moveToList
@@ -775,6 +807,12 @@ export function FileTree(p: {
         onDrop={p.moveToList ? stopDrag : undefined}
       >
         <List
+          onViewableItemsChange={({ viewableItems }) => {
+            if (!viewableItems.length) return;
+            const indices = viewableItems.map((item) => item.index);
+            firstVisible = Math.min(...indices);
+            lastVisible = Math.max(...indices);
+          }}
           onScroll={(e) => {
             if (pendingOffset() === undefined && resetKey() !== "hidden") offset = e.offset.y;
           }}
@@ -812,7 +850,7 @@ export function FileTree(p: {
                     : undefined
                 }
                 role="button"
-                focusable={!p.check}
+                focusable={false}
                 accessibilityLabel={row().file?.path ?? row().title}
                 class="flex-1 flex-row items-center gap-1 rounded-md hover:bg-black/5 dark:hover:bg-white/10 data-drag-over:bg-blue-500/20"
                 dragValue={drag(row())}
@@ -854,10 +892,6 @@ export function FileTree(p: {
                       ? colors().selected
                       : undefined,
                 }}
-                onKeyDown={(e) =>
-                  !p.check &&
-                  move(visible().find((i) => i.id === cursor()) ?? row(), e.key, e.modifiers)
-                }
                 onContextMenu={(e) => {
                   if (filter() !== query()) return;
                   const file = row().file;
@@ -917,7 +951,7 @@ export function FileTree(p: {
                 onPress={(e) => {
                   if (e.clickCount === 2 && row().file && p.pin) return p.pin(row().file!);
                   choose(row(), e.modifiers);
-                  if (p.check) treeFocus?.focus();
+                  treeFocus?.focus();
                 }}
               >
                 <Icon
