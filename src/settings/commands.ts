@@ -4,21 +4,29 @@ import { settings } from "./store";
 import { chinese } from "./i18n";
 import type { MenuItem } from "nsh/desktop";
 
-export type Command =
-  | Action
-  | "commitPush"
-  | "stash"
-  | "stashes"
-  | "fetch"
-  | "fetchAll"
-  | "pull"
-  | "pullRebase"
-  | "push"
-  | "force"
-  | "create"
-  | "merge"
-  | "rebase"
-  | "pick";
+const gitLabels = {
+  commitPush: ["Commit and Push", "提交并推送"],
+  fetch: ["Fetch", "抓取"],
+  fetchAll: ["Fetch All", "抓取全部"],
+  pull: ["Pull…", "拉取…"],
+  pullRebase: ["Pull with Rebase…", "变基拉取…"],
+  push: ["Push…", "推送…"],
+  force: ["Force Push with Lease…", "带租约强制推送…"],
+  stash: ["Stash Changes…", "储藏更改…"],
+  stashes: ["Show Stashes", "显示储藏"],
+  create: ["New Branch…", "新建分支…"],
+  merge: ["Merge into Current…", "合并到当前分支…"],
+  rebase: ["Rebase Current onto…", "将当前分支变基到…"],
+  pick: ["Cherry-Pick…", "拣选提交…"],
+} as const;
+export type Command = Action | keyof typeof gitLabels;
+function names(id: Command) {
+  if (id in actions) {
+    const [, en, zh] = actions[id as Action];
+    return [en, zh];
+  }
+  return gitLabels[id as keyof typeof gitLabels];
+}
 type Handler = {
   id: Command;
   run: () => void;
@@ -47,10 +55,10 @@ export function keyTitle(label: string, key?: string) {
     : { label, shortcut: key || undefined };
 }
 export function menuItems(blocked: boolean) {
-  return (id: Command, en?: string, zh?: string): MenuItem => {
+  return (id: Command): MenuItem => {
     const handler = handlers().find((entry) => entry.id === id);
     const action = id in actions ? (id as Action) : null;
-    const label = action ? actions[action][chinese() ? 2 : 1] : chinese() ? zh : en;
+    const label = names(id)[chinese() ? 1 : 0];
     return {
       ...keyTitle(label!, action ? settings().keys[action] : undefined),
       disabled: blocked || !handler?.enabled(),
@@ -61,4 +69,28 @@ export function menuItems(blocked: boolean) {
       },
     };
   };
+}
+
+// 打开前按菜单优先级取快照。弹层关闭后再次验证，避免执行已卸载或失效的操作。
+export function actionChoices(close: () => void) {
+  const list = handlers();
+  return list
+    .filter(
+      (h, i) =>
+        h.id !== "findAction" && list.findIndex((other) => other.id === h.id) === i && h.enabled(),
+    )
+    .map((h) => {
+      const labels = names(h.id);
+      const key = h.id in actions ? settings().keys[h.id as Action] : "";
+      return {
+        id: h.id,
+        title: labels[chinese() ? 1 : 0],
+        keywords: labels.join(" "),
+        detail: key ? keymap.label(key) : "",
+        run: () => {
+          close();
+          if (handlers().find((item) => item.id === h.id) === h && h.enabled()) h.run();
+        },
+      };
+    });
 }

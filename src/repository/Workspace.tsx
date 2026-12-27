@@ -3,7 +3,8 @@ import { FileDialog } from "./WorkingFileActions";
 import { t } from "../settings/i18n";
 import { MergeViewer } from "./MergeViewer";
 import { CommitReview } from "./CommitReview";
-import { command } from "../settings/commands";
+import { ActionPicker } from "./ActionPicker";
+import { actionChoices, command } from "../settings/commands";
 import { FeedbackContext } from "../ui/Feedback";
 import { run } from "process";
 import { shortcut, shortcutLabel, settingsOpen } from "../settings/shortcuts";
@@ -228,6 +229,18 @@ export function Workspace(p: {
           const w = item();
           return (
             <>
+              <If when={w.actionChoices()}>
+                {(rows) => (
+                  <ActionPicker
+                    label="Find Action"
+                    rows={rows()}
+                    close={() => {
+                      w.actionChoices.set(null);
+                      w.restoreFocus();
+                    }}
+                  />
+                )}
+              </If>
               <If when={w.quickFile()}>
                 <QuickFile
                   loading={w.busy().includes("Working files")}
@@ -440,6 +453,20 @@ function SessionToolbar(
     w.quickFile.set(true);
     if (w.tab() !== "Files") w.loadWorkingFiles();
   }
+  shortcut(
+    "findAction",
+    () => {
+      w.rememberFocus();
+      w.actionChoices.set(
+        actionChoices(() => {
+          w.actionChoices.set(null);
+          w.restoreFocus();
+        }),
+      );
+    },
+    undefined,
+    () => ready(true),
+  );
   shortcut("quickFile", quick, undefined, () => ready(true));
   shortcut(
     "files",
@@ -499,6 +526,7 @@ function SessionToolbar(
         else if (errorsOpen()) errorsOpen.set(false);
         else if (w.historyMerge()) return;
         else if (w.version()) w.version.set(null);
+        else if (w.actionChoices()) return;
         else if (w.quickFile()) w.closeQuickFile();
         else if (w.stashAction()) w.stashAction.set(null);
         else if (w.review()) w.review.set(null);

@@ -90,6 +90,7 @@ export class Workbench extends Session {
       !this.discard().length &&
       !this.promptOpen() &&
       !this.fileRequest() &&
+      !this.actionChoices() &&
       !this.quickFile()
     );
   }
@@ -470,6 +471,7 @@ export class Workbench extends Session {
   workViews = new Map<string, FileTreeState>();
   filesTree: FileTreeState = {};
   workingFiles = signal<Change[]>([]);
+  actionChoices = signal<import("./ActionPicker").Choice[] | null>(null);
   quickFile = signal(false);
   private lastEditor: string | null = null;
   private editorOrigin: Change | null = null;

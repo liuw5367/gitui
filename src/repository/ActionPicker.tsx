@@ -1,0 +1,96 @@
+import { computed, List, signal, View } from "nsh";
+import { Input } from "nsh/base";
+import { colors } from "../design/theme";
+import { t } from "../settings/i18n";
+import { Label } from "../ui/Controls";
+import { dialogField, shade, surface } from "../ui/Dialog";
+import { listNavigation, pickerEscape } from "../ui/listNavigation";
+
+export interface Choice {
+  id: string;
+  title: string;
+  detail: string;
+  keywords: string;
+  run: () => void;
+}
+
+export function ActionPicker(p: {
+  label: string;
+  rows: Choice[];
+  close: () => void;
+  status?: string;
+  hint?: string;
+}) {
+  const query = signal("");
+  const hits = computed(() => {
+    const words = query().toLowerCase().trim().split(" ");
+    return p.rows.filter((row) => {
+      const text = [row.title, row.keywords, row.detail].join(" ").toLowerCase();
+      return words.every((word) => text.includes(word));
+    });
+  });
+  const nav = listNavigation(
+    hits,
+    (row) => row.id,
+    () => undefined,
+  );
+  const composing = pickerEscape(p.close);
+  return (
+    <>
+      <View class="absolute inset-0" style={shade()} onPress={p.close} />
+      <View
+        class="absolute gap-1 p-2 shadow-lg"
+        style={{ ...surface("popover"), left: "16%", right: "16%", top: 54, height: "60%" }}
+      >
+        <Input
+          autoFocus
+          accessibilityLabel={p.label}
+          placeholder={t(p.label)}
+          style={dialogField()}
+          value={query()}
+          onChange={(e) => {
+            query.set(e.value);
+            nav.reset();
+          }}
+          onCompositionChange={(e) => composing.set(e.composing)}
+          onKeyDown={(e) => {
+            if (!composing()) nav.move(e.key);
+          }}
+          onSubmit={() => {
+            if (!composing()) nav.active()?.run();
+          }}
+        />
+        <If when={!!p.hint}>
+          <Label text={p.hint ?? ""} tone="muted" size="meta" />
+        </If>
+        <If when={!hits().length}>
+          <Label text={p.status || t("No results")} tone="muted" />
+        </If>
+        <List
+          class="flex-1"
+          estimatedItemSize={30}
+          keyExtractor={(row) => row.id}
+          each={hits()}
+          ref={(node) => nav.bind(node)}
+          onViewableItemsChange={({ viewableItems }) => nav.visible(viewableItems)}
+        >
+          {(row) => (
+            <View
+              role="button"
+              accessibilityLabel={"Run " + row().title}
+              class="flex-row items-center gap-2 px-2 rounded-md hover:bg-black/5 dark:hover:bg-white/10"
+              style={{
+                height: 30,
+                backgroundColor: nav.active()?.id === row().id ? colors().selected : undefined,
+              }}
+              onPress={() => row().run()}
+            >
+              <Label text={row().title} grow />
+              <Label text={row().detail} tone="muted" size="meta" mono />
+            </View>
+          )}
+        </List>
+      </View>
+    </>
+  );
+}
