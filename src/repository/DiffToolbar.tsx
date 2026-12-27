@@ -1,7 +1,5 @@
 import { View } from "nsh";
 import { shortcutLabel } from "../settings/shortcuts";
-import { t } from "../settings/i18n";
-import { colors } from "../design/theme";
 import { Button, Label } from "../ui/Controls";
 import { LayoutButton } from "../ui/diff/LayoutButton";
 import { WrapButton } from "../ui/diff/WrapButton";

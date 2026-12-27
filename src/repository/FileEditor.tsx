@@ -26,7 +26,7 @@ import { Editor, DiffView, type EditorRef } from "nsh/base";
 import type { ContextMenuEvent, ViewRef } from "nsh/types";
 import { UnsupportedDocument, openDocument, saveDocument, type Document } from "../git/editor";
 import type { Change } from "../git/parse";
-import { colors, layout } from "../design/theme";
+import { colors } from "../design/theme";
 import { Button, Label, Hint } from "../ui/Controls";
 import type { Workbench } from "./workbench";
 

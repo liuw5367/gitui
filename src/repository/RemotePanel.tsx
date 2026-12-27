@@ -1,7 +1,6 @@
 import { Heading, surface, shade, footer, dialogField } from "../ui/Dialog";
 import { signal, View } from "nsh";
 import { Input } from "nsh/base";
-import { colors } from "../design/theme";
 import { changeRemote } from "../git/remotes";
 import { Button, Label } from "../ui/Controls";
 import { t } from "../settings/i18n";

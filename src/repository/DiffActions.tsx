@@ -12,7 +12,7 @@ import { colors, layout } from "../design/theme";
 import { boxStyle, Mark, selectionState } from "../ui/Check";
 import { t } from "../settings/i18n";
 import { barHeight, toolbarTop, visibleChanges } from "../ui/diff/floating";
-import { Button, Label, Hint } from "../ui/Controls";
+import { Button, Hint } from "../ui/Controls";
 import { useCopy } from "../ui/Copy";
 import { FeedbackContext } from "../ui/Feedback";
 import { editGroups, ranges, selectedIds } from "../ui/diff/selection";

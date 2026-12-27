@@ -5,7 +5,6 @@ import { Menu } from "nsh/desktop";
 import type { ContextMenuEvent } from "nsh/types";
 import { signal, View } from "nsh";
 import { Input } from "nsh/base";
-import { colors } from "../design/theme";
 import { Button, Label } from "../ui/Controls";
 import { saveStash, type Stash } from "../git/stash";
 import { runStash } from "./stashRun";
