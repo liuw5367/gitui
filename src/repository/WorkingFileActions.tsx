@@ -1,3 +1,5 @@
+import { workingFileKeys } from "../settings/actions";
+import { settings } from "../settings/store";
 import { pickerEscape } from "../ui/listNavigation";
 import { menuGroups } from "../ui/menu";
 import { macTools, windows } from "../platform";
@@ -31,15 +33,7 @@ export function fileMenu(w: Workbench) {
       !windows &&
       menu.push({
         label: t(action),
-        shortcut: tab
-          ? undefined
-          : action === "Rename…"
-            ? "f2"
-            : action === "Duplicate…"
-              ? "mod+d"
-              : action === "Move to Trash…"
-                ? "mod+backspace"
-                : undefined,
+        shortcut: tab ? undefined : workingFileKeys(settings().keys).get(action),
         disabled: busy,
         destructive: action === "Move to Trash…",
         onSelect: () => {

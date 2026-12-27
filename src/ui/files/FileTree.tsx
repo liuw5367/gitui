@@ -73,6 +73,7 @@ export function FileTree(p: {
   revealCurrent?: boolean;
   revealSequence?: number;
   expandDirectory?: (path: string) => void;
+  fileKeys?: string[];
   fileKey?: (row: Row, key: string, mods: Modifiers) => void;
   rootMenu?: () => MenuItem[];
   repositoryTree?: { active: () => boolean; toggle: () => void };
@@ -780,6 +781,7 @@ export function FileTree(p: {
           "space",
           "enter",
           "mod+down",
+          ...(p.fileKeys ?? []),
           ...(p.check ? ["mod+a"] : []),
           ...(p.pickList ? ["mod+shift+m"] : []),
         ]}

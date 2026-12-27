@@ -36,7 +36,13 @@ test("appearance defaults and invalid sizes preserve readable controls", () => {
   expect(parseAppearance({ size: 16, density: "Relaxed" }).size).toBe(16);
 });
 
-import { defaultKeys, allowed, parseKeys, recorded } from "../src/settings/actions";
+import {
+  workingFileKeys,
+  defaultKeys,
+  allowed,
+  parseKeys,
+  recorded,
+} from "../src/settings/actions";
 test("keyboard mapping rejects reserved and duplicate combinations and preserves cleared actions", () => {
   expect(Object.values(defaultKeys).every(allowed)).toBe(true);
   for (const key of ["mod+q", "mod+c", "mod+ctrl+f", "a", "shift+s", "escape", "ctrl+ctrl+a"])
@@ -151,4 +157,13 @@ test("action results prefer enabled matches, exact names and recent ties", () =>
   ]);
   expect(searchActions(rows, "推送 ORIGIN")).toEqual([rows[1]]);
   expect(searchActions(rows, "")).toEqual(rows);
+});
+
+test("Files shortcuts yield to custom bindings and do not consume Gallery", () => {
+  const keys = workingFileKeys(defaultKeys);
+  expect(keys.get("Rename…")).toBe("f2");
+  expect(keys.get("Duplicate…")).toBe("mod+d");
+  expect([...keys.values()].includes("mod+shift+d")).toBe(false);
+  const custom = workingFileKeys(parseKeys({ refresh: "f2", open: "mod+d" }));
+  expect([...custom.values()]).toEqual(["mod+backspace"]);
 });

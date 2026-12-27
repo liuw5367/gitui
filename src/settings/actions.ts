@@ -103,6 +103,17 @@ export function recorded(e: Pick<KeyEvent, "key" | "code" | "modifiers">, win = 
       : punctuation[e.code] || (e.key === " " ? "space" : e.key);
   return [...prefix, k.toLowerCase()].join("+");
 }
+// Files 只接收未被用户分配的按键，菜单提示和聚焦捕获共用同一份映射。
+export function workingFileKeys(keys: Bindings) {
+  const assigned = Object.values(keys);
+  const entries: [import("../git/fileOperation").Operation, string][] = [
+    ["Rename…", "f2"],
+    ["Duplicate…", "mod+d"],
+    ["Move to Trash…", "mod+backspace"],
+  ];
+  return new Map(entries.filter(([, key]) => !assigned.includes(key)));
+}
+
 export function parseKeys(value?: Partial<Bindings>): Bindings {
   const result = {
     ...defaultKeys,

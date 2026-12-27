@@ -1,3 +1,5 @@
+import { recorded, workingFileKeys } from "../settings/actions";
+import { settings } from "../settings/store";
 import { command } from "../settings/commands";
 import { pickerEscape } from "../ui/listNavigation";
 import { menuGroups } from "../ui/menu";
@@ -1066,6 +1068,7 @@ function FilesPanel(p: { w: Workbench; gutter: number }) {
       .flat()
       .map((path) => ({ source: "work" as const, status: "", path })),
   ]);
+  const shortcuts = computed(() => workingFileKeys(settings().keys));
   const menu = fileMenu(w);
   function context(row: Row) {
     return menu(row.file?.path ?? row.directory?.slice(0, -1) ?? "", !row.file);
@@ -1078,17 +1081,12 @@ function FilesPanel(p: { w: Workbench; gutter: number }) {
         revealSequence={w.revealSequence()}
         expandDirectory={expand}
         rootMenu={() => menu("", true)}
+        fileKeys={windows ? [] : [...shortcuts().values()]}
         fileKey={(row, key, mods) => {
           const path = row.file?.path ?? row.directory?.slice(0, -1);
           if (windows || !path || w.writing() || w.fileRequest()) return;
-          const action =
-            key === "F2"
-              ? "Rename…"
-              : mods.platform && key === "Backspace"
-                ? "Move to Trash…"
-                : mods.platform && key.toLowerCase() === "d"
-                  ? "Duplicate…"
-                  : null;
+          const combo = recorded({ key, code: "", modifiers: mods });
+          const action = [...shortcuts()].find(([, binding]) => binding === combo)?.[0];
           if (action) w.fileRequest.set({ path, folder: !row.file, action });
         }}
         error={(message) => w.errors.update((e) => ({ ...e, Files: message }))}

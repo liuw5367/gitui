@@ -137,6 +137,8 @@ export function installMenu(reopen: () => void, gallery: () => void, closeWindow
           item("historyBack"),
           item("historyForward"),
           divider,
+          item("previousFile"),
+          item("nextFile"),
           item("previous"),
           item("next"),
           item("previousConflict"),
