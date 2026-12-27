@@ -1,3 +1,4 @@
+import { reason } from "./git/errors";
 import { configFolder as folder } from "./settings/storage";
 import { arch, platform } from "os";
 import { exists, mkdir, readFile, stat, writeFile } from "fs/promises";
@@ -27,22 +28,7 @@ const commands = new Set(
     " ",
   ),
 );
-export function reason(error: unknown) {
-  const message = String(error).toLowerCase();
-  // 只写固定类别，不落盘路径、远端地址、参数或命令原始输出。
-  for (const [category, hints] of Object.entries({
-    timeout: ["timeout", "timed out"],
-    permission: ["access is denied", "permission denied", "eacces", "os error 5)"],
-    missing: ["not found", "no such file", "enoent", "os error 2)", "cannot find the file"],
-    repository: ["not a git repository", "dubious ownership"],
-    authentication: ["authentication failed", "could not read username"],
-    network: ["could not resolve", "failed to connect", "connection reset"],
-    conflict: ["conflict", "unmerged"],
-    limit: ["exceeds", "too large"],
-  }))
-    if (hints.some((h) => message.includes(h))) return category;
-  return "other";
-}
+export { reason };
 type Info = { operation?: string; code?: number | null; ms?: number; error?: unknown };
 export function entry(event: Event, info: Info = {}) {
   return (

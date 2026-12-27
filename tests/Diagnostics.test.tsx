@@ -38,3 +38,27 @@ test("slow or failed storage keeps the last 500 events in order and retries", as
   expect(rows[499]).toBe("end");
   expect(writes).toBe(3);
 });
+
+import { errorHint, reason } from "../src/git/errors";
+test("Git-specific errors take precedence and unknown failures retain only their original text", () => {
+  for (const [message, expected] of [
+    ["Permission denied (publickey).", "ssh"],
+    ["fatal: could not read Password for remote", "authentication"],
+    ["credential helper 'Git authentication dialog' told us to quit", "cancelled"],
+    ["fatal: Unable to create .git/index.lock: File exists", "lock"],
+    ["failed to connect to host", "network"],
+    ["has no upstream branch", "upstream"],
+    ["[rejected] main -> main (non-fast-forward)", "rejected"],
+    ["untracked files would be overwritten by checkout", "overwrite"],
+    ["pre-receive hook declined", "hook"],
+    ["SSL certificate problem", "certificate"],
+    ["git: command not found", "gitMissing"],
+    ["unmerged files", "conflict"],
+    ["ETIMEDOUT", "timeout"],
+  ]) {
+    expect(reason(message)).toBe(expected);
+    expect(errorHint(message, true).length > 0).toBe(true);
+    expect(errorHint(message, false).length > 0).toBe(true);
+  }
+  expect(errorHint("custom failure", false)).toBe("");
+});

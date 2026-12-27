@@ -287,7 +287,11 @@ export function Workspace(p: {
               </If>
               <If when={w.rewrite()}>{(req) => <RewriteDialog w={w} request={req()} />}</If>
               <If when={errorsOpen()}>
-                <ErrorDialog w={w} close={() => errorsOpen.set(false)} />
+                <ErrorDialog
+                  console={() => output.set(true)}
+                  w={w}
+                  close={() => errorsOpen.set(false)}
+                />
               </If>
             </>
           );
