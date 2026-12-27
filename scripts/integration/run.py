@@ -110,6 +110,7 @@ SCRIPTS = {
             "workspace_cycles",
             "mode_guard",
             "message_template",
+            "hunk_lists",
             "commit_parts",
             "amend_lines",
             "push_parts",

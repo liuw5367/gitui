@@ -481,6 +481,55 @@ await app.waitUntil(()=>app.texts().includes("Unstage lines succeeded"))
     git("restore","--staged","--worktree",file.name)
 
 
+def hunk_lists():
+    Path("files.local/shots").mkdir(parents=True,exist_ok=True)
+    file=repo/"part.txt"
+    before="".join(str(i)+"\n" for i in range(20))
+    file.write_text(before)
+    git("add",file.name)
+    git("commit","-qm","Twenty lines")
+    after="inserted\n"+before.replace("18\n","updated\n")
+    file.write_text(after)
+    git("branch","other")
+    drive("""
+await app.rightClick("Changes >> nth=1")
+await app.chooseMenuItem("Add Changelist…")
+await app.waitFor("List name")
+await app.type("List name","Review")
+await app.press("Add")
+await app.waitFor("Review")
+await app.type("Draft","Only first")
+await app.press("part.txt")
+await app.waitFor("Include 1")
+await app.hover("Include 1")
+await app.waitFor("More change actions")
+await app.press("More change actions")
+await app.chooseMenuItem("Move Change to · Review")
+await app.press("Refresh")
+await app.waitUntil(()=>app.texts().filter(x=>x==="part.txt").length>=3)
+await app.wait(500)
+await app.press("Switch branch")
+await app.waitFor("Find branch")
+await app.press("Switch to other")
+await app.waitUntil(()=>!app.count("Find branch"))
+await app.waitFor("Include work:part.txt")
+await app.waitFor("Review")
+await app.press("Switch branch")
+await app.waitFor("Find branch")
+await app.press("Switch to main")
+await app.waitUntil(()=>!app.count("Find branch"))
+await app.waitUntil(()=>app.texts().filter(x=>x==="part.txt").length>=2 && !app.count("Include work:part.txt"))
+await app.rightClick("Review")
+await app.chooseMenuItem("Include Only This Changelist · 1")
+await app.waitUntil(()=>app.value("Draft")==="Only first")
+await app.waitUntil(()=>app.texts().includes("1 included · 1 partial"))
+await app.press("Commit changes")
+await app.waitUntil(()=>app.texts().includes("Commit succeeded"))
+""","Changes")
+    assert git("show","HEAD:part.txt").strip()==("inserted\n"+before).strip()
+    assert file.read_text()==after and not git("diff","--cached")
+    git("restore","part.txt")
+
 def direct():
     Path("files.local/shots").mkdir(parents=True,exist_ok=True)
     file=repo/"part.txt"
@@ -1068,7 +1117,7 @@ for(let i=0;i<20;i++){
     assert f.read_text().startswith("first\nsecond\n")
     git("restore","base")
 
-for case in [workspace_cycles,mode_guard,message_template,temp_failure,preview_tree,stale_review,retry_push,reject_message,independent_commit,rollback_groups,revert_reset,edges,cherry,conflict,reword,squash,interactive,undo,merge_pick,blocked,partial_lines,commit_parts,amend_lines,push_parts,dense,direct,direct_line]:
+for case in [workspace_cycles,mode_guard,message_template,temp_failure,preview_tree,stale_review,retry_push,reject_message,independent_commit,rollback_groups,revert_reset,edges,cherry,conflict,reword,squash,interactive,undo,merge_pick,blocked,partial_lines,hunk_lists,commit_parts,amend_lines,push_parts,dense,direct,direct_line]:
     if len(sys.argv)>1 and case.__name__ not in sys.argv[1:]:
         continue
     with tempfile.TemporaryDirectory(dir=TEMP,prefix="gitui-history-") as folder:
