@@ -2,7 +2,7 @@ import { readWorkspace } from "./workspaceState";
 import { FeedbackContext } from "../ui/Feedback";
 import { exitController } from "./exit";
 import { diagnostic } from "../diagnostics";
-import { absoluteFolder, hostPath } from "../platform";
+import { absoluteFolder, hostPath, repositoryKey } from "../platform";
 import { listNavigation, pickerEscape } from "../ui/listNavigation";
 import { appName } from "../appInfo";
 import { footer, Heading, shade, surface, dialogField } from "../ui/Dialog";
@@ -92,7 +92,7 @@ export function Browser() {
     error.set("");
     try {
       const repo = await discover(path, pending);
-      if (linked && repo.root !== path)
+      if (linked && repositoryKey(repo.root) !== repositoryKey(path))
         throw Error(t("Open a worktree root or initialize the submodule first."));
       const previous = pendingWrite(repo.root);
       if (previous) await previous;
@@ -117,7 +117,12 @@ export function Browser() {
         session.set(next);
       }
       diagnostic("repository.ready", { ms: Date.now() - started });
-      save([repo.root, ...paths().filter((p) => p !== repo.root)].slice(0, 20));
+      save(
+        [repo.root, ...paths().filter((p) => repositoryKey(p) !== repositoryKey(repo.root))].slice(
+          0,
+          20,
+        ),
+      );
       picker.set(false);
       query.set("");
     } catch (e) {

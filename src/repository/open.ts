@@ -1,4 +1,4 @@
-import { absoluteFolder, hostPath, windows } from "../platform";
+import { absoluteFolder, hostPath, repositoryKey, windows } from "../platform";
 import * as Storage from "../settings/storage";
 import { FileDialog } from "nsh/desktop";
 import { run } from "process";
@@ -37,9 +37,18 @@ export async function recent(): Promise<string[]> {
   if (!data) return [];
   try {
     const paths = JSON.parse(data);
-    return Array.isArray(paths)
-      ? paths.filter((p) => typeof p === "string" && absoluteFolder(p)).slice(0, 20)
-      : [];
+    if (!Array.isArray(paths)) return [];
+    const seen = new Set<string>();
+    const result: string[] = [];
+    for (const path of paths) {
+      if (typeof path !== "string" || !absoluteFolder(path)) continue;
+      const key = repositoryKey(path);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      result.push(hostPath(path));
+      if (result.length === 20) break;
+    }
+    return result;
   } catch {
     return [];
   }
@@ -61,7 +70,7 @@ const resolvePaths = [
 
 export async function repositoryPathKeys(paths: string[]) {
   const keys = new Map<string, string>();
-  if (windows) return new Map(paths.map((path) => [path, hostPath(path).toLowerCase()]));
+  if (windows) return new Map(paths.map((path) => [path, repositoryKey(path)]));
   for (let i = 0; i < paths.length; i += 64) {
     const batch = paths.slice(i, i + 64);
     const result = await run("osascript", ["-l", "JavaScript", "-e", resolvePaths, ...batch], {

@@ -1,3 +1,4 @@
+import { repositoryKey } from "../platform";
 import { pickerEscape } from "../ui/listNavigation";
 import { cleanup, computed, effect, signal, Text, View } from "nsh";
 import { Menu, type MenuItem } from "nsh/desktop";
@@ -63,7 +64,10 @@ export function LinkedGroups(p: {
             disabled: tree.missing,
             tree,
             action:
-              !tree.main && !tree.missing && !tree.locked && tree.path !== w.repo.root
+              !tree.main &&
+              !tree.missing &&
+              !tree.locked &&
+              repositoryKey(tree.path) !== repositoryKey(w.repo.root)
                 ? ({ kind: "Remove worktree", tree } as const)
                 : null,
           }))
@@ -125,7 +129,7 @@ export function LinkedGroups(p: {
             <If when={expanded()}>
               <Each of={group().rows}>
                 {(row) => {
-                  const current = () => row().path === w.repo.root;
+                  const current = () => repositoryKey(row().path) === repositoryKey(w.repo.root);
                   const open = () => {
                     if (!row().disabled && !current() && !w.writing()) p.open(row().path);
                   };

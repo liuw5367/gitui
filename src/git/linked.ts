@@ -1,5 +1,5 @@
 import { checkName } from "./branches";
-import { absoluteFolder, hostPath } from "../platform";
+import { absoluteFolder, hostPath, repositoryKey } from "../platform";
 import { Git } from "./executor";
 
 export interface Worktree {
@@ -79,7 +79,7 @@ export async function changeLinked(
     if (
       !tree ||
       tree.main ||
-      tree.path === git.path ||
+      repositoryKey(tree.path) === repositoryKey(git.path) ||
       tree.locked ||
       tree.missing ||
       tree.head !== old.head ||

@@ -5,6 +5,15 @@ export const windows = platform() === "windows";
 export function hostPath(path: string, win = windows) {
   return win ? path.split("\\").join("/") : path;
 }
+// 只用于宿主仓库去重与写保护。保留实际传给 Git 的路径和仓库内文件名。
+export function repositoryKey(path: string, win = windows) {
+  if (!win) return path;
+  const normalized = hostPath(path, true).toLowerCase();
+  // 折叠重复分隔符和末尾斜杠，同时保留 UNC 共享前缀与盘符根目录。
+  const parts = normalized.split("/").filter(Boolean);
+  if (normalized.startsWith("//")) return "//" + parts.join("/");
+  return parts.length === 1 && normalized.endsWith("/") ? parts[0] + "/" : parts.join("/");
+}
 export function absoluteFolder(path: string, win = windows) {
   if (!path || path.includes("\0")) return false;
   if (!win) return path.startsWith("/");

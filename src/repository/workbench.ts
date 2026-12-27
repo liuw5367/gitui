@@ -1,5 +1,5 @@
 import { diagnostic } from "../diagnostics";
-import { windows } from "../platform";
+import { windows, repositoryKey } from "../platform";
 import type { DocumentMode } from "../ui/files/DocumentModes";
 import { type FileRequest, within, perform } from "../git/fileOperation";
 import { openDocument as readRenamed } from "../git/editor";
@@ -63,7 +63,7 @@ import { firstTextFile, identity, type Group } from "../ui/files/tree";
 // 同一工作树关闭后立即重开时，等上一笔 Git 写操作结束再加载，避免两次写入并发。
 const writes = new Map<string, Promise<void>>();
 export function pendingWrite(root: string) {
-  return writes.get(root);
+  return writes.get(repositoryKey(root));
 }
 
 type ChangeVisit = Pick<Visit, "path" | "source" | "listSlice" | "hunk" | "expanded">;
@@ -352,16 +352,12 @@ export class Workbench extends Session {
     preserveChecks = false,
     refreshScope: "all" | "changes" = "all",
   ) {
-    if (
-      this.disposed ||
-      this.writing() ||
-      this.busy().includes("Changes") ||
-      writes.has(this.repo.root)
-    )
+    const writeKey = repositoryKey(this.repo.root);
+    if (this.disposed || this.writing() || this.busy().includes("Changes") || writes.has(writeKey))
       return;
     let done!: () => void;
     writes.set(
-      this.repo.root,
+      writeKey,
       new Promise<void>((resolve) => {
         done = resolve;
       }),
@@ -425,7 +421,7 @@ export class Workbench extends Session {
         this.setError("Write", String(e));
       }
     } finally {
-      writes.delete(this.repo.root);
+      writes.delete(writeKey);
       done();
       this.transfer.set(null);
       this.writing.set("");

@@ -125,6 +125,16 @@ test("Windows host paths accept drives and shares without changing POSIX filenam
   expect(absoluteFolder("D:/repo", false)).toBe(false);
 });
 
+import { repositoryKey } from "../src/platform";
+test("Windows repository protection compares host paths without changing Git paths", () => {
+  expect(repositoryKey(String.raw`D:\Work\项目`, true)).toBe(repositoryKey("d:/work//项目/", true));
+  expect(repositoryKey(String.raw`\\SERVER\Share\Repo`, true)).toBe("//server/share/repo");
+  expect(repositoryKey("C:/", true)).toBe("c:/");
+  expect(repositoryKey("C:repo", true) === repositoryKey("C:/repo", true)).toBe(false);
+  expect(repositoryKey("/A/B", false)).toBe("/A/B");
+  expect(repositoryKey(String.raw`/A\B`, false)).toBe(String.raw`/A\B`);
+});
+
 import { primaryModifier } from "../src/platform";
 test("Windows records Control as mod and leaves the Windows key to the system", () => {
   const event = {
