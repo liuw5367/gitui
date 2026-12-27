@@ -91,6 +91,11 @@ export function BranchPicker(p: {
       return;
     }
     if (r.current) return w.dialog.set(null);
+    if (r.worktree && r.kind === "Local") {
+      w.dialog.set(null);
+      w.openLinked?.(r.worktree);
+      return;
+    }
     w.request(r.kind === "Local" ? "Switch" : "Track", r);
   }
   return (

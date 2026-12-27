@@ -29,7 +29,7 @@ export function options(target: Ref, remotes: string[]): Option[][] {
     ? []
     : [
         { id: "Merge", label: t("Merge into current") },
-        { id: "Rebase", label: t("Rebase current onto") },
+        { id: "Rebase", label: t("Rebase current onto selected") },
       ];
   const manage: Option[] = [];
   if (target.kind !== "Remotes")
@@ -44,7 +44,7 @@ export function options(target: Ref, remotes: string[]): Option[][] {
   } else {
     manage.push({
       id: target.kind === "Tags" ? "Delete tag" : "Delete remote branch",
-      label: t(target.kind === "Tags" ? "Delete tag" : "Delete remote branch"),
+      label: t(target.kind === "Tags" ? "Delete local tag" : "Delete remote branch"),
       disabled: target.kind === "Remotes" && !refDestinations(target, remotes).length,
     });
   }
@@ -74,13 +74,49 @@ export function refMenu(w: Workbench, ref: Ref, copy: Copy): MenuItem[] {
     { label: t("Compare from branch"), onSelect: () => w.dialog.set({ compareTo: ref }) },
   ];
   return [
+    ...(ref.kind === "Tags"
+      ? [
+          {
+            label: t("Show Tag Details"),
+            onSelect: () => {
+              w.dialog.set(null);
+              w.tagDetails.set(ref);
+            },
+          },
+        ]
+      : []),
+    ...(ref.kind === "Local"
+      ? [
+          ref.worktree && !ref.current
+            ? {
+                label: t("Open worktree"),
+                disabled: !!w.writing(),
+                onSelect: () => {
+                  w.dialog.set(null);
+                  w.openLinked?.(ref.worktree!);
+                },
+              }
+            : {
+                label: t("New worktree"),
+                disabled: busy,
+                onSelect: () => {
+                  w.dialog.set(null);
+                  w.linkedDialog.set({
+                    kind: "New worktree",
+                    branch: ref.current ? undefined : ref.name,
+                  });
+                },
+              },
+        ]
+      : []),
     ...comparison,
     separator,
     ...grouped(
       options(ref, w.remotes()).map((group) =>
         group.map(({ id, ...item }) => ({
           ...item,
-          disabled: busy || item.disabled,
+          disabled:
+            busy || item.disabled || (!!ref.worktree && (id === "Switch" || id === "Delete")),
           onSelect: () => w.request(id, ref),
         })),
       ),
@@ -170,7 +206,7 @@ export function context(w: Workbench, target: Target, e: ContextMenuEvent, copy:
     action("Cherry-pick", t("Cherry-Pick")),
     action("Detach", t("Checkout commit")),
     action("Merge", t("Merge into current")),
-    action("Rebase", t("Rebase current onto")),
+    action("Rebase", t("Rebase current onto selected")),
     separator,
     {
       label: t("Revert Commit"),

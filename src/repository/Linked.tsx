@@ -195,7 +195,7 @@ export function LinkedDialog(p: { w: Workbench; request: LinkedAction }) {
   const w = p.w,
     request = p.request,
     create = request.kind === "New worktree";
-  const branch = signal(""),
+  const branch = signal(request.kind === "New worktree" ? (request.branch ?? "") : ""),
     location = signal("");
   const existing = () =>
     w.refs().some((ref) => ref.kind === "Local" && ref.name === branch().trim());

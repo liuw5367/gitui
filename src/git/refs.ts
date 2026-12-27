@@ -1,5 +1,6 @@
 import { GitFailure, type Git } from "./executor";
 export interface Ref {
+  worktree?: string;
   remote?: string;
   destination?: string;
   trackingRef?: string;
@@ -17,7 +18,7 @@ export interface Ref {
 export async function references(git: Git) {
   const data = await git.run([
     "for-each-ref",
-    "--format=%(refname)%00%(objectname)%00%(*objectname)%00%(HEAD)%00%(upstream:short)%00%(upstream:track,nobracket)%00%(symref)%00%(objecttype)%00%(*objecttype)%00%(upstream:remotename)%00%(upstream:remoteref)%00%(upstream)%00%(creatordate:unix)",
+    "--format=%(refname)%00%(objectname)%00%(*objectname)%00%(HEAD)%00%(upstream:short)%00%(upstream:track,nobracket)%00%(symref)%00%(objecttype)%00%(*objecttype)%00%(upstream:remotename)%00%(upstream:remoteref)%00%(upstream)%00%(creatordate:unix)%00%(worktreepath)",
     "refs/heads",
     "refs/remotes",
     "refs/tags",
@@ -38,6 +39,7 @@ export async function references(git: Git) {
       destination,
       trackingRef,
       created,
+      worktree,
     ] = line.split("\0");
     if (!full || sym || (targetType || type) !== "commit") continue;
     const kind = full.startsWith("refs/heads/")
@@ -57,6 +59,7 @@ export async function references(git: Git) {
       current: head === "*",
       upstream,
       tracking,
+      worktree,
       time: Number(created) || 0,
     });
   }

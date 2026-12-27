@@ -9,6 +9,7 @@ import { actionChoices, command } from "../settings/commands";
 import { FeedbackContext } from "../ui/Feedback";
 import { run } from "process";
 import { shortcut, shortcutLabel, settingsOpen } from "../settings/shortcuts";
+import { TagDetails } from "./TagDetails";
 import { LinkedDialog } from "./Linked";
 import { RemoteDialog } from "./RemotePanel";
 import { QuickFile, recentFirst } from "./QuickFile";
@@ -268,6 +269,7 @@ export function Workspace(p: {
               </If>
               <If when={w.stashAction()}>{(req) => <StashConfirmation w={w} request={req()} />}</If>
               <SyncDialog w={w} />
+              <If when={w.tagDetails()}>{(tag) => <TagDetails w={w} tag={tag()} />}</If>
               <If when={w.linkedDialog()}>
                 {(request) => <LinkedDialog w={w} request={request()} />}
               </If>
@@ -551,6 +553,7 @@ function SessionToolbar(
         else if (w.lines()) w.lines.set(false);
         else if (w.restoring()) w.restoring.set(false);
         else if (w.rewrite()) w.rewrite.set(null);
+        else if (w.tagDetails()) w.tagDetails.set(null);
         else if (w.linkedDialog()) w.linkedDialog.set(null);
         else if (w.remoteDialog()) w.remoteDialog.set(null);
         else if (w.syncDialog()) w.syncDialog.set(null);

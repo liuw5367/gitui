@@ -11,7 +11,7 @@ export interface Worktree {
   missing: boolean;
 }
 export type LinkedAction =
-  | { kind: "New worktree"; existing?: boolean }
+  | { kind: "New worktree"; existing?: boolean; branch?: string }
   | { kind: "Remove worktree"; tree: Worktree }
   | { kind: "Initialize or update"; path: string; oid: string };
 

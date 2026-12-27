@@ -109,6 +109,9 @@ export function Browser() {
         const state = await readWorkspace(repo.root);
         if (writing() || token !== generation || !alive) return;
         const next = new Workbench(repo);
+        next.openLinked = (path) => {
+          if (session() === next) void activate(path, true);
+        };
         next.restoreWorkspace(state);
         session.set(next);
       }

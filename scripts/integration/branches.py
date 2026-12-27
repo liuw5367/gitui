@@ -132,12 +132,12 @@ await app.waitUntil(()=>app.texts().includes("Fetch succeeded"))
 await app.rightClick("Seed")
 await app.waitUntil(()=>!!app.menu()?.length)
 const labels=app.menu().map(item=>item.label)
-for (const expected of ["local > Push branch", "main · Local > Push branch", "origin/main > Delete remote branch", "origin/topic > Delete remote branch", "main · Tags > Push tag", "test/seed > Delete tag", "New tag"]) {
+for (const expected of ["local > Push branch", "main · Local > Push branch", "origin/main > Delete remote branch", "origin/topic > Delete remote branch", "main · Tags > Push tag", "test/seed > Delete local tag", "New tag"]) {
   if (!labels.includes(expected)) throw Error("Missing menu item: "+expected+" in "+labels.join(", "))
 }
 if (labels.indexOf("local > Push branch") >= labels.indexOf("origin/topic > Delete remote branch") ||
-    labels.indexOf("origin/topic > Delete remote branch") >= labels.indexOf("test/seed > Delete tag") ||
-    labels.indexOf("test/seed > Delete tag") >= labels.indexOf("New tag")) throw Error("Bad menu group order")
+    labels.indexOf("origin/topic > Delete remote branch") >= labels.indexOf("test/seed > Delete local tag") ||
+    labels.indexOf("test/seed > Delete local tag") >= labels.indexOf("New tag")) throw Error("Bad menu group order")
 await app.chooseMenuItem("local > Push branch")
 await app.wait(350)
 await app.waitUntil(()=>app.texts().includes("Push ref succeeded"))
@@ -150,7 +150,11 @@ await app.rightClick("Locate refs/tags/main")
 await app.waitUntil(()=>!!app.menu()?.length)
 const tagActions=labels.filter(label=>label.startsWith("main · Tags > ")).map(label=>label.slice("main · Tags > ".length))
 if (JSON.stringify(app.menu().map(item=>item.label))!==JSON.stringify(tagActions)) throw Error("Sidebar and History menus differ")
-await app.chooseMenuItem("Delete tag")
+await app.chooseMenuItem("Show Tag Details")
+await app.waitFor("Menu fixture")
+await app.keyboard.press("Escape")
+await app.rightClick("Locate refs/tags/main")
+await app.chooseMenuItem("Delete local tag")
 await app.waitFor("Delete tag")
 await app.press("Delete tag")
 await app.waitUntil(()=>app.texts().includes("Delete tag succeeded"))
@@ -401,7 +405,7 @@ await app.press("Force push")
         assert git("rev-parse","lease-demo",cwd=remote)==base
 
     def integrate(branch, action):
-        title = "Merge into current" if action=="Merge" else "Rebase current onto"
+        title = "Merge into current" if action=="Merge" else "Rebase current onto selected"
         return f"""
 await app.press("Switch branch")
 await app.press("Actions {branch}")
