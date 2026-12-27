@@ -1,3 +1,4 @@
+import { command } from "../settings/commands";
 import { buttonGroups } from "../ui/menu";
 import { MenuTrigger } from "../ui/MenuTrigger";
 import { identity } from "../ui/files/tree";
@@ -400,6 +401,14 @@ export function diffActions(
       if (node === view && file === fileForSide()) notify(String(error), true);
     }
   }
+  command(
+    "openLine",
+    () => {
+      const item = target();
+      if (item) void openEditor(item);
+    },
+    () => w.canNavigate() && activeTools() && !!target() && !!editorRow(target()!),
+  );
   function menu(item: Target) {
     const entries: string[] = [];
     const action = (id: string) => ({ id, label: t(id) });

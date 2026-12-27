@@ -1,3 +1,4 @@
+import { openExternalFile } from "../ui/files/ExternalFileActions";
 import { ConflictReview } from "./ConflictReview";
 import { macTools, windows } from "../platform";
 import { FileDialog } from "./WorkingFileActions";
@@ -414,6 +415,27 @@ function SessionToolbar(
     return !p.picking && w.canNavigate() && (navigation || w.editorPath() === null);
   }
   const available = () => ready();
+  const diskPath = () => {
+    const file = w.active();
+    return (
+      w.editorPath() ??
+      (file && file.source !== "commit" && !file.submodule && file.status !== "D"
+        ? file.path
+        : undefined)
+    );
+  };
+  if (!windows)
+    command(
+      "revealFile",
+      () => {
+        const path = diskPath();
+        if (path)
+          void openExternalFile(w.repo.root, path, true).catch((error) =>
+            notify(String(error), true),
+          );
+      },
+      () => ready(true) && !!diskPath(),
+    );
   const branchReady = () => available() && !w.pending() && !!w.headSha();
   command(
     "reflog",

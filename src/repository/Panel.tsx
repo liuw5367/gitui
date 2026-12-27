@@ -1,3 +1,4 @@
+import { command } from "../settings/commands";
 import { pickerEscape } from "../ui/listNavigation";
 import { menuGroups } from "../ui/menu";
 import { validListName } from "./MoveList";
@@ -289,6 +290,83 @@ export function Panel(p: { openLinked: (path: string) => void; w: Workbench; wid
     }
     prompt.set(null);
   }
+  function confirm(action: "Discard Changes" | "Delete", selection: Change[]) {
+    if (!changes() || w.pending() || w.writing()) return;
+    w.discardAction.set(action);
+    w.discard.set(selection);
+  }
+
+  // 命令搜索只操作右侧正在预览的文件，不扩展到文件树中其他选中项。
+  const currentChange = () => {
+    const f = w.active();
+    if (
+      !w.canNavigate() ||
+      !changes() ||
+      !f ||
+      w.pending() ||
+      w.busy().includes("Changes") ||
+      f.source === "conflict"
+    )
+      return;
+    return w.files().find((item) => identity(item) === identity(f));
+  };
+  command(
+    "moveFile",
+    () => {
+      const file = currentChange();
+      if (file) w.moveDialog.set({ paths: [file.path] });
+    },
+    () => !staging() && !!currentChange(),
+  );
+  const discardable = () => {
+    const file = currentChange();
+    return file && canRollback(file) && !w.splits().has(file.path) && !w.stagingDiff()
+      ? file
+      : undefined;
+  };
+  command(
+    "discardFile",
+    () => {
+      const file = discardable();
+      if (file) {
+        w.sidebar.set(true);
+        confirm("Discard Changes", [file]);
+      }
+    },
+    () => !!discardable(),
+  );
+  function currentPatch() {
+    const c = w.selected(),
+      file = w.active(),
+      state = w.commitState();
+    if (
+      w.canNavigate() &&
+      single() &&
+      c &&
+      file?.source === "commit" &&
+      !file.submodule &&
+      state &&
+      !w.pending() &&
+      !patch() &&
+      w.detail().files.some((f) => f.path === file.path)
+    )
+      return { commit: c, state, files: [file] };
+  }
+  for (const id of ["pickFile", "revertFile"] as const)
+    command(
+      id,
+      () => {
+        const target = currentPatch();
+        if (target) {
+          w.sidebar.set(true);
+          patch.set({
+            ...target,
+            action: id === "pickFile" ? "Cherry-Pick Selected Changes" : "Revert Selected Changes",
+          });
+        }
+      },
+      () => !!currentPatch(),
+    );
   function context(row: Row, shown: Change[]): MenuItem[] {
     const file = row.file;
     if (!changes() || w.writing()) return [];
@@ -448,11 +526,6 @@ export function Panel(p: { openLinked: (path: string) => void; w: Workbench; wid
             ]
           : []),
       ]);
-    }
-    function confirm(action: "Discard Changes" | "Delete", selection: Change[]) {
-      if (!changes() || w.pending() || w.writing()) return;
-      w.discardAction.set(action);
-      w.discard.set(selection);
     }
     if (!w.pending()) {
       const fresh = files.filter((f) => f.source === "untracked");

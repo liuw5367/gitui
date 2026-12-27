@@ -1,3 +1,4 @@
+import { command } from "../settings/commands";
 import { fileActions } from "../ui/menu";
 import { DocumentModes, type DocumentMode } from "../ui/files/DocumentModes";
 import { splitPreference } from "../ui/split";
@@ -156,6 +157,37 @@ export function FileEditor(p: {
     note = signal("");
   const dirty = () => !!original() && original()!.text !== text();
   const blocked = () => !!w.writing() || w.busy().includes("Changes");
+  const trackedFile = () => {
+    const file = current();
+    if (!file || w.editorPath() !== file.path || !w.canNavigate() || !w.headSha() || blocked())
+      return;
+    const local = w.files().find((f) => f.path === file.path);
+    if (
+      local?.source === "untracked" ||
+      local?.source === "conflict" ||
+      local?.status === "A" ||
+      local?.status === "D" ||
+      local?.submodule
+    )
+      return;
+    return local ?? file;
+  };
+  command(
+    "fileHistory",
+    () => w.follow(trackedFile()!),
+    () => !!trackedFile(),
+  );
+  command(
+    "blame",
+    () => {
+      const file = trackedFile();
+      if (file) {
+        w.switchPanel("Changes");
+        w.compareLocal(file, "Annotate with Git Blame", true);
+      }
+    },
+    () => !!original() && !!trackedFile(),
+  );
   const prefs = w.diffOptions;
   const width = signal(760),
     tabs = w.editorTabs;

@@ -5,6 +5,14 @@ import { chinese } from "./i18n";
 import type { MenuItem } from "nsh/desktop";
 
 const gitLabels = {
+  discardFile: ["Discard Current File Changes…", "丢弃当前文件更改…"],
+  moveFile: ["Move Current File to Changelist…", "移动当前文件到变更列表…"],
+  pickFile: ["Cherry-Pick Current File Changes…", "拣选当前文件更改…"],
+  revertFile: ["Revert Current File Changes…", "还原当前文件更改…"],
+  revealFile: ["Reveal in Finder", "在访达中显示"],
+  openLine: ["Open Line in Editor", "在编辑器中打开当前行"],
+  mergeSuggestion: ["Apply Merge Suggestion", "应用合并建议"],
+  autoMerge: ["Auto Merge Current Block", "自动合并当前冲突块"],
   revertCommit: ["Revert Commit…", "还原提交…"],
   resetSoft: ["Reset (Soft)…", "软重置…"],
   resetMixed: ["Reset (Mixed)…", "混合重置…"],
@@ -81,6 +89,11 @@ export function menuItems(blocked: boolean) {
 }
 
 const aliases: Partial<Record<Command, string>> = {
+  discardFile: "rollback 回退",
+  moveFile: "move to changelist",
+  pickFile: "cherry pick",
+  revertFile: "回退",
+  mergeSuggestion: "auto merge 自动合并",
   pick: "cherry pick cherry-pick 摘取",
   revertCommit: "回退 撤销",
   resetSoft: "回退",

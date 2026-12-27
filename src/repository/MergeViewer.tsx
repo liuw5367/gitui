@@ -1,3 +1,4 @@
+import { command } from "../settings/commands";
 import { buttonGroups } from "../ui/menu";
 import { MenuTrigger } from "../ui/MenuTrigger";
 import { diffStyles } from "../ui/diff/display";
@@ -630,6 +631,17 @@ export function MergeViewer(p: { w: Workbench; conflict: Conflict; source: Merge
       blockPick(i, selectionSides({ text: candidate()! }));
     else if (id === "auto") blockPick(i, selectionSides(autoPick(b)));
   }
+  const canSuggest = () => w.canNavigate() && !!editableBlock() && !resolvedAt(index());
+  command(
+    "mergeSuggestion",
+    () => chooseResult("simple"),
+    () => canSuggest() && candidate() !== undefined,
+  );
+  command(
+    "autoMerge",
+    () => chooseResult("auto"),
+    () => canSuggest() && !!autoPick(source.blocks[index()]),
+  );
   function blockActions() {
     const b = source.blocks[index()];
     const accept = [
