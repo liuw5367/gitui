@@ -3,61 +3,127 @@ import type { Commit } from "./parse";
 export interface Lane {
   column: number;
   merge: boolean;
-  // 与 incoming、outgoing 同序的目标提交，列号复用后不能据颜色判定关联路径。
+  // 目标 SHA 描述拓扑。色号跟随第一父链，不能用色号或列号判断亲缘关系。
   incomingIds: string[];
   outgoingIds: string[];
   incoming: number[];
   outgoing: number[];
+  tone: number;
+  incomingTones: number[];
+  outgoingTones: number[];
 }
+
+export interface GraphBoundary {
+  ids: string[];
+  tones: number[];
+}
+export const emptyBoundary = (): GraphBoundary => ({ ids: [], tones: [] });
 
 // 活动列仍跟踪所有父提交。仅为可见列保留逐行的竖线坐标，避免宽分支图重复复制整行。
 export function graph(
   items: Pick<Commit, "sha" | "parents">[],
   visible = 9,
-  seed: string[] = [],
-  boundary?: string[],
+  seed = emptyBoundary(),
+  boundary?: GraphBoundary,
   firstParent = false,
 ) {
   const result = new Map<string, Lane>();
   const columns = new Map<string, number>();
-  const lanes = seed.slice();
+  const lanes = seed.ids.slice(),
+    tones = seed.tones.slice();
   let free = 0;
   lanes.forEach((id, i) => {
     if (id) columns.set(id, i);
   });
   while (lanes[free]) free++;
-  function occupy(id: string, i: number) {
+  function occupy(id: string, i: number, tone: number) {
     columns.set(id, i);
     lanes[i] = id;
+    tones[i] = tone;
     while (lanes[free]) free++;
     return i;
   }
-  function allocate(id: string) {
-    return columns.get(id) ?? occupy(id, free);
+  function start(id: string, i: number) {
+    // 主线固定为蓝色，旁线以分叉点的目标为起点。避开相邻的活动线，即使列号复用也能分辨。
+    let tone = 0;
+    if (i) {
+      for (let j = 0; j < id.length; j++) tone = (tone * 31 + id.charCodeAt(j)) % 7;
+      tone++;
+      while ((lanes[i - 1] && tones[i - 1] === tone) || (lanes[i + 1] && tones[i + 1] === tone))
+        tone = (tone % 7) + 1;
+    }
+    return occupy(id, i, tone);
+  }
+  function fork(id: string, column: number) {
+    const existing = columns.get(id);
+    if (existing !== undefined) return existing;
+    if (!lanes[column]) return start(id, column);
+    // 优先选择相邻空列；避免仅为缩短一条线把节点推到画布外。翻页预计算也使用相同的搜索范围。
+    for (let d = 1; d < 9; d++) {
+      const right = column + d,
+        left = column - d;
+      if (right < 9 && !lanes[right]) return start(id, right);
+      if (left >= 0 && left < 9 && !lanes[left]) return start(id, left);
+    }
+    return start(id, free);
   }
   for (const c of items) {
     const incoming: number[] = [];
     for (let i = 0; i < visible && i < lanes.length; i++) if (lanes[i]) incoming.push(i);
     const incomingIds = incoming.map((i) => lanes[i]);
-    const column = allocate(c.sha);
+    const incomingTones = incoming.map((i) => tones[i]);
+    const column = columns.get(c.sha) ?? start(c.sha, free);
+    const tone = tones[column];
     columns.delete(c.sha);
     lanes[column] = "";
     free = Math.min(free, column);
-    if (c.parents.length && !columns.has(c.parents[0])) occupy(c.parents[0], column);
+    if (c.parents.length && !columns.has(c.parents[0])) occupy(c.parents[0], column, tone);
     const outgoingIds = firstParent ? c.parents.slice(0, 1) : c.parents;
-    const outgoing = outgoingIds.map(allocate);
+    const outgoing = outgoingIds.map((id) => fork(id, column));
     result.set(c.sha, {
       column,
+      tone,
       incoming,
       outgoing,
       incomingIds,
       outgoingIds,
+      incomingTones,
+      outgoingTones: outgoing.map((i) => tones[i]),
       merge: c.parents.length > 1,
     });
   }
   if (boundary) {
     while (lanes.length && !lanes[lanes.length - 1]) lanes.pop();
-    for (const id of lanes) boundary.push(id);
+    boundary.ids = lanes;
+    boundary.tones = tones.slice(0, lanes.length);
   }
   return result;
+}
+
+export interface GraphFocus {
+  sha: string;
+  index: number;
+  parents: Set<string>;
+  hover: boolean;
+}
+// 父线从焦点行向下延伸。其他提交即使指向同一祖先，也不属于焦点的出边。
+export function focusedEdge(
+  focus: GraphFocus | undefined,
+  index: number,
+  target: string,
+  outgoing: boolean,
+) {
+  if (!focus) return false;
+  if (target === focus.sha) return index <= focus.index;
+  return focus.parents.has(target) && (outgoing ? index === focus.index : index > focus.index);
+}
+export function graphWidth(rows: Map<string, Lane>, limit: number) {
+  let last = 0;
+  for (const row of rows.values()) {
+    last = Math.max(last, row.column);
+    for (const col of row.incoming) last = Math.max(last, col);
+    for (const col of row.outgoing) last = Math.max(last, col);
+    if (last >= limit - 1) return 16 + 12 * (limit - 1);
+  }
+  return 16 + 12 * last;
 }

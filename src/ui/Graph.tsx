@@ -1,5 +1,5 @@
 import { Canvas, colorScheme } from "nsh";
-import type { Lane } from "../git/graph";
+import { focusedEdge, type GraphFocus, type Lane } from "../git/graph";
 import { colors, layout } from "../design/theme";
 
 const dark = [
@@ -28,7 +28,8 @@ export function Graph(p: {
   head?: boolean;
   parent?: boolean;
   child?: boolean;
-  focus: Set<string>;
+  focus?: GraphFocus;
+  index: number;
   selected?: boolean;
 }) {
   return (
@@ -38,38 +39,42 @@ export function Graph(p: {
         const row = p.row,
           mid = height / 2,
           bend = height * 0.75;
-        const x = (i: number) => 7 + i * 12;
+        const x = (i: number) => 8 + i * 12;
         const palette = colorScheme() === "dark" ? dark : light;
         const color = (i: number) => palette[i % palette.length];
         const node = x(row.column);
-        function edge(id: string) {
-          const active = p.focus.has(id);
-          ctx.lineWidth = active ? 3 : 1.8;
-          ctx.globalAlpha = p.focus.size && !active ? 0.48 : 1;
+        const outside = node + 6 > p.width;
+        function edge(id: string, outgoing: boolean, tone: number) {
+          const active = focusedEdge(p.focus, p.index, id, outgoing);
+          ctx.lineWidth = active ? 2.8 : 1.6;
+          ctx.globalAlpha = active || !p.focus ? 1 : p.focus.hover ? 0.38 : 0.72;
+          ctx.strokeStyle = color(tone);
+          ctx.beginPath();
         }
         for (const [index, i] of row.incoming.entries()) {
-          edge(row.incomingIds[index]);
-          ctx.beginPath();
-          ctx.strokeStyle = color(i);
+          if (x(i) > p.width) continue;
+          edge(row.incomingIds[index], false, row.incomingTones[index]);
           ctx.moveTo(x(i), 0);
           ctx.lineTo(x(i), i === row.column ? mid : height);
           ctx.stroke();
         }
-        // 窄栏外的节点不连到错误列。仍绘制窗口内的贯穿线，并在边缘标注溢出。
-        if (node + 5 > p.width) {
-          ctx.fillStyle = colors().accent;
-          ctx.fillRect(p.width - 4, mid - 3, 4, 6);
-          return;
-        }
+        // 窗口外的节点仍可能回到可见父列。仅裁剪连接线，不能丢掉这一段或伪造边缘节点。
         for (const [index, i] of row.outgoing.entries()) {
-          edge(row.outgoingIds[index]);
-          ctx.beginPath();
-          ctx.strokeStyle = color(i);
-          ctx.moveTo(node, mid);
-          ctx.bezierCurveTo(node, bend, x(i), bend, x(i), height);
+          if (outside && x(i) > p.width) continue;
+          edge(row.outgoingIds[index], true, row.outgoingTones[index]);
+          const from = Math.min(node, p.width + 4),
+            to = Math.min(x(i), p.width + 4);
+          ctx.moveTo(from, mid);
+          if (from === to) ctx.lineTo(to, height);
+          else ctx.bezierCurveTo(from, bend, to, bend, to, height);
           ctx.stroke();
         }
         ctx.globalAlpha = 1;
+        if (outside) {
+          ctx.fillStyle = p.selected || p.head ? colors().accent : color(row.tone);
+          ctx.fillRect(p.width - 4, mid - 3, 4, 6);
+          return;
+        }
         const ring = (radius: number, tint: string, width: number) => {
           ctx.beginPath();
           ctx.arc(node, mid, radius, 0, Math.PI * 2);
@@ -77,14 +82,16 @@ export function Graph(p: {
           ctx.lineWidth = width;
           ctx.stroke();
         };
-        if (p.selected) ring(6, colors().accent, 2);
-        else if (p.parent || p.child) ring(5.5, p.parent ? colors().accent : color(row.column), 1);
-        const tint = p.head ? colors().accent : color(row.column);
+        if (p.selected) ring(6.4, colors().accent, 1.8);
+        else if (p.focus?.index === p.index) ring(6, colors().accent, 1.5);
+        else if (p.parent || p.child) ring(5.5, p.parent ? colors().accent : color(row.tone), 1);
+        const tint = p.head ? colors().accent : color(row.tone);
         ctx.beginPath();
-        ctx.arc(node, mid, 3.4, 0, Math.PI * 2);
+        const radius = p.head ? 4.1 : row.merge ? 3.8 : 3;
+        ctx.arc(node, mid, radius, 0, Math.PI * 2);
         ctx.fillStyle = row.merge ? colors().canvas : tint;
         ctx.fill();
-        ring(3.4, tint, p.head ? 2.4 : 1.4);
+        ring(radius, tint, row.merge || p.head ? 2 : 1.2);
         if (p.head) ring(1.3, row.merge ? tint : colors().canvas, 1.4);
       }}
     />

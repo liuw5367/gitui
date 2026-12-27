@@ -88,8 +88,19 @@ export function visibleBadges(items: Badge[], wide: boolean) {
   return visible;
 }
 
+// 分支前缀通常相同，窄标签优先显示能区分任务的末段，完整引用仍在提示和菜单中。
+export function badgeName(ref: Badge, compact: boolean) {
+  const name = ref.kind === "Remotes" ? ref.name.slice(ref.name.indexOf("/") + 1) : ref.name;
+  const limit = compact ? 7 : 13;
+  if (Array.from(name).length <= limit) return name;
+  const last = name.slice(name.lastIndexOf("/") + 1);
+  if (last !== name && Array.from(last).length <= limit) return last;
+  const chars = Array.from(name);
+  return chars.slice(0, compact ? 1 : 4).join("") + "…" + chars.slice(compact ? -4 : -8).join("");
+}
 export function RefBadges(p: {
   lane?: number;
+  narrow?: boolean;
   items: Badge[];
   wide: boolean;
   head: boolean;
@@ -146,16 +157,18 @@ export function RefBadges(p: {
                 backgroundColor: palette()[index() + 1],
               }}
             >
-              <If when={ref().mergedRemote}>
+              <If when={ref().mergedRemote && !p.narrow}>
                 <Icon name="Cloud" size={11} color={palette()[index()]} />
               </If>
-              <Icon
-                name={
-                  ref().kind === "Tags" ? "Tag" : ref().kind === "Remotes" ? "Cloud" : "GitBranch"
-                }
-                size={11}
-                color={palette()[index()]}
-              />
+              <If when={!p.narrow || ref().kind === "Tags"}>
+                <Icon
+                  name={
+                    ref().kind === "Tags" ? "Tag" : ref().kind === "Remotes" ? "Cloud" : "GitBranch"
+                  }
+                  size={11}
+                  color={palette()[index()]}
+                />
+              </If>
               <Text
                 style={{
                   color: palette()[index()],
@@ -167,9 +180,7 @@ export function RefBadges(p: {
                   textOverflow: "ellipsis",
                 }}
               >
-                {ref().kind === "Remotes"
-                  ? ref().name.slice(ref().name.indexOf("/") + 1)
-                  : ref().name}
+                {badgeName(ref(), !p.wide || visible().length > 1)}
               </Text>
             </View>
           );

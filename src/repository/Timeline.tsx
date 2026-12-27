@@ -11,7 +11,7 @@ import { t } from "../settings/i18n";
 import { settings } from "../settings/store";
 import { formatDate } from "../settings/format";
 import { context, refMenu } from "./BranchMenu";
-import { graph } from "../git/graph";
+import { graph, graphWidth as laneWidth } from "../git/graph";
 import { groupBadges, RefBadges } from "../ui/RefBadges";
 import { Graph } from "../ui/Graph";
 import { HistorySha } from "../ui/Sha";
@@ -186,13 +186,16 @@ export function Timeline(p: { w: Workbench }) {
       }
     return result;
   });
+  const hover = signal("");
   const focus = computed(() => {
-    const selected = p.w.selected();
-    return new Set(
-      selected && lanes().has(selected.sha)
-        ? [selected.sha, ...(lanes().get(selected.sha)?.outgoingIds ?? [])]
-        : [],
-    );
+    const over = hover();
+    const sha = (over && lanes().has(over) ? over : p.w.selected()?.sha) ?? "";
+    const lane = lanes().get(sha);
+    if (!lane) return;
+    const index = stashes().has(sha)
+      ? stashRows().findIndex((s) => s.sha === sha)
+      : p.w.historyIndex(sha) + stashRows().length;
+    return { sha, index, parents: new Set(lane.outgoingIds), hover: sha === over };
   });
   function describe(id: string) {
     const title = p.w.history()[p.w.historyIndex(id)]?.title;
@@ -224,19 +227,7 @@ export function Timeline(p: { w: Workbench }) {
         })),
       );
   }
-  const graphWidth = computed(() =>
-    Math.min(
-      wide() ? 100 : 48,
-      16 +
-        12 *
-          Math.max(
-            0,
-            ...Array.from(lanes().values(), (l) =>
-              Math.max(l.column, ...l.incoming, ...l.outgoing),
-            ),
-          ),
-    ),
-  );
+  const graphWidth = computed(() => laneWidth(lanes(), wide() ? 9 : narrow() ? 4 : 6));
   const badges = computed(() => groupBadges(p.w.refs()));
   // 刷新时按可见行定位，保持分支目标、提交多选及当前比较不变。
   effect(() => {
@@ -586,6 +577,7 @@ export function Timeline(p: { w: Workbench }) {
             each={historyRows()}
             onViewableItemsChange={({ viewableItems }) => {
               if (!viewableItems.length) return;
+              hover.set("");
               const indices = viewableItems.map((item) => item.index);
               const first = Math.min(...indices),
                 last = Math.max(...indices);
@@ -693,6 +685,10 @@ export function Timeline(p: { w: Workbench }) {
                   >
                     <View
                       accessibilityLabel="Commit graph"
+                      onMouseEnter={() => hover.set(c().sha)}
+                      onMouseLeave={() => {
+                        if (hover() === c().sha) hover.set("");
+                      }}
                       tooltip={
                         <Hint
                           label={[
@@ -721,15 +717,16 @@ export function Timeline(p: { w: Workbench }) {
                       }
                     >
                       <Graph
+                        index={index()}
                         focus={focus()}
                         child={
                           !!children()
-                            .get(p.w.selected()?.sha ?? "")
+                            .get(focus()?.sha ?? "")
                             ?.includes(c().sha)
                         }
                         row={lanes().get(c().sha)!}
                         width={graphWidth()}
-                        parent={parents().has(c().sha)}
+                        parent={focus()?.parents.has(c().sha)}
                         selected={p.w.selected()?.sha === c().sha}
                         head={c().sha === p.w.headSha()}
                       />
@@ -737,7 +734,8 @@ export function Timeline(p: { w: Workbench }) {
                   </If>
                   <If when={c().sha === p.w.headSha() || badges().has(c().sha)}>
                     <RefBadges
-                      lane={lanes().get(c().sha)?.column}
+                      lane={lanes().get(c().sha)?.tone}
+                      narrow={narrow()}
                       context={p.w.fileScope() ? undefined : refActions}
                       head={c().sha === p.w.headSha()}
                       items={badges().get(c().sha) ?? []}

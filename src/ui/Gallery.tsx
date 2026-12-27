@@ -3,6 +3,8 @@ import { DocumentModes, type DocumentMode } from "./files/DocumentModes";
 import { ControlStates } from "./ControlStates";
 import { Heading, footer, surface, dialogField } from "./Dialog";
 import { Check, selectionState } from "./Check";
+import { graph } from "../git/graph";
+import { Graph } from "./Graph";
 import { RefBadges } from "./RefBadges";
 import { CommitBar } from "./CommitBar";
 import { MergeGallery } from "./diff/MergeGallery";
@@ -229,11 +231,13 @@ const samples: Change[] = [
 ];
 
 function GitExamples() {
+  const merge = graph([{ sha: "tip", parents: ["main", "side"] }]).get("tip")!;
   const sha = "1a527a90123456789abcdef0123456789abcdef0";
   return (
     <View>
       <Section name="Commit">
         <View class="flex-row items-center gap-2">
+          <Graph row={merge} width={28} index={0} head selected />
           <Label text="History" grow />
           <RefBadges
             head

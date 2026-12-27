@@ -1,5 +1,5 @@
 import { test, expect } from "nsh/test";
-import { graph } from "../src/git/graph";
+import { graph, emptyBoundary } from "../src/git/graph";
 import { shortSha, fullObjectId } from "../src/git/parse";
 
 test("merge lanes converge on the same ancestor", () => {
@@ -98,8 +98,8 @@ test("an evicted merge page preserves incoming lanes across both sides of a fork
     { sha: "r", parents: [] },
   ];
   const full = graph(rows);
-  const seed: string[] = [];
-  graph(rows.slice(0, 2), 0, [], seed);
+  const seed = emptyBoundary();
+  graph(rows.slice(0, 2), 0, undefined, seed);
   const tail = rows.slice(2);
   expect(graph(tail).get("c")!.column).toBe(0);
   expect(full.get("c")!.column).toBe(2);
@@ -245,10 +245,10 @@ test("exclusive history keeps both directions pinned to object IDs across filter
 });
 
 test("first-parent graph retains merge shape without a phantom second lane across pages", () => {
-  const seed: string[] = [];
-  const start = graph([{ sha: "tip", parents: ["a", "b"] }], 9, [], seed, true);
+  const seed = emptyBoundary();
+  const start = graph([{ sha: "tip", parents: ["a", "b"] }], 9, undefined, seed, true);
   expect(start.get("tip")!.merge).toBe(true);
-  expect(seed.join()).toBe("a");
+  expect(seed.ids.join()).toBe("a");
   const tail = graph(
     [
       { sha: "a", parents: [] },
@@ -262,4 +262,32 @@ test("first-parent graph retains merge shape without a phantom second lane acros
   expect(tail.get("a")!.incomingIds.join()).toBe("a");
   expect(tail.get("other")!.outgoingIds.join()).toBe("b");
   expect(tail.get("other")!.incomingIds.length).toBe(0);
+});
+
+import { focusedEdge, graphWidth } from "../src/git/graph";
+test("side branches use nearby space and preserve first-parent colors through eviction", () => {
+  const rows = [
+    { sha: "merge", parents: ["trunk", "one", "two", "three"] },
+    { sha: "one", parents: ["trunk"] },
+    { sha: "three", parents: ["next", "side"] },
+    { sha: "next", parents: ["trunk"] },
+    { sha: "side", parents: ["two"] },
+  ];
+  const full = graph(rows);
+  const fork = full.get("three")!;
+  expect(fork.outgoing).toEqual([3, 4]);
+  expect(fork.tone).toBe(full.get("next")!.tone);
+  expect(fork.tone === full.get("side")!.tone).toBe(false);
+  const seed = emptyBoundary();
+  graph(rows.slice(0, 3), 0, undefined, seed);
+  expect(graph(rows.slice(3), 9, seed).get("side")).toEqual(full.get("side"));
+  expect(graphWidth(full, 4)).toBe(52);
+});
+test("focus stops at a shared parent and ignores sibling edges", () => {
+  const focus = { sha: "merge", index: 2, parents: new Set(["left", "right"]), hover: true };
+  expect(focusedEdge(focus, 1, "merge", true)).toBe(true);
+  expect(focusedEdge(focus, 2, "left", true)).toBe(true);
+  expect(focusedEdge(focus, 3, "right", false)).toBe(true);
+  expect(focusedEdge(focus, 3, "right", true)).toBe(false);
+  expect(focusedEdge(focus, 1, "left", false)).toBe(false);
 });

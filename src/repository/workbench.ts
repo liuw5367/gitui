@@ -13,7 +13,7 @@ import {
   type CommitPlan,
 } from "../git/commitScope";
 import { rangeDetails, fromBase, type Range } from "../git/range";
-import { graph } from "../git/graph";
+import { graph, emptyBoundary, type GraphBoundary } from "../git/graph";
 import { readHistoryPage, type HistoryRequest } from "./historyPage";
 import { Trail, type Visit } from "./trail";
 import { partial, StalePartialPreview, type PartialAction } from "../git/partial";
@@ -1029,10 +1029,10 @@ export class Workbench extends Session {
   historyReset = signal(0);
   scrollAnchor = signal<{ sha: string } | null>(null);
   private pages: Commit[][] = [];
-  graphSeed = signal<string[]>([]);
-  private boundaries = new Map<number, string[]>();
+  graphSeed = signal(emptyBoundary());
+  private boundaries = new Map<number, GraphBoundary>();
   private resetGraph() {
-    this.graphSeed.set([]);
+    this.graphSeed.set(emptyBoundary());
     this.boundaries.clear();
   }
   private windowOptions = settings().performance;
@@ -1101,8 +1101,15 @@ export class Workbench extends Session {
             : [page.rows];
         const trimmed = pages.length > limit;
         // 首屏的 stash 也会占用列。淘汰顶部页时只保存仍在延伸的父 SHA，不保留旧行。
-        if (!append && !newer) this.resetGraph();
-        else if (newer) this.graphSeed.set(this.boundaries.get(offset) ?? []);
+        if (!append && !newer) {
+          // 原页未变时保留页首正在延伸的线路，避免深页刷新后所有颜色和列号从头分配。
+          const samePage =
+            refreshTop &&
+            offset === this.start() &&
+            page.rows.length === this.pages[0]?.length &&
+            page.rows.every((r, i) => r.sha === this.pages[0][i].sha);
+          if (!samePage) this.resetGraph();
+        } else if (newer) this.graphSeed.set(this.boundaries.get(offset) ?? emptyBoundary());
         else if (
           trimmed &&
           !query.file &&
@@ -1117,10 +1124,10 @@ export class Workbench extends Session {
                   parents: s.parent ? [s.parent] : [],
                 }))
               : [];
-          const seed: string[] = [];
+          const seed = emptyBoundary();
           graph([...prefix, ...pages[0]], 0, this.graphSeed(), seed, query.options.firstParent);
           this.graphSeed.set(seed);
-          if (seed.length <= 1024) {
+          if (seed.ids.length <= 1024) {
             this.boundaries.set(this.start() + pageSize, seed);
             if (this.boundaries.size > 16)
               this.boundaries.delete(this.boundaries.keys().next().value!);

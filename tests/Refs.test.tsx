@@ -106,3 +106,10 @@ test("history merges a local branch only with its upstream on the same commit", 
   );
   expect(groupBadges([local("main"), remote]).get(remote.sha)!.length).toBe(2);
 });
+
+import { badgeName } from "../src/ui/RefBadges";
+test("compact reference labels keep the distinctive suffix", () => {
+  expect(badgeName(local("feature/auth"), true)).toBe("auth");
+  expect(badgeName(local("release-2026-1234"), true)).toBe("r…1234");
+  expect(badgeName(local("topic"), false)).toBe("topic");
+});
