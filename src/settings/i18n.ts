@@ -387,7 +387,7 @@ const zh: Record<string, string> = {
   "Rename branch": "重命名分支",
   "Delete branch": "删除分支",
   "Merge into current": "合并到当前分支",
-  "Rebase current onto": "将当前分支变基到",
+  "Show Repository at Revision": "浏览此提交的仓库",
   Revert: "还原提交",
   "Reset soft": "软重置",
   "Reset mixed": "混合重置",

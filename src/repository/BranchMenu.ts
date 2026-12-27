@@ -190,8 +190,17 @@ export function context(w: Workbench, target: Target, e: ContextMenuEvent, copy:
       },
     !multiple && {
       label: t("Compare with Working Tree"),
-      onSelect: () => w.compare({ from: endpoint(target.sha), to: null }),
+      onSelect: () => w.compareBranch({ from: endpoint(target.sha), to: null }),
     },
+    !multiple &&
+      commits.length > 0 && {
+        label: t("Show Repository at Revision"),
+        onSelect: () => {
+          w.select(commits[0]);
+          w.tree.set(true);
+          w.showTab("Commit");
+        },
+      },
     ...refs,
     refs.length > 0 && separator,
     commits.length > 0 &&
@@ -238,7 +247,15 @@ export function context(w: Workbench, target: Target, e: ContextMenuEvent, copy:
         const ids = multiple ? selected.map((c) => c.sha) : [target.sha];
         void w.read(
           "Copy commit message",
-          (git) => git.run(["log", "--no-walk=unsorted", "--format=%B", ...ids, "--"]),
+          (git) =>
+            git.run([
+              "log",
+              "--no-show-signature",
+              "--no-walk=unsorted",
+              "--format=%B",
+              ...ids,
+              "--",
+            ]),
           (text) => copy(text.trimEnd()),
         );
       },
