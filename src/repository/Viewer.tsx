@@ -1,3 +1,4 @@
+import { FileNavigation } from "./FileNavigation";
 import { DocumentModes, type DocumentMode } from "../ui/files/DocumentModes";
 import { VersionActions } from "../ui/files/VersionActions";
 import { svgPath } from "../ui/diff/SvgPreview";
@@ -162,6 +163,19 @@ function Preview(p: {
     }
   });
   const { searchOpen, SearchBar } = diffSearch(patch, actions.hunks, nav);
+  const showHistory = () =>
+    !w.selectedStash() &&
+    (!file()?.range || !!file()?.range?.to) &&
+    file()?.source !== "untracked" &&
+    file()?.source !== "conflict" &&
+    !file()?.submodule &&
+    !mergeHeader();
+  const compactNav = () =>
+    width() < 650 &&
+    !covered() &&
+    !mergeHeader() &&
+    w.reviewOrder().length > 1 &&
+    w.reviewOrder().some((f) => f.path === file()?.path);
   const canJump = () => shortcutEnabled() && !!patch();
   shortcut("next", () => void nav.jump(true), { when: "notEditing" }, canJump);
   shortcut("previous", () => void nav.jump(false), { when: "notEditing" }, canJump);
@@ -455,6 +469,19 @@ function Preview(p: {
                 borderColor: colors().line,
               }}
             >
+              <If when={file()?.source !== "conflict" && !mergeHeader() && !covered()}>
+                <FileNavigation
+                  narrow={compactNav()}
+                  history={showHistory() ? () => w.follow(file()) : undefined}
+                  find={patch() ? () => searchOpen.set(!searchOpen()) : undefined}
+                  files={w.reviewOrder()}
+                  current={file()}
+                  samePath={w.tab() === "Changes" && w.lists().staging}
+                  enabled={shortcutEnabled() && !w.writing()}
+                  open={(f) => w.reviewFile(f)}
+                  last={nav.current() === nav.stats().hunks - 1}
+                />
+              </If>
               <If when={patch() && nav.stats().hunks}>
                 <View
                   testID="diff-line-stats"
@@ -506,7 +533,7 @@ function Preview(p: {
                   action={() => rendered.set(!rendered())}
                 />
               </If>
-              <If when={!!patch() && !rendered()}>
+              <If when={!!patch() && !rendered() && !compactNav()}>
                 <Button
                   compact
                   label="Find in Changes"
@@ -515,16 +542,7 @@ function Preview(p: {
                   action={() => searchOpen.set(!searchOpen())}
                 />
               </If>
-              <If
-                when={
-                  !w.selectedStash() &&
-                  (!file().range || !!file().range?.to) &&
-                  file().source !== "untracked" &&
-                  file().source !== "conflict" &&
-                  !file().submodule &&
-                  !mergeHeader()
-                }
-              >
+              <If when={showHistory() && !compactNav()}>
                 <Button
                   compact
                   icon="RotateCcwClock"

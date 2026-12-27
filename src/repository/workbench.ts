@@ -559,6 +559,11 @@ export class Workbench extends Session {
   leaveCommit() {
     if (this.tab() === "Commit") this.switchPanel(this.beforeCommit);
   }
+  reviewOrder = signal<Change[]>([]);
+  reviewFile(file: Change) {
+    this.revealChange.set(file);
+    this.showFile(file);
+  }
   revealChange = signal<Change | null>(null);
   showInChanges(path: string) {
     const file = this.files().find((f) => f.path === path);
@@ -632,6 +637,7 @@ export class Workbench extends Session {
     this.displayed = { text: "" };
     this.search.set("");
     this.appliedPaths = [];
+    this.reviewOrder.set([]);
     this.trail.clear();
     this.comparisonOrigin = undefined;
     this.resetGraph();
@@ -1692,6 +1698,7 @@ export class Workbench extends Session {
         return [rows, lists, state, stale, counts, resume] as const;
       },
       ([rows, lists, state, stale, counts, resume]) => {
+        const priorOrder = this.reviewOrder();
         this.changeCount.set(counts);
         this.commitState.set(state);
         // 补丁新增文件仍是未跟踪状态，和拖入活动列表一样只记录归属。
@@ -1765,7 +1772,9 @@ export class Workbench extends Session {
         }
         if (next) this.showFile(next);
         else if (active && active.source !== "commit") {
-          const file = nextChange(active, previous, rows) ?? null;
+          const order = priorOrder;
+          const file = nextChange(active, order.length ? order : previous, rows) ?? null;
+          if (file && file.path !== active.path) this.revealChange.set(file);
           const same = file && identity(file) === identity(active);
           const hunk = same ? this.diffHunk : undefined;
           this.showFile(

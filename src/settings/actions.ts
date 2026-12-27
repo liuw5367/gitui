@@ -26,6 +26,8 @@ export const actions = {
   ],
   commit: ["Commit", "Commit checked files", "提交所选文件", "mod+enter"],
   save: ["Editor", "Save file", "保存文件", "mod+s"],
+  previousFile: ["Diff viewer", "Previous File", "上一个文件", windows ? "" : "mod+shift+["],
+  nextFile: ["Diff viewer", "Next File", "下一个文件", windows ? "" : "mod+shift+]"],
   previous: ["Diff viewer", "Previous Change", "上一处变更", "mod+["],
   next: ["Diff viewer", "Next Change", "下一处变更", "mod+]"],
   previousConflict: ["Merge", "Previous conflict", "上一个冲突", "mod+alt+["],
@@ -107,6 +109,8 @@ export function parseKeys(value?: Partial<Bindings>): Bindings {
   // 升级时保留已有的自定义绑定，冲突的新默认键留空。
   const saved = new Set(ids.map((id) => value?.[id]).filter(Boolean));
   for (const id of [
+    "previousFile",
+    "nextFile",
     "sidebar",
     "switchBranch",
     "activity",

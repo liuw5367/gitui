@@ -46,6 +46,7 @@ export async function reveal(paths: string[]) {
 
 export function FileTree(p: {
   groups: Group[];
+  onReviewOrder?: (files: Change[]) => void;
   state?: FileTreeState;
   workViews?: Map<string, FileTreeState>;
   select: (file: Change) => void;
@@ -115,6 +116,29 @@ export function FileTree(p: {
     kind.set("all");
     search("");
   }
+  // 审查顺序遵循当前筛选与目录排序，不受折叠影响。只在有消费者时建立。
+  const scope = computed(() => {
+    const current = p.current;
+    const groups = filtered();
+    const list =
+      current &&
+      groups.find((g) => g.listId && g.files.some((f) => identity(f) === identity(current)));
+    return list || groups;
+  });
+  effect(() => {
+    if (!p.onReviewOrder) return;
+    const group = scope();
+    const files = rows(
+      Array.isArray(group) ? group : [group],
+      mode(),
+      filter(),
+      new Set(),
+      false,
+    ).flatMap((row) =>
+      row.file && row.file.source !== "conflict" && !row.file.path.endsWith("/") ? [row.file] : [],
+    );
+    untracked(() => p.onReviewOrder?.(files));
+  });
   const visible = computed(() =>
     rows(filtered(), mode(), filter(), closed(), !!(p.check || p.context), rootOnly(), !p.rootOnly),
   );
@@ -255,10 +279,12 @@ export function FileTree(p: {
       anchor.set("");
       return;
     }
-    const group = p.groups.find((g) => g.files.some((file) => file.path === path));
+    const matches = (file: Change) =>
+      p.samePath ? file.path === path : !!p.current && identity(file) === identity(p.current);
+    const group = p.groups.find((g) => g.files.some(matches));
     if (!group) return;
     revealed = path;
-    if (p.check) kind.set("all");
+    if (p.check && !filtered().some((g) => g.files.some((f) => f.path === path))) kind.set("all");
     if (!path.toLowerCase().includes(query().trim().toLowerCase())) search("");
     const groupId = groupKey(group);
     const next = new Set(closed());
@@ -272,7 +298,7 @@ export function FileTree(p: {
       changed = true;
     }
     if (changed) closed.set(next);
-    const row = visible().find((item) => item.file?.path === path);
+    const row = visible().find((item) => item.file && matches(item.file));
     if (!row || (cursor() === row.id && selected().has(row.id))) return;
     selected.set(new Set([row.id]));
     cursor.set(row.id);

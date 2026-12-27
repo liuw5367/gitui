@@ -24,6 +24,8 @@ const zh: Record<string, string> = {
   "Copy Commit Hashes": "复制提交哈希列表",
   "Copy Short Commit Hash": "复制短提交哈希",
   "Copy Commit Messages": "复制多条提交信息",
+  "Previous File": "上一个文件",
+  "Next File": "下一个文件",
   "Only in": "仅存在于",
   "Show Tag Details": "查看标签详情",
   "Delete local tag": "删除本地标签",

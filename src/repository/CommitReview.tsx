@@ -1,3 +1,4 @@
+import { FileNavigation } from "./FileNavigation";
 import { VersionActions } from "../ui/files/VersionActions";
 import { RenderedPreview } from "../ui/diff/RenderedPreview";
 import { svgPath } from "../ui/diff/SvgPreview";
@@ -266,6 +267,13 @@ export function CommitReview(p: { w: Workbench; amend: string }) {
                 </View>
                 <View class="flex-1 gap-2">
                   <View class="flex-row items-center gap-1">
+                    <FileNavigation
+                      files={data().files}
+                      current={current()}
+                      enabled={!w.writing()}
+                      open={(f) => show(data(), f)}
+                      last={nav.current() === nav.stats().hunks - 1}
+                    />
                     <If when={current()} else={<Label text={t("No differences")} />}>
                       {(file) => <CopyPath path={file().path} oldPath={file().oldPath} bold />}
                     </If>

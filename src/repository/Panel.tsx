@@ -728,7 +728,8 @@ export function Panel(p: { openLinked: (path: string) => void; w: Workbench; wid
               : undefined
           }
           error={(Menu) => w.errors.update((old) => ({ ...old, Menu }))}
-          revealCurrent={changes() && !!w.revealChange()}
+          onReviewOrder={w.reviewOrder.set}
+          revealCurrent={!!w.revealChange()}
           current={w.active()}
           pin={
             changes()
