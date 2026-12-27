@@ -615,7 +615,7 @@ await app.waitFor("Tab 空目录/empty.md")
         folder.cleanup()
 
 
-def external():
+def external(deleted=False):
     import threading
     folder, repo, path, git, drive = prepare("external")
     # 截图作为两个进程间的同步点，确保磁盘修改发生在编辑器已写入草稿之后。
@@ -624,7 +624,10 @@ def external():
     def change():
         while not done.wait(.02):
             if marker.exists():
-                path.write_text("external version")
+                if deleted:
+                    path.unlink()
+                else:
+                    path.write_text("external version")
                 return
     worker=threading.Thread(target=change)
     worker.start()
@@ -639,6 +642,16 @@ await app.waitUntil(()=>app.value("File contents")==="my draft")
 await app.screenshot("{marker}")
 await app.wait(350)
 await app.keyboard.press("mod+r")
+""" + ("""
+await app.waitFor("File unavailable on disk")
+await app.waitFor("Save As…")
+await app.press("Copy draft")
+await app.waitUntil(()=>app.clipboard()==="my draft")
+await app.press("Retry")
+await app.wait(250)
+await app.keyboard.press("mod+s")
+await app.waitUntil(()=>app.value("File contents")==="my draft")
+""" if deleted else """
 await app.waitFor("File changed on disk")
 await app.press("Compare with Disk")
 await app.waitFor("Draft diff")
@@ -647,8 +660,9 @@ await app.press("Keep Editor Changes")
 await app.waitUntil(()=>app.value("File contents")==="my draft")
 await app.press("Save")
 await app.waitFor("Saved to working tree")
-""","Changes")
-        assert path.read_text()=="my draft" and git("show",":"+path.name)=="staged"
+"""),"Changes")
+        assert (not path.exists() if deleted else path.read_text()=="my draft")
+        assert git("show",":"+path.name)=="staged"
     finally:
         done.set()
         worker.join()
@@ -657,6 +671,7 @@ await app.waitFor("Saved to working tree")
 
 
 CASES = {
+    "deleted": ("外部删除后保留草稿和暂存区",lambda: external(True)),
     "external": ("外部修改、比较和保留编辑器草稿",external),
     "manage": ("新建、重命名、复制和取消移到废纸篓",manage),
     "markdown": ("原生阅读、分栏和未保存内容",markdown),

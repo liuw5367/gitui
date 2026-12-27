@@ -18,7 +18,10 @@ import { diffStyles } from "../ui/diff/display";
 import { shortcut, shortcutLabel } from "../settings/shortcuts";
 import { t } from "../settings/i18n";
 import { cleanup, effect, untracked, keymap, signal, Scroll, View } from "nsh";
-import { Menu } from "nsh/desktop";
+import { exists, writeFile } from "fs/promises";
+import { FeedbackContext } from "../ui/Feedback";
+import { CopyButton } from "../ui/Copy";
+import { Menu, FileDialog } from "nsh/desktop";
 import { Editor, DiffView, type EditorRef } from "nsh/base";
 import type { ContextMenuEvent, ViewRef } from "nsh/types";
 import { UnsupportedDocument, openDocument, saveDocument, type Document } from "../git/editor";
@@ -194,29 +197,53 @@ export function FileEditor(p: {
     preview.set(false);
     note.set("");
   }
-  // 应用重新激活、手动刷新和 Git 写入都会更新工作文件列表。旧读取不能覆盖新标签或新输入。
+  const notify = FeedbackContext();
+  const exporting = signal(false);
+  async function exportDraft() {
+    const file = current();
+    if (!file || exporting()) return;
+    const snapshot = text();
+    exporting.set(true);
+    try {
+      const path = await FileDialog.saveFile({
+        fileName: file.path.split("/").pop(),
+        title: t("Save As…"),
+      });
+      if (!path) return;
+      // 导出独立副本，保留原标签的保存基准和草稿，避免误覆盖外部恢复的文件。
+      if (await exists(path)) throw Error(t("Choose a new file name"));
+      await writeFile(path, snapshot);
+      notify(t("File exported"));
+      w.loadWorkingFiles();
+    } catch (error) {
+      notify(String(error), true);
+    } finally {
+      exporting.set(false);
+    }
+  }
+  function checkDisk() {
+    const file = current();
+    if (!file || w.writing()) return;
+    if (!original()) {
+      if (unsupported() && imagePath(file.path)) loadPicture(file, -1);
+      return;
+    }
+    void w.read(
+      "Disk version",
+      (git) => openDocument(git, file.path).catch(() => null),
+      (disk) => {
+        if (file.path !== current()?.path) return;
+        if (disk) reconcileDisk(disk);
+        else {
+          external.set(null);
+          unavailable.set(true);
+        }
+      },
+    );
+  }
   effect(() => {
     w.workingFiles();
-    untracked(() => {
-      const file = current();
-      if (!file || w.writing()) return;
-      if (!original()) {
-        if (unsupported() && imagePath(file.path)) loadPicture(file, -1);
-        return;
-      }
-      void w.read(
-        "Disk version",
-        (git) => openDocument(git, file.path).catch(() => null),
-        (disk) => {
-          if (file.path !== current()?.path) return;
-          if (disk) reconcileDisk(disk);
-          else {
-            external.set(null);
-            unavailable.set(true);
-          }
-        },
-      );
-    });
+    untracked(checkDisk);
   });
   const tabRefs = new Map<string, ViewRef>();
   cleanup(() => tabRefs.clear());
@@ -465,6 +492,7 @@ export function FileEditor(p: {
       value = text();
     if (!doc || !dirty() || blocked() || reload() || external() || unavailable()) return;
     note.set("");
+    w.cancel("Disk version");
     void w.write(
       "Save file",
       async (git) => {
@@ -483,7 +511,12 @@ export function FileEditor(p: {
       "changes",
     );
   }
-  shortcut("save", save, undefined, () => !!original() && dirty() && !blocked() && !reload());
+  shortcut(
+    "save",
+    save,
+    undefined,
+    () => !!original() && dirty() && !blocked() && !reload() && !external() && !unavailable(),
+  );
   const start = w.editorPath();
   let startLine = w.editorLine();
   w.editorLine.set(null);
@@ -536,7 +569,7 @@ export function FileEditor(p: {
               compact
               icon="RefreshCw"
               label="Reload"
-              disabled={!current() || !!w.writing()}
+              disabled={!current() || !!w.writing() || unavailable()}
               action={() => (dirty() ? reload.set(true) : show(current()!))}
             />
             <Button
@@ -657,6 +690,21 @@ export function FileEditor(p: {
                 text={t(unavailable() ? "File unavailable on disk" : "File changed on disk")}
                 tone="modified"
                 grow
+              />
+              <If when={unavailable()}>
+                <CopyButton label="Copy draft" text={text()} />
+                <Button
+                  small
+                  label="Retry"
+                  disabled={blocked() || w.busy().includes("Disk version")}
+                  action={checkDisk}
+                />
+              </If>
+              <Button
+                small
+                label="Save As…"
+                disabled={exporting()}
+                action={() => void exportDraft()}
               />
               <If when={external()}>
                 <Button

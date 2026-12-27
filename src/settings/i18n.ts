@@ -628,6 +628,8 @@ const zh: Record<string, string> = {
   "Disk version": "磁盘版本",
   "Rendered preview": "渲染预览",
   "Save As…": "另存为…",
+  "Copy draft": "复制草稿",
+  "Choose a new file name": "请选择尚不存在的文件名",
   "File exported": "文件已导出",
   "Version file actions": "版本文件操作",
   "Unsupported SVG · view source": "无法安全预览此 SVG，请查看源码",
