@@ -1015,7 +1015,7 @@ export class Workbench extends Session {
           !query.file &&
           !query.text &&
           !query.authors.length &&
-          !Object.values(query.options).some(Boolean)
+          !Object.entries(query.options).some(([key, value]) => key !== "firstParent" && !!value)
         ) {
           const prefix =
             !this.start() && !query.exclusive && !query.branches.length
@@ -1025,7 +1025,7 @@ export class Workbench extends Session {
                 }))
               : [];
           const seed: string[] = [];
-          graph([...prefix, ...pages[0]], 0, this.graphSeed(), seed);
+          graph([...prefix, ...pages[0]], 0, this.graphSeed(), seed, query.options.firstParent);
           this.graphSeed.set(seed);
           if (seed.length <= 1024) {
             this.boundaries.set(this.start() + pageSize, seed);

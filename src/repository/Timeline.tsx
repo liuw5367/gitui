@@ -145,7 +145,7 @@ export function Timeline(p: { w: Workbench }) {
     !p.w.fileScope() &&
     !p.w.search() &&
     !p.w.authors().length &&
-    !Object.values(p.w.options()).some(Boolean);
+    !Object.entries(p.w.options()).some(([key, value]) => key !== "firstParent" && !!value);
   const picked = computed(() => new Set(p.w.picked().map((item) => item.sha)));
   const stashRows = computed(() =>
     !p.w.start() && !p.w.exclusive() && !p.w.filtered() && showGraph()
@@ -166,8 +166,64 @@ export function Timeline(p: { w: Workbench }) {
     stashRows().length ? [...stashRows(), ...p.w.history()] : p.w.history(),
   );
   const stashes = computed(() => new Map(stashRows().map((row) => [row.sha, row.stash])));
-  const lanes = computed(() => graph(showGraph() ? historyRows() : [], 9, p.w.graphSeed()));
+  const lanes = computed(() =>
+    graph(
+      showGraph() ? historyRows() : [],
+      9,
+      p.w.graphSeed(),
+      undefined,
+      p.w.options().firstParent,
+    ),
+  );
   const parents = computed(() => new Set(p.w.selected()?.parents ?? []));
+  const children = computed(() => {
+    const result = new Map<string, string[]>();
+    for (const c of p.w.history())
+      for (const id of c.parents) {
+        const list = result.get(id) ?? [];
+        list.push(c.sha);
+        result.set(id, list);
+      }
+    return result;
+  });
+  const focus = computed(() => {
+    const selected = p.w.selected();
+    return new Set(
+      selected && lanes().has(selected.sha)
+        ? [selected.sha, ...(lanes().get(selected.sha)?.outgoingIds ?? [])]
+        : [],
+    );
+  });
+  function describe(id: string) {
+    const title = p.w.history()[p.w.historyIndex(id)]?.title;
+    return shortSha(id) + (title ? " · " + title : "");
+  }
+  function navigate(parent: boolean) {
+    const w = p.w,
+      c = w.selected();
+    if (!c || w.selectedStash() || w.fileScope()) return;
+    const ids = parent ? c.parents : (children().get(c.sha) ?? []);
+    const go = (id: string) => {
+      w.actionChoices.set(null);
+      const row = w.history()[w.historyIndex(id)];
+      if (!row) w.jump(id);
+      else {
+        w.select(row);
+        w.target.set({ sha: id });
+      }
+    };
+    if (ids.length === 1) go(ids[0]);
+    else if (ids.length)
+      w.actionChoices.set(
+        ids.map((id, i) => ({
+          id,
+          title: describe(id),
+          detail: t(parent ? "Parent" : "Children") + " " + (i + 1),
+          keywords: id,
+          run: () => go(id),
+        })),
+      );
+  }
   const graphWidth = computed(() =>
     Math.min(
       wide() ? 100 : 48,
@@ -544,8 +600,19 @@ export function Timeline(p: { w: Workbench }) {
             }}
             onLoadMore={() => p.w.loadHistory({ direction: "older" })}
             loadMoreThreshold={1}
+            focusable
+            captureKeys={["left", "right", "up", "down"]}
             onKeyDown={(e) => {
-              if (p.w.filtering()) return;
+              if (
+                p.w.filtering() ||
+                e.isComposing ||
+                e.modifiers.platform ||
+                e.modifiers.alt ||
+                e.modifiers.control
+              )
+                return;
+              if (e.key === "ArrowLeft" || e.key === "ArrowRight")
+                return navigate(e.key === "ArrowLeft");
               const step =
                 e.key === "ArrowUp"
                   ? -1
@@ -602,6 +669,7 @@ export function Timeline(p: { w: Workbench }) {
                 focusable
                 onPress={(e) => {
                   const stash = stashes().get(c().sha);
+                  ref?.focus();
                   if (stash) p.w.selectStash(stash, c());
                   else if (currentRow(c().sha))
                     p.w.select(c(), {
@@ -625,6 +693,16 @@ export function Timeline(p: { w: Workbench }) {
                   >
                     <View
                       accessibilityLabel="Commit graph"
+                      tooltip={
+                        <Hint
+                          label={[
+                            describe(c().sha),
+                            ...c().parents.map(
+                              (id, i) => t("Parent") + " " + (i + 1) + " · " + describe(id),
+                            ),
+                          ].join("\n")}
+                        />
+                      }
                       role="image"
                       testID={"graph:" + shortSha(c().sha)}
                       onContextMenu={
@@ -643,6 +721,12 @@ export function Timeline(p: { w: Workbench }) {
                       }
                     >
                       <Graph
+                        focus={focus()}
+                        child={
+                          !!children()
+                            .get(p.w.selected()?.sha ?? "")
+                            ?.includes(c().sha)
+                        }
                         row={lanes().get(c().sha)!}
                         width={graphWidth()}
                         parent={parents().has(c().sha)}

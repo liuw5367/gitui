@@ -243,3 +243,23 @@ test("exclusive history keeps both directions pinned to object IDs across filter
     expect(args.includes("--all")).toBe(false);
   }
 });
+
+test("first-parent graph retains merge shape without a phantom second lane across pages", () => {
+  const seed: string[] = [];
+  const start = graph([{ sha: "tip", parents: ["a", "b"] }], 9, [], seed, true);
+  expect(start.get("tip")!.merge).toBe(true);
+  expect(seed.join()).toBe("a");
+  const tail = graph(
+    [
+      { sha: "a", parents: [] },
+      { sha: "other", parents: ["b"] },
+    ],
+    9,
+    seed,
+    undefined,
+    true,
+  );
+  expect(tail.get("a")!.incomingIds.join()).toBe("a");
+  expect(tail.get("other")!.outgoingIds.join()).toBe("b");
+  expect(tail.get("other")!.incomingIds.length).toBe(0);
+});

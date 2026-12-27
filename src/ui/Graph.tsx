@@ -2,13 +2,33 @@ import { Canvas, colorScheme } from "nsh";
 import type { Lane } from "../git/graph";
 import { colors, layout } from "../design/theme";
 
-const dark = ["#74baff", "#50d9b0", "#d3a4ff", "#ffb975", "#ff92b2", "#5cd3ea"];
-const light = ["#3383db", "#1aa67d", "#b275de", "#e78c36", "#de6382", "#329db7"];
+const dark = [
+  "#74baff",
+  "#50d9b0",
+  "#d3a4ff",
+  "#ff92b2",
+  "#5cd3ea",
+  "#b8b6ff",
+  "#ffb975",
+  "#c4dc82",
+];
+const light = [
+  "#3383db",
+  "#1aa67d",
+  "#b275de",
+  "#de6382",
+  "#329db7",
+  "#6366cf",
+  "#d87c29",
+  "#809a31",
+];
 export function Graph(p: {
   row: Lane;
   width: number;
   head?: boolean;
   parent?: boolean;
+  child?: boolean;
+  focus: Set<string>;
   selected?: boolean;
 }) {
   return (
@@ -22,8 +42,13 @@ export function Graph(p: {
         const palette = colorScheme() === "dark" ? dark : light;
         const color = (i: number) => palette[i % palette.length];
         const node = x(row.column);
-        ctx.lineWidth = 2;
-        for (const i of row.incoming) {
+        function edge(id: string) {
+          const active = p.focus.has(id);
+          ctx.lineWidth = active ? 3 : 1.8;
+          ctx.globalAlpha = p.focus.size && !active ? 0.48 : 1;
+        }
+        for (const [index, i] of row.incoming.entries()) {
+          edge(row.incomingIds[index]);
           ctx.beginPath();
           ctx.strokeStyle = color(i);
           ctx.moveTo(x(i), 0);
@@ -36,39 +61,31 @@ export function Graph(p: {
           ctx.fillRect(p.width - 4, mid - 3, 4, 6);
           return;
         }
-        if (p.selected) ctx.lineWidth = 3;
-        for (const i of row.outgoing) {
+        for (const [index, i] of row.outgoing.entries()) {
+          edge(row.outgoingIds[index]);
           ctx.beginPath();
           ctx.strokeStyle = color(i);
           ctx.moveTo(node, mid);
           ctx.bezierCurveTo(node, bend, x(i), bend, x(i), height);
           ctx.stroke();
         }
-        if (p.parent || p.selected) {
+        ctx.globalAlpha = 1;
+        const ring = (radius: number, tint: string, width: number) => {
           ctx.beginPath();
-          ctx.arc(node, mid, 6, 0, Math.PI * 2);
-          ctx.strokeStyle = colors().accent;
-          ctx.lineWidth = 1;
+          ctx.arc(node, mid, radius, 0, Math.PI * 2);
+          ctx.strokeStyle = tint;
+          ctx.lineWidth = width;
           ctx.stroke();
-        }
-        if (p.head) {
-          // HEAD 节点使用强调色圆环，与普通提交节点区分当前分支位置。
-          ctx.beginPath();
-          ctx.arc(node, mid, 5, 0, Math.PI * 2);
-          ctx.fillStyle = colors().accent;
-          ctx.fill();
-          ctx.beginPath();
-          ctx.arc(node, mid, 2, 0, Math.PI * 2);
-          ctx.fillStyle = colors().canvas;
-          ctx.fill();
-        } else {
-          ctx.beginPath();
-          ctx.arc(node, mid, 4, 0, Math.PI * 2);
-          ctx.fillStyle = row.outgoing.length > 1 ? colors().canvas : color(row.column);
-          ctx.fill();
-          ctx.strokeStyle = color(row.column);
-          ctx.stroke();
-        }
+        };
+        if (p.selected) ring(6, colors().accent, 2);
+        else if (p.parent || p.child) ring(5.5, p.parent ? colors().accent : color(row.column), 1);
+        const tint = p.head ? colors().accent : color(row.column);
+        ctx.beginPath();
+        ctx.arc(node, mid, 3.4, 0, Math.PI * 2);
+        ctx.fillStyle = row.merge ? colors().canvas : tint;
+        ctx.fill();
+        ring(3.4, tint, p.head ? 2.4 : 1.4);
+        if (p.head) ring(1.3, row.merge ? tint : colors().canvas, 1.4);
       }}
     />
   );

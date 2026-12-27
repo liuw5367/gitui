@@ -2,6 +2,10 @@ import type { Commit } from "./parse";
 
 export interface Lane {
   column: number;
+  merge: boolean;
+  // 与 incoming、outgoing 同序的目标提交，列号复用后不能据颜色判定关联路径。
+  incomingIds: string[];
+  outgoingIds: string[];
   incoming: number[];
   outgoing: number[];
 }
@@ -12,6 +16,7 @@ export function graph(
   visible = 9,
   seed: string[] = [],
   boundary?: string[],
+  firstParent = false,
 ) {
   const result = new Map<string, Lane>();
   const columns = new Map<string, number>();
@@ -33,13 +38,22 @@ export function graph(
   for (const c of items) {
     const incoming: number[] = [];
     for (let i = 0; i < visible && i < lanes.length; i++) if (lanes[i]) incoming.push(i);
+    const incomingIds = incoming.map((i) => lanes[i]);
     const column = allocate(c.sha);
     columns.delete(c.sha);
     lanes[column] = "";
     free = Math.min(free, column);
     if (c.parents.length && !columns.has(c.parents[0])) occupy(c.parents[0], column);
-    const outgoing = c.parents.map(allocate);
-    result.set(c.sha, { column, incoming, outgoing });
+    const outgoingIds = firstParent ? c.parents.slice(0, 1) : c.parents;
+    const outgoing = outgoingIds.map(allocate);
+    result.set(c.sha, {
+      column,
+      incoming,
+      outgoing,
+      incomingIds,
+      outgoingIds,
+      merge: c.parents.length > 1,
+    });
   }
   if (boundary) {
     while (lanes.length && !lanes[lanes.length - 1]) lanes.pop();
