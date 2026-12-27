@@ -47,13 +47,15 @@ await app.waitFor("Module seed")
     assert (f.repo/"lib demo/readme").read_text()=="example"
 
     run_steps(start+f"""
-await app.press("New worktree")
-await app.type("Worktree branch","topic/test")
+await app.rightClick("refs/heads/topic/test")
+await app.chooseMenuItem("New worktree")
 await app.waitFor("Existing local branch")
+if(app.value("Worktree branch")!=="topic/test") throw Error("Wrong branch preselected")
 await app.type("Worktree path","{target}")
 await app.press("Create")
 await app.waitFor("Worktrees · 2")
-await app.press("Open Worktrees topic/test")
+await app.rightClick("refs/heads/topic/test")
+await app.chooseMenuItem("Open worktree")
 await app.waitFor("linked tree")
 await app.waitFor("Link library")
 """,env=f.env)
