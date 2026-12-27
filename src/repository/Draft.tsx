@@ -608,7 +608,15 @@ export function Draft(p: { w: Workbench; group: string }) {
           <Label size="small" tone={length() > 72 ? "modified" : "muted"} text={length() + "/72"} />
         </If>
       </View>
-      <CommitBar amend={!!amend()} disabled={disabled()} submit={submit} />
+      <CommitBar
+        loading={
+          w.operations()[0]?.state === "Running" &&
+          ["Commit", "Commit & Push", "Amend"].includes(w.operations()[0].label)
+        }
+        amend={!!amend()}
+        disabled={disabled()}
+        submit={submit}
+      />
     </View>
   );
 }

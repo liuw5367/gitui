@@ -699,6 +699,7 @@ function SessionToolbar(
               label={refreshing() ? "Refreshing…" : "Refresh"}
               icon="RefreshCw"
               compact
+              loading={refreshing()}
               disabled={refreshing() || !!w.writing()}
               action={refresh}
             />

@@ -316,10 +316,18 @@ export class Workbench extends Session {
   // 仅记录用户写入操作及其完整命令输出；读取查询不进入日志。
   operations = signal<OperationLog[]>([]);
   private operationSerial = 0;
+  failedOperation = signal<number | null>(null);
+  consoleTarget = signal<number | null>(null);
+  // 仅允许定位到当前未确认错误所属的写入。日志清空后不能回退到其他失败记录。
+  failedLog() {
+    const id = this.failedOperation();
+    return this.operations().find((op) => op.id === id && op.state === "Failed");
+  }
   // 最近一次失败的写入操作名称，用于错误入口和详情弹窗标题。
   failure = signal("");
   acknowledgeErrors() {
     super.acknowledgeErrors();
+    this.failedOperation.set(null);
     this.failure.set("");
   }
   private updateOperation(id: number, update: (op: OperationLog) => OperationLog) {
@@ -330,7 +338,12 @@ export class Workbench extends Session {
     });
   }
   private finishOperation(id: number, state: OperationState, error?: string) {
-    this.updateOperation(id, (op) => ({ ...op, state, error }));
+    this.updateOperation(id, (op) => ({
+      ...op,
+      state,
+      error,
+      duration: Math.max(0, Date.now() - op.at),
+    }));
   }
   async write(
     label: string,
@@ -358,6 +371,8 @@ export class Workbench extends Session {
     this.notice.set("");
     this.failure.set("");
     this.clearError("Write");
+    this.failedOperation.set(null);
+    this.consoleTarget.set(null);
     const operationId = ++this.operationSerial;
     const operation: OperationLog = {
       id: operationId,
@@ -398,6 +413,7 @@ export class Workbench extends Session {
       if (!this.disposed) {
         diagnostic("write.failed", { error: e, ms: Date.now() - operation.at });
         this.finishOperation(operationId, "Failed", String(e));
+        this.failedOperation.set(operationId);
         this.failure.set(this.retryPush() ? "Push" : label);
         this.setError("Write", String(e));
       }

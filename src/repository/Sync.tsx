@@ -1,3 +1,4 @@
+import { Spinner } from "../ui/Spinner";
 import { Heading, surface, shade, footer, dialogField } from "../ui/Dialog";
 import { Check } from "../ui/Check";
 import { command } from "../settings/commands";
@@ -75,6 +76,10 @@ export function SyncMenu(p: { w: Workbench; available: () => boolean }) {
     <Each of={buttons}>
       {(button) => {
         const label = button().label;
+        const loading = () =>
+          label === "Push"
+            ? !!w.pushing() || ["Push", "Push to", "Force push", "Publish"].includes(w.writing())
+            : w.writing().startsWith(label);
         const disabled = () =>
           locked() ||
           (label === "Pull" && !target()) ||
@@ -84,10 +89,11 @@ export function SyncMenu(p: { w: Workbench; available: () => boolean }) {
             role="button"
             focusable
             accessibilityLabel={label + " actions"}
+            accessibilityState={{ busy: loading(), disabled: disabled() }}
             disabled={disabled()}
             tooltip={<Hint label={label} />}
             class="items-center justify-center rounded-md hover:bg-black/5 dark:hover:bg-white/10"
-            style={{ width: 28, height: 30, opacity: disabled() ? 0.4 : 1 }}
+            style={{ width: 28, height: 30, opacity: disabled() && !loading() ? 0.4 : 1 }}
             onPress={() => {
               if (disabled()) return;
               const remote = upstream();
@@ -137,7 +143,9 @@ export function SyncMenu(p: { w: Workbench; available: () => boolean }) {
               );
             }}
           >
-            <Icon name={button().icon} color={colors().ink} />
+            <If when={loading()} else={<Icon name={button().icon} color={colors().ink} />}>
+              <Spinner size={14} />
+            </If>
           </View>
         );
       }}

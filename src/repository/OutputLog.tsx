@@ -1,7 +1,8 @@
 import { monoFamily } from "../platform";
 import { uiFamily } from "../design/appearance";
 import { t } from "../settings/i18n";
-import { createMotion, effect, Scroll, Text, View, signal } from "nsh";
+import { Spinner } from "../ui/Spinner";
+import { cleanup, Scroll, Text, View, signal } from "nsh";
 import { Icon } from "../ui/Icon";
 import { colors, type } from "../design/theme";
 import { Button, Label } from "../ui/Controls";
@@ -17,19 +18,6 @@ import {
 } from "../git/commandLog";
 import type { Workbench } from "./workbench";
 
-function RunningIcon() {
-  const motion = createMotion();
-  effect(() => {
-    void motion.play("spin");
-    return () => motion.reset();
-  });
-  return (
-    <View class="shrink-0" style={motion.style}>
-      <Icon name="RefreshCw" size={12} color={colors().accent} />
-    </View>
-  );
-}
-
 function commandColor(kind: CommandKind) {
   const c = colors();
   if (kind === "binary" || kind === "separator") return c.muted;
@@ -40,6 +28,7 @@ function commandColor(kind: CommandKind) {
 }
 
 function totalDuration(op: OperationLog) {
+  if (op.duration !== undefined) return op.duration;
   let total = 0;
   for (const command of op.commands) total += command.ms ?? 0;
   return total;
@@ -180,6 +169,11 @@ export function OutputLog(p: {
   resize: () => void;
 }) {
   const w = p.w;
+  const visible = () =>
+    w.consoleTarget() === null
+      ? w.operations()
+      : w.operations().filter((op) => op.id === w.consoleTarget());
+  cleanup(() => w.consoleTarget.set(null));
   const expanded = signal(new Set<string>());
   function toggle(key: string) {
     expanded.update((old) => {
@@ -202,15 +196,20 @@ export function OutputLog(p: {
       >
         <Label text={t("Git Console")} bold size="meta" />
         <Label text={w.repo.version + " · " + w.repo.root} tone="muted" size="meta" grow />
-        <Button
-          small
-          label="Clear"
-          disabled={!w.operations().some((op) => op.state !== "Running")}
-          action={() => {
-            w.operations.update((rows) => rows.filter((op) => op.state === "Running"));
-            expanded.set(new Set<string>());
-          }}
-        />
+        <If when={w.consoleTarget() !== null}>
+          <Button small label="Show all operations" action={() => w.consoleTarget.set(null)} />
+        </If>
+        <If when={w.consoleTarget() === null}>
+          <Button
+            small
+            label="Clear"
+            disabled={!w.operations().some((op) => op.state !== "Running")}
+            action={() => {
+              w.operations.update((rows) => rows.filter((op) => op.state === "Running"));
+              expanded.set(new Set<string>());
+            }}
+          />
+        </If>
         <Button
           compact
           label={p.maximized ? "Restore Git Console" : "Maximize Git Console"}
@@ -219,93 +218,98 @@ export function OutputLog(p: {
         />
         <Button compact label="Hide Git Console" icon="Minus" action={p.close} />
       </View>
-      <Scroll class="flex-1">
-        <View class="px-3">
-          <If when={!w.operations().length}>
-            <View class="py-3">
-              <Label text={t("No Git operations yet")} tone="muted" size="meta" />
-            </View>
-          </If>
-          <Each of={w.operations()} key={(op) => op.id}>
-            {(operation) => (
-              <View
-                testID={"operation-" + operation().id}
-                class="gap-2 py-2"
-                style={{ borderBottomWidth: 1, borderColor: colors().line }}
-              >
-                <View class="flex-row items-center gap-2">
-                  <Label text={formatTimestamp(operation().at)} tone="muted" size="meta" mono />
-                  <Label text={t(operation().label)} bold size="meta" grow />
-                  <If when={operation().state === "Running"}>
-                    <RunningIcon />
-                    <Label text={t("Running…")} tone="accent" size="meta" />
-                  </If>
-                  <If when={operation().state === "Failed"}>
-                    <Icon name="CircleAlert" size={14} color={colors().negative} />
-                  </If>
-                  <If
-                    when={
-                      operation().state !== "Running" &&
-                      operation().commands.some((c) => c.ms !== undefined)
-                    }
-                  >
-                    <Label
-                      text={formatDuration(totalDuration(operation()))}
-                      tone="muted"
-                      size="meta"
-                    />
-                  </If>
-                  <If when={operation().commands.length > 0}>
-                    <CopyButton
-                      tiny
-                      text={operationCopy(operation(), formatTimestamp(operation().at))}
-                      label="Copy operation"
-                    />
-                  </If>
+      <Each of={[w.consoleTarget() ?? 0]}>
+        {() => (
+          <Scroll class="flex-1">
+            <View class="px-3">
+              <If when={!visible().length}>
+                <View class="py-3">
+                  <Label text={t("No Git operations yet")} tone="muted" size="meta" />
                 </View>
-                <Each
-                  of={operation().commands}
-                  key={(command) => command.id + ":" + command.code + ":" + operation().state}
-                >
-                  {(command) => (
-                    <View class="pl-1">
-                      <Command
-                        command={command()}
-                        failed={operation().state === "Failed"}
-                        keyPrefix={operation().id + ":" + command().id}
-                        expanded={expanded}
-                        toggle={toggle}
-                      />
-                    </View>
-                  )}
-                </Each>
-                <If when={!!operationError(operation())}>
+              </If>
+              <Each of={visible()} key={(op) => op.id}>
+                {(operation) => (
                   <View
-                    class="p-2.5 rounded-md"
-                    style={{
-                      backgroundColor: colors().sidebar,
-                      borderWidth: 1,
-                      borderColor: colors().line,
-                    }}
+                    testID={"operation-" + operation().id}
+                    class="gap-2 py-2"
+                    style={{ borderBottomWidth: 1, borderColor: colors().line }}
                   >
-                    <Selectable>
-                      <Text
+                    <View class="flex-row items-center gap-2">
+                      <Label text={formatTimestamp(operation().at)} tone="muted" size="meta" mono />
+                      <Label text={t(operation().label)} bold size="meta" grow />
+                      <If when={operation().state === "Running"}>
+                        <Spinner size={12} />
+                        <Label text={t("Running…")} tone="accent" size="meta" />
+                      </If>
+                      <If when={operation().state === "Failed"}>
+                        <Icon name="CircleAlert" size={14} color={colors().negative} />
+                      </If>
+                      <If
+                        when={
+                          operation().state !== "Running" &&
+                          (operation().duration !== undefined ||
+                            operation().commands.some((c) => c.ms !== undefined))
+                        }
+                      >
+                        <Label
+                          text={formatDuration(totalDuration(operation()))}
+                          tone="muted"
+                          size="meta"
+                        />
+                      </If>
+                      <If when={operation().commands.length > 0}>
+                        <CopyButton
+                          tiny
+                          text={operationCopy(operation(), formatTimestamp(operation().at))}
+                          label="Copy operation"
+                        />
+                      </If>
+                    </View>
+                    <Each
+                      of={operation().commands}
+                      key={(command) => command.id + ":" + command.code + ":" + operation().state}
+                    >
+                      {(command) => (
+                        <View class="pl-1">
+                          <Command
+                            command={command()}
+                            failed={operation().state === "Failed"}
+                            keyPrefix={operation().id + ":" + command().id}
+                            expanded={expanded}
+                            toggle={toggle}
+                          />
+                        </View>
+                      )}
+                    </Each>
+                    <If when={!!operationError(operation())}>
+                      <View
+                        class="p-2.5 rounded-md"
                         style={{
-                          color: colors().ink,
-                          fontFamily: uiFamily(),
-                          fontSize: type.meta,
+                          backgroundColor: colors().sidebar,
+                          borderWidth: 1,
+                          borderColor: colors().line,
                         }}
                       >
-                        {operationError(operation())}
-                      </Text>
-                    </Selectable>
+                        <Selectable>
+                          <Text
+                            style={{
+                              color: colors().ink,
+                              fontFamily: uiFamily(),
+                              fontSize: type.meta,
+                            }}
+                          >
+                            {operationError(operation())}
+                          </Text>
+                        </Selectable>
+                      </View>
+                    </If>
                   </View>
-                </If>
-              </View>
-            )}
-          </Each>
-        </View>
-      </Scroll>
+                )}
+              </Each>
+            </View>
+          </Scroll>
+        )}
+      </Each>
     </View>
   );
 }

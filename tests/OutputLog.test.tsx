@@ -101,6 +101,10 @@ test("only write operations enter the output log and reads stay out", async () =
     ["Commit", "Failed", "Error: rejected"],
     ["Stage", "Succeeded", undefined],
   ]);
+  expect(w.failedLog()?.id).toBe(2);
+  expect(w.failedLog()?.duration !== undefined).toBe(true);
+  w.acknowledgeErrors();
+  expect(w.failedLog()).toBe(undefined);
   w.dispose();
   expect(w.operations().length).toBe(0);
 });

@@ -26,6 +26,8 @@ export interface OperationLog {
   /** 写入操作名称，展示时经过翻译。 */
   label: string;
   state: OperationState;
+  /** 从操作开始到完成的总耗时，含 Git 命令之间的等待。 */
+  duration?: number;
   /** 操作失败时的完整错误文本；成功或运行中未定义。 */
   error?: string;
   commands: CommandLog[];

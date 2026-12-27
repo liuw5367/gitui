@@ -14,6 +14,10 @@ export function ErrorDialog(p: { w: Workbench; close: () => void; console: () =>
   effect(() => {
     if (!w.pendingErrors().length) p.close();
   });
+  const messages = () =>
+    w
+      .pendingErrors()
+      .filter(([, text], i, all) => all.findIndex(([, message]) => message === text) === i);
   function acknowledge() {
     w.acknowledgeErrors();
     p.close();
@@ -30,7 +34,7 @@ export function ErrorDialog(p: { w: Workbench; close: () => void; console: () =>
         <Heading icon="CircleAlert" text={failedLabel(w.failure())} tone="negative" />
         <Scroll class="shrink">
           <View class="gap-3">
-            <Each of={w.pendingErrors()}>
+            <Each of={messages()}>
               {(entry) => (
                 <View class="gap-1.5">
                   <View class="flex-row items-center gap-2">
@@ -78,17 +82,13 @@ export function ErrorDialog(p: { w: Workbench; close: () => void; console: () =>
           </View>
         </Scroll>
         <View class="flex-row flex-wrap items-center justify-end gap-2" style={footer()}>
-          <If
-            when={
-              w.pendingErrors().some(([key]) => key === "Write") &&
-              w.operations()[0]?.state === "Failed"
-            }
-          >
+          <If when={w.pendingErrors().some(([key]) => key === "Write") && !!w.failedLog()}>
             <Button
               dialog
               label={chinese() ? "查看 Git 控制台" : "View Git Console"}
               action={() => {
                 p.close();
+                w.consoleTarget.set(w.failedLog()?.id ?? null);
                 p.console();
               }}
             />
@@ -109,6 +109,25 @@ export function ErrorDialog(p: { w: Workbench; close: () => void; console: () =>
                 p.close();
                 w.sidebar.set(true);
                 w.switchPanel("Changes");
+              }}
+            />
+          </If>
+          <If
+            when={
+              w
+                .pendingErrors()
+                .some(([, message]) =>
+                  ["authentication", "upstream", "rejected", "ssh"].includes(reason(message)),
+                ) && !w.historyMerge()
+            }
+          >
+            <Button
+              dialog
+              label={chinese() ? "查看分支" : "Show Branches"}
+              action={() => {
+                p.close();
+                w.sidebar.set(true);
+                w.switchPanel("Branches");
               }}
             />
           </If>
