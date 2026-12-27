@@ -723,6 +723,14 @@ await app.waitUntil(()=>app.texts().includes("Discard lines succeeded"))
     show("""
 await app.press("Include 2")
 await app.press("More change actions")
+await app.chooseMenuItem("Open in Editor")
+await app.waitFor("Tab part.txt")
+await app.waitUntil(()=>(app.value("File contents") ?? "").includes("updated"))
+""")
+    assert file.read_text()==after
+    show("""
+await app.press("Include 2")
+await app.press("More change actions")
 await app.chooseMenuItem("Open line in editor")
 await app.waitFor("File contents")
 await app.wait(250)

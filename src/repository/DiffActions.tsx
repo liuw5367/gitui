@@ -366,6 +366,25 @@ export function diffActions(
   }
   const narrow = () => size().width < 330;
   const stage = () => (index() ? "Unstage lines" : "Stage lines");
+  // 编辑文件使用工作树路径，暂存区行号和历史行号不能直接用于定位。
+  function editableFile() {
+    const file = fileForSide();
+    if (
+      !file ||
+      file.binary ||
+      file.submodule ||
+      file.status === "D" ||
+      file.source === "conflict" ||
+      busy()
+    )
+      return;
+    if (
+      file.source !== "work" &&
+      w.files().some((f) => f.path === file.path && (f.source === "conflict" || f.status === "D"))
+    )
+      return;
+    return file;
+  }
   function editorRow(item: Target) {
     const file = fileForSide();
     return file &&
@@ -412,6 +431,7 @@ export function diffActions(
   function menu(item: Target) {
     const entries: string[] = [];
     const action = (id: string) => ({ id, label: t(id) });
+    if (editableFile()) entries.push("Open in Editor");
     if (editorRow(item)) entries.push("Open line in editor");
     if (item.hunk === undefined) {
       if (!w.lists().staging && writable() && lineIds()?.size && anchor(item) >= 0) {
@@ -490,6 +510,11 @@ export function diffActions(
           });
         }
       }
+      return;
+    }
+    if (id === "Open in Editor") {
+      const file = editableFile();
+      if (file && item === target() && activeTools() && w.canNavigate()) w.openEditor(file.path);
       return;
     }
     if (id === "Open line in editor") return void openEditor(item);
@@ -678,7 +703,6 @@ export function diffActions(
                 <MenuTrigger
                   small
                   icon="Ellipsis"
-                  text={narrow() ? undefined : t("More")}
                   height={layout.search}
                   accessibilityLabel="More change actions"
                   items={menuItems()}
