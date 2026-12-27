@@ -30,6 +30,7 @@ sh scripts/integration/shots.sh            # 运行截图场景并写入 files.l
 python3 scripts/integration/run.py --list              # 查看页面场景、专项模块与子用例
 python3 scripts/integration/run.py workspace           # 工作区、暂存与提交详情
 python3 scripts/integration/run.py diff                # 差异视图、工具栏与输出日志入口
+python3 scripts/integration/run.py askpass             # 隔离系统凭据，模拟输入并检查助手优先级、遮罩和取消
 python3 scripts/integration/run.py output              # Git 输出日志、完整命令与输出、失败输出
 python3 scripts/integration/run.py repos               # 多仓库切换与历史导航
 python3 scripts/integration/run.py history             # 历史筛选、对比与文件历史

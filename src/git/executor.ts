@@ -4,7 +4,8 @@ import { templateScript } from "./messageTemplate";
 import { exportScript } from "./exportBlob";
 import { checkName, fileScript } from "./fileOperation";
 import { runtime } from "../settings/tools";
-import { commandOutputLimit, formatCommand, type CommandLog } from "./commandLog";
+import { promptHelper, remoteOperation, cleanRemoteMessage } from "./askPass";
+import { commandOutputLimit, formatCommand, redactArgument, type CommandLog } from "./commandLog";
 import { imageScript } from "./imageScript";
 import { run, spawn } from "process";
 
@@ -225,6 +226,9 @@ export class Git {
         "color.ui=false",
         "-c",
         "core.quotePath=false",
+        ...(!windows && remoteOperation(operation)
+          ? ["-c", "credential.helper=" + promptHelper]
+          : []),
         // 继续合并或变基时保留原提交消息，避免在无终端的 GUI 内等待编辑器。
         ...(args[1] === "--continue" &&
         (operation === "merge" ||
@@ -444,10 +448,13 @@ export class Git {
         return reject(Error(unsupported));
       }
       const tools = !windows && executable === "git" ? this.tools : undefined;
+      const auth = !windows && executable === "git" && remoteOperation(operation);
+      const wrapped = !!tools || !!opts.indexFile || auth;
       const child = spawn(
-        tools || opts.indexFile ? "env" : executable,
-        tools || opts.indexFile
+        wrapped ? "env" : executable,
+        wrapped
           ? [
+              ...(auth ? ["GIT_TERMINAL_PROMPT=0"] : []),
               ...(tools ? ["PATH=" + tools.path] : []),
               ...(opts.indexFile ? ["GIT_INDEX_FILE=" + opts.indexFile] : []),
               tools?.paths.git ?? executable,
@@ -478,7 +485,7 @@ export class Git {
       };
       child.on("stderr", (text) => {
         if (command) capture("err", text);
-        error = (error + text).slice(0, 1024);
+        error = (error + text).slice(0, auth ? 8192 : 1024);
       });
       child.on("stdout", (text) => {
         if (command) capture("out", text);
@@ -516,6 +523,13 @@ export class Git {
             ms: Date.now() - started,
             error: failed ? failure || e.error || error || e.signal || "failed" : undefined,
           });
+        if (auth) {
+          // Git 可能在取消提示时回显整段 helper 命令。只清洗远端消息，不修改文件或补丁内容。
+          const sanitize = (value: string) => redactArgument(cleanRemoteMessage(value));
+          error = sanitize(error);
+          capturedOut = sanitize(capturedOut);
+          capturedErr = sanitize(capturedErr);
+        }
         // 命令日志只保存在内存中；完整命令在格式化时脱敏 URL 凭据，stdin 不记录。
         if (command)
           this.log?.(
