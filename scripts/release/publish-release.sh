@@ -8,6 +8,9 @@ out="$4"
 app_name="$(jq -er '.name' nsh.json)"
 archive="$out/$app_name-${tag#v}-macos-aarch64.tar.gz"
 assets=("$archive" "$out/$app_name-${tag#v}-windows-x86_64.zip" "$out/SHA256SUMS" "$out/latest.json" "$out/latest.json.sig")
+while read -r digest file; do
+  if [[ "$file" == "$app_name-${tag#v}-"*.patch ]]; then assets+=("$out/$file"); fi
+done < "$out/SHA256SUMS"
 for file in "$notes" "${assets[@]}"; do test -s "$file"; done
 
 (cd "$out" && shasum -a 256 -c SHA256SUMS)
