@@ -450,13 +450,15 @@ export function Browser() {
             <View class="flex-row items-center justify-end gap-2" style={footer()}>
               <Button dialog label="Cancel" disabled={guardBusy()} action={cancelGuard} />
               <Button dialog label="Discard changes" disabled={guardBusy()} action={discardGuard} />
-              <Button
-                dialog
-                primary
-                label="Save all"
-                disabled={guardBusy()}
-                action={() => void saveAllDrafts()}
-              />
+              <If when={!!session()?.fileDrafts.size}>
+                <Button
+                  dialog
+                  primary
+                  label={session()?.mergeDrafts.size ? "Save files" : "Save all"}
+                  disabled={guardBusy()}
+                  action={() => void saveAllDrafts()}
+                />
+              </If>
             </View>
           </View>
         </>

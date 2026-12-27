@@ -684,6 +684,7 @@ const zh: Record<string, string> = {
   "Conflict drafts must be confirmed in the conflict view.": "冲突草稿需在冲突视图中确认。",
   "Resolve merge drafts in the conflict view before leaving.":
     "请先回到冲突视图确认合并草稿，再离开此仓库。",
+  "Save files": "保存文件",
   "Save all": "全部保存",
   "Ignore left": "忽略左侧",
   "Ignore right": "忽略右侧",
