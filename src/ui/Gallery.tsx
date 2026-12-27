@@ -21,7 +21,7 @@ import { Selectable } from "./Copy";
 import { colorScheme, signal, Scroll, Text, View } from "nsh";
 import { Window } from "nsh/desktop";
 import { colors, glyph, layout, transition, type, type Tone } from "../design/theme";
-import { Button, fieldStyle, Label, searchStyle, Segments, SelectControl } from "./Controls";
+import { Button, fieldStyle, Hint, Label, searchStyle, Segments, SelectControl } from "./Controls";
 import { Icon, type IconName } from "./Icon";
 
 const pages = [
@@ -236,7 +236,7 @@ function GitExamples() {
   return (
     <View>
       <Section name="Commit">
-        <View class="flex-row items-center gap-2">
+        <View class="flex-row items-center gap-2" tooltip={<Hint literal label={sha} />}>
           <Graph row={merge} width={28} index={0} head />
           <Label text="History" grow />
           <RefBadges

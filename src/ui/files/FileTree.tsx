@@ -854,6 +854,11 @@ export function FileTree(p: {
                 role="button"
                 focusable={false}
                 accessibilityLabel={row().file?.path ?? row().title}
+                tooltip={
+                  row().file || row().directory || row().custom ? (
+                    <Hint literal label={row().file?.path ?? row().directory ?? row().title} />
+                  ) : undefined
+                }
                 class="flex-1 flex-row items-center gap-1 rounded-md hover:bg-black/5 dark:hover:bg-white/10 data-drag-over:bg-blue-500/20"
                 dragValue={drag(row())}
                 canDrop={

@@ -5,7 +5,7 @@ import { colors } from "../design/theme";
 import { t } from "../settings/i18n";
 import type { Change } from "../git/parse";
 import { dialogField, shade, surface } from "../ui/Dialog";
-import { Button, Label } from "../ui/Controls";
+import { Button, Hint, Label } from "../ui/Controls";
 import { Icon } from "../ui/Icon";
 import { fileIcon } from "../ui/files/appearance";
 
@@ -103,6 +103,7 @@ export function QuickFile(p: {
               class="flex-row items-center gap-2 px-2 rounded-md hover:bg-black/5 dark:hover:bg-white/10"
               role="button"
               accessibilityLabel={"Open " + file().path}
+              tooltip={<Hint literal label={file().path} />}
               onPress={() => p.open(file())}
               style={{
                 height: 28,

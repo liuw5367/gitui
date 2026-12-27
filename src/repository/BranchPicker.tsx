@@ -178,6 +178,7 @@ export function BranchPicker(p: {
               accessibilityLabel={
                 p.compareTo ? "Compare from " + r().full : "Switch to " + r().name
               }
+              tooltip={<Hint literal label={r().name} />}
               class="flex-1 flex-row items-center gap-2 px-2 rounded-md hover:bg-black/5 dark:hover:bg-white/10"
               style={{
                 height: layout.field,

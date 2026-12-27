@@ -750,6 +750,7 @@ export function Timeline(p: { w: Workbench }) {
                 }
                 tooltip={
                   <Hint
+                    literal
                     label={
                       summaries().has(c().sha)
                         ? t("Expand linear history")

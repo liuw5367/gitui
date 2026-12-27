@@ -58,14 +58,26 @@ export function fieldStyle(surface: "sidebar" | "canvas" = "sidebar") {
   };
 }
 
-export function Hint(p: { label: string; shortcut?: string }) {
+// 路径、引用和提交信息按原文换行，避免与界面翻译键重名。
+export function Hint(p: { label: string; shortcut?: string; literal?: boolean }) {
   return (
     <Tooltip>
       <View
         class="px-2 py-1 rounded-md"
         style={{ backgroundColor: colors().toolbar, borderWidth: 1, borderColor: colors().line }}
       >
-        <Label text={t(p.label) + (p.shortcut ? "  " + p.shortcut : "")} size="meta" />
+        <Text
+          style={{
+            maxWidth: 420,
+            fontSize: type.meta,
+            fontFamily: uiFamily(),
+            color: colors().ink,
+            numberOfLines: p.literal ? 6 : 1,
+            textOverflow: "ellipsis",
+          }}
+        >
+          {(p.literal ? p.label : t(p.label)) + (p.shortcut ? "  " + p.shortcut : "")}
+        </Text>
       </View>
     </Tooltip>
   );

@@ -715,7 +715,7 @@ export function FileEditor(p: {
                           role="button"
                           class="flex-row items-center gap-1"
                           accessibilityLabel={"Tab " + tab().path}
-                          tooltip={<Hint label={tab().path} />}
+                          tooltip={<Hint literal label={tab().path} />}
                           style={{ maxWidth: 190, height: 29 }}
                           onPress={(e) => {
                             if (e.clickCount === 2 && w.temporaryTab() === tab().path)
@@ -1063,7 +1063,7 @@ export function FileEditor(p: {
                 role="button"
                 focusable
                 accessibilityLabel="Reveal in Files"
-                tooltip={<Hint label={current()?.path ?? ""} />}
+                tooltip={<Hint literal label={current()?.path ?? ""} />}
                 onPress={() => {
                   w.sidebar.set(true);
                   w.revealSequence.update((n) => n + 1);

@@ -86,7 +86,10 @@ export function Details(p: { w: Workbench; gutter: number }) {
               <If when={w.picked().length === 2}>
                 <Each of={w.picked().slice().reverse()}>
                   {(c) => (
-                    <View class="flex-row items-center gap-1">
+                    <View
+                      class="flex-row items-center gap-1"
+                      tooltip={<Hint literal label={c().title} />}
+                    >
                       <Label grow size="meta" text={c().title} />
                       <Sha tiny value={c().sha} />
                     </View>
@@ -110,7 +113,7 @@ export function Details(p: { w: Workbench; gutter: number }) {
             <Scroll style={{ maxHeight: "34%", flexShrink: 1, marginRight: -p.gutter }}>
               <View style={{ paddingRight: p.gutter }}>
                 <View class="flex-row gap-1">
-                  <View class="flex-1">
+                  <View class="flex-1" tooltip={<Hint literal label={commit().title} />}>
                     <Selectable>
                       <Text
                         style={{
@@ -241,7 +244,7 @@ export function Details(p: { w: Workbench; gutter: number }) {
                 <View
                   role="button"
                   accessibilityLabel="Locate checked out revision"
-                  tooltip={<Hint label={branchHint()} />}
+                  tooltip={<Hint literal label={branchHint()} />}
                   class="flex-row flex-1 items-center gap-1"
                   onPress={() => {
                     if (w.headSha()) w.jump(w.headSha());
@@ -339,7 +342,7 @@ export function Details(p: { w: Workbench; gutter: number }) {
               <If when={tags()}>
                 <View
                   class="flex-row items-center gap-1"
-                  tooltip={<Hint label={tags()} />}
+                  tooltip={<Hint literal label={tags()} />}
                   testID="commit-tags"
                 >
                   <Icon name="Tag" size={13} color={colors().muted} />

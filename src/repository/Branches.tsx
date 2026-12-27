@@ -289,6 +289,7 @@ function RefTree(p: {
                 role="button"
                 focusable
                 accessibilityLabel={path()}
+                tooltip={<Hint literal label={path()} />}
                 onPress={() => p.toggle(path())}
                 class="flex-row items-center gap-1 px-1 h-6 rounded-md hover:bg-black/5 dark:hover:bg-white/10"
               >
@@ -323,7 +324,7 @@ function RefTree(p: {
                     role="button"
                     focusable
                     accessibilityLabel={"Locate " + r().full}
-                    tooltip={<Hint label={r().name} />}
+                    tooltip={<Hint literal label={r().name} />}
                     onPress={() => p.w.locate(r())}
                   >
                     <Icon
@@ -361,6 +362,7 @@ function RefTree(p: {
                       style={{ width: 24, height: 24 }}
                       tooltip={
                         <Hint
+                          literal
                           label={r().upstream + (r().tracking === "gone" ? " · " + t("Gone") : "")}
                         />
                       }

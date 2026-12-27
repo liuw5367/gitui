@@ -3,7 +3,7 @@ import { uiFamily } from "../design/appearance";
 import { colors, type } from "../design/theme";
 import { containingBranches } from "../git/refs";
 import { chinese } from "../settings/i18n";
-import { Button, Label } from "../ui/Controls";
+import { Button, Hint, Label } from "../ui/Controls";
 import { Selectable } from "../ui/Copy";
 
 import type { Workbench } from "./workbench";
@@ -87,6 +87,7 @@ export function ContainingBranches(p: {
         class="flex-row gap-1"
         style={{ minHeight: 18, maxHeight: "25%" }}
         testID="containing-branches"
+        tooltip={!open() && overflow() ? <Hint literal label={text()} /> : undefined}
       >
         <If when={!open()}>
           <Label grow size="meta" text={text()} tone="accent" />
