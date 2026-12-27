@@ -48,6 +48,7 @@ const zh: Record<string, string> = {
   "History forward": "历史前进",
   "Go to HEAD": "跳转到 HEAD",
   Children: "子提交",
+  "Loaded children": "已加载的子提交",
   "All parents": "全部父提交",
   "Choose child": "选择子提交",
   "Advanced filters": "高级筛选",

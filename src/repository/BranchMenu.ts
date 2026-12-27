@@ -193,6 +193,8 @@ export function context(w: Workbench, target: Target, e: ContextMenuEvent, copy:
   const refs = multiple ? [] : commitRefs(w, target.sha, copy);
   const endpoint = (sha: string) => ({ sha, label: shortSha(sha) });
   const selected = multiple ? picked : commits;
+  const children =
+    multiple || w.fileScope() ? [] : w.history().filter((c) => c.parents.includes(target.sha));
   show([
     multiple &&
       picked.length === 2 && {
@@ -285,9 +287,18 @@ export function context(w: Workbench, target: Target, e: ContextMenuEvent, copy:
     ...(multiple ? [] : (commits[0]?.parents ?? [])).map((sha, i) => ({
       label: t("Parent") + " " + (i + 1) + " · " + shortSha(sha),
       onSelect: () => {
-        if (w.historyIndex(target.sha) >= 0) w.jump(sha);
+        if (w.historyIndex(target.sha) >= 0) w.followCommit(sha);
       },
     })),
+    children.length > 0 && {
+      label: t("Loaded children") + " · " + children.length,
+      submenu: children.map((c) => ({
+        label: shortSha(c.sha) + " · " + c.title.slice(0, 56),
+        onSelect: () => {
+          if (w.historyIndex(target.sha) >= 0) w.followCommit(c.sha);
+        },
+      })),
+    },
     !multiple &&
       w.undo()?.sha === target.sha && {
         label: t("Undo Last History Rewrite…"),

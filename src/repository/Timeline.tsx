@@ -2,7 +2,7 @@ import { primaryModifier } from "../platform";
 import { Menu, type MenuItem } from "nsh/desktop";
 import type { ContextMenuEvent } from "nsh/types";
 import { useCopy } from "../ui/Copy";
-import { shortSha } from "../git/parse";
+import { shortSha, type Commit } from "../git/parse";
 import { Spinner } from "../ui/Spinner";
 import { stashRowKey } from "../git/stash";
 import { stashMenu } from "./StashManager";
@@ -46,6 +46,12 @@ export function Timeline(p: { w: Workbench }) {
           })),
       e,
     );
+  }
+  function rowMenu(row: Commit, e: ContextMenuEvent) {
+    const stash = stashes().get(row.sha);
+    if (stash) return stashMenu(p.w, stash, e);
+    if (currentRow(row.sha))
+      context(p.w, { kind: "Commit", name: row.title, sha: row.sha, current: false }, e, copy);
   }
   function openFilter(tab: string) {
     p.w.filterTab.set(tab);
@@ -201,19 +207,19 @@ export function Timeline(p: { w: Workbench }) {
     const title = p.w.history()[p.w.historyIndex(id)]?.title;
     return shortSha(id) + (title ? " · " + title : "");
   }
-  function navigate(parent: boolean) {
+  function navigate(parent: boolean, direct: boolean) {
     const w = p.w,
       c = w.selected();
     if (!c || w.selectedStash() || w.fileScope()) return;
+    if (direct) {
+      const id = c.parents[parent ? 0 : 1];
+      if (id) w.followCommit(id);
+      return;
+    }
     const ids = parent ? c.parents : (children().get(c.sha) ?? []);
     const go = (id: string) => {
       w.actionChoices.set(null);
-      const row = w.history()[w.historyIndex(id)];
-      if (!row) w.jump(id);
-      else {
-        w.select(row);
-        w.target.set({ sha: id });
-      }
+      if (w.historyIndex(c.sha) >= 0) w.followCommit(id);
     };
     if (ids.length === 1) go(ids[0]);
     else if (ids.length)
@@ -593,7 +599,7 @@ export function Timeline(p: { w: Workbench }) {
             onLoadMore={() => p.w.loadHistory({ direction: "older" })}
             loadMoreThreshold={1}
             focusable
-            captureKeys={["left", "right", "up", "down"]}
+            captureKeys={["left", "right", "shift+left", "shift+right", "up", "down"]}
             onKeyDown={(e) => {
               if (
                 p.w.filtering() ||
@@ -604,7 +610,7 @@ export function Timeline(p: { w: Workbench }) {
               )
                 return;
               if (e.key === "ArrowLeft" || e.key === "ArrowRight")
-                return navigate(e.key === "ArrowLeft");
+                return navigate(e.key === "ArrowLeft", e.modifiers.shift);
               const step =
                 e.key === "ArrowUp"
                   ? -1
@@ -637,17 +643,7 @@ export function Timeline(p: { w: Workbench }) {
                       ? colors().chip
                       : undefined,
                 }}
-                onContextMenu={(e) => {
-                  const stash = stashes().get(c().sha);
-                  if (stash) stashMenu(p.w, stash, e);
-                  else if (currentRow(c().sha))
-                    context(
-                      p.w,
-                      { kind: "Commit", name: c().title, sha: c().sha, current: false },
-                      e,
-                      copy,
-                    );
-                }}
+                onContextMenu={(e) => rowMenu(c(), e)}
                 tooltip={
                   <Hint
                     label={
@@ -694,27 +690,20 @@ export function Timeline(p: { w: Workbench }) {
                           label={[
                             describe(c().sha),
                             ...c().parents.map(
-                              (id, i) => t("Parent") + " " + (i + 1) + " · " + describe(id),
+                              (id, i) =>
+                                t("Parent") +
+                                " " +
+                                (i + 1) +
+                                " · " +
+                                describe(id) +
+                                (i < 2 && c().parents.length > 1 ? (i ? "  ⇧→" : "  ⇧←") : ""),
                             ),
                           ].join("\n")}
                         />
                       }
                       role="image"
                       testID={"graph:" + shortSha(c().sha)}
-                      onContextMenu={
-                        stashes().has(c().sha)
-                          ? undefined
-                          : (e) => {
-                              const row = c();
-                              if (currentRow(row.sha))
-                                context(
-                                  p.w,
-                                  { kind: "Commit", name: row.title, sha: row.sha, current: false },
-                                  e,
-                                  copy,
-                                );
-                            }
-                      }
+                      onContextMenu={(e) => rowMenu(c(), e)}
                     >
                       <Graph
                         index={index()}

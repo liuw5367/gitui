@@ -910,6 +910,14 @@ export class Workbench extends Session {
     if (to) this.openVisit(to);
   }
   editorBlame = signal(false);
+  // 已加载的亲缘节点可在当前筛选和分页窗口内直接选中。文件历史的父提交可能未改动该文件，需要回到完整历史。
+  followCommit(sha: string) {
+    if (!sha || this.busy().includes("History")) return;
+    const row = this.history()[this.historyIndex(sha)];
+    if (!row || this.fileScope()) return this.jump(sha);
+    this.select(row);
+    this.target.set({ sha });
+  }
   jump(sha: string, path?: string) {
     if (!sha) return;
     this.remember();

@@ -256,7 +256,7 @@ export function Details(p: { w: Workbench; gutter: number }) {
                       text={t("Children")}
                       accessibilityLabel="Choose child"
                       items={(children()?.ids ?? []).map((id) => ({ id, label: shortSha(id) }))}
-                      onSelect={(e) => w.jump(e.id)}
+                      onSelect={(e) => w.followCommit(e.id)}
                     />
                   </If>
                 </If>
@@ -290,7 +290,7 @@ export function Details(p: { w: Workbench; gutter: number }) {
                   onSelect={(e) => {
                     const current = endpoint(commit().sha);
                     if (e.id === "other") return choose.set(true);
-                    if (e.id.startsWith("jump:")) return w.jump(e.id.slice(5));
+                    if (e.id.startsWith("jump:")) return w.followCommit(e.id.slice(5));
                     if (e.id === "branch")
                       return w.dialog.set({ compareTo: { sha: current.sha, name: current.label } });
                     if (e.id === "children") {
@@ -300,7 +300,7 @@ export function Details(p: { w: Workbench; gutter: number }) {
                         (git) => childCommits(git, sha),
                         (ids) => {
                           if (w.selected()?.sha !== sha) return;
-                          if (ids.length === 1) w.jump(ids[0]);
+                          if (ids.length === 1) w.followCommit(ids[0]);
                           else children.set({ sha, ids });
                         },
                       );
