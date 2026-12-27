@@ -10,7 +10,7 @@ import { FeedbackContext } from "../ui/Feedback";
 import { run } from "process";
 import { shortcut, shortcutLabel, settingsOpen } from "../settings/shortcuts";
 import { RemoteDialog } from "./RemotePanel";
-import { QuickFile } from "./QuickFile";
+import { QuickFile, recentFirst } from "./QuickFile";
 import { FileEditor, type EditorTools } from "./FileEditor";
 import { DraftPrompt } from "./DraftPrompt";
 import { StashConfirmation } from "./StashManager";
@@ -251,12 +251,7 @@ export function Workspace(p: {
                   loading={w.busy().includes("Working files")}
                   error={w.errors()["Working files"]}
                   retry={() => w.loadWorkingFiles()}
-                  files={[
-                    ...w
-                      .recentFiles()
-                      .flatMap((path) => w.workingFiles().filter((f) => f.path === path)),
-                    ...w.workingFiles().filter((f) => !w.recentFiles().includes(f.path)),
-                  ]}
+                  files={recentFirst(w.workingFiles(), w.recentFiles())}
                   open={(file) => {
                     w.closeQuickFile();
                     if (w.files().some((f) => f.path === file.path && f.source === "conflict"))

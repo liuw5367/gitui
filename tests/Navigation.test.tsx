@@ -43,3 +43,11 @@ test("workspace restores only durable panels and bounded branch keys", () => {
   expect(state.tab).toBe("Files");
   expect(state.expanded.length).toBe(200);
 });
+
+import { recentFirst } from "../src/repository/QuickFile";
+test("recent paths rank current files only and preserve remaining order", () => {
+  const files = ["a", "b", "c", "d"].map((path) => ({ path, status: "", source: "work" as const }));
+  const state = workspaceState(JSON.stringify({ recent: ["d", "missing", "b", null] }));
+  expect(recentFirst(files, state.recent).map((f) => f.path)).toEqual(["d", "b", "a", "c"]);
+  expect(recentFirst(files, [])).toBe(files);
+});

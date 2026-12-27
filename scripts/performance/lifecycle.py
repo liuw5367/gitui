@@ -71,6 +71,10 @@ import { Recovery }""")
       probe.gallery();
       await wait(250);
     }
+    if (round && (w.tab() !== "Branches" || !w.closedGroups().has("Tags")))
+      throw Error("Workspace state lost on restart");
+    w.showTab("Branches");
+    w.closedGroups.set(new Set(["Tags"]));
     // 故意不等待写入，让退出逻辑负责排空队列。
     void storage.setItem("round",String(round+1));
     // 脱离测试宿主，交替走原生菜单 ⌘W 和 ⌘Q 对应的角色。

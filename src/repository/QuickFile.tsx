@@ -9,6 +9,20 @@ import { Button, Label } from "../ui/Controls";
 import { Icon } from "../ui/Icon";
 import { fileIcon } from "../ui/files/appearance";
 
+// 一次遍历筛掉已删除文件，避免按每条最近记录重复扫描整个仓库。
+export function recentFirst(files: Change[], paths: string[]) {
+  if (!paths.length) return files;
+  const rank = new Map(paths.map((path, i) => [path, i]));
+  const recent: Change[] = [];
+  const rest: Change[] = [];
+  for (const file of files) {
+    const index = rank.get(file.path);
+    if (index === undefined) rest.push(file);
+    else recent[index] = file;
+  }
+  return recent.filter(Boolean).concat(rest);
+}
+
 // 优先文件名、其次完整路径，最后按顺序匹配不连续字符。只保留前十项。
 export function fileMatches(files: Change[], value: string) {
   const q = value.toLowerCase().trim();

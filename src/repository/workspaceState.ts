@@ -13,6 +13,7 @@ export function workspaceState(raw?: string | null) {
       : [];
   return {
     tab: data?.tab === "Branches" || data?.tab === "Files" ? String(data.tab) : "Changes",
+    recent: keys(data?.recent).slice(0, 30),
     closed: keys(data?.closed),
     expanded: keys(data?.expanded),
     file: typeof data?.file === "string" ? data.file : "",

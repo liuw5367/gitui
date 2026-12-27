@@ -576,7 +576,10 @@ export class Workbench extends Session {
   closedGroups = signal(new Set<string>());
   expandedFolders = signal(new Set<string>());
   private resumeFile = "";
+  private savedWorkspace = "";
   restoreWorkspace(state: ReturnType<typeof workspaceState>) {
+    this.savedWorkspace = JSON.stringify(state);
+    this.recentFiles.set(state.recent);
     this.tab.set(state.tab);
     this.closedGroups.set(new Set(state.closed));
     this.expandedFolders.set(new Set(state.expanded));
@@ -586,15 +589,24 @@ export class Workbench extends Session {
     if (this.disposed) return;
     const tab = this.tab() === "Commit" ? this.beforeCommit : this.tab();
     const active = this.active();
-    await saveWorkspace(this.repo.root, {
+    const state = {
       tab,
+      recent: this.recentFiles(),
       closed: [...this.closedGroups()].slice(0, 200),
       expanded: [...this.expandedFolders()].slice(0, 200),
       file:
         this.tab() === "Changes" && active && active.source !== "conflict"
           ? identity(active)
           : this.resumeFile,
-    }).catch((error) => diagnostic("settings.failed", { error }));
+    };
+    const serialized = JSON.stringify(state);
+    if (serialized === this.savedWorkspace) return;
+    try {
+      await saveWorkspace(this.repo.root, state);
+      this.savedWorkspace = serialized;
+    } catch (error) {
+      diagnostic("settings.failed", { error });
+    }
   }
   override dispose() {
     void this.saveWorkspace();
