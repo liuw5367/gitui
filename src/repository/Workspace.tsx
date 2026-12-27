@@ -1,3 +1,4 @@
+import { ConflictReview } from "./ConflictReview";
 import { macTools, windows } from "../platform";
 import { FileDialog } from "./WorkingFileActions";
 import { t } from "../settings/i18n";
@@ -236,6 +237,9 @@ export function Workspace(p: {
             <>
               <If when={w.reflog()}>
                 <Reflog w={w} />
+              </If>
+              <If when={w.conflictReview()}>
+                <ConflictReview w={w} />
               </If>
               <If when={w.actionChoices()}>
                 {(rows) => (
@@ -546,7 +550,7 @@ function SessionToolbar(
         else if (errorsOpen()) errorsOpen.set(false);
         else if (w.historyMerge()) return;
         else if (w.version()) w.version.set(null);
-        else if (w.actionChoices() || w.reflog()) return;
+        else if (w.conflictReview() || w.actionChoices() || w.reflog()) return;
         else if (w.quickFile()) w.closeQuickFile();
         else if (w.stashAction()) w.stashAction.set(null);
         else if (w.review()) w.review.set(null);

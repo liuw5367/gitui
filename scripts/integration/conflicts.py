@@ -50,7 +50,10 @@ for case in sys.argv[1:] or ["merge","rebase","binary","delete","manual","orphan
             assert subprocess.run([GIT,"merge","topic"],cwd=repo,env=env).returncode==1
             (repo/"c.txt").write_text("external\n")
             drive("""
-await app.press("Review conflicts")
+await app.press("Analyze conflicts")
+await app.waitUntil(()=>app.texts().includes("4 / 4 · Review before applying") && app.texts().includes("Auto-mergeable 0 · Manual review 1"))
+await app.type("Analyze conflicts","a.txt")
+await app.keyboard.press("Enter")
 await app.waitUntil(()=>app.texts().includes("a.txt") && app.texts().includes("1 unresolved"))
 await app.press("Whole file")
 await app.chooseMenuItem("Accept left file")

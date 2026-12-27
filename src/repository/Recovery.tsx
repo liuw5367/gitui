@@ -77,6 +77,15 @@ export function Recovery(p: { w: Workbench }) {
               tone="modified"
               text={(chinese() ? "未解决文件 · " : "Unresolved files · ") + conflicts().length}
             />
+            <If when={conflicts().length > 1}>
+              <Button
+                compact
+                icon="Search"
+                label="Analyze conflicts"
+                disabled={!!w.writing()}
+                action={() => w.conflictReview.set(true)}
+              />
+            </If>
             <Button label="Review conflicts" primary action={review} />
           </View>
         </If>
@@ -141,6 +150,15 @@ export function Recovery(p: { w: Workbench }) {
                       />
                     }
                   >
+                    <If when={conflicts().length > 1}>
+                      <Button
+                        compact
+                        icon="Search"
+                        label="Analyze conflicts"
+                        disabled={!!w.writing()}
+                        action={() => w.conflictReview.set(true)}
+                      />
+                    </If>
                     <Button label="Review conflicts" primary action={review} />
                   </If>
                 </View>

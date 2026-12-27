@@ -88,6 +88,7 @@ export class Workbench extends Session {
       !this.promptOpen() &&
       !this.fileRequest() &&
       !this.reflog() &&
+      !this.conflictReview() &&
       !this.actionChoices() &&
       !this.quickFile()
     );
@@ -480,6 +481,7 @@ export class Workbench extends Session {
   filesTree: FileTreeState = {};
   workingFiles = signal<Change[]>([]);
   reflog = signal(false);
+  conflictReview = signal(false);
   actionChoices = signal<import("./ActionPicker").Choice[] | null>(null);
   quickFile = signal(false);
   private lastEditor: string | null = null;
@@ -624,6 +626,7 @@ export class Workbench extends Session {
   override dispose() {
     void this.saveWorkspace();
     this.activationPending.set(false);
+    this.conflictReview.set(false);
     this.actionChoices.set(null);
     this.reflog.set(false);
     this.range.set(null);
