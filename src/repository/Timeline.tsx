@@ -463,7 +463,7 @@ export function Timeline(p: { w: Workbench }) {
               "–" +
               (p.w.start() + p.w.history().length)
             }
-            onLoadMoreAtStart={() => p.w.loadHistory(false, true)}
+            onLoadMoreAtStart={() => p.w.loadHistory({ direction: "newer" })}
             class="flex-1"
             maintainVisibleContentPosition={{}}
             each={historyRows()}
@@ -481,7 +481,7 @@ export function Timeline(p: { w: Workbench }) {
             ref={(node) => {
               ref = node;
             }}
-            onLoadMore={() => p.w.loadHistory(true)}
+            onLoadMore={() => p.w.loadHistory({ direction: "older" })}
             loadMoreThreshold={1}
             onKeyDown={(e) => {
               if (p.w.filtering()) return;

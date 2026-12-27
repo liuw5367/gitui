@@ -14,6 +14,7 @@ import {
 } from "../git/commitScope";
 import { rangeDetails, fromBase, type Range } from "../git/range";
 import { graph } from "../git/graph";
+import { readHistoryPage, type HistoryRequest } from "./historyPage";
 import { Trail, type Visit } from "./trail";
 import { partial, StalePartialPreview, type PartialAction } from "../git/partial";
 import type { Part } from "../git/commitParts";
@@ -44,14 +45,7 @@ import { codeStyle } from "../settings/code";
 import { diff } from "../git/diff";
 import { combined, details } from "../git/details";
 import { transition } from "../design/theme";
-import {
-  type HistoryOptions,
-  type HistoryQuery,
-  commitById,
-  history,
-  historyCount,
-  historyOffset,
-} from "../git/history";
+import { type HistoryOptions, type HistoryQuery, commitById, historyCount } from "../git/history";
 import type { Commit } from "../git/parse";
 import { references, type Ref } from "../git/refs";
 import { nextChange, defaults, loadLists, reconcile, saveLists } from "./changelists";
@@ -796,7 +790,7 @@ export class Workbench extends Session {
     this.clearRows();
     this.pages = [];
     this.start.set(0);
-    this.loadHistory(false, false, to.sha, "", to);
+    this.loadHistory({ restore: to });
   }
   private fileOrigin?: Visit;
   follow(file: Change | null) {
@@ -884,17 +878,16 @@ export class Workbench extends Session {
       this.select(next);
       this.target.set({ sha: next.sha });
     } else if (i >= 0)
-      this.loadHistory(delta > 0, delta < 0, "", "", undefined, this.selected()?.sha);
+      this.loadHistory({
+        direction: delta > 0 ? "older" : "newer",
+        stepFrom: this.selected()?.sha,
+      });
   }
-  loadHistory(
-    append = false,
-    newer = false,
-    locateSha = "",
-    focusRevision = "",
-    restore?: Visit,
-    stepFrom?: string,
-    refreshTop = "",
-  ) {
+  loadHistory(request: HistoryRequest = {}) {
+    const { direction, restore, stepFrom, focusRevision, visible } = request;
+    const append = direction === "older",
+      newer = direction === "newer";
+    const refreshTop = visible?.sha;
     if (append && (!this.more() || this.busy().includes("History"))) return;
     if (newer && (!this.start() || this.busy().includes("History"))) return;
     if (!newer && !append) {
@@ -902,7 +895,8 @@ export class Workbench extends Session {
       this.cancel("History count");
       this.historyTotal.set(null);
       this.more.set(false);
-      if (!locateSha && !refreshTop) this.historyReset.update((value) => value + 1);
+      if (!request.locateSha && !restore?.sha && !refreshTop)
+        this.historyReset.update((value) => value + 1);
     }
     // 同一次翻页序列沿用原来的页长；只有重新加载第一页才切换到新配置。
     const options = append || newer ? this.windowOptions : settings().performance;
@@ -922,43 +916,7 @@ export class Workbench extends Session {
     if (!append && !newer) this.displayed = query;
     void this.read(
       "History",
-      async (git) => {
-        if (refreshTop) {
-          // 只读锚点所在页。跨页移动才重新定位，引用被删除时安全回到首页。
-          const position = this.start() + this.historyIndex(refreshTop);
-          const offset = position - (position % pageSize);
-          const page = await history(git, query, offset, pageSize);
-          if (page.rows.some((row) => row.sha === refreshTop))
-            return { page, offset, target: undefined };
-          const moved = await historyOffset(git, refreshTop, pageSize, query).catch(() => 0);
-          return {
-            offset: moved,
-            page: moved === offset ? page : await history(git, query, moved, pageSize),
-            target: undefined,
-          };
-        }
-        const sha = focusRevision
-          ? (await git.run(["rev-parse", "--verify", focusRevision])).trim()
-          : locateSha;
-        // 深页往返先读取上次所在页。外部提交或页长改变时必须重新按 SHA 定位。
-        if (sha && restore?.offset && restore.offset % pageSize === 0) {
-          const page = await history(git, query, restore.offset, pageSize);
-          const target = page.rows.find((row) => row.sha === sha);
-          if (target) return { page, target, offset: restore.offset };
-        }
-        const first =
-          focusRevision || restore?.sha ? await history(git, query, 0, pageSize) : undefined;
-        const offset =
-          restore?.top && !sha && !restore.top.startsWith("stash")
-            ? await historyOffset(git, restore.top, pageSize, query).catch(() => 0)
-            : sha && !first?.rows.some((c) => c.sha === sha)
-              ? await historyOffset(git, sha, pageSize, query)
-              : start;
-        const page = first && !offset ? first : await history(git, query, offset, pageSize);
-        const target = sha ? page.rows.find((c) => c.sha === sha) : undefined;
-        if (sha && !target) throw Error("Target moved. Refresh and retry.");
-        return { offset, page, target };
-      },
+      (git) => readHistoryPage(git, query, pageSize, start, request),
       ({ offset, page, target }) => {
         if (target && !focusRevision && this.target()?.sha !== target.sha) return;
         if (target) {
@@ -1257,7 +1215,7 @@ export class Workbench extends Session {
       this.branches.set([]);
       this.authors.set([]);
       this.search.set("");
-      this.loadHistory(false, false, ref.sha);
+      this.loadHistory({ locateSha: ref.sha });
     }
   }
   lists = signal(defaults());
@@ -1576,12 +1534,19 @@ export class Workbench extends Session {
       const top = this.historyTop;
       const index = this.historyIndex(top);
       const preserve = !focus && index >= 0 && (this.start() > 0 || index > 0);
-      this.loadHistory(false, false, "", focus, undefined, undefined, preserve ? top : "");
+      this.loadHistory({
+        focusRevision: focus,
+        visible: preserve ? { sha: top, position: this.start() + index } : undefined,
+      });
     }
     // 固定版本比较不随 HEAD 漂移。工作区一端必须使用刷新的磁盘状态。
     const range = this.range();
     if (range && (!range.from || !range.to) && this.tab() === "Commit")
       this.showTab("Commit", this.visit());
+    this.refreshChanges();
+    if (full) this.refreshReferences();
+  }
+  private refreshChanges() {
     this.cancel("Statistics");
     this.review.set(null);
     this.commitState.set(null);
@@ -1722,7 +1687,8 @@ export class Workbench extends Session {
           );
       },
     );
-    if (!full) return;
+  }
+  private refreshReferences() {
     void this.read("Stash", stashHistory, (rows) => {
       this.stashes.set(rows);
       const selected = this.selectedStash();

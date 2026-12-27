@@ -19,6 +19,12 @@ export interface HistoryQuery {
   authors?: string[];
 }
 
+export class HistoryTargetMoved extends Error {
+  constructor() {
+    super("Target moved. Refresh and retry.");
+  }
+}
+
 // 与默认历史使用同一拓扑顺序。只流式统计对象 ID，不保留整仓提交内容。
 export async function historyOffset(
   git: Git,
@@ -55,7 +61,7 @@ export async function historyOffset(
       }
     },
   });
-  if (offset < 0) throw Error("Target moved. Refresh and retry.");
+  if (offset < 0) throw new HistoryTargetMoved();
   return offset;
 }
 

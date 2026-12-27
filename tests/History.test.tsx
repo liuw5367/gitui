@@ -188,3 +188,41 @@ test("object arguments require one complete lowercase Git object ID", () => {
       expect(fullObjectId(value)).toBe(false);
   }
 });
+
+import { readHistoryPage } from "../src/repository/historyPage";
+test("refresh checks the visible page first and only falls back to page one for vanished commits", async () => {
+  const offsets: number[] = [];
+  let moved = false,
+    missing = false,
+    failed = false;
+  const git = {
+    run: async (args: string[], opts?: { chunk: (s: string) => void }) => {
+      if (args[0] === "rev-list") {
+        if (failed) throw Error("read failed");
+        opts!.chunk(missing ? "a\nb\n" : "a\nb\nc\nd\nwanted\n");
+        return "";
+      }
+      const offset = Number(args.find((a) => a.startsWith("--skip="))!.slice(7));
+      offsets.push(offset);
+      const id = !missing && offset === (moved ? 4 : 2) ? "wanted" : "another";
+      return [id, "", "Test", "test@example.invalid", "Test", "1", "2", "revision", ""].join("\0");
+    },
+  } as unknown as Git;
+  const refresh = () =>
+    readHistoryPage(git, { text: "" }, 2, 0, { visible: { sha: "wanted", position: 3 } });
+  expect((await refresh()).offset).toBe(2);
+  expect(offsets).toEqual([2]);
+  moved = true;
+  expect((await refresh()).offset).toBe(4);
+  missing = true;
+  expect((await refresh()).offset).toBe(0);
+  failed = true;
+  let message = "";
+  try {
+    await refresh();
+  } catch (error) {
+    message = String(error);
+  }
+  expect(message).toBe("Error: read failed");
+  expect(offsets).toEqual([2, 2, 4, 2, 0, 2]);
+});
