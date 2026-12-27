@@ -48,6 +48,19 @@ export function FileEditor(p: {
     text = signal("");
   const preview = signal(false);
   let sourceEditor: EditorRef | undefined;
+  const sourceFocused = signal(false);
+  // 仅代码编辑器覆盖输入控件的快捷键保护，搜索框、提交框等继续沿用系统行为。
+  for (const next of [false, true])
+    shortcut(
+      next ? "historyForward" : "historyBack",
+      () => w.travel(next),
+      { when: "always", overFocused: true },
+      () =>
+        sourceFocused() &&
+        w.canNavigate() &&
+        !w.busy().includes("History") &&
+        (next ? w.trail.forward() : w.trail.back()),
+    );
   const restoreEditor = () => sourceEditor?.focus();
   cleanup(() => {
     w.releaseFocus(restoreEditor);
@@ -855,9 +868,11 @@ export function FileEditor(p: {
                     }}
                     onFocusIn={() => {
                       linked.claim(0);
+                      sourceFocused.set(true);
                       w.focusedControl = restoreEditor;
                     }}
                     onFocusOut={() => {
+                      sourceFocused.set(false);
                       if (w.focusedControl === restoreEditor) w.focusedControl = undefined;
                     }}
                     onKeyDown={() => linked.claim(0)}

@@ -520,7 +520,7 @@ export class Workbench extends Session {
   actionChoices = signal<import("./ActionPicker").Choice[] | null>(null);
   quickFile = signal(false);
   private lastEditor: string | null = null;
-  private editorOrigin: Change | null = null;
+  private editorOrigin: Visit | null = null;
   private beforeCommit = "Changes";
   changeCount = signal({ total: 0, untracked: 0, conflicts: 0 });
   closeQuickFile() {
@@ -561,7 +561,12 @@ export class Workbench extends Session {
     this.lastEditor = path;
     this.editorLine.set(line);
     if (this.tab() !== "Files") {
-      this.editorOrigin = this.tab() === "Changes" ? this.active() : null;
+      const fromDiff =
+        this.active() &&
+        !this.selectedStash() &&
+        (this.tab() === "Changes" || this.tab() === "Commit");
+      this.editorOrigin = fromDiff ? this.visit() : null;
+      if (this.editorOrigin) this.trail.record(this.editorOrigin);
       this.switchPanel("Files");
     }
     this.editorPath.set(path);
@@ -580,12 +585,10 @@ export class Workbench extends Session {
     this.lastEditor = null;
     this.editorPath.set(null);
     const origin = this.editorOrigin;
+    if (origin && this.trail.consume(origin) && origin.tab === "Commit")
+      return this.openVisit(origin);
     this.switchPanel("Changes");
-    // 保存后文件可能已无变更，不能重新打开旧补丁。
-    if (origin) {
-      const file = this.files().find((f) => identity(f) === identity(origin));
-      if (file) this.showFile(file);
-    }
+    if (origin?.tab === "Changes") this.restoreChange(origin);
   }
   switchPanel(tab: string) {
     if (tab === this.tab()) return;
@@ -939,7 +942,21 @@ export class Workbench extends Session {
       picked: this.picked().length > 1 ? this.picked().map((c) => c.sha) : undefined,
       anchor: this.anchor,
       hunk: this.diffHunk,
+      expanded: this.expandedDiff(),
+      listSlice: this.active()?.listSlice,
     };
+  }
+  private restoreChange(to: Visit) {
+    if (!to.path || this.tab() !== "Changes") return;
+    const file = this.files().find((f) => f.path === to.path && f.source === to.source);
+    if (!file) return;
+    const target =
+      to.listSlice && this.splits().get(file.path)?.groups.has(to.listSlice)
+        ? { ...file, listSlice: to.listSlice }
+        : file;
+    this.revealChange.set(target);
+    this.showFile(target, !!to.expanded);
+    if (to.hunk !== undefined) this.restoreHunk.set(to.hunk);
   }
   private remember() {
     this.trail.record(this.visit());
@@ -983,9 +1000,10 @@ export class Workbench extends Session {
     this.tree.set(false);
     this.range.set(null);
     // 仅恢复仍打开的编辑标签，已关闭的草稿不由导航重新创建。
-    if (to.tab === "Files" && to.path && this.editorTabs().some((f) => f.path === to.path)) {
-      this.lastEditor = to.path;
-      if (this.tab() === "Files") this.editorPath.set(to.path);
+    if (to.tab === "Files") {
+      this.lastEditor =
+        to.path && this.editorTabs().some((f) => f.path === to.path) ? to.path : null;
+      if (this.tab() === "Files") this.editorPath.set(this.lastEditor);
     }
     this.showTab(to.tab === "Commit" && !to.sha ? "Changes" : to.tab);
     this.target.set(to.sha ? { sha: to.sha, full: to.full } : null);
@@ -1242,16 +1260,7 @@ export class Workbench extends Session {
           }
           const top = restore.top && items.has(restore.top) ? restore.top : "";
           if (top || target) this.target.set({ sha: target?.sha ?? top, full: restore.full, top });
-          if (restore.tab === "Changes" && restore.path) {
-            const file = this.files().find(
-              (f) => f.path === restore.path && f.source === restore.source,
-            );
-            if (file) {
-              this.revealChange.set(file);
-              this.showFile(file);
-              if (restore.hunk !== undefined) this.restoreHunk.set(restore.hunk);
-            }
-          }
+          if (restore.tab === "Changes" && !this.active()) this.restoreChange(restore);
         }
         this.more.set(newer ? trimmed || this.more() : page.more);
         // 翻页期间用户可能已选中另一行，不能用迟到的相邻版本覆盖新选择。
@@ -1410,7 +1419,10 @@ export class Workbench extends Session {
           const historical =
             c.historicalPath && value.files.find((f) => f.path === c.historicalPath);
           const file = value.files.find((f) => f.path === restore?.path);
-          this.showFile(file || historical || firstTextFile(value.files) || value.files[0] || null);
+          this.showFile(
+            file || historical || firstTextFile(value.files) || value.files[0] || null,
+            !!file && !!restore?.expanded,
+          );
           if (file && restore?.hunk !== undefined) this.restoreHunk.set(restore.hunk);
         },
       );

@@ -15,6 +15,8 @@ export interface Visit {
   picked?: string[];
   anchor?: string;
   hunk?: number;
+  expanded?: boolean;
+  listSlice?: string;
   tree?: boolean;
   full?: string;
 }
@@ -39,6 +41,13 @@ export class Trail {
     if (target) (next ? this.past : this.future).push(current);
     this.sync();
     return target;
+  }
+  // 关闭编辑器已返回来源时，不让下一次后退再次落到同一条记录。
+  consume(origin: Visit) {
+    if (this.past.at(-1) !== origin) return false;
+    this.past.pop();
+    this.sync();
+    return true;
   }
   clear() {
     this.past = [];

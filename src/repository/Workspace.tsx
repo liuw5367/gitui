@@ -601,7 +601,7 @@ function SessionToolbar(
       () => w.travel(next),
       { when: "notEditing" },
       () =>
-        available() && !w.busy().includes("History") && (next ? w.trail.forward() : w.trail.back()),
+        ready(true) && !w.busy().includes("History") && (next ? w.trail.forward() : w.trail.back()),
     );
   }
   bind("sidebar", sidebar);

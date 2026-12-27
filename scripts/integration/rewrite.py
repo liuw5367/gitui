@@ -726,6 +726,13 @@ await app.press("More change actions")
 await app.chooseMenuItem("Open in Editor")
 await app.waitFor("Tab part.txt")
 await app.waitUntil(()=>(app.value("File contents") ?? "").includes("updated"))
+await app.type("File contents","draft51")
+await app.keyboard.press("mod+ctrl+[")
+await app.waitFor("Code diff")
+await app.waitFor("History forward")
+await app.press("History forward")
+await app.waitFor("Tab part.txt")
+await app.waitUntil(()=>(app.value("File contents") ?? "").includes("draft51"))
 """)
     assert file.read_text()==after
     show("""
