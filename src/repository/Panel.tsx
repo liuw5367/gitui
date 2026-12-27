@@ -7,7 +7,7 @@ import { shortcutLabel } from "../settings/shortcuts";
 import { fileMenu } from "./WorkingFileActions";
 import type { HistoryPatch } from "../git/historyPatch";
 import { openExternalFile } from "../ui/files/ExternalFileActions";
-import { versionActions, versionComparisons } from "./VersionView";
+import { versionGroups } from "./VersionView";
 import type { MenuItem } from "nsh/desktop";
 import { canRollback, changeFiles, ignoreRule } from "../git/write";
 import type { Change } from "../git/parse";
@@ -46,7 +46,8 @@ export function Panel(p: { openLinked: (path: string) => void; w: Workbench; wid
     const state = w.commitState(),
       c = w.selected();
     if (!c || !single()) return [];
-    const canInspect = !!file && !file.submodule && files.length === 1;
+    const versions =
+      file && !file.submodule && files.length === 1 ? versionGroups(file) : undefined;
     const inspect = (mode: string): MenuItem => ({
       label: t(mode),
       disabled: !!w.writing(),
@@ -65,13 +66,8 @@ export function Panel(p: { openLinked: (path: string) => void; w: Workbench; wid
       files.length &&
       !files.some((f) => f.submodule);
     return menuGroups(
-      canInspect ? versionComparisons.map(inspect) : [],
-      canInspect
-        ? [
-            inspect("Show File History"),
-            ...(!file.binary && file.status !== "D" ? [inspect("Annotate with Git Blame")] : []),
-          ]
-        : [],
+      versions ? versions.comparisons.map(inspect) : [],
+      versions ? ["Show File History", ...versions.annotations].map(inspect) : [],
       apply
         ? (["Cherry-Pick Selected Changes", "Revert Selected Changes"] as const).map((action) => ({
             label: t(action) + "…",
@@ -87,7 +83,7 @@ export function Panel(p: { openLinked: (path: string) => void; w: Workbench; wid
             },
           }))
         : [],
-      canInspect ? [inspect("Restore File…")] : [],
+      versions ? versions.restore.map(inspect) : [],
     );
   }
   const staging = () => w.lists().staging;
@@ -731,10 +727,21 @@ export function Panel(p: { openLinked: (path: string) => void; w: Workbench; wid
           gutter={gutter}
           actions={
             commit() && !w.selectedStash() && (!w.range() || w.range()?.to)
-              ? versionActions
+              ? (file) => {
+                  const groups = versionGroups(file);
+                  const item = (id: string): MenuItem => ({
+                    label: t(id),
+                    destructive: id === "Restore File…",
+                    onSelect: () => w.inspectVersion(file, id),
+                  });
+                  return menuGroups(
+                    groups.comparisons.map(item),
+                    groups.annotations.map(item),
+                    groups.restore.map(item),
+                  );
+                }
               : undefined
           }
-          run={(file, id) => w.inspectVersion(file, id)}
           context={changes() ? context : single() ? historyContext : undefined}
           resetKey={
             commit() && w.selectedStash()

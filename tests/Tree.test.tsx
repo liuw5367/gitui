@@ -171,7 +171,7 @@ test("folded custom list retains its members and temporarily opens for searches"
   expect(rows([group], "List", "x", folded).length).toBe(2);
 });
 
-import { fileActions, menuGroups } from "../src/ui/menu";
+import { buttonGroups, fileActions, menuGroups } from "../src/ui/menu";
 test("menus omit empty sections and place destructive file actions after common actions", () => {
   const divider = { type: "separator" } as const;
   const open = { label: "Open" },
@@ -188,4 +188,13 @@ test("menus omit empty sections and place destructive file actions after common 
     discard,
   ]);
   expect(fileActions([], [], [false])).toEqual([]);
+});
+
+test("inline menu sections preserve command state and skip empty groups", () => {
+  const move = { id: "move:one", label: "One", checked: true, disabled: true };
+  const reset = { id: "reset", label: "Reset", destructive: true };
+  const groups = buttonGroups([], [move], [], [reset], []);
+  expect(groups.map((group) => group.items)).toEqual([[move], [reset]]);
+  expect(groups.every((group) => group.inline)).toBe(true);
+  expect(buttonGroups([], [])).toEqual([]);
 });

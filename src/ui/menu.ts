@@ -1,3 +1,4 @@
+import type { MenuButtonItem } from "nsh/base";
 import type { MenuItem } from "nsh/desktop";
 
 type Entry = MenuItem | false | undefined | null;
@@ -30,4 +31,16 @@ export function fileActions(actions: MenuItem[], ...common: Entry[][]) {
     else normal.push(item);
   }
   return menuGroups(normal, ...common, danger);
+}
+
+// MenuButton 使用原生内联分组，保留子项的命令 ID 和选中状态。
+export function buttonGroups(...groups: MenuButtonItem[][]): MenuButtonItem[] {
+  return groups
+    .filter((items) => items.length)
+    .map((items, i) => ({
+      id: "section-" + i,
+      label: "",
+      inline: true,
+      items,
+    }));
 }

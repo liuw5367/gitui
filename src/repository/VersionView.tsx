@@ -20,7 +20,7 @@ import { treeEntries } from "../git/snapshot";
 import { cleanup, effect, untracked, signal, View } from "nsh";
 import { DiffView, Input } from "nsh/base";
 import { colors } from "../design/theme";
-import { shortSha } from "../git/parse";
+import { shortSha, type Change } from "../git/parse";
 import { readPreview } from "../git/previewLimit";
 import { t } from "../settings/i18n";
 import { Button, Label, fieldStyle } from "../ui/Controls";
@@ -28,12 +28,18 @@ import { CopyPath } from "../ui/Copy";
 import { diffStyles } from "../ui/diff/display";
 import type { Workbench } from "./workbench";
 
-export const versionComparisons = [
+const versionComparisons = [
   "Compare with Working Tree",
   "Compare with Commit…",
   "Compare with Previous Revision",
 ];
-export const versionActions = [...versionComparisons, "Annotate with Git Blame", "Restore File…"];
+export function versionGroups(file: Change) {
+  return {
+    comparisons: versionComparisons,
+    annotations: !file.binary && file.status !== "D" ? ["Annotate with Git Blame"] : [],
+    restore: ["Restore File…"],
+  };
+}
 export const localVersionActions = [
   "HEAD → Working Tree",
   "HEAD → Index",

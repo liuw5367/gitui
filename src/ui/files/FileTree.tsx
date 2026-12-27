@@ -53,8 +53,7 @@ export function FileTree(p: {
   select: (file: Change) => void;
   pin?: (file: Change) => void;
   current?: Change | null;
-  actions?: string[];
-  run?: (file: Change, id: string) => void;
+  actions?: (file: Change) => MenuItem[];
   context?: (row: Row, files: Change[]) => MenuItem[];
   pickList?: (files: Change[]) => void;
   moveToList?: (paths: string[], id: string) => void;
@@ -781,12 +780,7 @@ export function FileTree(p: {
                   const files = rowFiles(row());
                   const actions =
                     p.context?.(row(), files) ??
-                    (file && !file.submodule
-                      ? (p.actions ?? []).map((id) => ({
-                          label: t(id),
-                          onSelect: () => p.run?.(file, id),
-                        }))
-                      : []);
+                    (file && !file.submodule ? (p.actions?.(file) ?? []) : []);
                   if (!actions.length && !path) return;
                   const paths = file
                     ? [...new Set(files.map((f) => f.path))]

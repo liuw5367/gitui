@@ -1,3 +1,4 @@
+import { menuGroups } from "../ui/menu";
 import { macTools, windows } from "../platform";
 import { signal, View, keymap, cleanup } from "nsh";
 import { Input } from "nsh/base";
@@ -19,7 +20,12 @@ export function fileMenu(w: Workbench) {
     if (w.writing()) return menu;
     const add = (label: string, onSelect: () => void) => menu.push({ label: t(label), onSelect });
     const request = (action: Operation) =>
-      !windows && add(action, () => w.fileRequest.set({ action, path, folder }));
+      !windows &&
+      menu.push({
+        label: t(action),
+        destructive: action === "Move to Trash…",
+        onSelect: () => w.fileRequest.set({ action, path, folder }),
+      });
     const report = (error: unknown) => w.errors.update((e) => ({ ...e, Files: String(error) }));
     const absolute = w.repo.root + "/" + path;
     if (folder) {
@@ -47,11 +53,13 @@ export function fileMenu(w: Workbench) {
             "Reveal in Finder",
             () => void openExternalFile(w.repo.root, path, true).catch(report),
           );
+        menu.push({ type: "separator" });
         add("Copy names", () => void copy(path.split("/").pop()!));
         add("Copy relative paths", () => void copy(path));
         add("Copy absolute paths", () => void copy(absolute));
       }
       if (!windows) {
+        menu.push({ type: "separator" });
         add("Open with default app", () => void openExternalFile(w.repo.root, path).catch(report));
         add(
           "Open With…",
@@ -90,7 +98,8 @@ export function fileMenu(w: Workbench) {
           });
       }
     }
-    if (windows) return menu;
+    if (windows) return menuGroups(menu);
+    menu.push({ type: "separator" });
     const directory = folder ? absolute : absolute.slice(0, absolute.lastIndexOf("/"));
     add(
       "Open in Terminal",
@@ -107,7 +116,7 @@ export function fileMenu(w: Workbench) {
       request("Duplicate…");
       request("Move to Trash…");
     }
-    return menu;
+    return menuGroups(menu);
   };
 }
 export function FileDialog(p: {

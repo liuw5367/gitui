@@ -1,3 +1,4 @@
+import { buttonGroups } from "../ui/menu";
 import { MenuTrigger } from "../ui/MenuTrigger";
 import { identity } from "../ui/files/tree";
 import { cleanup, computed, effect, keymap, signal, View } from "nsh";
@@ -401,19 +402,18 @@ export function diffActions(
   }
   function menu(item: Target) {
     const entries: string[] = [];
+    const action = (id: string) => ({ id, label: t(id) });
+    if (editorRow(item)) entries.push("Open line in editor");
     if (item.hunk === undefined) {
-      entries.push("Copy text");
       if (!w.lists().staging && writable() && lineIds()?.size && anchor(item) >= 0) {
         const group = edits().groups[anchor(item)];
         if (group?.length && [...lineIds()!].every((id) => group.includes(id)))
           entries.push(allIncluded(group) ? "Exclude Entire Change" : "Include Entire Change");
       }
     }
-    if (editorRow(item)) entries.push("Open line in editor");
-    if (regular()) entries.push("Copy patch");
-    if (writable() && !index() && narrow()) entries.push("Discard…");
-    const items: { id: string; label: string; checked?: boolean; disabled?: boolean }[] =
-      entries.map((id) => ({ id, label: t(id) }));
+    const copies = item.hunk === undefined ? [action("Copy text")] : [];
+    if (regular()) copies.push(action("Copy patch"));
+    const items: { id: string; label: string; checked?: boolean; disabled?: boolean }[] = [];
     const file = fileForSide();
     if (
       item.hunk !== undefined &&
@@ -440,7 +440,12 @@ export function diffActions(
         });
       items.push({ id: "new-list", label: t("New Changelist…") });
     }
-    return items;
+    return buttonGroups(
+      entries.map(action),
+      copies,
+      items,
+      writable() && !index() && narrow() ? [{ ...action("Discard…"), destructive: true }] : [],
+    );
   }
   const menuItems = computed(() => {
     const item = target();

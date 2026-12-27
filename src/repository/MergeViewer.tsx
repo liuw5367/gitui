@@ -1,3 +1,4 @@
+import { buttonGroups } from "../ui/menu";
 import { MenuTrigger } from "../ui/MenuTrigger";
 import { diffStyles } from "../ui/diff/display";
 import { mergeScroll } from "../ui/diff/mergeScroll";
@@ -628,23 +629,28 @@ export function MergeViewer(p: { w: Workbench; conflict: Conflict; source: Merge
   }
   function blockActions() {
     const b = source.blocks[index()];
-    const items = [
+    const accept = [
       { id: "Left", label: t("Accept left block") },
       { id: "Right", label: t("Accept right block") },
+    ];
+    const both = [
       { id: "Both", label: t("Both: left then right") },
       { id: "reverse", label: t("Both: right then left") },
     ];
+    const ignore: { id: string; label: string }[] = [];
     if (!resolvedAt(index())) {
       const p = picks()[index()];
       if (b.base !== undefined || p?.right !== "ignore")
-        items.push({ id: "ignoreLeft", label: t("Ignore left block") });
+        ignore.push({ id: "ignoreLeft", label: t("Ignore left block") });
       if (b.base !== undefined || p?.left !== "ignore")
-        items.push({ id: "ignoreRight", label: t("Ignore right block") });
+        ignore.push({ id: "ignoreRight", label: t("Ignore right block") });
     }
+    const items: { id: string; label: string }[] = [];
     if (b.base !== undefined) items.push({ id: "base", label: t("Keep base") });
     if (autoPick(b)) items.push({ id: "auto", label: t("Auto merge") });
-    items.push({ id: "reset", label: t("Reset block") });
-    return items;
+    return buttonGroups(accept, both, ignore, items, [
+      { id: "reset", label: t("Reset block"), destructive: true },
+    ]);
   }
   function center() {
     return (

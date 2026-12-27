@@ -1,3 +1,4 @@
+import { fileActions } from "../ui/menu";
 import { DocumentModes, type DocumentMode } from "../ui/files/DocumentModes";
 import { splitPreference } from "../ui/split";
 import { mergeScroll } from "../ui/diff/mergeScroll";
@@ -358,9 +359,7 @@ export function FileEditor(p: {
     if (i === -1) return;
     const busy = !!w.writing();
     void Menu.popup(
-      [
-        ...menu(file.path, false, true),
-        { type: "separator" },
+      fileActions(menu(file.path, false, true), [
         { label: t("Close"), disabled: busy, onSelect: () => closeTab(file) },
         { type: "separator" },
         { label: t("Close left"), disabled: busy || i === 0, onSelect: () => closeLeft(file) },
@@ -376,7 +375,7 @@ export function FileEditor(p: {
         },
         { type: "separator" },
         { label: t("Close all"), disabled: busy, onSelect: closeAll },
-      ],
+      ]),
       e.pagePosition,
     ).catch((err) => w.errors.update((old) => ({ ...old, Menu: String(err) })));
   }

@@ -1,3 +1,4 @@
+import { buttonGroups } from "../ui/menu";
 import { FileNavigation } from "./FileNavigation";
 import { DocumentModes, type DocumentMode } from "../ui/files/DocumentModes";
 import { VersionActions } from "../ui/files/VersionActions";
@@ -9,7 +10,7 @@ import { MenuTrigger } from "../ui/MenuTrigger";
 import { ExternalFileActions } from "../ui/files/ExternalFileActions";
 import { diffSearch } from "./DiffSearch";
 import { DiffToolbar } from "./DiffToolbar";
-import { VersionView, localVersionActions, versionActions } from "./VersionView";
+import { VersionView, localVersionActions, versionGroups } from "./VersionView";
 import { Filters } from "./Filters";
 import { Hint } from "../ui/Controls";
 import { shortcut } from "../settings/shortcuts";
@@ -20,7 +21,7 @@ import { MergeHeaderTools, mergeHeader } from "./MergeViewer";
 import { ImagePreview } from "../ui/diff/ImagePreview";
 import { diffActions } from "./DiffActions";
 import type { Preview as PreviewData } from "../git/media";
-import { shortSha } from "../git/parse";
+import { shortSha, type Change } from "../git/parse";
 import { splitPreference } from "../ui/split";
 import { diffStyles } from "../ui/diff/display";
 import { defaults, type Preferences } from "../ui/diff/preferences";
@@ -33,6 +34,16 @@ import { Button, Label } from "../ui/Controls";
 import { CopyPath } from "../ui/Copy";
 import { Timeline } from "./Timeline";
 import type { Workbench } from "./workbench";
+
+function versionItems(file: Change) {
+  const groups = versionGroups(file);
+  const item = (id: string) => ({ id, label: t(id) });
+  return buttonGroups(
+    groups.comparisons.map(item),
+    groups.annotations.map(item),
+    groups.restore.map((id) => ({ ...item(id), destructive: true })),
+  );
+}
 
 export function Viewer(p: { w: Workbench }) {
   const width = signal(800);
@@ -561,7 +572,7 @@ function Preview(p: {
                 <MenuTrigger
                   icon="GitCompare"
                   accessibilityLabel="File versions"
-                  items={versionActions.map((id) => ({ id, label: t(id) }))}
+                  items={versionItems(file())}
                   onSelect={(e) => w.inspectVersion(file(), e.id)}
                 />
               </If>
