@@ -18,6 +18,10 @@ test("diagnostics persist categories without parameters, paths or raw errors", (
     JSON.parse(entry("read.failed", { operation: "sensitive name", error: "os error 2)" }))
       .operation,
   ).toBe("other");
+  expect(JSON.parse(entry("read.slow", { task: "History", ms: 1300 })).task).toBe("History");
+  const slow = entry("read.slow", { task: "/private/secret", ms: 1300 });
+  expect(slow.includes("secret")).toBe(false);
+  expect(JSON.parse(slow).task).toBe("other");
   expect(JSON.parse(entry("startup")).version.length > 0).toBe(true);
 });
 

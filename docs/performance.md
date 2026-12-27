@@ -84,3 +84,28 @@ macOS 的 ps RSS 只统计主进程，未包含 Git、osascript 和窗口服务�
 ## 图片连续切换
 
 macOS 15.7.7 上运行 `python3 scripts/performance/memory.py --runner "$ZARS_RUNNER" --images --image-count 50`，其中 `ZARS_RUNNER` 指向本地应用可执行文件。50 个文件分别加载两侧 3200 × 2000 的 PNG。主进程 RSS 打开仓库时为 120448 KiB，采样峰值为 214064 KiB，关闭预览后为 212336 KiB，关闭工作区后为 212016 KiB。最后的活动 Git 进程、行和仓库会话计数均为零。RSS 未回到首次打开时的水平，后续应复测多个周期和空闲回收。
+
+## Phase 52 回归基线
+
+在 macOS ARM64、NSH 0.11.0 上对比优化前后的固定工作量。执行 `sh scripts/nsh.sh test scripts/performance/HotPaths.test.tsx` 三次取中位数。该脚本在仓库外也不读写 Git 数据。耗时受设备负载影响，自动断言检查结果和拓扑。
+
+| 工作量                                   |   优化前 |   优化后 |
+| ---------------------------------------- | -------: | -------: |
+| 5 万文件构树、筛选与全选切换             |   294 ms |   286 ms |
+| 5 万文件审查顺序                         |   209 ms |   174 ms |
+| 50 次 500 行淘汰页的边界推进             |    48 ms |    15 ms |
+| 2,500 行可见历史图                       |     5 ms |     3 ms |
+| 一万变更侧栏操作，三轮中位数，含固定等待 | 1,824 ms | 1,608 ms |
+
+- `python3 scripts/performance/memory.py --sidebar 10000 --cycles 3` 校验折叠、筛选、切换布局、全选和清除。添加 `--untracked` 检查未跟踪文件不会按文件数量启动 Git 子进程。
+- `python3 scripts/performance/memory.py --surface merge --surface-lines 10000 --cycles 3` 可将 merge 换为 editor 或 diff。样本有一万行公共上下文，普通 Diff 只显示增量。三轮后关闭工作区，宿主继续运行。主进程关窗后 RSS 如下，单位 KiB。
+
+| 视图   | 优化前 | 优化后 |
+| ------ | -----: | -----: |
+| Diff   | 127776 | 129120 |
+| Editor | 168624 | 162896 |
+| Merge  | 184176 | 159904 |
+
+关窗时活动 Git、会话、页面、保留数据计数均归零。以上是各一次短周期采样，Diff 略高，不能据此推断长期泄漏或整体内存下降。使用 `python3 scripts/performance/lifecycle.py` 单独检查最后关窗后进程退出。
+
+连续切换同类预览间隔小于 120 ms 时，等 40 ms 再启动最新读取，替换或关窗会取消等待。读任务和写任务隔离。工作区刷新仅复用本轮取得的 HEAD，写入前仍独立校验。耗时读取见[应用日志](settings.md#应用日志)。

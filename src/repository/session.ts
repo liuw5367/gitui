@@ -87,6 +87,7 @@ export class Session {
   }
   async read<T>(key: string, load: (git: Git) => Promise<T>, apply: (data: T) => void) {
     if (this.disposed) return;
+    const started = Date.now();
     const previous = this.tasks.get(key);
     this.waiting.get(key)?.();
     previous?.cancel();
@@ -97,10 +98,14 @@ export class Session {
     this.clearError(key);
     try {
       const value = await load(git);
-      if (this.tasks.get(key) === git) apply(value);
+      if (this.tasks.get(key) === git) {
+        apply(value);
+        const ms = Date.now() - started;
+        if (ms >= 1000) diagnostic("read.slow", { task: key, ms });
+      }
     } catch (e) {
       if (this.tasks.get(key) === git) {
-        diagnostic("read.failed", { error: e });
+        diagnostic("read.failed", { task: key, ms: Date.now() - started, error: e });
         this.setError(key, String(e));
       }
     } finally {

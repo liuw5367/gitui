@@ -21,6 +21,7 @@ type Event =
   | "write.start"
   | "write.done"
   | "write.failed"
+  | "read.slow"
   | "read.failed"
   | "unsupported";
 const commands = new Set(
@@ -29,7 +30,29 @@ const commands = new Set(
   ),
 );
 export { reason };
-type Info = { operation?: string; code?: number | null; ms?: number; error?: unknown };
+const readKinds = new Set([
+  "Changes",
+  "Statistics",
+  "History",
+  "History count",
+  "Branches",
+  "Details",
+  "Working files",
+  "Diff",
+  "Staging Diff",
+  "Other Diff",
+  "Document",
+  "Editor picture",
+  "Editor blame",
+  "Version",
+]);
+type Info = {
+  task?: string;
+  operation?: string;
+  code?: number | null;
+  ms?: number;
+  error?: unknown;
+};
 export function entry(event: Event, info: Info = {}) {
   return (
     JSON.stringify({
@@ -43,6 +66,7 @@ export function entry(event: Event, info: Info = {}) {
           ? info.operation
           : "other"
         : undefined,
+      task: info.task ? (readKinds.has(info.task) ? info.task : "other") : undefined,
       code: info.code,
       ms: info.ms,
       reason: info.error === undefined ? undefined : reason(info.error),
