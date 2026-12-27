@@ -475,6 +475,33 @@ export function Panel(p: { openLinked: (path: string) => void; w: Workbench; wid
           },
         ]);
     }
+    if (paths.length && !w.pending() && !windows) {
+      const base = w.commitState();
+      actions.push([
+        {
+          ...entry("Stash Selected Changes…", () => {
+            if (!base || base !== w.commitState() || !changes() || w.writing() || w.pending())
+              return;
+            const selected = [
+              ...new Map(
+                shown.filter((f) => f.source !== "conflict").map((f) => [f.path, f]),
+              ).values(),
+            ];
+            const whole = paths.filter((path) => {
+              const part = w.parts().get("work:" + path);
+              return (
+                (w.splits().get(path)?.groups.size ?? 0) > 1 || (part && part.ids.size < part.total)
+              );
+            });
+            w.stashAction.set({
+              action: "Save",
+              selection: { state: base, files: selected, whole },
+            });
+          }),
+          disabled: !base || w.files().some((f) => f.source === "conflict"),
+        },
+      ]);
+    }
     if (open.length) actions.push(open);
     return actions
       .filter((items) => items.length)

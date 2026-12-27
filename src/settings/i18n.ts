@@ -65,6 +65,13 @@ const zh: Record<string, string> = {
   Current: "当前",
   "Loading diff\u2026": "正在加载差异…",
   "No changes to stash": "没有可储藏的更改",
+  "Stash Selected Changes…": "储藏所选更改…",
+  "Includes edits outside this selection": "包含所选范围以外的修改",
+  "Stash entire files": "确认储藏整个文件",
+  "Unstage changes outside the selection before stashing.": "请先取消暂存所选范围外的文件。",
+  "Select ordinary files without renames or submodules.":
+    "请选择普通文件，排除重命名、重建文件和子模块。",
+  "Create the first commit before stashing.": "请先创建首次提交。",
   "Stash changes…": "储藏更改…",
   "Resolve conflicts or finish the Git operation first": "请先解决冲突或完成当前 Git 操作",
   Favorites: "收藏",

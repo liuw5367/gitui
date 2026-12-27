@@ -154,7 +154,9 @@ export class Workbench extends Session {
   revealStashes = signal(0);
   moveDialog = signal<import("./MoveList").MoveRequest | null>(null);
   stashAction = signal<
-    { action: "Save" } | { stash: Stash; action: "Apply" | "Pop" | "Drop" } | null
+    | { action: "Save"; selection?: import("../git/selectedStash").StashSelection }
+    | { stash: Stash; action: "Apply" | "Pop" | "Drop" }
+    | null
   >(null);
   locateStash(stash: Stash) {
     this.selectedStash.set(null);

@@ -1,9 +1,10 @@
+import { selectionIssue, saveSelectedStash } from "../git/selectedStash";
 import { Heading, surface, shade, footer, dialogField } from "../ui/Dialog";
 import { Check } from "../ui/Check";
 import { t } from "../settings/i18n";
 import { Menu } from "nsh/desktop";
 import type { ContextMenuEvent } from "nsh/types";
-import { signal, View } from "nsh";
+import { computed, List, signal, View } from "nsh";
 import { Input } from "nsh/base";
 import { Button, Label } from "../ui/Controls";
 import { saveStash, type Stash } from "../git/stash";
@@ -28,25 +29,55 @@ export function StashConfirmation(p: {
 }) {
   const w = p.w,
     req = p.request;
+  const selection = req.action === "Save" ? req.selection : undefined;
+  const scope = () => selection?.files ?? w.files();
+  const whole = signal(false);
+
   const name = signal(""),
-    include = signal(req.action === "Save" && w.files().every((f) => f.source === "untracked"));
+    include = signal(req.action === "Save" && scope().every((f) => f.source === "untracked"));
+  const selected = computed(() => scope().filter((f) => include() || f.source !== "untracked"));
+  const issue = computed(() =>
+    selection
+      ? w.commitState() !== selection.state
+        ? t("File changed. Select changes again.")
+        : t(selectionIssue(selected(), selection.state))
+      : "",
+  );
+  const outside = new Set(selection?.whole);
   const disabled = () =>
+    !!issue() ||
+    (!!selection?.whole.length && !whole()) ||
     !!w.writing() ||
     !!w.pending() ||
     w.busy().includes("Changes") ||
     w.files().some((f) => f.source === "conflict") ||
     (req.action === "Save"
-      ? !w.files().some((f) => include() || f.source !== "untracked")
+      ? !scope().some((f) => include() || f.source !== "untracked")
       : req.action !== "Drop" && w.files().some((f) => f.source !== "untracked"));
   const close = () => w.stashAction.set(null);
   function execute() {
     if (disabled()) return;
+    const paths = selection ? new Set(selected().map((file) => file.path)) : null;
+    const includeUntracked = include(),
+      confirmed = whole(),
+      message = name().trim();
     close();
     if (req.action === "Save") {
-      void w.write("Save stash", async (git) => {
-        const message = name().trim();
-        await saveStash(git, "Manual" + (message ? " · " + message : ""), include());
-      });
+      void w.write(
+        "Save stash",
+        async (git) => {
+          const title = "Manual" + (message ? " · " + message : "");
+          if (selection && paths) {
+            await saveSelectedStash(git, selection, title, includeUntracked, confirmed);
+            // 已储藏的部分勾选不应在刷新时被当作外部编辑，其余文件继续保留提交范围。
+            const kept = new Set(w.checked());
+            for (const path of paths)
+              for (const source of ["work", "untracked", "index"]) kept.delete(source + ":" + path);
+            w.checkFiles(kept);
+          } else await saveStash(git, title, includeUntracked);
+        },
+        !!selection,
+      );
     } else runStash(w, req.stash, req.action);
   }
   return (
@@ -56,8 +87,12 @@ export function StashConfirmation(p: {
         <Heading
           icon="Archive"
           text={
-            t(req.action) +
-            (req.action === "Save" ? " · " + t("Stashes") : " · stash@{" + req.stash.index + "}")
+            selection
+              ? t("Stash Selected Changes…") + " · " + selected().length
+              : t(req.action) +
+                (req.action === "Save"
+                  ? " · " + t("Stashes")
+                  : " · stash@{" + req.stash.index + "}")
           }
         />
         <If
@@ -73,13 +108,49 @@ export function StashConfirmation(p: {
             onChange={(e) => name.set(e.value)}
             style={dialogField()}
           />
-          <View class="flex-row">
-            <Check
-              label="Include untracked"
-              checked={!!include()}
-              action={() => include.set(!include())}
+          <If when={!!selection && selected().length > 0}>
+            <List
+              each={selected()}
+              style={{ height: Math.min(5, selected().length) * 24 }}
+              estimatedItemSize={24}
+              keyExtractor={(f) => f.path}
+            >
+              {(file) => (
+                <View class="flex-row items-center gap-2" style={{ height: 24 }}>
+                  <Label mono text={file().status} tone="muted" />
+                  <Label
+                    grow
+                    mono
+                    text={file().path}
+                    tone={outside.has(file().path) ? "negative" : "muted"}
+                  />
+                </View>
+              )}
+            </List>
+          </If>
+          <If when={!selection || scope().some((f) => f.source === "untracked")}>
+            <View class="flex-row">
+              <Check
+                label="Include untracked"
+                checked={!!include()}
+                action={() => include.set(!include())}
+              />
+            </View>
+          </If>
+          <If when={!!selection?.whole.length}>
+            <Label
+              tone="negative"
+              text={t("Includes edits outside this selection") + " · " + outside.size}
             />
-          </View>
+            <Check
+              label="Stash entire files"
+              checked={whole()}
+              action={() => whole.set(!whole())}
+            />
+          </If>
+          <If when={!!issue()}>
+            <Label tone="negative" text={issue()} />
+          </If>
         </If>
         <If when={req.action === "Drop"}>
           <Label text={t("Drop this stash permanently?")} tone="negative" />

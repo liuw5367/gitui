@@ -481,6 +481,74 @@ await app.waitUntil(()=>app.texts().includes("Unstage lines succeeded"))
     git("restore","--staged","--worktree",file.name)
 
 
+def stash_selection():
+    add("keep","Keep")
+    keep=repo/"keep"
+    keep.write_text("outside")
+    base=repo/"base"
+    base.write_text("inside")
+    git("add","keep")
+    drive("""
+await app.rightClick("base")
+await app.chooseMenuItem("Stash Selected Changes…")
+await app.waitFor("Unstage changes outside the selection before stashing.")
+await app.press("Cancel")
+""","Changes")
+    assert not git("stash","list") and git("diff","--cached","--name-only")=="keep"
+    git("restore","--staged","keep")
+    extra=repo/"new*.txt"
+    extra.write_text("wildcard")
+    other=repo/"new2.txt"
+    other.write_text("unrelated")
+    drive("""
+await app.rightClick("base")
+await app.chooseMenuItem("Move to > New Changelist…")
+await app.waitFor("List name")
+await app.type("List name","Task")
+await app.press("Add")
+await app.waitFor("Task")
+await app.rightClick("new*.txt")
+await app.chooseMenuItem("Move to > Task · 1")
+await app.wait(300)
+await app.rightClick("Task")
+await app.chooseMenuItem("Stash Selected Changes…")
+await app.waitFor("Stash name")
+await app.type("Stash name","Just task")
+await app.press("Include untracked")
+await app.waitUntil(()=>app.texts().some(t=>t.includes("Stash Selected Changes… · 2")))
+await app.press("Confirm Save")
+await app.waitUntil(()=>app.texts().includes("Save stash succeeded"))
+""","Changes")
+    assert "Manual · Just task" in git("stash","list")
+    assert set(git("stash","show","-u","--name-only").splitlines())=={"base","new*.txt"}
+    assert git("show","stash:base")=="inside" and git("show","stash^3:new*.txt")=="wildcard"
+    assert base.read_text()=="base content seed\n" and not extra.exists()
+    assert keep.read_text()=="outside" and other.read_text()=="unrelated"
+    assert not git("diff","--cached")
+    (repo/"tasks").mkdir()
+    add("tasks/a","First task")
+    add("tasks/b","Second task")
+    (repo/"tasks/a").write_text("staged")
+    git("add","tasks/a")
+    (repo/"tasks/a").write_text("both")
+    (repo/"tasks/b").write_text("unstaged")
+    drive("""
+await app.press("Include work:keep")
+await app.rightClick("tasks")
+await app.chooseMenuItem("Stash Selected Changes…")
+await app.waitFor("Stash name")
+await app.press("Confirm Save")
+await app.waitUntil(()=>app.texts().includes("Save stash succeeded"))
+await app.waitUntil(()=>!app.count("tasks") && app.texts().some(t=>t.includes("1 included")))
+""","Changes")
+    assert set(git("stash","show","--name-only").splitlines())=={"tasks/a","tasks/b"}
+    assert git("show","stash^2:tasks/a")=="staged"
+    assert git("show","stash:tasks/a")=="both"
+    assert keep.read_text()=="outside" and other.read_text()=="unrelated"
+    git("restore","keep")
+    other.unlink()
+
+
 def list_moves():
     file=repo/"base"
     file.write_text("before\n"+file.read_text())
@@ -551,6 +619,11 @@ await app.rightClick("Review")
 await app.chooseMenuItem("Include Only This Changelist · 1")
 await app.waitUntil(()=>app.value("Draft")==="Only first")
 await app.waitUntil(()=>app.texts().includes("1 included · 1 partial"))
+await app.rightClick("Review")
+await app.chooseMenuItem("Stash Selected Changes…")
+await app.waitFor("Stash entire files")
+await app.press("Cancel")
+await app.waitUntil(()=>!app.count("Stash name"))
 await app.press("Commit changes")
 await app.waitUntil(()=>app.texts().includes("Commit succeeded"))
 ""","Changes")
@@ -1145,7 +1218,7 @@ for(let i=0;i<20;i++){
     assert f.read_text().startswith("first\nsecond\n")
     git("restore","base")
 
-for case in [workspace_cycles,mode_guard,message_template,temp_failure,preview_tree,stale_review,retry_push,reject_message,independent_commit,rollback_groups,revert_reset,edges,cherry,conflict,reword,squash,interactive,undo,merge_pick,blocked,partial_lines,list_moves,hunk_lists,commit_parts,amend_lines,push_parts,dense,direct,direct_line]:
+for case in [workspace_cycles,mode_guard,message_template,temp_failure,preview_tree,stale_review,retry_push,reject_message,independent_commit,rollback_groups,revert_reset,edges,cherry,conflict,reword,squash,interactive,undo,merge_pick,blocked,partial_lines,stash_selection,list_moves,hunk_lists,commit_parts,amend_lines,push_parts,dense,direct,direct_line]:
     if len(sys.argv)>1 and case.__name__ not in sys.argv[1:]:
         continue
     with tempfile.TemporaryDirectory(dir=TEMP,prefix="gitui-history-") as folder:
