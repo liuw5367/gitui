@@ -73,6 +73,9 @@ export async function hasStaged(git: Git) {
   return (await changes(git)).some((f) => f.source === "index");
 }
 
+// 只有主操作已成功时才单独报告恢复失败，避免用户重复执行已完成的切换或合并。
+export class StashRestoreError extends Error {}
+
 export async function withStash<T>(git: Git, action: string, run: () => Promise<T>): Promise<T> {
   if (!(await tracked(git))) return run();
   const head = (await git.run(["rev-parse", "HEAD"])).trim();
@@ -87,7 +90,8 @@ export async function withStash<T>(git: Git, action: string, run: () => Promise<
   try {
     await popStash(git, saved);
   } catch (error) {
-    throw Error(
+    const Failure = failure ? Error : StashRestoreError;
+    throw new Failure(
       [
         failure || action + " completed.",
         "Check stash " + saved.oid.slice(0, 8) + " before retrying.",

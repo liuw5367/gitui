@@ -61,6 +61,8 @@ test("Git-specific errors take precedence and unknown failures retain only their
     ["agent refused operation. Permission denied (publickey).", "agent"],
     ["SSL certificate problem", "certificate"],
     ["git: command not found", "gitMissing"],
+    ["Switch completed. Check stash abcd1234 before retrying. conflicts in index", "restoreStash"],
+    ["Permission denied", "permission"],
     ["unmerged files", "conflict"],
     ["ETIMEDOUT", "timeout"],
   ]) {

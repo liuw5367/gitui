@@ -522,6 +522,7 @@ const zh: Record<string, string> = {
   "Other URLs stay unchanged.": "其余地址保持不变。",
   "Drop this stash permanently?": "永久删除这条储藏？",
   "Auto stash by default": "默认自动储藏",
+  "Restore saved edits": "恢复储藏的更改",
   "Review stash": "检查储藏",
   Apply: "应用",
   Pop: "弹出",

@@ -97,7 +97,9 @@ export function ErrorDialog(p: { w: Workbench; close: () => void; console: () =>
             when={
               w
                 .pendingErrors()
-                .some(([, message]) => ["overwrite", "conflict"].includes(reason(message))) &&
+                .some(([, message]) =>
+                  ["overwrite", "conflict", "restoreStash"].includes(reason(message)),
+                ) &&
               !w.invalidSelection() &&
               !w.historyMerge()
             }

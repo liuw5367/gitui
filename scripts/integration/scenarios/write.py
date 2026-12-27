@@ -292,6 +292,23 @@ await app.waitFor("main")
         assert obstacle.read_text() == "local only"
         assert not f.git_strip("stash", "list")
 
+        # 移走阻挡切换的测试文件后，目标分支与已暂存改动冲突，必须保留储藏。
+        obstacle.unlink()
+        drive(f, """
+await app.press("Switch branch")
+await app.type("Find branch","feature/test")
+await app.keyboard.press("Enter")
+await app.waitFor("View errors")
+await app.press("View errors")
+await app.waitFor("Restore saved edits failed")
+await app.waitFor("Check the current branch, Changes and the saved stash before retrying.")
+await app.press("OK")
+await app.waitFor("Review stash")
+""")
+        assert f.git_strip("branch", "--show-current") == "feature/test"
+        assert f.git("show", "stash@{0}:src/shell/App.tsx", text=False) == content
+        assert f.git("show", "stash@{0}^2:src/shell/App.tsx") == "const value = 2;\n"
+
 
 CASES = {
     "write-guarded": ("外部索引锁与切换分支失败保护", guarded),

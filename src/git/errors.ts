@@ -50,6 +50,7 @@ const patterns = {
     "connection refused",
     "network is unreachable",
   ],
+  restoreStash: ["check stash "],
   conflict: ["conflict", "unmerged"],
   repository: ["not a git repository", "dubious ownership"],
   permission: [
@@ -128,6 +129,10 @@ const hints: Partial<Record<ReturnType<typeof reason>, [string, string]>> = {
   network: [
     "Check the remote address, network and proxy settings.",
     "请检查远程地址、网络和代理设置。",
+  ],
+  restoreStash: [
+    "Check the current branch, Changes and the saved stash before retrying.",
+    "请先核对当前分支、更改和保留的储藏，避免重复执行已完成的操作。",
   ],
   conflict: ["Review conflicts in Changes before continuing.", "请在更改面板检查冲突后再继续。"],
   permission: [

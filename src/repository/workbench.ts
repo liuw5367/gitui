@@ -23,7 +23,7 @@ import type { EditorSelection } from "nsh/base";
 import type { FileTreeState } from "../ui/files/tree";
 import { stashFiles, stashHistory } from "../git/stashHistory";
 import type { MergeDraft } from "../git/mergeBlocks";
-import { stashRowKey, type Stash } from "../git/stash";
+import { StashRestoreError, stashRowKey, type Stash } from "../git/stash";
 import { conflictPreview } from "../git/conflicts";
 import { binaryDetails, imagePreview, type Preview } from "../git/media";
 import type { Rewrite, RestorePoint } from "../git/rewrite";
@@ -417,7 +417,13 @@ export class Workbench extends Session {
         diagnostic("write.failed", { error: e, ms: Date.now() - operation.at });
         this.finishOperation(operationId, "Failed", String(e));
         this.failedOperation.set(operationId);
-        this.failure.set(this.retryPush() ? "Push" : label);
+        this.failure.set(
+          e instanceof StashRestoreError
+            ? "Restore saved edits"
+            : this.retryPush()
+              ? "Push"
+              : label,
+        );
         this.setError("Write", String(e));
       }
     } finally {
