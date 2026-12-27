@@ -798,18 +798,6 @@ export function Panel(p: { openLinked: (path: string) => void; w: Workbench; wid
             </View>
           )}
         </If>
-        <If when={changes()}>
-          <View class="flex-row items-center">
-            <Label text={t(staging() ? "Git Staging Area" : "Changelists")} bold grow />
-            <Button
-              compact={p.width < 24 + 20 * type.body}
-              icon="Layers"
-              label={staging() ? "Changelists" : "Staging"}
-              disabled={windows || !!w.writing()}
-              action={() => w.setMode(!staging())}
-            />
-          </View>
-        </If>
       </If>
       {/* 只复用当前仓库的虚拟列表；通过清空数据和重置键隔离工作区与只读历史。 */}
       <View
@@ -818,6 +806,26 @@ export function Panel(p: { openLinked: (path: string) => void; w: Workbench; wid
       >
         <FileTree
           workViews={w.workViews}
+          changeMode={
+            changes()
+              ? { disabled: windows || !!w.writing(), toggle: () => w.setMode(!staging()) }
+              : undefined
+          }
+          compactSearch={
+            !!commit() && !w.tree() && groups().reduce((n, g) => n + g.files.length, 0) <= 5
+          }
+          cleanActions={
+            changes()
+              ? {
+                  refresh: () => w.refresh(),
+                  history: () => {
+                    w.full.set(false);
+                    w.focusSearch.update((n) => n + 1);
+                  },
+                  disabled: !w.canNavigate() || !!w.busy().length || !!w.fileScope(),
+                }
+              : undefined
+          }
           gutter={gutter}
           actions={
             commit() && !w.selectedStash() && (!w.range() || w.range()?.to)

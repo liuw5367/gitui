@@ -47,6 +47,9 @@ export async function reveal(paths: string[]) {
 
 export function FileTree(p: {
   groups: Group[];
+  changeMode?: { disabled: boolean; toggle: () => void };
+  compactSearch?: boolean;
+  cleanActions?: { refresh: () => void; history: () => void; disabled: boolean };
   onReviewOrder?: (files: Change[]) => void;
   state?: FileTreeState;
   workViews?: Map<string, FileTreeState>;
@@ -87,6 +90,12 @@ export function FileTree(p: {
   let searchInput: InputRef | undefined;
   const query = signal(saved?.search ?? "");
   const filter = signal(query());
+  const finding = signal(false);
+  const compact = () => !!p.changeMode || !!p.compactSearch;
+  const expandSearch = () => {
+    if (compact() && !finding() && !query()) finding.set(true);
+    else searchInput?.focus();
+  };
   let timer: number | undefined;
 
   function search(text: string) {
@@ -193,6 +202,7 @@ export function FileTree(p: {
     untracked(() => {
       remember();
       const view = p.workViews?.get(key);
+      finding.set(false);
       revealed = "";
       kind.set(view?.kind ?? "all");
       search(view?.search ?? "");
@@ -428,7 +438,7 @@ export function FileTree(p: {
     p.fileKey?.(row, key, mods);
     const items = visible();
     if (p.check) {
-      if (primaryModifier(mods) && key.toLowerCase() === "f") return searchInput?.focus();
+      if (primaryModifier(mods) && key.toLowerCase() === "f") return expandSearch();
       if (primaryModifier(mods) && key.toLowerCase() === "a") {
         const files = items.filter((r) => r.file);
         if (!row.file && files.length) cursor.set(files[0].id);
@@ -486,44 +496,75 @@ export function FileTree(p: {
   return (
     <View class="flex-1 gap-1">
       <View class="flex-row items-center">
-        <View
-          class="flex-row flex-1 items-center gap-1 px-1.5 rounded-md"
-          style={{ backgroundColor: colors().canvas }}
-        >
-          <Icon name="Search" size={glyph.small} color={colors().muted} />
-          <Input
-            ref={(node) => {
-              searchInput = node;
-            }}
-            onKeyDown={(e) => {
-              if (e.key === "Escape") clearFilters();
-            }}
-            accessibilityLabel="Filter files"
-            placeholder={t("Filter files")}
-            class="flex-1"
-            value={query()}
-            onSubmit={() => {
-              if (!query().trim()) return;
-              clearTimeout(timer);
-              filter.set(query());
-              const items = visible();
-              const name = query().trim().toLowerCase();
-              const hit =
-                items.find((r) => r.file?.path.toLowerCase() === name) ??
-                items.find((r) => r.file?.path.split("/").pop()?.toLowerCase() === name) ??
-                items.find((r) => r.file);
-              if (!hit) return;
-              choose(hit, { platform: false, control: false, shift: false });
-              list?.scrollToIndex({
-                index: items.indexOf(hit),
-                animated: false,
-                viewPosition: 0.5,
-              });
-            }}
-            onChange={(e) => search(e.value)}
-            style={searchStyle()}
-          />
-        </View>
+        <If when={compact() && !finding() && !query()}>
+          <View class="flex-1 flex-row items-center">
+            <Label
+              grow
+              bold
+              size="meta"
+              text={p.changeMode ? t(p.staging ? "Git Staging Area" : "Changelists") : t("Files")}
+            />
+            <Button compact icon="Search" label="Search files" action={expandSearch} />
+          </View>
+        </If>
+        <If when={!compact() || finding() || !!query()}>
+          <View
+            class="flex-row flex-1 items-center gap-1 px-1.5 rounded-md"
+            style={{ backgroundColor: colors().canvas }}
+          >
+            <Icon name="Search" size={glyph.small} color={colors().muted} />
+            <Input
+              ref={(node) => {
+                searchInput = node;
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Escape") {
+                  clearFilters();
+                  finding.set(false);
+                }
+              }}
+              autoFocus={finding()}
+              onBlur={() => {
+                if (!query()) finding.set(false);
+              }}
+              accessibilityLabel="Filter files"
+              placeholder={t("Filter files")}
+              class="flex-1"
+              value={query()}
+              onSubmit={() => {
+                if (!query().trim()) return;
+                clearTimeout(timer);
+                filter.set(query());
+                const items = visible();
+                const name = query().trim().toLowerCase();
+                const hit =
+                  items.find((r) => r.file?.path.toLowerCase() === name) ??
+                  items.find((r) => r.file?.path.split("/").pop()?.toLowerCase() === name) ??
+                  items.find((r) => r.file);
+                if (!hit) return;
+                choose(hit, { platform: false, control: false, shift: false });
+                list?.scrollToIndex({
+                  index: items.indexOf(hit),
+                  animated: false,
+                  viewPosition: 0.5,
+                });
+              }}
+              onChange={(e) => search(e.value)}
+              style={searchStyle()}
+            />
+          </View>
+        </If>
+        <If when={p.changeMode}>
+          {(mode) => (
+            <Button
+              compact
+              icon="Layers"
+              label={p.staging ? "Changelists" : "Staging"}
+              disabled={mode().disabled}
+              action={mode().toggle}
+            />
+          )}
+        </If>
         <If when={!!p.check}>
           <MenuTrigger
             small
@@ -640,6 +681,25 @@ export function FileTree(p: {
                 <Label text={t("No local changes")} tone="muted" size="small" />
               </If>
             </View>
+            <If when={!p.loading && p.clean ? p.cleanActions : undefined}>
+              {(actions) => (
+                <View class="flex-row gap-1">
+                  <Button
+                    small
+                    label="Refresh Changes"
+                    icon="RefreshCw"
+                    disabled={actions().disabled}
+                    action={actions().refresh}
+                  />
+                  <Button
+                    small
+                    label="View History"
+                    disabled={actions().disabled}
+                    action={actions().history}
+                  />
+                </View>
+              )}
+            </If>
           </View>
         </If>
       </If>
