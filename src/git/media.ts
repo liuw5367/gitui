@@ -85,6 +85,7 @@ async function side(
   git: Git,
   t: Target,
   mode: "size" | "fit" | "pair" | "image",
+  previous?: MediaSide,
 ): Promise<MediaSide> {
   const { label, path } = t;
   let oid: string, permissions: string | undefined;
@@ -97,6 +98,15 @@ async function side(
       return { label, message: error.message };
     throw error;
   }
+  // 相同 Git 对象共享一次解码。工作区路径没有稳定的对象 ID，必须重新读取。
+  if (oid && previous?.target?.oid === oid)
+    return {
+      ...previous,
+      label,
+      target: { ...t, oid },
+      mode: permissions ?? previous.mode,
+      unchanged: true,
+    };
   const { size, width, height, format, reduced, base64, message, access } = JSON.parse(
     await git.mediaInfo(path, oid, mode),
   );
@@ -143,13 +153,10 @@ export async function images(
 
   const mode = zoom >= 0 ? "image" : sides.length === 2 ? "pair" : "fit";
   for (const target of sides) {
-    const item = await side(git, target, mode);
+    const item = await side(git, target, mode, media[0]);
     if (item.message === "Not a regular file") return;
+    if (item.unchanged) media.pop();
     media.push(item);
-  }
-  if (media.length === 2 && media[0].target?.oid && media[0].target.oid === media[1].target?.oid) {
-    media.shift();
-    media[0].unchanged = true;
   }
   return { media, zoom };
 }

@@ -50,7 +50,7 @@ test("metadata distinguishes empty files, links, mode changes and patch content"
   );
 });
 
-import { targets, imagePath } from "../src/git/media";
+import { images, targets, imagePath } from "../src/git/media";
 test("image comparisons use the right side of the index and preserve old paths", () => {
   expect(imagePath("old/头像.JPEG")).toBe(true);
   for (const ext of ["bmp", "ICO", "icns", "TIF", "tiff", "HEIC", "heif", "avif"])
@@ -173,4 +173,29 @@ test("Fit preserves small icons and zoom follows the displayed size", () => {
   expect(scales[zoomStep(fit, -1)]).toBe(0.25);
   expect(scales[zoomStep(1, -1)]).toBe(0.75);
   expect(scales[zoomStep(1, 1)]).toBe(1.5);
+});
+
+test("identical image objects decode once while working tree paths stay independent", async () => {
+  let calls = 0;
+  const git = {
+    async mediaInfo() {
+      calls++;
+      return JSON.stringify({ width: 2, height: 2, base64: "sample" });
+    },
+  } as unknown as import("../src/git/executor").Git;
+  const sides = [
+    { label: "old", path: "a.png" },
+    { label: "new", path: "b.png" },
+  ];
+  const preview = await images(
+    git,
+    sides.map((side) => ({ ...side, oid: "abc" })),
+    -1,
+  );
+  expect(calls).toBe(1);
+  expect(preview?.media?.length).toBe(1);
+  expect(preview?.media?.[0].label).toBe("new");
+  expect(preview?.media?.[0].unchanged).toBe(true);
+  await images(git, sides, -1);
+  expect(calls).toBe(3);
 });
