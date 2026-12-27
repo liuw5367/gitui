@@ -1,3 +1,4 @@
+import { useCopy } from "../ui/Copy";
 import { LinkedGroups } from "./Linked";
 import { MenuTrigger } from "../ui/MenuTrigger";
 import { remoteDetails, type Remote } from "../git/remotes";
@@ -277,6 +278,7 @@ function RefTree(p: {
   searching: boolean;
   toggle: (id: string) => void;
 }) {
+  const copy = useCopy();
   return (
     <Each of={p.rows}>
       {(row) => (
@@ -308,7 +310,7 @@ function RefTree(p: {
               const behind = () => r().tracking.match(/behind (\d+)/)?.[1];
               return (
                 <View
-                  onContextMenu={(e) => context(p.w, r(), e)}
+                  onContextMenu={(e) => context(p.w, r(), e, copy)}
                   class="flex-row items-center px-1 rounded-md hover:bg-black/5 dark:hover:bg-white/10"
                   style={{
                     backgroundColor:

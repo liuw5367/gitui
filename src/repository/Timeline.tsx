@@ -10,7 +10,7 @@ import { splitPreference } from "../ui/split";
 import { t } from "../settings/i18n";
 import { settings } from "../settings/store";
 import { formatDate } from "../settings/format";
-import { context } from "./BranchMenu";
+import { context, refMenu } from "./BranchMenu";
 import { graph } from "../git/graph";
 import { groupBadges, RefBadges } from "../ui/RefBadges";
 import { Graph } from "../ui/Graph";
@@ -35,21 +35,15 @@ export function Timeline(p: { w: Workbench }) {
   function refActions(full: string, remote: string | undefined, e: ContextMenuEvent) {
     const owner = p.w;
     const refs = remote ? [full, remote] : [full];
+    const targets = refs.flatMap((name) => owner.refs().filter((r) => r.full === name));
+    if (!targets.length) return;
     popup(
-      refs.flatMap((name) => [
-        {
-          label: t("Filter History by Reference") + (remote ? " · " + name : ""),
-          onSelect: () => {
-            if (owner !== p.w || !owner.refs().some((r) => r.full === name)) return;
-            owner.branches.set([name]);
-            owner.applyFilters();
-          },
-        },
-        {
-          label: t("Copy reference") + (remote ? " · " + name : ""),
-          onSelect: () => void copy(name),
-        },
-      ]),
+      targets.length === 1
+        ? refMenu(owner, targets[0], copy)
+        : targets.map((ref) => ({
+            label: ref.name,
+            submenu: refMenu(owner, ref, copy),
+          })),
       e,
     );
   }
@@ -525,6 +519,7 @@ export function Timeline(p: { w: Workbench }) {
                       p.w,
                       { kind: "Commit", name: c().title, sha: c().sha, current: false },
                       e,
+                      copy,
                     );
                 }}
                 tooltip={
@@ -566,21 +561,18 @@ export function Timeline(p: { w: Workbench }) {
                       role="image"
                       testID={"graph:" + shortSha(c().sha)}
                       onContextMenu={
-                        c().parents.length && !stashes().has(c().sha)
-                          ? (e) => {
-                              const owner = p.w,
-                                row = c();
-                              popup(
-                                row.parents.map((sha, i) => ({
-                                  label: t("Parent") + " " + (i + 1) + " · " + shortSha(sha),
-                                  onSelect: () => {
-                                    if (p.w === owner && currentRow(row.sha)) owner.jump(sha);
-                                  },
-                                })),
-                                e,
-                              );
+                        stashes().has(c().sha)
+                          ? undefined
+                          : (e) => {
+                              const row = c();
+                              if (currentRow(row.sha))
+                                context(
+                                  p.w,
+                                  { kind: "Commit", name: row.title, sha: row.sha, current: false },
+                                  e,
+                                  copy,
+                                );
                             }
-                          : undefined
                       }
                     >
                       <Graph

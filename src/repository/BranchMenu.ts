@@ -1,3 +1,4 @@
+import { shortSha } from "../git/parse";
 import { t } from "../settings/i18n";
 import { Menu, type MenuItem } from "nsh/desktop";
 import type { Ref } from "../git/refs";
@@ -51,7 +52,9 @@ export function options(target: Ref, remotes: string[]): Option[][] {
   return [checkout, integrate, manage].filter((group) => group.length);
 }
 
-function refMenu(w: Workbench, ref: Ref): MenuItem[] {
+type Copy = (text: string) => void;
+export function refMenu(w: Workbench, ref: Ref, copy: Copy): MenuItem[] {
+  const busy = !!w.writing() || !!w.pending();
   const to = { sha: ref.sha, label: ref.name };
 
   const comparison: MenuItem[] = [
@@ -75,13 +78,31 @@ function refMenu(w: Workbench, ref: Ref): MenuItem[] {
     separator,
     ...grouped(
       options(ref, w.remotes()).map((group) =>
-        group.map(({ id, ...item }) => ({ ...item, onSelect: () => w.request(id, ref) })),
+        group.map(({ id, ...item }) => ({
+          ...item,
+          disabled: busy || item.disabled,
+          onSelect: () => w.request(id, ref),
+        })),
       ),
     ),
+    separator,
+    {
+      label: t("Show in History"),
+      onSelect: () => {
+        if (!w.refs().some((r) => r.full === ref.full)) return;
+        w.branches.set([ref.full]);
+        w.applyFilters();
+      },
+    },
+    {
+      label: t(ref.kind === "Tags" ? "Copy Tag Name" : "Copy Branch Name"),
+      onSelect: () => copy(ref.name),
+    },
+    { label: t("Copy reference"), onSelect: () => copy(ref.full) },
   ];
 }
 
-function commitRefs(w: Workbench, sha: string): MenuItem[] {
+function commitRefs(w: Workbench, sha: string, copy: Copy): MenuItem[] {
   const refs = w.refs().filter((ref) => ref.sha === sha);
   const counts = new Map<string, number>();
   for (const ref of refs) counts.set(ref.name, (counts.get(ref.name) ?? 0) + 1);
@@ -92,20 +113,20 @@ function commitRefs(w: Workbench, sha: string): MenuItem[] {
         .map((ref) => ({
           label: (counts.get(ref.name) ?? 0) > 1 ? ref.name + " · " + t(kind) : ref.name,
           symbol: kind === "Local" ? "arrow.triangle.branch" : kind === "Remotes" ? "cloud" : "tag",
-          submenu: refMenu(w, ref),
+          submenu: refMenu(w, ref, copy),
         })),
     ),
   );
 }
 
-export function context(w: Workbench, target: Target, e: ContextMenuEvent) {
-  if (w.writing() || w.pending()) return;
+export function context(w: Workbench, target: Target, e: ContextMenuEvent, copy: Copy) {
+  const busy = !!w.writing() || !!w.pending();
   const show = (items: Parameters<typeof Menu.popup>[0]) => {
     void Menu.popup(items, e.pagePosition).catch((err) =>
       w.errors.update((old) => ({ ...old, Menu: String(err) })),
     );
   };
-  if (target.kind !== "Commit") return show(refMenu(w, target));
+  if (target.kind !== "Commit") return show(refMenu(w, target, copy));
   const commits = w.history().filter((c) => c.sha === target.sha);
   const picked = w.picked();
   const multiple = picked.length > 1 && picked.some((c) => c.sha === target.sha);
@@ -117,9 +138,24 @@ export function context(w: Workbench, target: Target, e: ContextMenuEvent) {
       ref: w.current(),
       selected: mode === "Squash" ? [...picked].reverse() : commits,
     });
-  const action = (id: Action, label: string) => ({ label, onSelect: () => w.request(id, target) });
-  const refs = commitRefs(w, target.sha);
+  const action = (id: Action, label: string) => ({
+    label,
+    disabled: busy,
+    onSelect: () => w.request(id, target),
+  });
+  const refs = commitRefs(w, target.sha, copy);
+  const endpoint = (sha: string) => ({ sha, label: shortSha(sha) });
+  const selected = multiple ? picked : commits;
   show([
+    multiple &&
+      picked.length === 2 && {
+        label: t("Compare Selected Revisions"),
+        onSelect: () => w.compare({ from: endpoint(picked[1].sha), to: endpoint(picked[0].sha) }),
+      },
+    !multiple && {
+      label: t("Compare with Working Tree"),
+      onSelect: () => w.compare({ from: endpoint(target.sha), to: null }),
+    },
     ...refs,
     refs.length > 0 && separator,
     commits.length > 0 &&
@@ -138,20 +174,48 @@ export function context(w: Workbench, target: Target, e: ContextMenuEvent) {
     separator,
     {
       label: t("Revert Commit"),
-      disabled: !w.current(),
+      disabled: busy || !w.current(),
       onSelect: () => w.request("Revert", target),
     },
     {
       label: t("Reset to This Commit"),
-      disabled: !w.current(),
+      disabled: busy || !w.current(),
       submenu: resetModes.map((mode) => action(mode.action, t(mode.label))),
     },
     separator,
-    { label: t("Edit Commit Message…"), onSelect: () => rewrite("Edit message") },
-    multiple && { label: t("Squash Commits…"), onSelect: () => rewrite("Squash") },
-    { label: t("Interactive Rebase…"), onSelect: () => rewrite("Interactive rebase") },
+    { label: t("Edit Commit Message…"), disabled: busy, onSelect: () => rewrite("Edit message") },
+    multiple && { label: t("Squash Commits…"), disabled: busy, onSelect: () => rewrite("Squash") },
+    {
+      label: t("Interactive Rebase…"),
+      disabled: busy,
+      onSelect: () => rewrite("Interactive rebase"),
+    },
+    separator,
+    {
+      label: t(multiple ? "Copy Commit Hashes" : "Copy Commit Hash"),
+      onSelect: () => copy(multiple ? selected.map((c) => c.sha).join("\n") : target.sha),
+    },
+    !multiple && { label: t("Copy Short Commit Hash"), onSelect: () => copy(shortSha(target.sha)) },
+    {
+      label: t(multiple ? "Copy Commit Messages" : "Copy commit message"),
+      onSelect: () => {
+        const ids = multiple ? selected.map((c) => c.sha) : [target.sha];
+        void w.read(
+          "Copy commit message",
+          (git) => git.run(["log", "--no-walk=unsorted", "--format=%B", ...ids, "--"]),
+          (text) => copy(text.trimEnd()),
+        );
+      },
+    },
+    ...(commits[0]?.parents ?? []).map((sha, i) => ({
+      label: t("Parent") + " " + (i + 1) + " · " + shortSha(sha),
+      onSelect: () => {
+        if (w.historyIndex(target.sha) >= 0) w.jump(sha);
+      },
+    })),
     w.undo()?.sha === target.sha && {
       label: t("Undo Last History Rewrite…"),
+      disabled: busy,
       onSelect: () => w.restoring.set(true),
     },
   ]);

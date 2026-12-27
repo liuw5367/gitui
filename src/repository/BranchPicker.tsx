@@ -1,3 +1,4 @@
+import { useCopy } from "../ui/Copy";
 import { listNavigation, pickerEscape } from "../ui/listNavigation";
 import type { Ref } from "../git/refs";
 import { MenuTrigger } from "../ui/MenuTrigger";
@@ -49,6 +50,7 @@ export function BranchPicker(p: {
   w: Workbench;
   compareTo?: Pick<Ref, "sha" | "name"> & { full?: string };
 }) {
+  const copy = useCopy();
   const w = p.w;
   const query = signal("");
   const matches = computed(() => {
@@ -158,7 +160,7 @@ export function BranchPicker(p: {
             class="flex-row items-center"
             style={{ paddingRight: 16 }}
             onContextMenu={(e) => {
-              if (!p.compareTo) context(w, r(), e);
+              if (!p.compareTo) context(w, r(), e, copy);
             }}
           >
             <View
