@@ -49,6 +49,17 @@ sh scripts/integration/shots.sh            # 运行截图场景并写入 files.l
 
 ## 专项验证
 
+按测试目标选择入口。可用模块和子用例以 `python3 scripts/integration/run.py --list` 输出为准。
+
+| 验证目标                                      | 命令                                                                                                 |
+| --------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| 提交选择和仓库切换                            | `python3 scripts/integration/run.py stress`                                                          |
+| 只测 100 个冲突块的滚动、导航、撤销和草稿恢复 | `python3 scripts/integration/merge_blocks.py stress`                                                 |
+| 编辑标签、外部文件变更和 Markdown 分栏        | `python3 scripts/integration/run.py editor tabs external markdown`                                   |
+| 3 万行编辑器反复打开和关闭                    | `python3 scripts/performance/memory.py --surface editor --surface-lines 30000 --cycles 40 --regions` |
+
+总入口把 `stress` 识别为独立模块。若只运行冲突压力用例，直接调用上表中的 `merge_blocks.py`。内存采样见[回归方法](performance.md#回归方法)和[当前工作区的生命周期](memory-lifecycle.md#当前工作区的生命周期)。
+
 - `python3 scripts/performance/lifecycle.py --cycles 20` 在临时目录构建独立签名测试包，验证写入时关窗保护、Gallery 独立存活、最后窗口退出、重启、配置与日志轮换。脚本使用临时配置，禁用联网检查。
 - `python3 scripts/performance/memory.py --images --image-count 100 --regions` 依次加载 100 对图片。该探针会特意保留无窗口进程以测量资源回收。
 
