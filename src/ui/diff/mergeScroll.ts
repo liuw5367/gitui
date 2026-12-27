@@ -27,13 +27,18 @@ export function mergeScroll(
     { node: ScrollPane; max: number; y: number; x: number; viewport: number }
   >();
   function attach(i: number, node: ScrollPane) {
+    if (panes.get(i)?.node === node) return;
+    if (panes.has(i)) invalidate();
     panes.set(i, { node, max: -1, x: 0, y: 0, viewport: 0 });
   }
   let timer: ReturnType<typeof setTimeout> | undefined;
   let epoch = 0;
+  let measuring = false;
+  let revision = 0;
   function invalidate() {
     if (timer !== undefined) clearTimeout(timer);
     timer = undefined;
+    measuring = false;
     epoch++;
   }
   function claim(i: number) {
@@ -64,20 +69,30 @@ export function mergeScroll(
     // 原生控件可能合并同一帧的通知，回调坐标未必是最终位置。每帧只读主动栏，
     // 切换来源或程序导航后，旧请求即使稍后返回也不能再写入其他控件。
     if (!pane.node.scrollOffset) return sync(i, y, max);
-    if (timer !== undefined) return;
-    const generation = ++epoch;
+    revision++;
+    schedule(i);
+  }
+  function schedule(i: number) {
+    if (timer !== undefined || measuring) return;
+    const generation = epoch;
     timer = setTimeout(async () => {
       timer = undefined;
-      const current = await pane.node.scrollOffset?.().catch(() => undefined);
-      if (
-        !current ||
-        generation !== epoch ||
-        owner !== i ||
-        panes.get(i) !== pane ||
-        !enabled() ||
-        pane.max <= 0
-      )
+      const pane = panes.get(i);
+      if (!pane?.node.scrollOffset || !enabled()) return;
+      const start = revision;
+      measuring = true;
+      const current = await pane.node.scrollOffset().catch(() => undefined);
+      // 切换主动栏或替换控件后，新一轮测量可能已经开始，旧回调不能清除它。
+      if (generation !== epoch) return;
+      measuring = false;
+      if (owner !== i || !enabled() || pane.max <= 0) return;
+      // 原生读数慢于滚动事件时先跟随最新事件，再合并为一次校准，避免连续滚动时一直等不到有效读数。
+      if (revision !== start) {
+        sync(i, pane.y, pane.max);
+        schedule(i);
         return;
+      }
+      if (!current) return;
       const actual = Math.min(pane.max, Math.max(0, current.y));
       if (pane.y !== actual) offset?.(i, actual);
       pane.y = actual;

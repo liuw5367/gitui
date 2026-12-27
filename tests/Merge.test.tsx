@@ -359,3 +359,44 @@ test("automatic conflict decisions preserve Unicode, CRLF and ambiguous insertio
   );
   expect(autoPick({ ...block, base: undefined, left: "", right: "b\n" })).toBe(undefined);
 });
+
+test("slow native measurements coalesce a burst and never move a replacement pane", async () => {
+  const writes: number[] = [];
+  const reads: ((point: { x: number; y: number }) => void)[] = [];
+  const linked = mergeScroll(
+    () => [],
+    () => 20,
+    () => true,
+  );
+  const fire = (i: number, y: number) =>
+    linked.scroll(i, {
+      offset: { x: 0, y },
+      size: { width: 320, height: 200 },
+      contentSize: { width: 320, height: 2200 },
+    });
+  const follower = () => ({ setScrollOffset: ({ y }: { y: number }) => writes.push(y) });
+  linked.attach(0, {
+    ...follower(),
+    scrollOffset: () => new Promise((resolve) => reads.push(resolve)),
+  });
+  linked.attach(1, follower());
+  fire(0, 0);
+  fire(1, 0);
+  linked.claim(0);
+  const frame = () => new Promise<void>((resolve) => setTimeout(resolve, 35));
+  fire(0, 100);
+  await frame();
+  for (let n = 1; n <= 100; n++) fire(0, 100 + n);
+  await frame();
+  expect(reads.length).toBe(1);
+  reads[0]({ x: 0, y: 100 });
+  await frame();
+  expect(writes).toEqual([200]);
+  expect(reads.length).toBe(2);
+  linked.attach(1, follower());
+  fire(1, 0);
+  reads[1]({ x: 0, y: 225 });
+  await frame();
+  expect(writes).toEqual([200]);
+  linked.clear();
+});
