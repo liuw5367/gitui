@@ -68,7 +68,11 @@ export class Git {
   get pending() {
     return this.tasks.size;
   }
+  get cancelled() {
+    return this.closed;
+  }
   cancel() {
+    if (this.closed) return;
     this.closed = true;
     for (const stop of this.tasks) stop();
   }

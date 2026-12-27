@@ -708,7 +708,7 @@ function SessionToolbar(
               <OperationStatus
                 label={label()}
                 narrow={p.narrow}
-                cancel={w.pushing() ? () => w.pushing()?.cancel() : undefined}
+                cancel={w.transfer() ? () => w.transfer()?.cancel() : undefined}
               />
             )}
           </If>

@@ -297,7 +297,7 @@ export class Workbench extends Session {
   discardAction = signal<"Delete" | "Discard Changes">("Discard Changes");
   retryPush = signal<PendingPush | null>(null);
   async pushCreated(git: Git, request: PendingPush) {
-    this.pushing.set(git);
+    this.transfer.set(git);
     try {
       await push(git, request);
       this.retryPush.set(null);
@@ -307,13 +307,11 @@ export class Workbench extends Session {
         "Committed locally · " +
           request.sha.slice(0, 8) +
           "\n" +
-          (String(e).includes("Cancelled")
-            ? "Push stopped. Verify remote status."
-            : "Push failed · " + String(e)),
+          (git.cancelled ? "Push stopped. Verify remote status." : "Push failed · " + String(e)),
       );
     }
   }
-  pushing = signal<Git | null>(null);
+  transfer = signal<Git | null>(null);
   writing = signal("");
   notice = signal("");
   // 仅记录用户写入操作及其完整命令输出；读取查询不进入日志。
@@ -429,7 +427,7 @@ export class Workbench extends Session {
     } finally {
       writes.delete(this.repo.root);
       done();
-      this.pushing.set(null);
+      this.transfer.set(null);
       this.writing.set("");
       // 失败时可能已发生部分写入，按整个仓库重新校验。
       if (!this.disposed) this.refresh(completed ? refreshScope : "all");

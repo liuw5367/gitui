@@ -276,7 +276,7 @@ function GitExamples() {
             borderColor: colors().line,
           }}
         >
-          <OperationStatus label="Fetch" />
+          <OperationStatus label="Fetch" cancel={() => {}} />
           <OperationStatus label="Push" cancel={() => {}} />
           <Button
             label="View errors"

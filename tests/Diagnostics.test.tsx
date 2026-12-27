@@ -62,6 +62,8 @@ test("Git-specific errors take precedence and unknown failures retain only their
     ["SSL certificate problem", "certificate"],
     ["git: command not found", "gitMissing"],
     ["Switch completed. Check stash abcd1234 before retrying. conflicts in index", "restoreStash"],
+    ["Push stopped. Verify remote status.", "stopped"],
+    ["Fetch stopped. Check remote-tracking branches before retrying.", "stopped"],
     ["Permission denied", "permission"],
     ["unmerged files", "conflict"],
     ["ETIMEDOUT", "timeout"],

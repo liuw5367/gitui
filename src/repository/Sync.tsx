@@ -79,7 +79,8 @@ export function SyncMenu(p: { w: Workbench; available: () => boolean }) {
         const label = button().label;
         const loading = () =>
           label === "Push"
-            ? !!w.pushing() || ["Push", "Push to", "Force push", "Publish"].includes(w.writing())
+            ? (!!w.transfer() && !w.writing().startsWith("Fetch")) ||
+              ["Push", "Push to", "Force push", "Publish"].includes(w.writing())
             : w.writing().startsWith(label);
         const disabled = () =>
           locked() ||
@@ -166,12 +167,15 @@ function run(w: Workbench, req: SyncRequest) {
         req.action === "Push" ||
         req.action === "Publish" ||
         req.action === "Push to";
-      if (pushing) w.pushing.set(git);
+      // Pull 可能已进入合并、变基或储藏恢复阶段，不能按纯传输任务停止。
+      const fetching = req.action.startsWith("Fetch");
+      if (pushing || fetching) w.transfer.set(git);
       try {
         await sync(git, req);
       } catch (e) {
-        if (pushing && String(e).includes("Cancelled"))
-          throw Error("Push stopped. Verify remote status.");
+        if (fetching && git.cancelled)
+          throw Error("Fetch stopped. Check remote-tracking branches before retrying.");
+        if (pushing && git.cancelled) throw Error("Push stopped. Verify remote status.");
         throw e;
       }
       if (pull) w.focusAfterWrite();

@@ -347,6 +347,7 @@ const zh: Record<string, string> = {
   "Show full output": "显示全文",
   "Collapse output": "收起输出",
   "Output truncated": "输出已截断",
+  "Cancel fetch": "取消抓取",
   "Cancel push": "取消推送",
   Changes: "变更",
   Branches: "分支",

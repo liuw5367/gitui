@@ -1,5 +1,6 @@
 // 先匹配 Git 的具体原因，再匹配操作系统通用错误。诊断文件只写入类别。
 const patterns = {
+  stopped: ["fetch stopped.", "push stopped.", "operation stopped. verify remote status."],
   cancelled: ["git authentication dialog' told us to quit"],
   hostKey: [
     "host key verification failed",
@@ -72,6 +73,10 @@ export function reason(error: unknown): keyof typeof patterns | "other" {
 
 // 未识别的文本保持原样，不推断写入结果，也不自动重试。
 const hints: Partial<Record<ReturnType<typeof reason>, [string, string]>> = {
+  stopped: [
+    "Check local and remote references before retrying. Some updates may already have completed.",
+    "请先核对本地和远端引用，部分更新可能已经完成。",
+  ],
   cancelled: [
     "Sign-in cancelled. Run the operation again to sign in.",
     "已取消登录。重新执行操作即可再次登录。",

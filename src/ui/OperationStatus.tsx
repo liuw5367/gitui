@@ -7,6 +7,7 @@ import { Icon } from "./Icon";
 
 // 顶部工具栏 Fetch 左侧的写入进度胶囊；等待状态不挤占分支与同步操作。
 export function OperationStatus(p: { label: string; cancel?: () => void; narrow?: boolean }) {
+  const cancelLabel = () => (p.label.startsWith("Fetch") ? "Cancel fetch" : "Cancel push");
   const started = Date.now();
   const seconds = signal(0);
   const timer = setInterval(() => seconds.set(Math.floor((Date.now() - started) / 1000)), 1000);
@@ -37,8 +38,8 @@ export function OperationStatus(p: { label: string; cancel?: () => void; narrow?
         <View
           role="button"
           focusable
-          accessibilityLabel="Cancel push"
-          tooltip={<Hint label="Cancel push" />}
+          accessibilityLabel={cancelLabel()}
+          tooltip={<Hint label={cancelLabel()} />}
           class="items-center justify-center rounded-md hover:bg-black/5 dark:hover:bg-white/10 active:opacity-60"
           style={{ width: 20, height: 20, flexShrink: 0 }}
           onPress={() => p.cancel?.()}

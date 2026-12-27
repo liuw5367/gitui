@@ -310,7 +310,63 @@ await app.waitFor("Review stash")
         assert f.git("show", "stash@{0}^2:src/shell/App.tsx") == "const value = 2;\n"
 
 
+def cancel_transfer(shots=False):
+    """临时远端延迟传输，验证取消后进程退出且写入锁释放。"""
+    import os
+    import time
+
+    for action in ("Fetch", "Push"):
+        with Fixture() as f:
+            remote = make_remote(f)
+            previous = f.git_strip("rev-parse", "HEAD")
+            f.git("commit", "-qm", "Local commit")
+            head = f.git_strip("rev-parse", "HEAD")
+            f.git("remote", "add", "backup", str(remote))
+            marker = f.folder / "transfer.pid"
+            helper = f.folder / "pre-push"
+            # 用 exec 保留 PID，取消后检查实际传输子进程，不依赖界面上的进度消失。
+            helper.write_text(f'#!/bin/sh\necho $$ > "{marker}"\nexec /bin/sleep 15\n')
+            helper.chmod(0o755)
+            if action == "Fetch":
+                f.git("config", "remote.origin.uploadpack", str(helper))
+            else:
+                f.git("config", "core.hooksPath", str(f.folder))
+            drive(f, """
+await app.rightClick("Pull actions")
+await app.chooseMenuItem("Pull…")
+await app.waitFor("Pull · origin")
+await app.press("Cancel")
+await app.waitUntil(()=>!app.count("Pull · origin"))
+await app.press("ACTION actions")
+await app.waitFor("Cancel LOWER")
+await app.waitUntil(()=>app.texts().includes("3s"))
+await app.press("Cancel LOWER")
+await app.waitFor("View errors")
+await app.press("View errors")
+await app.waitFor("Check local and remote references before retrying. Some updates may already have completed.")
+await app.press("OK")
+await app.waitUntil(()=>!app.count("Cancel LOWER"))
+await app.rightClick("Fetch actions")
+await app.chooseMenuItem("Fetch backup")
+await app.waitUntil(()=>app.texts().includes("Fetch succeeded"))
+""".replace("ACTION", action).replace("LOWER", action.lower()))
+            pid = int(marker.read_text())
+            for _ in range(20):
+                try:
+                    os.kill(pid, 0)
+                except ProcessLookupError:
+                    break
+                time.sleep(0.05)
+            else:
+                raise AssertionError(f"{action} child still running")
+            assert f.git_strip("rev-parse", "HEAD") == head
+            assert f.git_strip("--git-dir=" + str(remote), "rev-parse", "main") == previous
+            assert f.git_strip("rev-parse", "refs/remotes/backup/main") == previous
+            assert not (f.repo / ".git/index.lock").exists()
+
+
 CASES = {
+    "write-cancel": ("取消传输并验证子进程退出", cancel_transfer),
     "write-guarded": ("外部索引锁与切换分支失败保护", guarded),
     "write-commit": ("输入快捷键、暂存切换与变更列表提交", commit),
     "write-hooks": ("拒绝提交的错误弹窗、修订提交与跳过钩子", hooks),

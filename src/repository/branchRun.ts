@@ -29,12 +29,11 @@ export function runBranch(w: Workbench, req: Request, options: BranchRunOptions 
     options.pushRemote ? "Create & Push" : req.action,
     async (git) => {
       if (network && options.destination) {
-        w.pushing.set(git);
+        w.transfer.set(git);
         try {
           await syncRef(git, req, options.destination);
         } catch (err) {
-          if (String(err).includes("Cancelled"))
-            throw Error("Operation stopped. Verify remote status.");
+          if (git.cancelled) throw Error("Operation stopped. Verify remote status.");
           throw err;
         }
         if (req.action === "Push ref") w.focusAfterWrite(req.target.sha);
@@ -62,7 +61,7 @@ export function runBranch(w: Workbench, req: Request, options: BranchRunOptions 
         throw err;
       }
       if (options.pushRemote) {
-        w.pushing.set(git);
+        w.transfer.set(git);
         try {
           await pushTag(git, name, options.pushRemote);
         } catch (err) {
