@@ -1,6 +1,3 @@
-import { Input } from "nsh/base";
-import { dialogField } from "../ui/Dialog";
-import { resolveCommit } from "../git/history";
 import { cleanup, effect, signal, untracked, View } from "nsh";
 import { colors } from "../design/theme";
 import { commits, format, shortSha, type Commit } from "../git/parse";
@@ -12,61 +9,8 @@ import { MenuTrigger } from "../ui/MenuTrigger";
 import { Sha } from "../ui/Sha";
 import type { Workbench } from "./workbench";
 
-export function ChangeRevision(p: {
-  w: Workbench;
-  side: "from" | "to";
-  range: Range;
-  close: () => void;
-}) {
-  const value = signal("");
-  const w = p.w;
-  const key = "Comparison revision";
-  cleanup(() => untracked(() => w.cancel(key)));
-  function apply() {
-    const id = value().trim(),
-      side = p.side,
-      range = p.range;
-    if (!id) return;
-    void w.read(
-      key,
-      (git) => resolveCommit(git, id),
-      (sha) => {
-        if (value().trim() !== id || p.range !== range || p.side !== side) return;
-        p.close();
-        w.compare({ ...range, [side]: { sha, label: sha.startsWith(id) ? shortSha(sha) : id } });
-      },
-    );
-  }
-  return (
-    <View class="flex-row items-center gap-1">
-      <Input
-        accessibilityLabel="Comparison revision"
-        placeholder={t("Commit SHA")}
-        style={{ ...dialogField(), flex: 1 }}
-        value={value()}
-        onChange={(e) => value.set(e.value)}
-        onSubmit={apply}
-      />
-      <Button
-        compact
-        tiny
-        label="Compare"
-        icon="GitCompare"
-        action={apply}
-        disabled={!value().trim()}
-      />
-      <Button compact tiny label="Cancel" icon="X" action={p.close} />
-    </View>
-  );
-}
-
 export function Comparison(p: { w: Workbench; range: Range }) {
   const w = p.w;
-  const side = signal<"from" | "to" | null>(null);
-  effect(() => {
-    void p.range;
-    side.set(null);
-  });
   const loaded = signal<Commit[]>([]);
   const key = "Comparison summaries";
   effect(() => {
@@ -139,8 +83,14 @@ export function Comparison(p: { w: Workbench; range: Range }) {
             ),
           ]}
           onSelect={(e) => {
-            if (e.id === "from" || e.id === "to") side.set(e.id);
-            else if (e.id.startsWith("only:"))
+            if (e.id === "from" || e.id === "to") {
+              const side = e.id,
+                range = p.range;
+              w.askRevision((sha) => {
+                if (w.range() === range)
+                  w.compare({ ...range, [side]: { sha, label: shortSha(sha) } });
+              });
+            } else if (e.id.startsWith("only:"))
               w.onlyIn(p.range, e.id === "only:from" ? "from" : "to");
             else if (e.id === "base") w.compareBase();
             else w.jump(e.id.split("-")[0]);
@@ -148,11 +98,6 @@ export function Comparison(p: { w: Workbench; range: Range }) {
         />
         <Button compact small icon="X" label="Exit comparison" action={() => w.compare(null)} />
       </View>
-      <If when={side()}>
-        {(which) => (
-          <ChangeRevision w={w} side={which()} range={p.range} close={() => side.set(null)} />
-        )}
-      </If>
       <Each of={[p.range.from, p.range.to].map((end, i) => ({ end, i }))}>
         {(row) => {
           const end = () => row().end;

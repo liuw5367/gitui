@@ -430,29 +430,35 @@ export function Timeline(p: { w: Workbench }) {
         <If when={!p.w.fileScope()}>
           <If when={p.w.exclusive()}>
             {(exclusive) => (
-              <MenuTrigger
-                small
-                icon="GitCompare"
-                accessibilityLabel="Comparison history options"
-                items={[
-                  { id: "files", label: t("Files") },
-                  {
-                    id: "other",
-                    label:
-                      t("Only in") +
-                      " " +
-                      exclusive()[exclusive().side === "from" ? "to" : "from"].label,
-                  },
-                  { id: "exit", label: t("Exit comparison") },
-                ]}
-                onSelect={(e) => {
-                  const range = exclusive();
-                  if (e.id === "files") p.w.compareBranch(range);
-                  else if (e.id === "other")
-                    p.w.onlyIn(range, range.side === "from" ? "to" : "from");
-                  else p.w.compare(null);
-                }}
-              />
+              <View class="flex-row items-center">
+                <MenuTrigger
+                  small
+                  icon="GitCompare"
+                  accessibilityLabel="Comparison history options"
+                  items={[
+                    { id: "files", label: t("Files") },
+                    {
+                      id: "other",
+                      label:
+                        t("Only in") +
+                        " " +
+                        exclusive()[exclusive().side === "from" ? "to" : "from"].label,
+                    },
+                  ]}
+                  onSelect={(e) => {
+                    const range = exclusive();
+                    if (e.id === "files") p.w.compareBranch(range);
+                    else p.w.onlyIn(range, range.side === "from" ? "to" : "from");
+                  }}
+                />
+                <Button
+                  compact
+                  tiny
+                  icon="X"
+                  label="Exit comparison"
+                  action={() => p.w.compare(null)}
+                />
+              </View>
             )}
           </If>
           <Label text={String(p.w.historyTotal() ?? "…")} tone="muted" size="meta" grow />
