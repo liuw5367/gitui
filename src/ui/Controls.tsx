@@ -348,11 +348,12 @@ export function Segments(p: {
                     <Hint label={item()} shortcut={p.shortcuts[item()]} />
                   ) : undefined
                 }
-                class="relative flex-row items-center justify-center hover:bg-black/5 dark:hover:bg-white/10 active:opacity-60"
+                class="relative w-full flex-row items-center justify-center hover:bg-black/5 dark:hover:bg-white/10 active:opacity-60"
                 style={{
                   height: layout.segment,
                   borderRadius: layout.radius,
                   opacity: item() === p.disabled ? 0.45 : 1,
+                  paddingRight: item() === p.close?.item ? 24 : undefined,
                   backgroundColor: p.value === item() ? colors().canvas : undefined,
                 }}
               >
@@ -374,7 +375,7 @@ export function Segments(p: {
                 <If when={item() === p.close?.item}>
                   <View
                     class="absolute flex-row items-center"
-                    style={{ right: 0, top: 0, bottom: 0 }}
+                    style={{ right: 2, top: 0, bottom: 0 }}
                   >
                     <Button
                       compact
