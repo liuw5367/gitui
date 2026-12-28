@@ -88,9 +88,18 @@ export function Filters(p: { w: Workbench; width: number; height: number; close:
   const rows = () => Math.max(2, Math.min(7, branch() ? w.refs().length : names().length));
   const height = () =>
     64 + layout.segment + layout.field + (layout.fileRow + 6) * rows() + layout.button;
-  // 按 More 页控件和间距计算高度，较矮窗口仍可滚动查看全部筛选项。
+  // 为原生控件的边框和文字行高留出余量，较矮窗口仍可滚动。
   const moreHeight = () =>
-    24 + (layout.segment + 4) * 2 + layout.button + 9 + 16 + layout.field * 2 + 36 + 32;
+    24 +
+    (layout.segment + 4) * 2 +
+    layout.button +
+    9 +
+    16 +
+    layout.field * 2 +
+    36 +
+    32 +
+    20 +
+    (error() ? 24 : 0);
   return (
     <View
       class="absolute p-3 gap-2 shadow-lg"
@@ -157,7 +166,7 @@ export function Filters(p: { w: Workbench; width: number; height: number; close:
               value={extra().merges || "All"}
               change={(v) => extra.set({ ...extra(), merges: v === "All" ? "" : v })}
             />
-            <View class="flex-row gap-1">
+            <View class="flex-row items-center gap-3">
               <Check
                 small
                 label="First parent"
