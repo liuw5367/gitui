@@ -87,8 +87,7 @@ await app.press("Expand operation")
 await app.waitFor("Copy command")
 const commands = app.texts().filter(t=>t.includes("git pull"))
 if (commands.length !== 1 || !commands[0].includes("pull --no-rebase --no-edit") || !commands[0].includes("-- origin refs/heads/main")) throw Error("only pull command expected: " + JSON.stringify(commands))
-if (!app.texts().some(t=>t.includes("Fast-forward") || t.includes("remote.txt"))) throw Error("pull output missing")
-if (!app.texts().includes("output") || app.texts().includes("stderr")) throw Error("successful stderr must be shown as normal output")
+if (!app.texts().some(t=>t.includes("Fast-forward") || t.includes("remote.txt")) || app.texts().includes("stderr")) throw Error("successful stderr must be shown as normal output without label")
 await app.press("Hide Git Console")
 """
 

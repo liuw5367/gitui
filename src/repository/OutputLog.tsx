@@ -37,7 +37,7 @@ function totalDuration(op: OperationLog) {
 
 function OutputBlock(p: {
   text: string;
-  label: string;
+  label?: string;
   error?: boolean;
   force: boolean;
   open: () => boolean;
@@ -54,14 +54,14 @@ function OutputBlock(p: {
       class="rounded-md"
       style={{ backgroundColor: colors().sidebar, borderWidth: 1, borderColor: colors().line }}
     >
-      <View class="pl-2 pr-2 pt-1.5">
-        <Label
-          text={p.label}
-          tone={p.label === "stderr" && p.error ? "negative" : "muted"}
-          size="meta"
-        />
-      </View>
-      <View class="gap-1 px-2 pb-2">
+      <If when={p.label}>
+        {(label) => (
+          <View class="pl-2 pr-2 pt-1.5">
+            <Label text={label()} tone={p.error ? "negative" : "muted"} size="meta" />
+          </View>
+        )}
+      </If>
+      <View class={p.label ? "gap-1 px-2 pb-2" : "gap-1 px-2 pt-2 pb-2"}>
         <Selectable>
           <Text style={{ fontFamily: monoFamily, fontSize: type.meta, color: colors().ink }}>
             {shown()}
@@ -129,7 +129,6 @@ function Command(p: {
         <If when={!bad}>
           <OutputBlock
             text={combined}
-            label="output"
             force={p.failed}
             open={() => p.expanded().has(outKey)}
             toggle={() => p.toggle(outKey)}
