@@ -142,17 +142,18 @@ await app.waitUntil(()=>app.texts().includes("Fetch succeeded"))
 await app.rightClick("Seed")
 await app.waitUntil(()=>!!app.menu()?.length)
 const labels=app.menu().map(item=>item.label)
-if(labels.indexOf("Copy Commit Hash")<0 || labels.indexOf("Copy Commit Hash")>=labels.indexOf("Cherry-Pick") || !labels.at(-1).startsWith("Reset to This Commit > "))throw Error("Unexpected commit menu order: "+labels.join(", "))
-for(const [prefix,first,last] of [["local","Switch","Delete branch"],["origin/topic","Create Tracking Branch","Delete remote branch"],["test/seed","Show Tag Details","Delete local tag"]]){
+const reset=labels.findIndex(label=>label.startsWith("Reset to This Commit > "))
+if(reset<0 || labels.indexOf("Compare with Working Tree")<=reset || labels.indexOf("Copy Commit Hash")<=reset || labels.indexOf("Copy commit message")<=reset)throw Error("Unexpected commit menu order: "+labels.join(", "))
+for(const [prefix,first,last] of [["local","Switch","Delete branch"],["origin/topic","Create Tracking Branch","Delete remote branch"],["test/seed","Show Tag Details","Delete tag"]]){
   const entries=labels.filter(label=>label.startsWith(prefix+" > "))
   if(entries[0]!==prefix+" > "+first || entries.at(-1)!==prefix+" > "+last)throw Error("Reference command order: "+entries.join(", "))
 }
-for (const expected of ["local > Push branch", "main · Local > Push branch", "origin/main > Delete remote branch", "origin/topic > Delete remote branch", "main · Tags > Push tag", "test/seed > Delete local tag", "New tag"]) {
+for (const expected of ["local > Push branch", "main · Local > Push branch", "origin/main > Delete remote branch", "origin/topic > Delete remote branch", "main · Tags > Push tag", "test/seed > Delete tag", "New tag"]) {
   if (!labels.includes(expected)) throw Error("Missing menu item: "+expected+" in "+labels.join(", "))
 }
 if (labels.indexOf("local > Push branch") >= labels.indexOf("origin/topic > Delete remote branch") ||
-    labels.indexOf("origin/topic > Delete remote branch") >= labels.indexOf("test/seed > Delete local tag") ||
-    labels.indexOf("test/seed > Delete local tag") >= labels.indexOf("New tag")) throw Error("Bad menu group order")
+    labels.indexOf("origin/topic > Delete remote branch") >= labels.indexOf("test/seed > Delete tag") ||
+    labels.indexOf("test/seed > Delete tag") >= labels.indexOf("New tag")) throw Error("Bad menu group order")
 await app.chooseMenuItem("local > Push branch")
 await app.wait(350)
 await app.waitUntil(()=>app.texts().includes("Push ref succeeded"))
@@ -169,7 +170,7 @@ await app.chooseMenuItem("Show Tag Details")
 await app.waitFor("Menu fixture")
 await app.keyboard.press("Escape")
 await app.rightClick("Locate refs/tags/main")
-await app.chooseMenuItem("Delete local tag")
+await app.chooseMenuItem("Delete tag")
 await app.waitFor("Delete tag")
 await app.press("Delete tag")
 await app.waitUntil(()=>app.texts().includes("Delete tag succeeded"))

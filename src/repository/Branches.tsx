@@ -3,6 +3,7 @@ import { LinkedGroups } from "./Linked";
 import { MenuTrigger } from "../ui/MenuTrigger";
 import { remoteDetails, type Remote } from "../git/remotes";
 import { stashRowKey } from "../git/stash";
+import { trackingCounts } from "../git/refs";
 import { stashMenu } from "./StashManager";
 import { Favorite } from "./BranchPicker";
 import { t } from "../settings/i18n";
@@ -306,9 +307,8 @@ function RefTree(p: {
           <If when={row().ref}>
             {(r) => {
               const upstream = () => r().kind === "Local" && r().upstream;
-              // Git 的 tracking 字段用英文 ahead/behind 标识两个提交计数。
-              const ahead = () => r().tracking.match(/ahead (\d+)/)?.[1];
-              const behind = () => r().tracking.match(/behind (\d+)/)?.[1];
+              const ahead = () => trackingCounts(r().tracking).ahead;
+              const behind = () => trackingCounts(r().tracking).behind;
               return (
                 <View
                   onContextMenu={(e) => context(p.w, r(), e, copy)}

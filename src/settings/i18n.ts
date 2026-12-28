@@ -36,7 +36,6 @@ const zh: Record<string, string> = {
   "Next File": "下一个文件",
   "Only in": "仅存在于",
   "Show Tag Details": "查看标签详情",
-  "Delete local tag": "删除本地标签",
   "Rebase current onto selected": "将当前分支变基到所选版本",
   "Open worktree": "打开工作树",
   "Lightweight tag": "轻量标签",
@@ -455,7 +454,8 @@ const zh: Record<string, string> = {
   "No remote destination": "没有可用的远程目标",
   "Delete this branch on the remote? Local branches stay unchanged.":
     "删除远程仓库中的这个分支？本地分支不受影响。",
-  "Delete this local tag? Remote tags stay unchanged.": "删除这个本地标签？远程标签不受影响。",
+  "Delete this tag?": "删除这个标签？",
+  "Delete remote tag": "同时删除远程标签",
   "Switch to new branch": "切换到新分支",
   "Tag message (optional)": "标签备注（可选）",
   "Create & Push": "创建并推送",

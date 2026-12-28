@@ -15,6 +15,13 @@ export interface Ref {
   time: number;
   kind: "Local" | "Remotes" | "Tags";
 }
+export function trackingCounts(tracking: string) {
+  // Git 的 upstream:track 输出用 ahead N 和 behind N 表示双方独有提交数。
+  const ahead = tracking.match(/ahead (\d+)/)?.[1];
+  // 跟踪分支不存在时输出 gone，此时没有 ahead 或 behind 数量。
+  const behind = tracking.match(/behind (\d+)/)?.[1];
+  return { ahead, behind };
+}
 export async function references(git: Git) {
   const data = await git.run([
     "for-each-ref",

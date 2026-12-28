@@ -139,6 +139,17 @@ export class Git {
     // 合并预览只读临时文件，结果经 stdout 返回，不能覆盖第一个输入文件。
     const previewMerge = operation === "merge-file" && this.writable && args[1] === "--stdout";
     const inspectRemote = operation === "remote" && (args.length === 1 || args[1] === "get-url");
+    // 仅允许在删除标签时查询指定远程的精确标签引用。
+    const inspectRemoteTag =
+      this.writable &&
+      operation === "ls-remote" &&
+      args.length === 6 &&
+      args[1] === "--refs" &&
+      args[2] === "--tags" &&
+      args[3] === "--" &&
+      !!args[4] &&
+      !args[4].startsWith("-") &&
+      args[5].startsWith("refs/tags/");
     const changeRemote = operation === "remote" && (args[1] === "set-url" || args[1] === "remove");
     const inspectFetchRefspec =
       operation === "config" &&
@@ -170,6 +181,7 @@ export class Git {
         !inspectRebase &&
         !inspectFetchRefspec &&
         !inspectRemote &&
+        !inspectRemoteTag &&
         !reads.includes(operation) &&
         !emptyTree &&
         !(
@@ -215,6 +227,7 @@ export class Git {
       previewMerge ||
       emptyTree ||
       inspectRemote ||
+      inspectRemoteTag ||
       inspectFetchRefspec ||
       inspectRebase ||
       inspectStash ||

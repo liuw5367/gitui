@@ -3,6 +3,7 @@ import type { Git } from "./executor";
 import { checkRestore } from "./recovery";
 import { verify, type Base, type Request } from "./branches";
 import type { Ref } from "./refs";
+import { fullObjectId } from "./parse";
 
 export type SyncAction =
   | "Push to"
@@ -35,6 +36,43 @@ export async function pushTag(git: Git, name: string, remote: string) {
   const ref = "refs/tags/" + name;
   await git.run(
     ["push", "--no-follow-tags", "--recurse-submodules=no", "--", remote, ref + ":" + ref],
+    { timeout: 120000 },
+  );
+}
+
+export async function deleteRemoteTag(git: Git, tag: Ref, remote: string) {
+  if (tag.kind !== "Tags" || !(await remotes(git)).includes(remote))
+    throw Error("Remote or tag changed. Refresh and retry.");
+  const ref = "refs/tags/" + tag.name;
+  await git.run(["check-ref-format", ref]);
+  // 查询实际推送地址，避免 fetch URL 与 push URL 不同时误判标签不存在。
+  const urls = (await git.run(["remote", "get-url", "--push", "--all", "--", remote]))
+    .trim()
+    .split("\n");
+  if (urls.length !== 1 || !urls[0] || urls[0].startsWith("-"))
+    throw Error("Remote must have exactly one push URL.");
+  const result = await git.run(["ls-remote", "--refs", "--tags", "--", urls[0], ref], {
+    timeout: 120000,
+  });
+  const matches = result
+    .split("\n")
+    .map((line) => line.split("\t"))
+    .filter(([, name]) => name === ref);
+  if (!matches.length) return;
+  const oid = matches[0][0];
+  if (matches.length !== 1 || !fullObjectId(oid)) throw Error("Invalid remote tag response.");
+  // 附注标签须使用远程标签对象 ID，租约阻止删除查询后被更新的标签。
+  await git.run(
+    [
+      "push",
+      "--no-mirror",
+      "--no-follow-tags",
+      "--recurse-submodules=no",
+      "--force-with-lease=" + ref + ":" + oid,
+      "--",
+      remote,
+      ":" + ref,
+    ],
     { timeout: 120000 },
   );
 }

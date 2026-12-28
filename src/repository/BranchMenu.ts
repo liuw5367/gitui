@@ -39,7 +39,7 @@ export function options(target: Ref, remotes: string[], busy = false) {
   } else {
     manage.push({
       id: target.kind === "Tags" ? "Delete tag" : "Delete remote branch",
-      label: t(target.kind === "Tags" ? "Delete local tag" : "Delete remote branch"),
+      label: t(target.kind === "Tags" ? "Delete tag" : "Delete remote branch"),
       disabled: target.kind === "Remotes" && !refDestinations(target, remotes).length,
     });
   }
@@ -219,6 +219,54 @@ export function context(w: Workbench, target: Target, e: ContextMenuEvent, copy:
     menuGroups(
       refs,
       [
+        !multiple && action("Create", t("New branch")),
+        !multiple && action("Tag", t("New tag")),
+        !multiple && action("Detach", t("Check Out Detached HEAD")),
+      ],
+      [
+        action("Cherry-pick", t("Cherry-Pick")),
+        !multiple && action("Merge", t("Merge into current")),
+        !multiple && action("Rebase", t("Rebase current onto selected")),
+        !multiple && {
+          label: t("Revert Commit"),
+          disabled: busy || !w.current(),
+          onSelect: () => w.request("Revert", target),
+        },
+      ],
+      [
+        multiple && {
+          label: t("Squash Commits…"),
+          disabled: busy,
+          onSelect: () => rewrite("Squash"),
+        },
+        !multiple && {
+          label: t("Edit Commit Message…"),
+          disabled: busy,
+          onSelect: () => rewrite("Edit message"),
+        },
+        !multiple && {
+          label: t("Interactive Rebase…"),
+          disabled: busy,
+          onSelect: () => rewrite("Interactive rebase"),
+        },
+        !multiple &&
+          w.undo()?.sha === target.sha && {
+            label: t("Undo Last History Rewrite…"),
+            disabled: busy,
+            onSelect: () => w.restoring.set(true),
+          },
+      ],
+      [
+        !multiple && {
+          label: t("Reset to This Commit"),
+          disabled: busy || !w.current(),
+          submenu: resetModes.map((mode) => ({
+            ...action(mode.action, t(mode.label)),
+            destructive: mode.action === "Reset hard",
+          })),
+        },
+      ],
+      [
         multiple &&
           picked.length === 2 && {
             label: t("Compare Selected Revisions"),
@@ -292,54 +340,6 @@ export function context(w: Workbench, target: Target, e: ContextMenuEvent, copy:
               (text) => copy(text.trimEnd()),
             );
           },
-        },
-      ],
-      [
-        !multiple && action("Create", t("New branch")),
-        !multiple && action("Tag", t("New tag")),
-        !multiple && action("Detach", t("Check Out Detached HEAD")),
-      ],
-      [
-        action("Cherry-pick", t("Cherry-Pick")),
-        !multiple && action("Merge", t("Merge into current")),
-        !multiple && action("Rebase", t("Rebase current onto selected")),
-        !multiple && {
-          label: t("Revert Commit"),
-          disabled: busy || !w.current(),
-          onSelect: () => w.request("Revert", target),
-        },
-      ],
-      [
-        multiple && {
-          label: t("Squash Commits…"),
-          disabled: busy,
-          onSelect: () => rewrite("Squash"),
-        },
-        !multiple && {
-          label: t("Edit Commit Message…"),
-          disabled: busy,
-          onSelect: () => rewrite("Edit message"),
-        },
-        !multiple && {
-          label: t("Interactive Rebase…"),
-          disabled: busy,
-          onSelect: () => rewrite("Interactive rebase"),
-        },
-        !multiple &&
-          w.undo()?.sha === target.sha && {
-            label: t("Undo Last History Rewrite…"),
-            disabled: busy,
-            onSelect: () => w.restoring.set(true),
-          },
-      ],
-      [
-        !multiple && {
-          label: t("Reset to This Commit"),
-          disabled: busy || !w.current(),
-          submenu: resetModes.map((mode) => ({
-            ...action(mode.action, t(mode.label)),
-            destructive: mode.action === "Reset hard",
-          })),
         },
       ],
     ),

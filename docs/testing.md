@@ -28,6 +28,8 @@ pnpm run hooks:install
 
 ## 检查入口
 
+简单的样式、间距和菜单顺序调整可仅做静态检查，无需每次运行自动测试。涉及 Git 写入、状态流转或原生交互逻辑时，按风险选择相关测试。用户明确指定验证范围时遵循该范围。
+
 测试、性能探针与发布脚本通过 [scripts/nsh.sh](../scripts/nsh.sh) 调用 NSH。优先使用环境变量 `NSH_BIN` 指定的可执行文件，其次查找当前脚本的 PATH，最后检查 Homebrew 常用目录。部分测试会精简 PATH，自定义安装时可先执行 `export NSH_BIN="$(command -v nsh)"`。
 
 ```sh

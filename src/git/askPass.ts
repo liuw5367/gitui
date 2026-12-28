@@ -41,7 +41,7 @@ function run(args) {
 export const promptHelper =
   "!/usr/bin/osascript -l JavaScript -e '" + promptScript.replaceAll("'", "'\\''") + "' --";
 export const remoteOperation = (operation: string) =>
-  ["fetch", "pull", "push", "submodule"].includes(operation);
+  ["fetch", "pull", "push", "submodule", "ls-remote"].includes(operation);
 export function cleanRemoteMessage(value: string) {
   return redactArgument(value.replaceAll(promptHelper, "Git authentication dialog"));
 }

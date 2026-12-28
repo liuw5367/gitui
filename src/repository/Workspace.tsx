@@ -1,4 +1,5 @@
 import { openExternalFile } from "../ui/files/ExternalFileActions";
+import { trackingCounts } from "../git/refs";
 import { ConflictReview } from "./ConflictReview";
 import { macTools, windows } from "../platform";
 import { FileDialog } from "./WorkingFileActions";
@@ -689,7 +690,7 @@ function SessionToolbar(
           <Icon name="ChevronDown" size={13} color={colors().muted} />
         </View>
         <View class="mx-1" style={{ height: 16, width: 1, backgroundColor: colors().line }} />
-        <View class="flex-row items-center gap-1 flex-1">
+        <View class="flex-row items-center gap-2 flex-1">
           <View
             desktop={{ windowDrag: false }}
             role="button"
@@ -704,7 +705,22 @@ function SessionToolbar(
             <Icon name="ChevronDown" size={12} color={colors().muted} />
           </View>
           <If when={!p.narrow && !w.writing() ? w.current()?.tracking : undefined}>
-            {(tracking) => <Label text={tracking()} tone="muted" size="small" />}
+            {(tracking) => {
+              const counts = () => trackingCounts(tracking());
+              return (
+                <View class="flex-row items-center gap-1">
+                  <If when={counts().ahead}>
+                    {(ahead) => <Label text={ahead() + "↑"} tone="positive" size="small" />}
+                  </If>
+                  <If when={counts().behind}>
+                    {(behind) => <Label text={behind() + "↓"} tone="negative" size="small" />}
+                  </If>
+                  <If when={!counts().ahead && !counts().behind}>
+                    <Label text={tracking()} tone="muted" size="small" />
+                  </If>
+                </View>
+              );
+            }}
           </If>
         </View>
         <View desktop={{ windowDrag: false }} class="flex-row items-center gap-1">

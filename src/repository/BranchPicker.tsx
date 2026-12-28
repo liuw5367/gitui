@@ -296,9 +296,11 @@ function Confirm(p: { w: Workbench; request: Request }) {
   const choices = () =>
     network && req.target.kind !== "Commit" ? refDestinations(req.target, w.remotes()) : [];
   const selectedRemote = signal(choices()[0]?.remote ?? "");
+  const tagRemote = signal(w.remotes()[0] ?? "");
   const destination = () => choices().find((d) => d.remote === selectedRemote());
   const disabled = () =>
     (network && !destination()) ||
+    (req.action === "Delete tag" && removeRemote() && !w.remotes().includes(tagRemote())) ||
     !!w.writing() ||
     w.busy().includes("Changes") ||
     (input && !name().trim()) ||
@@ -321,6 +323,7 @@ function Confirm(p: { w: Workbench; request: Request }) {
       autoStash: stash(),
       destination: to,
       pushRemote: remote,
+      deleteTagRemote: req.action === "Delete tag" && removeRemote() ? tagRemote() : undefined,
     });
   }
   return (
@@ -476,7 +479,26 @@ function Confirm(p: { w: Workbench; request: Request }) {
         </If>
       </If>
       <If when={req.action === "Delete tag"}>
-        <Label text={t("Delete this local tag? Remote tags stay unchanged.")} tone="negative" />
+        <Label text={t("Delete this tag?")} tone="negative" />
+        <View class="flex-row">
+          <Check
+            label="Delete remote tag"
+            checked={removeRemote()}
+            disabled={!w.remotes().length}
+            action={() => removeRemote.set(!removeRemote())}
+          />
+        </View>
+        <If when={removeRemote() && w.remotes().length > 1}>
+          <SelectControl
+            label="Choose remote"
+            value={tagRemote()}
+            items={w.remotes().map((remote) => ({
+              value: remote,
+              title: t("Remote") + " · " + remote,
+            }))}
+            change={tagRemote.set}
+          />
+        </If>
       </If>
       <If when={input}>
         <Input

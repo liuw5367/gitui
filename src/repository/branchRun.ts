@@ -1,6 +1,6 @@
 import { branchAction, BranchNeedsForce, resetModes, type Request } from "../git/branches";
 import type { Ref } from "../git/refs";
-import { verifyUpstream, pushTag, syncRef } from "../git/sync";
+import { deleteRemoteTag, verifyUpstream, pushTag, syncRef } from "../git/sync";
 import type { Workbench } from "./workbench";
 
 export interface BranchRunOptions {
@@ -15,6 +15,7 @@ export interface BranchRunOptions {
   autoStash?: boolean;
   destination?: { remote: string; ref: string };
   pushRemote?: string;
+  deleteTagRemote?: string;
   preserveChecks?: boolean;
 }
 
@@ -87,6 +88,17 @@ export function runBranch(w: Workbench, req: Request, options: BranchRunOptions 
       } finally {
         if (req.action === "Delete" && req.target.kind === "Local")
           await w.afterBranchDelete(git, req.target);
+      }
+      if (req.action === "Delete tag" && req.target.kind === "Tags" && options.deleteTagRemote) {
+        w.transfer.set(git);
+        try {
+          await deleteRemoteTag(git, req.target, options.deleteTagRemote);
+        } catch (err) {
+          throw Error(
+            "Local tag deleted. Remote deletion did not complete; verify remote status. " +
+              String(err),
+          );
+        }
       }
       if (options.pushRemote) {
         w.transfer.set(git);
