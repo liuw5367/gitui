@@ -1,7 +1,14 @@
 import { VersionActions } from "../ui/files/VersionActions";
+import { binaryMeta } from "../ui/files/editorStatus";
+import { StatusBar, StatusIcon } from "../ui/files/StatusBar";
 import { cleanup } from "nsh";
 import { sizes, imagePath, images, type Preview, type Target } from "../git/media";
-import { ImagePreview } from "../ui/diff/ImagePreview";
+import {
+  ImagePreview,
+  ImageViewBar,
+  mediaDescription,
+  type ImageView,
+} from "../ui/diff/ImagePreview";
 import { t } from "../settings/i18n";
 import { MergeViewer } from "./MergeViewer";
 import { DiffToolbar } from "./DiffToolbar";
@@ -226,6 +233,7 @@ function WholeFileView(p: {
     );
   }
   const picture = signal<Preview | null>(null);
+  const pictureView = signal<ImageView | null>(null);
   const baseOnly = signal(false);
   // 只使用冲突索引里的对象，不能用工作区或分支头替代任一阶段。
   function showPicture(base: boolean, zoom = -1) {
@@ -241,6 +249,7 @@ function WholeFileView(p: {
     }
     if (!sides.length) return;
     picture.set(null);
+    pictureView.set(null);
     void w.read(
       "Conflict image",
       (git) => (imagePath(c.file.path) ? images(git, sides, zoom) : sizes(git, sides)),
@@ -254,25 +263,24 @@ function WholeFileView(p: {
     showPicture(false);
     cleanup(() => w.cancel("Conflict image"));
   }
+  const pictureMeta = () => {
+    const item = picture();
+    if (!item) return "";
+    if (item.media?.length) return mediaDescription(item.media);
+    if (item.binary?.length)
+      return (
+        item.info ||
+        item.binary
+          .map((side) => binaryMeta(side))
+          .filter(Boolean)
+          .join(" → ")
+      );
+    return "";
+  };
   function messageView() {
     return (
       <View class="flex-1">
         {headers()}
-        <View class="flex-row items-center gap-1 px-2">
-          <If when={picture()?.media ?? picture()?.binary}>
-            {(files) => <VersionActions root={w.repo.root} files={files()} />}
-          </If>
-          <If when={c.base?.mode.startsWith("100") && picture()}>
-            <Button
-              small
-              label={baseOnly() ? "Compare sides" : "Base"}
-              action={() => showPicture(!baseOnly())}
-            />
-          </If>
-        </View>
-        <If when={picture()?.binary}>
-          <Label size="meta" tone="muted" text={picture()?.info ?? ""} />
-        </If>
         <If
           when={picture()?.media ? picture() : null}
           else={
@@ -288,8 +296,28 @@ function WholeFileView(p: {
               files={item().media!}
               initial={item().zoom ?? -1}
               reload={(zoom) => showPicture(baseOnly(), zoom)}
+              chrome={false}
+              onView={(view) => pictureView.set(view)}
             />
           )}
+        </If>
+        <If when={picture()}>
+          <StatusBar testID="conflict-status">
+            <Label grow text={pictureMeta()} size="meta" tone="muted" />
+            <If when={pictureView()}>{(view) => <ImageViewBar view={view()} />}</If>
+            <If when={c.base?.mode.startsWith("100") && picture()}>
+              <StatusIcon
+                icon="GitCompare"
+                label={baseOnly() ? "Compare sides" : "Base"}
+                onPress={() => showPicture(!baseOnly())}
+              />
+            </If>
+            <VersionActions
+              status
+              root={w.repo.root}
+              files={picture()?.binary ?? picture()?.media ?? []}
+            />
+          </StatusBar>
         </If>
       </View>
     );

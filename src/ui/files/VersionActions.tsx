@@ -18,7 +18,7 @@ function canOpen(path: string) {
     )
   );
 }
-export function VersionActions(p: { root: string; files: MediaSide[] }) {
+export function VersionActions(p: { root: string; files: MediaSide[]; status?: boolean }) {
   const notify = FeedbackContext();
   const busy = signal(false);
   function items() {
@@ -62,6 +62,7 @@ export function VersionActions(p: { root: string; files: MediaSide[] }) {
       <MenuTrigger
         small
         icon="Ellipsis"
+        tone={p.status ? "muted" : undefined}
         accessibilityLabel="Version file actions"
         items={items()}
         disabled={busy()}

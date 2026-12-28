@@ -1,6 +1,6 @@
 import { primaryModifier } from "../../platform";
 import { t } from "../../settings/i18n";
-import { ImageSurface, backgrounds, type Offset } from "./ImageSurface";
+import { ImageSurface, type Offset } from "./ImageSurface";
 import { cleanup, signal, View } from "nsh";
 import type { MediaSide } from "../../git/media";
 import { colors } from "../../design/theme";
@@ -12,8 +12,6 @@ import { scales, zoomStep } from "./imageScale";
 
 export interface ImageView {
   files: () => MediaSide[];
-  background: () => number;
-  cycleBackground: () => void;
   mode: () => string;
   cycleMode: () => void;
   linked: () => boolean;
@@ -23,27 +21,25 @@ export interface ImageView {
   actual: () => number;
   pair: () => boolean;
   narrow: () => boolean;
-  fit: () => void;
-  actualSize: () => void;
+  toggle: () => void;
   step: (direction: number) => void;
   meta: () => string;
 }
 
 export function mediaDescription(files: MediaSide[]) {
-  const first = files[0];
-  const format =
-    files
-      .map((file) => file.format)
+  if (!files.length) return t("Image");
+  const multiple = files.length > 1;
+  const describe = (file: MediaSide) =>
+    [
+      multiple && file.label ? t(file.label) : "",
+      file.format || (!multiple ? t("Image") : ""),
+      file.width && file.height ? file.width + " × " + file.height : "",
+      file.size !== undefined ? formatBytes(file.size) : "",
+    ]
       .filter(Boolean)
-      .join(" → ") || t("Image");
-  const details =
-    files.length === 1
-      ? [
-          first.width && first.height ? first.width + " × " + first.height : "",
-          first.size !== undefined ? formatBytes(first.size) : "",
-        ].filter(Boolean)
-      : [];
-  return [format, ...details].join(" · ");
+      .join(" · ");
+  const body = files.map(describe).join(" → ");
+  return (files.length === 1 && files[0].unchanged ? t("Image unchanged") + " · " : "") + body;
 }
 
 function Pane(p: {
@@ -51,7 +47,6 @@ function Pane(p: {
   second?: MediaSide;
   mode: string;
   scale: number;
-  background: number;
   offset: Offset;
   move: (pos: Offset) => void;
   fit: (scale: number) => void;
@@ -101,7 +96,6 @@ function Pane(p: {
           file={p.file}
           second={p.second}
           mode={p.mode}
-          background={p.background}
           scale={p.scale}
           offset={p.offset}
           move={p.move}
@@ -121,8 +115,7 @@ export function ImagePreview(p: {
   chrome?: boolean;
   onView?: (view: ImageView | null) => void;
 }) {
-  const background = signal(0),
-    mode = signal("Side by Side"),
+  const mode = signal("Side by Side"),
     linked = signal(true);
   const offsets = [signal({ x: 0, y: 0 }), signal({ x: 0, y: 0 })];
   const pair = () => p.files.length === 2 && p.files.every((f) => !!f.src);
@@ -145,10 +138,9 @@ export function ImagePreview(p: {
     change(zoomStep(actual(), direction));
   }
   const showChrome = () => p.chrome !== false;
+  const toggle = () => change(scale() ? -1 : 4);
   const view: ImageView = {
     files: () => p.files,
-    background,
-    cycleBackground: () => background.set((background() + 1) % 4),
     mode,
     cycleMode: () =>
       mode.set(
@@ -164,8 +156,7 @@ export function ImagePreview(p: {
     actual,
     pair,
     narrow,
-    fit: () => change(-1),
-    actualSize: () => change(4),
+    toggle,
     step,
     meta: () => mediaDescription(p.files),
   };
@@ -192,14 +183,13 @@ export function ImagePreview(p: {
               scale={scale()}
               mode={mode()}
               second={mode() === "Side by Side" ? undefined : p.files[1]}
-              background={background()}
               offset={offsets[index()]()}
               move={(pos) => {
                 offsets[index()].set(pos);
                 if (linked()) offsets[1 - index()].set(pos);
               }}
               fit={(value) => fitted[index()].set(value)}
-              toggle={() => change(scale() === 1 ? -1 : 4)}
+              toggle={toggle}
               chrome={showChrome()}
             />
           )}
@@ -220,13 +210,6 @@ export function ImagePreview(p: {
             size="meta"
             grow
             tone="muted"
-          />
-          <Button
-            small
-            compact={narrow()}
-            icon={narrow() ? "Palette" : undefined}
-            label={backgrounds[background()]}
-            action={() => background.set((background() + 1) % 4)}
           />
           <If when={pair()}>
             <Button
@@ -268,17 +251,9 @@ export function ImagePreview(p: {
           </If>
           <Button
             compact={narrow()}
-            icon={narrow() ? "Maximize2" : undefined}
-            label="Fit"
-            selected={!scale()}
-            action={() => change(-1)}
-          />
-          <Button
-            compact={narrow()}
-            icon={narrow() ? "Square" : undefined}
-            label="Actual size"
-            selected={scale() === 1}
-            action={() => change(4)}
+            icon={narrow() ? (scale() ? "Maximize2" : "Square") : undefined}
+            label={scale() ? "Fit" : "Actual size"}
+            action={toggle}
           />
           <Button
             compact
@@ -301,18 +276,36 @@ export function ImagePreview(p: {
   );
 }
 
-// 状态栏里的紧凑视图控制，复用图片预览的缩放、适应与背景状态。
+// 状态栏里的紧凑视图控制，复用图片预览的缩放、适应与对比模式状态。
 export function ImageViewBar(p: { view: ImageView }) {
   const v = p.view;
   return (
     <View class="flex-row items-center gap-1">
-      <StatusIcon icon="Palette" label={backgrounds[v.background()]} onPress={v.cycleBackground} />
-      <StatusIcon icon="Maximize2" label="Fit" selected={!v.scale()} onPress={v.fit} />
+      <If when={v.pair()}>
+        <StatusIcon
+          icon={
+            v.mode() === "Side by Side"
+              ? "Columns2"
+              : v.mode() === "Swipe"
+                ? "GitCompare"
+                : "Layers"
+          }
+          label={v.mode()}
+          onPress={v.cycleMode}
+        />
+        <If when={v.mode() === "Side by Side"}>
+          <StatusIcon
+            icon="UnfoldVertical"
+            label="Sync pan"
+            selected={v.linked()}
+            onPress={v.toggleLinked}
+          />
+        </If>
+      </If>
       <StatusIcon
-        icon="Square"
-        label="Actual size"
-        selected={v.scale() === 1}
-        onPress={v.actualSize}
+        icon={v.scale() ? "Maximize2" : "Square"}
+        label={v.scale() ? "Fit" : "Actual size"}
+        onPress={v.toggle}
       />
       <StatusIcon
         icon="Minus"

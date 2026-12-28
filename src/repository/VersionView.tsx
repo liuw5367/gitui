@@ -1,11 +1,18 @@
 import { VersionActions } from "../ui/files/VersionActions";
+import { binaryMeta } from "../ui/files/editorStatus";
+import { StatusBar, StatusIcon } from "../ui/files/StatusBar";
 import { RenderedPreview } from "../ui/diff/RenderedPreview";
 import { svgPath } from "../ui/diff/SvgPreview";
 import { markdownPath } from "../ui/files/Markdown";
 import { comparePreview, type Preview, type Target } from "../git/media";
 import { describePatch } from "../git/diff";
 import type { Git } from "../git/executor";
-import { ImagePreview } from "../ui/diff/ImagePreview";
+import {
+  ImagePreview,
+  ImageViewBar,
+  mediaDescription,
+  type ImageView,
+} from "../ui/diff/ImagePreview";
 import { resolveCommit } from "../git/history";
 import { DiffToolbar } from "./DiffToolbar";
 import { saveCodeStyle } from "../settings/code";
@@ -61,6 +68,7 @@ export function VersionView(p: { w: Workbench; request: Request }) {
   const caption = signal(shortSha(revision.sha) + " → " + t("Working Tree"));
   const close = () => w.version.set(null);
   const visual = signal<Preview | null>(null);
+  const mediaView = signal<ImageView | null>(null);
   const sources = signal<NonNullable<Preview["sources"]>>([]);
   const rendered = signal(false);
   const canRender = () =>
@@ -69,6 +77,7 @@ export function VersionView(p: { w: Workbench; request: Request }) {
     sources().every((item) => markdownPath(item.path) || svgPath(item.path));
   let reloadImage: (zoom: number) => void;
   function display(result: Preview) {
+    mediaView.set(null);
     sources.set(result.sources ?? []);
     if (result.media || result.binary) visual.set(result);
     patch.set(result.patch ?? "");
@@ -101,6 +110,7 @@ export function VersionView(p: { w: Workbench; request: Request }) {
   function compare(args: string[], zoom = -1) {
     const diffFlags = flags();
     visual.set(null);
+    mediaView.set(null);
     rendered.set(false);
     sources.set([]);
     patch.set("");
@@ -146,6 +156,7 @@ export function VersionView(p: { w: Workbench; request: Request }) {
     destination.set(null);
     compared = { id, path: other };
     visual.set(null);
+    mediaView.set(null);
     rendered.set(false);
     sources.set([]);
     patch.set("");
@@ -271,6 +282,21 @@ export function VersionView(p: { w: Workbench; request: Request }) {
     },
     { when: "notEditing" },
   );
+  const statusMeta = () => {
+    const view = mediaView();
+    if (view) return view.meta();
+    const item = visual();
+    if (item?.media?.length) return mediaDescription(item.media);
+    if (item?.binary?.length)
+      return (
+        item.info ||
+        item.binary
+          .map((side) => binaryMeta(side))
+          .filter(Boolean)
+          .join(" → ")
+      );
+    return caption();
+  };
   return (
     <View class="absolute inset-0" style={{ backgroundColor: colors().canvas }}>
       <View
@@ -320,25 +346,6 @@ export function VersionView(p: { w: Workbench; request: Request }) {
           />
         </View>
       </If>
-      <View class="flex-row items-center gap-1 px-3 py-2">
-        <Label text={caption()} tone="accent" mono size="meta" grow />
-        <If when={visual()}>
-          {(item) => (
-            <VersionActions root={w.repo.root} files={item().binary ?? item().media ?? []} />
-          )}
-        </If>
-        <If when={destination()}>
-          {(end) => (
-            <Button
-              compact
-              tiny
-              icon="GitCommitHorizontal"
-              label="Reveal target in History"
-              action={() => w.jump(end().sha, end().path)}
-            />
-          )}
-        </If>
-      </View>
       <If
         when={patch()}
         else={
@@ -370,6 +377,8 @@ export function VersionView(p: { w: Workbench; request: Request }) {
                   files={item().media!}
                   initial={item().zoom ?? -1}
                   reload={(zoom) => reloadImage(zoom)}
+                  chrome={false}
+                  onView={(view) => mediaView.set(view)}
                 />
               </If>
             )}
@@ -402,9 +411,32 @@ export function VersionView(p: { w: Workbench; request: Request }) {
             </Each>
           }
         >
-          <RenderedPreview root={w.repo.root} targets={sources()} />
+          <RenderedPreview
+            root={w.repo.root}
+            targets={sources()}
+            embedded
+            onView={(view) => mediaView.set(view)}
+          />
         </If>
       </If>
+      <StatusBar testID="version-status">
+        <Label grow text={statusMeta()} size="meta" tone="muted" />
+        <If when={mediaView()}>{(view) => <ImageViewBar view={view()} />}</If>
+        <If when={visual()}>
+          {(item) => (
+            <VersionActions status root={w.repo.root} files={item().binary ?? item().media ?? []} />
+          )}
+        </If>
+        <If when={destination()}>
+          {(end) => (
+            <StatusIcon
+              icon="GitCommitHorizontal"
+              label="Reveal target in History"
+              onPress={() => w.jump(end().sha, end().path)}
+            />
+          )}
+        </If>
+      </StatusBar>
     </View>
   );
 }

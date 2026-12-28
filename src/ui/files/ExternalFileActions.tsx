@@ -4,6 +4,7 @@ import { View } from "nsh";
 import { t } from "../../settings/i18n";
 import { Button } from "../Controls";
 import { FeedbackContext } from "../Feedback";
+import { StatusIcon } from "./StatusBar";
 import { reveal } from "./FileTree";
 
 export async function openExternalFile(root: string, relative: string, finder = false) {
@@ -30,6 +31,24 @@ export function ExternalFileActions(p: { root: string; path: string }) {
     <View class="flex-row flex-wrap justify-center items-center gap-2 pt-2">
       <Button dialog label="Reveal in Finder" icon="FolderOpen" action={() => void open(true)} />
       <Button dialog primary label="Open with default app" action={() => void open(false)} />
+    </View>
+  );
+}
+
+// 状态栏中的工作区文件外部操作，和编辑器共用同一套图标与提示。
+export function ExternalStatusActions(p: { root: string; path: string }) {
+  const notify = FeedbackContext();
+  const open = (finder: boolean) =>
+    openExternalFile(p.root, p.path, finder).catch((error) => notify(String(error), true));
+  if (windows) return <View />;
+  return (
+    <View class="flex-row items-center gap-1">
+      <StatusIcon icon="FolderSearch" label="Reveal in Finder" onPress={() => void open(true)} />
+      <StatusIcon
+        icon="ExternalLink"
+        label="Open with default app"
+        onPress={() => void open(false)}
+      />
     </View>
   );
 }

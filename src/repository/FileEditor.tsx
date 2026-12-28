@@ -21,7 +21,7 @@ import { windows } from "../platform";
 import { sizes, type Preview, imagePath, imagePreview } from "../git/media";
 import { blameLines } from "../git/blame";
 import { editorMarks } from "../ui/diff/editorMarks";
-import { ExternalFileActions, openExternalFile } from "../ui/files/ExternalFileActions";
+import { ExternalFileActions, ExternalStatusActions } from "../ui/files/ExternalFileActions";
 import { fileIcon } from "../ui/files/appearance";
 import { Icon } from "../ui/Icon";
 import { editorSearch } from "../ui/EditorSearch";
@@ -494,20 +494,6 @@ export function FileEditor(p: {
         pictureChecked.set(true);
       },
     );
-  }
-  function revealInFinder() {
-    const file = current();
-    if (file)
-      void openExternalFile(w.repo.root, file.path, true).catch((error) =>
-        notify(String(error), true),
-      );
-  }
-  function openWithDefault() {
-    const file = current();
-    if (file)
-      void openExternalFile(w.repo.root, file.path, false).catch((error) =>
-        notify(String(error), true),
-      );
   }
   function show(file: Change) {
     if (w.writing()) return;
@@ -1102,7 +1088,7 @@ export function FileEditor(p: {
             </If>
           </If>
           <If when={current()}>
-            <StatusBar>
+            <StatusBar testID="editor-status">
               <If
                 when={original()}
                 else={
@@ -1110,18 +1096,7 @@ export function FileEditor(p: {
                     <Label grow text={statusMeta()} size="meta" tone="muted" />
                     <If when={pictureView()}>{(view) => <ImageViewBar view={view()} />}</If>
                     <If when={!windows}>
-                      <View class="flex-row items-center gap-1">
-                        <StatusIcon
-                          icon="FolderSearch"
-                          label="Reveal in Finder"
-                          onPress={revealInFinder}
-                        />
-                        <StatusIcon
-                          icon="ExternalLink"
-                          label="Open with default app"
-                          onPress={openWithDefault}
-                        />
-                      </View>
+                      <ExternalStatusActions root={w.repo.root} path={current()!.path} />
                     </If>
                   </>
                 }
@@ -1215,16 +1190,7 @@ export function FileEditor(p: {
                       />
                     </If>
                     <If when={!windows}>
-                      <StatusIcon
-                        icon="FolderSearch"
-                        label="Reveal in Finder"
-                        onPress={revealInFinder}
-                      />
-                      <StatusIcon
-                        icon="ExternalLink"
-                        label="Open with default app"
-                        onPress={openWithDefault}
-                      />
+                      <ExternalStatusActions root={w.repo.root} path={current()!.path} />
                     </If>
                   </View>
                 </>

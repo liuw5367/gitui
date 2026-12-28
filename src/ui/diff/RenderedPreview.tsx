@@ -1,5 +1,5 @@
 import { svgPath, staticSvg } from "./SvgPreview";
-import { ImagePreview } from "./ImagePreview";
+import { ImagePreview, type ImageView } from "./ImagePreview";
 import type { MediaSide } from "../../git/media";
 import { Editor } from "nsh/base";
 import { computed, effect, signal, View } from "nsh";
@@ -129,7 +129,12 @@ function Page(p: { root: string; source: Target; divided: boolean }) {
     </View>
   );
 }
-function VectorComparison(p: { root: string; targets: Target[] }) {
+function VectorComparison(p: {
+  root: string;
+  targets: Target[];
+  embedded?: boolean;
+  onView?: (view: ImageView | null) => void;
+}) {
   const files = signal<MediaSide[]>([]);
   effect(() => {
     const git = new Git(p.root);
@@ -153,11 +158,22 @@ function VectorComparison(p: { root: string; targets: Target[] }) {
   });
   return (
     <If when={files().length} else={<Label text={t("Loading…")} />}>
-      <ImagePreview files={files()} initial={-1} reload={() => {}} />
+      <ImagePreview
+        files={files()}
+        initial={-1}
+        reload={() => {}}
+        chrome={!p.embedded}
+        onView={p.onView}
+      />
     </If>
   );
 }
-export function RenderedPreview(p: { root: string; targets: Target[] }) {
+export function RenderedPreview(p: {
+  root: string;
+  targets: Target[];
+  embedded?: boolean;
+  onView?: (view: ImageView | null) => void;
+}) {
   return (
     <View testID="rendered-preview" class="flex-row flex-1">
       <If
@@ -168,7 +184,12 @@ export function RenderedPreview(p: { root: string; targets: Target[] }) {
           </Each>
         }
       >
-        <VectorComparison root={p.root} targets={p.targets} />
+        <VectorComparison
+          root={p.root}
+          targets={p.targets}
+          embedded={p.embedded}
+          onView={p.onView}
+        />
       </If>
     </View>
   );

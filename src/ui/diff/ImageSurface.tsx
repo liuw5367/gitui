@@ -4,12 +4,10 @@ import { colors } from "../../design/theme";
 import type { MediaSide } from "../../git/media";
 
 export type Offset = { x: number; y: number };
-export const backgrounds = ["Checkerboard", "White", "Black", "Editor"];
 export function ImageSurface(p: {
   file: MediaSide;
   second?: MediaSide;
   mode: string;
-  background: number;
   scale: number;
   offset: Offset;
   move: (pos: Offset) => void;
@@ -113,11 +111,8 @@ export function ImageSurface(p: {
         draw={(ctx, { width, height }) => {
           const { w, h, left, top } = bounds();
           const dark = colorScheme() === "dark";
-          ctx.fillStyle = [dark ? "#343434" : "#FFFFFF", "#FFFFFF", "#000000", colors().canvas][
-            p.background
-          ];
+          ctx.fillStyle = dark ? "#343434" : "#FFFFFF";
           ctx.fillRect(left, top, w, h);
-          if (p.background) return;
           ctx.fillStyle = dark ? "#454545" : "#E6E6E6";
           // 只绘制视口以内的格子，放大原图时仍然维持 8 点间距。
           for (let y = Math.max(0, Math.floor(-top / 8)); y * 8 < Math.min(h, height - top); y++)

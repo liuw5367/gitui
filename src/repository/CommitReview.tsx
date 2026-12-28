@@ -4,7 +4,12 @@ import { RenderedPreview } from "../ui/diff/RenderedPreview";
 import { svgPath } from "../ui/diff/SvgPreview";
 import { markdownPath } from "../ui/files/Markdown";
 import { comparePreview, targets, type Preview } from "../git/media";
-import { ImagePreview } from "../ui/diff/ImagePreview";
+import {
+  ImagePreview,
+  ImageViewBar,
+  mediaDescription,
+  type ImageView,
+} from "../ui/diff/ImagePreview";
 import { DiffToolbar } from "./DiffToolbar";
 import { diffSearch } from "./DiffSearch";
 import { navigation } from "../ui/diff/navigation";
@@ -22,6 +27,8 @@ import { colors } from "../design/theme";
 import { Button, Label, Hint } from "../ui/Controls";
 import { shade, surface, Heading } from "../ui/Dialog";
 import { ChangeStats } from "../ui/files/ChangeStats";
+import { binaryMeta, languageName } from "../ui/files/editorStatus";
+import { StatusBar } from "../ui/files/StatusBar";
 import { diffStyles } from "../ui/diff/display";
 import { chinese, t } from "../settings/i18n";
 import type { Workbench } from "./workbench";
@@ -71,6 +78,7 @@ export function CommitReview(p: { w: Workbench; amend: string }) {
   const plan = w.planCommit(p.amend);
   const { state, parts, independent } = plan;
   const visual = signal<Preview | null>(null);
+  const imageView = signal<ImageView | null>(null);
   const sources = signal<NonNullable<Preview["sources"]>>([]);
 
   const canRender = () =>
@@ -79,6 +87,7 @@ export function CommitReview(p: { w: Workbench; amend: string }) {
     sources().every((item) => markdownPath(item.path) || svgPath(item.path));
   function show(scope: CommitScope, f: Change, full = false, zoom = -1) {
     visual.set(null);
+    imageView.set(null);
     rendered.set(false);
     sources.set([]);
     generation++;
@@ -102,6 +111,7 @@ export function CommitReview(p: { w: Workbench; amend: string }) {
           diff(g, row, null, full ? 2097152 : options().context),
         ),
       (data) => {
+        imageView.set(null);
         sources.set(data.sources ?? []);
         if (data.media || data.binary) visual.set(data);
         patch.set(data.patch ?? "");
@@ -137,6 +147,22 @@ export function CommitReview(p: { w: Workbench; amend: string }) {
   }
   const total = (k: "added" | "deleted") =>
     result()?.files.reduce((n, f) => n + (f[k] ?? 0), 0) ?? 0;
+  const reviewMeta = () => {
+    const view = imageView();
+    if (view) return view.meta();
+    const item = visual();
+    if (item?.media?.length) return mediaDescription(item.media);
+    if (item?.binary?.length)
+      return (
+        item.info ||
+        item.binary
+          .map((side) => binaryMeta(side))
+          .filter(Boolean)
+          .join(" → ")
+      );
+    if (note()) return note();
+    return current() ? languageName(current()!.path) : "";
+  };
   return (
     <>
       <View class="absolute inset-0" style={shade()} onPress={close} />
@@ -283,14 +309,6 @@ export function CommitReview(p: { w: Workbench; amend: string }) {
                     <If when={current()} else={<Label text={t("No differences")} />}>
                       {(file) => <CopyPath path={file().path} oldPath={file().oldPath} bold />}
                     </If>
-                    <If when={visual()}>
-                      {(item) => (
-                        <VersionActions
-                          root={w.repo.root}
-                          files={item().binary ?? item().media ?? []}
-                        />
-                      )}
-                    </If>
                     <If when={patch() && !rendered()}>
                       <Button
                         compact
@@ -342,6 +360,8 @@ export function CommitReview(p: { w: Workbench; amend: string }) {
                             files={item().media!}
                             initial={item().zoom ?? -1}
                             reload={(zoom) => show(data(), current()!, false, zoom)}
+                            chrome={false}
+                            onView={(view) => imageView.set(view)}
                           />
                         )}
                       </If>
@@ -385,9 +405,29 @@ export function CommitReview(p: { w: Workbench; amend: string }) {
                           />
                         }
                       >
-                        <RenderedPreview root={w.repo.root} targets={sources()} />
+                        <RenderedPreview
+                          root={w.repo.root}
+                          targets={sources()}
+                          embedded
+                          onView={(view) => imageView.set(view)}
+                        />
                       </If>
                     )}
+                  </If>
+                  <If when={current()}>
+                    <StatusBar testID="review-status">
+                      <Label grow text={reviewMeta()} size="meta" tone="muted" />
+                      <If when={imageView()}>{(view) => <ImageViewBar view={view()} />}</If>
+                      <If when={visual()}>
+                        {(item) => (
+                          <VersionActions
+                            status
+                            root={w.repo.root}
+                            files={item().binary ?? item().media ?? []}
+                          />
+                        )}
+                      </If>
+                    </StatusBar>
                   </If>
                 </View>
               </View>

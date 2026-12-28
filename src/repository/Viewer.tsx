@@ -7,7 +7,7 @@ import { RenderedPreview } from "../ui/diff/RenderedPreview";
 import { markdownPath } from "../ui/files/Markdown";
 import { targets } from "../git/media";
 import { MenuTrigger } from "../ui/MenuTrigger";
-import { ExternalFileActions } from "../ui/files/ExternalFileActions";
+import { ExternalStatusActions } from "../ui/files/ExternalFileActions";
 import { diffSearch } from "./DiffSearch";
 import { DiffToolbar, PreviewButton } from "./DiffToolbar";
 import { VersionView, localVersionActions, versionGroups } from "./VersionView";
@@ -19,7 +19,12 @@ import { saveCodeStyle } from "../settings/code";
 import { t } from "../settings/i18n";
 import { ConflictHeaderTools, ConflictViewer, conflictHeader } from "./ConflictViewer";
 import { MergeHeaderTools, mergeHeader } from "./MergeViewer";
-import { ImagePreview } from "../ui/diff/ImagePreview";
+import {
+  ImagePreview,
+  ImageViewBar,
+  mediaDescription,
+  type ImageView,
+} from "../ui/diff/ImagePreview";
 import { diffActions } from "./DiffActions";
 import type { Preview as PreviewData } from "../git/media";
 import { shortSha, type Change } from "../git/parse";
@@ -27,6 +32,8 @@ import { splitPreference } from "../ui/split";
 import { diffStyles } from "../ui/diff/display";
 import { defaults, type Preferences } from "../ui/diff/preferences";
 import { ChangeStats } from "../ui/files/ChangeStats";
+import { binaryMeta, languageName } from "../ui/files/editorStatus";
+import { StatusBar } from "../ui/files/StatusBar";
 import { navigation } from "../ui/diff/navigation";
 import { cleanup, computed, effect, untracked, signal, View } from "nsh";
 import { DiffView, Editor } from "nsh/base";
@@ -108,6 +115,7 @@ function Preview(p: {
   });
   const file = w.active;
   const rendered = signal(false);
+  const mediaView = signal<ImageView | null>(null);
   const canPreview = () =>
     !snapshot() && !!sources().length && !!(preview().patch || preview().text);
   const snapshotMode = signal<DocumentMode>("Preview");
@@ -155,6 +163,38 @@ function Preview(p: {
     !w.filtering() &&
     !w.review() &&
     !w.lines();
+  function externalFallback() {
+    const change = file();
+    if (
+      !change ||
+      change.status === "D" ||
+      change.submodule ||
+      (change.source !== "work" && change.source !== "untracked")
+    )
+      return false;
+    const result = preview();
+    if (result.media?.length) return result.media.every((side) => !side.src);
+    return [
+      "Binary file",
+      "Diff exceeds preview limit",
+      "Too many lines to preview",
+      "Line too long to preview",
+      "Non-UTF-8 content · preview unavailable",
+    ].includes(result.message ?? "");
+  }
+  function sides() {
+    const change = file();
+    if (change?.range)
+      return [change.range.from?.label ?? "Working Tree", change.range.to?.label ?? "Working Tree"];
+    const revision = change?.revision ?? w.selected();
+    if (change?.source === "commit" && revision) {
+      const parent = revision.parents[0];
+      return [parent ? shortSha(parent) : "Empty", shortSha(revision.sha)];
+    }
+    if (change?.source === "index") return [w.headSha() ? "HEAD" : "Empty", "Index"];
+    if (change?.baseline) return [w.headSha() ? "HEAD" : "Empty", "Working Tree"];
+    return [change?.source === "untracked" ? "Empty" : "Index", "Working Tree"];
+  }
   function restoreActions() {
     const file = w.active();
     if (!file) return;
@@ -294,50 +334,8 @@ function Preview(p: {
       const selected = w.active();
       if (selected) w.showFile(selected, false, zoom);
     }
-    const externalFallback = () => {
-      const change = file();
-      if (
-        !change ||
-        change.status === "D" ||
-        change.submodule ||
-        (change.source !== "work" && change.source !== "untracked")
-      )
-        return false;
-      const result = preview();
-      if (result.media?.length) return result.media.every((side) => !side.src);
-      return [
-        "Binary file",
-        "Diff exceeds preview limit",
-        "Too many lines to preview",
-        "Line too long to preview",
-        "Non-UTF-8 content · preview unavailable",
-      ].includes(result.message ?? "");
-    };
-    function sides() {
-      const change = file();
-      if (change?.range)
-        return [
-          change.range.from?.label ?? "Working Tree",
-          change.range.to?.label ?? "Working Tree",
-        ];
-      const revision = change?.revision ?? w.selected();
-      if (change?.source === "commit" && revision) {
-        const parent = revision.parents[0];
-        return [parent ? shortSha(parent) : "Empty", shortSha(revision.sha)];
-      }
-      if (change?.source === "index") return [w.headSha() ? "HEAD" : "Empty", "Index"];
-      if (change?.baseline) return [w.headSha() ? "HEAD" : "Empty", "Working Tree"];
-      return [change?.source === "untracked" ? "Empty" : "Index", "Working Tree"];
-    }
     return (
       <View class="flex-1 min-h-0">
-        <If when={preview().info}>
-          {(info) => (
-            <View class="px-3 py-1" style={{ backgroundColor: colors().sidebar }}>
-              <Label text={info()} tone="muted" mono size="meta" />
-            </View>
-          )}
-        </If>
         <If when={preview().text}>
           {/* 字号变化后重建只读原生视图，让语法着色按新字体重新排版。 */}
           <Each of={[options().size]}>
@@ -362,11 +360,14 @@ function Preview(p: {
         </If>
         <If when={preview().media}>
           {(files) => (
-            <ImagePreview files={files()} initial={preview().zoom ?? -1} reload={reloadImage} />
+            <ImagePreview
+              files={files()}
+              initial={preview().zoom ?? -1}
+              reload={reloadImage}
+              chrome={false}
+              onView={(view) => mediaView.set(view)}
+            />
           )}
-        </If>
-        <If when={preview().media && externalFallback() && !covered()}>
-          <ExternalFileActions root={w.repo.root} path={file()?.path ?? ""} />
         </If>
         <If when={!covered() && !preview().conflict && !preview().text && !preview().media}>
           <If
@@ -377,20 +378,6 @@ function Preview(p: {
                   text={p.error || t(preview().message || "Loading diff…")}
                   tone={p.error ? "negative" : "muted"}
                 />
-                <If when={preview().binary}>
-                  {(files) => (
-                    <Label
-                      text={files()
-                        .map((f) => [f.format, f.mode].filter(Boolean).join(" · "))
-                        .join(" → ")}
-                      size="meta"
-                      tone="muted"
-                    />
-                  )}
-                </If>
-                <If when={externalFallback()}>
-                  <ExternalFileActions root={w.repo.root} path={file()?.path ?? ""} />
-                </If>
               </View>
             }
           >
@@ -491,6 +478,32 @@ function Preview(p: {
       </View>
     );
   }
+  const canOpenExternal = () => {
+    const change = file();
+    return (
+      !!change &&
+      (change.source === "work" || change.source === "untracked") &&
+      change.status !== "D" &&
+      !change.submodule
+    );
+  };
+  const previewMeta = () => {
+    const view = mediaView();
+    if (view) return view.meta();
+    const result = preview();
+    if (result.media?.length) return mediaDescription(result.media);
+    if (result.info) return result.info;
+    if (result.conflict) return "";
+    if (!net() && !loadingNet() && w.errors().Diff) return w.errors().Diff;
+    if (result.message) return t(result.message);
+    if (result.patch) return t(sides()[0]) + " → " + t(sides()[1]);
+    if (result.binary?.length)
+      return result.binary
+        .map((side) => binaryMeta(side))
+        .filter(Boolean)
+        .join(" → ");
+    return file() ? languageName(file()!.path) : "";
+  };
   let start = 0;
   return (
     <>
@@ -579,9 +592,6 @@ function Preview(p: {
               >
                 <CopyPath path={file().path} oldPath={file().oldPath} bold textWidth />
               </View>
-              <If when={preview().media ?? preview().binary}>
-                {(files) => <VersionActions root={w.repo.root} files={files()} />}
-              </If>
               <If when={snapshot()}>
                 <DocumentModes
                   wide={width() >= 630}
@@ -711,7 +721,12 @@ function Preview(p: {
                   when={rendered()}
                   else={<DiffPane error={!net() && !loadingNet() ? w.errors().Diff : undefined} />}
                 >
-                  <RenderedPreview root={w.repo.root} targets={sources()} />
+                  <RenderedPreview
+                    root={w.repo.root}
+                    targets={sources()}
+                    embedded
+                    onView={(view) => mediaView.set(view)}
+                  />
                 </If>
               }
             >
@@ -720,9 +735,30 @@ function Preview(p: {
                   <DiffPane />
                 </If>
                 <If when={snapshotMode() === "Preview" || snapshotSplit()}>
-                  <RenderedPreview root={w.repo.root} targets={sources()} />
+                  <RenderedPreview
+                    root={w.repo.root}
+                    targets={sources()}
+                    embedded
+                    onView={(view) => mediaView.set(view)}
+                  />
                 </If>
               </View>
+            </If>
+            <If when={!preview().conflict}>
+              <StatusBar testID="diff-status">
+                <Label grow text={previewMeta()} size="meta" tone="muted" />
+                <If when={mediaView()}>{(view) => <ImageViewBar view={view()} />}</If>
+                <If when={canOpenExternal()}>
+                  <ExternalStatusActions root={w.repo.root} path={file()?.path ?? ""} />
+                </If>
+                <If when={!canOpenExternal() && (preview().binary || preview().media)}>
+                  <VersionActions
+                    status
+                    root={w.repo.root}
+                    files={preview().binary ?? preview().media ?? []}
+                  />
+                </If>
+              </StatusBar>
             </If>
           </View>
         )}
