@@ -217,10 +217,9 @@ export function OutputLog(p: {
   return (
     <View class="flex-1 overflow-hidden" style={{ backgroundColor: colors().canvas }}>
       <View
-        class="flex-row items-center gap-2 pl-3 pr-1"
+        class="flex-row items-center pl-3 pr-1 gap-1 h-10"
         style={{
-          height: 32,
-          backgroundColor: colors().sidebar,
+          backgroundColor: colors().toolbar,
           borderBottomWidth: 1,
           borderColor: colors().line,
         }}
@@ -270,14 +269,14 @@ export function OutputLog(p: {
           icon={p.maximized ? "Minimize2" : "Maximize2"}
           action={p.resize}
         />
-        <Button compact label="Hide Git Console" icon="Minus" action={p.close} />
+        <Button compact label="Hide Git Console" icon="X" action={p.close} />
       </View>
       <Each of={[w.consoleTarget() ?? 0]}>
         {() => (
           <Scroll class="flex-1">
-            <View class="px-3">
+            <View>
               <If when={!visible().length}>
-                <View class="py-3">
+                <View class="px-3 py-3">
                   <Label
                     text={t(filtering() ? "No matching operations" : "No Git operations yet")}
                     tone="muted"
@@ -289,38 +288,51 @@ export function OutputLog(p: {
                 {(operation) => (
                   <View
                     testID={"operation-" + operation().id}
-                    class="gap-2 py-2"
+                    class="gap-1 py-2"
                     style={{ borderBottomWidth: 1, borderColor: colors().line }}
                   >
-                    <View class="flex-row items-center gap-2">
-                      <Button
-                        compact
-                        icon={isOpen(operation()) ? "ChevronDown" : "ChevronRight"}
-                        label={isOpen(operation()) ? "Collapse operation" : "Expand operation"}
-                        action={() => fold(operation())}
-                      />
-                      <Label text={formatTimestamp(operation().at)} tone="muted" size="meta" mono />
-                      <Label text={t(operation().label)} bold size="meta" grow />
-                      <If when={operation().state === "Running"}>
-                        <Spinner size={12} />
-                        <Label text={t("Running…")} tone="accent" size="meta" />
-                      </If>
-                      <If when={operation().state === "Failed"}>
-                        <Icon name="CircleAlert" size={14} color={colors().negative} />
-                      </If>
-                      <If
-                        when={
-                          operation().state !== "Running" &&
-                          (operation().duration !== undefined ||
-                            operation().commands.some((c) => c.ms !== undefined))
+                    <View class="flex-row items-center gap-2 pl-3 pr-2">
+                      <View
+                        role="button"
+                        accessibilityLabel={
+                          isOpen(operation()) ? "Collapse operation" : "Expand operation"
                         }
+                        class="flex-1 flex-row items-center gap-2 py-0.5 rounded-md hover:bg-black/5 dark:hover:bg-white/10 active:opacity-60"
+                        onPress={() => fold(operation())}
                       >
+                        <Icon
+                          name={isOpen(operation()) ? "ChevronDown" : "ChevronRight"}
+                          size={14}
+                          color={colors().ink}
+                        />
                         <Label
-                          text={formatDuration(totalDuration(operation()))}
+                          text={formatTimestamp(operation().at)}
                           tone="muted"
                           size="meta"
+                          mono
                         />
-                      </If>
+                        <Label text={t(operation().label)} bold size="meta" grow />
+                        <If when={operation().state === "Running"}>
+                          <Spinner size={12} />
+                          <Label text={t("Running…")} tone="accent" size="meta" />
+                        </If>
+                        <If when={operation().state === "Failed"}>
+                          <Icon name="CircleAlert" size={14} color={colors().negative} />
+                        </If>
+                        <If
+                          when={
+                            operation().state !== "Running" &&
+                            (operation().duration !== undefined ||
+                              operation().commands.some((c) => c.ms !== undefined))
+                          }
+                        >
+                          <Label
+                            text={formatDuration(totalDuration(operation()))}
+                            tone="muted"
+                            size="meta"
+                          />
+                        </If>
+                      </View>
                       <If when={operation().commands.length > 0}>
                         <CopyButton
                           tiny
@@ -335,7 +347,7 @@ export function OutputLog(p: {
                         key={(command) => command.id + ":" + command.code + ":" + operation().state}
                       >
                         {(command) => (
-                          <View class="pl-1">
+                          <View class="px-3">
                             <Command
                               command={command()}
                               failed={operation().state === "Failed"}
@@ -348,7 +360,7 @@ export function OutputLog(p: {
                       </Each>
                       <If when={!!operationError(operation())}>
                         <View
-                          class="p-2.5 rounded-md"
+                          class="mx-3 p-2.5 rounded-md"
                           style={{
                             backgroundColor: colors().sidebar,
                             borderWidth: 1,
