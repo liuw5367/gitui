@@ -434,8 +434,8 @@ if (bar.y + bar.height > code.y || bar.x < code.x) throw Error("Toolbar covers e
 const include = app.layout("Include")!
 const more = app.layout("More change actions")!
 const close = app.layout("Clear selection")!
-if (include.height !== more.height || more.height !== close.height)
-  throw Error("Change toolbar buttons are not the same height")
+if ([include, more, close].some(b => b.width !== b.height || b.width !== close.width))
+  throw Error("Change toolbar buttons must be equal squares " + JSON.stringify({include,more,close}))
 await app.press("Include")
 await app.waitFor("Exclude")
 await app.press("Exclude")

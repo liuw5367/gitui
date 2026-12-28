@@ -521,7 +521,7 @@ export function diffActions(
     if (id === "Discard…") return void run("Discard lines");
     if (id === "Copy patch" || id === "Copy text") void run(id);
   }
-  const toolbarHeight = () => Math.max(barHeight, layout.search + 2);
+  const toolbarHeight = () => Math.max(barHeight, layout.button + 2);
   const position = computed(() => {
     const item = target();
     return item ? toolbarTop(visible(), anchor(item), size().height, toolbarHeight()) : null;
@@ -636,9 +636,7 @@ export function diffActions(
           >
             <If when={confirm()}>
               <Button
-                iconSize={12}
-                labelSize="small"
-                small
+                compact
                 label="Confirm discard"
                 icon="RotateCcwClock"
                 disabled={busy()}
@@ -648,9 +646,7 @@ export function diffActions(
             <If when={!confirm()}>
               <If when={rail() && !writable() && !w.pending()}>
                 <Button
-                  iconSize={12}
-                  labelSize="small"
-                  small
+                  compact
                   icon="RotateCcwClock"
                   label="Restore change actions"
                   action={restoreActions}
@@ -658,9 +654,7 @@ export function diffActions(
               </If>
               <If when={writable()}>
                 <Button
-                  iconSize={12}
-                  labelSize="small"
-                  small
+                  compact
                   label={
                     w.lists().staging
                       ? stageLabel()
@@ -689,9 +683,7 @@ export function diffActions(
                 />
                 <If when={!index() && !narrow()}>
                   <Button
-                    iconSize={12}
-                    labelSize="small"
-                    small
+                    compact
                     label="Discard…"
                     icon="RotateCcwClock"
                     disabled={busy()}
@@ -701,9 +693,7 @@ export function diffActions(
               </If>
               <If when={menuItems().length}>
                 <MenuTrigger
-                  small
                   icon="Ellipsis"
-                  height={layout.search}
                   accessibilityLabel="More change actions"
                   items={menuItems()}
                   onSelect={(e) => choose(e.id, item())}
@@ -711,15 +701,7 @@ export function diffActions(
                 />
               </If>
             </If>
-            <Button
-              iconSize={12}
-              labelSize="small"
-              compact
-              small
-              label="Clear selection"
-              icon="X"
-              action={clear}
-            />
+            <Button compact label="Clear selection" icon="X" action={clear} />
           </View>
         )}
       </If>
