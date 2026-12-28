@@ -119,6 +119,12 @@ export function Comparison(p: { w: Workbench; range: Range }) {
             { id: "from", label: chinese() ? "更换起点…" : "Change source…" },
             { id: "to", label: chinese() ? "更换终点…" : "Change target…" },
             ...(p.range.from && p.range.to
+              ? (["from", "to"] as const).map((side) => ({
+                  id: "only:" + side,
+                  label: t("Only in") + " " + p.range[side]!.label,
+                }))
+              : []),
+            ...(p.range.from && p.range.to
               ? [{ id: "base", label: t("Merge base"), disabled: w.busy().includes("Merge base") }]
               : []),
             ...[p.range.from, p.range.to].flatMap((end, i) =>
@@ -134,6 +140,8 @@ export function Comparison(p: { w: Workbench; range: Range }) {
           ]}
           onSelect={(e) => {
             if (e.id === "from" || e.id === "to") side.set(e.id);
+            else if (e.id.startsWith("only:"))
+              w.onlyIn(p.range, e.id === "only:from" ? "from" : "to");
             else if (e.id === "base") w.compareBase();
             else w.jump(e.id.split("-")[0]);
           }}

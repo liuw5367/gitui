@@ -22,6 +22,7 @@ import type { InputRef, ListRef } from "nsh/types";
 import { colors, glyph, layout, type } from "../design/theme";
 import { searchStyle, Hint, ListStatus, Label, Button } from "../ui/Controls";
 import { Icon } from "../ui/Icon";
+import { MenuTrigger } from "../ui/MenuTrigger";
 import type { Workbench } from "./workbench";
 
 export function Timeline(p: { w: Workbench }) {
@@ -121,36 +122,6 @@ export function Timeline(p: { w: Workbench }) {
     void p.w;
     return () => clearTimeout(delay);
   });
-  const pair = computed(() =>
-    p.w.range()?.from && p.w.range()?.to ? p.w.range() : p.w.exclusive(),
-  );
-  const totals = signal<{ from: number; to: number } | null>(null);
-  effect(() => {
-    const w = p.w,
-      range = pair();
-    totals.set(null);
-    if (!range?.from || !range.to) return;
-    const spec = range.from.sha + "..." + range.to.sha;
-    untracked(
-      () =>
-        void w.read(
-          "Comparison counts",
-          (git) => git.run(["rev-list", "--left-right", "--count", spec, "--"]),
-          (data) => {
-            const [from, to] = data.trim().split("\t").map(Number);
-            totals.set({ from, to });
-          },
-        ),
-    );
-    return () => untracked(() => w.cancel("Comparison counts"));
-  });
-  function sideName(side: "from" | "to") {
-    const end = pair()?.[side];
-    if (!end) return "";
-    const label = end.label;
-    const width = narrow() ? 9 : 21;
-    return t("Only in") + " " + (label.length > width ? "…" + label.slice(-width) : label);
-  }
   const showGraph = () =>
     !p.w.fileScope() &&
     !p.w.search() &&
@@ -361,43 +332,6 @@ export function Timeline(p: { w: Workbench }) {
         narrow.set(e.bounds.size.width < 530);
       }}
     >
-      <If when={pair()}>
-        {(range) => (
-          <View class="flex-row items-center px-3 gap-1 h-8">
-            <Each of={["to", "from"] as const}>
-              {(side) => (
-                <View class="flex-row items-center">
-                  <Button
-                    tiny
-                    selected={p.w.exclusive()?.side === side()}
-                    label={sideName(side())}
-                    action={() => p.w.onlyIn(range(), side())}
-                  />
-                  <If when={totals() && !narrow()}>
-                    <Label size="meta" text={String(totals()?.[side()])} />
-                  </If>
-                </View>
-              )}
-            </Each>
-            <Button
-              testID="comparison-files"
-              tiny
-              label="Files"
-              selected={!!p.w.range()}
-              action={() => p.w.compareBranch({ from: range().from, to: range().to })}
-            />
-            <If when={p.w.exclusive()}>
-              <Button
-                compact
-                tiny
-                icon="X"
-                label="Exit comparison"
-                action={() => p.w.compare(null)}
-              />
-            </If>
-          </View>
-        )}
-      </If>
       <View testID="history-filters" class="flex-row items-center px-3 gap-2 h-10">
         <View class="flex-row">
           <Button
@@ -494,6 +428,33 @@ export function Timeline(p: { w: Workbench }) {
           )}
         </If>
         <If when={!p.w.fileScope()}>
+          <If when={p.w.exclusive()}>
+            {(exclusive) => (
+              <MenuTrigger
+                small
+                icon="GitCompare"
+                accessibilityLabel="Comparison history options"
+                items={[
+                  { id: "files", label: t("Files") },
+                  {
+                    id: "other",
+                    label:
+                      t("Only in") +
+                      " " +
+                      exclusive()[exclusive().side === "from" ? "to" : "from"].label,
+                  },
+                  { id: "exit", label: t("Exit comparison") },
+                ]}
+                onSelect={(e) => {
+                  const range = exclusive();
+                  if (e.id === "files") p.w.compareBranch(range);
+                  else if (e.id === "other")
+                    p.w.onlyIn(range, range.side === "from" ? "to" : "from");
+                  else p.w.compare(null);
+                }}
+              />
+            )}
+          </If>
           <Label text={String(p.w.historyTotal() ?? "…")} tone="muted" size="meta" grow />
           <If when={p.w.busy().includes("History")}>
             <Spinner size={12} />
