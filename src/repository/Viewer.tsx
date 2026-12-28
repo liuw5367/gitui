@@ -590,7 +590,7 @@ function Preview(p: {
               <If when={!snapshot() && sources().length && (preview().patch || preview().text)}>
                 <Button
                   compact
-                  icon="Columns2"
+                  icon="Eye"
                   label="Rendered preview"
                   selected={rendered()}
                   action={() => rendered.set(!rendered())}
