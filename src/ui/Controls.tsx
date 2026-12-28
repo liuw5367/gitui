@@ -348,7 +348,7 @@ export function Segments(p: {
                     <Hint label={item()} shortcut={p.shortcuts[item()]} />
                   ) : undefined
                 }
-                class="flex-row items-center justify-center hover:bg-black/5 dark:hover:bg-white/10 active:opacity-60"
+                class="relative flex-row items-center justify-center hover:bg-black/5 dark:hover:bg-white/10 active:opacity-60"
                 style={{
                   height: layout.segment,
                   borderRadius: layout.radius,
@@ -372,13 +372,18 @@ export function Segments(p: {
                   </View>
                 </If>
                 <If when={item() === p.close?.item}>
-                  <Button
-                    compact
-                    tiny
-                    icon="X"
-                    label={p.close?.label ?? ""}
-                    action={() => p.close?.action()}
-                  />
+                  <View
+                    class="absolute flex-row items-center"
+                    style={{ right: 0, top: 0, bottom: 0 }}
+                  >
+                    <Button
+                      compact
+                      tiny
+                      icon="X"
+                      label={p.close?.label ?? ""}
+                      action={() => p.close?.action()}
+                    />
+                  </View>
                 </If>
               </View>
             </Tabs.Tab>
