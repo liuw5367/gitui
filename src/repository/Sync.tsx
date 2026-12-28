@@ -179,7 +179,6 @@ function run(w: Workbench, req: SyncRequest) {
         throw e;
       }
       if (pull) w.focusAfterWrite();
-      if (pushing) w.focusAfterWrite(req.source?.sha ?? req.sha);
     },
     !pull,
   );

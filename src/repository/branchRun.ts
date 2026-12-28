@@ -111,9 +111,8 @@ export function runBranch(w: Workbench, req: Request, options: BranchRunOptions 
       }
       if (reset || ["Merge", "Rebase", "Cherry-pick", "Revert"].includes(req.action))
         w.focusAfterWrite();
-      else if (options.pushRemote) w.focusAfterWrite(req.target.sha);
       else if (
-        !["Tag", "Delete tag", "Delete"].includes(req.action) &&
+        !["Tag", "Rename", "Delete tag", "Delete"].includes(req.action) &&
         (req.action !== "Create" || options.switchAfterCreate)
       )
         w.resetNavigation();

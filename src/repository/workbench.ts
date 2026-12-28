@@ -280,7 +280,13 @@ export class Workbench extends Session {
     runBranch(this, request, { autoStash: stashable });
     return true;
   }
+  // 写入后不切换左侧面板；只有 Commit 视图失去选中对象时回到进入前的面板。
   resetNavigation() {
+    this.clearHistoryNavigation();
+    if (this.tab() === "Commit") this.leaveCommit();
+  }
+  // 清理历史筛选与选中状态，不改变当前面板，用于写入后定位结果提交。
+  private clearHistoryNavigation() {
     this.range.set(null);
     this.selectedStash.set(null);
     this.target.set(null);
@@ -294,7 +300,6 @@ export class Workbench extends Session {
     this.fileScope.set(null);
     this.exclusive.set(undefined);
     this.filtering.set(false);
-    this.showTab("Changes");
   }
   // 删除引用不改变面板。移除失效的分支筛选，仍可达的提交继续保留在历史中。
   async afterBranchDelete(git: Git, ref: Ref) {
@@ -337,7 +342,7 @@ export class Workbench extends Session {
       this.anchor = "";
       this.range.set(null);
       this.tree.set(false);
-      if (this.tab() === "Commit") this.showTab("Commit");
+      if (this.tab() === "Commit") this.leaveCommit();
     }
   }
   private historyAfterWrite = "";
@@ -1329,6 +1334,7 @@ export class Workbench extends Session {
           if (top || target) this.target.set({ sha: target?.sha ?? top, full: restore.full, top });
           if (restore.tab === "Changes" && !this.active()) this.restoreChange(restore);
         }
+        if (focusRevision && target && this.tab() === "Commit") this.showTab("Commit");
         this.more.set(newer ? trimmed || this.more() : page.more);
         // 翻页期间用户可能已选中另一行，不能用迟到的相邻版本覆盖新选择。
         if (stepFrom && this.fileScope() && this.selected()?.sha === stepFrom) {
@@ -1953,7 +1959,7 @@ export class Workbench extends Session {
     this.loadWorkingFiles();
     const focus = this.historyAfterWrite;
     this.historyAfterWrite = "";
-    if (focus) this.resetNavigation();
+    if (focus) this.clearHistoryNavigation();
     if (full) {
       const top = this.historyTop;
       const index = this.historyIndex(top);
@@ -2196,7 +2202,7 @@ export class Workbench extends Session {
         else {
           this.selectedStash.set(null);
           this.selected.set(null);
-          if (this.tab() === "Commit") this.showTab("Changes");
+          if (this.tab() === "Commit") this.leaveCommit();
         }
       }
       this.stash.set(rows[0] ?? null);

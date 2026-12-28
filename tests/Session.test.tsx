@@ -444,3 +444,48 @@ test("selecting a commit opens a file only when enabled or explicitly restored",
     w.dispose();
   }
 });
+
+test("history reset preserves the current panel and leaves an emptied Commit view", () => {
+  const w = new Workbench({ root: "/tmp/panel-reset", name: "test", version: "" });
+  w.read = async () => {};
+  w.tab.set("Branches");
+  w.resetNavigation();
+  expect(w.tab()).toBe("Branches");
+  w.showTab("Commit");
+  expect(w.tab()).toBe("Commit");
+  w.resetNavigation();
+  expect(w.tab()).toBe("Branches");
+  w.tab.set("Files");
+  w.resetNavigation();
+  expect(w.tab()).toBe("Files");
+  w.dispose();
+});
+
+test("focused history refresh keeps the Commit panel and reloads its details", () => {
+  const w = new Workbench({ root: "/tmp/focus-commit", name: "test", version: "" });
+  const commit: Commit = {
+    sha: "b".repeat(40),
+    parents: [],
+    title: "Updated commit",
+    author: "A",
+    email: "a@example.invalid",
+    committer: "A",
+    authored: 1,
+    time: 1,
+  };
+  const reads: string[] = [];
+  w.read = async (key, _load, apply) => {
+    reads.push(key);
+    if (key === "History")
+      apply({ offset: 0, page: { rows: [commit], more: false }, target: commit } as never);
+    if (key === "Details") apply({ body: "", files: [] } as never);
+  };
+  w.showTab("Commit");
+  reads.length = 0;
+  w.focusAfterWrite("HEAD");
+  w.refresh();
+  expect(w.tab()).toBe("Commit");
+  expect(w.selected()?.sha).toBe(commit.sha);
+  expect(reads.includes("Details")).toBe(true);
+  w.dispose();
+});

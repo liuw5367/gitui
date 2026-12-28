@@ -80,7 +80,6 @@ export function Recovery(p: { w: Workbench }) {
     confirm.set(null);
     void w.write(action, async (git) => {
       await recover(git, state, action);
-      if (action === "Abort") w.resetNavigation();
       if ((action === "Continue" || action === "Skip") && !(await pending(git)))
         w.focusAfterWrite();
     });

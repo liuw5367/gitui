@@ -59,6 +59,7 @@ await app.waitUntil(()=>app.clipboard()==="refs/tags/test/seed")
     git("push","-q","origin","main:topic")
     if len(sys.argv) == 1 or "tags" in sys.argv[1:]:
         drive("""
+await app.press("Branches")
 await app.rightClick("Seed")
 await app.chooseMenuItem("New tag")
 await app.wait(300)
@@ -66,6 +67,7 @@ await app.type("Tag name","test/annotated")
 await app.type("Tag message","Release notes")
 await app.press("Create & Push")
 await app.waitUntil(()=>app.texts().includes("Create & Push succeeded"))
+if (!app.texts().some(t=>t.startsWith("Local ·"))) throw Error("Tag push switched panels")
     """)
         assert git("cat-file","-t","refs/tags/test/annotated",cwd=remote)=="tag"
         assert "Release notes" in git("cat-file","-p","refs/tags/test/annotated",cwd=remote)
@@ -356,6 +358,7 @@ await app.waitFor("Seed")
 
     if suite("branches"):
         drive("""
+await app.press("Branches")
 await app.press("Switch branch")
 await app.waitUntil(()=>app.texts().includes("origin/topic"))
 if (app.texts().includes("Local") || app.texts().includes("Remotes")) throw Error("Unexpected branch kind label")
@@ -380,10 +383,14 @@ await app.wait(240)
 {'await app.keyboard.press("Enter")' if action=="Rename" else f'await app.press("{action}")'}
 await app.waitUntil(() => app.texts().includes("{action} succeeded"))
 await app.wait(350)
+if (!app.texts().some(t=>t.startsWith("Local ·"))) throw Error("{action} switched panels")
 """
-        drive(menu("topic","New branch","Create","feature/ui")+
-              menu("feature/ui","Rename branch","Rename","feature/new")+
-              menu("local","Delete branch","Delete"))
+        drive(
+            'await app.press("Branches")\n'
+            + menu("topic","New branch","Create","feature/ui")
+            + menu("feature/ui","Rename branch","Rename","feature/new")
+            + menu("local","Delete branch","Delete")
+        )
         assert git("branch","--show-current")=="feature/new"
         assert not git("branch","--list","local","feature/ui")
         drive("""
@@ -447,10 +454,15 @@ await app.waitUntil(()=>app.texts().includes("Publish succeeded"))
         assert git("rev-parse","--abbrev-ref","@{u}")=="origin/publish-me"
         advance("published","Published",repo)
         drive('''
+await app.press("Branches")
 await app.type("Search commits","Seed")
 await app.waitUntil(()=>!app.texts().includes("Published"))
 await app.press("Push actions")
 await app.waitUntil(()=>app.texts().includes("Push succeeded"))
+if (app.value("Search commits")!=="Seed") throw Error("Push cleared the history filter")
+if (app.texts().includes("Published")) throw Error("Push did not preserve the history filter")
+if (!app.texts().some(t=>t.startsWith("Local ·"))) throw Error("Push switched panels")
+await app.clear("Search commits")
 await app.waitUntil(()=>app.texts().includes("Published"))
 ''')
         assert git("rev-parse","HEAD")==git("rev-parse","publish-me",cwd=remote)
