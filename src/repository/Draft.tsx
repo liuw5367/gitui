@@ -359,7 +359,14 @@ export function Draft(p: { w: Workbench; group: string }) {
       </View>
       <View
         accessibilityLabel="Resize commit message"
-        style={{ height: 5, cursor: "row-resize", justifyContent: "center" }}
+        style={{
+          height: 5,
+          // 抵消两侧大部分间距，保留拖动区域的高度。
+          marginTop: -3,
+          marginBottom: -3,
+          cursor: "row-resize",
+          justifyContent: "center",
+        }}
         onMouseEnter={() => resizeHover.set(true)}
         onMouseLeave={() => resizeHover.set(false)}
         onTouchStart={(e) => {
