@@ -393,6 +393,20 @@ export function FileTree(p: {
         )
       : [];
   }
+  const dropTarget = signal<{ id: string; count: number } | null>(null);
+  function enterTarget(row: Row, value: unknown) {
+    const id = target(row);
+    if (id === undefined) return;
+    const count = dropPaths(value, id).length;
+    if (!count) return;
+    dropTarget.set({ id: row.id, count });
+    hoverGroup(row);
+  }
+  function leaveTarget(row: Row) {
+    if (dropTarget()?.id !== row.id) return;
+    dropTarget.set(null);
+    clearTimeout(unfold);
+  }
   // 指针离开拖放目标或松开时立即停止滚动，定时器不持有回收后的行组件。
   let unfold: number | undefined,
     edge: number | undefined,
@@ -401,10 +415,11 @@ export function FileTree(p: {
     clearTimeout(unfold);
     clearTimeout(edge);
     delta = 0;
+    dropTarget.set(null);
   }
   cleanup(stopDrag);
   function hoverGroup(row: Row) {
-    stopDrag();
+    clearTimeout(unfold);
     if (!row.custom || row.open !== false) return;
     const id = row.id;
     unfold = setTimeout(() => {
@@ -424,7 +439,8 @@ export function FileTree(p: {
   function overEdge(e: { y: number; height: number }) {
     const next = e.y < 22 ? -1 : e.y > e.height - 22 ? 1 : 0;
     if (next === delta) return;
-    stopDrag();
+    clearTimeout(edge);
+    delta = 0;
     delta = next;
     if (next) edge = setTimeout(stepEdge, 200);
   }
@@ -851,18 +867,48 @@ export function FileTree(p: {
                 class={
                   row().heading
                     ? "flex-1 flex-row items-center gap-1"
-                    : "flex-1 flex-row items-center gap-1 rounded-md hover:bg-black/5 dark:hover:bg-white/10 data-drag-over:bg-blue-500/20"
+                    : "flex-1 flex-row items-center gap-1 rounded-md hover:bg-black/5 dark:hover:bg-white/10 data-dragging:opacity-50"
                 }
                 dragValue={drag(row())}
+                dragPreview={
+                  drag(row()) ? (
+                    <View
+                      class="flex-row items-center gap-2 px-2 py-1 rounded-md shadow-lg"
+                      style={{
+                        backgroundColor: colors().canvas,
+                        borderWidth: 1,
+                        borderColor: colors().accent,
+                      }}
+                    >
+                      <Icon
+                        name={row().directory ? "Folder" : "FileText"}
+                        size={14}
+                        color={colors().accent}
+                      />
+                      <Label
+                        size="meta"
+                        text={
+                          (drag(row())?.gituiPaths.length ?? 0) > 1
+                            ? String(drag(row())!.gituiPaths.length) + " " + t("Files")
+                            : row().title
+                        }
+                      />
+                    </View>
+                  ) : undefined
+                }
                 canDrop={
                   p.moveToList && target(row()) !== undefined
                     ? (value) => dropPaths(value, target(row())!).length > 0
                     : undefined
                 }
                 onDragEnter={
-                  p.moveToList && target(row()) !== undefined ? () => hoverGroup(row()) : undefined
+                  p.moveToList && target(row()) !== undefined
+                    ? ({ value }) => enterTarget(row(), value)
+                    : undefined
                 }
-                onDragLeave={stopDrag}
+                onDragLeave={
+                  p.moveToList && target(row()) !== undefined ? () => leaveTarget(row()) : undefined
+                }
                 onDrop={
                   p.moveToList && target(row()) !== undefined
                     ? ({ value }) => {
@@ -879,18 +925,22 @@ export function FileTree(p: {
                   height: layout.fileRow,
                   paddingLeft: Math.min(row().depth, 4) * 10 + 3,
                   paddingRight: 4,
+                  borderWidth: 1,
+                  borderColor: dropTarget()?.id === row().id ? colors().accent : "transparent",
                   backgroundColor:
-                    (row().file &&
-                      (selected().size
-                        ? selected().has(row().id) ||
-                          (p.samePath && p.current?.path === row().file!.path)
-                        : p.current &&
-                          (p.samePath
-                            ? p.current.path === row().file!.path
-                            : identity(p.current) === row().id))) ||
-                    (!row().heading && !row().file && cursor() === row().id)
+                    dropTarget()?.id === row().id
                       ? colors().selected
-                      : undefined,
+                      : (row().file &&
+                            (selected().size
+                              ? selected().has(row().id) ||
+                                (p.samePath && p.current?.path === row().file!.path)
+                              : p.current &&
+                                (p.samePath
+                                  ? p.current.path === row().file!.path
+                                  : identity(p.current) === row().id))) ||
+                          (!row().heading && !row().file && cursor() === row().id)
+                        ? colors().selected
+                        : undefined,
                 }}
                 onContextMenu={(e) => {
                   if (row().heading || filter() !== query()) return;
@@ -979,6 +1029,14 @@ export function FileTree(p: {
                   bold={row().root}
                   grow={!row().stats}
                 />
+                <If when={dropTarget()?.id === row().id}>
+                  <Icon name="ArrowRight" size={12} color={colors().accent} />
+                  <Label
+                    text={t("Move here") + " · " + dropTarget()!.count}
+                    size="small"
+                    tone="accent"
+                  />
+                </If>
                 <If when={row().folder}>
                   <View style={{ maxWidth: 60 }}>
                     <Label text={row().folder!} tone="muted" size="small" />
