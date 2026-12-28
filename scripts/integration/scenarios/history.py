@@ -93,7 +93,7 @@ await app.waitUntil(()=>app.texts().includes("Changed files") && app.texts().inc
 if(app.texts().filter(text=>text==="App.tsx").length!==1) throw Error("Duplicate file in combined tree")
 await app.rightClick("id:history-list >> Initial commit")
 if(app.menu()?.some(item=>item.label==="Reset to This Commit")) throw Error("Single-commit reset exposed for multiple revisions")
-await app.chooseMenuItem("Compare Selected Revisions")
+await app.chooseMenuItem("Compare > Compare Selected Revisions")
 await app.waitUntil(() => !!app.layout("Exit comparison") && app.texts().includes("新名称.txt"))
 await app.press("新名称.txt")
 await app.waitFor("Renamed without text changes")

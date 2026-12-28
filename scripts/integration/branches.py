@@ -146,7 +146,10 @@ await app.rightClick("Seed")
 await app.waitUntil(()=>!!app.menu()?.length)
 const labels=app.menu().map(item=>item.label)
 const reset=labels.findIndex(label=>label.startsWith("Reset to This Commit > "))
-if(reset<0 || labels.indexOf("Compare with Working Tree")<=reset || labels.indexOf("Copy Commit Hash")<=reset || labels.indexOf("Copy commit message")<=reset)throw Error("Unexpected commit menu order: "+labels.join(", "))
+if(reset<0 || labels.indexOf("Compare > Compare with Working Tree")<=reset || labels.indexOf("Copy > Copy Commit Hash")<=reset || labels.indexOf("Copy > Copy commit message")<=reset)throw Error("Unexpected commit menu order: "+labels.join(", "))
+for (const expected of ["local > Compare > Compare with HEAD", "local > Copy > Copy Branch Name", "test/seed > Copy > Copy Tag Name", "test/seed > Copy > Copy reference"]) {
+  if (!labels.includes(expected)) throw Error("Missing submenu item: "+expected+" in "+labels.join(", "))
+}
 for(const [prefix,first,last] of [["local","Switch","Delete branch"],["origin/topic","Create Tracking Branch","Delete remote branch"],["test/seed","Show Tag Details","Delete tag"]]){
   const entries=labels.filter(label=>label.startsWith(prefix+" > "))
   if(entries[0]!==prefix+" > "+first || entries.at(-1)!==prefix+" > "+last)throw Error("Reference command order: "+entries.join(", "))

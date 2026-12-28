@@ -90,6 +90,24 @@ export function refMenu(w: Workbench, ref: Ref, copy: Copy): MenuItem[] {
       onSelect: () => w.dialog.set({ compareTo: ref }),
     },
   ];
+  const copying: MenuItem[] = menuGroups([
+    {
+      label: t(ref.kind === "Tags" ? "Copy Tag Name" : "Copy Branch Name"),
+      onSelect: () => copy(ref.name),
+    },
+    ...(ref.kind === "Remotes"
+      ? [
+          {
+            label: t("Copy Short Branch Name"),
+            onSelect: () => copy(ref.name.slice(ref.name.indexOf("/") + 1)),
+          },
+        ]
+      : []),
+    ...(ref.kind === "Tags"
+      ? [{ label: t("Copy Commit Hash"), onSelect: () => copy(ref.sha) }]
+      : []),
+    { label: t("Copy reference"), onSelect: () => copy(ref.full) },
+  ]);
   const [checkout, integrate, manage, remove] = options(ref, w.remotes(), busy).map((group) =>
     group.map(({ id, ...item }) => ({ ...item, onSelect: () => w.request(id, ref) })),
   );
@@ -142,27 +160,18 @@ export function refMenu(w: Workbench, ref: Ref, copy: Copy): MenuItem[] {
           w.showRefHistory(ref.full);
         },
       },
-      ...comparison,
+      {
+        label: t("Compare"),
+        submenu: comparison,
+      },
     ],
     integrate,
     manage,
     [
       {
-        label: t(ref.kind === "Tags" ? "Copy Tag Name" : "Copy Branch Name"),
-        onSelect: () => copy(ref.name),
+        label: t("Copy"),
+        submenu: copying,
       },
-      ...(ref.kind === "Remotes"
-        ? [
-            {
-              label: t("Copy Short Branch Name"),
-              onSelect: () => copy(ref.name.slice(ref.name.indexOf("/") + 1)),
-            },
-          ]
-        : []),
-      ...(ref.kind === "Tags"
-        ? [{ label: t("Copy Commit Hash"), onSelect: () => copy(ref.sha) }]
-        : []),
-      { label: t("Copy reference"), onSelect: () => copy(ref.full) },
     ],
     remove,
   );
@@ -214,6 +223,46 @@ export function context(w: Workbench, target: Target, e: ContextMenuEvent, copy:
   const selected = multiple ? picked : commits;
   const children =
     multiple || w.fileScope() ? [] : w.history().filter((c) => c.parents.includes(target.sha));
+  const comparison: MenuItem[] = menuGroups([
+    multiple
+      ? picked.length === 2 && {
+          label: t("Compare Selected Revisions"),
+          onSelect: () => w.compare({ from: endpoint(picked[1].sha), to: endpoint(picked[0].sha) }),
+        }
+      : {
+          label: t("Compare with Working Tree"),
+          onSelect: () => w.compareBranch({ from: endpoint(target.sha), to: null }),
+        },
+  ]);
+  const copying: MenuItem[] = menuGroups([
+    {
+      label: t(multiple ? "Copy Commit Hashes" : "Copy Commit Hash"),
+      onSelect: () => copy(multiple ? selected.map((c) => c.sha).join("\n") : target.sha),
+    },
+    !multiple && {
+      label: t("Copy Short Commit Hash"),
+      onSelect: () => copy(shortSha(target.sha)),
+    },
+    {
+      label: t(multiple ? "Copy Commit Messages" : "Copy commit message"),
+      onSelect: () => {
+        const ids = multiple ? selected.map((c) => c.sha) : [target.sha];
+        void w.read(
+          "Copy commit message",
+          (git) =>
+            git.run([
+              "log",
+              "--no-show-signature",
+              "--no-walk=unsorted",
+              "--format=%B",
+              ...ids,
+              "--",
+            ]),
+          (text) => copy(text.trimEnd()),
+        );
+      },
+    },
+  ]);
   if (!commits.length) return;
   show(
     menuGroups(
@@ -267,15 +316,9 @@ export function context(w: Workbench, target: Target, e: ContextMenuEvent, copy:
         },
       ],
       [
-        multiple &&
-          picked.length === 2 && {
-            label: t("Compare Selected Revisions"),
-            onSelect: () =>
-              w.compare({ from: endpoint(picked[1].sha), to: endpoint(picked[0].sha) }),
-          },
-        !multiple && {
-          label: t("Compare with Working Tree"),
-          onSelect: () => w.compareBranch({ from: endpoint(target.sha), to: null }),
+        comparison.length > 0 && {
+          label: t("Compare"),
+          submenu: comparison,
         },
         !multiple && {
           label: t("Show Repository at Revision"),
@@ -315,31 +358,8 @@ export function context(w: Workbench, target: Target, e: ContextMenuEvent, copy:
       ],
       [
         {
-          label: t(multiple ? "Copy Commit Hashes" : "Copy Commit Hash"),
-          onSelect: () => copy(multiple ? selected.map((c) => c.sha).join("\n") : target.sha),
-        },
-        !multiple && {
-          label: t("Copy Short Commit Hash"),
-          onSelect: () => copy(shortSha(target.sha)),
-        },
-        {
-          label: t(multiple ? "Copy Commit Messages" : "Copy commit message"),
-          onSelect: () => {
-            const ids = multiple ? selected.map((c) => c.sha) : [target.sha];
-            void w.read(
-              "Copy commit message",
-              (git) =>
-                git.run([
-                  "log",
-                  "--no-show-signature",
-                  "--no-walk=unsorted",
-                  "--format=%B",
-                  ...ids,
-                  "--",
-                ]),
-              (text) => copy(text.trimEnd()),
-            );
-          },
+          label: t("Copy"),
+          submenu: copying,
         },
       ],
     ),
