@@ -127,7 +127,7 @@ export function Panel(p: { openLinked: (path: string) => void; w: Workbench; wid
       : commit()
         ? (w.detail().groups ?? [
             {
-              summary: !w.tree(),
+              heading: true,
               title: w.tree() ? "Repository files" : "Changed files",
               files: w.detail().files,
             },
@@ -1075,7 +1075,7 @@ function FilesPanel(p: { w: Workbench; gutter: number }) {
         state={w.filesTree}
         gutter={p.gutter}
         root={w.repo.root}
-        groups={[{ title: "Working tree", listId: "default", files: rows() }]}
+        groups={[{ title: "Working tree", listId: "default", heading: true, files: rows() }]}
         current={w.editorTabs().find((f) => f.path === w.editorPath())}
         select={(f) =>
           changes().get(f.path)?.source === "conflict"

@@ -216,3 +216,39 @@ test("review navigation matches expanded files across filters, modes and groups"
       expect(reviewFiles(groups, mode, query)).toEqual(expected);
     }
 });
+
+test("file headings do not add a directory level and repository folders start collapsed", () => {
+  const groups = [
+    {
+      title: "Repository files",
+      heading: true,
+      files: status(" M README\0 M src/main.ts\0 M src/nested/file.ts\0"),
+    },
+  ];
+  const expanded = rows(groups, "Tree", "", new Set(), false, false, false);
+  expect(expanded.map((r) => r.title)).toEqual([
+    "Repository files",
+    "src",
+    "nested",
+    "file.ts",
+    "main.ts",
+    "README",
+  ]);
+  expect(expanded.map((r) => r.depth)).toEqual([0, 0, 1, 2, 1, 0]);
+  expect(expanded[0].heading).toBe(true);
+  expect(expanded[0].count).toBe(undefined);
+  expect(expanded[0].open).toBe(undefined);
+
+  const collapsed = rows(groups, "Tree", "", new Set(), false, true, false);
+  expect(collapsed.map((r) => r.title)).toEqual(["Repository files", "src", "README"]);
+  expect(collapsed.map((r) => r.depth)).toEqual([0, 0, 0]);
+  const opened = rows(groups, "Tree", "", new Set([collapsed[1].id]), false, true, false);
+  expect(opened.map((r) => r.title)).toEqual([
+    "Repository files",
+    "src",
+    "nested",
+    "main.ts",
+    "README",
+  ]);
+  expect(opened[2].open).toBe(false);
+});

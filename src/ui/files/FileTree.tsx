@@ -504,7 +504,8 @@ export function FileTree(p: {
     }
     if (primaryModifier(mods) || mods.alt || mods.control) return;
     let i = items.indexOf(row);
-    if (key === "ArrowLeft" && !row.open) i = items.findIndex((r) => r.id === row.parent);
+    if (key === "ArrowLeft" && !row.open)
+      i = items.findIndex((r) => r.id === row.parent && !r.heading);
     else if (
       key === "ArrowDown" ||
       (key === "ArrowRight" && row.open && items[i + 1]?.parent === row.id)
@@ -514,6 +515,9 @@ export function FileTree(p: {
     else if (!row.file && ((key === "ArrowRight" && !row.open) || key === "ArrowLeft"))
       return choose(row, mods);
     else return;
+    // 纯标题不参与键盘选择，也不作为根层文件的上级。
+    const direction = key === "ArrowUp" || key === "ArrowLeft" ? -1 : 1;
+    while (items[i]?.heading) i += direction;
     if (!items[i]) return;
     cursor.set(items[i].id);
     if (items[i].file) choose(items[i], mods);
@@ -836,7 +840,7 @@ export function FileTree(p: {
                     ? "editor-selected:" + row().file?.path
                     : undefined
                 }
-                role="button"
+                role={row().heading ? undefined : "button"}
                 focusable={false}
                 accessibilityLabel={row().file?.path ?? row().title}
                 tooltip={
@@ -844,7 +848,11 @@ export function FileTree(p: {
                     <Hint literal label={row().file?.path ?? row().directory ?? row().title} />
                   ) : undefined
                 }
-                class="flex-1 flex-row items-center gap-1 rounded-md hover:bg-black/5 dark:hover:bg-white/10 data-drag-over:bg-blue-500/20"
+                class={
+                  row().heading
+                    ? "flex-1 flex-row items-center gap-1"
+                    : "flex-1 flex-row items-center gap-1 rounded-md hover:bg-black/5 dark:hover:bg-white/10 data-drag-over:bg-blue-500/20"
+                }
                 dragValue={drag(row())}
                 canDrop={
                   p.moveToList && target(row()) !== undefined
@@ -880,12 +888,12 @@ export function FileTree(p: {
                           (p.samePath
                             ? p.current.path === row().file!.path
                             : identity(p.current) === row().id))) ||
-                    (!row().file && cursor() === row().id)
+                    (!row().heading && !row().file && cursor() === row().id)
                       ? colors().selected
                       : undefined,
                 }}
                 onContextMenu={(e) => {
-                  if (filter() !== query()) return;
+                  if (row().heading || filter() !== query()) return;
                   const file = row().file;
                   const path = file?.path ?? row().directory;
                   const files = rowFiles(row());
@@ -941,31 +949,34 @@ export function FileTree(p: {
                   ).catch((error) => p.error?.(String(error)));
                 }}
                 onPress={(e) => {
+                  if (row().heading) return;
                   if (e.clickCount === 2 && row().file && p.pin) return p.pin(row().file!);
                   choose(row(), e.modifiers);
                   treeFocus?.focus();
                 }}
               >
-                <Icon
-                  name={
-                    row().file
-                      ? fileIcon(row().file!)
-                      : row().root && !row().custom
-                        ? "Folder"
-                        : row().open === undefined
-                          ? "List"
-                          : row().open
-                            ? "ChevronDown"
-                            : "ChevronRight"
-                  }
-                  size={glyph.file}
-                  color={colors().muted}
-                />
+                <If when={!row().heading}>
+                  <Icon
+                    name={
+                      row().file
+                        ? fileIcon(row().file!)
+                        : row().root && !row().custom
+                          ? "Folder"
+                          : row().open === undefined
+                            ? "List"
+                            : row().open
+                              ? "ChevronDown"
+                              : "ChevronRight"
+                    }
+                    size={glyph.file}
+                    color={colors().muted}
+                  />
+                </If>
                 <Label
-                  text={row().depth || row().custom ? row().title : t(row().title)}
+                  text={row().root && !row().custom ? t(row().title) : row().title}
                   size="meta"
-                  tone={statusTone(row().file?.status)}
-                  bold={!row().depth}
+                  tone={row().heading ? "muted" : statusTone(row().file?.status)}
+                  bold={row().root}
                   grow={!row().stats}
                 />
                 <If when={row().folder}>

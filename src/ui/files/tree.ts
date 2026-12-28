@@ -13,6 +13,8 @@ export interface FileTreeState {
   path?: string;
 }
 export interface Group {
+  /** 标题不占用目录层级，子项从树的根层开始。 */
+  heading?: boolean;
   summary?: boolean;
   listId?: string;
   active?: boolean;
@@ -21,6 +23,7 @@ export interface Group {
   files: Change[];
 }
 export interface Row {
+  heading?: boolean;
   stats?: { added: number; deleted: number };
   listId?: string;
   active?: boolean;
@@ -163,10 +166,13 @@ export function rows(
       custom: group.custom,
       title: group.title,
       depth: 0,
-      members,
-      count,
+      heading: group.heading,
+      members: group.heading ? undefined : members,
+      count: group.heading ? undefined : count,
       stats:
-        group.summary && files.some((f) => f.added !== undefined || f.deleted !== undefined)
+        !group.heading &&
+        group.summary &&
+        files.some((f) => f.added !== undefined || f.deleted !== undefined)
           ? files.reduce(
               (sum, f) => ({
                 added: sum.added + (f.added ?? 0),
@@ -175,7 +181,7 @@ export function rows(
               { added: 0, deleted: 0 },
             )
           : undefined,
-      open: files.length ? !group.custom || open(id) : undefined,
+      open: !group.heading && files.length ? !group.custom || open(id) : undefined,
       root: true,
     });
     // 自定义列表折叠后保留标题和成员，仍可作为拖放目标。
@@ -216,7 +222,7 @@ export function rows(
         });
       }
     }
-    walk(root, id, 1);
+    walk(root, id, group.heading ? 0 : 1);
   }
   return out;
 }
