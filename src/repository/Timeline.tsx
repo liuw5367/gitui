@@ -185,7 +185,6 @@ export function Timeline(p: { w: Workbench }) {
       p.w.options().firstParent,
     ),
   );
-  const parents = computed(() => new Set(p.w.selected()?.parents ?? []));
   const children = computed(() => {
     const result = new Map<string, string[]>();
     for (const c of p.w.history())
@@ -757,9 +756,7 @@ export function Timeline(p: { w: Workbench }) {
                         : p.w.selected()?.sha === c().sha
                   )
                     ? colors().selected
-                    : parents().has(c().sha)
-                      ? colors().chip
-                      : undefined,
+                    : undefined,
                 }}
                 onContextMenu={(e) => {
                   if (!summaries().has(c().sha)) rowMenu(c(), e);
