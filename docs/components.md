@@ -160,4 +160,4 @@ CommitReview 显示即将提交的文件范围与只读差异。CommitPreview �
 
 ### Git 菜单用词
 
-菜单使用动词开头的英文标题，需要用户继续输入或确认时加省略号。分组使用 Untracked Files，移动目标放在 Move to 中。Include / Exclude 管理提交范围，Stage / Unstage 操作 Index。Working Tree 指磁盘工作区，未保存的 Editor 草稿单独说明。历史操作用 Cherry-Pick、Revert、Restore、Reset 表达不同结果，显示名称与 Git 命令及改写操作标识分别维护。常驻选项使用短标签，Skip hooks 的提示说明具体跳过的钩子。
+菜单使用动词开头的英文标题，需要用户继续输入或确认时加省略号。Commit 详情的版本比较菜单用 Compare with 和 Go to 区分比较与导航，并分别分组。分组使用 Untracked Files，移动目标放在 Move to 中。Include / Exclude 管理提交范围，Stage / Unstage 操作 Index。Working Tree 指磁盘工作区，未保存的 Editor 草稿单独说明。历史操作用 Cherry-Pick、Revert、Restore、Reset 表达不同结果，显示名称与 Git 命令及改写操作标识分别维护。常驻选项使用短标签，Skip hooks 的提示说明具体跳过的钩子。

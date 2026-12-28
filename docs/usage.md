@@ -216,7 +216,7 @@ History 左右箭头（⌃⌘[ 与 ⌃⌘]）可在当前仓库会话内后退�
 
 文件历史按所选版本展示当时的文件名。悬停可核对原路径。Newer version 和 Older version 可跨页导航，序号按完整历史计算。Exit file history 返回进入时的视图。
 
-Commit 详情从当前检出分支右侧比较菜单跳转到任意父提交。点击「子提交」时才遍历可达历史，只有一个时直接进入，多个时可选择。
+Commit 详情右侧的 Compare revision 菜单按 Compare 和 Go to 分组：Compare 组提供与父提交、HEAD、工作区、指定提交或分支标签比较，Go to 组提供跳转到父提交或子提交。父提交和 SHA 在动作名称后列出。点击 Go to Child Commit 时才遍历可达历史，只有一个时直接进入，多个时可选择。
 
 ### 提交图
 

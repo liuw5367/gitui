@@ -15,11 +15,13 @@ import { CopyButton, Selectable } from "../ui/Copy";
 import { Button, Label } from "../ui/Controls";
 import { Icon } from "../ui/Icon";
 import { Hint } from "../ui/Controls";
+import { buttonGroups } from "../ui/menu";
 import type { Workbench } from "./workbench";
 
 export function Details(p: { w: Workbench; gutter: number }) {
   const w = p.w;
   const endpoint = (sha: string) => ({ sha, label: shortSha(sha) });
+  const parent = (sha: string, i: number) => t("Parent") + " " + (i + 1) + " · " + shortSha(sha);
   const member = signal<boolean | null>(null);
   const branchHint = () =>
     (chinese() ? "当前检出 · " : "Checked out · ") +
@@ -287,29 +289,35 @@ export function Details(p: { w: Workbench; gutter: number }) {
                   small
                   icon="GitCompare"
                   accessibilityLabel="Compare revision"
-                  items={[
-                    ...commit().parents.map((id, i) => ({
-                      id,
-                      label: t("Parent") + " " + (i + 1) + " · " + shortSha(id),
-                    })),
-                    ...(w.headSha()
-                      ? [{ id: "head", label: "HEAD", disabled: w.headSha() === commit().sha }]
-                      : []),
-                    { id: "local", label: t("Working Tree") },
-                    { id: "other", label: t("Compare with Commit…") },
-                    { id: "branch", label: t("Compare from Branch or Tag") + "…" },
-                    ...commit().parents.map((id, i) => ({
-                      id: "jump:" + id,
-                      label:
-                        (chinese() ? "跳转到" : "Go to ") +
-                        t("Parent") +
-                        " " +
-                        (i + 1) +
-                        " · " +
-                        shortSha(id),
-                    })),
-                    { id: "children", label: t("Children") },
-                  ]}
+                  items={buttonGroups(
+                    [
+                      ...commit().parents.map((id, i) => ({
+                        id,
+                        label: chinese()
+                          ? "与" + parent(id, i) + " 比较"
+                          : "Compare with " + parent(id, i),
+                      })),
+                      ...(w.headSha()
+                        ? [
+                            {
+                              id: "head",
+                              label: t("Compare with HEAD"),
+                              disabled: w.headSha() === commit().sha,
+                            },
+                          ]
+                        : []),
+                      { id: "local", label: t("Compare with Working Tree") },
+                      { id: "other", label: t("Compare with Commit…") },
+                      { id: "branch", label: t("Compare from Branch or Tag") + "…" },
+                    ],
+                    [
+                      ...commit().parents.map((id, i) => ({
+                        id: "jump:" + id,
+                        label: (chinese() ? "跳转到" : "Go to ") + parent(id, i),
+                      })),
+                      { id: "children", label: t("Go to Child Commit") },
+                    ],
+                  )}
                   onSelect={(e) => {
                     const current = endpoint(commit().sha);
                     if (e.id === "other")
