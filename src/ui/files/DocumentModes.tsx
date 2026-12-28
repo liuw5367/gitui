@@ -10,7 +10,7 @@ export function DocumentModes(p: {
   change: (mode: DocumentMode) => void;
 }) {
   return (
-    <View class="flex-row items-center px-1">
+    <View class="flex-row items-center px-1" style={{ flexShrink: 0 }}>
       <View class="mx-1" style={{ width: 1, height: 14, backgroundColor: colors().line }} />
       <Each of={Object.keys(icons) as DocumentMode[]}>
         {(item) => (

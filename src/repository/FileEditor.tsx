@@ -292,6 +292,7 @@ export function FileEditor(p: {
     untracked(checkDisk);
   });
   const tabRefs = new Map<string, ViewRef>();
+  const tabViewport = signal(0);
   cleanup(() => tabRefs.clear());
   // 标签预览替换、重命名和批量关闭都可能移除节点，避免路径表一直持有旧原生视图。
   effect(() => {
@@ -307,16 +308,13 @@ export function FileEditor(p: {
       revealedTabs = "";
       return;
     }
-    const key = path + "\u0000" + list.length;
+    const key = path + "\u0000" + list.length + "\u0000" + tabViewport();
     if (key === revealedTabs) return;
     revealedTabs = key;
     const reveal = () => tabRefs.get(path)?.reveal({ horizontal: "nearest", animated: false });
-    if (tabRefs.has(path)) reveal();
-    else {
-      // 新标签在本轮提交后挂载，待布局完成再定位。
-      const timer = setTimeout(reveal, 0);
-      cleanup(() => clearTimeout(timer));
-    }
+    // 等待标签和右侧工具按钮完成布局，再按实际可滚动宽度定位。
+    const timer = setTimeout(reveal, 0);
+    cleanup(() => clearTimeout(timer));
   });
   function resetDocument() {
     w.cancel("Disk version");
@@ -689,71 +687,77 @@ export function FileEditor(p: {
                 backgroundColor: colors().sidebar,
               }}
             >
-              <Scroll class="flex-1" horizontal scrollbar={false}>
-                <View class="flex-row">
-                  <Each of={tabs()}>
-                    {(tab) => (
-                      <View
-                        testID={"editor-tab:" + tab().path}
-                        ref={(node) => {
-                          tabRefs.set(tab().path, node);
-                        }}
-                        class="flex-row items-center pl-2 pr-1"
-                        style={{
-                          height: 29,
-                          borderRightWidth: 1,
-                          borderColor: colors().line,
-                          backgroundColor:
-                            current()?.path === tab().path ? colors().selected : colors().sidebar,
-                        }}
-                        onAuxClick={(e) => {
-                          if (e.button === "middle") closeTab(tab());
-                        }}
-                        onContextMenu={(e) => tabMenu(tab(), e)}
-                      >
+              <View
+                testID="editor-tab-viewport"
+                class="flex-1 min-w-0 overflow-hidden"
+                onLayout={(e) => tabViewport.set(e.bounds.size.width)}
+              >
+                <Scroll class="flex-1 min-w-0" horizontal scrollbar={false}>
+                  <View class="flex-row">
+                    <Each of={tabs()}>
+                      {(tab) => (
                         <View
-                          role="button"
-                          class="flex-row items-center gap-1"
-                          accessibilityLabel={"Tab " + tab().path}
-                          tooltip={<Hint literal label={tab().path} />}
-                          style={{ maxWidth: 190, height: 29 }}
-                          onPress={(e) => {
-                            if (e.clickCount === 2 && w.temporaryTab() === tab().path)
-                              w.temporaryTab.set("");
-                            if (current()?.path !== tab().path) show(tab());
+                          testID={"editor-tab:" + tab().path}
+                          ref={(node) => {
+                            tabRefs.set(tab().path, node);
                           }}
+                          class="flex-row items-center pl-2 pr-1"
+                          style={{
+                            height: 29,
+                            borderRightWidth: 1,
+                            borderColor: colors().line,
+                            backgroundColor:
+                              current()?.path === tab().path ? colors().selected : colors().sidebar,
+                          }}
+                          onAuxClick={(e) => {
+                            if (e.button === "middle") closeTab(tab());
+                          }}
+                          onContextMenu={(e) => tabMenu(tab(), e)}
                         >
-                          <Icon name={fileIcon(tab())} size={13} color={colors().muted} />
-                          <Label
-                            size="meta"
-                            text={
-                              (current()?.path === tab().path && (external() || unavailable())
-                                ? "! "
-                                : "") +
-                              (modified(tab())
-                                ? "● "
-                                : w.temporaryTab() === tab().path
-                                  ? "◇ "
+                          <View
+                            role="button"
+                            class="flex-row items-center gap-1"
+                            accessibilityLabel={"Tab " + tab().path}
+                            tooltip={<Hint literal label={tab().path} />}
+                            style={{ maxWidth: 190, height: 29 }}
+                            onPress={(e) => {
+                              if (e.clickCount === 2 && w.temporaryTab() === tab().path)
+                                w.temporaryTab.set("");
+                              if (current()?.path !== tab().path) show(tab());
+                            }}
+                          >
+                            <Icon name={fileIcon(tab())} size={13} color={colors().muted} />
+                            <Label
+                              size="meta"
+                              text={
+                                (current()?.path === tab().path && (external() || unavailable())
+                                  ? "! "
                                   : "") +
-                              (titles().get(tab().path) ?? tab().path)
-                            }
-                          />
+                                (modified(tab())
+                                  ? "● "
+                                  : w.temporaryTab() === tab().path
+                                    ? "◇ "
+                                    : "") +
+                                (titles().get(tab().path) ?? tab().path)
+                              }
+                            />
+                          </View>
+                          <View
+                            role="button"
+                            accessibilityLabel={"Close tab " + tab().path}
+                            tooltip={<Hint label={"Close tab " + tab().path} />}
+                            class="items-center justify-center rounded-md hover:bg-black/5 dark:hover:bg-white/10 active:opacity-60"
+                            style={{ width: 18, height: 18, marginLeft: 2 }}
+                            onPress={() => closeTab(tab())}
+                          >
+                            <Icon name="X" size={11} color={colors().ink} />
+                          </View>
                         </View>
-                        <View
-                          role="button"
-                          accessibilityLabel={"Close tab " + tab().path}
-                          tooltip={<Hint label={"Close tab " + tab().path} />}
-                          class="items-center justify-center rounded-md hover:bg-black/5 dark:hover:bg-white/10 active:opacity-60"
-                          style={{ width: 18, height: 18, marginLeft: 2 }}
-                          onPress={() => closeTab(tab())}
-                        >
-                          <Icon name="X" size={11} color={colors().ink} />
-                        </View>
-                      </View>
-                    )}
-                  </Each>
-                </View>
-              </Scroll>
+                      )}
+                    </Each>
+                  </View>
+                </Scroll>
+              </View>
               <If when={markdown() && !preview()}>
                 <DocumentModes mode={mode()} wide={wide()} change={chooseMode} />
               </If>

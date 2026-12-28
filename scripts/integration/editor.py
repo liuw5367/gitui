@@ -469,6 +469,8 @@ def markdown():
         (repo/"shape.svg").write_text('<svg xmlns="http://www.w3.org/2000/svg" width="60" height="32"><circle cx="16" cy="16" r="12" fill="blue"/></svg>')
         doc=repo/"Readme.md"
         (repo/"long.md").write_text("".join(f"## Title {i}\n\nParagraph {i}\n\n" for i in range(120)))
+        for i in range(10):
+            (repo/f"document-{i}.md").write_text(f"# Document {i}\n")
         drive("""
 await app.setViewport(1280,720)
 await app.press("Files")
@@ -495,6 +497,16 @@ await app.waitUntil(()=>!app.count("Resize document preview"))
 await app.waitFor("File contents")
 await app.setViewport(1280,720)
 await app.waitFor("Resize document preview")
+for (const name of ["document-0.md","document-1.md","document-2.md","document-3.md","document-4.md","document-5.md","document-6.md","document-7.md","document-8.md","document-9.md","document-0.md"]) {
+  await app.press("Quick open")
+  await app.type("Find file by name",name)
+  await app.waitFor("Open "+name)
+  await app.keyboard.press("Enter")
+  await app.waitUntil(()=>{
+    const viewport=app.layout("id:editor-tab-viewport"), tab=app.layout("id:editor-tab:"+name), code=app.layout("Code")
+    return !!viewport && !!tab && !!code && tab.x>=viewport.x-1 && tab.x+tab.width<=viewport.x+viewport.width+1 && viewport.x+viewport.width<=code.x+1
+  })
+}
 ""","Changes")
         doc.write_text("# Native reader\n\n| A | B |\n|---|---|\n| a | b |\n")
         drive("""
