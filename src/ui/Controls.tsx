@@ -353,7 +353,8 @@ export function Segments(p: {
                   height: layout.segment,
                   borderRadius: layout.radius,
                   opacity: item() === p.disabled ? 0.45 : 1,
-                  paddingRight: item() === p.close?.item ? 24 : undefined,
+                  // 按叉号笔画的左边缘留位，让文字到两侧可见边缘的距离一致。
+                  paddingRight: item() === p.close?.item ? 15 : undefined,
                   backgroundColor: p.value === item() ? colors().canvas : undefined,
                 }}
               >
