@@ -6,6 +6,12 @@ import { WrapButton } from "../ui/diff/WrapButton";
 import type { Preferences } from "../ui/diff/preferences";
 import type { navigation } from "../ui/diff/navigation";
 
+export function PreviewButton(p: { selected: boolean; toggle: () => void }) {
+  return (
+    <Button compact icon="Eye" label="Rendered preview" selected={p.selected} action={p.toggle} />
+  );
+}
+
 export function DiffToolbar(p: {
   options: Preferences;
   save: (value: Partial<Preferences>) => void;
@@ -51,15 +57,7 @@ export function DiffToolbar(p: {
         <LayoutButton mode={p.options.mode} change={(mode) => p.save({ mode })} />
       </If>
       <If when={p.preview}>
-        {(preview) => (
-          <Button
-            compact
-            icon="Eye"
-            label="Rendered preview"
-            selected={preview().selected}
-            action={() => preview().toggle()}
-          />
-        )}
+        {(preview) => <PreviewButton selected={preview().selected} toggle={preview().toggle} />}
       </If>
       <If when={p.showDiff !== false}>
         <WrapButton wrap={p.options.wrap} toggle={() => p.save({ wrap: !p.options.wrap })} />

@@ -9,7 +9,7 @@ import { targets } from "../git/media";
 import { MenuTrigger } from "../ui/MenuTrigger";
 import { ExternalFileActions } from "../ui/files/ExternalFileActions";
 import { diffSearch } from "./DiffSearch";
-import { DiffToolbar } from "./DiffToolbar";
+import { DiffToolbar, PreviewButton } from "./DiffToolbar";
 import { VersionView, localVersionActions, versionGroups } from "./VersionView";
 import { Filters } from "./Filters";
 import { Hint } from "../ui/Controls";
@@ -108,6 +108,8 @@ function Preview(p: {
   });
   const file = w.active;
   const rendered = signal(false);
+  const canPreview = () =>
+    !snapshot() && !!sources().length && !!(preview().patch || preview().text);
   const snapshotMode = signal<DocumentMode>("Preview");
   effect(() => {
     w.preview();
@@ -611,6 +613,9 @@ function Preview(p: {
                   action={() => searchOpen.set(!searchOpen())}
                 />
               </If>
+              <If when={rendered() && canPreview()}>
+                <PreviewButton selected toggle={() => rendered.set(false)} />
+              </If>
               <If when={showHistory() && !compactNav()}>
                 <Button
                   compact
@@ -667,7 +672,7 @@ function Preview(p: {
                 nav={nav}
                 showDiff={!!patch() && !rendered()}
                 preview={
-                  !snapshot() && sources().length && (preview().patch || preview().text)
+                  !rendered() && canPreview()
                     ? { selected: rendered(), toggle: () => rendered.set(!rendered()) }
                     : undefined
                 }
