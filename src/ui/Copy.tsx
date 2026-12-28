@@ -1,8 +1,10 @@
 import { FeedbackContext } from "./Feedback";
-import { Clipboard, effect, keymap, signal, View } from "nsh";
+import { Clipboard, effect, keymap, signal, Text, View } from "nsh";
 import type { JSX } from "nsh/types";
 import { Button, Hint, Label } from "./Controls";
 import { t } from "../settings/i18n";
+import { uiFamily } from "../design/appearance";
+import { colors, type } from "../design/theme";
 
 export function useCopy() {
   const notify = FeedbackContext();
@@ -62,19 +64,38 @@ export function CopyPath(p: {
   textWidth?: boolean;
 }) {
   const copyText = useCopy();
+  const text = () => (p.oldPath ? p.oldPath + " → " + p.path : p.path);
+  const label = () => t("Copy path") + ": " + p.path;
+  if (p.textWidth)
+    return (
+      <Text
+        role="button"
+        accessibilityLabel={label()}
+        tooltip={<Hint label={label()} />}
+        onPress={() => void copyText(p.path)}
+        style={{
+          alignSelf: "center",
+          flexShrink: 1,
+          color: colors().ink,
+          fontSize: type.body,
+          fontFamily: uiFamily(),
+          fontWeight: p.bold ? 600 : 400,
+          numberOfLines: 1,
+          textOverflow: "ellipsis",
+        }}
+      >
+        {text()}
+      </Text>
+    );
   return (
     <View
       role="button"
-      accessibilityLabel={t("Copy path") + ": " + p.path}
-      tooltip={<Hint label={t("Copy path") + ": " + p.path} />}
-      class={
-        p.textWidth
-          ? "flex-row items-center min-w-0 shrink active:opacity-60"
-          : "flex-row items-center flex-1 min-w-0 rounded-md hover:bg-black/5 dark:hover:bg-white/10 active:opacity-60"
-      }
+      accessibilityLabel={label()}
+      tooltip={<Hint label={label()} />}
+      class="flex-row items-center flex-1 min-w-0 rounded-md hover:bg-black/5 dark:hover:bg-white/10 active:opacity-60"
       onPress={() => void copyText(p.path)}
     >
-      <Label text={p.oldPath ? p.oldPath + " → " + p.path : p.path} bold={p.bold} />
+      <Label text={text()} bold={p.bold} />
     </View>
   );
 }
