@@ -13,22 +13,18 @@ import { formatDuration, formatTimestamp } from "../src/settings/format";
 import { Workbench } from "../src/repository/workbench";
 
 test("commands quote arguments, redact URL credentials and classify parts", () => {
-  const command = formatCommand("/tmp/repo path", [
+  const command = formatCommand([
     "remote",
     "set-url",
     "origin",
     "https://user:token@example.invalid/repo.git",
   ]);
-  expect(command).toBe(
-    "git -C '/tmp/repo path' remote set-url origin 'https://***@example.invalid/repo.git'",
-  );
+  expect(command).toBe("git remote set-url origin 'https://***@example.invalid/repo.git'");
   const parts = commandParts(command);
   expect(
     parts.filter((part) => part.kind !== "space").map((part) => [part.kind, part.text]),
   ).toEqual([
     ["binary", "git"],
-    ["option", "-C"],
-    ["value", "'/tmp/repo path'"],
     ["subcommand", "remote"],
     ["value", "set-url"],
     ["value", "origin"],
@@ -119,7 +115,7 @@ test("operation copy includes timestamp, command, exit status and full output", 
       {
         id: 1,
         at: 0,
-        command: "git -C /repo pull --no-rebase --no-edit -- origin main",
+        command: "git pull --no-rebase --no-edit -- origin main",
         ms: 86,
         code: 0,
         stdout: "Already up to date.\n",
@@ -130,7 +126,7 @@ test("operation copy includes timestamp, command, exit status and full output", 
   expect(operationCopy(op, "2026-12-24 16:21:05")).toBe(
     [
       "2026-12-24 16:21:05 Pull · succeeded",
-      "$ git -C /repo pull --no-rebase --no-edit -- origin main",
+      "$ git pull --no-rebase --no-edit -- origin main",
       "86 ms · exit 0",
       "stdout:",
       "Already up to date.",

@@ -3,7 +3,7 @@ export interface CommandLog {
   id: number;
   /** 命令启动时间，毫秒时间戳。 */
   at: number;
-  /** 可复制的完整命令文本，固定为 git -C <仓库> <参数>。 */
+  /** 可复制的命令文本，省略 -C <仓库>，默认在当前仓库目录执行。 */
   command: string;
   /** 命令结束后的耗时（毫秒）；运行中未定义。 */
   ms?: number;
@@ -68,9 +68,10 @@ function shellQuote(value: string) {
   return "'" + value.replace(/'/g, "'\\''") + "'";
 }
 
-export function formatCommand(path: string, args: string[]) {
-  const parts = ["git", ...(path ? ["-C", path] : []), ...args];
-  return parts.map((part, i) => (i === 0 ? part : shellQuote(redactArgument(part)))).join(" ");
+export function formatCommand(args: string[]) {
+  return ["git", ...args]
+    .map((part, i) => (i === 0 ? part : shellQuote(redactArgument(part))))
+    .join(" ");
 }
 
 // 按 shell 引号规则拆分展示命令，保留原始空白片段以便换行后仍可复制原文。

@@ -226,9 +226,7 @@ export class Git {
       (operation === "remote" && !changeRemote);
     // 临时索引只用于准备部分提交，只保留最终 commit 命令本身。
     const command =
-      query || (opts.indexFile && operation !== "commit")
-        ? undefined
-        : formatCommand(this.path, args);
+      query || (opts.indexFile && operation !== "commit") ? undefined : formatCommand(args);
     // 目录只作为 Git 参数传递。不开启宿主对整个文件系统的写权限。
     return this.execute(
       operation,
