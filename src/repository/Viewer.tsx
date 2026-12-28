@@ -587,13 +587,19 @@ function Preview(p: {
                   change={snapshotMode.set}
                 />
               </If>
-              <If when={!snapshot() && sources().length && (preview().patch || preview().text)}>
+              <If when={!!patch() && !rendered() && maySelectLines()}>
                 <Button
                   compact
-                  icon="Eye"
-                  label="Rendered preview"
-                  selected={rendered()}
-                  action={() => rendered.set(!rendered())}
+                  label="Select Changes…"
+                  icon="SquareCheck"
+                  disabled={!canSelectLines()}
+                  action={() => {
+                    const part = linePart();
+                    if (part && canSelectLines()) {
+                      w.lineSelection.set(part);
+                      w.lines.set(true);
+                    }
+                  }}
                 />
               </If>
               <If when={!!patch() && !rendered() && !compactNav()}>
@@ -655,24 +661,20 @@ function Preview(p: {
                   action={() => w.showFile(file())}
                 />
               </If>
-              <If when={!!patch() && !rendered()}>
-                <DiffToolbar
-                  options={options()}
-                  save={save}
-                  nav={nav}
-                  expanded={w.expandedDiff()}
-                  expand={() => w.showFile(file(), true)}
-                  collapse={() => w.showFile(file())}
-                  lines={maySelectLines() ? { disabled: !canSelectLines() } : undefined}
-                  selectLines={() => {
-                    const part = linePart();
-                    if (part && canSelectLines()) {
-                      w.lineSelection.set(part);
-                      w.lines.set(true);
-                    }
-                  }}
-                />
-              </If>
+              <DiffToolbar
+                options={options()}
+                save={save}
+                nav={nav}
+                showDiff={!!patch() && !rendered()}
+                preview={
+                  !snapshot() && sources().length && (preview().patch || preview().text)
+                    ? { selected: rendered(), toggle: () => rendered.set(!rendered()) }
+                    : undefined
+                }
+                expanded={w.expandedDiff()}
+                expand={() => w.showFile(file(), true)}
+                collapse={() => w.showFile(file())}
+              />
               <If when={mergeHeader()}>{(state) => <MergeHeaderTools state={state()} />}</If>
               <If when={conflictHeader()}>{(state) => <ConflictHeaderTools state={state()} />}</If>
               <Button

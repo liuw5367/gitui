@@ -291,15 +291,6 @@ export function CommitReview(p: { w: Workbench; amend: string }) {
                         />
                       )}
                     </If>
-                    <If when={canRender()}>
-                      <Button
-                        compact
-                        icon="Eye"
-                        label="Rendered preview"
-                        selected={rendered()}
-                        action={() => rendered.set(!rendered())}
-                      />
-                    </If>
                     <If when={patch() && !rendered()}>
                       <Button
                         compact
@@ -308,19 +299,25 @@ export function CommitReview(p: { w: Workbench; amend: string }) {
                         selected={searchOpen()}
                         action={() => searchOpen.set(!searchOpen())}
                       />
-                      <DiffToolbar
-                        options={options()}
-                        nav={nav}
-                        save={(change) =>
-                          void saveCodeStyle({ ...options(), ...change }).catch((e) =>
-                            report(String(e)),
-                          )
-                        }
-                        expanded={expanded()}
-                        expand={() => show(data(), current()!, true)}
-                        collapse={() => show(data(), current()!)}
-                      />
                     </If>
+                    <DiffToolbar
+                      options={options()}
+                      nav={nav}
+                      showDiff={!!patch() && !rendered()}
+                      preview={
+                        canRender()
+                          ? { selected: rendered(), toggle: () => rendered.set(!rendered()) }
+                          : undefined
+                      }
+                      save={(change) =>
+                        void saveCodeStyle({ ...options(), ...change }).catch((e) =>
+                          report(String(e)),
+                        )
+                      }
+                      expanded={expanded()}
+                      expand={() => show(data(), current()!, true)}
+                      collapse={() => show(data(), current()!)}
+                    />
                     <If when={expanded() && !patch() && note() !== t("Loading…")}>
                       <Button
                         compact

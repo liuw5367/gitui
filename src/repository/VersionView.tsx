@@ -279,26 +279,21 @@ export function VersionView(p: { w: Workbench; request: Request }) {
       >
         <Label text={t(mode)} bold />
         <CopyPath path={file.path} />
-        <If when={canRender()}>
-          <Button
-            compact
-            icon="Eye"
-            label="Rendered preview"
-            selected={rendered()}
-            action={() => rendered.set(!rendered())}
-          />
-        </If>
-        <If when={patch() && !rendered()}>
-          <DiffToolbar
-            options={options()}
-            save={save}
-            nav={nav}
-            expanded={expanded()}
-            fixedPatch={mode === "Restore File…"}
-            expand={mode === "Restore File…" ? undefined : () => expanded.set(true)}
-            collapse={() => expanded.set(false)}
-          />
-        </If>
+        <DiffToolbar
+          options={options()}
+          save={save}
+          nav={nav}
+          showDiff={!!patch() && !rendered()}
+          preview={
+            canRender()
+              ? { selected: rendered(), toggle: () => rendered.set(!rendered()) }
+              : undefined
+          }
+          expanded={expanded()}
+          fixedPatch={mode === "Restore File…"}
+          expand={mode === "Restore File…" ? undefined : () => expanded.set(true)}
+          collapse={() => expanded.set(false)}
+        />
         <Button label="Close versions" compact icon="X" action={close} />
       </View>
       <If when={restore()?.patch}>

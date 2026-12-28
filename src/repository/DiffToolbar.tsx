@@ -14,21 +14,12 @@ export function DiffToolbar(p: {
   expanded?: boolean;
   expand?: () => void;
   collapse?: () => void;
-  lines?: { disabled?: boolean };
-  selectLines?: () => void;
+  showDiff?: boolean;
+  preview?: { selected: boolean; toggle: () => void };
 }) {
   return (
     <>
-      <If when={p.lines}>
-        <Button
-          compact
-          label="Select Changes…"
-          icon="SquareCheck"
-          disabled={p.lines?.disabled}
-          action={() => p.selectLines?.()}
-        />
-      </If>
-      <If when={p.nav.stats().hunks}>
+      <If when={p.showDiff !== false && p.nav.stats().hunks}>
         <Button
           compact
           label="Previous Change"
@@ -56,9 +47,24 @@ export function DiffToolbar(p: {
           action={() => void p.nav.jump(true)}
         />
       </If>
-      <LayoutButton mode={p.options.mode} change={(mode) => p.save({ mode })} />
-      <WrapButton wrap={p.options.wrap} toggle={() => p.save({ wrap: !p.options.wrap })} />
-      <If when={!p.fixedPatch && p.expand}>
+      <If when={p.showDiff !== false}>
+        <LayoutButton mode={p.options.mode} change={(mode) => p.save({ mode })} />
+      </If>
+      <If when={p.preview}>
+        {(preview) => (
+          <Button
+            compact
+            icon="Eye"
+            label="Rendered preview"
+            selected={preview().selected}
+            action={() => preview().toggle()}
+          />
+        )}
+      </If>
+      <If when={p.showDiff !== false}>
+        <WrapButton wrap={p.options.wrap} toggle={() => p.save({ wrap: !p.options.wrap })} />
+      </If>
+      <If when={p.showDiff !== false && !p.fixedPatch && p.expand}>
         <Button
           compact
           selected={p.expanded}
