@@ -1,3 +1,6 @@
+import type { MediaSide } from "../../git/media";
+import { t } from "../../settings/i18n";
+
 // 只补足同名标签之间有区别的最短父目录，根目录用 ./ 区分。
 export function tabTitles(paths: string[]) {
   const counts = new Map<string, number>();
@@ -51,4 +54,35 @@ export function languageName(path: string) {
     sql: "SQL",
   };
   return languages[ext] ?? "Text";
+}
+
+export function formatBytes(size: number) {
+  if (size < 1024) return size + " B";
+  const units = ["KiB", "MiB", "GiB"];
+  let value = size / 1024,
+    unit = 0;
+  while (value >= 1024 && unit < units.length - 1) {
+    value /= 1024;
+    unit++;
+  }
+  return (
+    (value >= 100 ? Math.round(value).toString() : (Math.round(value * 10) / 10).toString()) +
+    " " +
+    units[unit]
+  );
+}
+
+// 状态栏只表达可执行性，不向普通界面暴露原始八进制权限位。
+export function executable(mode?: string) {
+  return !!mode && (Number.parseInt(mode, 8) & 0o111) !== 0;
+}
+
+export function binaryMeta(side?: MediaSide) {
+  if (!side) return "";
+  return [
+    side.size !== undefined ? formatBytes(side.size) : "",
+    executable(side.mode) ? t("Executable") : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
 }

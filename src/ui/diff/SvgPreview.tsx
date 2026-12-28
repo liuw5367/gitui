@@ -1,6 +1,6 @@
 import { computed, effect, signal } from "nsh";
 import type { MediaSide } from "../../git/media";
-import { ImagePreview } from "./ImagePreview";
+import { ImagePreview, type ImageView } from "./ImagePreview";
 
 export function svgPath(path: string) {
   return path.toLowerCase().endsWith(".svg");
@@ -62,7 +62,12 @@ export function staticSvg(text: string, label: string): MediaSide {
     src: "data:image/svg+xml," + encodeURIComponent(svg),
   };
 }
-export function SvgPreview(p: { text: string; label: string }) {
+export function SvgPreview(p: {
+  text: string;
+  label: string;
+  chrome?: boolean;
+  onView?: (view: ImageView | null) => void;
+}) {
   const body = signal(p.text);
   effect(() => {
     const next = p.text;
@@ -70,5 +75,13 @@ export function SvgPreview(p: { text: string; label: string }) {
     return () => clearTimeout(timer);
   });
   const files = computed(() => [staticSvg(body(), p.label)]);
-  return <ImagePreview files={files()} initial={-1} reload={() => {}} />;
+  return (
+    <ImagePreview
+      files={files()}
+      initial={-1}
+      reload={() => {}}
+      chrome={p.chrome}
+      onView={p.onView}
+    />
+  );
 }

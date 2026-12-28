@@ -1,12 +1,50 @@
 import { primaryModifier } from "../../platform";
 import { t } from "../../settings/i18n";
 import { ImageSurface, backgrounds, type Offset } from "./ImageSurface";
-import { signal, View } from "nsh";
+import { cleanup, signal, View } from "nsh";
 import type { MediaSide } from "../../git/media";
 import { colors } from "../../design/theme";
 import { Button, Label } from "../Controls";
+import { formatBytes } from "../files/editorStatus";
+import { StatusIcon } from "../files/StatusBar";
 
 import { scales, zoomStep } from "./imageScale";
+
+export interface ImageView {
+  files: () => MediaSide[];
+  background: () => number;
+  cycleBackground: () => void;
+  mode: () => string;
+  cycleMode: () => void;
+  linked: () => boolean;
+  toggleLinked: () => void;
+  zoom: () => number;
+  scale: () => number;
+  actual: () => number;
+  pair: () => boolean;
+  narrow: () => boolean;
+  fit: () => void;
+  actualSize: () => void;
+  step: (direction: number) => void;
+  meta: () => string;
+}
+
+export function mediaDescription(files: MediaSide[]) {
+  const first = files[0];
+  const format =
+    files
+      .map((file) => file.format)
+      .filter(Boolean)
+      .join(" → ") || t("Image");
+  const details =
+    files.length === 1
+      ? [
+          first.width && first.height ? first.width + " × " + first.height : "",
+          first.size !== undefined ? formatBytes(first.size) : "",
+        ].filter(Boolean)
+      : [];
+  return [format, ...details].join(" · ");
+}
 
 function Pane(p: {
   file: MediaSide;
@@ -18,38 +56,39 @@ function Pane(p: {
   move: (pos: Offset) => void;
   fit: (scale: number) => void;
   toggle: () => void;
+  chrome: boolean;
 }) {
   const failed = signal(false);
   const width = signal(320);
-  const size = () => p.file.size ?? 0;
-  const bytes = () => (size() < 1024 ? size() + " B" : (size() / 1024).toFixed(1) + " KiB");
   return (
     <View
       class="flex-1 min-w-0"
       onLayout={(e) => width.set(e.bounds.size.width)}
-      style={{ backgroundColor: colors().sidebar }}
+      style={{ backgroundColor: p.chrome ? colors().sidebar : colors().canvas }}
     >
-      <View
-        class="flex-row items-center px-2 gap-2"
-        style={{ height: 26, backgroundColor: colors().toolbar }}
-      >
-        <Label
-          text={
-            (p.file.unchanged ? t("Image unchanged") + " · " : "") +
-            t(p.file.label) +
-            (p.second ? " → " + t(p.second.label) : "")
-          }
-          size="meta"
-          bold
-          grow
-        />
-        <If when={p.file.width}>
-          <Label text={p.file.width + " × " + p.file.height} size="small" mono />
-        </If>
-        <If when={width() >= 240 && p.file.size !== undefined}>
-          <Label text={bytes()} size="small" tone="muted" />
-        </If>
-      </View>
+      <If when={p.chrome}>
+        <View
+          class="flex-row items-center px-2 gap-2"
+          style={{ height: 26, backgroundColor: colors().toolbar }}
+        >
+          <Label
+            text={
+              (p.file.unchanged ? t("Image unchanged") + " · " : "") +
+              t(p.file.label) +
+              (p.second ? " → " + t(p.second.label) : "")
+            }
+            size="meta"
+            bold
+            grow
+          />
+          <If when={p.file.width}>
+            <Label text={p.file.width + " × " + p.file.height} size="small" mono />
+          </If>
+          <If when={width() >= 240 && p.file.size !== undefined}>
+            <Label text={formatBytes(p.file.size ?? 0)} size="small" tone="muted" />
+          </If>
+        </View>
+      </If>
       <If
         when={p.file.src && !failed()}
         else={
@@ -79,6 +118,8 @@ export function ImagePreview(p: {
   files: MediaSide[];
   initial: number;
   reload: (zoom: number) => void;
+  chrome?: boolean;
+  onView?: (view: ImageView | null) => void;
 }) {
   const background = signal(0),
     mode = signal("Side by Side"),
@@ -102,6 +143,35 @@ export function ImagePreview(p: {
   function step(direction: number) {
     if (direction < 0 && actual() <= scales[0]) return;
     change(zoomStep(actual(), direction));
+  }
+  const showChrome = () => p.chrome !== false;
+  const view: ImageView = {
+    files: () => p.files,
+    background,
+    cycleBackground: () => background.set((background() + 1) % 4),
+    mode,
+    cycleMode: () =>
+      mode.set(
+        mode() === "Side by Side" ? "Swipe" : mode() === "Swipe" ? "Overlay" : "Side by Side",
+      ),
+    linked,
+    toggleLinked: () => {
+      if (!linked()) offsets[1].set(offsets[0]());
+      linked.set(!linked());
+    },
+    zoom,
+    scale,
+    actual,
+    pair,
+    narrow,
+    fit: () => change(-1),
+    actualSize: () => change(4),
+    step,
+    meta: () => mediaDescription(p.files),
+  };
+  if (p.onView) {
+    p.onView(view);
+    cleanup(() => p.onView?.(null));
   }
   return (
     <View
@@ -130,100 +200,133 @@ export function ImagePreview(p: {
               }}
               fit={(value) => fitted[index()].set(value)}
               toggle={() => change(scale() === 1 ? -1 : 4)}
+              chrome={showChrome()}
             />
           )}
         </Each>
       </View>
-      <View
-        class="flex-row flex-wrap px-2 items-center gap-1"
-        style={{ backgroundColor: colors().toolbar }}
-      >
-        <Label
-          text={
-            p.files
-              .map((f) => f.format)
-              .filter(Boolean)
-              .join(" → ") || t("Image")
-          }
-          size="meta"
-          grow
-          tone="muted"
-        />
-        <Button
-          small
-          compact={narrow()}
-          icon={narrow() ? "Palette" : undefined}
-          label={backgrounds[background()]}
-          action={() => background.set((background() + 1) % 4)}
-        />
-        <If when={pair()}>
+      <If when={showChrome()}>
+        <View
+          class="flex-row flex-wrap px-2 items-center gap-1"
+          style={{ backgroundColor: colors().toolbar }}
+        >
+          <Label
+            text={
+              p.files
+                .map((f) => f.format)
+                .filter(Boolean)
+                .join(" → ") || t("Image")
+            }
+            size="meta"
+            grow
+            tone="muted"
+          />
           <Button
             small
             compact={narrow()}
-            icon={
-              narrow()
-                ? mode() === "Side by Side"
-                  ? "Columns2"
-                  : mode() === "Swipe"
-                    ? "GitCompare"
-                    : "Layers"
-                : undefined
-            }
-            label={mode()}
-            action={() =>
-              mode.set(
-                mode() === "Side by Side"
-                  ? "Swipe"
-                  : mode() === "Swipe"
-                    ? "Overlay"
-                    : "Side by Side",
-              )
-            }
+            icon={narrow() ? "Palette" : undefined}
+            label={backgrounds[background()]}
+            action={() => background.set((background() + 1) % 4)}
           />
-          <If when={mode() === "Side by Side"}>
+          <If when={pair()}>
             <Button
               small
               compact={narrow()}
-              icon={narrow() ? "UnfoldVertical" : undefined}
-              label="Sync pan"
-              selected={linked()}
-              action={() => {
-                if (!linked()) offsets[1].set(offsets[0]());
-                linked.set(!linked());
-              }}
+              icon={
+                narrow()
+                  ? mode() === "Side by Side"
+                    ? "Columns2"
+                    : mode() === "Swipe"
+                      ? "GitCompare"
+                      : "Layers"
+                  : undefined
+              }
+              label={mode()}
+              action={() =>
+                mode.set(
+                  mode() === "Side by Side"
+                    ? "Swipe"
+                    : mode() === "Swipe"
+                      ? "Overlay"
+                      : "Side by Side",
+                )
+              }
             />
+            <If when={mode() === "Side by Side"}>
+              <Button
+                small
+                compact={narrow()}
+                icon={narrow() ? "UnfoldVertical" : undefined}
+                label="Sync pan"
+                selected={linked()}
+                action={() => {
+                  if (!linked()) offsets[1].set(offsets[0]());
+                  linked.set(!linked());
+                }}
+              />
+            </If>
           </If>
-        </If>
-        <Button
-          compact={narrow()}
-          icon={narrow() ? "Maximize2" : undefined}
-          label="Fit"
-          selected={!scale()}
-          action={() => change(-1)}
-        />
-        <Button
-          compact={narrow()}
-          icon={narrow() ? "Square" : undefined}
-          label="Actual size"
-          selected={scale() === 1}
-          action={() => change(4)}
-        />
-        <Button
-          compact
-          icon="Minus"
-          label="Zoom out"
-          disabled={actual() <= scales[0]}
-          action={() => step(-1)}
-        />
-        <Label text={scale() ? scale() * 100 + "%" : t("Auto")} mono size="small" />
-        <Button
-          compact
-          icon="Plus"
-          label="Zoom in"
-          disabled={zoom() === scales.length - 1}
-          action={() => step(1)}
-        />
-      </View>
+          <Button
+            compact={narrow()}
+            icon={narrow() ? "Maximize2" : undefined}
+            label="Fit"
+            selected={!scale()}
+            action={() => change(-1)}
+          />
+          <Button
+            compact={narrow()}
+            icon={narrow() ? "Square" : undefined}
+            label="Actual size"
+            selected={scale() === 1}
+            action={() => change(4)}
+          />
+          <Button
+            compact
+            icon="Minus"
+            label="Zoom out"
+            disabled={actual() <= scales[0]}
+            action={() => step(-1)}
+          />
+          <Label text={scale() ? scale() * 100 + "%" : t("Auto")} mono size="small" />
+          <Button
+            compact
+            icon="Plus"
+            label="Zoom in"
+            disabled={zoom() === scales.length - 1}
+            action={() => step(1)}
+          />
+        </View>
+      </If>
+    </View>
+  );
+}
+
+// 状态栏里的紧凑视图控制，复用图片预览的缩放、适应与背景状态。
+export function ImageViewBar(p: { view: ImageView }) {
+  const v = p.view;
+  return (
+    <View class="flex-row items-center gap-1">
+      <StatusIcon icon="Palette" label={backgrounds[v.background()]} onPress={v.cycleBackground} />
+      <StatusIcon icon="Maximize2" label="Fit" selected={!v.scale()} onPress={v.fit} />
+      <StatusIcon
+        icon="Square"
+        label="Actual size"
+        selected={v.scale() === 1}
+        onPress={v.actualSize}
+      />
+      <StatusIcon
+        icon="Minus"
+        label="Zoom out"
+        disabled={v.actual() <= scales[0]}
+        onPress={() => v.step(-1)}
+      />
+      <Label text={v.scale() ? v.scale() * 100 + "%" : t("Auto")} mono size="meta" tone="muted" />
+      <StatusIcon
+        icon="Plus"
+        label="Zoom in"
+        disabled={v.zoom() === scales.length - 1}
+        onPress={() => v.step(1)}
+      />
     </View>
   );
 }

@@ -53,3 +53,18 @@ test("large added files preserve CRLF, missing final newline and merge offsets",
   expect(hasConflictMarkers(prefix + "x<<<<<<< ours")).toBe(false);
   expect(hasConflictMarkers(text)).toBe(true);
 });
+
+import { binaryMeta, executable, formatBytes } from "../src/ui/files/editorStatus";
+test("binary metadata uses readable sizes and executable access", () => {
+  expect(formatBytes(13)).toBe("13 B");
+  expect(formatBytes(1024)).toBe("1 KiB");
+  expect(formatBytes(1536)).toBe("1.5 KiB");
+  expect(formatBytes(1500 * 1024)).toBe("1.5 MiB");
+  expect(formatBytes(1024 * 1024 * 1024)).toBe("1 GiB");
+  expect(executable("755")).toBe(true);
+  expect(executable("100755")).toBe(true);
+  expect(executable("644")).toBe(false);
+  expect(binaryMeta({ label: "a", size: 13, mode: "755" })).toBe("13 B · Executable");
+  expect(binaryMeta({ label: "a", size: 2048, mode: "644" })).toBe("2 KiB");
+  expect(binaryMeta(undefined)).toBe("");
+});

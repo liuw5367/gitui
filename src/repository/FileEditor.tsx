@@ -4,15 +4,24 @@ import { DocumentModes, type DocumentMode } from "../ui/files/DocumentModes";
 import { splitPreference } from "../ui/split";
 import { mergeScroll } from "../ui/diff/mergeScroll";
 import { SvgPreview, svgPath } from "../ui/diff/SvgPreview";
-import { tabTitles, languageName } from "../ui/files/editorStatus";
+import { WrapButton } from "../ui/diff/WrapButton";
+import { tabTitles, languageName, binaryMeta } from "../ui/files/editorStatus";
+import { StatusBar, StatusIcon } from "../ui/files/StatusBar";
 import { computed } from "nsh";
 import { fileMenu } from "./WorkingFileActions";
 import { Markdown, markdownPath } from "../ui/files/Markdown";
-import { ImagePreview } from "../ui/diff/ImagePreview";
+import {
+  ImagePreview,
+  ImageViewBar,
+  mediaDescription,
+  type ImageView,
+} from "../ui/diff/ImagePreview";
+import { saveCodeStyle } from "../settings/code";
+import { windows } from "../platform";
 import { sizes, type Preview, imagePath, imagePreview } from "../git/media";
 import { blameLines } from "../git/blame";
 import { editorMarks } from "../ui/diff/editorMarks";
-import { ExternalFileActions } from "../ui/files/ExternalFileActions";
+import { ExternalFileActions, openExternalFile } from "../ui/files/ExternalFileActions";
 import { fileIcon } from "../ui/files/appearance";
 import { Icon } from "../ui/Icon";
 import { editorSearch } from "../ui/EditorSearch";
@@ -28,8 +37,8 @@ import { Editor, DiffView, type EditorRef } from "nsh/base";
 import type { ContextMenuEvent, ViewRef } from "nsh/types";
 import { UnsupportedDocument, openDocument, saveDocument, type Document } from "../git/editor";
 import type { Change } from "../git/parse";
-import { colors } from "../design/theme";
-import { Button, Label, Hint } from "../ui/Controls";
+import { colors, focusRing, layout } from "../design/theme";
+import { Button, Label, Hint, iconButtonClass } from "../ui/Controls";
 import type { Workbench } from "./workbench";
 
 export type EditorTools = ReturnType<typeof signal<null | (() => import("nsh/types").JSX.Element)>>;
@@ -41,6 +50,9 @@ export function FileEditor(p: {
 }) {
   const w = p.w;
   const picture = signal<Preview | null>(null);
+  const pictureView = signal<ImageView | null>(null);
+  const pictureChecked = signal(false);
+  const svgView = signal<ImageView | null>(null);
   const unsupported = signal("");
   const metadata = signal("");
   const current = signal<Change | null>(null);
@@ -327,6 +339,9 @@ export function FileEditor(p: {
     unsupported.set("");
     metadata.set("");
     picture.set(null);
+    pictureView.set(null);
+    pictureChecked.set(false);
+    svgView.set(null);
     w.cancel("Editor picture");
     preview.set(false);
     reload.set(false);
@@ -469,13 +484,30 @@ export function FileEditor(p: {
   });
   function loadPicture(file: Change, zoom: number) {
     picture.set(null);
+    pictureChecked.set(false);
     void w.read(
       "Editor picture",
       (git) => imagePreview(git, { source: "work", path: file.path, status: "A" }, null, zoom),
       (data) => {
-        if (current()?.path === file.path && data?.media?.length) picture.set(data);
+        if (current()?.path !== file.path) return;
+        picture.set(data?.media?.length ? data : null);
+        pictureChecked.set(true);
       },
     );
+  }
+  function revealInFinder() {
+    const file = current();
+    if (file)
+      void openExternalFile(w.repo.root, file.path, true).catch((error) =>
+        notify(String(error), true),
+      );
+  }
+  function openWithDefault() {
+    const file = current();
+    if (file)
+      void openExternalFile(w.repo.root, file.path, false).catch((error) =>
+        notify(String(error), true),
+      );
   }
   function show(file: Change) {
     if (w.writing()) return;
@@ -484,6 +516,9 @@ export function FileEditor(p: {
     unsupported.set("");
     metadata.set("");
     picture.set(null);
+    pictureView.set(null);
+    pictureChecked.set(false);
+    svgView.set(null);
     w.cancel("Editor picture");
     if (!tabs().some((t) => t.path === file.path)) tabs.set([...tabs(), file]);
     w.cancel("Disk version");
@@ -531,8 +566,7 @@ export function FileEditor(p: {
               "Editor picture",
               (git) => sizes(git, [{ label: "Working Tree", path: file.path }]),
               (data) => {
-                const side = data.binary?.[0];
-                metadata.set([side?.format, data.info, side?.mode].filter(Boolean).join(" · "));
+                metadata.set(binaryMeta(data.binary?.[0]));
               },
             );
           return;
@@ -625,6 +659,15 @@ export function FileEditor(p: {
           preview.set(!preview());
         }}
       />
+      <WrapButton
+        wrap={prefs().wrap}
+        disabled={!original()}
+        toggle={() => {
+          void saveCodeStyle({ ...prefs(), wrap: !prefs().wrap }).catch((error) =>
+            notify(String(error), true),
+          );
+        }}
+      />
       <Button
         compact
         icon="GitCommitHorizontal"
@@ -666,6 +709,17 @@ export function FileEditor(p: {
       <Button compact label="Close editor" icon="X" action={p.close} />
     </View>
   ));
+  const svgRendered = () => rendered() && svgPath(current()?.path ?? "");
+  const statusMeta = () => {
+    if (original()) return "";
+    if (pictureView()) return pictureView()!.meta();
+    if (picture()) return mediaDescription(picture()!.media ?? []);
+    const file = current();
+    if (!file) return "";
+    if (imagePath(file.path) && !pictureChecked() && !w.errors()["Editor picture"])
+      return t("Loading…");
+    return [unsupported() ? t(unsupported()) : "", metadata()].filter(Boolean).join(" · ");
+  };
   return (
     <View
       testID="editor-surface"
@@ -806,7 +860,10 @@ export function FileEditor(p: {
           <If
             when={original()}
             else={
-              <View testID="editor-placeholder" class="flex-1 items-center justify-center gap-2">
+              <View
+                testID="editor-placeholder"
+                class="flex-1 min-h-0 items-center justify-center gap-2"
+              >
                 <If
                   when={unsupported() ? current() : null}
                   else={
@@ -817,40 +874,60 @@ export function FileEditor(p: {
                   }
                 >
                   {(file) => (
-                    <View
-                      testID="editor-unsupported"
-                      class="items-center gap-2 px-3 justify-center flex-1"
-                      style={{ width: "100%" }}
-                    >
-                      <If
-                        when={picture()}
-                        else={
-                          <Icon
-                            name={fileIcon({ ...file(), binary: true })}
-                            size={38}
-                            color={colors().muted}
-                          />
-                        }
-                      >
-                        {(item) => (
-                          <View testID="editor-picture" class="flex-1" style={{ width: "100%" }}>
-                            <ImagePreview
-                              files={item().media!}
-                              initial={item().zoom ?? -1}
-                              reload={(zoom) => loadPicture(file(), zoom)}
-                            />
+                    <If
+                      when={picture()}
+                      else={
+                        <If
+                          when={
+                            imagePath(file().path) &&
+                            !pictureChecked() &&
+                            !w.errors()["Editor picture"]
+                          }
+                          else={
+                            <View
+                              testID="editor-unsupported"
+                              class="items-center gap-2 px-3 justify-center flex-1"
+                              style={{ width: "100%" }}
+                            >
+                              <Icon
+                                name={fileIcon({ ...file(), binary: true })}
+                                size={38}
+                                color={colors().muted}
+                              />
+                              <Label bold text={file().path.split("/").pop()!} />
+                              <Label text={t(unsupported())} tone="muted" />
+                              <If when={metadata()}>
+                                <Label text={metadata()} size="meta" tone="muted" />
+                              </If>
+                              <ExternalFileActions root={w.repo.root} path={file().path} />
+                            </View>
+                          }
+                        >
+                          <View
+                            class="flex-1 items-center justify-center"
+                            style={{ width: "100%" }}
+                          >
+                            <Label text={t("Loading…")} tone="muted" />
                           </View>
-                        )}
-                      </If>
-                      <Label bold text={file().path.split("/").pop()!} />
-                      <If when={!picture()}>
-                        <Label text={t(unsupported())} tone="muted" />
-                        <If when={metadata()}>
-                          <Label text={metadata()} size="meta" tone="muted" />
                         </If>
-                      </If>
-                      <ExternalFileActions root={w.repo.root} path={file().path} />
-                    </View>
+                      }
+                    >
+                      {(item) => (
+                        <View
+                          testID="editor-picture"
+                          class="flex-1 min-h-0 min-w-0"
+                          style={{ width: "100%" }}
+                        >
+                          <ImagePreview
+                            files={item().media!}
+                            initial={item().zoom ?? -1}
+                            reload={(zoom) => loadPicture(file(), zoom)}
+                            chrome={false}
+                            onView={(view) => pictureView.set(view)}
+                          />
+                        </View>
+                      )}
+                    </If>
                   )}
                 </If>
               </View>
@@ -986,7 +1063,12 @@ export function FileEditor(p: {
                         />
                       }
                     >
-                      <SvgPreview text={text()} label="Working Tree" />
+                      <SvgPreview
+                        chrome={false}
+                        text={text()}
+                        label="Working Tree"
+                        onView={(view) => svgView.set(view)}
+                      />
                     </If>
                   </If>
                 </View>
@@ -1019,83 +1101,135 @@ export function FileEditor(p: {
               />
             </If>
           </If>
-          <If when={original()}>
-            <View
-              class="flex-row items-center gap-1 px-2 py-1"
-              style={{ borderTopWidth: 1, borderColor: colors().line }}
-            >
-              <If when={attribution().sha}>
-                <View
-                  role="button"
-                  focusable
-                  accessibilityLabel="Show line commit"
-                  class="flex-1 rounded hover:bg-black/5 dark:hover:bg-white/10"
-                  tooltip={<Hint label={attribution().label} />}
-                  onPress={() => {
-                    const row = attribution();
-                    if (row.sha && !w.writing()) w.jump(row.sha, row.path);
-                  }}
-                >
-                  <Label text={attribution().label} tone="accent" size="meta" />
-                </View>
-              </If>
-              <If when={!attribution().sha || !!note()}>
-                <Label
-                  grow
-                  text={
-                    note() ||
-                    attribution().label ||
-                    (dirty()
-                      ? "Draft · kept in this repository session until closed"
-                      : [shortcutLabel("save"), "Save without staging"].filter(Boolean).join(" · "))
-                  }
-                  tone="muted"
-                  size="meta"
-                />
-              </If>
-              <If when={!preview() && (!rendered() || mode() === "Split")}>
-                <Label size="meta" mono text={"Ln " + cursor() + ", Col " + column()} />
-              </If>
-              <If when={width() > 540}>
-                <Label
-                  text={"UTF-8 · " + lineEnding() + " · " + languageName(current()?.path ?? "")}
-                  size="meta"
-                  tone="muted"
-                />
-              </If>
-              <View
-                role="button"
-                focusable
-                accessibilityLabel="Reveal in Files"
-                tooltip={<Hint literal label={current()?.path ?? ""} />}
-                onPress={() => {
-                  w.sidebar.set(true);
-                  w.revealSequence.update((n) => n + 1);
-                }}
-                class="px-1"
+          <If when={current()}>
+            <StatusBar>
+              <If
+                when={original()}
+                else={
+                  <>
+                    <Label grow text={statusMeta()} size="meta" tone="muted" />
+                    <If when={pictureView()}>{(view) => <ImageViewBar view={view()} />}</If>
+                    <If when={!windows}>
+                      <View class="flex-row items-center gap-1">
+                        <StatusIcon
+                          icon="FolderSearch"
+                          label="Reveal in Finder"
+                          onPress={revealInFinder}
+                        />
+                        <StatusIcon
+                          icon="ExternalLink"
+                          label="Open with default app"
+                          onPress={openWithDefault}
+                        />
+                      </View>
+                    </If>
+                  </>
+                }
               >
-                <View class="flex-row items-center gap-1" style={{ maxWidth: 180 }}>
-                  <Icon name="FolderOpen" size={13} color={colors().muted} />
-                  <If when={width() > 900}>
+                <>
+                  <If when={attribution().sha}>
+                    <View
+                      role="button"
+                      focusable
+                      accessibilityLabel="Show line commit"
+                      class="flex-1 rounded hover:bg-black/5 dark:hover:bg-white/10"
+                      tooltip={<Hint label={attribution().label} />}
+                      onPress={() => {
+                        const row = attribution();
+                        if (row.sha && !w.writing()) w.jump(row.sha, row.path);
+                      }}
+                    >
+                      <Label text={attribution().label} tone="accent" size="meta" />
+                    </View>
+                  </If>
+                  <If when={!attribution().sha || !!note()}>
+                    <Label
+                      grow
+                      text={
+                        note() ||
+                        attribution().label ||
+                        (dirty()
+                          ? "Draft · kept in this repository session until closed"
+                          : [shortcutLabel("save"), "Save without staging"]
+                              .filter(Boolean)
+                              .join(" · "))
+                      }
+                      tone="muted"
+                      size="meta"
+                    />
+                  </If>
+                  <If when={!preview() && (!rendered() || mode() === "Split")}>
                     <Label
                       size="meta"
-                      text={(current()?.path ?? "").split("/").join(" › ")}
+                      mono
+                      tone="muted"
+                      text={"Ln " + cursor() + ", Col " + column()}
+                    />
+                  </If>
+                  <If when={width() > 540 && !svgRendered()}>
+                    <Label
+                      text={"UTF-8 · " + lineEnding() + " · " + languageName(current()?.path ?? "")}
+                      size="meta"
                       tone="muted"
                     />
                   </If>
-                </View>
-              </View>
-              <If when={w.trail.forward()}>
-                <Button
-                  compact
-                  tiny
-                  icon="ArrowRight"
-                  label="History forward"
-                  disabled={w.busy().includes("History") || !!w.writing()}
-                  action={() => w.travel(true)}
-                />
+                  <If when={width() > 760}>
+                    <If when={svgView()}>
+                      {(view) => <Label text={view().meta()} size="meta" tone="muted" />}
+                    </If>
+                  </If>
+                  <If when={svgView()}>{(view) => <ImageViewBar view={view()} />}</If>
+                  <If when={!svgRendered()}>
+                    <View
+                      role="button"
+                      focusable
+                      accessibilityLabel="Reveal in Files"
+                      tooltip={<Hint literal label={current()?.path ?? ""} />}
+                      onPress={() => {
+                        w.sidebar.set(true);
+                        w.revealSequence.update((n) => n + 1);
+                      }}
+                      class={iconButtonClass + " gap-1"}
+                      focusVisibleStyle={focusRing()}
+                      style={{ height: 22, borderRadius: layout.radius }}
+                    >
+                      <Icon name="FolderOpen" size={13} color={colors().muted} />
+                      <If when={width() > 900}>
+                        <View style={{ maxWidth: 180 }}>
+                          <Label
+                            size="meta"
+                            text={(current()?.path ?? "").split("/").join(" › ")}
+                            tone="muted"
+                          />
+                        </View>
+                      </If>
+                    </View>
+                  </If>
+                  <View class="flex-row items-center gap-1">
+                    <If when={w.trail.forward()}>
+                      <StatusIcon
+                        icon="ArrowRight"
+                        label="History forward"
+                        disabled={w.busy().includes("History") || !!w.writing()}
+                        onPress={() => w.travel(true)}
+                      />
+                    </If>
+                    <If when={!windows}>
+                      <StatusIcon
+                        icon="FolderSearch"
+                        label="Reveal in Finder"
+                        onPress={revealInFinder}
+                      />
+                      <StatusIcon
+                        icon="ExternalLink"
+                        label="Open with default app"
+                        onPress={openWithDefault}
+                      />
+                    </If>
+                  </View>
+                </>
               </If>
-            </View>
+            </StatusBar>
           </If>
         </View>
       </View>
