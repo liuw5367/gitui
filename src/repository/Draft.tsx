@@ -74,6 +74,8 @@ export function Draft(p: { w: Workbench; group: string }) {
     closed = true;
   });
   const height = splitPreference("layout.commitMessage", 64, 52, 168);
+  const resizeHover = signal(false);
+  const resizing = signal(false);
   let drag = 0;
   const recent = signal<string[]>([]);
   function useMessage(message?: string) {
@@ -357,15 +359,27 @@ export function Draft(p: { w: Workbench; group: string }) {
       </View>
       <View
         accessibilityLabel="Resize commit message"
-        style={{ height: 1, cursor: "row-resize", backgroundColor: colors().line }}
-        hitSlop={{ top: 2, bottom: 2 }}
+        style={{ height: 5, cursor: "row-resize", justifyContent: "center" }}
+        onMouseEnter={() => resizeHover.set(true)}
+        onMouseLeave={() => resizeHover.set(false)}
         onTouchStart={(e) => {
+          resizing.set(true);
           height.begin();
           drag = height.value() + e.pageY;
         }}
         onTouchMove={(e) => height.move(Math.round(drag - e.pageY))}
-        onTouchEnd={() => height.save()}
-      />
+        onTouchEnd={() => {
+          resizing.set(false);
+          height.save();
+        }}
+      >
+        <View
+          style={{
+            height: 2,
+            backgroundColor: resizeHover() || resizing() ? colors().selected : "transparent",
+          }}
+        />
+      </View>
       <Input
         ref={(node) => {
           input = node;
