@@ -108,6 +108,9 @@ for (const [width, height] of [[1100,720],[760,720],[1100,480],[760,480]]) {
   const actions = ["Locate in history >> nth=0", star + " >> nth=" + (app.count(star) - 1), "Actions main"].map(s=>app.layout(s))
   const [locate, add, menu] = actions
   if (actions.some(v=>!v || v.hidden || v.clipped || v.width !== locate.width || v.height !== locate.height) || !(locate.x < add.x && add.x < menu.x)) throw Error(JSON.stringify(actions))
+  const results = app.layout("id:branch-picker-results")
+  const gutter = results && menu ? results.x + results.width - menu.x - menu.width : 0
+  if (gutter < 12 || gutter > 14) throw Error("Branch scrollbar gutter: "+JSON.stringify({results,menu,gutter}))
   await app.press("Locate in history >> nth=0")
   await app.waitUntil(()=>!app.count("Find branch"))
 }

@@ -162,8 +162,9 @@ export function BranchPicker(p: {
         />
       </If>
       <List
+        testID="branch-picker-results"
         class="flex-1"
-        style={{ marginRight: -16 }}
+        style={{ marginRight: -layout.pickerGutter }}
         estimatedItemSize={layout.field + 2}
         separator={<View style={{ height: 2 }} />}
         keyExtractor={(r) => r.full}
@@ -174,7 +175,7 @@ export function BranchPicker(p: {
         {(r) => (
           <View
             class="flex-row items-center"
-            style={{ paddingRight: 16 }}
+            style={{ paddingRight: layout.pickerGutter }}
             onContextMenu={(e) => {
               if (!p.compareTo) context(w, r(), e, copy);
             }}

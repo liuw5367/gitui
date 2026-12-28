@@ -109,6 +109,7 @@ export const type = {
   },
 };
 export const layout = {
+  pickerGutter: 12,
   // 工具栏内边距 8 点，侧栏按钮后留 4 点。弹层从工具栏下沿开始。
   // 隐藏系统标题栏后避开原生窗口按钮，弹层与仓库按钮共用同一左边距。
   get repositoryLeft() {

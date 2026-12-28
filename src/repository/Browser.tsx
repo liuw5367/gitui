@@ -28,7 +28,6 @@ import { chooseFolder, discover, recent, remember, repositoryPathKeys } from "./
 export const exitGuard = signal<((proceed: () => void) => void) | null>(null);
 
 export function Browser() {
-  const pickerGutter = 12;
   const preferences = settingsOpen;
   cleanup(() => preferences.set(false));
   function openPreferences(page = "General") {
@@ -373,7 +372,7 @@ export function Browser() {
             style={{
               flexShrink: 1,
               // 滚动条延伸到弹窗右侧内边距，列表项保留对应空间。
-              marginRight: -pickerGutter,
+              marginRight: -layout.pickerGutter,
               height: Math.min(480, entries().length * 60 + (entries().length ? 44 : 0)),
             }}
             estimatedItemSize={54}
@@ -385,7 +384,7 @@ export function Browser() {
             {(path) => {
               const recent = () => paths().includes(path());
               return (
-                <View style={{ paddingRight: pickerGutter }}>
+                <View style={{ paddingRight: layout.pickerGutter }}>
                   <If when={path() === (recent() ? recentMatches() : scannedMatches())[0]}>
                     <Label
                       text={t(recent() ? "Recent repositories" : "Scanned repositories")}
