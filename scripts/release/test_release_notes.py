@@ -98,13 +98,38 @@ class Summary(unittest.TestCase):
             self.assertNotIn("test-secret", log.getvalue())
             self.assertEqual(self.http.request.call_count, len(failures))
 
-    def test_output_limits(self):
+    def test_failure_reasons_are_logged(self):
+        cases = [
+            ([response(401)], "HTTP 401, attempt 1"),
+            ([response(429), response(429)], "HTTP 429, attempt 2"),
+            ([TimeoutError("test-secret")] * 2, "request timed out, TimeoutError, attempt 2"),
+            ([OSError("test-secret")] * 2, "network error, OSError, attempt 2"),
+            ([response(finish="length")], "incomplete generation, finish_reason=length"),
+            ([response(finish="test-secret")], "incomplete generation, finish_reason=unknown"),
+            ([response(content="test-secret")], "invalid JSON"),
+            ([response(content='{"其他":["test-secret"]}')], "invalid release note"),
+        ]
+        for failures, reason in cases:
+            with self.subTest(reason=reason):
+                self.http.getresponse.side_effect = failures
+                log = StringIO()
+                with redirect_stderr(log):
+                    self.assertIn("abc1234", self.generate())
+                self.assertIn(reason, log.getvalue())
+                self.assertNotIn("test-secret", log.getvalue())
+
+    def test_output_validation(self):
         for raw in ["{}", "null", '{"其他":[]}', '{"错误":["异常"]}', '{"其他":"文本"}',
-                    '{"其他":["内容","更多"]}', '{"其他":["链接 https://example.com"]}',
+                    '{"其他":["链接 https://example.com"]}',
                     '{"其他":["示例 <script>"]}', '{"其他":["标题\\n## 其他"]}']:
             with self.subTest(raw=raw), self.assertRaises(ValueError):
-                notes.render(raw, 1)
-        self.assertEqual(notes.render('{"其他":["条目","条目"]}', 1), "## 其他\n\n- 条目\n")
+                notes.render(raw)
+        self.assertEqual(notes.render('{"其他":["条目","条目"]}'), "## 其他\n\n- 条目\n")
+
+    def test_all_valid_entries_are_used(self):
+        items = [f"修复问题 {index}。" for index in range(16)]
+        result = notes.render(json.dumps({"问题修复": items}, ensure_ascii=False))
+        self.assertEqual(result, "## 问题修复\n\n" + "\n".join("- " + item for item in items) + "\n")
 
     def test_git_range_and_outputs(self):
         with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ, {
