@@ -50,7 +50,6 @@ export function FileTree(p: {
   groups: Group[];
   changeMode?: { disabled: boolean; toggle: () => void };
   compactSearch?: boolean;
-  cleanActions?: { refresh: () => void; history: () => void; disabled: boolean };
   onReviewOrder?: (files: Change[]) => void;
   requestFocus?: () => number;
   state?: FileTreeState;
@@ -725,25 +724,6 @@ export function FileTree(p: {
                 <Label text={t("No local changes")} tone="muted" size="small" />
               </If>
             </View>
-            <If when={!p.loading && p.clean ? p.cleanActions : undefined}>
-              {(actions) => (
-                <View class="flex-row gap-1">
-                  <Button
-                    small
-                    label="Refresh Changes"
-                    icon="RefreshCw"
-                    disabled={actions().disabled}
-                    action={actions().refresh}
-                  />
-                  <Button
-                    small
-                    label="View History"
-                    disabled={actions().disabled}
-                    action={actions().history}
-                  />
-                </View>
-              )}
-            </If>
           </View>
         </If>
       </If>

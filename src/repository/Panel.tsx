@@ -851,18 +851,6 @@ export function Panel(p: { openLinked: (path: string) => void; w: Workbench; wid
           compactSearch={
             !!commit() && !w.tree() && groups().reduce((n, g) => n + g.files.length, 0) <= 5
           }
-          cleanActions={
-            changes() && !resolving()
-              ? {
-                  refresh: () => w.refresh(),
-                  history: () => {
-                    w.full.set(false);
-                    w.focusSearch.update((n) => n + 1);
-                  },
-                  disabled: !w.canNavigate() || !!w.busy().length || !!w.fileScope(),
-                }
-              : undefined
-          }
           gutter={gutter}
           actions={
             commit() && !w.selectedStash() && (!w.range() || w.range()?.to)
