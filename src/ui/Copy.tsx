@@ -69,8 +69,8 @@ export function CopyPath(p: {
       tooltip={<Hint label={t("Copy path") + ": " + p.path} />}
       class={
         p.textWidth
-          ? "flex-row items-center justify-center h-10 min-w-0 shrink active:opacity-60"
-          : "flex-1 justify-center h-7 rounded-md hover:bg-black/5 dark:hover:bg-white/10 active:opacity-60"
+          ? "flex-row items-center min-w-0 shrink active:opacity-60"
+          : "flex-row items-center flex-1 min-w-0 rounded-md hover:bg-black/5 dark:hover:bg-white/10 active:opacity-60"
       }
       onPress={() => void copyText(p.path)}
     >

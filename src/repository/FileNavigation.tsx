@@ -46,7 +46,7 @@ export function FileNavigation(p: {
       <If
         when={p.narrow}
         else={
-          <View class="flex-row items-center mx-1" style={{ flexShrink: 0 }}>
+          <View class="flex-row items-center mx-2" style={{ flexShrink: 0 }}>
             <Button
               compact
               tiny
