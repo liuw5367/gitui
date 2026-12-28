@@ -480,7 +480,6 @@ function Confirm(p: { w: Workbench; request: Request }) {
         </If>
       </If>
       <If when={req.action === "Delete tag"}>
-        <Label text={t("Delete this tag?")} tone="negative" />
         <View class="flex-row">
           <Check
             label="Delete remote tag"

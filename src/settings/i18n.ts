@@ -454,7 +454,6 @@ const zh: Record<string, string> = {
   "No remote destination": "没有可用的远程目标",
   "Delete this branch on the remote? Local branches stay unchanged.":
     "删除远程仓库中的这个分支？本地分支不受影响。",
-  "Delete this tag?": "删除这个标签？",
   "Delete remote tag": "同时删除远程标签",
   "Switch to new branch": "切换到新分支",
   "Tag message (optional)": "标签备注（可选）",
