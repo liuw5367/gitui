@@ -8,7 +8,7 @@ import { card } from "../card";
 export function GitPage(p: { value: GitPreferences; change: (git: GitPreferences) => void }) {
   const patch = (v: Partial<GitPreferences>) => p.change({ ...p.value, ...v });
   function toggle(
-    key: "loadTemplate" | "autoStash" | "clearMessage" | "autoAdvance",
+    key: "loadTemplate" | "autoStash" | "clearMessage" | "autoAdvance" | "openCommitDiff",
     en: string,
     cn: string,
   ) {
@@ -30,6 +30,11 @@ export function GitPage(p: { value: GitPreferences; change: (git: GitPreferences
     <Scroll class="flex-1" style={{ marginRight: -20 }}>
       <View class="gap-3" style={{ paddingRight: 20 }}>
         <View class="gap-3 p-3" style={card()}>
+          {toggle(
+            "openCommitDiff",
+            "Open diff when selecting a commit",
+            "选择提交时自动打开文件差异",
+          )}
           {toggle("autoStash", "Auto stash by default", "默认自动储藏并恢复")}
           <Label
             size="meta"

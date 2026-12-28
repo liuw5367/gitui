@@ -1,5 +1,6 @@
 export const gitDefaults = {
   staging: false,
+  openCommitDiff: false,
   clearMessage: true,
   loadTemplate: false,
   recent: 20,
@@ -14,6 +15,7 @@ export function parseGit(
 ): GitPreferences {
   return {
     staging: data?.staging === true,
+    openCommitDiff: data?.openCommitDiff === true,
     loadTemplate: data?.loadTemplate === true,
     clearMessage: data?.clearMessage !== false,
     recent: data?.recent === 10 || data?.recent === 50 ? data.recent : 20,

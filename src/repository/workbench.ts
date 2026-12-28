@@ -1355,6 +1355,7 @@ export class Workbench extends Session {
   showTab(tab: string, restore?: Visit) {
     this.holdDiff.set(
       tab === "Commit" &&
+        (settings().git.openCommitDiff || !!restore?.path || !!this.selected()?.historicalPath) &&
         !this.tree() &&
         (!!this.active() || (this.holdDiff() && this.busy().includes("Details"))),
     );
@@ -1407,7 +1408,8 @@ export class Workbench extends Session {
           this.selected.set({ ...tip, title: stash.title });
           const files = groups.flatMap((group) => group.files);
           this.detail.set({ body: "", files, groups });
-          this.showFile(files.find((f) => !f.binary) ?? files[0] ?? null);
+          if (settings().git.openCommitDiff)
+            this.showFile(files.find((f) => !f.binary) ?? files[0] ?? null);
         },
       );
       return;
@@ -1440,7 +1442,12 @@ export class Workbench extends Session {
             c.historicalPath && value.files.find((f) => f.path === c.historicalPath);
           const file = value.files.find((f) => f.path === restore?.path);
           this.showFile(
-            file || historical || firstTextFile(value.files) || value.files[0] || null,
+            file ||
+              historical ||
+              (settings().git.openCommitDiff
+                ? firstTextFile(value.files) || value.files[0]
+                : null) ||
+              null,
             !!file && !!restore?.expanded,
           );
           if (file && restore?.hunk !== undefined) this.restoreHunk.set(restore.hunk);

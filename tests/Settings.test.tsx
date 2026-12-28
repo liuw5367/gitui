@@ -92,6 +92,8 @@ test("startup page preserves the old reopen preference unless explicitly set", (
 test("git settings preserve legacy auto stash without silently changing new repositories", () => {
   expect(parseGit()).toEqual(gitDefaults);
   expect(gitDefaults.autoStash).toBe(true);
+  expect(parseGit().openCommitDiff).toBe(false);
+  expect(parseGit({ openCommitDiff: true }).openCommitDiff).toBe(true);
   expect(parseGit(undefined, true).autoStash).toBe(true);
   expect(parseGit({ autoStash: false }, true).autoStash).toBe(false);
   expect(parseGit({ recent: -1 }).recent).toBe(20);
