@@ -125,7 +125,16 @@ export async function syncRef(
     args.push("--force-with-lease=" + ref + ":" + current.oid);
   } else if (req.action !== "Push ref" || current.kind === "Remotes")
     throw Error("Invalid reference action");
-  const source = req.action === "Push ref" ? current.oid : "";
+  // 仅为无上游且推送到同名分支的本地分支建立跟踪关系。
+  // Git 需要使用本地引用作为源才能通过 --set-upstream 写入关联。
+  const track =
+    req.action === "Push ref" &&
+    current.kind === "Local" &&
+    !current.trackingRef &&
+    !current.remote &&
+    ref === current.full;
+  if (track) args.push("--set-upstream");
+  const source = req.action === "Push ref" ? (track ? current.full : current.oid) : "";
   await git.run([...args, "--", remote, source + ":" + ref], { timeout: 120000 });
 }
 

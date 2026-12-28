@@ -37,7 +37,6 @@ export function runBranch(w: Workbench, req: Request, options: BranchRunOptions 
           if (git.cancelled) throw Error("Operation stopped. Verify remote status.");
           throw err;
         }
-        if (req.action === "Push ref") w.focusAfterWrite(req.target.sha);
         if (req.action === "Delete remote branch" && req.target.kind === "Remotes")
           await w.afterBranchDelete(git, req.target);
         return;

@@ -139,6 +139,7 @@ await app.waitUntil(()=>app.texts().includes("Fetch succeeded"))
         git("branch","topic")
         git("tag","-am","Menu fixture","main")
         drive("""
+await app.press("Branches")
 await app.rightClick("Seed")
 await app.waitUntil(()=>!!app.menu()?.length)
 const labels=app.menu().map(item=>item.label)
@@ -157,6 +158,8 @@ if (labels.indexOf("local > Push branch") >= labels.indexOf("origin/topic > Dele
 await app.chooseMenuItem("local > Push branch")
 await app.wait(350)
 await app.waitUntil(()=>app.texts().includes("Push ref succeeded"))
+await app.waitFor("Upstream origin/local")
+if (!app.texts().some(t=>t.startsWith("Local ·"))) throw Error("Push branch switched panels")
 await app.rightClick("Seed")
 await app.chooseMenuItem("main · Tags > Push tag")
 await app.wait(350)
@@ -182,6 +185,9 @@ await app.waitUntil(()=>app.texts().includes("Delete remote branch succeeded"))
 """)
         assert git("branch","--show-current")=="main"
         assert git("rev-parse","refs/heads/local",cwd=remote)==git("rev-parse","refs/heads/local")
+        assert git("rev-parse","--abbrev-ref","local@{u}")=="origin/local"
+        assert git("config","--get","branch.local.remote")=="origin"
+        assert git("config","--get","branch.local.merge")=="refs/heads/local"
         assert not git("tag","--list","main")
         assert git("cat-file","-t","refs/tags/main",cwd=remote)=="tag"
         assert not git("branch","--list","topic",cwd=remote)

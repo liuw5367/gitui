@@ -134,3 +134,86 @@ test("reference actions respect linked worktrees, active branches, and busy stat
       .every((item) => item.disabled),
   ).toBe(true);
 });
+
+import { GitFailure, type Git } from "../src/git/executor";
+import { syncRef } from "../src/git/sync";
+import type { Request } from "../src/git/branches";
+
+function syncGit(target: Ref) {
+  const calls: string[][] = [];
+  const row = [
+    target.full,
+    target.oid ?? target.sha,
+    "",
+    target.current ? "*" : "",
+    target.upstream,
+    "",
+    "",
+    "commit",
+    "",
+    target.remote ?? "",
+    target.destination ?? "",
+    target.trackingRef ?? "",
+    "1",
+    "",
+  ].join("\0");
+  const git = {
+    async run(args: string[]) {
+      calls.push(args);
+      if (args[0] === "rev-parse") throw new GitFailure("rev-parse", 1, "");
+      if (args[0] === "for-each-ref") return row + "\n";
+      if (args[0] === "remote") return "origin\n";
+      if (args[0] === "check-ref-format" || args[0] === "push") return "";
+      throw Error("Unexpected Git command: " + args.join(" "));
+    },
+  } as unknown as Git;
+  return { git, calls };
+}
+
+test("pushing an untracked local branch sets upstream only for the same remote branch name", async () => {
+  const branch: Ref = {
+    ...local("topic"),
+    sha: "a".repeat(40),
+    oid: "a".repeat(40),
+    current: true,
+  };
+  const req: Request = {
+    action: "Push ref",
+    target: branch,
+    head: branch.name,
+    sha: branch.sha,
+    ref: branch,
+  };
+  const direct = syncGit(branch);
+  await syncRef(direct.git, req, { remote: "origin", ref: branch.full });
+  const push = direct.calls.find((args) => args[0] === "push")!;
+  expect(push.includes("--set-upstream")).toBe(true);
+  expect(push.slice(-3).join(" ")).toBe("-- origin refs/heads/topic:refs/heads/topic");
+
+  const renamed = syncGit(branch);
+  let rejected = false;
+  try {
+    await syncRef(renamed.git, req, { remote: "origin", ref: "refs/heads/other" });
+  } catch {
+    rejected = true;
+  }
+  expect(rejected).toBe(true);
+  expect(renamed.calls.some((args) => args[0] === "push")).toBe(false);
+
+  const tracked: Ref = {
+    ...branch,
+    remote: "origin",
+    destination: branch.full,
+    trackingRef: "refs/remotes/origin/topic",
+    upstream: "origin/topic",
+  };
+  const existing = syncGit(tracked);
+  await syncRef(
+    existing.git,
+    { ...req, target: tracked, ref: tracked },
+    { remote: "origin", ref: tracked.destination! },
+  );
+  const kept = existing.calls.find((args) => args[0] === "push")!;
+  expect(kept.includes("--set-upstream")).toBe(false);
+  expect(kept.at(-1)).toBe(tracked.sha + ":" + tracked.destination);
+});
