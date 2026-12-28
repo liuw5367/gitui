@@ -368,8 +368,7 @@ export function Draft(p: { w: Workbench; group: string }) {
           items={[
             ...prefixes.map(([id, en, zh]) => ({
               id,
-              label: id + ":",
-              subtitle: chinese() ? zh : en,
+              label: id + ": " + (chinese() ? zh : en),
               checked: commitPrefix(text())?.[1] === id,
             })),
             {

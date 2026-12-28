@@ -188,7 +188,7 @@ await app.waitUntil(()=>!!app.menu()?.some(i=>i.label==="Set Active Changelist")
 await app.chooseMenuItem("Set Active Changelist")
 await app.waitUntil(()=>app.value("Draft")==="Other draft")
 await app.waitFor("11/72")
-for (const [item,result] of [["feat:","feat: Other draft"],["fix:","fix: Other draft"],["Remove prefix","Other draft"]]) {
+for (const [item,result] of [["feat: Feature","feat: Other draft"],["fix: Bug fix","fix: Other draft"],["Remove prefix","Other draft"]]) {
   await app.press("Insert commit prefix")
   await app.chooseMenuItem(item)
   await app.waitUntil(()=>app.value("Draft")===result)
