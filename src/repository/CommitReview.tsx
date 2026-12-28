@@ -294,8 +294,8 @@ export function CommitReview(p: { w: Workbench; amend: string }) {
                     <If when={canRender()}>
                       <Button
                         compact
-                        icon={rendered() ? "FileCode" : "Columns2"}
-                        label={rendered() ? "Source" : "Rendered preview"}
+                        icon="Columns2"
+                        label="Rendered preview"
                         selected={rendered()}
                         action={() => rendered.set(!rendered())}
                       />

@@ -9,6 +9,7 @@ import { readPreview } from "../../git/previewLimit";
 import { openDocument } from "../../git/editor";
 import { Markdown, markdownPath } from "../files/Markdown";
 import { Button, Label } from "../Controls";
+import { colors } from "../../design/theme";
 import { t } from "../../settings/i18n";
 
 async function read(git: Git, source: Target) {
@@ -67,7 +68,14 @@ function Page(p: { root: string; source: Target }) {
   });
   return (
     <View class="flex-1 min-w-0">
-      <View class="flex-row gap-1 items-center">
+      <View
+        class="flex-row items-center pl-3 pr-1 gap-1 h-10"
+        style={{
+          backgroundColor: colors().toolbar,
+          borderBottomWidth: 1,
+          borderColor: colors().line,
+        }}
+      >
         <If when={trail().length}>
           <Button
             compact
@@ -87,30 +95,32 @@ function Page(p: { root: string; source: Target }) {
           grow
         />
       </View>
-      <If
-        when={picture()}
-        else={
-          <If when={body()} else={<Label text={t(note())} tone="muted" />}>
-            {(value) => (
-              <If
-                when={markdownPath(source().path)}
-                else={<Editor class="flex-1" readOnly value={value()} language={source().path} />}
-              >
-                <Markdown
-                  root={p.root}
-                  source={source()}
-                  text={value()}
-                  open={(path) => {
-                    if (path !== source().path) trail.set([...trail().slice(-31), path]);
-                  }}
-                />
-              </If>
-            )}
-          </If>
-        }
-      >
-        {(files) => <ImagePreview files={files()} initial={zoom()} reload={zoom.set} />}
-      </If>
+      <View class="flex-1 px-2 pt-2">
+        <If
+          when={picture()}
+          else={
+            <If when={body()} else={<Label text={t(note())} tone="muted" />}>
+              {(value) => (
+                <If
+                  when={markdownPath(source().path)}
+                  else={<Editor class="flex-1" readOnly value={value()} language={source().path} />}
+                >
+                  <Markdown
+                    root={p.root}
+                    source={source()}
+                    text={value()}
+                    open={(path) => {
+                      if (path !== source().path) trail.set([...trail().slice(-31), path]);
+                    }}
+                  />
+                </If>
+              )}
+            </If>
+          }
+        >
+          {(files) => <ImagePreview files={files()} initial={zoom()} reload={zoom.set} />}
+        </If>
+      </View>
     </View>
   );
 }
@@ -144,7 +154,7 @@ function VectorComparison(p: { root: string; targets: Target[] }) {
 }
 export function RenderedPreview(p: { root: string; targets: Target[] }) {
   return (
-    <View testID="rendered-preview" class="flex-row flex-1 gap-2 px-2">
+    <View testID="rendered-preview" class="flex-row flex-1 gap-2">
       <If
         when={p.targets.some((item) => svgPath(item.path))}
         else={<Each of={p.targets}>{(source) => <Page root={p.root} source={source()} />}</Each>}

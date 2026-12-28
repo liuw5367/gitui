@@ -299,8 +299,8 @@ export function VersionView(p: { w: Workbench; request: Request }) {
         <If when={canRender()}>
           <Button
             compact
-            icon={rendered() ? "FileCode" : "Columns2"}
-            label={rendered() ? "Source" : "Rendered preview"}
+            icon="Columns2"
+            label="Rendered preview"
             selected={rendered()}
             action={() => rendered.set(!rendered())}
           />
