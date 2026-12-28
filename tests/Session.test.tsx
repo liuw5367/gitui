@@ -393,3 +393,54 @@ test("rapid previews skip intermediate loaders and dispose settles queued reads"
   expect(started).toEqual([1, 4]);
   expect(session.busy()).toEqual([]);
 });
+
+import { settings } from "../src/settings/store";
+import type { Commit, Change } from "../src/git/parse";
+
+test("selecting a commit opens a file only when enabled or explicitly restored", () => {
+  const previous = settings();
+  const w = new Workbench({ root: "/tmp/history-selection", name: "test", version: "" });
+  const commit: Commit = {
+    sha: "a".repeat(40),
+    parents: [],
+    title: "Example",
+    author: "A",
+    email: "a@example.invalid",
+    committer: "A",
+    authored: 1,
+    time: 1,
+  };
+  const files: Change[] = [
+    { path: "image.png", source: "commit", status: "M", binary: true },
+    { path: "readme.md", source: "commit", status: "M" },
+  ];
+  const opened: (string | null)[] = [];
+  // 只模拟提交详情读取和差异打开，保留真实的提交选择逻辑。
+  w.read = async (key, _load, apply) => {
+    if (key === "Details") apply({ body: "", files } as never);
+  };
+  w.showFile = (file) => {
+    opened.push(file?.path ?? null);
+  };
+  try {
+    w.selected.set(commit);
+    settings.set({ ...previous, git: { ...previous.git, openCommitDiff: false } });
+    w.showTab("Commit");
+    expect(w.detail().files).toEqual(files);
+    expect(opened).toEqual([null, null]);
+
+    opened.length = 0;
+    settings.set({ ...previous, git: { ...previous.git, openCommitDiff: true } });
+    w.showTab("Commit");
+    expect(opened).toEqual([null, "readme.md"]);
+
+    opened.length = 0;
+    settings.set({ ...previous, git: { ...previous.git, openCommitDiff: false } });
+    w.selected.set({ ...commit, historicalPath: "image.png" });
+    w.showTab("Commit");
+    expect(opened).toEqual([null, "image.png"]);
+  } finally {
+    settings.set(previous);
+    w.dispose();
+  }
+});
