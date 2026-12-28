@@ -492,7 +492,7 @@ export function Draft(p: { w: Workbench; group: string }) {
       </If>
       <View
         accessibilityLabel="Resize commit message"
-        style={{ height: 3, cursor: "row-resize", backgroundColor: colors().line }}
+        style={{ height: 1, cursor: "row-resize", backgroundColor: colors().line }}
         hitSlop={{ top: 2, bottom: 2 }}
         onTouchStart={(e) => {
           height.begin();
