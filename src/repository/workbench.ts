@@ -46,7 +46,13 @@ import { codeStyle } from "../settings/code";
 import { diff } from "../git/diff";
 import { combined, details } from "../git/details";
 import { transition } from "../design/theme";
-import { type HistoryOptions, type HistoryQuery, commitById, historyCount } from "../git/history";
+import {
+  type HistoryOptions,
+  type HistoryQuery,
+  canShowHistoryGraph,
+  commitById,
+  historyCount,
+} from "../git/history";
 import type { Commit } from "../git/parse";
 import { references, type Ref } from "../git/refs";
 import { partition, segments, selectedLines, type Split } from "./hunkLists";
@@ -1212,15 +1218,12 @@ export class Workbench extends Session {
             page.rows.every((r, i) => r.sha === this.pages[0][i].sha);
           if (!samePage) this.resetGraph();
         } else if (newer) this.graphSeed.set(this.boundaries.get(offset) ?? emptyBoundary());
-        else if (
-          trimmed &&
-          !query.file &&
-          !query.text &&
-          !query.authors.length &&
-          !Object.entries(query.options).some(([key, value]) => key !== "firstParent" && !!value)
-        ) {
+        else if (trimmed && canShowHistoryGraph(query)) {
           const prefix =
-            !this.start() && !query.exclusive && !query.branches.length
+            !this.start() &&
+            !query.exclusive &&
+            !query.branches.length &&
+            !Object.values(query.options).some(Boolean)
               ? this.stashes().map((s) => ({
                   sha: stashRowKey(s),
                   parents: s.parent ? [s.parent] : [],

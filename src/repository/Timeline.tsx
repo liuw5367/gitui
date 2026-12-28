@@ -12,6 +12,7 @@ import { settings } from "../settings/store";
 import { formatDate } from "../settings/format";
 import { context, refMenu } from "./BranchMenu";
 import { graph, linearRuns, graphWidth as laneWidth } from "../git/graph";
+import { canShowHistoryGraph } from "../git/history";
 import { groupBadges, RefBadges } from "../ui/RefBadges";
 import { Graph } from "../ui/Graph";
 import { HistorySha } from "../ui/Sha";
@@ -123,10 +124,12 @@ export function Timeline(p: { w: Workbench }) {
     return () => clearTimeout(delay);
   });
   const showGraph = () =>
-    !p.w.fileScope() &&
-    !p.w.search() &&
-    !p.w.authors().length &&
-    !Object.entries(p.w.options()).some(([key, value]) => key !== "firstParent" && !!value);
+    canShowHistoryGraph({
+      file: p.w.fileScope(),
+      text: p.w.search(),
+      authors: p.w.authors(),
+      options: p.w.options(),
+    });
   const picked = computed(() => new Set(p.w.picked().map((item) => item.sha)));
   const stashRows = computed(() =>
     !p.w.start() && !p.w.exclusive() && !p.w.filtered() && showGraph()

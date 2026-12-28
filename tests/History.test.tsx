@@ -44,7 +44,31 @@ test("graph bounds incoming paths without losing off-screen parents", () => {
   expect(Math.max(...Array.from(data.values(), (row) => row.incoming.length))).toBe(9);
 });
 
-import { filters } from "../src/git/history";
+import { canShowHistoryGraph, filters } from "../src/git/history";
+
+test("date and first-parent limits preserve the history graph", () => {
+  expect(canShowHistoryGraph({ text: "", options: { since: "2026-01-01" } })).toBe(true);
+  expect(
+    canShowHistoryGraph({ text: "", options: { until: "2026-01-31", firstParent: true } }),
+  ).toBe(true);
+  expect(
+    canShowHistoryGraph({
+      text: "",
+      branches: ["refs/heads/main"],
+      options: { regex: true, matchCase: true },
+    }),
+  ).toBe(true);
+  for (const query of [
+    { text: "fix" },
+    { text: "", authors: ["Alice"] },
+    { text: "", options: { path: "src" } },
+    { text: "", options: { merges: "Merges" } },
+    { text: "", options: { merges: "Non-merges" } },
+    { text: "", file: { path: "src/file.ts", revision: "HEAD" } },
+    { text: "fix", options: { since: "2026-01-01" } },
+  ])
+    expect(canShowHistoryGraph(query)).toBe(false);
+});
 
 test("history keeps paths literal and author names literal in regex searches", () => {
   const args = filters({

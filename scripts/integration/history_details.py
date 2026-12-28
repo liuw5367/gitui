@@ -236,6 +236,13 @@ for(const tab of ["Filter Branches","Filter Authors"]){
   await app.waitUntil(()=>!app.count("Filter options"))
 }
 await app.press("Advanced filters")
+await app.press("More")
+await app.press("7 days")
+await app.press("Apply")
+await app.waitUntil(()=>!!app.layout("id:graph:TIP"))
+await app.press("Clear filters")
+await app.waitFor("Secondary")
+await app.press("Advanced filters")
 await app.press("Branches >> nth=1")
 await app.press("Current")
 await app.press("More")

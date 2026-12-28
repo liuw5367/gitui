@@ -25,6 +25,18 @@ export interface HistoryQuery {
   authors?: string[];
 }
 
+// 日期和第一父提交限制仍可展示已返回提交的父子关系。路径、类型和文字筛选可能跳过中间提交。
+export function canShowHistoryGraph(query: HistoryQuery) {
+  const options = query.options;
+  return (
+    !query.file &&
+    !query.text.trim() &&
+    !query.authors?.length &&
+    !options?.path &&
+    !options?.merges
+  );
+}
+
 export class HistoryTargetMoved extends Error {
   constructor() {
     super("Target moved. Refresh and retry.");
