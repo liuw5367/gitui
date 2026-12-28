@@ -555,7 +555,15 @@ function Preview(p: {
                   !mergeHeader()
                 }
               >
-                <View class="px-2" style={{ flexShrink: 0 }}>
+                <View
+                  class="px-1.5 py-0.5 rounded-md"
+                  style={{
+                    flexShrink: 0,
+                    backgroundColor: colors().canvas,
+                    borderWidth: 1,
+                    borderColor: colors().line,
+                  }}
+                >
                   <Label
                     text={t(file().source === "index" ? "Index" : "Local")}
                     size="small"
