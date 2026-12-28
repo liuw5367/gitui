@@ -754,7 +754,7 @@ function SessionToolbar(
             />
             <Button
               compact
-              icon="FolderOpen"
+              icon="FileSearch"
               label="Quick open"
               shortcut={shortcutLabel("quickFile")}
               action={quick}
@@ -788,7 +788,7 @@ function SessionToolbar(
               disabled={windows}
               label="Open in terminal"
               compact
-              icon="FileTerminal"
+              icon="SquareTerminal"
               action={() => void openRepository(true)}
             />
             <Button
