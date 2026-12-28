@@ -434,6 +434,7 @@ function Confirm(p: { w: Workbench; request: Request }) {
               "This branch contains commits not merged into HEAD or its upstream. Force deletion may leave them without a branch reference.",
             )}
             tone="negative"
+            wrap
           />
         </If>
         <View class="flex-row">

@@ -15,6 +15,7 @@ export function Label(p: {
   bold?: boolean;
   mono?: boolean;
   grow?: boolean;
+  wrap?: boolean;
 }) {
   return (
     <Text
@@ -24,9 +25,10 @@ export function Label(p: {
         fontFamily: p.mono ? monoFamily : uiFamily(),
         fontWeight: p.bold ? 600 : 400,
         flex: p.grow ? 1 : undefined,
-        flexShrink: 1,
-        numberOfLines: 1,
-        textOverflow: "ellipsis",
+        alignSelf: p.wrap ? "stretch" : undefined,
+        flexShrink: p.wrap ? 0 : 1,
+        numberOfLines: p.wrap ? undefined : 1,
+        textOverflow: p.wrap ? undefined : "ellipsis",
       }}
     >
       {p.text}
