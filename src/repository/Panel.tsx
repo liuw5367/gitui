@@ -888,6 +888,7 @@ export function Panel(p: { openLinked: (path: string) => void; w: Workbench; wid
                       : "work"
                   : "hidden"
           }
+          rootOnly={commit() && w.tree() ? true : undefined}
           mixed={changes() ? mixed() : undefined}
           checked={changes() && !resolving() ? checked() : undefined}
           check={changes() && !resolving() ? check : undefined}
