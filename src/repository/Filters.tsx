@@ -3,7 +3,7 @@ import { filters } from "../git/history";
 import { formatDate } from "../settings/format";
 import { surface, dialogField } from "../ui/Dialog";
 import { Checkbox } from "nsh/base";
-import { Mark, boxStyle } from "../ui/Check";
+import { Check, Mark, boxStyle } from "../ui/Check";
 import { t } from "../settings/i18n";
 import { cleanup, computed, Scroll, List, signal, View } from "nsh";
 import { Input } from "nsh/base";
@@ -88,6 +88,9 @@ export function Filters(p: { w: Workbench; width: number; height: number; close:
   const rows = () => Math.max(2, Math.min(7, branch() ? w.refs().length : names().length));
   const height = () =>
     64 + layout.segment + layout.field + (layout.fileRow + 6) * rows() + layout.button;
+  // 按 More 页控件和间距计算高度，较矮窗口仍可滚动查看全部筛选项。
+  const moreHeight = () =>
+    24 + (layout.segment + 4) * 2 + layout.button + 9 + 16 + layout.field * 2 + 36 + 32;
   return (
     <View
       class="absolute p-3 gap-2 shadow-lg"
@@ -96,7 +99,7 @@ export function Filters(p: { w: Workbench; width: number; height: number; close:
         top: 40,
         right: p.width > 670 ? 172 : 12,
         width: Math.min(382, p.width - 24),
-        height: Math.min(more() ? 348 : height(), p.height - 52),
+        height: Math.min(more() ? moreHeight() : height(), p.height - 52),
       }}
     >
       <Segments
@@ -155,25 +158,25 @@ export function Filters(p: { w: Workbench; width: number; height: number; close:
               change={(v) => extra.set({ ...extra(), merges: v === "All" ? "" : v })}
             />
             <View class="flex-row gap-1">
-              <Button
+              <Check
                 small
-                labelSize="small"
                 label="First parent"
-                selected={!!extra().firstParent}
+                hint="Follow only the first parent of merge commits."
+                checked={!!extra().firstParent}
                 action={() => extra.set({ ...extra(), firstParent: !extra().firstParent })}
               />
-              <Button
+              <Check
                 small
-                labelSize="small"
                 label="Match case"
-                selected={!!extra().matchCase}
+                hint="Match case in commit message and author searches."
+                checked={!!extra().matchCase}
                 action={() => extra.set({ ...extra(), matchCase: !extra().matchCase })}
               />
-              <Button
+              <Check
                 small
-                labelSize="small"
                 label="Regex"
-                selected={!!extra().regex}
+                hint="Search commit messages using extended regular expressions."
+                checked={!!extra().regex}
                 action={() => extra.set({ ...extra(), regex: !extra().regex })}
               />
             </View>
