@@ -652,10 +652,9 @@ export class Workbench extends Session {
   async saveWorkspace() {
     // 未从仓库读取过偏好的临时工作台没有写回权限。
     if (this.disposed || this.savedWorkspace === undefined) return;
-    const tab = this.tab() === "Commit" ? this.beforeCommit : this.tab();
     const active = this.active();
     const state = {
-      tab,
+      tab: "Changes",
       recent: this.recentFiles(),
       closed: [...this.closedGroups()].slice(0, 200),
       expanded: [...this.expandedFolders()].slice(0, 200),

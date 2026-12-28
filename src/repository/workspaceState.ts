@@ -12,7 +12,8 @@ export function workspaceState(raw?: string | null) {
       ? values.filter((v): v is string => typeof v === "string" && v.length <= 1024).slice(0, 200)
       : [];
   return {
-    tab: data?.tab === "Branches" || data?.tab === "Files" ? String(data.tab) : "Changes",
+    // 每次打开仓库先显示变更，其他浏览偏好仍按仓库恢复。
+    tab: "Changes",
     recent: keys(data?.recent).slice(0, 30),
     closed: keys(data?.closed),
     expanded: keys(data?.expanded),
