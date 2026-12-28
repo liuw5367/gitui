@@ -37,6 +37,8 @@ export function runBranch(w: Workbench, req: Request, options: BranchRunOptions 
           throw err;
         }
         if (req.action === "Push ref") w.focusAfterWrite(req.target.sha);
+        if (req.action === "Delete remote branch" && req.target.kind === "Remotes")
+          await w.afterBranchDelete(git, req.target);
         return;
       }
       const remoteDestination = remoteBranch
@@ -66,19 +68,25 @@ export function runBranch(w: Workbench, req: Request, options: BranchRunOptions 
         }
         throw err;
       }
-      if (remoteBranch && remoteDestination) {
-        try {
-          await syncRef(
-            git,
-            { ...req, action: "Delete remote branch", target: remoteBranch },
-            remoteDestination,
-          );
-        } catch (err) {
-          throw Error(
-            "Local branch deleted. Remote deletion did not complete; verify remote status. " +
-              String(err),
-          );
+      try {
+        if (remoteBranch && remoteDestination) {
+          try {
+            await syncRef(
+              git,
+              { ...req, action: "Delete remote branch", target: remoteBranch },
+              remoteDestination,
+            );
+          } catch (err) {
+            throw Error(
+              "Local branch deleted. Remote deletion did not complete; verify remote status. " +
+                String(err),
+            );
+          }
+          await w.afterBranchDelete(git, remoteBranch);
         }
+      } finally {
+        if (req.action === "Delete" && req.target.kind === "Local")
+          await w.afterBranchDelete(git, req.target);
       }
       if (options.pushRemote) {
         w.transfer.set(git);
@@ -94,7 +102,7 @@ export function runBranch(w: Workbench, req: Request, options: BranchRunOptions 
         w.focusAfterWrite();
       else if (options.pushRemote) w.focusAfterWrite(req.target.sha);
       else if (
-        !["Tag", "Delete tag"].includes(req.action) &&
+        !["Tag", "Delete tag", "Delete"].includes(req.action) &&
         (req.action !== "Create" || options.switchAfterCreate)
       )
         w.resetNavigation();

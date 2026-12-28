@@ -296,6 +296,50 @@ export class Workbench extends Session {
     this.filtering.set(false);
     this.showTab("Changes");
   }
+  // 删除引用不改变面板。移除失效的分支筛选，仍可达的提交继续保留在历史中。
+  async afterBranchDelete(git: Git, ref: Ref) {
+    if (this.branches().includes(ref.full))
+      this.branches.set(this.branches().filter((branch) => branch !== ref.full));
+    let removed = false;
+    if (ref.kind === "Local") {
+      try {
+        removed = !!(
+          await git.run([
+            "rev-list",
+            "--max-count=1",
+            ref.sha,
+            "--not",
+            "--exclude=refs/stash",
+            "--all",
+            "--",
+          ])
+        ).trim();
+      } catch {
+        // 可达性检查失败时交给写入后的历史刷新重新读取。
+      }
+      if (removed) {
+        this.pages = this.pages.map((page) => page.filter((row) => row.sha !== ref.sha));
+        const rows = this.history().filter((row) => row.sha !== ref.sha);
+        this.positions = new Map(rows.map((row, index) => [row.sha, index]));
+        this.history.set(rows);
+        this.resetGraph();
+      }
+    }
+    const clear =
+      ref.kind === "Remotes" ||
+      (removed &&
+        (this.selected()?.sha === ref.sha || this.picked().some((row) => row.sha === ref.sha)));
+    if (this.target()?.full === ref.full || clear) this.target.set(null);
+    if (clear) {
+      this.selected.set(null);
+      this.selectedStash.set(null);
+      this.picked.set([]);
+      this.anchor = "";
+      this.range.set(null);
+      this.tree.set(false);
+      if (this.tab() === "Commit") this.showTab("Commit");
+    }
+  }
   private historyAfterWrite = "";
   focusAfterWrite(revision = "HEAD") {
     this.historyAfterWrite = revision;
