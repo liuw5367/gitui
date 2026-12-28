@@ -19,7 +19,7 @@ async function read(git: Git, source: Target) {
   if (data.text === undefined) throw Error(data.message);
   return data.text;
 }
-function Page(p: { root: string; source: Target }) {
+function Page(p: { root: string; source: Target; divided: boolean }) {
   // 相对链接只替换点击的一侧，始终保留原来的树或索引，不把历史路径交给工作树。
   const trail = signal<string[]>([]);
   const source = computed(() =>
@@ -67,7 +67,10 @@ function Page(p: { root: string; source: Target }) {
     };
   });
   return (
-    <View class="flex-1 min-w-0">
+    <View
+      class="flex-1 min-w-0"
+      style={{ borderLeftWidth: p.divided ? 1 : 0, borderColor: colors().line }}
+    >
       <View
         testID="rendered-source-header"
         class="flex-row items-center pl-3 pr-1 gap-1"
@@ -156,10 +159,14 @@ function VectorComparison(p: { root: string; targets: Target[] }) {
 }
 export function RenderedPreview(p: { root: string; targets: Target[] }) {
   return (
-    <View testID="rendered-preview" class="flex-row flex-1 gap-2">
+    <View testID="rendered-preview" class="flex-row flex-1">
       <If
         when={p.targets.some((item) => svgPath(item.path))}
-        else={<Each of={p.targets}>{(source) => <Page root={p.root} source={source()} />}</Each>}
+        else={
+          <Each of={p.targets}>
+            {(source, index) => <Page root={p.root} source={source()} divided={index() > 0} />}
+          </Each>
+        }
       >
         <VectorComparison root={p.root} targets={p.targets} />
       </If>
