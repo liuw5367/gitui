@@ -172,9 +172,12 @@ export function Timeline(p: { w: Workbench }) {
         }))
       : [],
   );
-  const historyRows = computed(() =>
-    stashRows().length ? [...stashRows(), ...p.w.history()] : p.w.history(),
-  );
+  // 储藏与普通提交同按提交时间倒序混排；时间相同时保持储藏在前。
+  const historyRows = computed(() => {
+    const stashes = stashRows();
+    if (!stashes.length) return p.w.history();
+    return [...stashes, ...p.w.history()].sort((a, b) => b.time - a.time);
+  });
   const stashes = computed(() => new Map(stashRows().map((row) => [row.sha, row.stash])));
   const lanes = computed(() =>
     graph(
@@ -201,9 +204,7 @@ export function Timeline(p: { w: Workbench }) {
     const sha = (over && lanes().has(over) ? over : p.w.selected()?.sha) ?? "";
     const lane = lanes().get(sha);
     if (!lane) return;
-    const index = stashes().has(sha)
-      ? stashRows().findIndex((s) => s.sha === sha)
-      : p.w.historyIndex(sha) + stashRows().length;
+    const index = historyRows().findIndex((row) => row.sha === sha);
     return { sha, index, parents: new Set(lane.outgoingIds), hover: sha === over };
   });
   function describe(id: string) {
@@ -289,9 +290,7 @@ export function Timeline(p: { w: Workbench }) {
     changeFolds(shownFolds().filter((run) => run[0] !== first));
   }
   function rawIndex(sha: string) {
-    return stashes().has(sha)
-      ? stashRows().findIndex((s) => s.sha === sha)
-      : p.w.historyIndex(sha) + stashRows().length;
+    return historyRows().findIndex((row) => row.sha === sha);
   }
   // 刷新时按可见行定位，保持分支目标、提交多选及当前比较不变。
   effect(() => {
@@ -342,8 +341,7 @@ export function Timeline(p: { w: Workbench }) {
       const compressed = shownFolds().length > 0;
       p.w.select(row, { platform: false, shift });
       if (compressed) p.w.target.set({ sha: row.sha });
-      else
-        ref?.scrollToIndex({ index: i + stashRows().length, viewPosition: 0.5, animated: false });
+      else ref?.scrollToIndex({ index: rawIndex(row.sha), viewPosition: 0.5, animated: false });
     }
   }
   const versionIndex = () => p.w.historyIndex(p.w.selected()?.sha);
