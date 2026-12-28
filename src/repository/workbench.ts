@@ -81,6 +81,7 @@ export class Workbench extends Session {
       !this.disposed &&
       !this.repositoryPicker() &&
       !this.version() &&
+      !this.revisionDialog() &&
       !this.writing() &&
       !this.dialog() &&
       !this.syncDialog() &&
@@ -718,6 +719,7 @@ export class Workbench extends Session {
     this.operations.set([]);
     this.failure.set("");
     this.version.set(null);
+    this.revisionDialog.set(null);
     this.editorPath.set(null);
     this.workingFiles.set([]);
     this.editorTabs.set([]);
@@ -1713,7 +1715,37 @@ export class Workbench extends Session {
   diffOptions = codeStyle;
   lines = signal(false);
   full = signal(false);
-  version = signal<{ file: Change; revision: Commit; mode: string } | null>(null);
+  revisionDialog = signal<{ apply: (sha: string, path: string) => void; path?: string } | null>(
+    null,
+  );
+  askRevision(apply: (sha: string, path: string) => void, path?: string) {
+    if (!this.writing()) this.revisionDialog.set({ apply, path });
+  }
+  // 文件版本比较先解析目标提交，确认后才切换到差异页面。
+  private openVersion(file: Change, revision: Commit, mode: string) {
+    if (mode !== "Compare with Commit…") {
+      this.version.set({ file, revision, mode });
+      return;
+    }
+    this.askRevision((target, path) => {
+      if (
+        this.disposed ||
+        this.writing() ||
+        (file.range
+          ? file.range !== this.range()
+          : (file.revision ?? this.selected())?.sha !== revision.sha)
+      )
+        return;
+      this.version.set({ file, revision, mode, target, targetPath: path });
+    }, file.path);
+  }
+  version = signal<{
+    file: Change;
+    revision: Commit;
+    mode: string;
+    target?: string;
+    targetPath?: string;
+  } | null>(null);
   inspectVersion(file: Change, mode: string) {
     if (file.range) {
       if (!file.range.to || this.writing()) return;
@@ -1723,14 +1755,14 @@ export class Workbench extends Session {
         (git) => commitById(git, sha),
         (revision) => {
           if (revision && file.range === this.range() && !this.writing())
-            this.version.set({ file, revision, mode });
+            this.openVersion(file, revision, mode);
         },
       );
       return;
     }
     const revision = file.revision ?? this.selected();
     if (revision && file.source === "commit" && !this.writing())
-      this.version.set({ file, revision, mode });
+      this.openVersion(file, revision, mode);
   }
   compareLocal(file: Change, mode: string, fromTree = false) {
     // 从文件树进入时可以没有本地差异，切换文件或面板由 showFile 取消旧请求。

@@ -7,7 +7,6 @@ import { describePatch } from "../git/diff";
 import type { Git } from "../git/executor";
 import { ImagePreview } from "../ui/diff/ImagePreview";
 import { resolveCommit } from "../git/history";
-import { MenuTrigger } from "../ui/MenuTrigger";
 import { DiffToolbar } from "./DiffToolbar";
 import { saveCodeStyle } from "../settings/code";
 import { defaults, type Preferences } from "../ui/diff/preferences";
@@ -18,12 +17,12 @@ import { planRestore, restoreVersion } from "../git/restoreVersion";
 import { commitById, history } from "../git/history";
 import { treeEntries } from "../git/snapshot";
 import { cleanup, effect, untracked, signal, View } from "nsh";
-import { DiffView, Input } from "nsh/base";
+import { DiffView } from "nsh/base";
 import { colors } from "../design/theme";
 import { shortSha, type Change } from "../git/parse";
 import { readPreview } from "../git/previewLimit";
 import { t } from "../settings/i18n";
-import { Button, Label, fieldStyle } from "../ui/Controls";
+import { Button, Label } from "../ui/Controls";
 import { CopyPath } from "../ui/Copy";
 import { diffStyles } from "../ui/diff/display";
 import type { Workbench } from "./workbench";
@@ -87,16 +86,6 @@ export function VersionView(p: { w: Workbench; request: Request }) {
       return { patch: result.text, message: result.message };
     });
   }
-  function resetResult() {
-    w.cancel("Version");
-    w.clearError("Version");
-    visual.set(null);
-    rendered.set(false);
-    sources.set([]);
-    patch.set("");
-    caption.set("");
-    compared = undefined;
-  }
   cleanup(() => {
     w.cancel("Version");
     w.clearError("Version");
@@ -148,12 +137,9 @@ export function VersionView(p: { w: Workbench; request: Request }) {
       ...paths,
     ]);
   }
-  const target = signal("");
   const destination = signal<{ sha: string; path: string } | null>(null);
   let compared: { id: string; path: string } | undefined;
-  const path = signal(file.path);
-  const choose = mode === "Compare with Commit…";
-  function compareCommit(revisionId = target().trim(), other = path(), zoom = -1) {
+  function compareCommit(revisionId: string, other = file.path, zoom = -1) {
     reloadImage = (next) => compareCommit(revisionId, other, next);
     const id = revisionId,
       diffFlags = flags();
@@ -229,9 +215,7 @@ export function VersionView(p: { w: Workbench; request: Request }) {
       rows[i].historicalPath === file.path &&
       previous?.historicalPath
     ) {
-      target.set(previous.sha);
-      path.set(previous.historicalPath);
-      compareCommit();
+      compareCommit(previous.sha, previous.historicalPath);
     } else {
       caption.set(t("Show File History"));
       void w.read(
@@ -244,9 +228,7 @@ export function VersionView(p: { w: Workbench; request: Request }) {
             w.errors.update((e) => ({ ...e, Version: t("No earlier version") }));
             return;
           }
-          target.set(older.sha);
-          path.set(older.historicalPath);
-          compareCommit();
+          compareCommit(older.sha, older.historicalPath);
         },
       );
     }
@@ -261,7 +243,8 @@ export function VersionView(p: { w: Workbench; request: Request }) {
       },
     );
   } else if (local) compareLocal();
-  else if (choose) resetResult();
+  else if (mode === "Compare with Commit…" && p.request.target)
+    compareCommit(p.request.target, p.request.targetPath || file.path);
   else compare([revision.sha, "--", file.path]);
   let previous = JSON.stringify(flags());
   effect(() => {
@@ -342,43 +325,6 @@ export function VersionView(p: { w: Workbench; request: Request }) {
           />
         </View>
       </If>
-      <If when={choose}>
-        <View class="flex-row items-center gap-2 px-3 py-1">
-          <Input
-            accessibilityLabel="Commit SHA"
-            placeholder={t("SHA or ref")}
-            style={{ ...fieldStyle(), width: 126 }}
-            value={target()}
-            onChange={(e) => {
-              resetResult();
-              target.set(e.value);
-            }}
-            onSubmit={() => compareCommit()}
-          />
-          <MenuTrigger
-            icon="GitBranch"
-            accessibilityLabel="Select revision"
-            items={w.refs().map((r) => ({ id: r.full, label: r.full }))}
-            onSelect={(e) => {
-              resetResult();
-              target.set(e.id);
-              compareCommit(e.id);
-            }}
-          />
-          <Input
-            accessibilityLabel="Revision path"
-            class="flex-1"
-            style={fieldStyle()}
-            value={path()}
-            onChange={(e) => {
-              resetResult();
-              path.set(e.value);
-            }}
-            onSubmit={() => compareCommit()}
-          />
-          <Button label="Compare" action={() => compareCommit()} />
-        </View>
-      </If>
       <View class="flex-row items-center gap-1 px-3 py-2">
         <Label text={caption()} tone="accent" mono size="meta" grow />
         <If when={visual()}>
@@ -408,13 +354,7 @@ export function VersionView(p: { w: Workbench; request: Request }) {
                 <Label
                   text={
                     w.errors().Version ||
-                    t(
-                      w.busy().includes("Version")
-                        ? "Loading…"
-                        : choose && !caption()
-                          ? "Enter a commit SHA, branch or tag"
-                          : "No differences",
-                    )
+                    t(w.busy().includes("Version") ? "Loading…" : "No differences")
                   }
                   tone={w.errors().Version ? "negative" : "muted"}
                 />

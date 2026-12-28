@@ -17,6 +17,7 @@ import { RemoteDialog } from "./RemotePanel";
 import { QuickFile, recentFirst } from "./QuickFile";
 import { FileEditor, type EditorTools } from "./FileEditor";
 import { DraftPrompt } from "./DraftPrompt";
+import { RevisionDialog } from "./RevisionDialog";
 import { MoveList } from "./MoveList";
 import { StashConfirmation } from "./StashManager";
 import { RewriteDialog, RestoreDialog } from "./RewriteDialog";
@@ -309,6 +310,9 @@ export function Workspace(p: {
           );
         }}
       </Each>
+      <If when={p.w.revisionDialog()}>
+        {(request) => <RevisionDialog w={p.w} request={request()} />}
+      </If>
       <If when={p.w.fileRequest()}>
         {(request) => <FileDialog w={p.w} request={request()} guard={guardDrafts} />}
       </If>
@@ -620,7 +624,8 @@ function SessionToolbar(
       () => {
         if (settingsOpen() || p.picking) return;
         else if (errorsOpen()) errorsOpen.set(false);
-        else if (w.promptOpen() || w.fileRequest() || w.historyMerge()) return;
+        else if (w.promptOpen() || w.fileRequest() || w.historyMerge() || w.revisionDialog())
+          return;
         else if (w.version()) w.version.set(null);
         else if (w.conflictReview() || w.moveDialog() || w.actionChoices() || w.reflog()) return;
         else if (w.quickFile()) w.closeQuickFile();

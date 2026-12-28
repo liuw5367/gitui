@@ -1,5 +1,5 @@
 import { monoFamily } from "../platform";
-import { Comparison, ChangeRevision } from "./Comparison";
+import { Comparison } from "./Comparison";
 import { t, chinese } from "../settings/i18n";
 import { childCommits } from "../git/history";
 import { MenuTrigger } from "../ui/MenuTrigger";
@@ -33,8 +33,6 @@ export function Details(p: { w: Workbench; gutter: number }) {
         : chinese()
           ? " · 不包含此提交"
           : " · Does not contain this commit");
-  const choose = signal(false);
-  const single = computed(() => ({ from: endpoint(w.selected()?.sha ?? ""), to: null }));
   const tags = computed(() =>
     w
       .refs()
@@ -48,7 +46,6 @@ export function Details(p: { w: Workbench; gutter: number }) {
     void w.refs();
     void w.selected();
     children.set(null);
-    choose.set(false);
   });
   const more = signal("");
   const long = signal(false),
@@ -315,7 +312,11 @@ export function Details(p: { w: Workbench; gutter: number }) {
                   ]}
                   onSelect={(e) => {
                     const current = endpoint(commit().sha);
-                    if (e.id === "other") return choose.set(true);
+                    if (e.id === "other")
+                      return w.askRevision((sha) => {
+                        if (w.selected()?.sha === current.sha)
+                          w.compare({ from: current, to: endpoint(sha) });
+                      });
                     if (e.id.startsWith("jump:")) return w.followCommit(e.id.slice(5));
                     if (e.id === "branch")
                       return w.dialog.set({ compareTo: { sha: current.sha, name: current.label } });
@@ -352,9 +353,6 @@ export function Details(p: { w: Workbench; gutter: number }) {
                     </Selectable>
                   </View>
                 </View>
-              </If>
-              <If when={choose()}>
-                <ChangeRevision w={w} side="to" range={single()} close={() => choose.set(false)} />
               </If>
               <ContainingBranches w={w} membership={(value) => member.set(value)} />
             </If>
