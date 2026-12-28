@@ -69,8 +69,10 @@ function Page(p: { root: string; source: Target }) {
   return (
     <View class="flex-1 min-w-0">
       <View
-        class="flex-row items-center pl-3 pr-1 gap-1 h-10"
+        testID="rendered-source-header"
+        class="flex-row items-center pl-3 pr-1 gap-1"
         style={{
+          height: 26,
           backgroundColor: colors().toolbar,
           borderBottomWidth: 1,
           borderColor: colors().line,

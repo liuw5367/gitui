@@ -560,8 +560,13 @@ if(app.count("File contents")) throw Error("Preview mode lost after switching ta
         drive("""
 await app.press("Readme.md")
 await app.waitFor("Rendered preview")
+const preview = app.layout("Rendered preview")
+const wrap = app.layout("Soft Wrap off") || app.layout("Soft Wrap on")
+if (!preview || !wrap || wrap.x < preview.x + preview.width || wrap.x - preview.x - preview.width > 12) throw Error("Preview must be immediately left of soft wrap: "+JSON.stringify({preview,wrap}))
 await app.press("Rendered preview")
 await app.waitUntil(()=>app.count("id:markdown-preview")===2)
+const header = app.layout("id:rendered-source-header >> nth=0")
+if (!header || header.height > 26) throw Error("Rendered source header is too tall: "+JSON.stringify(header))
 await app.waitFor("Native reader")
 await app.waitFor("Updated reader")
 await app.press("Rendered preview")
