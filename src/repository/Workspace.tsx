@@ -770,6 +770,22 @@ function SessionToolbar(
               icon="FileTerminal"
               action={() => void openRepository(true)}
             />
+            <Button
+              label="Git Console"
+              shortcut={shortcutLabel("activity")}
+              icon="RotateCcwClock"
+              compact
+              selected={output()}
+              action={toggleOutput}
+            />
+            <Button
+              label="Settings"
+              shortcut={shortcutLabel("settings")}
+              compact
+              icon="Settings2"
+              disabled={!!w.writing()}
+              action={p.settings}
+            />
           </If>
           <If when={p.tools()}>
             {(component) => {
@@ -777,22 +793,6 @@ function SessionToolbar(
               return <Tools />;
             }}
           </If>
-          <Button
-            label="Git Console"
-            shortcut={shortcutLabel("activity")}
-            icon="RotateCcwClock"
-            compact
-            selected={output()}
-            action={toggleOutput}
-          />
-          <Button
-            label="Settings"
-            shortcut={shortcutLabel("settings")}
-            compact
-            icon="Settings2"
-            disabled={!!w.writing()}
-            action={p.settings}
-          />
         </View>
       </View>
       <Recovery w={w} />
