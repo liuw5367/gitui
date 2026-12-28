@@ -1,5 +1,4 @@
 import { windows } from "../platform";
-import { pickerEscape } from "../ui/listNavigation";
 import { containingBranches } from "../git/refs";
 import { splitPreference } from "../ui/split";
 import type { InputRef } from "nsh/types";
@@ -36,7 +35,6 @@ export function Draft(p: { w: Workbench; group: string }) {
   const originalTitle = signal("");
   const text = computed(() => (amend() ? amendment() : normal()));
   let input: InputRef | undefined;
-  const restore = signal<string | null>(null);
   // 仅统计第一行的 Unicode 码点。推荐长度不影响提交和粘贴原文。
   const length = computed(() => Array.from(text().split("\n", 1)[0]).length);
   let dirty = false;
@@ -68,7 +66,7 @@ export function Draft(p: { w: Workbench; group: string }) {
     .then((value) => {
       if (closed || edited) return;
       if (value) normal.set(value);
-      else if (settings().git.loadTemplate) insertTemplate(true);
+      else if (settings().git.loadTemplate) loadTemplate();
     })
     .catch(failed);
   cleanup(() => {
@@ -77,23 +75,9 @@ export function Draft(p: { w: Workbench; group: string }) {
   });
   const height = splitPreference("layout.commitMessage", 64, 52, 168);
   let drag = 0;
-  const dates = new Map<string, string>();
   const recent = signal<string[]>([]);
-  const finding = signal(false),
-    query = signal(""),
-    cursor = signal(0);
-  const closeSearch = () => {
-    finding.set(false);
-    input?.focus();
-  };
-  const composing = pickerEscape(closeSearch, finding);
-  const matches = computed(() =>
-    recent().filter((m) => m.toLowerCase().includes(query().trim().toLowerCase())),
-  );
   function useMessage(message?: string) {
     if (!message || w.writing()) return;
-    if (restore() === null) restore.set(text());
-    finding.set(false);
     edit(message);
     input?.focus();
   }
@@ -101,15 +85,9 @@ export function Draft(p: { w: Workbench; group: string }) {
     "Messages",
     async (git) => {
       if (!(await git.run(["rev-list", "--all", "--max-count=1"])).trim()) return [];
-      return (
-        await git.run(["log", "--all", "-" + settings().git.recent, "-z", "--format=%cs%n%B"])
-      )
+      // 只读取提交标题，正文不会随历史消息写回草稿。
+      return (await git.run(["log", "--all", "-" + settings().git.recent, "-z", "--format=%s"]))
         .split("\0")
-        .map((raw) => {
-          const message = raw.slice(11).trim();
-          if (!dates.has(message)) dates.set(message, raw.slice(0, 10));
-          return message;
-        })
         .filter(Boolean);
     },
     (values) => {
@@ -127,11 +105,6 @@ export function Draft(p: { w: Workbench; group: string }) {
     timer = setTimeout(flush, 300);
   }
   const w = p.w;
-  const description = () =>
-    w.lists().staging
-      ? undefined
-      : w.lists().lists.find((list) => list.id === p.group)?.description;
-
   const skip = signal(false);
   const pushAfterCommit = signal(false);
   const draftFocused = signal(false);
@@ -142,30 +115,15 @@ export function Draft(p: { w: Workbench; group: string }) {
     if (w.focusedControl === restoreDraft) w.focusedControl = undefined;
   });
 
-  function insertTemplate(auto = false) {
+  function loadTemplate() {
     if (amend() || w.writing() || w.busy().includes("Template")) return;
     const before = text();
     void w.read(
       "Template",
-      async (git) => {
-        const content = await git.messageTemplate();
-        if (!auto && !content?.trim())
-          throw Error(
-            chinese()
-              ? "请检查 commit.template 配置和模板内容"
-              : "Check commit.template and its contents",
-          );
-        return content;
-      },
+      (git) => git.messageTemplate(),
       (content) => {
-        if (closed || !content?.trim() || amend() || w.writing() || text() !== before) return;
-        if (auto) {
-          if (!edited && !before) normal.set(content);
-          return;
-        }
-        if (restore() === null) restore.set(before);
-        edit(before ? before.trimEnd() + "\n\n" + content : content);
-        input?.focus();
+        if (!closed && content?.trim() && !amend() && !w.writing() && !edited && !before && !text())
+          normal.set(content);
       },
     );
   }
@@ -173,7 +131,6 @@ export function Draft(p: { w: Workbench; group: string }) {
     if (w.writing() || w.busy().includes("Amend")) return;
     if (amend()) {
       amend.set("");
-      restore.set(null);
       return;
     }
     const before = text();
@@ -198,7 +155,6 @@ export function Draft(p: { w: Workbench; group: string }) {
                 published.set(refs.find((ref) => ref.startsWith("refs/remotes/"))?.slice(13) ?? "");
             },
           );
-        restore.set(null);
         originalTitle.set(body.split("\n")[0]);
         amend.set(sha);
         pushAfterCommit.set(false);
@@ -277,7 +233,6 @@ export function Draft(p: { w: Workbench; group: string }) {
       w.focusAfterWrite();
       const unchanged = text() === message;
       amend.set("");
-      restore.set(null);
       skip.set(false);
       pushAfterCommit.set(false);
       if (!closed && unchanged) {
@@ -286,7 +241,10 @@ export function Draft(p: { w: Workbench; group: string }) {
           flush();
         }
         recent.update((old) =>
-          [message, ...old.filter((m) => m !== message)].slice(0, settings().git.recent),
+          [message.split("\n")[0], ...old.filter((m) => m !== message.split("\n")[0])].slice(
+            0,
+            settings().git.recent,
+          ),
         );
       } else if (
         closed &&
@@ -393,102 +351,10 @@ export function Draft(p: { w: Workbench; group: string }) {
           small
           accessibilityLabel="Recent messages"
           disabled={!!w.writing()}
-          items={[
-            {
-              id: "search",
-              label: chinese() ? "搜索历史消息…" : "Search messages…",
-              disabled: !recent().length,
-            },
-            {
-              id: "template",
-              label: chinese() ? "插入提交模板" : "Insert commit template",
-              disabled: !!amend() || w.busy().includes("Template"),
-            },
-            ...(description() && !amend()
-              ? [
-                  {
-                    id: "description",
-                    label: chinese() ? "使用列表说明" : "Use changelist description",
-                  },
-                ]
-              : []),
-            ...(restore() !== null
-              ? [{ id: "restore", label: chinese() ? "恢复原草稿" : "Restore draft" }]
-              : []),
-            ...recent().map((m, i) => ({
-              id: String(i),
-              label: m.split("\n")[0].slice(0, 72),
-              subtitle: [dates.get(m), m.split("\n").slice(1).join(" ").trim().slice(0, 80)]
-                .filter(Boolean)
-                .join(" · "),
-            })),
-          ]}
-          onSelect={(e) => {
-            if (e.id === "search") {
-              query.set("");
-              cursor.set(0);
-              finding.set(true);
-              return;
-            }
-            if (e.id === "description") return useMessage(description());
-            if (e.id === "template") return insertTemplate();
-            if (e.id === "restore") {
-              edit(restore() ?? "");
-              restore.set(null);
-              return;
-            }
-            useMessage(recent()[Number(e.id)]);
-          }}
+          items={recent().map((message, i) => ({ id: String(i), label: message }))}
+          onSelect={(e) => useMessage(recent()[Number(e.id)])}
         />
       </View>
-      <If when={finding()}>
-        <View class="gap-1">
-          <View class="flex-row items-center">
-            <Input
-              class="flex-1"
-              autoFocus
-              accessibilityLabel="Search commit messages"
-              value={query()}
-              placeholder={chinese() ? "搜索标题和正文" : "Search subject and body"}
-              onChange={(e) => {
-                query.set(e.value);
-                cursor.set(0);
-              }}
-              onCompositionChange={(e) => composing.set(e.composing)}
-              onKeyDown={(e) => {
-                if (composing()) return;
-                if (e.key === "ArrowDown")
-                  cursor.set(Math.max(0, Math.min(cursor() + 1, matches().length - 1)));
-                if (e.key === "ArrowUp") cursor.set(Math.max(0, cursor() - 1));
-              }}
-              onSubmit={() => !composing() && useMessage(matches()[cursor()])}
-            />
-            <Button compact icon="X" label="Close message search" action={closeSearch} />
-          </View>
-          <View
-            role="button"
-            accessibilityLabel="Use message"
-            disabled={!matches().length}
-            onPress={() => useMessage(matches()[cursor()])}
-            tooltip={<Hint label={matches()[cursor()] ?? ""} />}
-          >
-            <Label
-              size="small"
-              tone="accent"
-              text={
-                matches().length
-                  ? cursor() +
-                    1 +
-                    "/" +
-                    matches().length +
-                    " · " +
-                    matches()[cursor()]?.split("\n")[0]
-                  : t("No results")
-              }
-            />
-          </View>
-        </View>
-      </If>
       <View
         accessibilityLabel="Resize commit message"
         style={{ height: 1, cursor: "row-resize", backgroundColor: colors().line }}
@@ -525,7 +391,7 @@ export function Draft(p: { w: Workbench; group: string }) {
         }}
         onChange={(e) => edit(e.value)}
         style={{
-          height: finding() ? 52 : height.value(),
+          height: height.value(),
           padding: 8,
           borderRadius: 6,
           backgroundColor: colors().canvas,
