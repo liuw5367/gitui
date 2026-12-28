@@ -91,7 +91,8 @@ export async function syncRef(
   await git.run([...args, "--", remote, source + ":" + ref], { timeout: 120000 });
 }
 
-export async function deleteUpstream(git: Git, req: Request, upstream: Ref) {
+// 在本地分支删除前保存并校验其上游目标，删除后不再依赖本地分支配置。
+export async function verifyUpstream(git: Git, req: Request, upstream: Ref) {
   const now = await verify(git, req);
   if (req.action !== "Delete" || !req.confirmDelete || req.target.kind !== "Local")
     throw Error("Confirm branch deletion first.");
@@ -106,18 +107,7 @@ export async function deleteUpstream(git: Git, req: Request, upstream: Ref) {
     branch.destination !== destination.ref
   )
     throw Error("Upstream changed. Refresh and retry.");
-  const worktree = await git.run([
-    "for-each-ref",
-    "--format=%(refname)%00%(worktreepath)",
-    branch.full,
-  ]);
-  if (
-    worktree
-      .split("\n")
-      .some((line) => line.startsWith(branch.full + "\0") && line.slice(branch.full.length + 1))
-  )
-    throw Error("Branch is checked out in another worktree.");
-  await syncRef(git, { ...req, action: "Delete remote branch", target: upstream }, destination);
+  return destination;
 }
 
 export async function sync(git: Git, req: SyncRequest): Promise<string | void> {

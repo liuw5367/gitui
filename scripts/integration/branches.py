@@ -36,7 +36,8 @@ await app.wait(300)
     (repo/"readme").write_text("base\n")
     git("add","readme")
     git("commit","-qm","Seed")
-    drive("""
+    if len(sys.argv) == 1 or "tags" in sys.argv[1:]:
+        drive("""
 await app.rightClick("Seed")
 await app.chooseMenuItem("New tag")
 await app.wait(300)
@@ -49,12 +50,15 @@ await app.waitUntil(()=>app.texts().includes("HEAD") && app.texts().includes("+1
 await app.press("Copy reference")
 await app.chooseMenuItem("refs/tags/test/seed")
 await app.waitUntil(()=>app.clipboard()==="refs/tags/test/seed")
-""")
-    assert git("rev-parse","refs/tags/test/seed")==git("rev-parse","HEAD")
+    """)
+        assert git("rev-parse","refs/tags/test/seed")==git("rev-parse","HEAD")
+    else:
+        git("tag","test/seed")
     git("remote","add","origin",str(remote))
     git("push","-qu","origin","main")
     git("push","-q","origin","main:topic")
-    drive("""
+    if len(sys.argv) == 1 or "tags" in sys.argv[1:]:
+        drive("""
 await app.rightClick("Seed")
 await app.chooseMenuItem("New tag")
 await app.wait(300)
@@ -62,11 +66,11 @@ await app.type("Tag name","test/annotated")
 await app.type("Tag message","Release notes")
 await app.press("Create & Push")
 await app.waitUntil(()=>app.texts().includes("Create & Push succeeded"))
-""")
-    assert git("cat-file","-t","refs/tags/test/annotated",cwd=remote)=="tag"
-    assert "Release notes" in git("cat-file","-p","refs/tags/test/annotated",cwd=remote)
-    assert git("rev-parse","refs/tags/test/annotated^{}",cwd=remote)==git("rev-parse","HEAD")
-    assert not git("tag","--list","test/seed",cwd=remote)
+    """)
+        assert git("cat-file","-t","refs/tags/test/annotated",cwd=remote)=="tag"
+        assert "Release notes" in git("cat-file","-p","refs/tags/test/annotated",cwd=remote)
+        assert git("rev-parse","refs/tags/test/annotated^{}",cwd=remote)==git("rev-parse","HEAD")
+        assert not git("tag","--list","test/seed",cwd=remote)
     assert git("rev-parse","--abbrev-ref","@{u}")=="origin/main"
     git("branch","local")
     def suite(name):
@@ -252,16 +256,48 @@ await app.waitUntil(()=>app.texts().includes("Remove remote succeeded"))
         drive("""
 await app.rightClick("Unmerged work")
 await app.chooseMenuItem("unmerged > Delete branch")
+await app.waitFor("Delete remote")
 await app.waitUntil(()=>app.texts().includes("origin · refs/heads/feature/remote-name"))
-await app.waitFor("Commits outside HEAD · 1")
-await app.press("Confirm deletion")
-await app.press("Force delete branch")
 await app.press("Delete remote")
 await app.press("Delete")
+await app.waitFor("Force delete")
+await app.press("Cancel")
+await app.waitUntil(()=>!app.texts().includes("Force delete"))
+""")
+        assert git("branch","--list","unmerged")
+        assert git("branch","--list","feature/remote-name",cwd=remote)
+        drive("""
+await app.rightClick("Unmerged work")
+await app.chooseMenuItem("unmerged > Delete branch")
+await app.waitFor("Delete remote")
+await app.press("Delete remote")
+await app.press("Delete")
+await app.waitFor("Force delete")
+await app.press("Force delete")
 await app.waitUntil(()=>app.texts().includes("Delete succeeded"))
 """)
         assert not git("branch","--list","unmerged")
         assert not git("branch","--list","feature/remote-name",cwd=remote)
+
+        # 远程已被他人更新时，本地删除成功，远程的租约检查应拒绝删除。
+        git("push","-q","origin","main:remote-advanced")
+        git("branch","--track","stale-local","origin/remote-advanced")
+        advanced=git("commit-tree","-m","Remote advanced","-p","main","main^{tree}",cwd=remote)
+        git("update-ref","refs/heads/remote-advanced",advanced,cwd=remote)
+        drive("""
+await app.press("Switch branch")
+await app.press("Actions stale-local")
+await app.chooseMenuItem("Delete branch")
+await app.waitFor("Delete remote")
+await app.press("Delete remote")
+await app.press("Delete")
+await app.waitFor("View errors")
+await app.press("View errors")
+await app.waitUntil(()=>app.texts().some(t=>t.includes("Local branch deleted.")))
+await app.press("OK")
+""")
+        assert not git("branch","--list","stale-local")
+        assert git("rev-parse","refs/heads/remote-advanced",cwd=remote)==advanced
 
     if suite("branches"):
         drive("""
@@ -286,7 +322,6 @@ await app.press("Actions {branch}")
 await app.chooseMenuItem("{title}")
 await app.wait(240)
 {enter}
-{'await app.press("Confirm deletion")' if action=="Delete" else ""}
 {'await app.keyboard.press("Enter")' if action=="Rename" else f'await app.press("{action}")'}
 await app.waitUntil(() => app.texts().includes("{action} succeeded"))
 await app.wait(350)

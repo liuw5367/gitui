@@ -1,6 +1,6 @@
-import { branchAction, resetModes, type Request } from "../git/branches";
+import { branchAction, BranchNeedsForce, resetModes, type Request } from "../git/branches";
 import type { Ref } from "../git/refs";
-import { deleteUpstream, pushTag, syncRef } from "../git/sync";
+import { verifyUpstream, pushTag, syncRef } from "../git/sync";
 import type { Workbench } from "./workbench";
 
 export interface BranchRunOptions {
@@ -39,8 +39,9 @@ export function runBranch(w: Workbench, req: Request, options: BranchRunOptions 
         if (req.action === "Push ref") w.focusAfterWrite(req.target.sha);
         return;
       }
-      if (remoteBranch)
-        await deleteUpstream(git, { ...req, confirmDelete: !!options.confirmDelete }, remoteBranch);
+      const remoteDestination = remoteBranch
+        ? await verifyUpstream(git, { ...req, confirmDelete: true }, remoteBranch)
+        : undefined;
       try {
         await branchAction(
           git,
@@ -56,9 +57,28 @@ export function runBranch(w: Workbench, req: Request, options: BranchRunOptions 
           options.autoStash ?? false,
         );
       } catch (err) {
-        if (remoteBranch)
-          throw Error("Remote branch deleted. Local deletion failed: " + String(err));
+        if (err instanceof BranchNeedsForce) {
+          w.dialog.set({
+            ...req,
+            forceDelete: true,
+            removeRemote: !!options.removeRemote,
+          });
+        }
         throw err;
+      }
+      if (remoteBranch && remoteDestination) {
+        try {
+          await syncRef(
+            git,
+            { ...req, action: "Delete remote branch", target: remoteBranch },
+            remoteDestination,
+          );
+        } catch (err) {
+          throw Error(
+            "Local branch deleted. Remote deletion did not complete; verify remote status. " +
+              String(err),
+          );
+        }
       }
       if (options.pushRemote) {
         w.transfer.set(git);

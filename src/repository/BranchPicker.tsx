@@ -286,50 +286,18 @@ function Confirm(p: { w: Workbench; request: Request }) {
   const switchAfterCreate = signal(req.switchAfterCreate ?? true);
   const message = signal("");
   const confirmDelete = signal(false),
-    removeRemote = signal(false);
+    removeRemote = signal(!!req.removeRemote);
   const local = req.action === "Delete" && req.target.kind === "Local" ? req.target : null;
   const upstream =
     local?.remote && local.destination?.startsWith("refs/heads/")
       ? w.refs().find((r) => r.kind === "Remotes" && r.full === local.trackingRef)
       : undefined;
-  const risk = signal<{ count: number; upstream: boolean } | null>(null);
-  const forceDelete = signal(false);
-  if (local) {
-    void w.read(
-      "Branch deletion",
-      async (git) => {
-        const count = async (base: string) => {
-          const value = Number(
-            (
-              await git.run([
-                "rev-list",
-                "--count",
-                base ? base + ".." + local.sha : local.sha,
-                "--",
-              ])
-            ).trim(),
-          );
-          if (!Number.isSafeInteger(value) || value < 0) throw Error("Invalid commit count");
-          return value;
-        };
-        const tracking = w.refs().find((r) => r.full === local.trackingRef);
-        return {
-          count: await count(req.sha),
-          upstream: !!tracking && (await count(tracking.sha)) > 0,
-        };
-      },
-      (value) => risk.set(value),
-    );
-    cleanup(() => w.cancel("Branch deletion"));
-  }
-  const needsForce = () => !!risk()?.count || !!risk()?.upstream;
   const network = req.action === "Push ref" || req.action === "Delete remote branch";
   const choices = () =>
     network && req.target.kind !== "Commit" ? refDestinations(req.target, w.remotes()) : [];
   const selectedRemote = signal(choices()[0]?.remote ?? "");
   const destination = () => choices().find((d) => d.remote === selectedRemote());
   const disabled = () =>
-    (!!local && (!risk() || !confirmDelete() || (needsForce() && !forceDelete()))) ||
     (network && !destination()) ||
     !!w.writing() ||
     w.busy().includes("Changes") ||
@@ -346,8 +314,8 @@ function Confirm(p: { w: Workbench; request: Request }) {
       mainline: parent(),
       switchAfterCreate: switchAfterCreate(),
       tagMessage: message(),
-      confirmDelete: confirmDelete(),
-      forceDelete: needsForce() && forceDelete(),
+      confirmDelete: !!local || confirmDelete(),
+      forceDelete: !!local && !!req.forceDelete,
       removeRemote: removeRemote(),
       upstream,
       autoStash: stash(),
@@ -362,7 +330,7 @@ function Confirm(p: { w: Workbench; request: Request }) {
         text={
           t(req.action === "Push ref" ? "Push" : req.action) +
           " · " +
-          (network || req.action === "Delete tag" ? req.target.name : req.head)
+          (network || req.action === "Delete tag" || local ? req.target.name : req.head)
         }
       />
       <If when={applyCommit}>
@@ -457,33 +425,14 @@ function Confirm(p: { w: Workbench; request: Request }) {
         />
       </If>
       <If when={local}>
-        <If when={risk()}>
-          {(value) => (
-            <Label
-              text={t("Commits outside HEAD") + " · " + value().count}
-              tone={value().count ? "negative" : "muted"}
-            />
-          )}
-        </If>
-        <If when={risk()?.upstream}>
-          <Label text={t("Not merged into upstream")} tone="negative" />
-        </If>
-        <If when={needsForce()}>
-          <View class="flex-row">
-            <Check
-              label="Force delete branch"
-              checked={forceDelete()}
-              action={() => forceDelete.set(!forceDelete())}
-            />
-          </View>
-        </If>
-        <View class="flex-row">
-          <Check
-            label="Confirm deletion"
-            checked={!!confirmDelete()}
-            action={() => confirmDelete.set(!confirmDelete())}
+        <If when={req.forceDelete}>
+          <Label
+            text={t(
+              "This branch contains commits not merged into HEAD or its upstream. Force deletion may leave them without a branch reference.",
+            )}
+            tone="negative"
           />
-        </View>
+        </If>
         <View class="flex-row">
           <Check
             label="Delete remote"
@@ -596,7 +545,14 @@ function Confirm(p: { w: Workbench; request: Request }) {
         <Button
           dialog
           primary
-          label={req.action === "Push ref" ? "Push" : req.action}
+          label={
+            req.action === "Delete" && req.forceDelete
+              ? "Force delete"
+              : req.action === "Push ref"
+                ? "Push"
+                : req.action
+          }
+          tone={req.action === "Delete" && req.forceDelete ? "negative" : undefined}
           disabled={disabled()}
           action={() => execute()}
         />

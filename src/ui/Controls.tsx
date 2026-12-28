@@ -160,34 +160,39 @@ export function Button(p: {
         opacity: !p.loading && locked() ? 0.48 : 1,
         borderWidth: p.secondary ? 1 : undefined,
         borderColor: p.secondary ? colors().line : undefined,
-        backgroundColor: p.primary
-          ? colors().accent
-          : p.tone === "negative"
-            ? colors().removal
-            : p.selected
-              ? colors().selected
-              : p.secondary
-                ? colors().canvas
-                : p.dialog
-                  ? colors().chip
-                  : undefined,
+        backgroundColor:
+          p.primary && p.tone === "negative"
+            ? colors().negative
+            : p.primary
+              ? colors().accent
+              : p.tone === "negative"
+                ? colors().removal
+                : p.selected
+                  ? colors().selected
+                  : p.secondary
+                    ? colors().canvas
+                    : p.dialog
+                      ? colors().chip
+                      : undefined,
       }}
       hoverStyle={
         locked()
           ? undefined
-          : p.primary
-            ? { backgroundColor: colors().accentHover }
-            : p.selected
-              ? { backgroundColor: colors().selectedHover }
-              : p.tone === "negative"
-                ? { opacity: 0.8 }
-                : {
-                    backgroundColor: p.dialog
-                      ? colors().line
-                      : p.secondary
-                        ? colors().sidebar
-                        : colors().chip,
-                  }
+          : p.primary && p.tone === "negative"
+            ? { opacity: 0.8 }
+            : p.primary
+              ? { backgroundColor: colors().accentHover }
+              : p.selected
+                ? { backgroundColor: colors().selectedHover }
+                : p.tone === "negative"
+                  ? { opacity: 0.8 }
+                  : {
+                      backgroundColor: p.dialog
+                        ? colors().line
+                        : p.secondary
+                          ? colors().sidebar
+                          : colors().chip,
+                    }
       }
       activeStyle={locked() ? undefined : { opacity: 0.65 }}
       onPress={() => {

@@ -291,7 +291,6 @@ await app.waitFor("Show All (14)")
 await app.rightClick("id:history-list >> Secondary")
 await app.chooseMenuItem("extra > Delete branch")
 await app.wait(250)
-await app.press("Confirm deletion")
 await app.press("Delete")
 await app.waitUntil(()=>app.texts().includes("Delete succeeded"))
 // 删除分支会按现有工作台约定重置导航，重新打开同一提交核对刷新结果。

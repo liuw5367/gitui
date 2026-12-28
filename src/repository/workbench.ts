@@ -30,7 +30,7 @@ import type { Rewrite, RestorePoint } from "../git/rewrite";
 import { pending, type Pending } from "../git/operation";
 import type { Remote } from "../git/remotes";
 import { refDestinations, remotes, type SyncRequest } from "../git/sync";
-import type { Action, Request, Target } from "../git/branches";
+import { BranchNeedsForce, type Action, type Request, type Target } from "../git/branches";
 import { runBranch } from "./branchRun";
 import { snapshot, contents } from "../git/snapshot";
 import { Git } from "../git/executor";
@@ -414,6 +414,11 @@ export class Workbench extends Session {
       this.notice.set(label + " succeeded");
       if (!preserveChecks) this.checkFiles(new Set());
     } catch (e) {
+      if (e instanceof BranchNeedsForce) {
+        // 普通删除的合并检查未通过，等待二次确认，不记录为写入失败。
+        this.operations.update((rows) => rows.filter((row) => row.id !== operationId));
+        return;
+      }
       if (!this.disposed) {
         diagnostic("write.failed", { error: e, ms: Date.now() - operation.at });
         this.finishOperation(operationId, "Failed", String(e));

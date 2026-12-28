@@ -3,7 +3,7 @@ import { pending } from "./operation";
 import { changes } from "./changes";
 import type { Commit } from "./parse";
 import { checkRestore } from "./recovery";
-import type { Git } from "./executor";
+import { GitFailure, type Git } from "./executor";
 import { references, type Ref } from "./refs";
 
 export interface Base {
@@ -55,7 +55,11 @@ export interface Request extends Base {
   tagMessage?: string;
   confirmDelete?: boolean;
   forceDelete?: boolean;
+  removeRemote?: boolean;
 }
+
+// 只有合并检查未通过时才允许用户再次确认强制删除。
+export class BranchNeedsForce extends Error {}
 
 export async function verify(git: Git, request: Base) {
   if (await pending(git)) throw Error("Finish or abort the current operation first.");
@@ -180,10 +184,30 @@ export async function branchAction(
     return git.run(["branch", "-m", "--", target.name, name]);
   }
   if (action === "Delete" && target.kind === "Local" && !target.current && request.confirmDelete) {
-    // -d 有上游时只检查上游，另行保证普通删除不会丢掉当前 HEAD 尚未包含的提交。
     if (!request.forceDelete) {
       if (!request.sha) throw Error("No HEAD to compare.");
-      await git.run(["merge-base", "--is-ancestor", target.sha, request.sha]);
+      // 工作树占用不能通过强制删除解决，须在合并检查之前报告。
+      const worktree = await git.run([
+        "for-each-ref",
+        "--format=%(refname)%00%(worktreepath)",
+        target.full,
+      ]);
+      if (
+        worktree
+          .split("\n")
+          .some((line) => line.startsWith(target.full + "\0") && line.slice(target.full.length + 1))
+      )
+        throw Error("Branch is checked out in another worktree.");
+      // Git 的 -d 优先检查上游。另检查 HEAD，避免丢失当前分支尚未包含的提交。
+      const upstream = now.refs.find((ref) => ref.full === target.trackingRef);
+      for (const base of new Set([request.sha, ...(upstream ? [upstream.sha] : [])])) {
+        try {
+          await git.run(["merge-base", "--is-ancestor", target.sha, base]);
+        } catch (error) {
+          if (error instanceof GitFailure && error.code === 1) throw new BranchNeedsForce();
+          throw error;
+        }
+      }
     }
     return git.run(["branch", request.forceDelete ? "-D" : "-d", "--", target.name]);
   }
