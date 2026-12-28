@@ -260,7 +260,7 @@ export function OutputLog(p: {
           />
           <Button
             compact
-            icon="X"
+            icon="Trash2"
             label="Clear"
             disabled={filtering() || !w.operations().some((op) => op.state !== "Running")}
             action={() => {
