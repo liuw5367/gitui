@@ -8,6 +8,7 @@ import { selectedLines, segments } from "./hunkLists";
 import { sliceId, rowIdentity } from "../ui/files/tree";
 import { windows } from "../platform";
 import { shortcutLabel } from "../settings/shortcuts";
+import { folderSummaries } from "../ui/files/appearance";
 import { fileMenu } from "./WorkingFileActions";
 import type { HistoryPatch } from "../git/historyPatch";
 import { openExternalFile } from "../ui/files/ExternalFileActions";
@@ -1050,6 +1051,7 @@ function FilesPanel(p: { w: Workbench; gutter: number }) {
       .flat()
       .map((path) => ({ source: "work" as const, status: "", path })),
   ]);
+  const folderChanges = computed(() => folderSummaries(rows()));
   const shortcuts = computed(() => workingFileKeys(settings().keys));
   const menu = fileMenu(w);
   function context(row: Row) {
@@ -1077,6 +1079,7 @@ function FilesPanel(p: { w: Workbench; gutter: number }) {
         gutter={p.gutter}
         root={w.repo.root}
         groups={[{ title: "Working tree", listId: "default", heading: true, files: rows() }]}
+        folderChanges={folderChanges()}
         current={w.editorTabs().find((f) => f.path === w.editorPath())}
         select={(f) =>
           changes().get(f.path)?.source === "conflict"

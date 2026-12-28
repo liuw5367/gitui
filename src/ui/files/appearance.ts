@@ -1,3 +1,4 @@
+import type { Tone } from "../../design/theme";
 import type { IconName } from "../Icon";
 import type { Change } from "../../git/parse";
 
@@ -53,4 +54,77 @@ export function statusTone(status?: string) {
     default:
       return "accent";
   }
+}
+
+export interface FolderSummary {
+  count: number;
+  tone: Tone;
+  kinds: { status: string; count: number }[];
+}
+
+export function statusTitle(status: string) {
+  switch (status) {
+    case "M":
+      return "Modified";
+    case "A":
+      return "Added";
+    case "D":
+      return "Deleted";
+    case "R":
+      return "Renamed";
+    case "C":
+      return "Copied";
+    case "T":
+      return "Type changed";
+    case "U":
+      return "Conflicts";
+    default:
+      return status;
+  }
+}
+
+const summaryKinds = ["M", "A", "D", "R", "C", "T", "U"];
+const modifiedKinds = ["M", "R", "C", "T"];
+
+// 目录标记基于工作区文件树实际展示的行，同一路径只计一次，并累加到全部祖先目录。
+export function folderSummaries(files: { path: string; status?: string }[]) {
+  const unique = new Map<string, string>();
+  for (const file of files) {
+    if (!file.status || file.path.endsWith("/")) continue;
+    unique.set(file.path, statusLabel(file.status));
+  }
+  const totals = new Map<string, Map<string, number>>();
+  for (const [path, status] of unique) {
+    for (let i = path.indexOf("/"); i >= 0; i = path.indexOf("/", i + 1)) {
+      const directory = path.slice(0, i + 1);
+      let kinds = totals.get(directory);
+      if (!kinds) totals.set(directory, (kinds = new Map()));
+      kinds.set(status, (kinds.get(status) ?? 0) + 1);
+    }
+  }
+  const result = new Map<string, FolderSummary>();
+  for (const [directory, kinds] of totals) {
+    let count = 0;
+    for (const value of kinds.values()) count += value;
+    const tone: Tone = kinds.has("U")
+      ? "negative"
+      : modifiedKinds.some((status) => kinds.has(status))
+        ? "modified"
+        : kinds.has("D")
+          ? "negative"
+          : kinds.has("A")
+            ? "positive"
+            : "accent";
+    const ordered = [...kinds].sort(([a], [b]) => {
+      const left = summaryKinds.indexOf(a);
+      const right = summaryKinds.indexOf(b);
+      return (left < 0 ? summaryKinds.length : left) - (right < 0 ? summaryKinds.length : right);
+    });
+    result.set(directory, {
+      count,
+      tone,
+      kinds: ordered.map(([status, count]) => ({ status, count })),
+    });
+  }
+  return result;
 }

@@ -10,7 +10,7 @@ import { run } from "process";
 import { Hint } from "../Controls";
 import { chinese, t } from "../../settings/i18n";
 import { ChangeStats } from "./ChangeStats";
-import { fileIcon, statusLabel, statusTone } from "./appearance";
+import { fileIcon, statusLabel, statusTitle, statusTone, type FolderSummary } from "./appearance";
 import { cleanup, computed, effect, List, signal, untracked, View } from "nsh";
 import { Input } from "nsh/base";
 import type { ViewRef, InputRef, ListRef, Modifiers } from "nsh/types";
@@ -48,6 +48,7 @@ export async function reveal(paths: string[]) {
 
 export function FileTree(p: {
   groups: Group[];
+  folderChanges?: Map<string, FolderSummary>;
   changeMode?: { disabled: boolean; toggle: () => void };
   compactSearch?: boolean;
   onReviewOrder?: (files: Change[]) => void;
@@ -87,6 +88,18 @@ export function FileTree(p: {
   root?: string;
 }) {
   const copy = useCopy();
+  const summaryOf = (row: Row) =>
+    !row.file && row.directory ? p.folderChanges?.get(row.directory) : undefined;
+  const summaryText = (summary: FolderSummary) =>
+    [
+      t("Changed files") + " " + summary.count,
+      ...summary.kinds.map((kind) => t(statusTitle(kind.status)) + " " + kind.count),
+    ].join(" · ");
+  const rowTooltip = (row: Row) => {
+    const base = row.file?.path ?? row.directory ?? row.title;
+    const summary = summaryOf(row);
+    return summary ? base + " · " + summaryText(summary) : base;
+  };
   // resetKey 表达式会订阅工作台状态；后台刷新只更新数据而键值不变，不能据此清空用户的展开状态。
   const resetKey = signal<string | undefined>(undefined);
   const saved = p.state;
@@ -861,7 +874,7 @@ export function FileTree(p: {
                 accessibilityLabel={row().file?.path ?? row().title}
                 tooltip={
                   row().file || row().directory || row().custom ? (
-                    <Hint literal label={row().file?.path ?? row().directory ?? row().title} />
+                    <Hint literal label={rowTooltip(row())} />
                   ) : undefined
                 }
                 class={
@@ -1078,6 +1091,30 @@ export function FileTree(p: {
                         tone={statusTone(file().status)}
                       />
                     </>
+                  )}
+                </If>
+                <If when={summaryOf(row())}>
+                  {(summary) => (
+                    <View
+                      testID={"folder-changes:" + row().directory}
+                      class="flex-row items-center gap-1"
+                      style={{ flexShrink: 0 }}
+                    >
+                      <View
+                        style={{
+                          width: 6,
+                          height: 6,
+                          borderRadius: 3,
+                          backgroundColor: colors()[summary().tone],
+                        }}
+                      />
+                      <Label
+                        text={summary().count > 99 ? "99+" : String(summary().count)}
+                        size="small"
+                        bold
+                        tone={summary().tone}
+                      />
+                    </View>
                   )}
                 </If>
               </View>

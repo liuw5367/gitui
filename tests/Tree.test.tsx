@@ -252,3 +252,53 @@ test("file headings do not add a directory level and repository folders start co
   ]);
   expect(opened[2].open).toBe(false);
 });
+
+import { folderSummaries } from "../src/ui/files/appearance";
+test("folder summaries aggregate unique descendant changes with status priority", () => {
+  const map = folderSummaries([
+    { path: "src/app.ts", status: "M" },
+    { path: "src/app.ts", status: "M" },
+    { path: "src/lib/util.ts", status: "?" },
+    { path: "src/lib/deep/x.ts", status: "D" },
+    { path: "src-other/a.ts", status: "M" },
+    { path: "clean/b.ts", status: "" },
+    { path: "empty/", status: "?" },
+    { path: "lib/x.ts", status: "U" },
+    { path: "lib/y.ts", status: "M" },
+    { path: "new/a.ts", status: "A" },
+  ]);
+  expect(map.get("src/")).toEqual({
+    count: 3,
+    tone: "modified",
+    kinds: [
+      { status: "M", count: 1 },
+      { status: "A", count: 1 },
+      { status: "D", count: 1 },
+    ],
+  });
+  expect(map.get("src/lib/")).toEqual({
+    count: 2,
+    tone: "negative",
+    kinds: [
+      { status: "A", count: 1 },
+      { status: "D", count: 1 },
+    ],
+  });
+  expect(map.get("src/lib/deep/")?.count).toBe(1);
+  expect(map.get("src-other/")?.count).toBe(1);
+  expect(map.get("lib/")).toEqual({
+    count: 2,
+    tone: "negative",
+    kinds: [
+      { status: "M", count: 1 },
+      { status: "U", count: 1 },
+    ],
+  });
+  expect(map.get("new/")).toEqual({
+    count: 1,
+    tone: "positive",
+    kinds: [{ status: "A", count: 1 }],
+  });
+  expect(map.has("clean/")).toBe(false);
+  expect(map.has("empty/")).toBe(false);
+});
