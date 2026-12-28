@@ -353,7 +353,7 @@ export function Segments(p: {
                   height: layout.segment,
                   borderRadius: layout.radius,
                   opacity: item() === p.disabled ? 0.45 : 1,
-                  backgroundColor: p.value === item() ? colors().selected : undefined,
+                  backgroundColor: p.value === item() ? colors().canvas : undefined,
                 }}
               >
                 <Label text={t(item())} size="meta" bold={p.value === item()} />
