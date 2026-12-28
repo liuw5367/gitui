@@ -19,19 +19,16 @@ import type { Workbench } from "./workbench";
 export function fileMenu(w: Workbench) {
   const copy = useCopy();
   return (path: string, folder: boolean, tab = false) => {
-    const menu: MenuItem[] = [];
     const busy = !!w.writing() || !!w.fileRequest();
-    const add = (label: string, onSelect: () => void) =>
-      menu.push({
-        label: t(label),
-        disabled: busy,
-        onSelect: () => {
-          if (!w.writing() && !w.fileRequest()) onSelect();
-        },
-      });
-    const request = (action: Operation) =>
-      !windows &&
-      menu.push({
+    const item = (label: string, onSelect: () => void): MenuItem => ({
+      label: t(label),
+      disabled: busy,
+      onSelect: () => {
+        if (!w.writing() && !w.fileRequest()) onSelect();
+      },
+    });
+    const request = (action: Operation): MenuItem | false =>
+      !windows && {
         label: t(action),
         shortcut: tab ? undefined : workingFileKeys(settings().keys).get(action),
         disabled: busy,
@@ -39,100 +36,124 @@ export function fileMenu(w: Workbench) {
         onSelect: () => {
           if (!w.writing() && !w.fileRequest()) w.fileRequest.set({ action, path, folder });
         },
-      });
+      };
     const report = (error: unknown) => w.errors.update((e) => ({ ...e, Files: String(error) }));
     const absolute = w.repo.root + "/" + path;
-    if (folder) {
-      request("New File…");
-      request("New Folder…");
-      if (path)
-        add("Filter History by Directory", () => {
-          w.switchPanel("Changes");
-          w.options.set({ ...w.options(), path });
-          w.applyFilters();
-        });
-    } else {
-      const local = w.files().find((f) => f.path === path);
-      if (!tab)
-        add("Open", () =>
-          local?.source === "conflict" ? w.showInChanges(path) : w.openEditor(path),
-        );
-      if (tab) {
-        add("Reveal in Files", () => {
-          w.openEditor(path);
-          w.revealSequence.update((n) => n + 1);
-        });
-        if (!windows)
-          add(
-            "Reveal in Finder",
-            () => void openExternalFile(w.repo.root, path, true).catch(report),
-          );
-        menu.push({ type: "separator" });
-        add("Copy names", () => void copy(path.split("/").pop()!));
-        add("Copy relative paths", () => void copy(path));
-        add("Copy absolute paths", () => void copy(absolute));
-      }
-      if (!windows) {
-        menu.push({ type: "separator" });
-        add("Open with default app", () => void openExternalFile(w.repo.root, path).catch(report));
-        add(
-          "Open With…",
-          () =>
-            void Picker.openFile({
-              title: t("Open With…"),
-              directory: "/Applications",
-              filters: [{ name: t("Applications"), extensions: ["app"] }],
-            })
-              .then(async (app) => {
-                if (!app) return;
-                if (!app.startsWith("/") || !app.endsWith(".app"))
-                  throw Error(t("Choose an application"));
-                const result = await run(macTools.open, ["-a", app, absolute], {
-                  timeoutMs: 10000,
-                });
-                if (result.code) throw Error(result.stderr || t("Could not open file"));
+    const local = folder ? undefined : w.files().find((f) => f.path === path);
+    const file = local ?? { path, status: "", source: "work" as const };
+    const openWith: MenuItem[] = windows
+      ? []
+      : [
+          item(
+            "Open with default app",
+            () => void openExternalFile(w.repo.root, path).catch(report),
+          ),
+          item(
+            "Open With…",
+            () =>
+              void Picker.openFile({
+                title: t("Open With…"),
+                directory: "/Applications",
+                filters: [{ name: t("Applications"), extensions: ["app"] }],
               })
-              .catch(report),
-        );
-        menu.push({ type: "separator" });
-      }
-      const file = local ?? { path, status: "", source: "work" as const };
-      menu.push({ type: "separator" });
-      if (local) add("Show in Changes", () => w.showInChanges(path));
-      if (local?.source !== "untracked" && local?.source !== "conflict" && local?.status !== "A") {
-        if (w.headSha())
-          add("Compare with HEAD", () => {
-            w.switchPanel("Changes");
-            w.compareLocal(file, "HEAD → Working Tree", true);
-          });
-        add("Show File History", () => w.follow(file));
-        if (!file.binary && !imagePath(path))
-          add("Annotate with Git Blame", () => {
-            w.switchPanel("Changes");
-            w.compareLocal(file, "Annotate with Git Blame", true);
-          });
-      }
-    }
-    if (windows) return menuGroups(menu);
-    menu.push({ type: "separator" });
-    const directory = folder ? absolute : absolute.slice(0, absolute.lastIndexOf("/"));
-    add(
-      "Open in Terminal",
-      () =>
+                .then(async (app) => {
+                  if (!app) return;
+                  if (!app.startsWith("/") || !app.endsWith(".app"))
+                    throw Error(t("Choose an application"));
+                  const result = await run(macTools.open, ["-a", app, absolute], {
+                    timeoutMs: 10000,
+                  });
+                  if (result.code) throw Error(result.stderr || t("Could not open file"));
+                })
+                .catch(report),
+          ),
+        ];
+    const openWithMenu: MenuItem[] = openWith.length
+      ? [{ label: t("Open With"), disabled: busy, submenu: openWith }]
+      : [];
+    const terminal = (): MenuItem =>
+      item("Open in Terminal", () => {
+        const directory = folder ? absolute : absolute.slice(0, absolute.lastIndexOf("/"));
         void run(macTools.open, ["-b", "com.apple.Terminal", directory])
           .then((result) => {
             if (result.code) report(result.stderr);
           })
-          .catch(report),
-    );
-    if (path) {
-      menu.push({ type: "separator" });
-      request("Rename…");
-      request("Duplicate…");
-      menu.push({ type: "separator" });
-      request("Move to Trash…");
+          .catch(report);
+      });
+    const history: MenuItem[] = [];
+    if (local) history.push(item("Show in Changes", () => w.showInChanges(path)));
+    if (local?.source !== "untracked" && local?.source !== "conflict" && local?.status !== "A") {
+      if (w.headSha())
+        history.push(
+          item("Compare with HEAD", () => {
+            w.switchPanel("Changes");
+            w.compareLocal(file, "HEAD → Working Tree", true);
+          }),
+        );
+      history.push(item("Show File History", () => w.follow(file)));
+      if (!file.binary && !imagePath(path))
+        history.push(
+          item("Annotate with Git Blame", () => {
+            w.switchPanel("Changes");
+            w.compareLocal(file, "Annotate with Git Blame", true);
+          }),
+        );
     }
-    return menuGroups(menu);
+    if (folder) {
+      return menuGroups(
+        [request("New File…"), request("New Folder…")],
+        path
+          ? [
+              item("Filter Changes by Directory", () => {
+                w.switchPanel("Changes");
+                w.options.set({ ...w.options(), path });
+                w.applyFilters();
+              }),
+            ]
+          : [],
+        windows ? [] : [terminal()],
+        path ? [request("Rename…"), request("Duplicate…")] : [],
+        path ? [request("Move to Trash…")] : [],
+      );
+    }
+    if (tab) {
+      return menuGroups(
+        [
+          item("Reveal in Files", () => {
+            w.openEditor(path);
+            w.revealSequence.update((n) => n + 1);
+          }),
+          windows
+            ? false
+            : item(
+                "Reveal in Finder",
+                () => void openExternalFile(w.repo.root, path, true).catch(report),
+              ),
+        ],
+        [
+          {
+            label: t("Copy"),
+            disabled: busy,
+            submenu: [
+              item("Copy names", () => void copy(path.split("/").pop()!)),
+              item("Copy relative paths", () => void copy(path)),
+              item("Copy absolute paths", () => void copy(absolute)),
+            ],
+          },
+        ],
+        openWithMenu,
+        history,
+        [request("Move to Trash…")],
+      );
+    }
+    if (windows) return menuGroups(openWithMenu, history);
+    return menuGroups(
+      openWithMenu,
+      history,
+      [terminal()],
+      path ? [request("Rename…"), request("Duplicate…")] : [],
+      path ? [request("Move to Trash…")] : [],
+    );
   };
 }
 export function FileDialog(p: {

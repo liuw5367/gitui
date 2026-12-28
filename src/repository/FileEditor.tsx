@@ -1,5 +1,5 @@
 import { command } from "../settings/commands";
-import { fileActions } from "../ui/menu";
+import { menuGroups } from "../ui/menu";
 import { DocumentModes, type DocumentMode } from "../ui/files/DocumentModes";
 import { splitPreference } from "../ui/split";
 import { mergeScroll } from "../ui/diff/mergeScroll";
@@ -32,7 +32,7 @@ import { cleanup, effect, untracked, keymap, signal, Scroll, View } from "nsh";
 import { exists, writeFile } from "fs/promises";
 import { FeedbackContext } from "../ui/Feedback";
 import { CopyButton } from "../ui/Copy";
-import { Menu, FileDialog } from "nsh/desktop";
+import { Menu, FileDialog, type MenuItem } from "nsh/desktop";
 import { Editor, DiffView, type EditorRef } from "nsh/base";
 import type { ContextMenuEvent, ViewRef } from "nsh/types";
 import { UnsupportedDocument, openDocument, saveDocument, type Document } from "../git/editor";
@@ -426,31 +426,31 @@ export function FileEditor(p: {
     const i = list.findIndex((t) => t.path === file.path);
     if (i === -1) return;
     const busy = !!w.writing();
-    void Menu.popup(
-      fileActions(menu(file.path, false, true), [
-        {
-          label: t("Close"),
-          shortcut: current()?.path === file.path ? "mod+w" : undefined,
-          disabled: busy,
-          onSelect: () => closeTab(file),
-        },
-        { type: "separator" },
-        { label: t("Close left"), disabled: busy || i === 0, onSelect: () => closeLeft(file) },
-        {
-          label: t("Close right"),
-          disabled: busy || i === list.length - 1,
-          onSelect: () => closeRight(file),
-        },
-        {
-          label: t("Close others"),
-          disabled: busy || list.length === 1,
-          onSelect: () => closeOthers(file),
-        },
-        { type: "separator" },
-        { label: t("Close all"), disabled: busy, onSelect: closeAll },
-      ]),
-      e.pagePosition,
-    ).catch((err) => w.errors.update((old) => ({ ...old, Menu: String(err) })));
+    const closing: MenuItem[] = [
+      {
+        label: t("Close"),
+        shortcut: current()?.path === file.path ? "mod+w" : undefined,
+        disabled: busy,
+        onSelect: () => closeTab(file),
+      },
+      { type: "separator" },
+      { label: t("Close left"), disabled: busy || i === 0, onSelect: () => closeLeft(file) },
+      {
+        label: t("Close right"),
+        disabled: busy || i === list.length - 1,
+        onSelect: () => closeRight(file),
+      },
+      {
+        label: t("Close others"),
+        disabled: busy || list.length === 1,
+        onSelect: () => closeOthers(file),
+      },
+      { type: "separator" },
+      { label: t("Close all"), disabled: busy, onSelect: closeAll },
+    ];
+    void Menu.popup(menuGroups(closing, menu(file.path, false, true)), e.pagePosition).catch(
+      (err) => w.errors.update((old) => ({ ...old, Menu: String(err) })),
+    );
   }
   function modified(file: Change) {
     return current()?.path === file.path ? dirty() : w.fileDrafts.has(file.path);

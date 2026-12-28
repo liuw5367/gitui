@@ -961,25 +961,29 @@ export function FileTree(p: {
                     : row().directory;
                   const root = p.root;
                   const absolute = paths.map((item) => root + "/" + item);
+                  const copying: MenuItem[] = [];
+                  if (paths.length) {
+                    copying.push(
+                      {
+                        label: t("Copy names"),
+                        onSelect: () =>
+                          void copy(paths.map((item) => item.split("/").pop()).join("\n")),
+                      },
+                      {
+                        label: t("Copy relative paths"),
+                        onSelect: () => void copy(paths.join("\n")),
+                      },
+                    );
+                    if (root)
+                      copying.push({
+                        label: t("Copy absolute paths"),
+                        onSelect: () => void copy(absolute.join("\n")),
+                      });
+                  }
                   void Menu.popup(
                     fileActions(
                       actions,
-                      [
-                        !!paths.length && {
-                          label: t("Copy names"),
-                          onSelect: () =>
-                            void copy(paths.map((item) => item.split("/").pop()).join("\n")),
-                        },
-                        !!paths.length && {
-                          label: t("Copy relative paths"),
-                          onSelect: () => void copy(paths.join("\n")),
-                        },
-                        !!root &&
-                          !!paths.length && {
-                            label: t("Copy absolute paths"),
-                            onSelect: () => void copy(absolute.join("\n")),
-                          },
-                      ],
+                      [!!copying.length && { label: t("Copy"), submenu: copying }],
                       [
                         !!root &&
                           !!paths.length &&
@@ -990,7 +994,7 @@ export function FileTree(p: {
                               void reveal(absolute).catch((error) => p.error?.(String(error))),
                           },
                         !!directory && {
-                          label: t("Filter by directory"),
+                          label: t("Filter Files in Directory"),
                           onSelect: () => search(directory),
                         },
                       ],
