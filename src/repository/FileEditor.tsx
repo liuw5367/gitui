@@ -1,3 +1,4 @@
+import { settings } from "../settings/store";
 import { selectedLines, useRemoteLink } from "./remoteLink";
 import { command } from "../settings/commands";
 import { menuGroups } from "../ui/menu";
@@ -467,7 +468,7 @@ export function FileEditor(p: {
     if (w.lastClosed())
       closing.push({
         label: t("Reopen Closed Tab"),
-        shortcut: shortcutLabel("reopenTab"),
+        shortcut: settings().keys.reopenTab || undefined,
         disabled: busy,
         onSelect: () => {
           const path = w.lastClosed();
