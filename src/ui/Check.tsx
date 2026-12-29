@@ -1,4 +1,4 @@
-import { Checkbox } from "nsh/base";
+import { Checkbox } from "nsh-ui";
 import { colorScheme } from "nsh";
 import { colors, focusRing } from "../design/theme";
 import { t } from "../settings/i18n";
@@ -49,7 +49,7 @@ export function Check(p: {
       style={{ flexShrink: 1, minHeight: 18 }}
       indicatorClass="items-center justify-center"
       indicatorStyle={boxStyle(p.checked)}
-      indicator={<Mark state={p.checked} />}
+      markStyle={{ width: 12, height: 12 }}
       onChange={() => p.action()}
     >
       <Label text={t(p.label)} size={p.small ? "meta" : "body"} />
