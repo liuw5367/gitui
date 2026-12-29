@@ -27,6 +27,7 @@ import {
   Hint,
   Label,
   ListStatus,
+  FilterField,
   searchStyle,
   Segments,
   SelectControl,
@@ -209,15 +210,16 @@ function Examples() {
           </Each>
         </View>
         <View class="flex-row items-center gap-3">
-          <View class="flex-1 rounded-md" style={{ backgroundColor: colors().sidebar }}>
+          <FilterField>
             <Input
+              class="flex-1"
               accessibilityLabel="Gallery search"
               placeholder="Filter files"
               value={query()}
               onChange={(e) => query.set(e.value)}
               style={searchStyle()}
             />
-          </View>
+          </FilterField>
           <Input
             class="flex-1"
             accessibilityLabel="Gallery branch"

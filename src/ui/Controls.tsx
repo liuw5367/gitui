@@ -1,3 +1,4 @@
+import type { JSX } from "nsh/types";
 import { monoFamily } from "../platform";
 import { Spinner } from "./Spinner";
 import { Select, Tooltip, type SelectItem } from "nsh/base";
@@ -55,6 +56,18 @@ export function ListStatus(p: {
             : p.error || (p.filtered ? t(p.noMatch ?? "No results") : t(p.empty))
         }
       />
+    </View>
+  );
+}
+
+export function FilterField(p: { children?: JSX.Element }) {
+  return (
+    <View
+      class="flex-row flex-1 items-center gap-1 px-1.5 rounded-md"
+      style={{ backgroundColor: colors().canvas }}
+    >
+      <Icon name="Search" size={glyph.small} color={colors().muted} />
+      {p.children}
     </View>
   );
 }

@@ -15,7 +15,7 @@ import { cleanup, computed, effect, List, signal, untracked, View } from "nsh";
 import { Input } from "nsh/base";
 import type { ViewRef, InputRef, ListRef, Modifiers } from "nsh/types";
 import { colors, glyph, layout, transition } from "../../design/theme";
-import { searchStyle, Button, Label, ListStatus } from "../Controls";
+import { FilterField, searchStyle, Button, Label, ListStatus } from "../Controls";
 import { Icon } from "../Icon";
 import { useCopy } from "../Copy";
 import {
@@ -582,11 +582,7 @@ export function FileTree(p: {
           </View>
         </If>
         <If when={!compact() || finding() || !!query()}>
-          <View
-            class="flex-row flex-1 items-center gap-1 px-1.5 rounded-md"
-            style={{ backgroundColor: colors().canvas }}
-          >
-            <Icon name="Search" size={glyph.small} color={colors().muted} />
+          <FilterField>
             <Input
               ref={(node) => {
                 searchInput = node;
@@ -626,7 +622,7 @@ export function FileTree(p: {
               onChange={(e) => search(e.value)}
               style={searchStyle()}
             />
-          </View>
+          </FilterField>
         </If>
         <If when={p.changeMode}>
           {(mode) => (

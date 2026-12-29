@@ -13,7 +13,7 @@ import { cleanup, computed, effect, signal, Scroll, View } from "nsh";
 import { Menu } from "nsh/desktop";
 import { Input } from "nsh/base";
 import { colors } from "../design/theme";
-import { searchStyle, Hint, Label } from "../ui/Controls";
+import { FilterField, searchStyle, Hint, Label } from "../ui/Controls";
 import { Icon } from "../ui/Icon";
 import type { Workbench } from "./workbench";
 
@@ -169,13 +169,18 @@ export function Branches(p: { openLinked: (path: string) => void; w: Workbench; 
   );
   return (
     <View class="flex-1 gap-2">
-      <Input
-        accessibilityLabel="Search branches and tags"
-        placeholder={t("Search branches, tags and paths")}
-        value={query()}
-        onChange={(e) => query.set(e.value)}
-        style={searchStyle()}
-      />
+      <View class="flex-row">
+        <FilterField>
+          <Input
+            class="flex-1"
+            accessibilityLabel="Search branches and tags"
+            placeholder={t("Search branches, tags and paths")}
+            value={query()}
+            onChange={(e) => query.set(e.value)}
+            style={searchStyle()}
+          />
+        </FilterField>
+      </View>
       <Scroll class="flex-1" style={{ marginRight: -p.gutter }}>
         <View style={{ paddingRight: p.gutter }}>
           <Each of={["Favorites", "Recent branches", "Local", "Remotes", "Tags"]}>
