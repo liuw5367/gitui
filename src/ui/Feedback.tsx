@@ -1,10 +1,9 @@
 import { t } from "../settings/i18n";
-import { Hint } from "./Controls";
-import { cleanup, context, signal, View } from "nsh";
+import { context, effect, signal, View } from "nsh";
+import { ThemeScope, Toaster, toast, setTranslator } from "nsh-ui";
 import type { JSX } from "nsh/types";
 import { colors } from "../design/theme";
-import { Icon } from "./Icon";
-import { Button, Label } from "./Controls";
+import { Button } from "./Controls";
 
 export type FeedbackKind = "success" | "warning" | "error";
 type FeedbackAction = { label: string; run: () => void };
@@ -17,85 +16,66 @@ export type Notify = (
 export const FeedbackContext = context<Notify>(() => {});
 
 const appearance = {
-  success: { icon: "CircleCheck", color: "positive", surface: "addition" },
-  warning: { icon: "CircleAlert", color: "modified", surface: "warningSurface" },
-  error: { icon: "X", color: "negative", surface: "removal" },
+  success: { color: "positive", surface: "addition", duration: 2400 },
+  warning: { color: "modified", surface: "warningSurface", duration: 4000 },
+  error: { color: "negative", surface: "removal", duration: 6000 },
 } as const;
 
 export function Feedback(p: { render: () => JSX.Element }) {
   const Content = p.render;
-  const note = signal<{
-    text: string;
-    kind: FeedbackKind;
-    duration: number;
-    action?: FeedbackAction;
-  } | null>(null);
-  let timer: number | undefined;
-  function dismiss() {
-    clearTimeout(timer);
-    note.set(null);
-  }
-  function schedule() {
-    clearTimeout(timer);
-    timer = setTimeout(dismiss, note()?.duration ?? 2400);
-  }
-  const notify: Notify = (text, kind = "success", duration, action) => {
-    note.set({
-      text,
-      kind,
-      action,
-      duration: duration ?? (kind === "error" ? 6000 : kind === "warning" ? 4000 : 2400),
+  const kind = signal<FeedbackKind>("success");
+  const look = () => appearance[kind()];
+  effect(() => {
+    const close = t("Dismiss"),
+      loading = t("Loading…");
+    setTranslator((key) => (key === "close" ? close : key === "loading" ? loading : null));
+  });
+  // 同一 id 的通知会更新原消息，旧 Promise 也会收到最终结果。只在关闭事件中执行当前操作一次。
+  let current: FeedbackAction | undefined;
+  const notify: Notify = (text, level = "success", duration, action) => {
+    current = action;
+    kind.set(level);
+    void toast(t(text), {
+      id: "feedback",
+      kind: level,
+      duration: duration ?? appearance[level].duration,
+      action: action ? { id: "run", label: t(action.label) } : null,
     });
-    schedule();
   };
-  cleanup(() => clearTimeout(timer));
   return (
     <FeedbackContext.Provider value={notify}>
-      <View class="flex-1">
+      <ThemeScope
+        class="flex-1"
+        tokens={{
+          "toast-placement": 4,
+          "toast-close-button-visible": 1,
+          primary: colors().accent,
+          "primary-foreground": colors().contrast,
+          border: colors().line,
+          foreground: colors().ink,
+          background: colors().canvas,
+        }}
+      >
         <Content />
-        <If when={note()}>
-          {(message) => (
-            <View
-              class="absolute self-center bottom-5 flex-row items-center gap-2 pl-3 pr-1 py-1 rounded-xl shadow-lg"
-              style={{
-                backgroundColor: colors()[appearance[message().kind].surface],
-                borderWidth: 1,
-                borderColor: colors()[appearance[message().kind].color],
-              }}
-              onMouseEnter={() => clearTimeout(timer)}
-              onMouseLeave={schedule}
-            >
-              <Icon
-                name={appearance[message().kind].icon}
-                color={colors()[appearance[message().kind].color]}
-              />
-              <Label text={t(message().text)} tone="ink" bold />
-              <If when={message().action}>
-                {(action) => (
-                  <Button
-                    small
-                    label={action().label}
-                    action={() => {
-                      const run = action().run;
-                      dismiss();
-                      run();
-                    }}
-                  />
-                )}
-              </If>
-              <View
-                role="button"
-                tooltip={<Hint label="Dismiss" />}
-                accessibilityLabel="Dismiss"
-                class="p-2"
-                onPress={dismiss}
-              >
-                <Icon name="X" size={14} color={colors().muted} />
-              </View>
-            </View>
-          )}
-        </If>
-      </View>
+        <Toaster
+          timer={false}
+          visibleToasts={1}
+          offset={{ bottom: 20 }}
+          toastStyle={{
+            backgroundColor: colors()[look().surface],
+            borderColor: colors()[look().color],
+          }}
+          titleStyle={{ color: colors().ink }}
+          onAutoClose={() => {
+            current = undefined;
+          }}
+          onDismiss={(event) => {
+            const action = current;
+            current = undefined;
+            if (event.action === "run") action?.run();
+          }}
+        />
+      </ThemeScope>
     </FeedbackContext.Provider>
   );
 }
