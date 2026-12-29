@@ -2,7 +2,6 @@ import type { Change } from "../../git/parse";
 export type Mode = "List" | "Tree" | "Compact";
 export interface FileTreeState {
   offset?: number;
-  kind?: string;
   selected?: Set<string>;
   cursor?: string;
   anchor?: string;
@@ -266,39 +265,6 @@ export function toggleScope(
     if (clear) next.delete(id);
     else next.add(id);
   return { next, touched };
-}
-
-export const fileFilters = [
-  ["all", "All files", "所有文件"],
-  ["M", "Modified", "已修改"],
-  ["A", "Added", "新增"],
-  ["D", "Deleted", "已删除"],
-  ["R", "Renamed", "已重命名"],
-  ["untracked", "Untracked Files", "未跟踪文件"],
-  ["conflict", "Conflicts", "冲突"],
-  ["included", "Included only", "只看已纳入"],
-  ["excluded", "Excluded only", "只看未纳入"],
-  ["partial", "Partially included", "部分纳入"],
-] as const;
-export function filterGroups(
-  groups: Group[],
-  kind: string,
-  checked?: Set<string>,
-  mixed?: Set<string>,
-) {
-  if (kind === "all") return groups;
-  return groups.map((group) => ({
-    ...group,
-    files: group.files.filter((file) => {
-      if (file.source === "conflict" || kind === "untracked" || kind === "conflict")
-        return file.source === kind;
-      const id = rowIdentity(file);
-      if (kind === "partial") return mixed?.has(id);
-      if (kind === "included" || kind === "excluded")
-        return (!!checked?.has(id) || !!mixed?.has(id)) === (kind === "included");
-      return file.source !== "untracked" && file.status === kind;
-    }),
-  }));
 }
 
 // 暂存与工作区同时修改时只显示工作区行，隐藏计数要按暂存路径对齐。

@@ -19,8 +19,6 @@ import { FilterField, searchStyle, Button, Label, ListStatus } from "../Controls
 import { Icon } from "../Icon";
 import { useCopy } from "../Copy";
 import {
-  fileFilters,
-  filterGroups,
   hiddenCount,
   toggleScope,
   collapsedIds,
@@ -132,30 +130,25 @@ export function FileTree(p: {
   const selected = signal(saved?.selected ?? new Set<string>());
   const cursor = signal(saved?.cursor ?? "");
   const anchor = signal(saved?.anchor ?? "");
-  const kind = signal("all");
-  const filtered = computed(() =>
-    kind() === "all" || !p.check ? p.groups : filterGroups(p.groups, kind(), p.checked, p.mixed),
-  );
   const hiddenCountNow = computed(() =>
-    p.checked?.size && (kind() !== "all" || !!filter().trim())
-      ? hiddenCount(filtered(), filter(), p.checked, !!p.staging)
+    p.checked?.size && filter().trim()
+      ? hiddenCount(p.groups, filter(), p.checked, !!p.staging)
       : 0,
   );
   function clearFilters() {
-    kind.set("all");
     search("");
   }
   // 审查顺序遵循当前筛选与目录排序，不受折叠影响。只在有消费者时建立。
   const listByFile = computed(() => {
     const index = new Map<string, Group>();
-    for (const group of filtered())
+    for (const group of p.groups)
       if (group.listId) for (const f of group.files) index.set(identity(f), group);
     return index;
   });
   const scope = computed(() => {
     const current = p.current;
     if (!current || current.source === "conflict") return null;
-    const groups = filtered();
+    const groups = p.groups;
     return groups.some((g) => g.listId) ? (listByFile().get(identity(current)) ?? groups) : groups;
   });
   effect(() => {
@@ -167,7 +160,7 @@ export function FileTree(p: {
     untracked(() => p.onReviewOrder?.(files));
   });
   const visible = computed(() =>
-    rows(filtered(), mode(), filter(), closed(), !!(p.check || p.context), rootOnly(), !p.rootOnly),
+    rows(p.groups, mode(), filter(), closed(), !!(p.check || p.context), rootOnly(), !p.rootOnly),
   );
   const byId = computed(() => {
     const index = new Map<string, Change>();
@@ -205,7 +198,6 @@ export function FileTree(p: {
       rootOnly: rootOnly(),
       closed: closed(),
       search: query(),
-      kind: kind(),
       offset,
       selected: selected(),
       cursor: cursor(),
@@ -223,7 +215,6 @@ export function FileTree(p: {
       pendingOffset.set(offset);
       finding.set(false);
       revealed = "";
-      kind.set(view?.kind ?? "all");
       search(view?.search ?? "");
       mode.set(view?.mode ?? "Tree");
       rootOnly.set(view?.rootOnly ?? p.rootOnly ?? (key === "work" || key === "staging"));
@@ -333,7 +324,6 @@ export function FileTree(p: {
     const group = p.groups.find((g) => g.files.some(matches));
     if (!group) return;
     revealed = path;
-    if (p.check && !filtered().some((g) => g.files.some((f) => f.path === path))) kind.set("all");
     if (!path.toLowerCase().includes(query().trim().toLowerCase())) search("");
     const groupId = groupKey(group);
     const next = new Set(closed());
@@ -623,32 +613,6 @@ export function FileTree(p: {
             />
           </FilterField>
         </If>
-        <If when={p.changeMode}>
-          {(mode) => (
-            <Button
-              compact
-              icon="Layers"
-              label={p.staging ? "Changelists" : "Staging"}
-              disabled={mode().disabled}
-              action={mode().toggle}
-            />
-          )}
-        </If>
-        <If when={!!p.check}>
-          <MenuTrigger
-            small
-            icon="Settings2"
-            tone={kind() === "all" ? "muted" : "accent"}
-            accessibilityLabel="Filter changes"
-            hint={chinese() ? "筛选更改" : "Filter changes"}
-            items={fileFilters.map(([id, en, zh]) => ({
-              id,
-              label: chinese() ? zh : en,
-              checked: id === kind(),
-            }))}
-            onSelect={(e) => kind.set(e.id)}
-          />
-        </If>
         <Button
           label={allExpanded() ? "Collapse all" : "Expand all"}
           icon={allExpanded() ? "Minimize2" : "Maximize2"}
@@ -701,6 +665,17 @@ export function FileTree(p: {
             />
           )}
         </If>
+        <If when={p.changeMode}>
+          {(mode) => (
+            <Button
+              compact
+              icon="Layers"
+              label={p.staging ? "Changelists" : "Staging"}
+              disabled={mode().disabled}
+              action={mode().toggle}
+            />
+          )}
+        </If>
       </View>
       <If when={!!p.moveToList && selected().size > 1 && dragSelection().length > 1}>
         <Label
@@ -741,22 +716,13 @@ export function FileTree(p: {
           </View>
         </If>
       </If>
-      <If when={!!p.check && (kind() !== "all" || !!hiddenCountNow())}>
+      <If when={!!p.check && !!hiddenCountNow()}>
         <View class="flex-row items-center gap-1">
           <Label
             grow
             tone="muted"
             size="small"
-            text={[
-              kind() === "all"
-                ? ""
-                : fileFilters.find(([id]) => id === kind())?.[chinese() ? 2 : 1],
-              hiddenCountNow()
-                ? hiddenCountNow() + (chinese() ? " 项已选但隐藏" : " selected but hidden")
-                : "",
-            ]
-              .filter(Boolean)
-              .join(" · ")}
+            text={hiddenCountNow() + (chinese() ? " 项已选但隐藏" : " selected but hidden")}
           />
           <Button compact icon="X" label="Clear filters" action={clearFilters} />
         </View>
