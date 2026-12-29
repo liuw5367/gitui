@@ -486,3 +486,24 @@ await app.waitUntil(()=>app.value("Draft")==="Local tip")
         assert f.git_strip("rev-parse", "HEAD") == parent
         assert f.git_strip("write-tree") == tree
         assert f.file.read_bytes() == content
+    for published in (False, True):
+        with Fixture() as f:
+            if published:
+                f.git("commit", "-qm", "Published tip")
+                f.git("update-ref", "refs/remotes/origin/main", "HEAD")
+            head = f.git_strip("rev-parse", "HEAD")
+            tree = f.git_strip("write-tree")
+            title = "Published tip" if published else "Update workspace"
+            reason = "remote branch or tag" if published else "index changed"
+            drive(f, """
+await app.waitFor("id:history-list >> TITLE")
+await app.rightClick("id:history-list >> TITLE")
+await app.chooseMenuItem("Undo Last Commit…")
+await app.waitUntil(()=>app.texts().some(t=>t.includes("REASON")))
+await app.keyboard.press("Enter")
+await app.waitFor("Undo Commit")
+await app.keyboard.press("Escape")
+await app.waitUntil(()=>!app.count("Undo Commit"))
+""".replace("TITLE", title).replace("REASON", reason))
+            assert f.git_strip("rev-parse", "HEAD") == head
+            assert f.git_strip("write-tree") == tree
