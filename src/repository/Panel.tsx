@@ -677,8 +677,8 @@ export function Panel(p: { openLinked: (path: string) => void; w: Workbench; wid
         shortcuts={{
           Changes: shortcutLabel("changes"),
           Branches: shortcutLabel("branches"),
-          Files: shortcutLabel("files"),
-          Commit: shortcutLabel("details"),
+          Files: shortcutLabel("snapshot"),
+          Commit: shortcutLabel("snapshot"),
         }}
         badge={badge()}
         close={{

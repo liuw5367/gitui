@@ -1,4 +1,3 @@
-import { settings } from "../settings/store";
 import { menuGroups } from "../ui/menu";
 import { shortSha } from "../git/parse";
 import { t } from "../settings/i18n";
@@ -322,10 +321,6 @@ export function context(w: Workbench, target: Target, e: ContextMenuEvent, copy:
         },
         !multiple && {
           label: t("Show Repository at Revision"),
-          shortcut:
-            w.selected()?.sha === target.sha && !w.tree() && picked.length <= 1
-              ? settings().keys.snapshot || undefined
-              : undefined,
           disabled: !!w.writing(),
           onSelect: () => {
             w.select(commits[0]);

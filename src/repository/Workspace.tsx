@@ -511,15 +511,8 @@ function SessionToolbar(
     );
   }
   function bind(id: Parameters<typeof shortcut>[0], run: () => void) {
-    const navigation = ["changes", "branches", "sidebar"].includes(id);
-    shortcut(
-      id,
-      run,
-      navigation ? undefined : { when: "notEditing" },
-      () =>
-        ready(navigation) &&
-        (id !== "snapshot" || (!!w.selected() && !w.selectedStash() && w.picked().length <= 1)),
-    );
+    const navigation = ["changes", "branches", "sidebar", "snapshot"].includes(id);
+    shortcut(id, run, navigation ? undefined : { when: "notEditing" }, () => ready(navigation));
   }
   shortcut("refresh", refresh, undefined, () => ready(true) && !refreshing());
   function quick() {
@@ -615,9 +608,9 @@ function SessionToolbar(
   bind("changes", () => panel("Changes"));
   bind("branches", () => panel("Branches"));
   bind("snapshot", () => {
-    if (!w.selected() || w.selectedStash() || w.picked().length > 1) return;
-    w.tree.set(w.tab() !== "Commit" || !w.tree());
-    panel("Commit");
+    // 第三个标签由当前工作区决定，提交详情打开时显示 Commit，否则显示 Files。
+    w.sidebar.set(true);
+    if (w.tab() !== "Commit") panel("Files");
   });
   cleanup(
     keymap.bind(
