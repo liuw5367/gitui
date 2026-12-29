@@ -86,9 +86,8 @@ export function Comparison(p: { w: Workbench; range: Range }) {
             if (e.id === "from" || e.id === "to") {
               const side = e.id,
                 range = p.range;
-              w.askRevision((sha) => {
-                if (w.range() === range)
-                  w.compare({ ...range, [side]: { sha, label: shortSha(sha) } });
+              w.askRevision((sha, _, label) => {
+                if (w.range() === range) w.compare({ ...range, [side]: { sha, label } });
               });
             } else if (e.id.startsWith("only:"))
               w.onlyIn(p.range, e.id === "only:from" ? "from" : "to");

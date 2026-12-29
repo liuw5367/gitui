@@ -72,7 +72,11 @@ export function refMenu(w: Workbench, ref: Ref, copy: Copy): MenuItem[] {
     w.compareBranch({ from, to: destination });
   }
   const comparison: MenuItem[] = [
-    { label: t("Compare Revisions…"), disabled: busy, onSelect: () => w.compareRevisions(ref.sha) },
+    {
+      label: t("Compare Revisions…"),
+      disabled: busy,
+      onSelect: () => w.compareRevisions(ref.full),
+    },
     ...(w.headSha()
       ? [
           {

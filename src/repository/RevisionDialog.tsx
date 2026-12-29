@@ -1,5 +1,6 @@
 import { cleanup, signal, View } from "nsh";
 import { Input } from "nsh/base";
+import { shortSha } from "../git/parse";
 import { resolveCommit } from "../git/history";
 import { t } from "../settings/i18n";
 import { Button, Label } from "../ui/Controls";
@@ -57,7 +58,15 @@ export function RevisionDialog(p: {
           return;
         }
         close();
-        p.request.apply(result.sha, file, result.from);
+        // 解析后保留用户选择的引用名；后续查询始终使用完整对象 ID。
+        const name = (value: string, sha: string) =>
+          value === sha ? shortSha(sha) : (w.refs().find((r) => r.full === value)?.name ?? value);
+        p.request.apply(
+          result.sha,
+          file,
+          name(id, result.sha),
+          result.from ? { sha: result.from, label: name(from, result.from) } : undefined,
+        );
       },
     );
   }

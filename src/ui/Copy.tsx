@@ -67,9 +67,11 @@ export function CopyPath(p: {
   oldPath?: string;
   bold?: boolean;
   textWidth?: boolean;
+  basename?: boolean;
 }) {
   const copyText = useCopy();
-  const text = () => (p.oldPath ? p.oldPath + " → " + p.path : p.path);
+  const text = () =>
+    p.basename ? p.path.split("/").pop()! : p.oldPath ? p.oldPath + " → " + p.path : p.path;
   const label = () => t("Copy path") + ": " + p.path;
   if (p.textWidth)
     return (

@@ -29,7 +29,7 @@ import { colors } from "../design/theme";
 import { shortSha, type Change } from "../git/parse";
 import { readPreview } from "../git/previewLimit";
 import { t } from "../settings/i18n";
-import { Button, Label } from "../ui/Controls";
+import { Button, Label, Hint } from "../ui/Controls";
 import { CopyPath } from "../ui/Copy";
 import { diffStyles } from "../ui/diff/display";
 import type { Workbench } from "./workbench";
@@ -197,7 +197,7 @@ export function VersionView(p: { w: Workbench; request: Request }) {
         caption.set(
           shortSha(revision.sha) +
             " → " +
-            (id === to.sha ? shortSha(to.sha) : id) +
+            (p.request.targetLabel ?? shortSha(to.sha)) +
             (other === file.path ? "" : " · " + other),
         );
         display(result);
@@ -309,8 +309,25 @@ export function VersionView(p: { w: Workbench; request: Request }) {
         style={{ backgroundColor: colors().toolbar }}
       >
         <View class="flex-1 min-w-0">
-          <CopyPath path={file.path} bold textWidth />
-          <Label size="meta" tone="muted" text={caption() || t(mode)} />
+          <View class="flex-row items-center gap-2">
+            <CopyPath path={file.path} basename bold textWidth />
+            <Label
+              size="meta"
+              tone="muted"
+              grow
+              text={file.path.slice(0, file.path.lastIndexOf("/") + 1)}
+            />
+          </View>
+          <View
+            tooltip={
+              <Hint
+                literal
+                label={[revision.sha, destination()?.sha].filter(Boolean).join(" → ")}
+              />
+            }
+          >
+            <Label size="meta" tone="muted" text={caption() || t(mode)} />
+          </View>
         </View>
         <If when={destination()}>
           {(end) => (

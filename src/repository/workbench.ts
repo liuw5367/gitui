@@ -1800,7 +1800,7 @@ export class Workbench extends Session {
   lines = signal(false);
   full = signal(false);
   revisionDialog = signal<{
-    apply: (sha: string, path: string, from?: string) => void;
+    apply: (sha: string, path: string, label: string, from?: NonNullable<Range["from"]>) => void;
     path?: string;
     source?: string;
   } | null>(null);
@@ -1809,16 +1809,16 @@ export class Workbench extends Session {
     this.dialog.set(null);
     this.revisionDialog.set({
       source,
-      apply: (sha, _, from) => {
+      apply: (sha, _, label, from) => {
         if (from && !this.writing())
           this.compareBranch({
-            from: { sha: from, label: from.slice(0, 8) },
-            to: { sha, label: sha.slice(0, 8) },
+            from,
+            to: { sha, label },
           });
       },
     });
   }
-  askRevision(apply: (sha: string, path: string) => void, path?: string) {
+  askRevision(apply: (sha: string, path: string, label: string) => void, path?: string) {
     if (!this.writing()) this.revisionDialog.set({ apply, path });
   }
   // 文件版本比较先解析目标提交，确认后才切换到差异页面。
@@ -1827,7 +1827,7 @@ export class Workbench extends Session {
       this.version.set({ file, revision, mode });
       return;
     }
-    this.askRevision((target, path) => {
+    this.askRevision((target, path, targetLabel) => {
       if (
         this.disposed ||
         this.writing() ||
@@ -1836,7 +1836,7 @@ export class Workbench extends Session {
           : (file.revision ?? this.selected())?.sha !== revision.sha)
       )
         return;
-      this.version.set({ file, revision, mode, target, targetPath: path });
+      this.version.set({ file, revision, mode, target, targetLabel, targetPath: path });
     }, file.path);
   }
   version = signal<{
@@ -1845,6 +1845,7 @@ export class Workbench extends Session {
     mode: string;
     target?: string;
     targetPath?: string;
+    targetLabel?: string;
   } | null>(null);
   inspectVersion(file: Change, mode: string) {
     if (file.range) {
