@@ -1,6 +1,6 @@
 import type { JSX } from "nsh/types";
 import { monoFamily } from "../platform";
-import { Tooltip } from "nsh-ui";
+import { Button as ActionButton, Tooltip } from "nsh-ui";
 import { Spinner } from "./Spinner";
 import { Tabs, Tab, Select, type SelectItem } from "nsh/base";
 import { uiFamily } from "../design/appearance";
@@ -167,9 +167,11 @@ export function Button(p: {
         return keymap.bind(p.dialogKey, press, { when: "always", overFocused: true });
     });
   return (
-    <View
+    <ActionButton
       testID={p.testID}
-      role="button"
+      variant="ghost"
+      iconOnly={p.compact}
+      selected={p.selected}
       focusVisibleStyle={focusRing()}
       accessibilityLabel={p.label}
       tooltip={p.compact ? <Hint label={p.label} shortcut={p.shortcut} /> : undefined}
@@ -177,6 +179,7 @@ export function Button(p: {
       accessibilityState={{ busy: !!p.loading, disabled: locked(), selected: p.selected }}
       class="flex-row items-center justify-center gap-1.5"
       style={{
+        paddingVertical: 0,
         height: p.dialog
           ? layout.button - 2
           : p.tiny
@@ -248,7 +251,7 @@ export function Button(p: {
           tone={p.primary ? "contrast" : p.selected ? "accent" : (p.tone ?? "ink")}
         />
       </If>
-    </View>
+    </ActionButton>
   );
 }
 
