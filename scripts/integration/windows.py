@@ -78,6 +78,7 @@ import { perform, type Operation } from "../src/git/fileOperation";
 import { indexArgs } from "../src/git/windowsIndex";
 import { windowsAction } from "../src/windows";
 import { configure, detect, system, toolVersion } from "../src/settings/tools";
+import { localFonts } from "../src/settings/fonts";
 import { scan } from "../src/settings/scan";
 async function probe() {
   const root = ROOT_PATH;
@@ -99,6 +100,12 @@ async function probe() {
     await call(...indexArgs("clean", temp));
   }
   if (windows) {
+    const fonts = await localFonts();
+    check(fonts.length > 2, true);
+    check(new Set(fonts.map(f => f.family.toLowerCase())).size, fonts.length);
+    check(fonts.every(f => f.label.includes(f.family)), true);
+    check(fonts.find(f => f.family === "Consolas")?.mono, true);
+    check(fonts.find(f => f.family === "Segoe UI")?.mono, false);
     const tools = await detect(system);
     check(tools.paths.git.toLowerCase().endsWith("git.exe"),true);
     check((await toolVersion(tools,"git")).startsWith("git version"),true);

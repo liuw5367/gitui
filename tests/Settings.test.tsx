@@ -188,3 +188,21 @@ test("Files shortcuts yield to custom bindings and do not consume Gallery", () =
   const custom = workingFileKeys(parseKeys({ refresh: "f2", open: "mod+d" }));
   expect([...custom.values()]).toEqual(["mod+backspace"]);
 });
+
+import { windowsFamilies } from "../src/settings/fonts";
+test("Windows fonts retain searchable names and only prioritize complete fixed-width samples", () => {
+  const widths = [1, 1, 1, 1, 1];
+  expect(
+    windowsFamilies([
+      { family: "Example", display: "示例", widths },
+      { family: "example", widths },
+      { family: "@Example", widths },
+      { family: "Variable", display: "Variable", widths: [1, 2, 1, 1, 1] },
+      { family: "Composite", widths: [] },
+    ]),
+  ).toEqual([
+    { family: "Example", label: "示例 · Example", mono: true },
+    { family: "Variable", label: "Variable", mono: false },
+    { family: "Composite", label: "Composite", mono: false },
+  ]);
+});
