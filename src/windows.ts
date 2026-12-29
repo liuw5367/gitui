@@ -138,7 +138,7 @@ public static class OpenWith {
   reveal: `
     Start-Process -FilePath ($env:SystemRoot + '\\explorer.exe') -ArgumentList ('/select,' + [char]34 + $root + [char]34)`,
 };
-function commandPrefix(path: string, relative: string) {
+export function commandPrefix(path: string, relative: string) {
   if (relative) for (const part of relative.split("/")) checkWindowsName(part);
   if (
     !absoluteFolder(path, true) ||
@@ -169,12 +169,11 @@ export async function windowsAction(action: keyof typeof scripts, path: string, 
     action === "chooseApp" ? 300000 : action === "scan" ? 60000 : 10000,
   );
 }
+export function powershellArgs(command: string) {
+  return ["-NoLogo", "-NoProfile", "-NonInteractive", "-STA", "-Command", command];
+}
 async function runWindows(command: string, action: string, timeoutMs: number) {
-  const out = await run(
-    "powershell.exe",
-    ["-NoLogo", "-NoProfile", "-NonInteractive", "-Command", command],
-    { timeoutMs },
-  );
+  const out = await run("powershell.exe", powershellArgs(command), { timeoutMs });
   if (out.code !== 0) throw Error(out.stderr || action + " failed");
   return out.stdout;
 }

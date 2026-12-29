@@ -1,6 +1,7 @@
 import { fullObjectId } from "./parse";
 import { diagnostic } from "../diagnostics";
-import { windowsAction, windowsFile } from "../windows";
+import { windowsImage } from "./windowsMedia";
+import { powershellArgs, windowsAction, windowsFile } from "../windows";
 import { indexArgs } from "./windowsIndex";
 import { absoluteFolder, gitPath, macTools, windows, unsupported } from "../platform";
 import { templateScript } from "./messageTemplate";
@@ -317,10 +318,15 @@ export class Git {
       if (mode === "size") return JSON.stringify({ size });
       if (size > 4 * 1024 * 1024) return JSON.stringify({ size, message: "Image exceeds 4 MiB" });
     }
-    if (windows)
-      return mode === "size"
-        ? windowsAction("size", this.path, path)
-        : JSON.stringify({ message: "Binary file" });
+    if (windows) {
+      if (mode === "size") return windowsAction("size", this.path, path);
+      return this.execute(
+        "image",
+        "powershell.exe",
+        powershellArgs(windowsImage(this.path, path, oid, mode)),
+        { timeout: 15000, limit: 12 * 1024 * 1024 },
+      );
+    }
     return this.execute(
       "image",
       "osascript",
@@ -523,7 +529,7 @@ export class Git {
 
   private execute(
     operation: string,
-    executable: "git" | "osascript",
+    executable: "git" | "osascript" | "powershell.exe",
     args: string[],
     opts: Options,
     noIndex = false,
@@ -534,7 +540,7 @@ export class Git {
       const started = Date.now();
       const id = ++this.serial;
       if (command) this.log?.({ id, at: started, command }, false);
-      if (windows && executable !== "git") {
+      if (windows && executable === "osascript") {
         diagnostic("unsupported", { operation });
         return reject(Error(unsupported));
       }

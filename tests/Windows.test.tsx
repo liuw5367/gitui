@@ -1,3 +1,4 @@
+import { windowsImage } from "../src/git/windowsMedia";
 import { gitPath } from "../src/platform";
 import { test, expect } from "nsh/test";
 import { indexArgs } from "../src/git/windowsIndex";
@@ -105,4 +106,19 @@ test("Windows external actions reject executable associations and links by name"
     for (const path of ["a.PDF", "nested/test [1].md", "$(whoami).png"])
       expect(windowsCommand(action, "C:/repo", path)).toContain("ReparsePoint");
   }
+});
+
+test("Windows preview separates disk and object sources and keeps rendering limits", () => {
+  const oid = "a".repeat(40);
+  const disk = windowsImage("C:/repo", "a.png", "", "fit");
+  expect(disk).toContain("OpenRead");
+  expect(disk).toContain("$limit = 1024");
+  const pair = windowsImage("C:/repo", "a.png", oid, "pair");
+  expect(pair).toContain("cat-file blob " + oid);
+  expect(pair).toContain("$limit = 512");
+  expect(pair.includes("OpenRead")).toBe(false);
+  expect(pair).toContain("12000000");
+  expect(pair).toContain("4MB");
+  expect(pair).toContain("8MB");
+  expect(() => windowsImage("C:/repo", "a.png", "HEAD:x", "image")).toThrow();
 });

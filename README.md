@@ -30,7 +30,7 @@ Zars 是一款桌面 Git 客户端。沿分支图查看提交历史，在同一�
 
 ### Windows x64 试用包
 
-下载 `Zars-<版本>-windows-x86_64.zip`，解压并保留 `Zars.exe` 旁的 `nsh` 目录。工作流检查 ZIP、资源、版本和可执行文件架构，不启动客户端。Windows 试用版按系统 PATH 查找 Git，请先安装 Git for Windows。可以选择仓库目录或输入盘符路径。默认使用 Git 暂存区，可切换到 Changelists，支持提交预览、部分提交和储藏选中的更改。扫描仓库、读取提交模板、打开资源管理器和终端等操作需要 Windows PowerShell。图片仍按二进制文件显示，文件管理等限制见[设置说明](docs/settings.md#windows-功能与限制)。Windows 版本尚未在实机验收。排障时查看 `%USERPROFILE%\.config\gitui\application.log`，详见[应用日志](docs/settings.md#应用日志)。
+下载 `Zars-<版本>-windows-x86_64.zip`，解压并保留 `Zars.exe` 旁的 `nsh` 目录。工作流检查 ZIP、资源、版本和可执行文件架构，不启动客户端。Windows 试用版按系统 PATH 查找 Git，请先安装 Git for Windows。可以选择仓库目录或输入盘符路径。默认使用 Git 暂存区，可切换到 Changelists，支持提交预览、部分提交和储藏选中的更改。扫描仓库、读取提交模板、打开资源管理器和终端等操作需要 Windows PowerShell。可预览系统解码器支持的图片，格式和文件管理限制见[设置说明](docs/settings.md#windows-功能与限制)。Windows 版本尚未在实机验收。排障时查看 `%USERPROFILE%\.config\gitui\application.log`，详见[应用日志](docs/settings.md#应用日志)。
 
 ## 开发与验证
 

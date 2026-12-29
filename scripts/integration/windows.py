@@ -4,6 +4,19 @@ import os
 from pathlib import Path
 import subprocess
 import tempfile
+import struct
+import zlib
+
+
+def png(width):
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+    header = struct.pack(">2I5B", width, 4, 8, 2, 0, 0, 0)
+    pixels = (bytes([0]) + bytes([10, 90, 160]) * width) * 4
+    return (bytes.fromhex("89504e470d0a1a0a") + chunk(b"IHDR", header)
+            + chunk(b"IDAT", zlib.compress(pixels)) + chunk(b"IEND", b""))
+
+
 
 root = Path(__file__).resolve().parents[2]
 os.chdir(root)
@@ -15,6 +28,10 @@ with tempfile.TemporaryDirectory() as directory:
     name = "a $x & ' [1].txt"
     (repo / name).write_text("staged\n")
     subprocess.run([*git, "add", "--", name], check=True)
+    picture = repo / "version.png"
+    picture.write_bytes(png(1200))
+    oid = subprocess.check_output([*git,"hash-object","-w","--","version.png"],text=True).strip()
+    picture.write_bytes(png(32))
     index = repo / ".git/index"
     original = index.read_bytes()
     (repo / name).write_bytes(b"working\n")
@@ -63,6 +80,16 @@ async function probe() {
     check(await windowsAction("removeFile",root,"empty").then(() => false, () => true), true);
   }
   const repo = new Git(root, undefined, true);
+  const disk = JSON.parse(await repo.mediaInfo("version.png","","pair"));
+  check(disk.width,32);
+  check(disk.base64.startsWith("iVBOR"),true);
+  const pair = JSON.parse(await repo.mediaInfo("version.png","IMAGE_ID","pair"));
+  check(pair.width,1200);
+  check(pair.reduced,true);
+  check(pair.base64.startsWith("iVBOR"),true);
+  const full = JSON.parse(await repo.mediaInfo("version.png","IMAGE_ID","image"));
+  check(full.reduced,false);
+  check(JSON.parse(await repo.mediaInfo(FILE_NAME,"","fit")).message,"Invalid image");
   async function edit(path: string, folder: boolean, action: Operation, name: string) {
     const stamp = await repo.fileStamp(path,folder);
     return perform(repo,{path,folder,action,stamp},name);
@@ -83,7 +110,7 @@ mount(() => {
 });
 """
     # 使用 JSON 字符串将临时路径传给测试，避免路径中的特殊字符破坏源码。
-    source = source.replace("ROOT_PATH", json.dumps(repo.as_posix())).replace("FILE_NAME", json.dumps(name))
+    source = source.replace("IMAGE_ID",oid).replace("ROOT_PATH", json.dumps(repo.as_posix())).replace("FILE_NAME", json.dumps(name))
     with tempfile.NamedTemporaryFile(dir="tests", suffix=".tsx", delete=False, mode="w", encoding="utf-8") as test:
         test.write(source)
     try:
