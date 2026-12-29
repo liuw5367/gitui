@@ -1,7 +1,8 @@
 import type { JSX } from "nsh/types";
 import { monoFamily } from "../platform";
+import { Tooltip } from "nsh-ui";
 import { Spinner } from "./Spinner";
-import { Tabs, Tab, Select, Tooltip, type SelectItem } from "nsh/base";
+import { Tabs, Tab, Select, type SelectItem } from "nsh/base";
 import { uiFamily } from "../design/appearance";
 import { t } from "../settings/i18n";
 import { effect, keymap, Text, View } from "nsh";
@@ -99,24 +100,28 @@ export function fieldStyle(surface: "sidebar" | "canvas" = "sidebar") {
 // 路径、引用和提交信息按原文换行，避免与界面翻译键重名。
 export function Hint(p: { label: string; shortcut?: string; literal?: boolean }) {
   return (
-    <Tooltip>
-      <View
-        class="px-2 py-1 rounded-md"
-        style={{ backgroundColor: colors().toolbar, borderWidth: 1, borderColor: colors().line }}
+    <Tooltip
+      style={{
+        maxWidth: 436,
+        paddingHorizontal: 8,
+        paddingVertical: 4,
+        backgroundColor: colors().toolbar,
+        borderWidth: 1,
+        borderColor: colors().line,
+      }}
+    >
+      <Text
+        style={{
+          maxWidth: 420,
+          fontSize: type.meta,
+          fontFamily: uiFamily(),
+          color: colors().ink,
+          numberOfLines: p.literal ? 6 : 1,
+          textOverflow: "ellipsis",
+        }}
       >
-        <Text
-          style={{
-            maxWidth: 420,
-            fontSize: type.meta,
-            fontFamily: uiFamily(),
-            color: colors().ink,
-            numberOfLines: p.literal ? 6 : 1,
-            textOverflow: "ellipsis",
-          }}
-        >
-          {(p.literal ? p.label : t(p.label)) + (p.shortcut ? "  " + p.shortcut : "")}
-        </Text>
-      </View>
+        {(p.literal ? p.label : t(p.label)) + (p.shortcut ? "  " + p.shortcut : "")}
+      </Text>
     </Tooltip>
   );
 }
