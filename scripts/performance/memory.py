@@ -37,7 +37,7 @@ parser.add_argument("--no-diff-view",action="store_true",help="read patches but 
 parser.add_argument("--simple-list",action="store_true")
 host=parser.add_mutually_exclusive_group()
 host.add_argument("--runner",type=Path,help="copy an existing local application executable into the temporary probe")
-host.add_argument("--linked",action="store_true",help="allow NSH to find the local linker for packaging only")
+host.add_argument("--linked",action="store_true",help="compatibility flag: nsh-ui always requires the Rust toolchain")
 parser.add_argument("--surface-lines",type=int,default=500,choices=[500,10000,30000],help="unchanged lines per large file surface")
 parser.add_argument("--editor-control",choices=["plain","hidden"],help="compare editor with highlighting or native view removed")
 parser.add_argument("--history-size",type=int,default=3000,choices=[3000,100000])
@@ -439,7 +439,7 @@ with tempfile.TemporaryDirectory(dir=TEMP, prefix="gitui-perf-") as directory:
         inject("src/repository/Workspace.tsx","import { live }",'import { writeFile } from "fs/promises";\nimport { Window } from "nsh/desktop";\nimport { live }')
         inject("App.tsx","await wait(600);","while(visible()) await wait(100);")
     subprocess.run([NSH,"package","--target","macos","--sign","-","-o","dist"],
-                   cwd=app,env=dict(env,PATH=os.environ["PATH"]) if args.linked else env,check=True)
+                   cwd=app,env=dict(env,PATH=os.environ["PATH"]),check=True)
     bundle=app/"dist/GitUIMemory.app"
     if args.runner:
         # 仅替换临时副本的宿主。探针仍使用临时权限、测试仓库和注入计数器的 bundle。

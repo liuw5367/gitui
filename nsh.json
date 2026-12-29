@@ -24,5 +24,8 @@
       "execute": ["git", "powershell.exe", "osascript", "env", "/usr/bin/open", "/bin/rm"]
     }
   },
-  "icon": "icon.png"
+  "icon": "icon.png",
+  "dependencies": {
+    "nsh-ui": "0.2"
+  }
 }

@@ -9,7 +9,7 @@ import tempfile
 import tarfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from probe_paths import ROOT, SYSTEM_PATH, TEMP
+from probe_paths import ROOT, TEMP
 
 with tempfile.TemporaryDirectory(prefix="zars-release-", dir=TEMP) as directory:
     root = Path(directory)
@@ -17,9 +17,9 @@ with tempfile.TemporaryDirectory(prefix="zars-release-", dir=TEMP) as directory:
         shutil.copytree(ROOT/name, root/name)
     for name in ("App.tsx","icon.png","nsh.lock","nsh.json","tsconfig.json","LICENSE","THIRD_PARTY_NOTICES.md"):
         shutil.copy(ROOT/name, root/name)
-    env = dict(os.environ, PATH=SYSTEM_PATH, GITUI_SIGN_IDENTITY="-")
+    env = dict(os.environ, GITUI_SIGN_IDENTITY="-")
     def run(*args):
-        subprocess.run(args, cwd=root, env=env, check=True, timeout=180)
+        subprocess.run(args, cwd=root, env=env, check=True, timeout=900)
 
     config = json.loads((root/"nsh.json").read_text())
     name, version = config["name"], config["version"]

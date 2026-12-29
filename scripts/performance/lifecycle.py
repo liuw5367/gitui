@@ -101,7 +101,7 @@ import { Recovery }""")
                 (app / "nsh.json").write_text(json.dumps(config))
             out = f"dist-{i}"
             subprocess.run([NSH, "package", "--target", "macos", "--sign", "-", "-o", out],
-                           cwd=app, env=env, check=True, timeout=90)
+                           cwd=app, env=dict(env, PATH=os.environ["PATH"]), check=True, timeout=900)
             runner = app / out / "ZarsExit.app/Contents/MacOS/ZarsExit"
         try:
             subprocess.run([runner], cwd=app, env=env, check=True, timeout=12)

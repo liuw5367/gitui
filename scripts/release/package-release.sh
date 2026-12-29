@@ -5,7 +5,7 @@ app_name="$(jq -er '.name' nsh.json)"
 version="$(plutil -extract version raw nsh.json)"
 [[ "$(uname -m)" == arm64 ]] || exit 1
 out=".nsh/package/v$version"
-# 仅打包时允许 NSH 发现可选的宿主裁剪工具。没有工具链时使用预构建宿主。
+# nsh-ui 需要将组件编译进宿主，保留 Rust 工具链。
 ./scripts/nsh.sh package --target macos --sign "${GITUI_SIGN_IDENTITY:--}" -o "$out"
 codesign --verify --deep --strict "$out/$app_name.app"
 # 更新窗口的“安装并重启”依赖应用权限退出并重新启动，缺少时安装后不会退出。
