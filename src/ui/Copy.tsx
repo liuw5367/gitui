@@ -12,11 +12,11 @@ export function useCopy() {
     try {
       const result = await Clipboard.writeText(text);
       if (result === "written") return notify("Copied to clipboard");
-      if (result === "requested") return notify("Copy requested");
+      if (result === "requested") return notify("Copy requested", "warning");
     } catch {
       // 权限被拒绝时与写入失败使用相同的用户提示。
     }
-    notify("Could not copy", true);
+    notify("Could not copy", "error");
   };
 }
 

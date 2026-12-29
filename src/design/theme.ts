@@ -18,6 +18,7 @@ const light = {
   inlineRemoval: "#FFC1C8",
   addition: "#E0F6E9",
   removal: "#FDE7EA",
+  warningSurface: "#FFF1D6",
   chip: "#E6E8ED",
   contrast: "#FFFFFF",
 };
@@ -37,6 +38,7 @@ const dark: typeof light = {
   inlineRemoval: "#763942",
   addition: "#16392C",
   removal: "#46262F",
+  warningSurface: "#422E17",
   chip: "#35373E",
   contrast: "#101B29",
 };

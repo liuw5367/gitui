@@ -160,7 +160,7 @@ export function diffActions(
         if (!bounds().length) bounds.set(boxes);
       })
       .catch((error) => {
-        if (view === node) notify(String(error), true);
+        if (view === node) notify(String(error), "error");
       });
   }
   function clear() {
@@ -219,7 +219,7 @@ export function diffActions(
         const ids = await selectedIds(node, parsePatch(patch), item.rows);
         if (current()) lineIds.set(ids);
       } catch (error) {
-        if (current()) notify(String(error), true);
+        if (current()) notify(String(error), "error");
       }
     })();
   }
@@ -247,13 +247,14 @@ export function diffActions(
           part.file.source === "index" ? "Unstage lines" : "Stage lines",
         );
       } catch (error) {
-        notify(String(error), true);
+        notify(String(error), "error");
       }
       return;
     }
     const rows = edits(),
       ids = rows.groups[h.index];
-    if (!ids?.length) return notify(("error" in rows && rows.error) || "Unsupported patch", true);
+    if (!ids?.length)
+      return notify(("error" in rows && rows.error) || "Unsupported patch", "error");
     if (w.lists().staging) {
       const file = fileForSide(),
         patch = patchForSide();
@@ -350,7 +351,7 @@ export function diffActions(
       clear();
       await w.applyPartial(file, patch, context, ids, action);
     } catch (error) {
-      if (serial === token) notify(String(error), true);
+      if (serial === token) notify(String(error), "error");
     }
   }
 
@@ -417,7 +418,7 @@ export function diffActions(
       if (line?.file === 0 && line.side === "new" && line.number > 0)
         w.openEditor(file.path, line.number);
     } catch (error) {
-      if (node === view && file === fileForSide()) notify(String(error), true);
+      if (node === view && file === fileForSide()) notify(String(error), "error");
     }
   }
   command(

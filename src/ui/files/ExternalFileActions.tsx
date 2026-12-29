@@ -26,7 +26,7 @@ export function ExternalFileActions(p: { root: string; path: string }) {
   const notify = FeedbackContext();
   if (windows) return <View />;
   const open = (finder: boolean) =>
-    openExternalFile(p.root, p.path, finder).catch((error) => notify(String(error), true));
+    openExternalFile(p.root, p.path, finder).catch((error) => notify(String(error), "error"));
   return (
     <View class="flex-row flex-wrap justify-center items-center gap-2 pt-2">
       <Button dialog label="Reveal in Finder" icon="FolderOpen" action={() => void open(true)} />
@@ -39,7 +39,7 @@ export function ExternalFileActions(p: { root: string; path: string }) {
 export function ExternalStatusActions(p: { root: string; path: string }) {
   const notify = FeedbackContext();
   const open = (finder: boolean) =>
-    openExternalFile(p.root, p.path, finder).catch((error) => notify(String(error), true));
+    openExternalFile(p.root, p.path, finder).catch((error) => notify(String(error), "error"));
   if (windows) return <View />;
   return (
     <View class="flex-row items-center gap-1">

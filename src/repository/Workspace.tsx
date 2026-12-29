@@ -402,7 +402,7 @@ function SessionToolbar(
     const text = w.notice();
     if (!text) return;
     // 通知内部会读取提示状态；不追踪它，避免提示关闭后旧通知被重新显示。
-    untracked(() => notify(text, false, 4000));
+    untracked(() => notify(text, "success", 4000));
     const timer = setTimeout(() => {
       if (w.notice() === text) w.notice.set("");
     }, 4000);
@@ -414,10 +414,10 @@ function SessionToolbar(
   const stashBusy = () => !!w.writing() || w.busy().includes("Changes");
   function stash() {
     if (!ready() || stashBusy()) return;
-    if (w.errors().Changes) return notify(w.errors().Changes, true);
+    if (w.errors().Changes) return notify(w.errors().Changes, "error");
     if (w.pending() || w.files().some((f) => f.source === "conflict"))
-      return notify("Resolve conflicts or finish the Git operation first", true);
-    if (!w.files().length) return notify("No changes to stash");
+      return notify("Resolve conflicts or finish the Git operation first", "warning");
+    if (!w.files().length) return notify("No changes to stash", "warning");
     w.stashAction.set({ action: "Save" });
   }
   function ready(navigation = false) {
@@ -440,7 +440,7 @@ function SessionToolbar(
         const path = diskPath();
         if (path)
           void openExternalFile(w.repo.root, path, true).catch((error) =>
-            notify(String(error), true),
+            notify(String(error), "error"),
           );
       },
       () => ready(true) && !!diskPath(),

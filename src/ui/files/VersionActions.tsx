@@ -52,7 +52,7 @@ export function VersionActions(p: { root: string; files: MediaSide[]; status?: b
         if (result.code) throw Error(result.stderr || t("Could not open file"));
       }
     } catch (error) {
-      notify(String(error), true);
+      notify(String(error), "error");
     } finally {
       busy.set(false);
     }

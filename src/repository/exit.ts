@@ -1,4 +1,5 @@
 import { signal } from "nsh";
+import type { Notify } from "../ui/Feedback";
 import { diagnostic } from "../diagnostics";
 import { t } from "../settings/i18n";
 import { drainStorage } from "../settings/storage";
@@ -8,10 +9,7 @@ import type { Workbench } from "./workbench";
 type Exit = { proceed: () => void; cancel?: () => void };
 
 // 切库和退出共享草稿确认。只有真正卸载会话才清空草稿，落盘失败仍能回到编辑器。
-export function exitController(
-  session: () => Workbench | null,
-  notify: (message: string, error?: boolean) => void,
-) {
+export function exitController(session: () => Workbench | null, notify: Notify) {
   const pendingExit = signal<Exit | null>(null);
   const guardError = signal("");
   const guardBusy = signal(false);
@@ -19,7 +17,7 @@ export function exitController(
   let alive = true;
   function blocked() {
     if (session()?.writing()) {
-      notify("Wait for the current operation to finish.");
+      notify("Wait for the current operation to finish.", "warning");
       return true;
     }
     return !alive || guardBusy() || closing() || !!pendingExit();
@@ -42,7 +40,7 @@ export function exitController(
         await diagnostic("window.closing");
       } catch (error) {
         diagnostic("settings.failed", { error });
-        if (alive) notify(String(error), true);
+        if (alive) notify(String(error), "error");
         cancel?.();
         return;
       } finally {

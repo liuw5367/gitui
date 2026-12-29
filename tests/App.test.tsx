@@ -16,6 +16,28 @@ test("Gallery opens independently", async () => {
   await app.window("gallery").pressClose();
 });
 
+test("feedback shows success, warning and error in both appearances", async () => {
+  for (const colorScheme of ["light", "dark"] as const) {
+    const app = await open("./GalleryPreview.tsx", {
+      platform: "macos",
+      width: 850,
+      height: 640,
+      colorScheme,
+    });
+    for (const [button, message] of [
+      ["Success", "Copied to clipboard"],
+      ["Warning", "Warning"],
+      ["Error", "Could not copy"],
+    ]) {
+      await app.press(button);
+      await app.waitFor("Dismiss");
+      await app.waitFor(message);
+      await app.press("Dismiss");
+      await app.waitUntil(() => !app.count("Dismiss"));
+    }
+  }
+});
+
 test("branch navigation preserves the branch tab", async () => {
   const app = await open("./Preview.tsx", { platform: "macos", width: 820, height: 540 });
   expect(app.texts()).toContain("Unstaged");

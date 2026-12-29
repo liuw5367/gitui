@@ -97,7 +97,7 @@ export function editorSearch(blocked: () => boolean) {
               label="Replace all"
               disabled={blocked() || empty()}
               action={() => {
-                void editor?.replaceAll(replacement()).catch((e) => notify(String(e), true));
+                void editor?.replaceAll(replacement()).catch((e) => notify(String(e), "error"));
               }}
             />
           </View>

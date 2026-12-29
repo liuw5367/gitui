@@ -280,7 +280,7 @@ export function FileEditor(p: {
       notify(t("File exported"));
       w.loadWorkingFiles();
     } catch (error) {
-      notify(String(error), true);
+      notify(String(error), "error");
     } finally {
       exporting.set(false);
     }
@@ -656,7 +656,7 @@ export function FileEditor(p: {
         disabled={!original()}
         toggle={() => {
           void saveCodeStyle({ ...prefs(), wrap: !prefs().wrap }).catch((error) =>
-            notify(String(error), true),
+            notify(String(error), "error"),
           );
         }}
       />

@@ -238,6 +238,7 @@ const zh: Record<string, string> = {
   "Copied to clipboard": "已复制到剪贴板",
   "Copy requested": "已请求复制",
   "Could not copy": "复制失败",
+  Warning: "警告",
   "Could not save recent repositories": "无法保存最近仓库",
   "Unable to read recent repositories": "无法读取最近仓库",
   "Diff viewer": "差异查看器",
