@@ -24,12 +24,12 @@ def add(name, subject):
     git("commit","-qm",subject)
 
 
-def drive(actions, ready="Working tree clean", latest="Seed"):
+def drive(actions, ready="id:changes-clean", latest="Seed"):
     start = f"""
 await app.setViewport(1100,720)
 await app.type("Repository path","{repo}")
 await app.press("Open")
-await app.waitUntil(() => app.texts().includes("{latest}") && app.texts().includes("{ready}"))
+await app.waitUntil(() => app.texts().includes("{latest}") && app.count("{ready}") > 0)
 await app.wait(300)
 """
     subprocess.run([NSH,"test","--target","macos","tests/DesktopPreview.tsx"],

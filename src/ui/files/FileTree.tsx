@@ -83,7 +83,7 @@ export function FileTree(p: {
   check?: (ids: Set<string>, touched: string[]) => void;
   empty?: string;
   loadError?: string;
-  clean?: boolean;
+  hidePlaceholder?: boolean;
   loading?: boolean;
   root?: string;
 }) {
@@ -717,9 +717,14 @@ export function FileTree(p: {
           }
         />
       </If>
-      <If when={visible().every((row) => row.count === 0)}>
+      <If
+        when={
+          visible().every((row) => row.count === 0) &&
+          (!p.hidePlaceholder || (!p.loading && !!query().trim()))
+        }
+      >
         <If
-          when={p.loading || (p.clean && !query().trim())}
+          when={p.loading}
           else={
             <ListStatus
               error={p.loadError}
@@ -729,34 +734,15 @@ export function FileTree(p: {
             />
           }
         >
-          <View
-            class="items-center gap-2 py-5"
-            accessibilityLabel={p.loading ? t("Loading…") : t("Working tree clean")}
-          >
+          <View class="items-center gap-2 py-5" accessibilityLabel={t("Loading…")}>
             <View
               class="items-center justify-center rounded-lg"
-              style={{
-                width: 32,
-                height: 32,
-                backgroundColor: p.loading ? colors().chip : colors().addition,
-              }}
+              style={{ width: 32, height: 32, backgroundColor: colors().chip }}
             >
-              <Icon
-                name={p.loading ? "RefreshCw" : "CircleCheck"}
-                size={18}
-                color={p.loading ? colors().muted : colors().positive}
-              />
+              <Icon name="RefreshCw" size={18} color={colors().muted} />
             </View>
-            <Label
-              text={p.loading ? t("Loading…") : (p.empty ?? t("Working tree clean"))}
-              bold
-              size="meta"
-            />
-            <View style={{ height: 16 }}>
-              <If when={!p.loading}>
-                <Label text={t("No local changes")} tone="muted" size="small" />
-              </If>
-            </View>
+            <Label text={t("Loading…")} bold size="meta" />
+            <View style={{ height: 16 }} />
           </View>
         </If>
       </If>

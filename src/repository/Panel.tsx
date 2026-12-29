@@ -38,6 +38,8 @@ export function sidebarStyle(width: number) {
 export function Panel(p: { openLinked: (path: string) => void; w: Workbench; width: number }) {
   const w = p.w;
   const changes = () => w.tab() === "Changes" && !w.discard().length && !prompt();
+  const clean = () =>
+    changes() && !w.files().length && !w.errors().Changes && !w.busy().includes("Changes");
   const commit = () => w.tab() === "Commit" && w.selected();
   const patch = signal<HistoryPatch | null>(null);
   const single = () =>
@@ -846,6 +848,7 @@ export function Panel(p: { openLinked: (path: string) => void; w: Workbench; wid
       {/* 只复用当前仓库的虚拟列表；通过清空数据和重置键隔离工作区与只读历史。 */}
       <View
         class="flex-1"
+        testID={clean() ? "changes-clean" : undefined}
         style={{ display: changes() || commit() ? "flex" : "none", flexDirection: "column" }}
       >
         <FileTree
@@ -970,10 +973,8 @@ export function Panel(p: { openLinked: (path: string) => void; w: Workbench; wid
           }}
           loading={w.busy().includes(changes() ? "Changes" : "Details")}
           loadError={w.errors()[changes() ? "Changes" : "Details"]}
-          clean={changes() && !w.files().length && !w.errors().Changes}
-          empty={
-            changes() ? t("Working tree clean") : t(w.range() ? "No differences" : "Empty commit")
-          }
+          hidePlaceholder={clean() || (changes() && w.busy().includes("Changes"))}
+          empty={changes() ? undefined : t(w.range() ? "No differences" : "Empty commit")}
         />
       </View>
       <If when={changes()}>

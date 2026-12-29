@@ -52,12 +52,12 @@ def prepare(case):
         path.write_text("new text")
     Path("files.local/shots").mkdir(parents=True, exist_ok=True)
 
-    def drive(actions, ready="Working tree clean"):
+    def drive(actions, ready="id:changes-clean"):
         start = f"""
 await app.setViewport(1100,720)
 await app.type("Repository path","{repo}")
 await app.press("Open")
-await app.waitUntil(() => app.texts().includes("Seed") && app.texts().includes("{ready}"))
+await app.waitUntil(() => app.texts().includes("Seed") && app.count("{ready}") > 0)
 await app.wait(300)
 """
         subprocess.run([NSH, "test", "--target", "macos", "tests/DesktopPreview.tsx"],

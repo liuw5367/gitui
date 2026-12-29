@@ -24,12 +24,12 @@ def add(name, subject):
     git("commit","-qm",subject)
 
 
-def drive(actions, ready="Working tree clean"):
+def drive(actions, ready="id:changes-clean"):
     start = f"""
 await app.setViewport(1100,720)
 await app.type("Repository path","{repo}")
 await app.press("Open")
-await app.waitUntil(() => app.texts().includes("Seed") && app.texts().includes("{ready}"))
+await app.waitUntil(() => app.texts().includes("Seed") && app.count("{ready}") > 0)
 await app.wait(300)
 """
     subprocess.run([NSH,"test","--target","macos","tests/DesktopPreview.tsx"],
@@ -63,7 +63,7 @@ if (option.height >= 24 || option.y - field.y - field.height < 10 || save.y - op
 await app.type("Stash name","Example")
 await app.press("Include untracked")
 await app.press("Confirm Save")
-await app.waitUntil(()=>app.texts().includes("Save stash succeeded") && app.texts().includes("Working tree clean"))
+await app.waitUntil(()=>app.texts().includes("Save stash succeeded") && app.count("id:changes-clean") > 0)
 await app.wait(500)
 await app.press("Stash changes…")
 await app.waitUntil(()=>app.texts().includes("No changes to stash"))
