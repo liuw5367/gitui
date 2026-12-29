@@ -44,8 +44,7 @@ export function FontSelect(p: {
       width={p.width ?? 180}
       popupWidth={260}
       searchable
-      searchPlaceholder={zh() ? "搜索本机字体…" : "Search local fonts…"}
-      searchAccessibilityLabel={zh() ? "搜索字体" : "Search fonts"}
+      searchPlaceholder={zh() ? "搜索字体" : "Search fonts"}
       emptyText={error() || (loading() ? "…" : zh() ? "没有匹配字体" : "No matching fonts")}
       change={(v) => p.choose(v === "system" ? "" : v)}
     />

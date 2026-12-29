@@ -1,8 +1,8 @@
 import type { JSX } from "nsh/types";
 import { monoFamily } from "../platform";
-import { Button as ActionButton, Tooltip } from "nsh-ui";
+import { Button as ActionButton, Select, type SelectItem, Tooltip } from "nsh-ui";
 import { Spinner } from "./Spinner";
-import { Tabs, Tab, Select, type SelectItem } from "nsh/base";
+import { Tabs, Tab } from "nsh/base";
 import { uiFamily } from "../design/appearance";
 import { t } from "../settings/i18n";
 import { effect, keymap, Text, View } from "nsh";
@@ -255,21 +255,6 @@ export function Button(p: {
   );
 }
 
-const selectTriggerClass =
-  "flex-row items-center justify-between gap-2 hover:bg-black/5 dark:hover:bg-white/10 focus:bg-black/5 dark:focus:bg-white/10 active:opacity-60";
-
-function selectTriggerStyle(width?: number, compact?: boolean) {
-  return {
-    width,
-    height: compact ? layout.search : layout.field,
-    paddingHorizontal: 8,
-    borderRadius: layout.radius,
-    borderWidth: 1,
-    borderColor: colors().line,
-    backgroundColor: colors().canvas,
-  };
-}
-
 function SelectEmpty(p: { text: string }) {
   return (
     <View class="items-center justify-center" style={{ height: 84, paddingHorizontal: 12 }}>
@@ -290,7 +275,6 @@ export function SelectControl(p: {
   placeholder?: string;
   tone?: Tone;
   searchPlaceholder?: string;
-  searchAccessibilityLabel?: string;
   emptyText?: string;
   change: (value: string) => void;
 }) {
@@ -306,7 +290,6 @@ export function SelectControl(p: {
       cover={false}
       searchable={p.searchable}
       searchPlaceholder={p.searchPlaceholder}
-      searchAccessibilityLabel={p.searchAccessibilityLabel}
       searchClass="rounded-md mb-1"
       searchStyle={{
         ...fieldStyle(),
@@ -318,31 +301,32 @@ export function SelectControl(p: {
       onChange={(e) => {
         if (e.value !== null) p.change(e.value);
       }}
-      trigger={
-        <View
-          class={selectTriggerClass}
-          style={{ ...selectTriggerStyle(p.width, p.compact), opacity: p.disabled ? 0.48 : 1 }}
-          hoverStyle={p.disabled ? undefined : { borderColor: colors().accent }}
-        >
-          <Label text={title()} grow tone={p.tone} size={p.compact ? "meta" : "body"} />
-          <Icon name="ChevronDown" size={14} color={colors().muted} />
-        </View>
-      }
-      popupStyle={{
+      size={p.compact ? "xs" : "sm"}
+      placeholder={title()}
+      triggerStyle={{
+        width: p.width,
+        height: p.compact ? layout.search : layout.field,
+        paddingHorizontal: 8,
+        borderRadius: layout.radius,
+        borderWidth: 1,
+        borderColor: colors().line,
+        backgroundColor: colors().canvas,
+      }}
+      valueStyle={{
+        color: colors()[p.tone ?? "ink"],
+        fontFamily: uiFamily(),
+        fontSize: p.compact ? type.meta : type.body,
+      }}
+      contentStyle={{
         width: p.popupWidth,
+        maxHeight: p.searchable ? 276 : 192,
         padding: 6,
         backgroundColor: colors().canvas,
         borderWidth: 1,
         borderColor: colors().line,
         borderRadius: 10,
       }}
-      listClass="gap-0.5"
-      listStyle={{ maxHeight: p.searchable ? 222 : 178 }}
-      itemClass={
-        "flex-row items-center h-7 px-2 rounded-md hover:bg-black/5 dark:hover:bg-white/10 focus:bg-black/5 dark:focus:bg-white/10 selected:bg-[" +
-        colors().selected +
-        "]"
-      }
+      itemClass={"h-7 rounded-md selected:bg-[" + colors().selected + "]"}
       itemStyle={{ color: colors().ink, fontSize: type.body, fontFamily: uiFamily() }}
     />
   );
