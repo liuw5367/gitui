@@ -147,15 +147,18 @@ test("operation copy includes timestamp, command, exit status and full output", 
   ).toBe("");
 });
 
+import { windowsPromptHelper } from "../src/git/windowsPrompt";
 import { cleanRemoteMessage, promptHelper, remoteOperation } from "../src/git/askPass";
 
 test("remote commands alone can prompt and cancellation hides the helper code", () => {
-  expect(["fetch", "pull", "push", "submodule"].every(remoteOperation)).toBe(true);
+  expect(["fetch", "pull", "push", "submodule", "ls-remote"].every(remoteOperation)).toBe(true);
   expect(cleanRemoteMessage("fatal: https://user:secret@example.invalid/repo")).toBe(
     "fatal: https://***@example.invalid/repo",
   );
   expect(["log", "diff", "commit", "config", "status"].some(remoteOperation)).toBe(false);
-  expect(cleanRemoteMessage("credential helper '" + promptHelper + "' told us to quit")).toBe(
-    "credential helper 'Git authentication dialog' told us to quit",
-  );
+  for (const helper of [promptHelper, windowsPromptHelper]) {
+    expect(cleanRemoteMessage("credential helper '" + helper + "' told us to quit")).toBe(
+      "credential helper 'Git authentication dialog' told us to quit",
+    );
+  }
 });

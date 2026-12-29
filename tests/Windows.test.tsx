@@ -195,3 +195,21 @@ test("Windows hook PATH keeps custom directory order and ignores casing duplicat
   expect(JSON.parse(call.header).path).toBe(path);
   expect(call.args.join(" ")).toContain("$env:Path");
 });
+
+import { windowsPromptHelper } from "../src/git/windowsPrompt";
+test("Windows remote operations disable terminal fallback and only answer helper get", () => {
+  const launch = windowsGit(
+    "C:/Git/git.exe",
+    ["-c", "credential.helper=" + windowsPromptHelper, "fetch"],
+    undefined,
+    "",
+    true,
+  );
+  expect(JSON.parse(launch.header).remote).toBe(true);
+  expect(JSON.parse(launch.header).args).toContain("credential.helper=");
+  expect(launch.args.join(" ")).toContain("GIT_TERMINAL_PROMPT");
+  expect(windowsPromptHelper).toContain('test "$1" = get || return 0');
+  expect(windowsPromptHelper).toContain("UseSystemPasswordChar=$true");
+  expect(windowsPromptHelper).toContain("quit=true");
+  expect(windowsPromptHelper).toContain("90000");
+});

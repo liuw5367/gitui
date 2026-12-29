@@ -1,3 +1,4 @@
+import { windowsPromptHelper } from "./windowsPrompt";
 import { cleanupArgs, windowsGit } from "./windowsGit";
 import { fullObjectId } from "./parse";
 import { diagnostic } from "../diagnostics";
@@ -267,8 +268,8 @@ export class Git {
         "color.ui=false",
         "-c",
         "core.quotePath=false",
-        ...(!windows && remoteOperation(operation)
-          ? ["-c", "credential.helper=" + promptHelper]
+        ...(remoteOperation(operation)
+          ? ["-c", "credential.helper=" + (windows ? windowsPromptHelper : promptHelper)]
           : []),
         // 继续合并或变基时保留原提交消息，避免在无终端的 GUI 内等待编辑器。
         ...(args[1] === "--continue" &&
@@ -552,12 +553,18 @@ export class Git {
         return reject(Error(unsupported));
       }
       const tools = !windows && executable === "git" ? this.tools : undefined;
-      // Windows 不注入 macOS 凭据助手，但同样要清理远端输出。
+      // 两端均在已有助手之后追加交互提示，并禁止 Git 退回无终端的命令行输入。
       const remote = executable === "git" && remoteOperation(operation);
       const auth = !windows && remote;
       const custom =
-        windows && executable === "git" && this.tools?.path
-          ? windowsGit(this.tools.paths.git || "git.exe", args, opts.indexFile, this.tools.path)
+        windows && executable === "git" && (this.tools?.path || remote)
+          ? windowsGit(
+              this.tools?.paths.git || "git.exe",
+              args,
+              opts.indexFile,
+              this.tools?.path,
+              remote,
+            )
           : undefined;
       if (!custom && windows && opts.indexFile) args = indexArgs("git", opts.indexFile, ...args);
       const input = custom ? custom.header + (opts.input ?? "") : opts.input;
@@ -573,7 +580,10 @@ export class Git {
               ...args,
             ]
           : (custom?.args ?? args),
-        { timeoutMs: opts.timeout ?? 30000, stdin: input === undefined ? "null" : "pipe" },
+        {
+          timeoutMs: opts.timeout ?? (remote && windows ? 120000 : 30000),
+          stdin: input === undefined ? "null" : "pipe",
+        },
       );
       const stop = () => child.kill();
       this.tasks.add(stop);

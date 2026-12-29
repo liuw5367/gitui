@@ -1,3 +1,4 @@
+import { windowsPromptHelper } from "./windowsPrompt";
 import { redactArgument } from "./commandLog";
 // 追加到用户的凭据助手之后，仅响应 Git 的 get 请求。账号和口令通过管道传递，
 // 不进入参数、环境变量、应用状态或日志，是否保存仍由已有助手决定。
@@ -43,5 +44,9 @@ export const promptHelper =
 export const remoteOperation = (operation: string) =>
   ["fetch", "pull", "push", "submodule", "ls-remote"].includes(operation);
 export function cleanRemoteMessage(value: string) {
-  return redactArgument(value.replaceAll(promptHelper, "Git authentication dialog"));
+  return redactArgument(
+    value
+      .replaceAll(promptHelper, "Git authentication dialog")
+      .replaceAll(windowsPromptHelper, "Git authentication dialog"),
+  );
 }
