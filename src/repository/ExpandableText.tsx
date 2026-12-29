@@ -18,6 +18,7 @@ export function ExpandableText(p: {
 }) {
   const end = signal(0);
   const width = signal(0);
+  const link = signal({ label: "", width: 0 });
   const style = () => ({
     fontFamily: uiFamily(),
     fontSize: p.title ? type.body : type.meta,
@@ -33,33 +34,38 @@ export function ExpandableText(p: {
         ? "收起"
         : "Show less"
       : (chinese() ? "展开" : "Show more") + (p.count ? " (" + p.count + ")" : "");
+  // 正文始终用满整行。链接按自身宽度测量，末行放不下时自然排到下一行。
+  const inline = () => link().label === label() && end() + 5 + link().width <= width();
   return (
-    <View class="flex-row items-end gap-1">
-      <View class="flex-1" onLayout={(e) => width.set(e.bounds.size.width)}>
-        <Selectable>
-          <Text
-            style={{
-              ...style(),
-              numberOfLines: p.expanded ? undefined : p.lines,
-              textOverflow: "ellipsis",
-            }}
-            onTextLayout={(e) => {
-              const line = e.lines[e.lines.length - 1]?.bounds;
-              end.set(line ? line.origin.x + line.size.width : 0);
-            }}
-          >
-            {visibleText()}
-          </Text>
-        </Selectable>
-      </View>
+    <View onLayout={(e) => width.set(e.bounds.size.width)}>
+      <Selectable>
+        <Text
+          style={{
+            ...style(),
+            numberOfLines: p.expanded ? undefined : p.lines,
+            textOverflow: "ellipsis",
+          }}
+          onTextLayout={(e) => {
+            const line = e.lines[e.lines.length - 1]?.bounds;
+            end.set(line ? line.origin.x + line.size.width : 0);
+          }}
+        >
+          {visibleText()}
+        </Text>
+      </Selectable>
       <If when={p.showLink}>
         <View
           role="button"
           focusable
           focusVisibleStyle={focusRing()}
           accessibilityLabel={label()}
-          class="shrink-0 active:opacity-60"
-          style={{ left: Math.min(0, end() - width()) }}
+          class="self-start active:opacity-60"
+          style={inline() ? { position: "absolute", bottom: 0, left: end() + 5 } : {}}
+          onLayout={(e) => {
+            const size = e.bounds.size.width;
+            if (link().label !== label() || link().width !== size)
+              link.set({ label: label(), width: size });
+          }}
           onPress={p.toggle}
         >
           <Label size="small" bold tone="accent" text={label()} />
