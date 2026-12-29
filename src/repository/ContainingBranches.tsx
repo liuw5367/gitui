@@ -1,10 +1,8 @@
-import { cleanup, effect, signal, Scroll, Text, untracked, View } from "nsh";
-import { uiFamily } from "../design/appearance";
-import { colors, type } from "../design/theme";
+import { cleanup, effect, signal, Scroll, untracked, View } from "nsh";
+import { ExpandableText } from "./ExpandableText";
 import { containingBranches } from "../git/refs";
 import { chinese } from "../settings/i18n";
-import { Button, Hint, Label } from "../ui/Controls";
-import { Selectable } from "../ui/Copy";
+import { Button, Hint } from "../ui/Controls";
 
 import type { Workbench } from "./workbench";
 
@@ -17,13 +15,6 @@ export function ContainingBranches(p: {
   const list = signal<string[] | null>(null);
   const open = signal(false);
   const overflow = signal(false);
-  const width = signal(0);
-  const endX = signal(0);
-  const endY = signal(0);
-  const linkWidth = signal(0);
-  const hide = () => (chinese() ? "隐藏" : "Hide");
-  const all = () => (chinese() ? "全部" : "Show All") + " (" + (list()?.length ?? 0) + ")";
-  const inline = () => linkWidth() > 0 && endX() + linkWidth() <= width();
   const retry = signal(0);
   const key = "Containing branches";
   let generation = w.refs();
@@ -80,7 +71,6 @@ export function ContainingBranches(p: {
         : chinese()
           ? "正在加载分支…"
           : "Loading branches…");
-  const style = () => ({ fontFamily: uiFamily(), fontSize: type.meta, color: colors().accent });
   return (
     <If when={!onlyCurrent()}>
       <View
@@ -89,48 +79,17 @@ export function ContainingBranches(p: {
         testID="containing-branches"
         tooltip={!open() && overflow() ? <Hint literal label={text()} /> : undefined}
       >
-        <If when={!open()}>
-          <Label grow size="meta" text={text()} tone="accent" />
-          <If when={!!list()?.length && overflow()}>
-            <View
-              role="button"
-              accessibilityLabel={all()}
-              class="justify-center active:opacity-60"
-              onPress={() => open.set(true)}
-            >
-              <Label size="small" bold text={all()} />
-            </View>
-          </If>
-        </If>
-        <If when={open()}>
-          <Scroll class="flex-1">
-            <View onLayout={(e) => width.set(e.bounds.size.width)}>
-              <Selectable>
-                <Text
-                  style={style()}
-                  onTextLayout={(e) => {
-                    // 用原生排版后的末行宽度放置收起链接。宽度不足时让链接独占下一行。
-                    const line = e.lines[e.lines.length - 1]?.bounds;
-                    endX.set(line ? line.origin.x + line.size.width + 6 : 0);
-                    endY.set(line?.origin.y ?? 0);
-                  }}
-                >
-                  {text()}
-                </Text>
-              </Selectable>
-              <View
-                role="button"
-                accessibilityLabel={hide()}
-                class="self-start active:opacity-60"
-                style={inline() ? { position: "absolute", left: endX(), top: endY() } : {}}
-                onLayout={(e) => linkWidth.set(e.bounds.size.width)}
-                onPress={() => open.set(false)}
-              >
-                <Label size="meta" bold text={hide()} />
-              </View>
-            </View>
-          </Scroll>
-        </If>
+        <Scroll class="flex-1">
+          <ExpandableText
+            text={text()}
+            lines={1}
+            expanded={open()}
+            count={list()?.length ?? 0}
+            overflow={overflow.set}
+            showLink={!!list()?.length && overflow()}
+            toggle={() => open.set(!open())}
+          />
+        </Scroll>
         <If when={!!w.errors()[key]}>
           <Button
             small
@@ -139,17 +98,6 @@ export function ContainingBranches(p: {
             action={() => retry.update((n) => n + 1)}
           />
         </If>
-        <View
-          class="absolute"
-          style={{ opacity: 0, left: 0, right: 0, top: 0, height: 0, overflow: "hidden" }}
-        >
-          <Text
-            style={{ ...style(), numberOfLines: 2, flexShrink: 0 }}
-            onTextLayout={(e) => overflow.set(e.lines.length > 1)}
-          >
-            {text()}
-          </Text>
-        </View>
       </View>
     </If>
   );

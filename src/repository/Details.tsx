@@ -1,3 +1,4 @@
+import { ExpandableText } from "./ExpandableText";
 import { monoFamily } from "../platform";
 import { Comparison } from "./Comparison";
 import { t, chinese } from "../settings/i18n";
@@ -49,12 +50,13 @@ export function Details(p: { w: Workbench; gutter: number }) {
     void w.selected();
     children.set(null);
   });
-  const more = signal("");
+  const more = signal(false);
+  const toggleMessage = () => more.set(!more());
   const long = signal(false),
     longTitle = signal(false);
   effect(() => {
     void w.selected();
-    more.set("");
+    more.set(false);
     long.set(false);
     longTitle.set(false);
   });
@@ -113,38 +115,15 @@ export function Details(p: { w: Workbench; gutter: number }) {
               <View style={{ paddingRight: p.gutter }}>
                 <View class="flex-row gap-1">
                   <View class="flex-1" tooltip={<Hint literal label={commit().title} />}>
-                    <Selectable>
-                      <Text
-                        style={{
-                          fontFamily: uiFamily(),
-                          fontSize: type.body,
-                          fontWeight: 600,
-                          numberOfLines: more() ? undefined : 2,
-                          textOverflow: "ellipsis",
-                          color: colors().ink,
-                        }}
-                      >
-                        {commit().title}
-                      </Text>
-                    </Selectable>
-                    <View
-                      class="absolute inset-x-0"
-                      accessibilityElementsHidden
-                      style={{ opacity: 0, height: 0, overflow: "hidden" }}
-                    >
-                      <Text
-                        style={{
-                          fontFamily: uiFamily(),
-                          fontSize: type.body,
-                          fontWeight: 600,
-                          numberOfLines: 3,
-                          flexShrink: 0,
-                        }}
-                        onTextLayout={(e) => longTitle.set(e.lines.length > 2)}
-                      >
-                        {commit().title}
-                      </Text>
-                    </View>
+                    <ExpandableText
+                      title
+                      text={commit().title}
+                      lines={2}
+                      expanded={more()}
+                      overflow={longTitle.set}
+                      showLink={longTitle() && !w.detail().body}
+                      toggle={toggleMessage}
+                    />
                   </View>
                   <If when={!w.selectedStash()}>
                     <CopyButton
@@ -155,52 +134,14 @@ export function Details(p: { w: Workbench; gutter: number }) {
                   </If>
                 </View>
                 <If when={w.detail().body}>
-                  <Selectable>
-                    <Text
-                      style={{
-                        fontFamily: uiFamily(),
-                        fontSize: type.meta,
-                        color: colors().ink,
-                        numberOfLines: more() ? undefined : 3,
-                        textOverflow: "ellipsis",
-                      }}
-                    >
-                      {w.detail().body}
-                    </Text>
-                  </Selectable>
-                  <View
-                    class="absolute"
-                    style={{ opacity: 0, left: 0, right: p.gutter, height: 0, overflow: "hidden" }}
-                  >
-                    <Text
-                      style={{
-                        fontFamily: uiFamily(),
-                        fontSize: type.meta,
-                        numberOfLines: 4,
-                        flexShrink: 0,
-                      }}
-                      onTextLayout={(e) => long.set(e.lines.length > 3)}
-                    >
-                      {w.detail().body}
-                    </Text>
-                  </View>
-                </If>
-                <If when={longTitle() || (!!w.detail().body && long())}>
-                  <View class="flex-row">
-                    <Button
-                      small
-                      label={
-                        more()
-                          ? chinese()
-                            ? "收起"
-                            : "Show less"
-                          : chinese()
-                            ? "展开"
-                            : "Show more"
-                      }
-                      action={() => more.set(more() ? "" : commit().sha)}
-                    />
-                  </View>
+                  <ExpandableText
+                    text={w.detail().body}
+                    lines={3}
+                    expanded={more()}
+                    overflow={long.set}
+                    showLink={longTitle() || long()}
+                    toggle={toggleMessage}
+                  />
                 </If>
                 <Selectable>
                   <Text
