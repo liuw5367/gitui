@@ -1,3 +1,4 @@
+import { colors } from "../design/theme";
 import type { InputRef } from "nsh/types";
 import { cleanup, signal, View } from "nsh";
 import { Input, type EditorRef, type EditorSearchResult } from "nsh/base";
@@ -38,7 +39,10 @@ export function editorSearch(blocked: () => boolean) {
   function Bar() {
     return (
       <If when={visible()}>
-        <View class="gap-1">
+        <View
+          class="px-3 py-2 gap-1.5"
+          style={{ borderBottomWidth: 1, borderColor: colors().line }}
+        >
           <View class="flex-row items-center gap-1">
             <Input
               autoFocus

@@ -1,3 +1,5 @@
+import { revealLabel } from "../platform";
+import { canOpenExternalFile, openExternalFile } from "../ui/files/ExternalFileActions";
 import { command } from "../settings/commands";
 import { buttonGroups } from "../ui/menu";
 import { MenuTrigger } from "../ui/MenuTrigger";
@@ -432,7 +434,14 @@ export function diffActions(
   function menu(item: Target) {
     const entries: string[] = [];
     const action = (id: string) => ({ id, label: t(id) });
-    if (editableFile()) entries.push("Open in Editor");
+    const disk = editableFile();
+    if (disk) {
+      entries.push("Open in Editor");
+      if (disk.source === "work" || disk.source === "untracked") {
+        entries.push(revealLabel);
+        if (canOpenExternalFile(disk.path)) entries.push("Open with default app");
+      }
+    }
     if (editorRow(item)) entries.push("Open line in editor");
     if (item.hunk === undefined) {
       if (!w.lists().staging && writable() && lineIds()?.size && anchor(item) >= 0) {
@@ -511,6 +520,20 @@ export function diffActions(
           });
         }
       }
+      return;
+    }
+    if (id === revealLabel || id === "Open with default app") {
+      const file = editableFile();
+      if (
+        file &&
+        (file.source === "work" || file.source === "untracked") &&
+        item === target() &&
+        activeTools() &&
+        w.canNavigate()
+      )
+        void openExternalFile(w.repo.root, file.path, id === revealLabel).catch((error) =>
+          notify(String(error), "error"),
+        );
       return;
     }
     if (id === "Open in Editor") {

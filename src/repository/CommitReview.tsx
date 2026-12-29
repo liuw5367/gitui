@@ -414,7 +414,7 @@ export function CommitReview(p: { w: Workbench; amend: string }) {
                       </If>
                     )}
                   </If>
-                  <If when={current()}>
+                  <If when={current() && (visual() || imageView() || note())}>
                     <StatusBar testID="review-status">
                       <Label grow text={reviewMeta()} size="meta" tone="muted" />
                       <If when={imageView()}>{(view) => <ImageViewBar view={view()} />}</If>

@@ -194,7 +194,12 @@ export function VersionView(p: { w: Workbench; request: Request }) {
       },
       ({ to, result }) => {
         destination.set({ sha: to.sha, path: other });
-        caption.set(shortSha(revision.sha) + " → " + shortSha(to.sha) + " · " + other);
+        caption.set(
+          shortSha(revision.sha) +
+            " → " +
+            (id === to.sha ? shortSha(to.sha) : id) +
+            (other === file.path ? "" : " · " + other),
+        );
         display(result);
       },
     );
@@ -303,8 +308,20 @@ export function VersionView(p: { w: Workbench; request: Request }) {
         class="flex-row items-center px-3 gap-2 h-10"
         style={{ backgroundColor: colors().toolbar }}
       >
-        <Label text={t(mode)} bold />
-        <CopyPath path={file.path} />
+        <View class="flex-1 min-w-0">
+          <CopyPath path={file.path} bold textWidth />
+          <Label size="meta" tone="muted" text={caption() || t(mode)} />
+        </View>
+        <If when={destination()}>
+          {(end) => (
+            <StatusIcon
+              icon="GitCommitHorizontal"
+              label="Reveal target in History"
+              onPress={() => w.jump(end().sha, end().path)}
+            />
+          )}
+        </If>
+
         <DiffToolbar
           options={options()}
           save={save}
@@ -419,24 +436,21 @@ export function VersionView(p: { w: Workbench; request: Request }) {
           />
         </If>
       </If>
-      <StatusBar testID="version-status">
-        <Label grow text={statusMeta()} size="meta" tone="muted" />
-        <If when={mediaView()}>{(view) => <ImageViewBar view={view()} />}</If>
-        <If when={visual()}>
-          {(item) => (
-            <VersionActions status root={w.repo.root} files={item().binary ?? item().media ?? []} />
-          )}
-        </If>
-        <If when={destination()}>
-          {(end) => (
-            <StatusIcon
-              icon="GitCommitHorizontal"
-              label="Reveal target in History"
-              onPress={() => w.jump(end().sha, end().path)}
-            />
-          )}
-        </If>
-      </StatusBar>
+      <If when={visual() || mediaView()}>
+        <StatusBar testID="version-status">
+          <Label grow text={statusMeta()} size="meta" tone="muted" />
+          <If when={mediaView()}>{(view) => <ImageViewBar view={view()} />}</If>
+          <If when={visual()}>
+            {(item) => (
+              <VersionActions
+                status
+                root={w.repo.root}
+                files={item().binary ?? item().media ?? []}
+              />
+            )}
+          </If>
+        </StatusBar>
+      </If>
     </View>
   );
 }

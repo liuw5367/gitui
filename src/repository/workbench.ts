@@ -1878,6 +1878,7 @@ export class Workbench extends Session {
     this.otherDiff.set(null);
     this.preview.set({});
     if (!file) this.full.set(false);
+    else if (!this.active()) this.full.set(this.diffOptions().diffOverHistory);
     this.active.set(file);
     if (file) {
       const revision = file.revision ?? this.selected();

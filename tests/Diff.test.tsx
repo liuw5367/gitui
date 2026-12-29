@@ -38,6 +38,8 @@ test("full text navigation and in-memory hunk actions", async () => {
 import { defaults, parsePreferences } from "../src/ui/diff/preferences";
 test("invalid or stale preferences cannot change Git context", () => {
   expect(parsePreferences("bad")).toEqual(defaults);
+  expect(parsePreferences(null).diffOverHistory).toBe(false);
+  expect(parsePreferences('{"diffOverHistory":true}').diffOverHistory).toBe(true);
   expect(parsePreferences('{"mode":"split","context":99999,"ignore":"false"}')).toEqual(defaults);
   expect(parsePreferences('{"context":10,"mode":"Split"}').context).toBe(10);
 });

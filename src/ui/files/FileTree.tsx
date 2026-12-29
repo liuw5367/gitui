@@ -650,7 +650,7 @@ export function FileTree(p: {
               testID="repository-tree-toggle"
               compact
               icon="FolderGit2"
-              label={tree().active() ? "Changes" : "Files"}
+              label={tree().active() ? "Changed files" : "Repository files"}
               selected={tree().active()}
               action={tree().toggle}
             />

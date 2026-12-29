@@ -634,6 +634,8 @@ const zh: Record<string, string> = {
   "Font size": "字号",
   "Syntax highlighting": "语法高亮",
   "Line numbers": "行号",
+  "Below History": "在历史记录下方",
+  "Replace History": "覆盖历史记录",
   "Use preview tab in Files": "在文件树中使用临时预览标签",
   "Soft Wrap": "自动换行",
   "Soft Wrap on": "自动换行：开",

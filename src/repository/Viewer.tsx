@@ -32,7 +32,7 @@ import { splitPreference } from "../ui/split";
 import { diffStyles } from "../ui/diff/display";
 import { defaults, type Preferences } from "../ui/diff/preferences";
 import { ChangeStats } from "../ui/files/ChangeStats";
-import { binaryMeta, languageName } from "../ui/files/editorStatus";
+import { binaryMeta } from "../ui/files/editorStatus";
 import { StatusBar } from "../ui/files/StatusBar";
 import { navigation } from "../ui/diff/navigation";
 import { cleanup, computed, effect, untracked, signal, View } from "nsh";
@@ -493,13 +493,12 @@ function Preview(p: {
     if (result.conflict) return "";
     if (!net() && !loadingNet() && w.errors().Diff) return w.errors().Diff;
     if (result.message) return t(result.message);
-    if (result.patch) return t(sides()[0]) + " → " + t(sides()[1]);
     if (result.binary?.length)
       return result.binary
         .map((side) => binaryMeta(side))
         .filter(Boolean)
         .join(" → ");
-    return file() ? languageName(file()!.path) : "";
+    return "";
   };
   let start = 0;
   return (
@@ -741,7 +740,11 @@ function Preview(p: {
                 </If>
               </View>
             </If>
-            <If when={!preview().conflict}>
+            <If
+              when={
+                !preview().conflict && (!!previewMeta() || !!preview().media || !!preview().binary)
+              }
+            >
               <StatusBar testID="diff-status">
                 <Label grow text={previewMeta()} size="meta" tone="muted" />
                 <If when={mediaView()}>{(view) => <ImageViewBar view={view()} />}</If>

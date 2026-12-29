@@ -97,6 +97,15 @@ export function EditorPage(p: Props) {
           />
           <Toggle label="Soft Wrap" value={p.value.wrap} change={(wrap) => p.change({ wrap })} />
         </View>
+        <View class="gap-1">
+          <Label text={zh() ? "差异视图默认位置" : "Default diff position"} />
+          <Segments
+            label="Default diff position"
+            options={["Below History", "Replace History"]}
+            value={p.value.diffOverHistory ? "Replace History" : "Below History"}
+            change={(v) => p.change({ diffOverHistory: v === "Replace History" })}
+          />
+        </View>
         <Toggle
           label="Use preview tab in Files"
           value={p.value.previewTabs}

@@ -14,6 +14,7 @@ export type Preferences = {
   spacing: number;
   wrap: boolean;
   previewTabs: boolean;
+  diffOverHistory: boolean;
   numbers: boolean;
   syntax: boolean;
 };
@@ -27,6 +28,7 @@ export const defaults: Preferences = {
   spacing: 7,
   wrap: false,
   previewTabs: false,
+  diffOverHistory: false,
   numbers: true,
   syntax: true,
 };
@@ -49,6 +51,7 @@ export function parsePreferences(
       size: sizes.includes(data.size) ? data.size : 12,
       wrap: data.wrap === true,
       previewTabs: data.previewTabs === true,
+      diffOverHistory: data.diffOverHistory === true,
       numbers: data.numbers !== false,
       syntax: data.syntax !== false,
     };

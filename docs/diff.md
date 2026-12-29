@@ -1,5 +1,7 @@
 # Diff 浏览与操作设计
 
+普通文本差异不在底部重复显示版本号。版本比较在顶部显示路径和比较方向，图片与二进制文件保留缩放和版本操作。图片画布使用中性底色、细边界和透明棋盘格。默认布局见[应用设置](settings.md)。
+
 ## 原生能力基线
 
 Zars 使用 NSH 0.11.1 的 DiffView。⌘⇧D → Diff Viewer 可以在固定补丁与完整文本间切换。示例无仓库访问，接受和回退只检查 onChange 返回的内存文本。运行 scripts/check-ui.sh 或 scripts/check-ui.sh --target macos 会执行 Diff.test.tsx。

@@ -111,9 +111,14 @@ export function ImageSurface(p: {
         draw={(ctx, { width, height }) => {
           const { w, h, left, top } = bounds();
           const dark = colorScheme() === "dark";
-          ctx.fillStyle = dark ? "#343434" : "#FFFFFF";
+          ctx.fillStyle = dark ? "#292B2F" : "#E7E8EA";
+          ctx.fillRect(0, 0, width, height);
+          // 在图片边缘外绘制一圈，保持透明度和原始像素不变。
+          ctx.fillStyle = dark ? "#74777B" : "#ADB1B6";
+          ctx.fillRect(left - 1, top - 1, w + 2, h + 2);
+          ctx.fillStyle = dark ? "#35373B" : "#F1F2F3";
           ctx.fillRect(left, top, w, h);
-          ctx.fillStyle = dark ? "#454545" : "#E6E6E6";
+          ctx.fillStyle = dark ? "#414348" : "#DDDFE2";
           // 只绘制视口以内的格子，放大原图时仍然维持 8 点间距。
           for (let y = Math.max(0, Math.floor(-top / 8)); y * 8 < Math.min(h, height - top); y++)
             for (let x = Math.max(0, Math.floor(-left / 8)); x * 8 < Math.min(w, width - left); x++)
