@@ -466,3 +466,23 @@ CASES = {
     "write-actions": ("暂存、取消暂存、回滚与忽略文件", actions),
     "write-push-failure": ("远端拒绝推送时保留本地提交并显示错误详情", push_failure),
 }
+
+
+def undo_commit(shots=False):
+    """撤销只移动当前分支，暂存树和已有工作区内容保持不变。"""
+    with Fixture() as f:
+        f.git("commit", "-qm", "Local tip")
+        parent = f.git_strip("rev-parse", "HEAD^")
+        tree = f.git_strip("write-tree")
+        content = f.file.read_bytes()
+        drive(f, """
+await app.waitFor("id:history-list >> Local tip")
+await app.rightClick("id:history-list >> Local tip")
+await app.chooseMenuItem("Undo Last Commit…")
+await app.waitUntil(()=>app.texts().some(t=>t.includes("Only local tracking")))
+await app.press("Undo Commit")
+await app.waitUntil(()=>app.value("Draft")==="Local tip")
+""")
+        assert f.git_strip("rev-parse", "HEAD") == parent
+        assert f.git_strip("write-tree") == tree
+        assert f.file.read_bytes() == content

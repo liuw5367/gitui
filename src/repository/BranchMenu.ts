@@ -282,6 +282,16 @@ export function context(w: Workbench, target: Target, e: ContextMenuEvent, copy:
         !multiple && action("Detach", t("Check Out Detached HEAD")),
       ],
       [
+        !multiple &&
+          target.sha === w.headSha() &&
+          !!w.current() && {
+            label: t("Undo Last Commit") + "…",
+            disabled: busy || !!w.pending(),
+            onSelect: () => {
+              const branch = w.current()?.full;
+              if (branch) w.undoTarget.set({ sha: target.sha, branch });
+            },
+          },
         action("Cherry-pick", t("Cherry-Pick")),
         !multiple && action("Merge", t("Merge into current")),
         !multiple && action("Rebase", t("Rebase current onto selected")),

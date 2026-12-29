@@ -349,6 +349,17 @@ const zh: Record<string, string> = {
   "Close all": "全部关闭",
   Save: "保存",
   Unavailable: "不可用",
+  "Undo Last Commit": "撤销上一次提交",
+  "Undo Commit": "撤销提交",
+  "Keep changes staged and restore the message. Existing drafts take priority.":
+    "保留暂存内容并恢复提交信息。已有草稿时，原提交信息放入最近消息。",
+  "Only local tracking data was checked. Confirm this commit was never published.":
+    "只检查了本地跟踪记录。请确认该提交从未发布。",
+  "Only ordinary commits can be undone": "不能撤销根提交或合并提交",
+  "A remote branch or tag contains this commit": "远程跟踪分支或标签已包含此提交",
+  "Select a local branch": "请选择本地分支",
+  "Commit changed": "提交已变化",
+  "Finish the current Git operation first": "请先完成当前 Git 操作",
   Clear: "清除",
   From: "基于",
   Ready: "就绪",

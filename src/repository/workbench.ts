@@ -88,6 +88,7 @@ export class Workbench extends Session {
       !this.disposed &&
       !this.repositoryPicker() &&
       !this.version() &&
+      !this.undoTarget() &&
       !this.revisionDialog() &&
       !this.writing() &&
       !this.dialog() &&
@@ -614,6 +615,9 @@ export class Workbench extends Session {
   reflog = signal(false);
   conflictReview = signal(false);
   actionChoices = signal<import("./ActionPicker").Choice[] | null>(null);
+  undoTarget = signal<import("../git/undoCommit").UndoTarget | null>(null);
+  recoveredMessage = signal("");
+  lastCreated: import("../git/undoCommit").UndoTarget | null = null;
   quickFile = signal(false);
   private lastEditor: string | null = null;
   private editorOrigin: Visit | null = null;

@@ -169,7 +169,16 @@ export class Git {
       args.length === 4 &&
       args[1] === "-d" &&
       args[2].startsWith("refs/tags/");
-    if (operation === "update-ref" && !deleteTag) throw Error("Unavailable reference operation");
+    const undoTip =
+      operation === "update-ref" &&
+      args.length === 6 &&
+      args[1] === "-m" &&
+      args[2] === "undo last commit" &&
+      args[3].startsWith("refs/heads/") &&
+      fullObjectId(args[4]) &&
+      fullObjectId(args[5]);
+    if (operation === "update-ref" && !deleteTag && !undoTip)
+      throw Error("Unavailable reference operation");
     const inspectRebase =
       operation === "rebase" && args.length === 2 && args[1] === "--show-current-patch";
     const inspectStash =

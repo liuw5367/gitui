@@ -18,6 +18,7 @@ import { RemoteDialog } from "./RemotePanel";
 import { QuickFile, recentFirst } from "./QuickFile";
 import { FileEditor, type EditorTools } from "./FileEditor";
 import { DraftPrompt } from "./DraftPrompt";
+import { UndoCommit } from "./UndoCommit";
 import { RevisionDialog } from "./RevisionDialog";
 import { MoveList } from "./MoveList";
 import { StashConfirmation } from "./StashManager";
@@ -317,6 +318,7 @@ export function Workspace(p: {
           );
         }}
       </Each>
+      <If when={p.w.undoTarget()}>{(target) => <UndoCommit w={p.w} target={target()} />}</If>
       <If when={p.w.revisionDialog()}>
         {(request) => <RevisionDialog w={p.w} request={request()} />}
       </If>
@@ -409,13 +411,18 @@ function SessionToolbar(
       const operation = w.operations()[0];
       if (!operation || operation.state !== "Succeeded" || text !== operation.label + " succeeded")
         return notify(text, "success", 4000);
+      const undo = operation.label === "Commit" ? w.lastCreated : null;
       const stash = operation.label === "Save stash";
       const branch = w.head();
       notify(text, "success", 4000, {
-        label: stash ? "Show Stashes" : "Operation details",
+        label: undo ? "Undo Last Commit" : stash ? "Show Stashes" : "Operation details",
         run: () => {
           // 通知可能跨越切库或下一次操作。只定位发出通知的记录，不重放命令。
           if (!mounted || !ready(true) || w.operations()[0]?.id !== operation.id) return;
+          if (undo) {
+            w.undoTarget.set(undo);
+            return;
+          }
           if (stash && branch === w.head()) {
             panel("Branches");
             w.revealStashes.update((n) => n + 1);
@@ -661,7 +668,13 @@ function SessionToolbar(
       () => {
         if (settingsOpen() || p.picking) return;
         else if (errorsOpen()) errorsOpen.set(false);
-        else if (w.promptOpen() || w.fileRequest() || w.historyMerge() || w.revisionDialog())
+        else if (
+          w.promptOpen() ||
+          w.fileRequest() ||
+          w.historyMerge() ||
+          w.undoTarget() ||
+          w.revisionDialog()
+        )
           return;
         else if (w.version()) w.version.set(null);
         else if (w.conflictReview() || w.moveDialog() || w.actionChoices() || w.reflog()) return;

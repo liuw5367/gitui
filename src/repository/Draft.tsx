@@ -19,7 +19,7 @@ import { chinese, t } from "../settings/i18n";
 import { commit, upstream } from "../git/write";
 import { Input } from "nsh/base";
 import { Button, Label, Hint } from "../ui/Controls";
-import { cleanup, computed, View, signal } from "nsh";
+import { effect, untracked, cleanup, computed, View, signal } from "nsh";
 import * as Storage from "../settings/storage";
 import { colors, type } from "../design/theme";
 import type { Workbench } from "./workbench";
@@ -62,12 +62,14 @@ export function Draft(p: { w: Workbench; group: string }) {
       return pendingSave;
     }),
   );
+  const loaded = signal(false);
   void Storage.getItem(key)
     .then((value) => {
       if (closed || edited) return;
       if (value) normal.set(value);
       else if (settings().git.loadTemplate) loadTemplate();
     })
+    .then(() => loaded.set(true))
     .catch(failed);
   cleanup(() => {
     flush();
@@ -93,7 +95,7 @@ export function Draft(p: { w: Workbench; group: string }) {
         .filter(Boolean);
     },
     (values) => {
-      if (!closed) recent.set([...new Set(values)]);
+      if (!closed) recent.update((old) => [...new Set([...old, ...values])]);
     },
   );
   function edit(value: string) {
@@ -107,6 +109,17 @@ export function Draft(p: { w: Workbench; group: string }) {
     timer = setTimeout(flush, 300);
   }
   const w = p.w;
+  effect(() => {
+    const message = w.recoveredMessage();
+    if (!loaded() || !message || w.writing()) return;
+    untracked(() => {
+      w.recoveredMessage.set("");
+      if (!normal() && !amend()) {
+        edit(message);
+        flush();
+      } else recent.update((old) => [message, ...old.filter((x) => x !== message)]);
+    });
+  });
   const skip = signal(false);
   const draftFocused = signal(false);
   const restoreDraft = () => {
@@ -248,6 +261,11 @@ export function Draft(p: { w: Workbench; group: string }) {
         },
         onCommit: () => w.writing.set(chinese() ? "正在创建提交…" : "Creating commit…"),
       });
+      w.lastCreated = null;
+      if (!sync && !target && plan.state.branch && plan.state.head) {
+        const sha = await git.run(["rev-parse", "HEAD"]).catch(() => "");
+        if (sha.trim()) w.lastCreated = { sha: sha.trim(), branch: plan.state.branch };
+      }
       w.committedPaths = new Set(plan.files.map((file) => file.path));
       w.focusAfterWrite();
       const unchanged = text() === message;
