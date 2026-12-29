@@ -20,11 +20,11 @@ with tempfile.TemporaryDirectory(prefix="gitui-startup-", dir=TEMP) as folder:
   const app = await open("./tests/DesktopPreview.tsx", {{platform: "macos", storage: {json.dumps(data)}}});
   if ({str(repository).lower()}) {{
     if (app.count("Repository path")) throw Error("Welcome flashed before repository discovery");
-    await app.waitFor("Open repository path");
+    await app.waitFor("Repository title bar");
     if (app.count("Repository path")) throw Error("Welcome remained after repository discovery");
   }} else {{
     await app.waitFor("Repository path");
-    if (app.count("Open repository path")) throw Error("Unexpected opened repository");
+    if (app.count("Repository title bar")) throw Error("Unexpected opened repository");
   }}
 }});""")
     other = Path(folder) / "Next repo"
@@ -36,13 +36,13 @@ with tempfile.TemporaryDirectory(prefix="gitui-startup-", dir=TEMP) as folder:
     source.append(f"""test("slow discovery stays read-only and can be cancelled", async () => {{
       const app = await open("./tests/DesktopPreview.tsx", {{platform:"macos", storage:{json.dumps(data)}}});
       await app.waitFor("Opening repository…");
-      if (!app.count("Workspace") || app.count("Open repository path") || app.texts().includes("Loading…"))
+      if (!app.count("Workspace") || app.count("Repository title bar") || app.texts().includes("Loading…"))
         throw Error("Expected only a pending workspace");
       await app.press("Cancel");
       await app.waitFor("Repository path");
       await app.type("Repository path",{json.dumps(str(other))});
       await app.press("Open");
-      await app.waitFor("Open repository path");
+      await app.waitFor("Repository title bar");
       await app.waitFor("next · no commits");
       await app.waitFor("No commits yet");
       await app.wait(2000);

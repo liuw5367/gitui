@@ -148,9 +148,10 @@ await app.waitFor("Excluded src/shell/App.tsx")
 await app.waitUntil(()=>app.texts().includes("const value = 2;"))
 if(app.texts().includes("const extra = true;")) throw Error("Unstaged content leaked")
 await app.press("Close commit preview")
-await app.press("Push after commit")
+
 await app.type("Draft","Push staged only")
-await app.keyboard.press("mod+enter")
+await app.press("Commit options")
+await app.chooseMenuItem("Commit and Push")
 await app.waitUntil(() => app.texts().includes("Commit & Push succeeded"))
 """,
         )
@@ -230,8 +231,9 @@ def push_failure(shots=False):
             """
 await app.press("Include work:src/shell/App.tsx")
 await app.type("Draft","Local only")
-await app.press("Push after commit")
-await app.press("Commit changes")
+
+await app.press("Commit options")
+await app.chooseMenuItem("Commit and Push")
 await app.waitUntil(() => app.count("View errors") === 1)
 await app.press("View errors")
 await app.waitUntil(() => app.texts().some(t => t.includes("Committed locally") && t.includes("Push failed")) && app.texts().includes("Local only"))

@@ -6,6 +6,8 @@ import { chinese } from "./i18n";
 import type { MenuItem } from "nsh/desktop";
 
 const gitLabels = {
+  openRepoFolder: ["Open repository path", "打开仓库目录"],
+  openRepoTerminal: ["Open in terminal", "在终端打开仓库"],
   discardFile: ["Discard Current File Changes…", "丢弃当前文件更改…"],
   moveFile: ["Move Current File to Changelist…", "移动当前文件到变更列表…"],
   pickFile: ["Cherry-Pick Current File Changes…", "拣选当前文件更改…"],

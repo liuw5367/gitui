@@ -1,3 +1,4 @@
+import { Menu } from "nsh/desktop";
 import { openExternalFile } from "../ui/files/ExternalFileActions";
 import { trackingCounts } from "../git/refs";
 import { ConflictReview } from "./ConflictReview";
@@ -427,6 +428,16 @@ function SessionToolbar(
     return !p.picking && w.canNavigate() && (navigation || w.editorPath() === null);
   }
   const available = () => ready();
+  command(
+    "openRepoFolder",
+    () => void openRepository(),
+    () => ready(true),
+  );
+  command(
+    "openRepoTerminal",
+    () => void openRepository(true),
+    () => ready(true),
+  );
   const diskPath = () => {
     const file = w.active();
     return (
@@ -681,6 +692,16 @@ function SessionToolbar(
           tooltip={<Hint label="Switch repository" shortcut={shortcutLabel("switcher")} />}
           onLayout={(e) => p.measure(e.bounds.size.width)}
           onPress={p.switcher}
+          onContextMenu={(e) => {
+            if (!ready(true)) return;
+            void Menu.popup(
+              [
+                { label: t("Open repository path"), onSelect: () => void openRepository() },
+                { label: t("Open in terminal"), onSelect: () => void openRepository(true) },
+              ],
+              e.pagePosition,
+            ).catch((error) => w.errors.update((old) => ({ ...old, Open: String(error) })));
+          }}
           style={{ maxWidth: p.narrow ? 150 : 260 }}
           class="flex-row items-center gap-2 rounded-md h-8 px-2 hover:bg-black/5 dark:hover:bg-white/10"
         >
@@ -768,18 +789,6 @@ function SessionToolbar(
               loading={refreshing()}
               disabled={refreshing() || !!w.writing()}
               action={refresh}
-            />
-            <Button
-              label="Open repository path"
-              compact
-              icon="FolderOpen"
-              action={() => void openRepository()}
-            />
-            <Button
-              label="Open in terminal"
-              compact
-              icon="SquareTerminal"
-              action={() => void openRepository(true)}
             />
             <Button
               label="Git Console"

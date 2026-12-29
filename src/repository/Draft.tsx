@@ -107,7 +107,6 @@ export function Draft(p: { w: Workbench; group: string }) {
   }
   const w = p.w;
   const skip = signal(false);
-  const pushAfterCommit = signal(false);
   const draftFocused = signal(false);
   const restoreDraft = () => {
     if (!closed) input?.focus();
@@ -158,7 +157,6 @@ export function Draft(p: { w: Workbench; group: string }) {
           );
         originalTitle.set(body.split("\n")[0]);
         amend.set(sha);
-        pushAfterCommit.set(false);
         edit(body.trimEnd());
       },
     );
@@ -219,7 +217,8 @@ export function Draft(p: { w: Workbench; group: string }) {
     flush();
     const target = amend(),
       bypass = skip();
-    const sync = !target && (pushOverride || pushAfterCommit());
+    if (pushOverride && (target || !w.current()?.remote)) return;
+    const sync = pushOverride;
     void w.write(sync ? "Commit & Push" : target ? "Amend" : "Commit", async (git) => {
       w.writing.set(chinese() ? "正在准备提交…" : "Preparing commit…");
       const destination = sync ? await upstream(git) : null;
@@ -234,7 +233,6 @@ export function Draft(p: { w: Workbench; group: string }) {
       const unchanged = text() === message;
       amend.set("");
       skip.set(false);
-      pushAfterCommit.set(false);
       if (!closed && unchanged) {
         if (!target && settings().git.clearMessage) {
           edit("");
@@ -479,28 +477,35 @@ export function Draft(p: { w: Workbench; group: string }) {
           disabled={!!w.writing()}
           action={() => skip.set(!skip())}
         />
-        <Check
-          small
-          name="Push after commit"
-          label="Push"
-          checked={pushAfterCommit()}
-          disabled={!!amend() || !!w.writing()}
-          action={() => pushAfterCommit.set(!pushAfterCommit())}
-        />
         <If when={length() > 0}>
           <View class="flex-1" />
           <Label size="small" tone={length() > 72 ? "modified" : "muted"} text={length() + "/72"} />
         </If>
       </View>
-      <CommitBar
-        loading={
-          w.operations()[0]?.state === "Running" &&
-          ["Commit", "Commit & Push", "Amend"].includes(w.operations()[0].label)
-        }
-        amend={!!amend()}
-        disabled={disabled()}
-        submit={submit}
-      />
+      <View class="flex-row items-center gap-1">
+        <View class="flex-1">
+          <CommitBar
+            loading={
+              w.operations()[0]?.state === "Running" &&
+              ["Commit", "Commit & Push", "Amend"].includes(w.operations()[0].label)
+            }
+            amend={!!amend()}
+            disabled={disabled()}
+            submit={submit}
+          />
+        </View>
+        <If when={!amend() && !!w.current()?.remote}>
+          <MenuTrigger
+            accessibilityLabel="Commit options"
+            hint={t("Commit options")}
+            disabled={disabled()}
+            items={[{ id: "push", label: t("Commit and Push") }]}
+            onSelect={({ id }) => {
+              if (id === "push") submitMode(true);
+            }}
+          />
+        </If>
+      </View>
     </View>
   );
 }
