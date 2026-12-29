@@ -273,11 +273,12 @@ export function Workspace(p: {
                   error={w.errors()["Working files"]}
                   retry={() => w.loadWorkingFiles()}
                   files={recentFirst(w.workingFiles(), w.recentFiles())}
-                  open={(file) => {
+                  recent={w.recentFiles()}
+                  open={(file, line) => {
                     w.closeQuickFile();
                     if (w.files().some((f) => f.path === file.path && f.source === "conflict"))
                       w.showInChanges(file.path);
-                    else w.openEditor(file.path);
+                    else w.openEditor(file.path, line);
                   }}
                   close={() => {
                     w.closeQuickFile();
@@ -552,18 +553,14 @@ function SessionToolbar(
     undefined,
     () => ready(true),
   );
-  function lastClosed() {
-    const files = w.workingFiles();
-    return w.closedFiles().find((path) => !files.length || files.some((f) => f.path === path));
-  }
   shortcut(
     "reopenTab",
     () => {
-      const path = lastClosed();
+      const path = w.lastClosed();
       if (path) w.openEditor(path);
     },
     undefined,
-    () => ready(true) && !!lastClosed(),
+    () => ready(true) && !!w.lastClosed(),
   );
   shortcut(
     "recentTab",

@@ -178,6 +178,8 @@ const zh: Record<string, string> = {
     "最近 200 条 HEAD 变更 · 回车预览提交并新建分支",
   "No reflog entries": "暂无引用日志",
   "Find Action": "查找操作",
+  "File name or path:line": "文件名或路径:行号",
+  "Reopen Closed Tab": "重新打开关闭的标签",
   "Find file by name": "按文件名或路径搜索",
   "Close editor": "关闭编辑器",
   Sync: "远程同步",

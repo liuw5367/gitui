@@ -1,3 +1,4 @@
+import { fileQuery, recentFirst } from "../src/repository/QuickFile";
 import { hiddenCount } from "../src/ui/files/tree";
 import { test, expect, open } from "nsh/test";
 import { toggleScope, collapsedIds, firstTextFile, rows } from "../src/ui/files/tree";
@@ -296,4 +297,12 @@ test("folder summaries aggregate unique descendant changes with status priority"
   });
   expect(map.has("clean/")).toBe(false);
   expect(map.has("empty/")).toBe(false);
+});
+
+test("quick open keeps literal colon paths and ignores deleted recent files", () => {
+  const files = status(" M src/a.ts\0 M file:12\0");
+  expect(fileQuery(files, "src/a.ts:42")).toEqual({ query: "src/a.ts", line: 42 });
+  expect(fileQuery(files, "file:12").line).toBe(null);
+  expect(fileQuery(files, "a:0").line).toBe(null);
+  expect(recentFirst(files, ["missing", "file:12"])[0].path).toBe("file:12");
 });

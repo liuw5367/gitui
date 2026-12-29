@@ -521,6 +521,10 @@ export class Workbench extends Session {
   fileRequest = signal<FileRequest | null>(null);
   revealSequence = signal(0);
   closedFiles = signal<string[]>([]);
+  lastClosed() {
+    const files = this.workingFiles();
+    return this.closedFiles().find((path) => !files.length || files.some((f) => f.path === path));
+  }
   rememberClosed(files: Change[]) {
     const paths = files.map((f) => f.path).reverse();
     const active = this.editorPath();

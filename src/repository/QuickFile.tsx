@@ -44,17 +44,27 @@ export function fileMatches(files: Change[], value: string) {
   }
   return buckets.flat().slice(0, 10);
 }
+export function fileQuery(files: Change[], value: string) {
+  const query = value.trim();
+  // 只把末尾冒号后的正整数当作行号，磁盘上同名的真实路径优先。
+  const match = /^(.+):([1-9][0-9]*)$/.exec(query);
+  if (!match || !Number.isSafeInteger(Number(match[2])) || files.some((f) => f.path === query))
+    return { query, line: null };
+  return { query: match[1], line: Number(match[2]) };
+}
 export function QuickFile(p: {
   loading: boolean;
   error?: string;
   retry: () => void;
   files: Change[];
-  open: (f: Change) => void;
+  open: (f: Change, line: number | null) => void;
+  recent?: string[];
   close: () => void;
 }) {
   const query = signal(""),
     cursor = signal(0),
-    hits = computed(() => fileMatches(p.files, query()));
+    target = computed(() => fileQuery(p.files, query())),
+    hits = computed(() => fileMatches(p.files, target().query));
   const composing = pickerEscape(p.close);
   return (
     <>
@@ -67,7 +77,7 @@ export function QuickFile(p: {
           autoFocus
           accessibilityLabel="Find file by name"
           style={dialogField()}
-          placeholder={t("Find file by name")}
+          placeholder={t("File name or path:line")}
           value={query()}
           onChange={(e) => {
             query.set(e.value);
@@ -82,7 +92,7 @@ export function QuickFile(p: {
           }}
           onSubmit={() => {
             const f = hits()[cursor()];
-            if (f && !composing()) p.open(f);
+            if (f && !composing()) p.open(f, target().line);
           }}
         />
         <If when={p.loading}>
@@ -104,7 +114,7 @@ export function QuickFile(p: {
               role="button"
               accessibilityLabel={"Open " + file().path}
               tooltip={<Hint literal label={file().path} />}
-              onPress={() => p.open(file())}
+              onPress={() => p.open(file(), target().line)}
               style={{
                 height: 28,
                 backgroundColor: i() === cursor() ? colors().selected : undefined,
@@ -112,6 +122,12 @@ export function QuickFile(p: {
             >
               <Icon name={fileIcon(file())} size={14} color={colors().muted} />
               <Label text={file().path} grow />
+              <If when={target().line}>
+                {(line) => <Label size="meta" tone="muted" text={":" + line()} />}
+              </If>
+              <If when={!query() && p.recent?.includes(file().path)}>
+                <Icon name="RotateCcwClock" size={12} color={colors().muted} />
+              </If>
             </View>
           )}
         </Each>

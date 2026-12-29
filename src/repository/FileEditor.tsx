@@ -453,6 +453,16 @@ export function FileEditor(p: {
       { type: "separator" },
       { label: t("Close all"), disabled: busy, onSelect: closeAll },
     ];
+    if (w.lastClosed())
+      closing.push({
+        label: t("Reopen Closed Tab"),
+        shortcut: shortcutLabel("reopenTab"),
+        disabled: busy,
+        onSelect: () => {
+          const path = w.lastClosed();
+          if (path) w.openEditor(path);
+        },
+      });
     void Menu.popup(menuGroups(closing, menu(file.path, false, true)), e.pagePosition).catch(
       (err) => w.errors.update((old) => ({ ...old, Menu: String(err) })),
     );
@@ -614,13 +624,42 @@ export function FileEditor(p: {
       !external() &&
       !unavailable(),
   );
-  const start = w.editorPath();
+  function jumpToLine(node: EditorRef, requested: number) {
+    let offset = 0,
+      line = 0;
+    while (line < requested - 1) {
+      const end = text().indexOf("\n", offset);
+      if (end < 0) break;
+      offset = end + 1;
+      line++;
+    }
+    startLine = null;
+    const point = { line, column: 0 };
+    node.setSelections([{ anchor: point, head: point }]);
+    node.scrollToLine(line);
+    cursor.set(line + 1);
+    column.set(1);
+    node.focus();
+  }
+  let start = w.editorPath();
   let startLine = w.editorLine();
   w.editorLine.set(null);
   if (start) show({ path: start, status: "", source: "work" });
   effect(() => {
     const path = w.editorPath();
+    const requested = w.editorLine();
     untracked(() => {
+      if (requested !== null) {
+        start = path;
+        startLine = requested;
+        w.editorLine.set(null);
+        if (path && current()?.path === path) {
+          const mounted = original() && mode() !== "Preview" && !preview();
+          preview.set(false);
+          chooseMode("Code");
+          if (mounted && sourceEditor) jumpToLine(sourceEditor, requested);
+        }
+      }
       if (path && current()?.path !== path) show({ path, status: "", source: "work" });
     });
   });
@@ -964,20 +1003,7 @@ export function FileEditor(p: {
                           if (saved?.offset) node.setScrollOffset(saved.offset);
                           return;
                         }
-                        let offset = 0,
-                          line = 0;
-                        while (line < startLine - 1) {
-                          const end = text().indexOf("\n", offset);
-                          if (end < 0) break;
-                          offset = end + 1;
-                          line++;
-                        }
-                        startLine = null;
-                        const point = { line, column: 0 };
-                        node.setSelections([{ anchor: point, head: point }]);
-                        node.scrollToLine(line);
-                        cursor.set(line + 1);
-                        node.focus();
+                        jumpToLine(node, startLine);
                       }}
                       search={find.search()}
                       onSearchChange={(e) => find.report(e.result)}
