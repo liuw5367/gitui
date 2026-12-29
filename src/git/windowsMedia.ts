@@ -1,5 +1,6 @@
 import { fullObjectId } from "./parse";
-import { commandPrefix, windowsCommand } from "../windows";
+import { absoluteFolder, hostPath } from "../platform";
+import { checkWindowsName, commandPrefix, windowsCommand, windowsLiteral } from "../windows";
 
 // PowerShell 文本管道会改变任意二进制数据。直接读取 Git 的原始 stdout，
 // 使用已解析的完整对象名，工作目录单独传给进程，拒绝仓库内的同名可执行文件。
@@ -87,5 +88,56 @@ export function windowsImage(
     $limit = ${limit}
     ${decode}
   } finally { $stream.Dispose() }`
+  );
+}
+
+// 导出先写同目录的独占临时文件。Git 成功退出后再移动到新路径，
+// File.Move 拒绝覆盖，避免保存对话框关闭后出现的同名文件被替换。
+export function windowsExport(root: string, oid: string, name: string, dest: string) {
+  checkWindowsName(name);
+  const path = hostPath(dest, true);
+  if (dest) {
+    if (!absoluteFolder(path, true)) throw Error("Invalid export path");
+    const unc = path.startsWith("//");
+    const parts = path.split("/").slice(unc ? 2 : 1);
+    if (unc && parts.length < 3) throw Error("Invalid export path");
+    for (const part of parts) checkWindowsName(part);
+  }
+  return (
+    commandPrefix(root, name) +
+    `
+    $dest = ${windowsLiteral(path.split("/").join("\\"))}
+    $temporary = !$dest
+    if ($temporary) {
+      $folder = [IO.Path]::Combine([IO.Path]::GetTempPath(),'gitui-' + [Guid]::NewGuid().ToString('N'))
+      [void][IO.Directory]::CreateDirectory($folder)
+      $dest = [IO.Path]::Combine($folder,$relative)
+    } else {
+      $folder = [IO.Path]::GetDirectoryName($dest)
+      $parent = Get-Item -LiteralPath $folder -Force
+      while ($parent) {
+        if ($parent.Name -eq '.git' -or ($parent.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+          throw 'Invalid export path'
+        }
+        $parent = $parent.Parent
+      }
+      if (Test-Path -LiteralPath $dest) { throw 'File already exists. Choose a new file name.' }
+    }
+    $partial = [IO.Path]::Combine($folder,'.gitui-' + [Guid]::NewGuid().ToString('N') + '.tmp')
+    $created = $false
+    try {
+      $stream = [IO.File]::Open($partial,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None)
+      $created = $true
+      try {
+        ${blobSource(oid)}
+      } finally { $stream.Dispose() }
+      [IO.File]::Move($partial,$dest)
+      $created = $false
+      if ($temporary) { [IO.File]::SetAttributes($dest,[IO.FileAttributes]::ReadOnly) }
+      ConvertTo-Json -Compress -InputObject $dest
+    } finally {
+      if ($created) { [IO.File]::Delete($partial) }
+      if ($temporary -and ![IO.File]::Exists($dest)) { [IO.Directory]::Delete($folder) }
+    }`
   );
 }

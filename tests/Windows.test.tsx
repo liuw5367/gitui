@@ -1,4 +1,4 @@
-import { windowsImage } from "../src/git/windowsMedia";
+import { windowsExport, windowsImage } from "../src/git/windowsMedia";
 import { gitPath } from "../src/platform";
 import { test, expect } from "nsh/test";
 import { indexArgs } from "../src/git/windowsIndex";
@@ -121,4 +121,29 @@ test("Windows preview separates disk and object sources and keeps rendering limi
   expect(pair).toContain("4MB");
   expect(pair).toContain("8MB");
   expect(() => windowsImage("C:/repo", "a.png", "HEAD:x", "image")).toThrow();
+});
+
+test("Windows binary export uses raw bytes, unique output and protected destinations", () => {
+  const oid = "a".repeat(64);
+  const save = (dest: string) => windowsExport("C:/repo", oid, "file.bin", dest);
+  for (const dest of ["C:\\中文\\$(whoami).bin", "//server/share/a.bin"]) {
+    const command = save(dest);
+    expect(command.includes("whoami")).toBe(false);
+    expect(command).toContain("StandardOutput.BaseStream.CopyTo");
+    expect(command).toContain("CreateNew");
+    expect(command).toContain("[IO.File]::Move");
+  }
+  for (const dest of [
+    "a.bin",
+    "C:relative",
+    "C:/.GiT/config",
+    "C:/folder/../file",
+    "C:/file:stream",
+    "C:/NUL.bin",
+    "//server/share",
+    "C:/dir/",
+  ])
+    expect(() => save(dest)).toThrow();
+  expect(() => windowsExport("C:/repo", "HEAD", "a.png", "")).toThrow();
+  expect(save("")).toContain("ReadOnly");
 });

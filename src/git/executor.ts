@@ -1,6 +1,6 @@
 import { fullObjectId } from "./parse";
 import { diagnostic } from "../diagnostics";
-import { windowsImage } from "./windowsMedia";
+import { windowsExport, windowsImage } from "./windowsMedia";
 import { powershellArgs, windowsAction, windowsFile } from "../windows";
 import { indexArgs } from "./windowsIndex";
 import { absoluteFolder, gitPath, macTools, windows, unsupported } from "../platform";
@@ -429,6 +429,12 @@ export class Git {
     checkName(name);
     // 只允许完整的 SHA-1 或 SHA-256 对象 ID，禁止引用、路径及参数。
     if (!this.path || !fullObjectId(oid)) throw Error("Invalid blob");
+    if (windows) {
+      const command = windowsExport(this.path, oid, name, dest);
+      return JSON.parse(
+        await this.execute("export", "powershell.exe", powershellArgs(command), { timeout: 60000 }),
+      ) as string;
+    }
     if (
       dest &&
       (!dest.startsWith("/") ||

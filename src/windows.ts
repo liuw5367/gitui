@@ -5,7 +5,7 @@ import { run } from "process";
 import { absoluteFolder, hostPath } from "./platform";
 
 // PowerShell -Command 会再次解析命令行。路径只传 UTF-16 数值，避免引号、$ 和换行变成脚本。
-function literal(value: string) {
+export function windowsLiteral(value: string) {
   const units: number[] = [];
   for (let i = 0; i < value.length; i++) units.push(value.charCodeAt(i));
   return "(-join [char[]]@(" + units.join(",") + "))";
@@ -149,9 +149,9 @@ export function commandPrefix(path: string, relative: string) {
     throw Error("Invalid Windows path");
   return (
     "$ErrorActionPreference='Stop'; [Console]::OutputEncoding=[Text.UTF8Encoding]::new($false); $root=" +
-    literal(path.split("/").join("\\")) +
+    windowsLiteral(path.split("/").join("\\")) +
     "; $relative=" +
-    literal(relative) +
+    windowsLiteral(relative) +
     "; "
   );
 }
@@ -218,7 +218,7 @@ export function windowsFileCommand(
   if (!change) return command + "$stamp";
   const { action, to, stamp } = change;
   const verify =
-    "if ($stamp -cne " + literal(stamp) + ") { throw 'File changed on disk. Try again.' }\n";
+    "if ($stamp -cne " + windowsLiteral(stamp) + ") { throw 'File changed on disk. Try again.' }\n";
   if (action === "Move to Trash…") {
     if (!path || !stamp || to || hostPath(root, true).startsWith("//"))
       throw Error("Recycle Bin unavailable");
@@ -253,7 +253,7 @@ export function windowsFileCommand(
     "$dest = [IO.Path]::Combine(" +
     (create ? "$item.FullName" : "[IO.Path]::GetDirectoryName($item.FullName)") +
     "," +
-    literal(name) +
+    windowsLiteral(name) +
     ")\nif (Test-Path -LiteralPath $dest) { throw 'File already exists' }\n" +
     operation
   );

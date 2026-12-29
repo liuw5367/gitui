@@ -32,6 +32,8 @@ with tempfile.TemporaryDirectory() as directory:
     picture.write_bytes(png(1200))
     oid = subprocess.check_output([*git,"hash-object","-w","--","version.png"],text=True).strip()
     picture.write_bytes(png(32))
+    binary = bytes(range(256)) * 1024
+    binary_oid = subprocess.check_output([*git, "hash-object", "-w", "--stdin"], input=binary).decode().strip()
     index = repo / ".git/index"
     original = index.read_bytes()
     (repo / name).write_bytes(b"working\n")
@@ -90,6 +92,10 @@ async function probe() {
   const full = JSON.parse(await repo.mediaInfo("version.png","IMAGE_ID","image"));
   check(full.reduced,false);
   check(JSON.parse(await repo.mediaInfo(FILE_NAME,"","fit")).message,"Invalid image");
+  const exported = root + "/export $x [1].bin";
+  await repo.exportBlob("BINARY_ID","data.bin",exported);
+  check(await repo.exportBlob("IMAGE_ID","version.png",exported).then(() => false, () => true),true);
+  check(await repo.exportBlob("0".repeat(40),"missing.bin",root+"/missing.bin").then(() => false, () => true),true);
   async function edit(path: string, folder: boolean, action: Operation, name: string) {
     const stamp = await repo.fileStamp(path,folder);
     return perform(repo,{path,folder,action,stamp},name);
@@ -110,7 +116,7 @@ mount(() => {
 });
 """
     # 使用 JSON 字符串将临时路径传给测试，避免路径中的特殊字符破坏源码。
-    source = source.replace("IMAGE_ID",oid).replace("ROOT_PATH", json.dumps(repo.as_posix())).replace("FILE_NAME", json.dumps(name))
+    source = source.replace("BINARY_ID",binary_oid).replace("IMAGE_ID",oid).replace("ROOT_PATH", json.dumps(repo.as_posix())).replace("FILE_NAME", json.dumps(name))
     with tempfile.NamedTemporaryFile(dir="tests", suffix=".tsx", delete=False, mode="w", encoding="utf-8") as test:
         test.write(source)
     try:
@@ -127,6 +133,8 @@ if (!app.texts().includes("ok")) throw Error(app.texts().join(" "))
     for folder in ("new","final"):
         assert sorted(p.name for p in (repo / folder).iterdir()) == ["copy", "renamed"]
     assert not (repo / "second").exists()
+    assert (repo / "export $x [1].bin").read_bytes() == binary
+    assert not (repo / "missing.bin").exists() and not list(repo.glob(".gitui-*.tmp"))
     assert index.read_bytes() == original and lock.exists()
     assert not list(index.parent.glob("index.temporary*"))
     if os.name == "nt":

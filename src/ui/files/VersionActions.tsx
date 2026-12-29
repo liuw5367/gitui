@@ -1,4 +1,4 @@
-import { macTools, windows, revealLabel } from "../../platform";
+import { macTools, windows, revealLabel, hostPath } from "../../platform";
 import { signal } from "nsh";
 import { FileDialog } from "nsh/desktop";
 import { run } from "process";
@@ -15,7 +15,7 @@ export function VersionActions(p: { root: string; files: MediaSide[]; status?: b
   function items() {
     return p.files.flatMap((file, i) => {
       const target = file.target;
-      if (!target || (windows && target.oid)) return [];
+      if (!target) return [];
       const label = t(target.label) + " · ";
       const actions = target.oid ? ["Save As…"] : [revealLabel];
       if (canOpenMedia(target.path)) actions.unshift("Open with default app");
@@ -33,10 +33,13 @@ export function VersionActions(p: { root: string; files: MediaSide[]; status?: b
       const fileName = target.path.split("/").pop()!;
       const dest =
         action === "Save As…" ? await FileDialog.saveFile({ fileName, title: t(action) }) : "";
-      if (dest === null) return;
+      if (dest === null || (action === "Save As…" && !dest)) return;
       const path = await new Git(p.root).exportBlob(target.oid, fileName, dest);
       if (dest) notify(t("File exported"));
-      else {
+      else if (windows) {
+        const copy = hostPath(path);
+        await openExternalFile(copy.slice(0, copy.lastIndexOf("/")), fileName);
+      } else {
         const result = await run(macTools.open, [path], { timeoutMs: 10000 });
         if (result.code) throw Error(result.stderr || t("Could not open file"));
       }
