@@ -75,6 +75,7 @@ export async function commit(
     message: string;
     skip: boolean;
     reviewed: ReviewedCommit | null;
+    inspectTree?: (tree: string) => Promise<void>;
     onCommit?: () => void;
   },
 ) {
@@ -115,7 +116,15 @@ export async function commit(
       git,
       all,
       plan,
-      write ? { args, message: write.message, expectedTree, onCommit: write.onCommit } : undefined,
+      write
+        ? {
+            args,
+            message: write.message,
+            expectedTree,
+            inspectTree: write.inspectTree,
+            onCommit: write.onCommit,
+          }
+        : undefined,
     );
   }
   const selected = selection(all, files);
@@ -123,6 +132,7 @@ export async function commit(
   if (!selected.index && (files.length || all.some((f) => f.source === "index")))
     throw Error("Review the staged files again.");
   const tree = write ? (await git.run(["write-tree"])).trim() : await git.previewIndexTree();
+  await write?.inspectTree?.(tree);
   checkState(state, await commitState(git));
   checkTree(expectedTree, tree);
   if (message === null) return scope(git, state.head, tree, all, files, parts);

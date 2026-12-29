@@ -257,3 +257,35 @@ test("remote permalinks discard credentials, encode paths and use host line synt
   for (const url of ["https://github.com/a/b?token=x", "/local", "git@unknown.example:a/b"])
     expect(remoteLink(url, sha, "x")).toBe(undefined);
 });
+
+import { commitWarnings, sensitiveName, sensitiveAddition } from "../src/git/commitWarnings";
+test("commit warnings inspect new lines without returning file content", async () => {
+  expect(sensitiveName("dir/.env.local")).toBe(true);
+  expect(sensitiveName(".env.example")).toBe(false);
+  expect(sensitiveAddition("------BEGIN PRIVATE KEY-----\n+clean")).toBe(false);
+  expect(sensitiveAddition("+-----BEGIN PRIVATE KEY-----")).toBe(true);
+  const sha = "1".repeat(40),
+    tree = "2".repeat(40);
+  const raw = ":100644 100644 " + sha + " " + tree + " M\0.env\0";
+  const git = {
+    run: async (args: string[]) =>
+      args.includes("--raw")
+        ? raw
+        : args[0] === "cat-file"
+          ? "10485760\n"
+          : "+-----BEGIN PRIVATE KEY-----\n+example",
+  };
+  const result = await commitWarnings(
+    git as unknown as import("../src/git/executor").Git,
+    sha,
+    tree,
+    new Map([[".env", true]]),
+  );
+  expect(result.map((item) => item.reason)).toEqual([
+    "Possible private key or token",
+    "Unsaved edits excluded",
+    "Sensitive file name",
+    "Large file (10 MiB+)",
+  ]);
+  expect(JSON.stringify(result).includes("example")).toBe(false);
+});

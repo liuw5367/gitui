@@ -17,6 +17,7 @@ import { graph, emptyBoundary, type GraphBoundary } from "../git/graph";
 import { readHistoryPage, type HistoryRequest } from "./historyPage";
 import { Trail, type Visit } from "./trail";
 import { partial, StalePartialPreview, type PartialAction } from "../git/partial";
+import { ReviewWarnings } from "../git/commitWarnings";
 import type { Part } from "../git/commitParts";
 import { workFiles, type DraftFile } from "../git/editor";
 import type { EditorSelection } from "nsh/base";
@@ -460,7 +461,8 @@ export class Workbench extends Session {
     };
     // 读取可随视图销毁。写入必须等待 Git 退出，避免取消时留下不确定的索引状态。
     const git = new Git(this.repo.root, log, true);
-    let completed = false;
+    let completed = false,
+      pausedForReview = false;
     try {
       const plan = await run(git);
       diagnostic("write.done", { ms: Date.now() - operation.at });
@@ -476,6 +478,12 @@ export class Workbench extends Session {
       this.notice.set(label + " succeeded");
       if (!preserveChecks) this.checkFiles(new Set());
     } catch (e) {
+      if (e instanceof ReviewWarnings) {
+        // 尚未执行提交，保留选择及临时预览，等用户决定。
+        pausedForReview = true;
+        this.operations.update((rows) => rows.filter((row) => row.id !== operationId));
+        return;
+      }
       if (e instanceof BranchNeedsForce) {
         // 普通删除的合并检查未通过，等待二次确认，不记录为写入失败。
         this.operations.update((rows) => rows.filter((row) => row.id !== operationId));
@@ -500,7 +508,7 @@ export class Workbench extends Session {
       this.transfer.set(null);
       this.writing.set("");
       // 失败时可能已发生部分写入，按整个仓库重新校验。
-      if (!this.disposed) this.refresh(completed ? refreshScope : "all");
+      if (!this.disposed && !pausedForReview) this.refresh(completed ? refreshScope : "all");
     }
   }
   // 写入完成回调可能继续持有工作台。关窗或切库时先断开大对象引用，不等待子进程退出。

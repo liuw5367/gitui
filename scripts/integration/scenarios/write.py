@@ -83,6 +83,31 @@ await app.waitUntil(() => app.texts().includes("Commit succeeded") && app.texts(
         assert f.git_strip("diff", "--name-only").splitlines() == ["logo.bin", "src/shell/App.tsx"]
 
 
+def warnings(shots=False):
+    """只检查已选文件，取消提醒不创建提交，明确继续后才写入。"""
+    with Fixture() as f:
+        (f.repo / "private.key").write_text("example only")
+        before = f.git_strip("rev-parse", "HEAD")
+        drive(f, """
+await app.press("Include untracked:private.key")
+await app.type("Draft","Review file")
+await app.press("Commit changes")
+await app.waitFor("Commit warnings")
+await app.press("Cancel")
+await app.waitUntil(()=>!app.count("Commit warnings"))
+""")
+        assert f.git_strip("rev-parse", "HEAD") == before
+        drive(f, """
+await app.press("Include untracked:private.key")
+await app.type("Draft","Checked")
+await app.press("Commit changes")
+await app.waitFor("Commit Anyway")
+await app.press("Commit Anyway")
+await app.waitFor("Commit succeeded")
+""")
+        assert f.git_strip("show","--pretty=","--name-only","HEAD") == "private.key"
+
+
 def hooks(shots=False):
     """拒绝提交的错误弹窗、修订提交与跳过钩子。"""
     with Fixture() as f:
@@ -395,6 +420,7 @@ await app.waitUntil(()=>app.texts().includes("Fetch succeeded"))
 
 
 CASES = {
+    "write-warnings": ("提交风险提醒与取消", warnings),
     "write-permission": ("分支引用无写入权限时保留提交现场", permission),
     "write-cancel": ("取消传输并验证子进程退出", cancel_transfer),
     "write-guarded": ("外部索引锁与切换分支失败保护", guarded),

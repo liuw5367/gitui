@@ -13,6 +13,7 @@ SCENARIOS = {
     "write-cancel": write.CASES["write-cancel"],
     "write-guarded": write.CASES["write-guarded"],
     "write-hooks": write.CASES["write-hooks"],
+    "write-warnings": write.CASES["write-warnings"],
     "write-sync": write.CASES["write-sync"],
     "write-actions": write.CASES["write-actions"],
     "write-push-failure": write.CASES["write-push-failure"],

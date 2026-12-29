@@ -16,7 +16,13 @@ export async function commitParts(
   git: Git,
   all: Change[],
   plan: CommitPlan,
-  write?: { args: string[]; message: string; expectedTree?: string; onCommit?: () => void },
+  write?: {
+    args: string[];
+    message: string;
+    expectedTree?: string;
+    inspectTree?: (tree: string) => Promise<void>;
+    onCommit?: () => void;
+  },
 ) {
   const { files, parts, independent, state } = plan;
   const work = files.filter((f) => f.source !== "index");
@@ -84,6 +90,7 @@ export async function commitParts(
           "Selected changes overlap externally staged changes. Use Staging mode or unstage them first.",
         );
     }
+    await write?.inspectTree?.(proposed);
     if (write) await git.checkIndexLock();
     checkState(state, await commitState(git));
     checkTree(write?.expectedTree, proposed);

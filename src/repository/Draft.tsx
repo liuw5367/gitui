@@ -1,3 +1,4 @@
+import { commitWarnings, ReviewWarnings, type Warning } from "../git/commitWarnings";
 import { containingBranches } from "../git/refs";
 import { splitPreference } from "../ui/split";
 import type { InputRef } from "nsh/types";
@@ -206,10 +207,11 @@ export function Draft(p: { w: Workbench; group: string }) {
     !text().trim() ||
     w.busy().includes("Amend") ||
     (!amend() && !included().length);
+  const warning = signal<{ key: string; items: Warning[]; sync: boolean } | null>(null);
   function submit() {
     submitMode(false);
   }
-  function submitMode(pushOverride: boolean) {
+  function submitMode(pushOverride: boolean, acknowledged = "") {
     if (disabled()) return;
     const plan = w.planCommit(amend());
     const reviewed = w.reviewed();
@@ -226,6 +228,24 @@ export function Draft(p: { w: Workbench; group: string }) {
         message,
         skip: bypass,
         reviewed,
+        inspectTree: async (tree) => {
+          const items = await commitWarnings(git, plan.state.head, tree, w.fileDrafts);
+          const key = JSON.stringify([
+            tree,
+            plan.state.head,
+            plan.state.branch,
+            target,
+            sync,
+            bypass,
+            destination,
+            items,
+          ]);
+          if (items.length && acknowledged !== key) {
+            warning.set({ key, items, sync });
+            throw new ReviewWarnings();
+          }
+          warning.set(null);
+        },
         onCommit: () => w.writing.set(chinese() ? "正在创建提交…" : "Creating commit…"),
       });
       w.committedPaths = new Set(plan.files.map((file) => file.path));
@@ -482,6 +502,34 @@ export function Draft(p: { w: Workbench; group: string }) {
           <Label size="small" tone={length() > 72 ? "modified" : "muted"} text={length() + "/72"} />
         </If>
       </View>
+      <If when={warning()}>
+        {(entry) => (
+          <View class="gap-1">
+            <MenuTrigger
+              icon="CircleAlert"
+              tone="modified"
+              accessibilityLabel="Commit warnings"
+              text={entry().items.length + " · " + t(entry().items[0].reason)}
+              items={entry().items.map((item, i) => ({
+                id: String(i),
+                label: [item.path, t(item.reason)].filter(Boolean).join(" · "),
+              }))}
+              onSelect={() => {
+                if (canReview()) w.review.set({ amend: amend() });
+              }}
+            />
+            <View class="flex-row items-center gap-1">
+              <Button small label="Cancel" action={() => warning.set(null)} />
+              <Button
+                small
+                label={entry().sync ? "Commit and Push Anyway" : "Commit Anyway"}
+                disabled={disabled() || (entry().sync && !!amend())}
+                action={() => submitMode(entry().sync, entry().key)}
+              />
+            </View>
+          </View>
+        )}
+      </If>
       <View class="flex-row items-center gap-1">
         <View class="flex-1">
           <CommitBar
