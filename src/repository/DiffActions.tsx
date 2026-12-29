@@ -636,9 +636,9 @@ export function diffActions(
           >
             <If when={confirm()}>
               <Button
-                compact
-                label="Confirm discard"
-                icon="RotateCcwClock"
+                small
+                label="Confirm"
+                icon="Check"
                 disabled={busy()}
                 action={() => void run("Discard lines")}
               />
@@ -685,7 +685,7 @@ export function diffActions(
                   <Button
                     compact
                     label="Discard…"
-                    icon="RotateCcwClock"
+                    icon="Undo2"
                     disabled={busy()}
                     action={() => void run("Discard lines")}
                   />

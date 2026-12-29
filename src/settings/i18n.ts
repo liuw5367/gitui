@@ -692,6 +692,7 @@ const zh: Record<string, string> = {
   "Exclude lines": "排除所选行",
   "Clear checked": "取消全部勾选",
   "Discard…": "丢弃…",
+  Confirm: "确认",
   "Confirm discard": "确认丢弃",
   Stage: "暂存",
   Unstage: "取消暂存",
