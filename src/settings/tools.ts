@@ -1,3 +1,4 @@
+import { detectWindows, windowsVersion } from "./windowsTools";
 import { windows } from "../platform";
 import { run } from "process";
 
@@ -52,7 +53,7 @@ function run(args) {
 }`;
 
 export async function detect(tools: Tools): Promise<Runtime> {
-  if (windows) return { paths: { ...system, git: "git" }, path: "" };
+  if (windows) return detectWindows();
   validateTools(tools);
   const reply = await run(
     "osascript",
@@ -66,11 +67,7 @@ export async function detect(tools: Tools): Promise<Runtime> {
 export async function toolVersion(value: Runtime, name: Tool) {
   const exe = value.paths[name];
   if (!exe) return "";
-  if (windows) {
-    const result = await run("git", ["--version"], { timeoutMs: 8000 });
-    if (result.code) throw Error("Git unavailable");
-    return result.stdout.trim();
-  }
+  if (windows) return windowsVersion(value, name);
   const out = await run("env", ["PATH=" + value.path, exe, "--version"], { timeoutMs: 8000 });
   if (out.code !== 0) throw Error(out.stderr || "Unavailable");
   return out.stdout.trim();

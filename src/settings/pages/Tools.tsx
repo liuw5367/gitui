@@ -67,8 +67,8 @@ export function ToolsPage(p: { tools: Tools; change: (tools: Tools) => void }) {
           text={
             windows
               ? zh()
-                ? "Windows 使用系统 PATH 中的 Git，暂不支持自定义工具路径。"
-                : "Windows uses Git from PATH. Custom paths are unavailable."
+                ? "Windows 从系统 PATH 检测 Git、Node 和 npx。"
+                : "Windows detects Git, Node and npx from PATH."
               : zh()
                 ? "路径留空时使用系统工具。请只指定可信程序。"
                 : "Leave paths blank for system tools. Choose trusted executables only."
@@ -77,7 +77,7 @@ export function ToolsPage(p: { tools: Tools; change: (tools: Tools) => void }) {
           size="meta"
         />
         <View class="p-3 gap-2" style={card()}>
-          <Each of={windows ? names.slice(0, 1) : names}>
+          <Each of={names}>
             {(name) => (
               <View class="gap-1">
                 <View class="flex-row gap-2 items-center">

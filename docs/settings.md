@@ -124,7 +124,7 @@ Git 默认设置中的「空白草稿加载提交模板」默认关闭。开启�
 
 ## Windows 功能与限制
 
-Windows 试用版使用 PATH 中的 Git for Windows，暂不检测 Node、npx 和自定义路径。新仓库默认使用 Git Staging Area，可在 Git 设置里更改默认值，也可在 Changes 中单独切换。提交预览和按文件、修改块或行提交使用 Git for Windows 随附的 sh、cp 和 rm 操作临时索引。储藏选中的更改仍按整文件处理。
+Windows 工具页从 PATH 分别检测 git.exe、node.exe 和 npx.cmd 的路径和版本。未安装 Node 或 npx 时，对应行显示不可用。新仓库默认使用 Git Staging Area，可在 Git 设置里更改默认值，也可在 Changes 中单独切换。提交预览和按文件、修改块或行提交使用 Git for Windows 随附的 sh、cp 和 rm 操作临时索引。储藏选中的更改仍按整文件处理。
 
 扫描目录、读取工作区目录和二进制文件大小、加载 UTF-8 提交模板、删除未跟踪的普通文件、在文件资源管理器中定位单个文件以及打开仓库目录和命令提示符需要 Windows PowerShell。扫描跳过目录联接和符号链接。删除未跟踪文件需要确认，会永久删除文件，不能删除目录。
 
