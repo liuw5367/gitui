@@ -349,7 +349,6 @@ export function Segments(p: {
   inactive?: boolean;
   shortcuts?: Record<string, string>;
   badge?: { item: string; text: string; hint: string; warning: boolean };
-  close?: { item: string; label: string; action: () => void };
 }) {
   return (
     <Tabs.Root
@@ -382,8 +381,6 @@ export function Segments(p: {
                   height: layout.segment,
                   borderRadius: layout.radius,
                   opacity: item() === p.disabled ? 0.45 : 1,
-                  // 按叉号笔画的左边缘留位，让文字到两侧可见边缘的距离一致。
-                  paddingRight: item() === p.close?.item ? 15 : undefined,
                   backgroundColor: p.value === item() ? colors().canvas : undefined,
                 }}
               >
@@ -400,20 +397,6 @@ export function Segments(p: {
                       size="meta"
                     />
                     <Hint label={p.badge?.hint ?? ""} />
-                  </View>
-                </If>
-                <If when={item() === p.close?.item}>
-                  <View
-                    class="absolute flex-row items-center"
-                    style={{ right: 2, top: 0, bottom: 0 }}
-                  >
-                    <Button
-                      compact
-                      tiny
-                      icon="X"
-                      label={p.close?.label ?? ""}
-                      action={() => p.close?.action()}
-                    />
                   </View>
                 </If>
               </View>

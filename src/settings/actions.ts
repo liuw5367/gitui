@@ -15,7 +15,7 @@ export const actions = {
   details: ["Application", "Show commit details", "显示提交详情", "mod+shift+2"],
   findAction: ["Application", "Find Action", "查找操作", "mod+shift+a"],
   quickFile: ["Application", "Quick open", "快速打开", "mod+p"],
-  snapshot: ["Application", "Show third workspace tab", "打开工作区第三个标签", "mod+4"],
+  snapshot: ["Application", "Show files or current commit", "显示文件或当前提交", "mod+4"],
   searchHistory: ["History", "Search commits", "搜索提交", "mod+shift+f"],
   historyBack: ["History", "History back", "历史后退", windows ? "mod+shift+[" : "mod+ctrl+["],
   historyForward: [

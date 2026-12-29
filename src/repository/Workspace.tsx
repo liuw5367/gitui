@@ -625,7 +625,7 @@ function SessionToolbar(
   bind("changes", () => panel("Changes"));
   bind("branches", () => panel("Branches"));
   bind("snapshot", () => {
-    // 第三个标签由当前工作区决定，提交详情打开时显示 Commit，否则显示 Files。
+    // 保留原有 ⌘4 语义，查看历史版本时只展开侧栏，⇧⌘1 始终回到工作树。
     w.sidebar.set(true);
     if (w.tab() !== "Commit") panel("Files");
   });

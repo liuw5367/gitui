@@ -364,7 +364,7 @@ if(app.count("id:editor-draft-guard")||app.count("id:editor-surface"))throw Erro
 await app.press("Seed")
 await app.waitFor("Close commit details")
 const tabNames=(node)=>[...(node.role==="tab"?[node.name]:[]),...(node.children||[]).flatMap(tabNames)];
-if(tabNames(app.accessibility()).includes("Files"))throw Error("Fourth workspace tab")
+if(!tabNames(app.accessibility()).includes("Files") || tabNames(app.accessibility()).includes("Commit"))throw Error("Workspace navigation changed")
 await app.press("Close commit details")
 await app.waitFor("Tab empty")
 await app.waitUntil(()=>app.value("File contents")==="x")
