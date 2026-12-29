@@ -6,8 +6,10 @@ export function listNavigation<T>(
   rows: () => T[],
   key: (item: T) => string,
   initial: () => string | undefined,
+  composing: () => boolean = () => false,
 ) {
   const picked = signal<string | null>(null);
+  const focused = signal(false);
   const active = computed(() => {
     const id = picked() ?? initial();
     return rows().find((item) => key(item) === id) ?? rows()[0];
@@ -20,8 +22,27 @@ export function listNavigation<T>(
     if (index >= 0 && (index <= first || index >= last))
       ref?.scrollToIndex({ index, viewPosition: index <= first ? 0 : 1, animated: false });
   }
+  function move(k: string) {
+    if (k !== "ArrowDown" && k !== "ArrowUp") return;
+    const all = rows();
+    if (!all.length) return;
+    const i = all.indexOf(active());
+    const item = all[Math.max(0, Math.min(all.length - 1, i + (k === "ArrowDown" ? 1 : -1)))];
+    picked.set(key(item));
+    reveal(item);
+  }
+  // 原生输入框自行处理方向键；仅在搜索框有焦点且未组词时接管，失焦后恢复原生行为。
+  effect(() => {
+    if (!focused() || composing()) return;
+    return keymap.bind(
+      { down: () => move("ArrowDown"), up: () => move("ArrowUp") },
+      { when: "always", forFocus: true, overFocused: true, repeat: true },
+    );
+  });
   return {
     active,
+    onFocus: () => focused.set(true),
+    onBlur: () => focused.set(false),
     bind(node: ListRef) {
       ref = node;
     },
@@ -35,15 +56,7 @@ export function listNavigation<T>(
       picked.set(null);
       ref?.scrollToOffset({ offset: 0, animated: false });
     },
-    move(k: string) {
-      if (k !== "ArrowDown" && k !== "ArrowUp") return;
-      const all = rows();
-      if (!all.length) return;
-      const i = all.indexOf(active());
-      const item = all[Math.max(0, Math.min(all.length - 1, i + (k === "ArrowDown" ? 1 : -1)))];
-      picked.set(key(item));
-      reveal(item);
-    },
+    move,
   };
 }
 

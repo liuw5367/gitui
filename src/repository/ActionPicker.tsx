@@ -33,12 +33,13 @@ export function ActionPicker(p: {
       return words.every((word) => text.includes(word));
     });
   });
+  const composing = pickerEscape(p.close);
   const nav = listNavigation(
     hits,
     (row) => row.id,
     () => undefined,
+    composing,
   );
-  const composing = pickerEscape(p.close);
   return (
     <>
       <View class="absolute inset-0" style={shade()} onPress={p.close} />
@@ -57,9 +58,8 @@ export function ActionPicker(p: {
             nav.reset();
           }}
           onCompositionChange={(e) => composing.set(e.composing)}
-          onKeyDown={(e) => {
-            if (!composing()) nav.move(e.key);
-          }}
+          onFocus={nav.onFocus}
+          onBlur={nav.onBlur}
           onSubmit={() => {
             if (!composing() && !nav.active()?.disabled) nav.active()?.run();
           }}

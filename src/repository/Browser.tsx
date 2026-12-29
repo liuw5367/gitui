@@ -270,6 +270,7 @@ export function Browser() {
     entries,
     (path) => path,
     () => (term() ? undefined : current()?.root),
+    composing,
   );
   function openResult(path: string) {
     if (busy()) return;
@@ -325,10 +326,8 @@ export function Browser() {
               onCompositionChange={(e) => {
                 composing.set(e.composing);
               }}
-              onKeyDown={(e) => {
-                if (composing()) return;
-                nav.move(e.key);
-              }}
+              onFocus={nav.onFocus}
+              onBlur={nav.onBlur}
               accessibilityLabel="Repository path"
               class="flex-1"
               placeholder={t("Search or paste an absolute path")}

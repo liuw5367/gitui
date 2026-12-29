@@ -84,6 +84,7 @@ export function BranchPicker(p: {
     matches,
     (r) => r.full,
     () => (query() ? undefined : w.refs().find((r) => r.current)?.full),
+    composing,
   );
   function activate(r: Ref) {
     if (w.writing()) return;
@@ -136,10 +137,8 @@ export function BranchPicker(p: {
         onCompositionChange={(e) => {
           composing.set(e.composing);
         }}
-        onKeyDown={(e) => {
-          if (composing()) return;
-          nav.move(e.key);
-        }}
+        onFocus={nav.onFocus}
+        onBlur={nav.onBlur}
         accessibilityLabel="Find branch"
         placeholder={t("Find branch")}
         value={query()}
