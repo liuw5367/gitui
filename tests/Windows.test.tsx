@@ -213,3 +213,37 @@ test("Windows remote operations disable terminal fallback and only answer helper
   expect(windowsPromptHelper).toContain("quit=true");
   expect(windowsPromptHelper).toContain("90000");
 });
+
+import { scanPath, restoreScans, uniqueFolders } from "../src/settings/scan";
+test("scan roots preserve drive and share boundaries and deduplicate Windows folders", () => {
+  expect(scanPath("D:\\", true)).toBe("D:/");
+  expect(scanPath("D:", true)).toBe("D:");
+  expect(scanPath("\\\\host\\share\\", true)).toBe("//host/share");
+  expect(scanPath("/", false)).toBe("/");
+  expect(uniqueFolders(["D:/Repo/", "d:\\repo", "D:/repo2"], true)).toEqual([
+    "D:/Repo",
+    "D:/repo2",
+  ]);
+  expect(uniqueFolders(["/Foo", "/foo"], false)).toEqual(["/Foo", "/foo"]);
+});
+test("saved scans and legacy results remain attached to the correct Windows folder", () => {
+  const result = restoreScans(
+    {
+      roots: ["D:/", "d:/Projects/", "D:\\projects", "//host/share"],
+      repositories: [
+        "d:/projectSibling/test",
+        "D:/PROJECTS/one",
+        "D:/projects2/other",
+        "//host/share2/other",
+      ],
+      scanResults: { "D:\\Projects\\": ["D:/Projects/one", "d:/projects/one"] },
+    },
+    true,
+  );
+  expect(result.folders).toEqual([
+    { path: "D:/", found: ["d:/projectSibling/test", "D:/projects2/other"] },
+    { path: "d:/Projects", found: ["D:/Projects/one"] },
+    { path: "//host/share", found: [] },
+  ]);
+  expect(result.unassigned).toEqual(["//host/share2/other"]);
+});

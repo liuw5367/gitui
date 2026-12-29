@@ -1,5 +1,5 @@
 import { beforeExit } from "./storage";
-import { windows, absoluteFolder, hostPath } from "../platform";
+import { windows, absoluteFolder, repositoryKey } from "../platform";
 import { appName, repository } from "../appInfo";
 import { Licenses } from "./pages/Licenses";
 import { shade, footer, surface } from "../ui/Dialog";
@@ -40,7 +40,7 @@ import { chooseFolder } from "../repository/open";
 import { saveSettings, settings, settingsError, type Settings } from "./store";
 import { ToolsPage } from "./pages/Tools";
 import { detect, runtime } from "./tools";
-import { scan } from "./scan";
+import { scan, scanPath, restoreScans, uniqueFolders } from "./scan";
 import { frequencies, type Frequency } from "./schedule";
 import { checkRelease, checkingRelease, openRepository, version } from "./release";
 
@@ -53,14 +53,7 @@ export function SettingsPanel(p: { close: () => void; open: (path: string) => vo
     setColorScheme(settings().scheme);
     appearance.set(settings().appearance);
   });
-  const initial = settings();
-  // 旧扫描目录也按末尾斜杠归一化。
-  const roots = [...new Set(initial.roots.map((root) => root.replace(/\/+$/, "") || "/"))];
-  // 旧配置只保存扁平结果，按最长匹配目录归入扫描行。
-  const legacy = initial.repositories.filter(
-    (path) =>
-      !roots.some((root) => path === root || path.startsWith(root === "/" ? root : root + "/")),
-  );
+  const initial = restoreScans(settings());
   let nextFolder = 0;
   const folderRow = (path: string, found: string[] = []) => ({
     id: nextFolder++,
@@ -68,27 +61,13 @@ export function SettingsPanel(p: { close: () => void; open: (path: string) => vo
     found: signal(found),
   });
   const folders = signal(
-    roots.length
-      ? roots.map((root) =>
-          folderRow(
-            root,
-            initial.scanResults?.[root] ??
-              initial.repositories.filter(
-                (path) =>
-                  (path === root || path.startsWith(root === "/" ? root : root + "/")) &&
-                  !roots.some(
-                    (other) =>
-                      other.length > root.length &&
-                      (path === other || path.startsWith(other + "/")),
-                  ),
-              ),
-          ),
-        )
+    initial.folders.length
+      ? initial.folders.map((row) => folderRow(row.path, row.found))
       : [folderRow("")],
   );
-  const unassigned = signal(legacy);
+  const unassigned = signal(initial.unassigned);
   const results = computed(() =>
-    [...new Set([...unassigned(), ...folders().flatMap((row) => row.found())])].sort(),
+    uniqueFolders([...unassigned(), ...folders().flatMap((row) => row.found())]).sort(),
   );
   const pending = signal<number | "other" | null>(null);
   const busy = () => pending() !== null;
@@ -116,10 +95,14 @@ export function SettingsPanel(p: { close: () => void; open: (path: string) => vo
   }
   const snapshot = computed(() => {
     const scanResults: Record<string, string[]> = Object.create(null);
+    const roots = new Map<string, string>();
     for (const row of folders()) {
       const root = folderPath(row.path());
-      if (absoluteFolder(root))
-        scanResults[root] = [...new Set([...(scanResults[root] ?? []), ...row.found()])];
+      if (!absoluteFolder(root)) continue;
+      const key = repositoryKey(root);
+      const first = roots.get(key) ?? root;
+      roots.set(key, first);
+      scanResults[first] = uniqueFolders([...(scanResults[first] ?? []), ...row.found()]);
     }
     return { ...draft(), roots: Object.keys(scanResults), repositories: results(), scanResults };
   });
@@ -149,20 +132,22 @@ export function SettingsPanel(p: { close: () => void; open: (path: string) => vo
       p.close();
     });
   cleanup(keymap.bind("escape", close));
-  // 去掉末尾斜杠，避免同一目录因输入形式不同而重复扫描。
   function folderPath(input: string) {
-    if (windows) return hostPath(input.trim());
-    return input.trim().replace(/\/+$/, "") || (input.trim() ? "/" : "");
+    return scanPath(input.trim());
   }
   function changeFolder(row: ReturnType<typeof folderRow>, path: string) {
-    if (folderPath(path) !== folderPath(row.path())) row.found.set([]);
+    if (repositoryKey(folderPath(path)) !== repositoryKey(folderPath(row.path())))
+      row.found.set([]);
     row.path.set(path);
   }
   async function search(row: ReturnType<typeof folderRow>) {
     const root = folderPath(row.path());
     const reply = await scan(root);
     row.path.set(root);
-    row.found.set(reply.found);
+    for (const other of folders()) {
+      if (repositoryKey(folderPath(other.path())) === repositoryKey(root))
+        other.found.set(reply.found);
+    }
     warning.set(!!reply.skipped || reply.limited);
     const messages = [zh() ? "扫描完成" : "Scan complete"];
     if (reply.skipped) messages.push(reply.skipped + (zh() ? " 个目录无法访问" : " inaccessible"));

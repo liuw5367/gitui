@@ -1,3 +1,4 @@
+import { scan, scanPath } from "../settings/scan";
 import { readWorkspace } from "./workspaceState";
 import { FeedbackContext } from "../ui/Feedback";
 import { exitController } from "./exit";
@@ -40,6 +41,35 @@ export function Browser() {
   const paths = signal<string[]>([]);
   const picker = signal(false);
   const query = signal("");
+  const scannedHere = signal<string[] | null>(null);
+  const scanning = signal(false);
+  const scanRoot = () => scanPath(query().trim());
+  let scanId = 0;
+  function resetScan() {
+    scanId++;
+    scannedHere.set(null);
+    scanning.set(false);
+  }
+  // 临时扫描只更新当前切换器。编辑输入或关闭窗口后忽略旧结果，不更改设置中的扫描目录。
+  async function scanHere() {
+    if (scanning() || busy() || !absoluteFolder(scanRoot())) return;
+    const id = ++scanId;
+    scanning.set(true);
+    scannedHere.set([]);
+    error.set("");
+    nav.reset();
+    try {
+      const reply = await scan(scanRoot());
+      if (!alive || id !== scanId) return;
+      scannedHere.set(reply.found.sort());
+      if (reply.skipped || reply.limited)
+        error.set("Some folders were skipped or the scan limit was reached.");
+    } catch (e) {
+      if (alive && id === scanId) error.set(String(e));
+    } finally {
+      if (alive && id === scanId) scanning.set(false);
+    }
+  }
   const error = signal("");
   const writing = signal(false);
   const busy = signal(false);
@@ -82,6 +112,7 @@ export function Browser() {
   }
   async function activate(path: string, linked = false) {
     if (closing() || settingsError() || writing() || !path || !alive) return;
+    if (scanning()) resetScan();
     const token = ++generation;
     pending?.cancel();
     path = hostPath(path);
@@ -124,6 +155,7 @@ export function Browser() {
         ),
       );
       picker.set(false);
+      resetScan();
       query.set("");
     } catch (e) {
       if (token === generation) {
@@ -164,6 +196,7 @@ export function Browser() {
   }
   async function browse() {
     if (writing()) return;
+    resetScan();
     const token = ++generation;
     pending?.cancel();
     pending = undefined;
@@ -189,6 +222,7 @@ export function Browser() {
     pending?.cancel();
     pending = undefined;
     busy.set(false);
+    resetScan();
     query.set("");
     error.set("");
     nav.reset();
@@ -229,7 +263,7 @@ export function Browser() {
     },
     () => picker() && !preferences() && !pendingExit(),
   );
-  const term = () => query().trim().toLowerCase();
+  const term = () => hostPath(query().trim()).toLowerCase();
   const keys = signal<Map<string, string> | null>(null);
   effect(() => {
     const visible = (!starting() && !current()) || picker();
@@ -250,9 +284,11 @@ export function Browser() {
       active = false;
     };
   });
-  const matches = (path: string) => path.toLowerCase().includes(term());
+  const matches = (path: string) => hostPath(path).toLowerCase().includes(term());
   const recentMatches = () => [...new Set(paths())].filter(matches);
   const scannedMatches = () => {
+    const local = scannedHere();
+    if (local) return local;
     if (paths().length && (!term() || !keys())) return [];
     const key = (path: string) => keys()?.get(path) ?? path;
     const seen = new Set(paths().map(key));
@@ -264,7 +300,7 @@ export function Browser() {
     });
     return term() ? rows : rows.slice(0, 10);
   };
-  const entries = computed(() => [...recentMatches(), ...scannedMatches()]);
+  const entries = computed(() => scannedHere() ?? [...recentMatches(), ...scannedMatches()]);
 
   const nav = listNavigation(
     entries,
@@ -272,6 +308,8 @@ export function Browser() {
     () => (term() ? undefined : current()?.root),
     composing,
   );
+  const openTarget = () =>
+    scannedHere() ? nav.active() : absoluteFolder(query()) ? query() : undefined;
   function openResult(path: string) {
     if (busy()) return;
     if (current()?.root === path && picker()) toggle();
@@ -333,18 +371,28 @@ export function Browser() {
               placeholder={t("Search or paste an absolute path")}
               value={query()}
               onChange={(e) => {
+                if (scannedHere()) error.set("");
+                resetScan();
                 query.set(e.value);
                 nav.reset();
               }}
               onSubmit={() =>
-                !composing() && openResult(absoluteFolder(query()) ? query() : (nav.active() ?? ""))
+                !composing() && !scanning() && openResult(openTarget() ?? nav.active() ?? "")
               }
               style={dialogField()}
             />
+            <If when={absoluteFolder(scanRoot())}>
+              <Button
+                label="Scan"
+                loading={scanning()}
+                disabled={busy() || scanning()}
+                action={() => void scanHere()}
+              />
+            </If>
             <Button
               label="Open"
-              disabled={!absoluteFolder(query()) || busy()}
-              action={() => activate(query())}
+              disabled={!openTarget() || busy() || scanning()}
+              action={() => openResult(openTarget() ?? "")}
             />
           </View>
           <If when={busy()}>
@@ -359,7 +407,7 @@ export function Browser() {
               </Text>
             </View>
           </If>
-          <If when={!entries().length}>
+          <If when={!scanning() && !entries().length}>
             <Label
               text={t(term() ? "No matching repositories" : "No recent repositories")}
               size="meta"
@@ -381,7 +429,7 @@ export function Browser() {
             onViewableItemsChange={({ viewableItems }) => nav.visible(viewableItems)}
           >
             {(path) => {
-              const recent = () => paths().includes(path());
+              const recent = () => !scannedHere() && paths().includes(path());
               return (
                 <View style={{ paddingRight: layout.pickerGutter }}>
                   <If when={path() === (recent() ? recentMatches() : scannedMatches())[0]}>

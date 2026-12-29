@@ -32,6 +32,10 @@ with tempfile.TemporaryDirectory(dir=TEMP,prefix="gitui-settings-") as folder:
     other=second/"Second repo"
     other.mkdir(parents=True)
     subprocess.run([GIT,"-C",str(other),"init","-qb","main"],check=True)
+    transient=root/"temporary"
+    nested=transient/"nested"/"Third repo"
+    nested.mkdir(parents=True)
+    subprocess.run([GIT,"-C",str(nested),"init","-qb","main"],check=True)
     git("init","-qb","main")
     add("base","Seed")
     (repo/"base").write_text("edited")
@@ -115,6 +119,12 @@ await app.waitUntil(()=>!app.count("Settings pages"))
 const savedScan=JSON.parse(app.storage()["gitui.settings.1"])
 if (savedScan.keys.switcher!=="mod+shift+k") throw Error("Shortcut not saved: "+savedScan.keys.switcher)
 if (savedScan.roots.length!==2 || savedScan.repositories.length!==2) throw Error("Multi-folder scan was not saved")
+await app.type("Repository path","{transient}")
+await app.press("Scan")
+await app.waitUntil(()=>app.texts().includes("{nested}") && !app.texts().includes("{alias}") && !app.count("Scan folders"))
+await app.clear("Repository path")
+await app.waitFor("工作 repo")
+if (JSON.parse(app.storage()["gitui.settings.1"]).roots.length!==2) throw Error("Temporary scan changed saved folders")
 await app.press("工作 repo")
 await app.waitUntil(()=>app.texts().includes("Seed"))
 await app.waitUntil(()=>JSON.parse(app.storage()["diff.preferences.v1"]).family==="Monaco" && JSON.parse(app.storage()["diff.preferences.v1"]).size===14)
@@ -155,7 +165,7 @@ await app.waitUntil(()=>app.texts().some(t=>t.length===19 && t[4]==="-" && t[7]=
 await app.setViewport(760,480)
 await app.press("Hook verification")
 await app.waitFor("Compare revision")
-await app.waitFor("Locate checked out revision")
+await app.waitFor("Go to HEAD")
 await app.waitUntil(()=>!app.layout("id:containing-branches") && app.texts().includes("变更文件"))
 await app.screenshot("files.local/shots/history-zh.png")
 """

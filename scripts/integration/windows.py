@@ -57,6 +57,13 @@ with tempfile.TemporaryDirectory() as directory:
     hook = hooks / ".git/hooks/pre-commit"
     hook.write_bytes(b'#!/bin/sh\nset -e\ntest "$(npx --version)" = fixture-npx\necho ok > hook-result\n')
     hook.chmod(0o755)
+    scan_root = Path(directory).resolve() / "scan [1]"
+    child = scan_root / "nested" / "sample"
+    child.mkdir(parents=True)
+    subprocess.run(["git","init","-q",str(child)],check=True)
+    (scan_root / "node_modules" / "skip" / ".git").mkdir(parents=True)
+    (scan_root / "worktree").mkdir()
+    (scan_root / "worktree" / ".git").write_text("gitdir: ../nested/sample/.git")
     source = """
 import { mount, signal } from "nsh";
 import { Window } from "nsh/desktop";
@@ -115,6 +122,8 @@ async function probe() {
   const hookRepo = new Git(HOOK_ROOT,undefined,true);
   await hookRepo.run(["commit","--allow-empty","-F","-"],{input:"hook test"});
   configure(await detect(system));
+  const folder = SCAN_ROOT;
+  check((await scan(folder+"/")).found.sort(),[folder+"/nested/sample",folder+"/worktree"]);
   const repo = new Git(root, undefined, true);
   const disk = JSON.parse(await repo.mediaInfo("version.png","","pair"));
   check(disk.width,32);
@@ -150,6 +159,7 @@ mount(() => {
 });
 """
     # 使用 JSON 字符串将临时路径传给测试，避免路径中的特殊字符破坏源码。
+    source = source.replace("SCAN_ROOT",json.dumps(scan_root.as_posix()))
     source = source.replace("TOOLS_DIR",json.dumps(tools.as_posix())).replace("HOOK_ROOT",json.dumps(hooks.as_posix()))
     source = source.replace("BINARY_ID",binary_oid).replace("IMAGE_ID",oid).replace("ROOT_PATH", json.dumps(repo.as_posix())).replace("FILE_NAME", json.dumps(name))
     with tempfile.NamedTemporaryFile(dir="tests", suffix=".tsx", delete=False, mode="w", encoding="utf-8") as test:

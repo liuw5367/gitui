@@ -282,6 +282,7 @@ const zh: Record<string, string> = {
   "Reset paths": "重置路径",
   Detect: "检测",
   Scan: "扫描",
+  "Some folders were skipped or the scan limit was reached.": "部分目录无法访问或已达扫描上限。",
   "Clear scan": "清空扫描结果",
   "Browse…": "浏览…",
   License: "许可",
