@@ -183,6 +183,11 @@ test("Updates shows the project license and links to the release repository", as
   await app.press("Updates");
   expect(app.texts()).toContain("Branch with clarity.");
   expect(app.texts()).toContain("License · MIT");
+  await app.press("View licenses");
+  await app.waitFor("Hide licenses");
+  expect(app.texts().some((text) => text.startsWith("MIT License"))).toBe(true);
+  await app.press("Hide licenses");
+  expect(app.count("id:license-notices")).toBe(0);
   await app.press("liuw5367/gitui");
   expect(app.openedUrls()).toContain("https://github.com/liuw5367/gitui");
 });
