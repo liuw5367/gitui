@@ -1,3 +1,7 @@
+import { repositoryStatus, badges } from "./repositoryStatus";
+import { shortPath } from "../ui/shortPath";
+import { Hint } from "../ui/Controls";
+import * as Storage from "../settings/storage";
 import { scan, scanPath } from "../settings/scan";
 import { readWorkspace } from "./workspaceState";
 import { FeedbackContext } from "../ui/Feedback";
@@ -38,6 +42,17 @@ export function Browser() {
   }
   const session = signal<Workbench | null>(null);
   const current = () => session()?.repo;
+  const stars = signal<string[]>([]);
+  const starKey = "favoriteRepositories.v1";
+  const status = repositoryStatus();
+  function star(path: string) {
+    const next = stars().includes(path) ? stars().filter((x) => x !== path) : [path, ...stars()];
+    stars.set(next);
+    void Storage.setItem(starKey, JSON.stringify(next)).catch(() =>
+      error.set("Could not save recent repositories"),
+    );
+    nav.reset();
+  }
   const paths = signal<string[]>([]);
   const picker = signal(false);
   const query = signal("");
@@ -171,9 +186,21 @@ export function Browser() {
     }
   }
   // 工具检测与最近目录读取互不依赖。用户主动打开其他目录后不再恢复旧仓库。
-  const startup = Promise.all([loadSettings(), recent().catch(() => null)]);
+  const startup = Promise.all([
+    loadSettings(),
+    recent().catch(() => null),
+    Storage.getItem(starKey).catch(() => null),
+  ]);
   void startup
-    .then(async ([, items]) => {
+    .then(async ([, items, saved]) => {
+      if (saved)
+        try {
+          const list = JSON.parse(saved);
+          if (Array.isArray(list))
+            stars.set(list.filter((x) => typeof x === "string" && absoluteFolder(x)));
+        } catch {
+          stars.set([]);
+        }
       if (alive) void checkOnLaunch(settings().updates, settings().language === "中文");
       if (!alive || generation) return;
       if (!items) {
@@ -285,13 +312,13 @@ export function Browser() {
     };
   });
   const matches = (path: string) => hostPath(path).toLowerCase().includes(term());
-  const recentMatches = () => [...new Set(paths())].filter(matches);
+  const recentMatches = () => [...new Set([...stars(), ...paths()])].filter(matches);
   const scannedMatches = () => {
     const local = scannedHere();
     if (local) return local;
-    if (paths().length && (!term() || !keys())) return [];
+    if ((paths().length || stars().length) && (!term() || !keys())) return [];
     const key = (path: string) => keys()?.get(path) ?? path;
-    const seen = new Set(paths().map(key));
+    const seen = new Set([...stars(), ...paths()].map(key));
     const rows = settings().repositories.filter((path) => {
       const id = key(path);
       if (seen.has(id) || !matches(path)) return false;
@@ -302,6 +329,20 @@ export function Browser() {
   };
   const entries = computed(() => scannedHere() ?? [...recentMatches(), ...scannedMatches()]);
 
+  const visibleIndices = signal<number[]>([]);
+  effect(() => {
+    if (starting() || (current() && !picker())) {
+      status.close();
+      visibleIndices.set([]);
+      return;
+    }
+    const rows = entries();
+    status.visible(
+      visibleIndices()
+        .map((i) => rows[i])
+        .filter(Boolean),
+    );
+  });
   const nav = listNavigation(
     entries,
     (path) => path,
@@ -426,10 +467,15 @@ export function Browser() {
             each={entries()}
             keyExtractor={(path) => path}
             ref={(node) => nav.bind(node)}
-            onViewableItemsChange={({ viewableItems }) => nav.visible(viewableItems)}
+            onViewableItemsChange={({ viewableItems }) => {
+              nav.visible(viewableItems);
+              visibleIndices.set(viewableItems.map((row) => row.index));
+            }}
           >
             {(path) => {
-              const recent = () => !scannedHere() && paths().includes(path());
+              const starred = () => stars().includes(path());
+              const recent = () => !scannedHere() && (starred() || paths().includes(path()));
+              const info = () => status.cache().get(path());
               return (
                 <View style={{ paddingRight: layout.pickerGutter }}>
                   <If when={path() === (recent() ? recentMatches() : scannedMatches())[0]}>
@@ -443,7 +489,14 @@ export function Browser() {
                     </View>
                   </If>
                   <View class="flex-row items-center gap-2 mb-0.5">
+                    <Button
+                      compact
+                      icon={starred() ? "StarFilled" : "Star"}
+                      label={starred() ? "Remove favorite" : "Add favorite"}
+                      action={() => star(path())}
+                    />
                     <View
+                      tooltip={<Hint literal label={path()} />}
                       class="flex-1 py-2 px-2 rounded-md hover:bg-black/5 dark:hover:bg-white/10"
                       style={{
                         backgroundColor: path() === nav.active() ? colors().selected : undefined,
@@ -451,8 +504,25 @@ export function Browser() {
                       role="button"
                       onPress={() => openResult(path())}
                     >
-                      <Label text={path().split("/").pop()!} bold />
-                      <Label text={path()} size="meta" tone="muted" />
+                      <View class="flex-row gap-2 items-center">
+                        <Label text={shortPath(path().split("/").pop()!, 24)} bold grow />
+                        <If when={info()}>
+                          {(s) => (
+                            <>
+                              <Label size="meta" tone="muted" text={shortPath(s().branch, 19)} />
+                              <Label
+                                size="meta"
+                                tone={s().conflicts ? "negative" : "modified"}
+                                text={badges(s())}
+                              />
+                            </>
+                          )}
+                        </If>
+                        <If when={info() === null}>
+                          <Label size="meta" tone="negative" text={t("Unavailable")} />
+                        </If>
+                      </View>
+                      <Label text={shortPath(path(), 56)} size="meta" tone="muted" />
                     </View>
                     <If when={current()?.root === path()}>
                       <Icon name="Check" size={14} color={colors().accent} />
@@ -462,7 +532,11 @@ export function Browser() {
                         compact
                         icon="X"
                         label="Forget repository"
-                        action={() => save(paths().filter((p) => p !== path()))}
+                        action={() => {
+                          const item = path();
+                          if (stars().includes(item)) star(item);
+                          save(paths().filter((p) => p !== item));
+                        }}
                       />
                     </If>
                   </View>

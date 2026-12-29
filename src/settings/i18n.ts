@@ -348,6 +348,7 @@ const zh: Record<string, string> = {
   "Close others": "关闭其他",
   "Close all": "全部关闭",
   Save: "保存",
+  Unavailable: "不可用",
   Clear: "清除",
   From: "基于",
   Ready: "就绪",

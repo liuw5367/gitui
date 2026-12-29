@@ -289,3 +289,11 @@ test("commit warnings inspect new lines without returning file content", async (
   ]);
   expect(JSON.stringify(result).includes("example")).toBe(false);
 });
+
+import { statusSummary } from "../src/repository/repositoryStatus";
+test("repository summaries count conflicts once and skip rename sources", () => {
+  const s = statusSummary(
+    "# branch.head topic\0# branch.ab +3 -2\0" + "2 R. path\0? old\0u UU path\0? new\0",
+  );
+  expect([s.branch, s.changed, s.ahead, s.behind, s.conflicts].join()).toBe("topic,3,3,2,1");
+});

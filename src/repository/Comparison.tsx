@@ -11,6 +11,29 @@ import type { Workbench } from "./workbench";
 
 export function Comparison(p: { w: Workbench; range: Range }) {
   const w = p.w;
+  const relation = signal<number[]>([]);
+  effect(() => {
+    const range = p.range;
+    untracked(() => {
+      relation.set([]);
+      if (!range.from || !range.to) return;
+      const sides = range.from.sha + "..." + range.to.sha;
+      void w.read(
+        "Comparison counts",
+        async (git) => {
+          rangeArgs(range);
+          return (await git.run(["rev-list", "--left-right", "--count", sides, "--"]))
+            .trim()
+            .split("\t")
+            .map(Number);
+        },
+        (counts) => relation.set(counts),
+      );
+    });
+    cleanup(() => untracked(() => w.cancel("Comparison counts")));
+  });
+  const totals = () =>
+    w.detail().files.reduce((s, f) => [s[0] + (f.added ?? 0), s[1] + (f.deleted ?? 0)], [0, 0]);
   const loaded = signal<Commit[]>([]);
   const key = "Comparison summaries";
   effect(() => {
@@ -97,6 +120,42 @@ export function Comparison(p: { w: Workbench; range: Range }) {
         />
         <Button compact small icon="X" label="Exit comparison" action={() => w.compare(null)} />
       </View>
+      <If when={relation().length === 2}>
+        <View class="flex-row items-center gap-2">
+          <Each of={["to", "from"] as const}>
+            {(side, i) => (
+              <View
+                role="button"
+                onPress={() => w.onlyIn(p.range, side())}
+                tooltip={<Hint literal label={t("Only in") + " " + p.range[side()]!.label} />}
+              >
+                <Label
+                  tone="accent"
+                  size="meta"
+                  text={
+                    (i() === 0
+                      ? chinese()
+                        ? "领先 "
+                        : "Ahead "
+                      : chinese()
+                        ? "落后 "
+                        : "Behind ") + relation()[1 - i()]
+                  }
+                />
+              </View>
+            )}
+          </Each>
+        </View>
+      </If>
+      <If when={w.detail().files.length}>
+        <Label
+          tone="muted"
+          size="meta"
+          text={
+            t("Files") + " " + w.detail().files.length + "   +" + totals()[0] + "   −" + totals()[1]
+          }
+        />
+      </If>
       <Each of={[p.range.from, p.range.to].map((end, i) => ({ end, i }))}>
         {(row) => {
           const end = () => row().end;
