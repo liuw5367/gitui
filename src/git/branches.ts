@@ -51,6 +51,7 @@ export interface Request extends Base {
   target: Target;
   commits?: Commit[];
   mainline?: number;
+  initialName?: string;
   switchAfterCreate?: boolean;
   tagMessage?: string;
   confirmDelete?: boolean;

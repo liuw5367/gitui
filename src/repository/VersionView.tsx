@@ -65,6 +65,7 @@ export function VersionView(p: { w: Workbench; request: Request }) {
     );
   }
   const nav = navigation((message) => w.errors.update((e) => ({ ...e, Version: message })));
+  const narrow = signal(false);
   const caption = signal(shortSha(revision.sha) + " → " + t("Working Tree"));
   const close = () => w.version.set(null);
   const visual = signal<Preview | null>(null);
@@ -305,6 +306,7 @@ export function VersionView(p: { w: Workbench; request: Request }) {
   return (
     <View class="absolute inset-0" style={{ backgroundColor: colors().canvas }}>
       <View
+        onLayout={(e) => narrow.set(e.bounds.size.width < 600)}
         class="flex-row items-center px-3 gap-2 h-10"
         style={{ backgroundColor: colors().toolbar }}
       >
@@ -340,6 +342,7 @@ export function VersionView(p: { w: Workbench; request: Request }) {
         </If>
 
         <DiffToolbar
+          narrow={narrow()}
           options={options()}
           save={save}
           nav={nav}

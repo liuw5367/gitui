@@ -673,6 +673,7 @@ function Preview(p: {
                 />
               </If>
               <DiffToolbar
+                narrow={width() < 760}
                 options={options()}
                 save={save}
                 nav={nav}

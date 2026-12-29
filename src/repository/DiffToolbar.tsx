@@ -1,3 +1,5 @@
+import { MenuTrigger } from "../ui/MenuTrigger";
+import { t } from "../settings/i18n";
 import { View } from "nsh";
 import { shortcutLabel } from "../settings/shortcuts";
 import { Button, Label } from "../ui/Controls";
@@ -16,6 +18,7 @@ export function DiffToolbar(p: {
   options: Preferences;
   save: (value: Partial<Preferences>) => void;
   nav: ReturnType<typeof navigation>;
+  narrow?: boolean;
   fixedPatch?: boolean;
   expanded?: boolean;
   expand?: () => void;
@@ -23,6 +26,9 @@ export function DiffToolbar(p: {
   showDiff?: boolean;
   preview?: { selected: boolean; toggle: () => void };
 }) {
+  const toggleWrap = () => p.save({ wrap: !p.options.wrap });
+  const toggleFull = () => (p.expanded ? p.collapse?.() : p.expand?.());
+  const fullLabel = () => (p.expanded ? "Collapse Unchanged Lines" : "Show Full File");
   return (
     <>
       <If when={p.showDiff !== false && p.nav.stats().hunks}>
@@ -59,16 +65,27 @@ export function DiffToolbar(p: {
       <If when={p.preview}>
         {(preview) => <PreviewButton selected={preview().selected} toggle={preview().toggle} />}
       </If>
-      <If when={p.showDiff !== false}>
-        <WrapButton wrap={p.options.wrap} toggle={() => p.save({ wrap: !p.options.wrap })} />
+      <If when={p.showDiff !== false && p.narrow}>
+        <MenuTrigger
+          icon="Ellipsis"
+          accessibilityLabel="Diff options"
+          items={[
+            { id: "wrap", label: t(p.options.wrap ? "Soft Wrap on" : "Soft Wrap off") },
+            ...(!p.fixedPatch && p.expand ? [{ id: "full", label: t(fullLabel()) }] : []),
+          ]}
+          onSelect={(e) => (e.id === "wrap" ? toggleWrap() : toggleFull())}
+        />
       </If>
-      <If when={p.showDiff !== false && !p.fixedPatch && p.expand}>
+      <If when={p.showDiff !== false && !p.narrow}>
+        <WrapButton wrap={p.options.wrap} toggle={toggleWrap} />
+      </If>
+      <If when={p.showDiff !== false && !p.narrow && !p.fixedPatch && p.expand}>
         <Button
           compact
           selected={p.expanded}
-          label={p.expanded ? "Collapse Unchanged Lines" : "Show Full File"}
+          label={fullLabel()}
           icon={p.expanded ? "FoldVertical" : "UnfoldVertical"}
-          action={() => (p.expanded ? p.collapse?.() : p.expand?.())}
+          action={toggleFull}
         />
       </If>
     </>

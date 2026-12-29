@@ -349,6 +349,7 @@ const zh: Record<string, string> = {
   "Close all": "全部关闭",
   Save: "保存",
   Clear: "清除",
+  From: "基于",
   Ready: "就绪",
   Gallery: "组件库",
   Refresh: "刷新",

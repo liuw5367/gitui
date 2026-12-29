@@ -1,3 +1,4 @@
+import { shortPath } from "../ui/shortPath";
 import { pickerEscape } from "../ui/listNavigation";
 import { computed, signal, View } from "nsh";
 import { Input } from "nsh/base";
@@ -105,7 +106,19 @@ export function QuickFile(p: {
           </View>
         </If>
         <If when={!p.loading && !p.error && !hits().length}>
-          <ListStatus filtered={!!query().trim()} empty="No files" noMatch="No matching files" />
+          <View class="flex-row items-center justify-between">
+            <ListStatus filtered={!!query().trim()} empty="No files" noMatch="No matching files" />
+            <If when={query().trim()}>
+              <Button
+                small
+                label="Clear"
+                action={() => {
+                  query.set("");
+                  cursor.set(0);
+                }}
+              />
+            </If>
+          </View>
         </If>
         <Each of={hits()}>
           {(file, i) => (
@@ -121,7 +134,7 @@ export function QuickFile(p: {
               }}
             >
               <Icon name={fileIcon(file())} size={14} color={colors().muted} />
-              <Label text={file().path} grow />
+              <Label text={shortPath(file().path)} grow />
               <If when={target().line}>
                 {(line) => <Label size="meta" tone="muted" text={":" + line()} />}
               </If>

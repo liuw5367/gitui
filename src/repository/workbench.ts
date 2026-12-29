@@ -231,7 +231,13 @@ export class Workbench extends Session {
   current() {
     return this.refs().find((r) => r.current);
   }
-  request(action: Action, target: Target, switchAfterCreate?: boolean, confirm = false) {
+  request(
+    action: Action,
+    target: Target,
+    switchAfterCreate?: boolean,
+    confirm = false,
+    initialName?: string,
+  ) {
     if (this.pending() || this.writing()) return;
     // 历史按拓扑逆序显示，重放时先应用祖先。右键未选行仅操作该行。
     const commits =
@@ -243,6 +249,7 @@ export class Workbench extends Session {
     const request: Request = {
       action,
       target,
+      initialName,
       switchAfterCreate,
       commits,
       head: this.head(),

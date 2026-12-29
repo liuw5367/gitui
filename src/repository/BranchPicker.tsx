@@ -1,3 +1,4 @@
+import { shortPath } from "../ui/shortPath";
 import { useCopy } from "../ui/Copy";
 import { listNavigation, pickerEscape } from "../ui/listNavigation";
 import { trackingCounts, type Ref } from "../git/refs";
@@ -68,6 +69,14 @@ export function BranchPicker(p: {
     for (const id of [...w.recentBranches(), ...w.favorites()])
       if (!rank.has(id)) rank.set(id, rank.size);
     const priority = (full: string) => rank.get(full) ?? rank.size;
+    const exact = (r: Ref) =>
+      !term
+        ? 0
+        : r.name.toLowerCase() === term
+          ? 2
+          : r.kind === "Remotes" && r.name.split("/").slice(1).join("/").toLowerCase() === term
+            ? 1
+            : 0;
     return w
       .refs()
       .filter(
@@ -78,6 +87,7 @@ export function BranchPicker(p: {
       )
       .sort(
         (a, b) =>
+          exact(b) - exact(a) ||
           priority(a.full) - priority(b.full) ||
           Number(a.kind === "Remotes") - Number(b.kind === "Remotes"),
       );
@@ -90,6 +100,25 @@ export function BranchPicker(p: {
     () => (query() ? undefined : w.refs().find((r) => r.current)?.full),
     composing,
   );
+  const offer = () =>
+    !p.compareTo &&
+    !!query().trim() &&
+    !matches().length &&
+    !!w.headSha() &&
+    !w.busy().includes("Branches") &&
+    !w.errors().Branches &&
+    !w.pending() &&
+    !w.writing();
+  function create() {
+    if (offer())
+      w.request(
+        "Create",
+        { kind: "Commit", name: w.head(), sha: w.headSha(), current: false },
+        true,
+        true,
+        query().trim(),
+      );
+  }
   function activate(r: Ref) {
     if (w.writing()) return;
     const dest = p.compareTo;
@@ -164,11 +193,23 @@ export function BranchPicker(p: {
         }}
         onSubmit={() => {
           const r = nav.active();
-          if (r && !composing()) activate(r);
+          if (!composing()) r ? activate(r) : create();
         }}
         style={dialogField()}
       />
-      <If when={!matches().length}>
+      <If when={offer()}>
+        <View
+          role="button"
+          accessibilityLabel="Create matching branch"
+          onPress={create}
+          class="px-2 py-1 rounded-md"
+          style={{ backgroundColor: colors().selected }}
+        >
+          <Label bold text={"+ " + t("Create") + " " + shortPath(query().trim(), 30)} />
+          <Label size="meta" tone="muted" text={t("From") + " " + shortPath(w.head(), 30)} />
+        </View>
+      </If>
+      <If when={!matches().length && !offer()}>
         <ListStatus
           loading={w.busy().includes("Branches")}
           error={w.errors().Branches}
@@ -222,7 +263,7 @@ export function BranchPicker(p: {
                 size={14}
                 color={colors().accent}
               />
-              <Label text={r().name} grow bold={r().current} />
+              <Label text={shortPath(r().name, 23)} grow bold={r().current} />
               <If when={!p.compareTo && !r().current && r().worktree}>
                 <Icon name="FolderGit2" color={colors().muted} size={14} />
               </If>
@@ -309,7 +350,7 @@ function Confirm(p: { w: Workbench; request: Request }) {
       ? req.target.name
       : req.action === "Track"
         ? req.target.name.split("/").slice(1).join("/")
-        : "",
+        : (req.initialName ?? ""),
   );
   const switchAfterCreate = signal(req.switchAfterCreate ?? true);
   const message = signal("");

@@ -49,6 +49,7 @@ export function ListStatus(p: {
   return (
     <View selectable>
       <Label
+        wrap={!!failure()}
         tone={failure() ? "negative" : "muted"}
         text={
           p.loading
