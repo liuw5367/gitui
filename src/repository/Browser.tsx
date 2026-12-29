@@ -420,7 +420,7 @@ export function Browser() {
               flexShrink: 1,
               // 滚动条延伸到弹窗右侧内边距，列表项保留对应空间。
               marginRight: -layout.pickerGutter,
-              height: Math.min(480, entries().length * 60 + (entries().length ? 44 : 0)),
+              height: Math.min(480, entries().length * 60 + (entries().length ? 60 : 0)),
             }}
             estimatedItemSize={54}
             each={entries()}
@@ -433,12 +433,14 @@ export function Browser() {
               return (
                 <View style={{ paddingRight: layout.pickerGutter }}>
                   <If when={path() === (recent() ? recentMatches() : scannedMatches())[0]}>
-                    <Label
-                      text={t(recent() ? "Recent repositories" : "Scanned repositories")}
-                      size="meta"
-                      bold
-                      tone="muted"
-                    />
+                    <View class="py-1">
+                      <Label
+                        text={t(recent() ? "Recent repositories" : "Scanned repositories")}
+                        size="meta"
+                        bold
+                        tone="muted"
+                      />
+                    </View>
                   </If>
                   <View class="flex-row items-center gap-2 mb-0.5">
                     <View
