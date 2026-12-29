@@ -229,3 +229,35 @@ test("document mode icons remain compact and operable in both appearances", asyn
     }
   }
 });
+
+test("replacing feedback runs only the current action once", async () => {
+  const app = await open("./NotificationPreview.tsx", {
+    platform: "macos",
+    width: 640,
+    height: 480,
+  });
+  await app.press("First");
+  await app.waitFor("old");
+  await app.press("Second");
+  await app.waitFor("new");
+  await app.press("Retry");
+  await app.waitUntil(() => !app.count("Retry"));
+  expect(app.texts()).toContain("Result: new");
+});
+
+test("dialog escape cancels and enter confirms", async () => {
+  const app = await open("./GalleryPreview.tsx", {
+    platform: "macos",
+    width: 640,
+    height: 480,
+  });
+  await app.press("Open stash dialog");
+  await app.waitFor("Example stash message");
+  await app.keyboard.press("escape");
+  await app.waitUntil(() => !app.count("Example stash message"));
+  expect(app.texts()).not.toContain("Stash pressed");
+  await app.press("Open stash dialog");
+  await app.waitFor("Example stash message");
+  await app.keyboard.press("enter");
+  await app.waitFor("Stash pressed");
+});

@@ -1,7 +1,7 @@
 import { monoFamily, windows } from "../platform";
 import { DocumentModes, type DocumentMode } from "./files/DocumentModes";
 import { ControlStates } from "./ControlStates";
-import { Heading, footer, surface, dialogField } from "./Dialog";
+import { Heading, footer, Modal, dialogField } from "./Dialog";
 import { Check, selectionState } from "./Check";
 import { graph } from "../git/graph";
 import { Graph } from "./Graph";
@@ -92,6 +92,8 @@ function Section(p: { name: string; children?: import("nsh/types").JSX.Element }
 
 function Examples() {
   const include = signal(true);
+  const showStash = signal(false);
+  const closeStash = () => showStash.set(false);
   const selected = signal([true, false]);
   const all = () => selectionState(selected().filter(Boolean).length, 2);
   const wrap = signal(true);
@@ -152,25 +154,44 @@ function Examples() {
         </View>
       </Section>
       <Section name="Dialogs">
-        <View class="gap-3 px-4 py-4" style={{ ...surface("panel"), maxWidth: 420 }}>
-          <Heading icon="Archive" text="Stash changes" />
-          <Input
-            accessibilityLabel="Example stash message"
-            placeholder="Message"
-            style={dialogField()}
-          />
-          <View class="flex-row">
-            <Check
-              label="Include untracked"
-              checked={include()}
-              action={() => include.set(!include())}
+        <Button label="Open stash dialog" action={() => showStash.set(true)} />
+        <If when={showStash()}>
+          <Modal label="Stash changes" width={420} close={closeStash}>
+            <Heading icon="Archive" text="Stash changes" />
+            <Input
+              accessibilityLabel="Example stash message"
+              placeholder="Message"
+              style={dialogField()}
             />
-          </View>
-          <View class="flex-row justify-end gap-2" style={footer()}>
-            <Button dialog label="Cancel" action={() => feedback.set("Cancelled")} />
-            <Button dialog primary label="Stash" action={() => feedback.set("Stash pressed")} />
-          </View>
-        </View>
+            <View class="flex-row">
+              <Check
+                label="Include untracked"
+                checked={include()}
+                action={() => include.set(!include())}
+              />
+            </View>
+            <View class="flex-row justify-end gap-2" style={footer()}>
+              <Button
+                dialog
+                label="Cancel"
+                action={() => {
+                  closeStash();
+                  feedback.set("Cancelled");
+                }}
+              />
+              <Button
+                dialog
+                primary
+                label="Stash"
+                dialogKey="enter"
+                action={() => {
+                  closeStash();
+                  feedback.set("Stash pressed");
+                }}
+              />
+            </View>
+          </Modal>
+        </If>
       </Section>
       <Section name="Document toolbar">
         <DocumentModes wide mode={documentMode()} change={(mode) => documentMode.set(mode)} />
