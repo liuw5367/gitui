@@ -715,7 +715,7 @@ await app.press("Discard…")
 await app.press("Clear selection")
 await app.press("Include 2")
 await app.press("Discard…")
-await app.press("Confirm")
+await app.press("Discard changes")
 await app.waitUntil(()=>app.texts().includes("Discard lines succeeded"))
 """)
     assert file.read_text()=="inserted\n"+before

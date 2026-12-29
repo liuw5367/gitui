@@ -85,6 +85,22 @@ test("preview bounds include unterminated lines without counting a trailing newl
   expect(previewLimit("\n".repeat(50000) + "x")).toBe("Too many lines to preview");
 });
 
+test("staging keeps review on the original side until it is empty", () => {
+  for (const [from, to] of [
+    [" M", "M "],
+    ["M ", " M"],
+  ]) {
+    const previous = status(from + " a\0" + from + " b\0");
+    expect(nextChange(previous[0], previous, status(to + " a\0" + from + " b\0"), true)?.path).toBe(
+      "b",
+    );
+    expect(nextChange(previous[0], previous, status("MM a\0" + from + " b\0"), true)?.path).toBe(
+      "a",
+    );
+    expect(nextChange(previous[0], previous, status(to + " a\0"), true)?.path).toBe("a");
+  }
+});
+
 test("file refresh follows a rename then the next surviving neighbour", () => {
   const before = status(" M first\0 M old\0 M last\0");
   expect(nextChange(before[1], before, status("R  new\0old\0 M first\0"))?.path).toBe("new");

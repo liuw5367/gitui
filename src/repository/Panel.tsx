@@ -542,12 +542,15 @@ export function Panel(p: { openLinked: (path: string) => void; w: Workbench; wid
         actions.push([
           entry("New Changelist…", () => w.moveDialog.set({ paths: [], create: true })),
           entry("Edit Description…", () => edit("Save", id)),
-          { ...entry("Rename…", () => edit("Rename", id)), disabled: id === "default" },
-          {
-            ...entry("Delete Changelist…", () => edit("Delete", id)),
-            disabled: id === "default",
-            destructive: true,
-          },
+          ...(id === "default"
+            ? []
+            : [
+                entry("Rename…", () => edit("Rename", id)),
+                {
+                  ...entry("Delete Changelist…", () => edit("Delete", id)),
+                  destructive: true,
+                },
+              ]),
         ]);
       }
     } else if (!w.pending()) {

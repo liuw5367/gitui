@@ -2172,7 +2172,8 @@ export class Workbench extends Session {
         if (next) this.showFile(next);
         else if (active && active.source !== "commit") {
           const order = priorOrder;
-          let file = nextChange(active, order.length ? order : previous, rows) ?? null;
+          let file =
+            nextChange(active, order.length ? order : previous, rows, lists.staging) ?? null;
           if (file && active.listSlice && splits.get(file.path)?.groups.has(active.listSlice))
             file = { ...file, listSlice: active.listSlice };
           if (file && file.path !== active.path) this.revealChange.set(file);
