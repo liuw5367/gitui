@@ -1,3 +1,4 @@
+import { useRemoteLink } from "./remoteLink";
 import { revealLabel } from "../platform";
 import { canOpenExternalFile, openExternalFile } from "../ui/files/ExternalFileActions";
 import { command } from "../settings/commands";
@@ -36,6 +37,7 @@ export function diffActions(
   parts: () => DiffPart[] = () => [],
   combined: () => boolean = () => false,
 ) {
+  const link = useRemoteLink(w);
   const copy = useCopy(),
     notify = FeedbackContext();
   const target = signal<Target | null>(null);
@@ -452,6 +454,14 @@ export function diffActions(
     }
     const copies = item.hunk === undefined ? [action("Copy text")] : [];
     if (regular()) copies.push(action("Copy patch"));
+    if (
+      w.remotes().length &&
+      item.hunk === undefined &&
+      item.rows.length === 1 &&
+      item.rows[0].side === "new" &&
+      fileForSide()?.status !== "D"
+    )
+      copies.push(action("Remote Link"));
     const items: { id: string; label: string; checked?: boolean; disabled?: boolean }[] = [];
     const file = fileForSide();
     if (
@@ -534,6 +544,31 @@ export function diffActions(
         void openExternalFile(w.repo.root, file.path, id === revealLabel).catch((error) =>
           notify(String(error), "error"),
         );
+      return;
+    }
+    if (id === "Remote Link") {
+      const node = view,
+        file = fileForSide(),
+        row = item.rows[0];
+      if (!node || !file || !row || target() !== item) return;
+      const sha =
+        file.range?.to?.sha ??
+        (file.source === "commit" && !file.range
+          ? (file.revision ?? w.selected())?.sha
+          : undefined);
+      if (file.source === "commit" && !sha && !file.range) return;
+      void Promise.all([node.lineInfo("new", row.start), node.lineInfo("new", row.end)])
+        .then(([a, b]) => {
+          if (
+            node === view &&
+            target() === item &&
+            file === fileForSide() &&
+            a?.number &&
+            b?.number
+          )
+            link(file.path, a.number, b.number, sha);
+        })
+        .catch((error) => notify(String(error), "error"));
       return;
     }
     if (id === "Open in Editor") {

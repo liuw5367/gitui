@@ -8,10 +8,11 @@ import { colors, type } from "../design/theme";
 
 export function useCopy() {
   const notify = FeedbackContext();
-  return async (text: string) => {
+  return async (text: string, warning?: string) => {
     try {
       const result = await Clipboard.writeText(text);
-      if (result === "written") return notify("Copied to clipboard");
+      if (result === "written")
+        return warning ? notify(warning, "warning") : notify("Copied to clipboard");
       if (result === "requested") return notify("Copy requested", "warning");
     } catch {
       // 权限被拒绝时与写入失败使用相同的用户提示。

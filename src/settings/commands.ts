@@ -6,6 +6,7 @@ import { chinese } from "./i18n";
 import type { MenuItem } from "nsh/desktop";
 
 const gitLabels = {
+  remoteLink: ["Copy Remote Link", "复制远程链接"],
   compareRevisions: ["Compare Revisions…", "比较版本…"],
   openRepoFolder: ["Open repository path", "打开仓库目录"],
   openRepoTerminal: ["Open in terminal", "在终端打开仓库"],

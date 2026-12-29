@@ -1,3 +1,4 @@
+import { selectedLines, useRemoteLink } from "./remoteLink";
 import { workingFileKeys } from "../settings/actions";
 import { settings } from "../settings/store";
 import { pickerEscape } from "../ui/listNavigation";
@@ -19,6 +20,7 @@ import type { Workbench } from "./workbench";
 
 export function fileMenu(w: Workbench) {
   const copy = useCopy();
+  const link = useRemoteLink(w);
   return (path: string, folder: boolean, tab = false) => {
     const busy = !!w.writing() || !!w.fileRequest();
     const item = (label: string, onSelect: () => void): MenuItem => ({
@@ -132,6 +134,13 @@ export function fileMenu(w: Workbench) {
               item("File Name", () => void copy(path.split("/").pop()!)),
               item("Relative Path", () => void copy(path)),
               item("Absolute Path", () => void copy(absolute)),
+              ...(w.remotes().length && local?.source !== "untracked" && local?.status !== "A"
+                ? [
+                    item("Remote Link", () => {
+                      link(path, ...selectedLines(w, path));
+                    }),
+                  ]
+                : []),
             ],
           },
         ],

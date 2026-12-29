@@ -172,6 +172,11 @@ const zh: Record<string, string> = {
   "From revision": "起点",
   "To revision": "终点",
   "Compare Revisions…": "比较版本…",
+  "Remote Link": "远程链接",
+  "No unique remote or commit": "无法确定远程仓库或提交",
+  "No supported link for this committed file": "远程地址不受支持，或该提交中没有此文件",
+  "Link targets HEAD. Local edits and line numbers may differ.":
+    "链接指向 HEAD，本地修改和行号可能与提交不同。",
   "Commit options": "提交选项",
   "Commit and Push": "提交并推送",
   "Open in terminal": "在终端打开",

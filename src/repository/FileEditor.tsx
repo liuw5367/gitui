@@ -1,3 +1,4 @@
+import { selectedLines, useRemoteLink } from "./remoteLink";
 import { command } from "../settings/commands";
 import { menuGroups } from "../ui/menu";
 import { DocumentModes, type DocumentMode } from "../ui/files/DocumentModes";
@@ -203,6 +204,16 @@ export function FileEditor(p: {
       return;
     return local ?? file;
   };
+  const link = useRemoteLink(w);
+  command(
+    "remoteLink",
+    () => {
+      const file = trackedFile();
+      if (!file) return;
+      link(file.path, ...selectedLines(w, file.path, cursor()));
+    },
+    () => !!trackedFile() && !!w.remotes().length,
+  );
   command(
     "fileHistory",
     () => w.follow(trackedFile()!),

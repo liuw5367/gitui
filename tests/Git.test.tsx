@@ -241,3 +241,19 @@ test("refresh reuses only the current HEAD, skips clean scans and leaves write c
   await workingChanges(git, work);
   expect(calls.map((c) => c[0])).toEqual(["diff", "hash-object", "diff", "rev-parse", "diff"]);
 });
+
+import { remoteLink } from "../src/git/remoteLink";
+test("remote permalinks discard credentials, encode paths and use host line syntax", () => {
+  const sha = "a".repeat(40);
+  expect(remoteLink("https://user:secret@github.com/acme/app.git", sha, "a b/例#.ts", 2, 8)).toBe(
+    "https://github.com/acme/app/blob/" + sha + "/a%20b/%E4%BE%8B%23.ts#L2-L8",
+  );
+  expect(remoteLink("git@gitlab.example.com:team/group/app.git", sha, "x", 3, 5)).toBe(
+    "https://gitlab.example.com/team/group/app/-/blob/" + sha + "/x#L3-5",
+  );
+  expect(remoteLink("ssh://git@github.com:22/a/b.git", sha, "x", 1)).toBe(
+    "https://github.com/a/b/blob/" + sha + "/x#L1",
+  );
+  for (const url of ["https://github.com/a/b?token=x", "/local", "git@unknown.example:a/b"])
+    expect(remoteLink(url, sha, "x")).toBe(undefined);
+});
