@@ -1,5 +1,6 @@
 import { displayLogPath } from "../../diagnostics";
 import { useCopy } from "../../ui/Copy";
+import { toolFiles } from "../windowsTools";
 import { windows } from "../../platform";
 import { cleanup, Scroll, signal, View } from "nsh";
 import { Input } from "nsh/base";
@@ -67,8 +68,8 @@ export function ToolsPage(p: { tools: Tools; change: (tools: Tools) => void }) {
           text={
             windows
               ? zh()
-                ? "Windows 从系统 PATH 检测 Git、Node 和 npx。"
-                : "Windows detects Git, Node and npx from PATH."
+                ? "留空时使用系统 PATH，或填写可信的 git.exe、node.exe 和 npx.cmd 完整路径。"
+                : "Use PATH or enter trusted absolute paths to git.exe, node.exe and npx.cmd."
               : zh()
                 ? "路径留空时使用系统工具。请只指定可信程序。"
                 : "Leave paths blank for system tools. Choose trusted executables only."
@@ -87,9 +88,8 @@ export function ToolsPage(p: { tools: Tools; change: (tools: Tools) => void }) {
                   <Input
                     class="flex-1"
                     accessibilityLabel={name() + " path"}
-                    readonly={windows}
                     value={p.tools[name()]}
-                    placeholder={windows ? "PATH" : "/path/to/" + name()}
+                    placeholder={windows ? "C:/…/" + toolFiles[name()] : "/path/to/" + name()}
                     style={fieldStyle()}
                     onChange={(e) => {
                       clear();

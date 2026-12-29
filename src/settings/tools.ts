@@ -6,7 +6,7 @@ export const names = ["git", "node", "npx"] as const;
 export type Tool = (typeof names)[number];
 export type Tools = Record<Tool, string>;
 export const system: Tools = { git: "", node: "", npx: "" };
-export type Runtime = { paths: Tools; path: string };
+export type Runtime = { paths: Tools; path: string; customGit?: boolean };
 export let runtime: Runtime | undefined;
 export function configure(value: Runtime) {
   runtime = value;
@@ -53,7 +53,7 @@ function run(args) {
 }`;
 
 export async function detect(tools: Tools): Promise<Runtime> {
-  if (windows) return detectWindows();
+  if (windows) return detectWindows(tools);
   validateTools(tools);
   const reply = await run(
     "osascript",

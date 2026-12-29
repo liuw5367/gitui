@@ -54,7 +54,7 @@ import { Git } from "../src/git/executor";
 import { perform, type Operation } from "../src/git/fileOperation";
 import { indexArgs } from "../src/git/windowsIndex";
 import { windowsAction } from "../src/windows";
-import { detect, system, toolVersion } from "../src/settings/tools";
+import { configure, detect, system, toolVersion } from "../src/settings/tools";
 import { scan } from "../src/settings/scan";
 async function probe() {
   const root = ROOT_PATH;
@@ -81,6 +81,12 @@ async function probe() {
     check((await toolVersion(tools,"git")).startsWith("git version"),true);
     for(const name of ["node","npx"] as const)
       if (tools.paths[name]) check(!!(await toolVersion(tools,name)),true);
+    const custom = await detect({...system,git:tools.paths.git});
+    configure(custom);
+    const configured = new Git(root,undefined,true);
+    check((await configured.run(["--version"])).trim(),await toolVersion(tools,"git"));
+    check((await configured.run(["ls-files","-z"])),FILE_NAME+"\\0");
+    check((await configured.previewIndexTree()).length,40);
     check((await scan(root)).found, [root]);
     check(JSON.parse(await windowsAction("folders",root)), ["empty"]);
     check(JSON.parse(await windowsAction("size",root,FILE_NAME)).size, 8);

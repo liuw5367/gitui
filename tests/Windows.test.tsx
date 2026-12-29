@@ -147,3 +147,39 @@ test("Windows binary export uses raw bytes, unique output and protected destinat
   expect(() => windowsExport("C:/repo", "HEAD", "a.png", "")).toThrow();
   expect(save("")).toContain("ReadOnly");
 });
+
+import { validateWindowsTools } from "../src/settings/windowsTools";
+import { windowsArg, windowsGit } from "../src/git/windowsGit";
+import { system } from "../src/settings/tools";
+test("Windows custom tools require the intended programs and reject path lists", () => {
+  validateWindowsTools({
+    git: "C:\\Program Files\\Git\\cmd\\git.exe",
+    node: "D:/中文/node.exe",
+    npx: "//server/share/npx.cmd",
+  });
+  for (const git of [
+    "git.exe",
+    "C:git.exe",
+    "C:/some.exe",
+    "C:/x;D:/git.exe",
+    "C:/x/../git.exe",
+    "C:/x\ngit.exe",
+    "C:/aux/git.exe",
+  ])
+    expect(() => validateWindowsTools({ ...system, git })).toThrow();
+  expect(() => validateWindowsTools({ ...system, npx: "C:/node/npx.ps1" })).toThrow();
+});
+test("Windows Git keeps arguments separate from PowerShell and preserves quoting", () => {
+  expect(windowsArg("")).toBe('""');
+  expect(windowsArg("a b")).toBe('"a b"');
+  expect(windowsArg("C:\\")).toBe('"C:\\\\"');
+  expect(windowsArg('a"b')).toBe('"a\\"b"');
+  const launch = windowsGit(
+    "C:/工具/git.exe",
+    ["-C", "C:/repo", "add", "--", "$(whoami)"],
+    "D:/index",
+  );
+  expect(launch.args.join("").includes("whoami")).toBe(false);
+  expect(JSON.parse(launch.header).indexFile).toBe("D:/index");
+  expect(JSON.parse(launch.header).args).toContain('"$(whoami)"');
+});

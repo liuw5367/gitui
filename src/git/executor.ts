@@ -1,3 +1,4 @@
+import { cleanupArgs, windowsGit } from "./windowsGit";
 import { fullObjectId } from "./parse";
 import { diagnostic } from "../diagnostics";
 import { windowsExport, windowsImage } from "./windowsMedia";
@@ -323,7 +324,7 @@ export class Git {
       return this.execute(
         "image",
         "powershell.exe",
-        powershellArgs(windowsImage(this.path, path, oid, mode)),
+        powershellArgs(windowsImage(this.path, path, oid, mode, this.tools?.paths.git)),
         { timeout: 15000, limit: 12 * 1024 * 1024 },
       );
     }
@@ -359,7 +360,7 @@ export class Git {
     } finally {
       this.temporaryIndexes.delete(indexFile);
       const cleanup = windows
-        ? await run("git", indexArgs("clean", indexFile), { timeoutMs: 10000 })
+        ? await run("powershell.exe", cleanupArgs(indexFile), { timeoutMs: 10000 })
         : await run(macTools.remove, ["-f", "--", indexFile, indexFile + ".lock"], {
             timeoutMs: 10000,
           });
@@ -430,7 +431,7 @@ export class Git {
     // 只允许完整的 SHA-1 或 SHA-256 对象 ID，禁止引用、路径及参数。
     if (!this.path || !fullObjectId(oid)) throw Error("Invalid blob");
     if (windows) {
-      const command = windowsExport(this.path, oid, name, dest);
+      const command = windowsExport(this.path, oid, name, dest, this.tools?.paths.git);
       return JSON.parse(
         await this.execute("export", "powershell.exe", powershellArgs(command), { timeout: 60000 }),
       ) as string;
@@ -554,10 +555,15 @@ export class Git {
       // Windows 不注入 macOS 凭据助手，但同样要清理远端输出。
       const remote = executable === "git" && remoteOperation(operation);
       const auth = !windows && remote;
-      if (windows && opts.indexFile) args = indexArgs("git", opts.indexFile, ...args);
+      const custom =
+        windows && executable === "git" && this.tools?.customGit
+          ? windowsGit(this.tools.paths.git, args, opts.indexFile)
+          : undefined;
+      if (!custom && windows && opts.indexFile) args = indexArgs("git", opts.indexFile, ...args);
+      const input = custom ? custom.header + (opts.input ?? "") : opts.input;
       const wrapped = !windows && (!!tools || !!opts.indexFile || auth);
       const child = spawn(
-        wrapped ? "env" : executable,
+        custom ? "powershell.exe" : wrapped ? "env" : executable,
         wrapped
           ? [
               ...(auth ? ["GIT_TERMINAL_PROMPT=0"] : []),
@@ -566,8 +572,8 @@ export class Git {
               tools?.paths.git ?? executable,
               ...args,
             ]
-          : args,
-        { timeoutMs: opts.timeout ?? 30000, stdin: opts.input === undefined ? "null" : "pipe" },
+          : (custom?.args ?? args),
+        { timeoutMs: opts.timeout ?? 30000, stdin: input === undefined ? "null" : "pipe" },
       );
       const stop = () => child.kill();
       this.tasks.add(stop);
@@ -662,9 +668,9 @@ export class Git {
           );
         else resolve(output);
       });
-      if (opts.input !== undefined) {
+      if (input !== undefined) {
         try {
-          child.write(opts.input);
+          child.write(input);
           child.end();
         } catch (e) {
           failure = String(e);

@@ -4,11 +4,11 @@ import { checkWindowsName, commandPrefix, windowsCommand, windowsLiteral } from 
 
 // PowerShell 文本管道会改变任意二进制数据。直接读取 Git 的原始 stdout，
 // 使用已解析的完整对象名，工作目录单独传给进程，拒绝仓库内的同名可执行文件。
-function blobSource(oid: string) {
+function blobSource(oid: string, git?: string) {
   if (!fullObjectId(oid)) throw Error("Invalid blob");
   return `
     $start = New-Object Diagnostics.ProcessStartInfo
-    $start.FileName = (Get-Command git.exe -CommandType Application | Select-Object -First 1).Source
+    $start.FileName = ${git ? windowsLiteral(git) : "(Get-Command git.exe -CommandType Application | Select-Object -First 1).Source"}
     $start.WorkingDirectory = $root
     $start.Arguments = '--no-replace-objects cat-file blob ${oid}'
     $start.UseShellExecute = $false
@@ -68,6 +68,7 @@ export function windowsImage(
   path: string,
   oid: string,
   mode: "pair" | "fit" | "image",
+  git?: string,
 ) {
   const limit = mode === "pair" ? 512 : mode === "fit" ? 1024 : 0;
   // Git 对象大小在调用前由 cat-file -s 检查。工作区文件在同一只读句柄上检查与解码。
@@ -81,7 +82,7 @@ export function windowsImage(
     source +
     `
   try {
-    ${oid ? blobSource(oid) : ""}
+    ${oid ? blobSource(oid, git) : ""}
     if ($stream.Length -gt 4MB) {
       @{size=$stream.Length;message='Image exceeds 4 MiB'} | ConvertTo-Json -Compress; return
     }
@@ -93,7 +94,7 @@ export function windowsImage(
 
 // 导出先写同目录的独占临时文件。Git 成功退出后再移动到新路径，
 // File.Move 拒绝覆盖，避免保存对话框关闭后出现的同名文件被替换。
-export function windowsExport(root: string, oid: string, name: string, dest: string) {
+export function windowsExport(root: string, oid: string, name: string, dest: string, git?: string) {
   checkWindowsName(name);
   const path = hostPath(dest, true);
   if (dest) {
@@ -129,7 +130,7 @@ export function windowsExport(root: string, oid: string, name: string, dest: str
       $stream = [IO.File]::Open($partial,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None)
       $created = $true
       try {
-        ${blobSource(oid)}
+        ${blobSource(oid, git)}
       } finally { $stream.Dispose() }
       [IO.File]::Move($partial,$dest)
       $created = $false
