@@ -1,5 +1,7 @@
 import { platform } from "os";
-export const windows = platform() === "windows";
+const os = platform();
+export const windows = os === "windows";
+export const macos = os === "macos";
 
 // 仅处理宿主目录。Git 返回的仓库内文件名保持原样，避免改变路径语义。
 export function hostPath(path: string, win = windows) {

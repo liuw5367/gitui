@@ -1,5 +1,6 @@
 import { titleBar } from "nsh/desktop";
 import { appearance, dimension } from "./appearance";
+import { macos, windows } from "../platform";
 import { accentColor, colorScheme, LayoutAnimation, reduceMotion } from "nsh";
 
 const light = {
@@ -113,9 +114,13 @@ export const type = {
 export const layout = {
   pickerGutter: 12,
   // 工具栏内边距 8 点，侧栏按钮后留 4 点。弹层从工具栏下沿开始。
-  // 隐藏系统标题栏后避开原生窗口按钮，弹层与仓库按钮共用同一左边距。
+  // macOS 避开左侧窗口按钮，弹层与仓库按钮共用同一左边距。
   get repositoryLeft() {
-    return Math.max(68, titleBar().left) + 8;
+    return (macos ? titleBar().left : 0) + 8;
+  },
+  // Windows 的窗口按钮位于右侧，保留系统报告的宽度。
+  get titleBarRight() {
+    return (windows ? titleBar().right : 0) + 8;
   },
   sidebar: 278,
   get toolbar() {

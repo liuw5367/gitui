@@ -44,6 +44,7 @@ function toolbarStyle() {
   return {
     height: layout.toolbar,
     paddingLeft: layout.repositoryLeft,
+    paddingRight: layout.titleBarRight,
     backgroundColor: colors().toolbar,
     borderBottomWidth: 1,
     borderColor: colors().line,
@@ -60,7 +61,7 @@ export function OpeningWorkspace(p: { name: string; cancel: () => void }) {
       <View
         desktop={{ windowDrag: true }}
         accessibilityLabel="Startup title bar"
-        class="flex-row items-center gap-2 pr-2"
+        class="flex-row items-center gap-2"
         style={toolbarStyle()}
       >
         <Icon name="FolderGit2" color={colors().accent} size={glyph.repository} />
@@ -669,7 +670,7 @@ function SessionToolbar(
       <View
         desktop={{ windowDrag: true }}
         accessibilityLabel="Repository title bar"
-        class="flex-row items-center gap-1 pr-2"
+        class="flex-row items-center gap-1"
         style={toolbarStyle()}
       >
         <View
