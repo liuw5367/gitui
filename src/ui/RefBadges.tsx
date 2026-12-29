@@ -104,7 +104,6 @@ export function RefBadges(p: {
   items: Badge[];
   wide: boolean;
   head: boolean;
-  showHistory?: (full: string) => void;
   context?: (full: string, remote: string | undefined, e: ContextMenuEvent) => void;
 }) {
   const visible = computed(() => visibleBadges(p.items, p.wide).slice(0, p.narrow ? 1 : 2));
@@ -138,11 +137,12 @@ export function RefBadges(p: {
             if (i() && slot === first) slot = (slot + 1) % branchColors.length;
             return branchColors[slot];
           };
+          // 接住徽标点击，避免外层提交行随之选中。
           return (
             <View
               class="flex-row items-center gap-1 rounded px-1 py-0.5"
-              role={p.showHistory ? "button" : undefined}
-              onPress={p.showHistory ? () => p.showHistory?.(ref().full) : undefined}
+              focusable={false}
+              onPress={() => {}}
               onContextMenu={
                 p.context ? (e) => p.context?.(ref().full, ref().mergedRemote, e) : undefined
               }
