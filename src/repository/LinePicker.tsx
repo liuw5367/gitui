@@ -164,6 +164,7 @@ export function LinePicker(p: { w: Workbench }) {
               dialog
               label={index ? "Unstage lines" : "Stage lines"}
               primary
+              dialogKey="enter"
               disabled={!checked().size || !!error}
               action={() => apply(index ? "Unstage lines" : "Stage lines")}
             />

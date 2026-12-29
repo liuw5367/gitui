@@ -68,7 +68,6 @@ export function RevisionDialog(p: {
               error.set("");
             }}
             onCompositionChange={(e) => composing.set(e.composing)}
-            onSubmit={apply}
           />
           <MenuTrigger
             icon="GitBranch"
@@ -82,11 +81,11 @@ export function RevisionDialog(p: {
         </View>
         <If when={p.request.path !== undefined}>
           <Input
+            onCompositionChange={(e) => composing.set(e.composing)}
             accessibilityLabel="Revision path"
             style={dialogField()}
             value={path()}
             onChange={(e) => path.set(e.value)}
-            onSubmit={apply}
           />
         </If>
         <If when={error()}>
@@ -97,6 +96,8 @@ export function RevisionDialog(p: {
           <Button
             dialog
             primary
+            dialogKey="enter"
+            dialogKeyDisabled={composing()}
             label="Compare"
             disabled={!value().trim() || (p.request.path !== undefined && !path())}
             loading={w.busy().includes(key)}

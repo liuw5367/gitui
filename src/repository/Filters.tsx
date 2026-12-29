@@ -286,6 +286,8 @@ export function Filters(p: { w: Workbench; width: number; height: number; close:
         <Button label="Cancel" action={p.close} />
         <Button
           primary
+          dialogKey="enter"
+          dialogKeyDisabled={composing()}
           label="Apply"
           action={() => {
             try {

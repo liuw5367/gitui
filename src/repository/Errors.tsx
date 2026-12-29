@@ -171,7 +171,7 @@ export function ErrorDialog(p: { w: Workbench; close: () => void; console: () =>
               />
             )}
           </If>
-          <Button dialog primary label="OK" action={acknowledge} />
+          <Button dialog primary dialogKey="enter" label="OK" action={acknowledge} />
         </View>
       </View>
     </>

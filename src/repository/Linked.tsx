@@ -271,6 +271,8 @@ export function LinkedDialog(p: { w: Workbench; request: LinkedAction }) {
           <Button
             dialog
             primary
+            dialogKey="enter"
+            dialogKeyDisabled={composing()}
             label={create ? "Create" : request.kind === "Remove worktree" ? "Remove" : "Update"}
             disabled={disabled()}
             action={submit}

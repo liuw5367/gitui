@@ -104,9 +104,6 @@ export function StashConfirmation(p: {
           <Input
             autoFocus
             onCompositionChange={(e) => composing.set(e.composing)}
-            onSubmit={() => {
-              if (!composing() && req.action === "Save") execute();
-            }}
             accessibilityLabel="Stash name"
             placeholder={t("Stash name")}
             value={name()}
@@ -166,6 +163,8 @@ export function StashConfirmation(p: {
             dialog
             label={"Confirm " + req.action}
             primary
+            dialogKey="enter"
+            dialogKeyDisabled={composing()}
             disabled={disabled()}
             action={execute}
           />

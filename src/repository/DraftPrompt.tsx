@@ -81,6 +81,7 @@ export function DraftPrompt(p: {
           <Button
             dialog
             primary
+            dialogKey="enter"
             label="Save all"
             disabled={busy() || !!p.w.writing()}
             action={() => void save()}

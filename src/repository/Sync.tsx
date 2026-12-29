@@ -281,7 +281,13 @@ export function SyncDialog(p: { w: Workbench }) {
             </If>
             <View class="flex-row justify-end items-center gap-2" style={footer()}>
               <Button dialog label="Cancel" action={() => w.syncDialog.set(null)} />
-              <Button dialog label={req().action} primary action={() => run(w, req())} />
+              <Button
+                dialog
+                label={req().action}
+                primary
+                dialogKey="enter"
+                action={() => run(w, req())}
+              />
             </View>
           </View>
         </If>
@@ -483,6 +489,8 @@ function PushDialog(p: { w: Workbench; request: SyncRequest }) {
             dialog
             label={force() ? "Force push" : "Push"}
             primary
+            dialogKey="enter"
+            dialogKeyDisabled={composing()}
             disabled={force() ? forceDisabled() : disabled()}
             action={() => {
               if (force()) {

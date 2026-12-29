@@ -1,3 +1,4 @@
+import { pickerEscape } from "../ui/listNavigation";
 import { Heading, surface, shade, footer } from "../ui/Dialog";
 import { Check } from "../ui/Check";
 import { uiFamily } from "../design/appearance";
@@ -25,6 +26,7 @@ export function RewriteDialog(p: { w: Workbench; request: Rewrite }) {
   const w = p.w,
     req = p.request;
   const plan = signal<Plan | null>(null);
+  const composing = pickerEscape(() => w.rewrite.set(null));
   const message = signal("");
   const stash = signal(true);
   const dirty = () => w.files().some((f) => f.source !== "untracked");
@@ -111,6 +113,7 @@ export function RewriteDialog(p: { w: Workbench; request: Rewrite }) {
                 <CommitPreview rows={data().rows.map((row) => row.commit)} />
                 <Input
                   multiline
+                  onCompositionChange={(e) => composing.set(e.composing)}
                   accessibilityLabel="New commit message"
                   value={message()}
                   onChange={(e) => message.set(e.value)}
@@ -151,6 +154,8 @@ export function RewriteDialog(p: { w: Workbench; request: Rewrite }) {
             dialog
             label={req.mode}
             primary
+            dialogKey={interactive ? "enter" : "mod+enter"}
+            dialogKeyDisabled={composing()}
             disabled={
               (dirty() && !stash()) ||
               !plan() ||
@@ -211,6 +216,7 @@ export function RestoreDialog(p: { w: Workbench }) {
                 dialog
                 label="Restore history"
                 primary
+                dialogKey="enter"
                 disabled={!!w.writing() || w.busy().includes("Changes")}
                 action={() => {
                   const saved = point();

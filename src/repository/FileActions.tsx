@@ -47,6 +47,7 @@ export function ConfirmDiscard(p: { w: Workbench }) {
         <Button
           label={action() === "Delete" ? "Delete files" : "Discard Changes"}
           primary
+          dialogKey="enter"
           disabled={!!p.w.writing() || !!p.w.pending() || p.w.busy().includes("Changes")}
           action={() => {
             const files = pending(),

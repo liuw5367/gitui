@@ -54,9 +54,6 @@ export function RemoteDialog(p: {
             autoFocus
             selectTextOnFocus
             onCompositionChange={(e) => composing.set(e.composing)}
-            onSubmit={() => {
-              if (!composing() && !remove) submit();
-            }}
             accessibilityLabel="Remote URL"
             style={dialogField()}
             value={url()}
@@ -71,6 +68,8 @@ export function RemoteDialog(p: {
           <Button
             dialog
             primary
+            dialogKey="enter"
+            dialogKeyDisabled={composing()}
             label={remove ? "Remove remote" : "Save"}
             disabled={disabled()}
             action={submit}

@@ -3,7 +3,7 @@ import { Spinner } from "./Spinner";
 import { Select, Tooltip, type SelectItem } from "nsh/base";
 import { uiFamily } from "../design/appearance";
 import { t } from "../settings/i18n";
-import { Text, View } from "nsh";
+import { effect, keymap, Text, View } from "nsh";
 import { colors, focusRing, glyph, layout, type, type Tone } from "../design/theme";
 import { Icon, type IconName } from "./Icon";
 import { Tabs } from "./Tabs";
@@ -130,6 +130,8 @@ export function Button(p: {
   selected?: boolean;
   secondary?: boolean;
   dialog?: boolean;
+  dialogKey?: "enter" | "escape" | "mod+enter";
+  dialogKeyDisabled?: boolean;
   tone?: "negative";
   shortcut?: string;
   disabled?: boolean;
@@ -137,6 +139,15 @@ export function Button(p: {
   action: () => void;
 }) {
   const locked = () => !!p.disabled || !!p.loading;
+  const press = () => {
+    if (!locked()) p.action();
+  };
+  // 仅弹窗显式注册。禁用时仍拦住按键，组词时交还输入法。
+  if (p.dialogKey)
+    effect(() => {
+      if (!p.dialogKeyDisabled && p.dialogKey)
+        return keymap.bind(p.dialogKey, press, { when: "always", overFocused: true });
+    });
   return (
     <View
       testID={p.testID}
@@ -197,9 +208,7 @@ export function Button(p: {
                     }
       }
       activeStyle={locked() ? undefined : { opacity: 0.65 }}
-      onPress={() => {
-        if (!locked()) p.action();
-      }}
+      onPress={press}
     >
       <If when={p.loading}>
         <Spinner size={p.iconSize ?? glyph.small} tone={p.primary ? "contrast" : "accent"} />

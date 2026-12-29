@@ -723,6 +723,8 @@ export function Panel(p: { openLinked: (path: string) => void; w: Workbench; wid
                 <Button label="Cancel" action={() => patch.set(null)} />
                 <Button
                   primary
+                  dialogKey="enter"
+                  dialogKeyDisabled={!w.canNavigate()}
                   label={
                     request().action === "Revert Selected Changes"
                       ? "Revert changes"
@@ -758,7 +760,13 @@ export function Panel(p: { openLinked: (path: string) => void; w: Workbench; wid
               />
               <View class="flex-row gap-2 justify-end">
                 <Button label="Cancel" action={() => expansion.set(null)} />
-                <Button label="Include entire files" primary action={() => request().apply()} />
+                <Button
+                  label="Include entire files"
+                  primary
+                  dialogKey="enter"
+                  dialogKeyDisabled={!w.canNavigate()}
+                  action={() => request().apply()}
+                />
               </View>
             </View>
           )}
@@ -787,9 +795,6 @@ export function Panel(p: { openLinked: (path: string) => void; w: Workbench; wid
                   value={name()}
                   style={dialogField()}
                   onChange={(e) => name.set(e.value)}
-                  onSubmit={() => {
-                    if (!composing() && validName()) finish();
-                  }}
                 />
               </If>
               <If when={request().kind === "Save"}>
@@ -827,6 +832,8 @@ export function Panel(p: { openLinked: (path: string) => void; w: Workbench; wid
                 <Button label="Cancel" action={() => prompt.set(null)} />
                 <Button
                   primary
+                  dialogKey={request().kind === "Save" ? "mod+enter" : "enter"}
+                  dialogKeyDisabled={composing() || !w.canNavigate()}
                   label={request().kind}
                   disabled={request().kind === "Rename" && !validName()}
                   action={finish}

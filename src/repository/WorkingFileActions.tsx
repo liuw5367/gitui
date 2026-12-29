@@ -229,9 +229,6 @@ export function FileDialog(p: {
             style={dialogField()}
             value={name()}
             onChange={(e) => name.set(e.value)}
-            onSubmit={() => {
-              if (!composing()) void submit();
-            }}
           />
         </If>
         <If when={error()}>
@@ -242,6 +239,8 @@ export function FileDialog(p: {
           <Button
             dialog
             primary
+            dialogKey="enter"
+            dialogKeyDisabled={composing()}
             label={trash ? "Move to Trash" : "Apply"}
             disabled={
               !!p.w.writing() || p.w.busy().includes("Changes") || (!trash && !name().trim())

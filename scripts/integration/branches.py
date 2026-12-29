@@ -273,7 +273,7 @@ await app.waitUntil(()=>app.texts().includes("origin · refs/heads/feature/remot
 await app.press("Delete remote")
 await app.press("Delete")
 await app.waitFor("Force delete")
-await app.press("Cancel")
+await app.keyboard.press("Escape")
 await app.waitUntil(()=>!app.texts().includes("Force delete"))
 """)
         assert git("branch","--list","unmerged")
@@ -294,7 +294,7 @@ await app.waitUntil(()=>app.texts().includes("Delete succeeded"))
         # 远程已被他人更新时，本地删除成功，远程的租约检查应拒绝删除。
         git("push","-q","origin","main:remote-advanced")
         git("branch","--track","stale-local","origin/remote-advanced")
-        advanced=git("commit-tree","-m","Remote advanced","-p","main","main^{tree}",cwd=remote)
+        advanced=git("commit-tree","-m","Remote advanced","-p","refs/heads/main","refs/heads/main^{tree}",cwd=remote)
         git("update-ref","refs/heads/remote-advanced",advanced,cwd=remote)
         drive("""
 await app.press("Switch branch")
@@ -383,7 +383,7 @@ await app.press("Actions {branch}")
 await app.chooseMenuItem("{title}")
 await app.wait(240)
 {enter}
-{'await app.keyboard.press("Enter")' if action=="Rename" else f'await app.press("{action}")'}
+await app.keyboard.press("Enter")
 await app.waitUntil(() => app.texts().includes("{action} succeeded"))
 await app.wait(350)
 if (!app.texts().some(t=>t.startsWith("Local ·"))) throw Error("{action} switched panels")

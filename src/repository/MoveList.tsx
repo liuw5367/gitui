@@ -121,9 +121,6 @@ function NewList(p: {
           value={title()}
           onChange={(e) => title.set(e.value)}
           onCompositionChange={(e) => composing.set(e.composing)}
-          onSubmit={() => {
-            if (!composing()) add();
-          }}
         />
         <Check
           label="Set Active Changelist"
@@ -135,6 +132,8 @@ function NewList(p: {
           <Button
             dialog
             primary
+            dialogKey="enter"
+            dialogKeyDisabled={composing()}
             label="Add"
             disabled={!validListName(p.state, title())}
             action={add}

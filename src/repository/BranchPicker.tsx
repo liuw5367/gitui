@@ -509,9 +509,6 @@ function Confirm(p: { w: Workbench; request: Request }) {
           placeholder={t(req.action === "Tag" ? "Tag name" : "New branch name")}
           value={name()}
           onChange={(e) => name.set(e.value)}
-          onSubmit={() => {
-            if (!composing() && (req.action === "Create" || req.action === "Rename")) execute();
-          }}
           style={dialogField()}
         />
       </If>
@@ -567,6 +564,8 @@ function Confirm(p: { w: Workbench; request: Request }) {
         <Button
           dialog
           primary
+          dialogKey="enter"
+          dialogKeyDisabled={composing()}
           label={
             req.action === "Delete" && req.forceDelete
               ? "Force delete"
