@@ -1,3 +1,4 @@
+import { canOpenMedia } from "./git/media";
 import { recycleSetup } from "./windowsRecycle";
 import type { Operation } from "./git/fileOperation";
 import { run } from "process";
@@ -36,7 +37,52 @@ export function checkWindowsName(name: string) {
     throw Error("Invalid file name");
 }
 
+// 默认关联可能会执行脚本或快捷方式。只把已知文档、源码和媒体交给系统。
+const documents = new Set(
+  "txt md markdown log csv tsv json jsonl xml yaml yml toml ini diff patch css scss less ts tsx jsx vue rs go java c cpp h hpp cs swift doc docx xls xlsx ppt pptx rtf odt ods epub".split(
+    " ",
+  ),
+);
+export function canOpenWindowsFile(path: string) {
+  const name = path.split("/").pop()!;
+  const dot = name.lastIndexOf(".");
+  return dot > 0 && (canOpenMedia(name) || documents.has(name.slice(dot + 1).toLowerCase()));
+}
+
+const regular =
+  inspect +
+  `
+  if ($item.PSIsContainer) { throw 'Not a regular file' }
+`;
 const scripts = {
+  open:
+    regular +
+    `
+    $start = New-Object System.Diagnostics.ProcessStartInfo
+    $start.UseShellExecute = $true
+    $start.FileName = $item.FullName
+    $start.Verb = 'open'
+    [void][Diagnostics.Process]::Start($start)`,
+  chooseApp:
+    regular +
+    `
+    Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class OpenWith {
+  [StructLayout(LayoutKind.Sequential, CharSet=CharSet.Unicode)]
+  struct OPENASINFO { public string path; public string fileClass; public uint flags; }
+  [DllImport("shell32.dll", ExactSpelling=true)]
+  static extern int SHOpenWithDialog(IntPtr owner,ref OPENASINFO info);
+  public static void Show(string path) {
+    const uint OAIF_EXEC = 4;
+    var info = new OPENASINFO { path=path, flags=OAIF_EXEC };
+    int hr = SHOpenWithDialog(IntPtr.Zero,ref info);
+    if (hr != unchecked((int)0x800704C7)) Marshal.ThrowExceptionForHR(hr);
+  }
+}
+'@
+    [OpenWith]::Show($item.FullName)`,
   inspect:
     inspect +
     `
@@ -110,12 +156,18 @@ function commandPrefix(path: string, relative: string) {
   );
 }
 export function windowsCommand(action: keyof typeof scripts, path: string, relative = "") {
+  if ((action === "open" || action === "chooseApp") && !canOpenWindowsFile(relative))
+    throw Error("Unsupported file type");
   if ((action === "removeFile" || action === "size") && !relative) throw Error("Missing file");
   return commandPrefix(path, relative) + scripts[action];
 }
 export async function windowsAction(action: keyof typeof scripts, path: string, relative = "") {
   const command = windowsCommand(action, path, relative);
-  return runWindows(command, action, action === "scan" ? 60000 : 10000);
+  return runWindows(
+    command,
+    action,
+    action === "chooseApp" ? 300000 : action === "scan" ? 60000 : 10000,
+  );
 }
 async function runWindows(command: string, action: string, timeoutMs: number) {
   const out = await run(

@@ -14,7 +14,7 @@ import { t } from "../settings/i18n";
 import { useCopy } from "../ui/Copy";
 import { Button, Label } from "../ui/Controls";
 import { dialogField, footer, shade, surface } from "../ui/Dialog";
-import { openExternalFile } from "../ui/files/ExternalFileActions";
+import { canOpenExternalFile, openExternalFile } from "../ui/files/ExternalFileActions";
 import type { Workbench } from "./workbench";
 
 export function fileMenu(w: Workbench) {
@@ -41,32 +41,34 @@ export function fileMenu(w: Workbench) {
     const absolute = w.repo.root + "/" + path;
     const local = folder ? undefined : w.files().find((f) => f.path === path);
     const file = local ?? { path, status: "", source: "work" as const };
-    const openWith: MenuItem[] = windows
+    const openWith: MenuItem[] = !canOpenExternalFile(path)
       ? []
       : [
           item(
             "Open with default app",
             () => void openExternalFile(w.repo.root, path).catch(report),
           ),
-          item(
-            "Open With…",
-            () =>
-              void Picker.openFile({
-                title: t("Open With…"),
-                directory: "/Applications",
-                filters: [{ name: t("Applications"), extensions: ["app"] }],
+          item("Open With…", () => {
+            if (windows) {
+              void windowsAction("chooseApp", w.repo.root, path).catch(report);
+              return;
+            }
+            void Picker.openFile({
+              title: t("Open With…"),
+              directory: "/Applications",
+              filters: [{ name: t("Applications"), extensions: ["app"] }],
+            })
+              .then(async (app) => {
+                if (!app) return;
+                if (!app.startsWith("/") || !app.endsWith(".app"))
+                  throw Error(t("Choose an application"));
+                const result = await run(macTools.open, ["-a", app, absolute], {
+                  timeoutMs: 10000,
+                });
+                if (result.code) throw Error(result.stderr || t("Could not open file"));
               })
-                .then(async (app) => {
-                  if (!app) return;
-                  if (!app.startsWith("/") || !app.endsWith(".app"))
-                    throw Error(t("Choose an application"));
-                  const result = await run(macTools.open, ["-a", app, absolute], {
-                    timeoutMs: 10000,
-                  });
-                  if (result.code) throw Error(result.stderr || t("Could not open file"));
-                })
-                .catch(report),
-          ),
+              .catch(report);
+          }),
         ];
     const openWithMenu: MenuItem[] = openWith.length
       ? [{ label: t("Open With"), disabled: busy, submenu: openWith }]

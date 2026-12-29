@@ -86,3 +86,23 @@ test("Windows recycling requires an inspected local item and never invokes perma
   expect(() => windowsFileCommand("//server/share", "a", false, change)).toThrow();
   expect(() => windowsFileCommand("C:/repo", "a", false, { ...change, stamp: "" })).toThrow();
 });
+
+test("Windows external actions reject executable associations and links by name", () => {
+  for (const action of ["open", "chooseApp"] as const) {
+    for (const path of [
+      "a.cmd",
+      "image.png.exe",
+      "foo.js",
+      "x.LNK",
+      "a.url",
+      "a.ps1",
+      "a.bat",
+      "a.txt:run.txt",
+      "../x.txt",
+      "",
+    ])
+      expect(() => windowsCommand(action, "C:/repo", path)).toThrow();
+    for (const path of ["a.PDF", "nested/test [1].md", "$(whoami).png"])
+      expect(windowsCommand(action, "C:/repo", path)).toContain("ReparsePoint");
+  }
+});

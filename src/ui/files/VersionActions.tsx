@@ -3,21 +3,12 @@ import { signal } from "nsh";
 import { FileDialog } from "nsh/desktop";
 import { run } from "process";
 import { Git } from "../../git/executor";
-import { imagePath, type MediaSide } from "../../git/media";
+import { canOpenMedia, type MediaSide } from "../../git/media";
 import { t } from "../../settings/i18n";
 import { MenuTrigger } from "../MenuTrigger";
 import { FeedbackContext } from "../Feedback";
 import { openExternalFile } from "./ExternalFileActions";
 
-// 外部打开只面向已知的媒体文件，任意二进制仍可另存为，避免执行仓库里的程序。
-function canOpen(path: string) {
-  return (
-    imagePath(path) ||
-    ["pdf", "mp4", "mov", "m4v", "mp3", "m4a", "wav", "aac", "flac", "ogg", "webm"].includes(
-      path.split(".").pop()!.toLowerCase(),
-    )
-  );
-}
 export function VersionActions(p: { root: string; files: MediaSide[]; status?: boolean }) {
   const notify = FeedbackContext();
   const busy = signal(false);
@@ -27,7 +18,7 @@ export function VersionActions(p: { root: string; files: MediaSide[]; status?: b
       if (!target || (windows && target.oid)) return [];
       const label = t(target.label) + " · ";
       const actions = target.oid ? ["Save As…"] : [revealLabel];
-      if (!windows && canOpen(target.path)) actions.unshift("Open with default app");
+      if (canOpenMedia(target.path)) actions.unshift("Open with default app");
       return actions.map((action) => ({ id: i + "-" + action, label: label + t(action) }));
     });
   }

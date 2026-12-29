@@ -49,6 +49,16 @@ export function imagePath(path: string) {
   );
 }
 
+// 外部打开只面向已知的媒体文件，任意二进制仍可另存为，避免执行仓库里的程序。
+export function canOpenMedia(path: string) {
+  return (
+    imagePath(path) ||
+    ["pdf", "mp4", "mov", "m4v", "mp3", "m4a", "wav", "aac", "flac", "ogg", "webm"].includes(
+      path.split(".").pop()!.toLowerCase(),
+    )
+  );
+}
+
 export type Target = { label: string; path: string; ref?: string; oid?: string };
 export function targets(f: Change, revision: Commit | null): Target[] {
   if (f.object) return [{ label: shortSha(revision!.sha), path: f.path, oid: f.object }];

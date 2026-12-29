@@ -6,12 +6,11 @@ import { menuGroups } from "../ui/menu";
 import { validListName } from "./MoveList";
 import { selectedLines, segments } from "./hunkLists";
 import { sliceId, rowIdentity } from "../ui/files/tree";
-import { windows } from "../platform";
 import { shortcutLabel } from "../settings/shortcuts";
 import { folderSummaries } from "../ui/files/appearance";
 import { fileMenu } from "./WorkingFileActions";
 import type { HistoryPatch } from "../git/historyPatch";
-import { openExternalFile } from "../ui/files/ExternalFileActions";
+import { canOpenExternalFile, openExternalFile } from "../ui/files/ExternalFileActions";
 import { versionGroups } from "./VersionView";
 import type { MenuItem } from "nsh/desktop";
 import { canRollback, changeFiles, ignoreRule } from "../git/write";
@@ -408,7 +407,7 @@ export function Panel(p: { openLinked: (path: string) => void; w: Workbench; wid
             ...entry("Open in Editor", () => w.openEditor(file.path)),
             shortcut: "mod+down",
           });
-        if (!windows)
+        if (canOpenExternalFile(file.path))
           open.push(
             entry(
               "Open with default app",
