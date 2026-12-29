@@ -20,7 +20,9 @@
     "picker": true,
     "openUrl": { "schemes": ["https"] },
     "windows": true,
-    "process": { "execute": ["git", "osascript", "env", "/usr/bin/open", "/bin/rm"] }
+    "process": {
+      "execute": ["git", "powershell.exe", "osascript", "env", "/usr/bin/open", "/bin/rm"]
+    }
   },
   "icon": "icon.png",
   "dependencies": {

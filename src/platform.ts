@@ -7,6 +7,12 @@ export const macos = os === "macos";
 export function hostPath(path: string, win = windows) {
   return win ? path.split("\\").join("/") : path;
 }
+// 仅去掉 Git 输出的行尾，保留目录名中的空格。
+export function gitPath(output: string, win = windows) {
+  const line = output.endsWith("\n") ? output.slice(0, -1) : output;
+  return hostPath(win && line.endsWith("\r") ? line.slice(0, -1) : line, win);
+}
+
 // 只用于宿主仓库去重与写保护。保留实际传给 Git 的路径和仓库内文件名。
 export function repositoryKey(path: string, win = windows) {
   if (!win) return path;
@@ -34,6 +40,7 @@ export function absoluteFolder(path: string, win = windows) {
 }
 export const unsupported = "This feature is unavailable on Windows";
 
+export const revealLabel = windows ? "Reveal in File Explorer" : "Reveal in Finder";
 export const monoFamily = windows ? "Consolas" : "Menlo";
 // 原始事件的 platform 是 Command 或 Windows 键，和 keymap 的 mod 含义不同。
 export function primaryModifier(keys: { platform: boolean; control: boolean }, win = windows) {

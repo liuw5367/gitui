@@ -1,6 +1,7 @@
 import { openExternalFile } from "../ui/files/ExternalFileActions";
 import { trackingCounts } from "../git/refs";
 import { ConflictReview } from "./ConflictReview";
+import { windowsAction } from "../windows";
 import { macTools, windows } from "../platform";
 import { FileDialog } from "./WorkingFileActions";
 import { t } from "../settings/i18n";
@@ -371,9 +372,10 @@ function SessionToolbar(
     if (!refreshing()) w.refresh();
   };
   async function openRepository(terminal = false) {
-    // 固定应用和绝对目录参数，不经过 shell，也不依赖仓库路径的来源授权。
+    // 只启动固定的系统工具，仓库路径作为数据传入。
     const args = terminal ? ["-b", "com.apple.Terminal", w.repo.root] : [w.repo.root];
     try {
+      if (windows) return await windowsAction(terminal ? "terminal" : "repository", w.repo.root);
       const result = await run(macTools.open, args, { timeoutMs: 10000 });
       if (result.code !== 0) throw Error(result.stderr || "Could not open repository");
     } catch (error) {
@@ -434,18 +436,17 @@ function SessionToolbar(
         : undefined)
     );
   };
-  if (!windows)
-    command(
-      "revealFile",
-      () => {
-        const path = diskPath();
-        if (path)
-          void openExternalFile(w.repo.root, path, true).catch((error) =>
-            notify(String(error), "error"),
-          );
-      },
-      () => ready(true) && !!diskPath(),
-    );
+  command(
+    "revealFile",
+    () => {
+      const path = diskPath();
+      if (path)
+        void openExternalFile(w.repo.root, path, true).catch((error) =>
+          notify(String(error), "error"),
+        );
+    },
+    () => ready(true) && !!diskPath(),
+  );
   const branchReady = () => available() && !w.pending() && !!w.headSha();
   command(
     "reflog",
@@ -769,14 +770,12 @@ function SessionToolbar(
               action={refresh}
             />
             <Button
-              disabled={windows}
               label="Open repository path"
               compact
               icon="FolderOpen"
               action={() => void openRepository()}
             />
             <Button
-              disabled={windows}
               label="Open in terminal"
               compact
               icon="SquareTerminal"

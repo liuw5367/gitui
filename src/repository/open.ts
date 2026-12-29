@@ -1,4 +1,4 @@
-import { absoluteFolder, hostPath, repositoryKey, windows } from "../platform";
+import { absoluteFolder, gitPath, hostPath, repositoryKey, windows } from "../platform";
 import * as Storage from "../settings/storage";
 import { FileDialog } from "nsh/desktop";
 import { run } from "process";
@@ -13,8 +13,7 @@ export async function discover(path: string, git: Git) {
   if (!absoluteFolder(path)) throw Error("Enter an absolute folder path");
   const version = (await git.run(["--version"])).trim();
   const output = await git.run(["rev-parse", "--show-toplevel"]);
-  const line = output.endsWith("\n") ? output.slice(0, -1) : output;
-  const root = hostPath(windows && line.endsWith("\r") ? line.slice(0, -1) : line);
+  const root = gitPath(output);
   if (!absoluteFolder(root) || root.includes("\uFFFD")) throw Error("Cannot resolve working tree");
   return { root, name: root.split("/").pop() || root, version };
 }

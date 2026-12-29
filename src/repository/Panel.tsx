@@ -621,7 +621,7 @@ export function Panel(p: { openLinked: (path: string) => void; w: Workbench; wid
           },
         ]);
     }
-    if (paths.length && !w.pending() && !windows) {
+    if (paths.length && !w.pending()) {
       const base = w.commitState();
       actions.push([
         {
@@ -856,7 +856,7 @@ export function Panel(p: { openLinked: (path: string) => void; w: Workbench; wid
           workViews={w.workViews}
           changeMode={
             changes() && !resolving()
-              ? { disabled: windows || !!w.writing(), toggle: () => w.setMode(!staging()) }
+              ? { disabled: !!w.writing(), toggle: () => w.setMode(!staging()) }
               : undefined
           }
           gutter={gutter}

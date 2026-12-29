@@ -18,7 +18,6 @@ import {
   type ImageView,
 } from "../ui/diff/ImagePreview";
 import { saveCodeStyle } from "../settings/code";
-import { windows } from "../platform";
 import { sizes, type Preview, imagePath, imagePreview } from "../git/media";
 import { blameLines } from "../git/blame";
 import { editorMarks } from "../ui/diff/editorMarks";
@@ -1101,9 +1100,7 @@ export function FileEditor(p: {
                   <>
                     <Label grow text={statusMeta()} size="meta" tone="muted" />
                     <If when={pictureView()}>{(view) => <ImageViewBar view={view()} />}</If>
-                    <If when={!windows}>
-                      <ExternalStatusActions root={w.repo.root} path={current()!.path} />
-                    </If>
+                    <ExternalStatusActions root={w.repo.root} path={current()!.path} />
                   </>
                 }
               >
@@ -1169,9 +1166,7 @@ export function FileEditor(p: {
                         onPress={() => w.travel(true)}
                       />
                     </If>
-                    <If when={!windows}>
-                      <ExternalStatusActions root={w.repo.root} path={current()!.path} />
-                    </If>
+                    <ExternalStatusActions root={w.repo.root} path={current()!.path} />
                   </View>
                 </>
               </If>

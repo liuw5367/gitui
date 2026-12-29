@@ -305,6 +305,7 @@ const zh: Record<string, string> = {
   "File exceeds the editor limit": "文件超出编辑器可显示范围",
   "Could not open file": "无法打开文件",
   "Choose a file": "选择文件",
+  "Reveal in File Explorer": "在文件资源管理器中显示",
   "Reveal in Finder": "在访达中显示",
   "Show Full File": "显示完整文件",
   Collapse: "收起",

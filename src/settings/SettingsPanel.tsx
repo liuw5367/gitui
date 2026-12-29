@@ -1,5 +1,5 @@
 import { beforeExit } from "./storage";
-import { windows, absoluteFolder, hostPath, unsupported } from "../platform";
+import { windows, absoluteFolder, hostPath } from "../platform";
 import { appName, repository } from "../appInfo";
 import { Licenses } from "./pages/Licenses";
 import { shade, footer, surface } from "../ui/Dialog";
@@ -290,10 +290,7 @@ export function SettingsPanel(p: { close: () => void; open: (path: string) => vo
             <If when={page() === "Tools"}>
               <ToolsPage tools={draft().tools} change={(tools) => patch({ tools })} />
             </If>
-            <If when={page() === "Repositories" && windows}>
-              <Label text={t("Scan folders") + " · " + t(unsupported)} tone="muted" />
-            </If>
-            <If when={page() === "Repositories" && !windows}>
+            <If when={page() === "Repositories"}>
               <View class="gap-2 p-3" style={{ ...card(), flexShrink: 1 }}>
                 <View class="flex-row items-center">
                   <Label grow text={t("Scan folders")} bold />
@@ -313,7 +310,7 @@ export function SettingsPanel(p: { close: () => void; open: (path: string) => vo
                           <Input
                             class="flex-1"
                             accessibilityLabel={i() ? "Scan folder " + (i() + 1) : "Scan folder"}
-                            placeholder="/Users/…/Projects"
+                            placeholder={windows ? "C:/Projects" : "/Users/…/Projects"}
                             readonly={busy()}
                             value={row().path()}
                             onChange={(e) => changeFolder(row(), e.value)}
@@ -333,7 +330,7 @@ export function SettingsPanel(p: { close: () => void; open: (path: string) => vo
                             label="Scan"
                             loading={pending() === row().id}
                             primary
-                            disabled={busy() || !folderPath(row().path()).startsWith("/")}
+                            disabled={busy() || !absoluteFolder(folderPath(row().path()))}
                             action={() => void task(() => search(row()), row().id)}
                           />
                           <If when={folders().length > 1}>

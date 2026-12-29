@@ -1,5 +1,6 @@
+import { windows } from "../platform";
 export const gitDefaults = {
-  staging: false,
+  staging: windows,
   openCommitDiff: false,
   clearMessage: true,
   loadTemplate: false,
@@ -14,7 +15,7 @@ export function parseGit(
   previousStash = gitDefaults.autoStash,
 ): GitPreferences {
   return {
-    staging: data?.staging === true,
+    staging: typeof data?.staging === "boolean" ? data.staging : gitDefaults.staging,
     openCommitDiff: data?.openCommitDiff === true,
     loadTemplate: data?.loadTemplate === true,
     clearMessage: data?.clearMessage !== false,

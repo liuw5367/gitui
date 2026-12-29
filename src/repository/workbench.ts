@@ -1,5 +1,5 @@
 import { diagnostic } from "../diagnostics";
-import { windows, repositoryKey } from "../platform";
+import { repositoryKey } from "../platform";
 import type { DocumentMode } from "../ui/files/DocumentModes";
 import { type FileRequest, within, perform } from "../git/fileOperation";
 import { openDocument as readRenamed } from "../git/editor";
@@ -1991,9 +1991,7 @@ export class Workbench extends Session {
       async (git) => {
         const [raw, lists, state] = await Promise.all([
           changes(git),
-          loadLists(this.repo.root, settings().git.staging).then((value) =>
-            windows ? { ...value, staging: true } : value,
-          ),
+          loadLists(this.repo.root, settings().git.staging),
           commitState(git),
         ]);
         const rows = lists.staging ? raw : await workingChanges(git, raw, state.head);

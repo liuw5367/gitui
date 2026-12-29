@@ -1,4 +1,3 @@
-import { windows } from "../platform";
 import { containingBranches } from "../git/refs";
 import { splitPreference } from "../ui/split";
 import type { InputRef } from "nsh/types";
@@ -193,7 +192,6 @@ export function Draft(p: { w: Workbench; group: string }) {
     !!w.commitState() &&
     (amend() !== w.commitState()?.head || amendBranch() !== w.commitState()?.branch);
   const canReview = () =>
-    !windows &&
     !staleAmend() &&
     !!w.commitState() &&
     !w.pending() &&

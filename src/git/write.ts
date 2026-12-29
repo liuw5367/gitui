@@ -1,4 +1,5 @@
-import { macTools, windows } from "../platform";
+import { windowsAction } from "../windows";
+import { absoluteFolder, macTools, windows } from "../platform";
 import {
   checkTree,
   checkState,
@@ -277,15 +278,18 @@ export async function changeFiles(git: Git, files: Change[], action: string, dir
     return "";
   }
   if (
-    !windows &&
     action === "Delete" &&
-    git.path.startsWith("/") &&
+    absoluteFolder(git.path) &&
     files.every(
       (f) =>
         f.source === "untracked" &&
         !f.path.split("/").some((part) => part.toLowerCase() === ".git"),
     )
   ) {
+    if (windows) {
+      for (const name of names) await windowsAction("removeFile", git.path, name);
+      return;
+    }
     // 不加递归选项，因此即使目标在确认后变成目录，也不会删除其内容。
     const result = await run(
       macTools.remove,

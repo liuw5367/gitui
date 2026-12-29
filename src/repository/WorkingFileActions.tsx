@@ -2,7 +2,8 @@ import { workingFileKeys } from "../settings/actions";
 import { settings } from "../settings/store";
 import { pickerEscape } from "../ui/listNavigation";
 import { menuGroups } from "../ui/menu";
-import { macTools, windows } from "../platform";
+import { windowsAction } from "../windows";
+import { macTools, windows, revealLabel } from "../platform";
 import { signal, View, cleanup } from "nsh";
 import { Input } from "nsh/base";
 import { FileDialog as Picker, type MenuItem } from "nsh/desktop";
@@ -74,6 +75,10 @@ export function fileMenu(w: Workbench) {
     const terminal = (): MenuItem =>
       item("Open in Terminal", () => {
         const directory = folder ? absolute : absolute.slice(0, absolute.lastIndexOf("/"));
+        if (windows) {
+          void windowsAction("terminal", directory).catch(report);
+          return;
+        }
         void run(macTools.open, ["-b", "com.apple.Terminal", directory])
           .then((result) => {
             if (result.code) report(result.stderr);
@@ -110,7 +115,7 @@ export function fileMenu(w: Workbench) {
               }),
             ]
           : [],
-        windows ? [] : [terminal()],
+        [terminal()],
         path ? [request("Rename…"), request("Duplicate…")] : [],
         path ? [request("Move to Trash…")] : [],
       );
@@ -122,12 +127,7 @@ export function fileMenu(w: Workbench) {
             w.openEditor(path);
             w.revealSequence.update((n) => n + 1);
           }),
-          windows
-            ? false
-            : item(
-                "Reveal in Finder",
-                () => void openExternalFile(w.repo.root, path, true).catch(report),
-              ),
+          item(revealLabel, () => void openExternalFile(w.repo.root, path, true).catch(report)),
         ],
         [
           {
@@ -145,7 +145,7 @@ export function fileMenu(w: Workbench) {
         [request("Move to Trash…")],
       );
     }
-    if (windows) return menuGroups(openWithMenu, history);
+    if (windows) return menuGroups(history, [terminal()]);
     return menuGroups(
       openWithMenu,
       history,

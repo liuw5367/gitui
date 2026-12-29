@@ -1,0 +1,88 @@
+"""用临时仓库验证 Windows 索引命令。在 Windows 上额外验证 PowerShell 文件操作。"""
+import json
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+
+root = Path(__file__).resolve().parents[2]
+os.chdir(root)
+with tempfile.TemporaryDirectory() as directory:
+    repo = Path(directory).resolve() / "项目 $x & ' [a]"
+    repo.mkdir()
+    git = ["git", "-C", str(repo)]
+    subprocess.run([*git, "init", "-q"], check=True)
+    name = "a $x & ' [1].txt"
+    (repo / name).write_text("staged\n")
+    subprocess.run([*git, "add", "--", name], check=True)
+    index = repo / ".git/index"
+    original = index.read_bytes()
+    (repo / name).write_bytes(b"working\n")
+    (repo / "empty").mkdir()
+    (repo / "delete-me").write_text("test")
+    lock = repo / ".git/index.lock"
+    lock.touch()
+    source = """
+import { mount, signal } from "nsh";
+import { Window } from "nsh/desktop";
+import { Label } from "../src/ui/Controls";
+function check(value: unknown, expected: unknown) {
+  if (JSON.stringify(value) !== JSON.stringify(expected)) throw Error(JSON.stringify(value));
+}
+import { run } from "process";
+import { windows } from "../src/platform";
+import { indexArgs } from "../src/git/windowsIndex";
+import { windowsAction } from "../src/windows";
+import { scan } from "../src/settings/scan";
+async function probe() {
+  const root = ROOT_PATH;
+  const index = root + "/.git/index";
+  const temp = index + ".temporary";
+  async function call(...args: string[]) {
+    const out = await run("git", args);
+    if (out.code !== 0) throw Error(out.stderr || "Git failed");
+    return out.stdout.trim();
+  }
+  try {
+    check(await call(...indexArgs("lock", index + ".lock")), "locked");
+    check(await call(...indexArgs("snapshot", index, temp)), "copied");
+    const git = (...args: string[]) => call(...indexArgs("git", temp, "--literal-pathspecs", "-C", root, ...args));
+    const before = await git("write-tree");
+    await git("add", "--", FILE_NAME);
+    check((await git("write-tree")) === before, false);
+  } finally {
+    await call(...indexArgs("clean", temp));
+  }
+  if (windows) {
+    check((await scan(root)).found, [root]);
+    check(JSON.parse(await windowsAction("folders",root)), ["empty"]);
+    check(JSON.parse(await windowsAction("size",root,FILE_NAME)).size, 8);
+    await windowsAction("removeFile",root,"delete-me");
+    check(await windowsAction("removeFile",root,"empty").then(() => false, () => true), true);
+  }
+}
+mount(() => {
+  const result = signal("pending");
+  probe().then(() => result.set("ok"), e => result.set(String(e)));
+  return <Window id="main" title="Probe"><Label text={result()} /></Window>;
+});
+"""
+    # 使用 JSON 字符串将临时路径传给测试，避免路径中的特殊字符破坏源码。
+    source = source.replace("ROOT_PATH", json.dumps(repo.as_posix())).replace("FILE_NAME", json.dumps(name))
+    with tempfile.NamedTemporaryFile(dir="tests", suffix=".tsx", delete=False, mode="w") as test:
+        test.write(source)
+    try:
+        nsh = "nsh" if os.name == "nt" else "./scripts/nsh.sh"
+        platform = "windows" if os.name == "nt" else "macos"
+        steps = """
+await app.waitUntil(() => app.texts().length && !app.texts().includes("pending"), {timeout:30000})
+if (!app.texts().includes("ok")) throw Error(app.texts().join(" "))
+"""
+        subprocess.run([nsh, "test", "--target", platform, str(Path(test.name).relative_to(root))],
+                       check=True, text=True, input=steps)
+    finally:
+        Path(test.name).unlink()
+    assert index.read_bytes() == original and lock.exists()
+    assert not list(index.parent.glob("index.temporary*"))
+    if os.name == "nt":
+        assert not (repo / "delete-me").exists() and (repo / "empty").is_dir()

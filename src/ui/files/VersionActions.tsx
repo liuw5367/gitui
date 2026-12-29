@@ -1,4 +1,4 @@
-import { macTools, windows } from "../../platform";
+import { macTools, windows, revealLabel } from "../../platform";
 import { signal } from "nsh";
 import { FileDialog } from "nsh/desktop";
 import { run } from "process";
@@ -22,13 +22,12 @@ export function VersionActions(p: { root: string; files: MediaSide[]; status?: b
   const notify = FeedbackContext();
   const busy = signal(false);
   function items() {
-    if (windows) return [];
     return p.files.flatMap((file, i) => {
       const target = file.target;
-      if (!target) return [];
+      if (!target || (windows && target.oid)) return [];
       const label = t(target.label) + " · ";
-      const actions = target.oid ? ["Save As…"] : ["Reveal in Finder"];
-      if (canOpen(target.path)) actions.unshift("Open with default app");
+      const actions = target.oid ? ["Save As…"] : [revealLabel];
+      if (!windows && canOpen(target.path)) actions.unshift("Open with default app");
       return actions.map((action) => ({ id: i + "-" + action, label: label + t(action) }));
     });
   }
@@ -39,8 +38,7 @@ export function VersionActions(p: { root: string; files: MediaSide[]; status?: b
     const action = id.slice(index + 1);
     busy.set(true);
     try {
-      if (!target.oid)
-        return await openExternalFile(p.root, target.path, action === "Reveal in Finder");
+      if (!target.oid) return await openExternalFile(p.root, target.path, action === revealLabel);
       const fileName = target.path.split("/").pop()!;
       const dest =
         action === "Save As…" ? await FileDialog.saveFile({ fileName, title: t(action) }) : "";

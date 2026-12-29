@@ -1,6 +1,8 @@
 import { fullObjectId } from "./parse";
 import { diagnostic } from "../diagnostics";
-import { macTools, windows, unsupported } from "../platform";
+import { windowsAction } from "../windows";
+import { indexArgs } from "./windowsIndex";
+import { absoluteFolder, gitPath, macTools, windows, unsupported } from "../platform";
 import { templateScript } from "./messageTemplate";
 import { exportScript } from "./exportBlob";
 import { checkName, fileScript } from "./fileOperation";
@@ -95,14 +97,16 @@ export class Git {
       throw e;
     }
     if (!path) return null;
-    const absolute = path.startsWith("/") ? path : this.path + "/" + path;
+    const absolute = absoluteFolder(path) ? path : this.path + "/" + path;
     const raw: string = JSON.parse(
-      await this.execute(
-        "template",
-        "osascript",
-        ["-l", "JavaScript", "-e", templateScript, absolute],
-        {},
-      ),
+      windows
+        ? await windowsAction("template", absolute)
+        : await this.execute(
+            "template",
+            "osascript",
+            ["-l", "JavaScript", "-e", templateScript, absolute],
+            {},
+          ),
     );
     if (raw.includes("\0")) throw Error("Invalid commit template");
     return this.execute("stripspace", "git", [...args, "stripspace", "--strip-comments"], {
@@ -313,7 +317,10 @@ export class Git {
       if (mode === "size") return JSON.stringify({ size });
       if (size > 4 * 1024 * 1024) return JSON.stringify({ size, message: "Image exceeds 4 MiB" });
     }
-    if (windows) return JSON.stringify({ message: "Binary file" });
+    if (windows)
+      return mode === "size"
+        ? windowsAction("size", this.path, path)
+        : JSON.stringify({ message: "Binary file" });
     return this.execute(
       "image",
       "osascript",
@@ -335,10 +342,9 @@ export class Git {
   // 预览与部分提交共用申请和释放路径。执行时校验当前实例的活动索引，拒绝任意传入路径。
   private readonly temporaryIndexes = new Set<string>();
   async withTemporaryIndex<T>(work: (indexFile: string, root: string) => Promise<T>) {
-    if (windows) throw Error(unsupported);
     if (!this.writable || !this.path) throw Error("Missing repository");
-    const root = (await this.run(["rev-parse", "--absolute-git-dir"])).slice(0, -1);
-    if (!root.startsWith("/") || root.includes("\uFFFD")) throw Error("Unsupported Git directory");
+    const root = gitPath(await this.run(["rev-parse", "--absolute-git-dir"]));
+    if (!absoluteFolder(root) || root.includes("\uFFFD")) throw Error("Unsupported Git directory");
     const indexFile =
       root + "/gitui-partial-" + Date.now() + "-" + Math.random().toString(36).slice(2);
     this.temporaryIndexes.add(indexFile);
@@ -346,19 +352,22 @@ export class Git {
       return await work(indexFile, root);
     } finally {
       this.temporaryIndexes.delete(indexFile);
-      await run(macTools.remove, ["-f", "--", indexFile, indexFile + ".lock"], {
-        timeoutMs: 10000,
-      });
+      const cleanup = windows
+        ? await run("git", indexArgs("clean", indexFile), { timeoutMs: 10000 })
+        : await run(macTools.remove, ["-f", "--", indexFile, indexFile + ".lock"], {
+            timeoutMs: 10000,
+          });
+      if (cleanup.code !== 0) diagnostic("unsupported", { operation: "index-cleanup" });
     }
   }
 
   // 临时索引的 commit 不会检查真实索引锁。不要删除或接管其他进程持有的锁。
   async checkIndexLock() {
-    if (windows || !this.writable || !this.path) throw Error(unsupported);
-    const index = (
-      await this.run(["rev-parse", "--path-format=absolute", "--git-path", "index"])
-    ).slice(0, -1);
-    if (!index.startsWith("/") || index.includes("\uFFFD"))
+    if (!this.writable || !this.path) throw Error(unsupported);
+    const index = gitPath(
+      await this.run(["rev-parse", "--path-format=absolute", "--git-path", "index"]),
+    );
+    if (!absoluteFolder(index) || index.includes("\uFFFD"))
       throw Error("Unsupported Git index path");
     const script = `
       ObjC.import("Foundation");
@@ -366,12 +375,14 @@ export class Git {
         const attrs = $.NSFileManager.defaultManager.attributesOfItemAtPathError(args[0], null);
         return attrs && !attrs.isNil() ? "locked" : "free";
       }`;
-    const result = await this.execute(
-      "index-lock",
-      "osascript",
-      ["-l", "JavaScript", "-e", script, index + ".lock"],
-      {},
-    );
+    const result = windows
+      ? await this.execute("index-lock", "git", indexArgs("lock", index + ".lock"), {})
+      : await this.execute(
+          "index-lock",
+          "osascript",
+          ["-l", "JavaScript", "-e", script, index + ".lock"],
+          {},
+        );
     if (result.trim() !== "free") throw Error("Git index.lock exists. Commit was not started.");
   }
 
@@ -389,12 +400,21 @@ export class Git {
         return "copied";
       }`;
     return this.withTemporaryIndex(async (indexFile, root) => {
-      const state = await this.execute(
-        "snapshot",
-        "osascript",
-        ["-l", "JavaScript", "-e", script, root + "/index", indexFile],
-        {},
-      );
+      const state = windows
+        ? await this.execute(
+            "snapshot",
+            "git",
+            indexArgs("snapshot", root + "/index", indexFile),
+            {},
+          )
+        : await this.execute(
+            "snapshot",
+            "osascript",
+            ["-l", "JavaScript", "-e", script, root + "/index", indexFile],
+            {},
+          );
+      if (windows && !["missing", "copied"].includes(state.trim()))
+        throw Error("Cannot snapshot Git index");
       if (state.trim() === "missing") await this.run(["read-tree", "--empty"], { indexFile });
       return (await this.run(["write-tree"], { indexFile })).trim();
     });
@@ -429,16 +449,17 @@ export class Git {
     ) as string;
   }
   async folders(path: string) {
-    if (windows) return [];
     if (!this.path) throw Error("Missing repository");
     if (path) for (const part of path.split("/")) checkName(part);
     const names: string[] = JSON.parse(
-      await this.execute(
-        "folders",
-        "osascript",
-        ["-l", "JavaScript", "-e", fileScript, this.path, path, "", "folders", "folder"],
-        {},
-      ),
+      windows
+        ? await windowsAction("folders", this.path, path)
+        : await this.execute(
+            "folders",
+            "osascript",
+            ["-l", "JavaScript", "-e", fileScript, this.path, path, "", "folders", "folder"],
+            {},
+          ),
     );
     const rows = names.map((n) => (path ? path + "/" : "") + n + "/");
     if (!rows.length) return rows;
@@ -511,7 +532,7 @@ export class Git {
       const started = Date.now();
       const id = ++this.serial;
       if (command) this.log?.({ id, at: started, command }, false);
-      if (windows && (executable !== "git" || opts.indexFile)) {
+      if (windows && executable !== "git") {
         diagnostic("unsupported", { operation });
         return reject(Error(unsupported));
       }
@@ -519,7 +540,8 @@ export class Git {
       // Windows 不注入 macOS 凭据助手，但同样要清理远端输出。
       const remote = executable === "git" && remoteOperation(operation);
       const auth = !windows && remote;
-      const wrapped = !!tools || !!opts.indexFile || auth;
+      if (windows && opts.indexFile) args = indexArgs("git", opts.indexFile, ...args);
+      const wrapped = !windows && (!!tools || !!opts.indexFile || auth);
       const child = spawn(
         wrapped ? "env" : executable,
         wrapped

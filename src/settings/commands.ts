@@ -1,3 +1,4 @@
+import { revealLabel, windows } from "../platform";
 import { cleanup, computed, keymap, signal } from "nsh";
 import { actions, type Action } from "./actions";
 import { settings } from "./store";
@@ -9,7 +10,7 @@ const gitLabels = {
   moveFile: ["Move Current File to Changelist…", "移动当前文件到变更列表…"],
   pickFile: ["Cherry-Pick Current File Changes…", "拣选当前文件更改…"],
   revertFile: ["Revert Current File Changes…", "还原当前文件更改…"],
-  revealFile: ["Reveal in Finder", "在访达中显示"],
+  revealFile: [revealLabel, windows ? "在文件资源管理器中显示" : "在访达中显示"],
   openLine: ["Open Line in Editor", "在编辑器中打开当前行"],
   mergeSuggestion: ["Apply Merge Suggestion", "应用合并建议"],
   autoMerge: ["Auto Merge Current Block", "自动合并当前冲突块"],
