@@ -104,13 +104,7 @@ export function FeedbackExamples() {
   const notify = FeedbackContext();
   return (
     <View class="flex-row gap-2">
-      <Button
-        label="Success"
-        icon="CircleCheck"
-        action={() =>
-          notify("Copied to clipboard", "success", 4000, { label: "Dismiss", run: () => {} })
-        }
-      />
+      <Button label="Success" icon="CircleCheck" action={() => notify("Copied to clipboard")} />
       <Button label="Warning" icon="CircleAlert" action={() => notify("Warning", "warning")} />
       <Button label="Error" icon="X" action={() => notify("Could not copy", "error")} />
     </View>
