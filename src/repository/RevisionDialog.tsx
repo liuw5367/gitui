@@ -13,6 +13,8 @@ export function RevisionDialog(p: {
   request: NonNullable<ReturnType<Workbench["revisionDialog"]>>;
 }) {
   const w = p.w;
+  const pair = p.request.source !== undefined;
+  const source = signal(p.request.source ?? "");
   const value = signal("");
   const path = signal(p.request.path ?? "");
   const error = signal("");
@@ -25,6 +27,8 @@ export function RevisionDialog(p: {
   function apply() {
     const id = value().trim();
     const file = path();
+    const from = source().trim();
+    if (pair && !from) return;
     if (!id || composing() || w.busy().includes(key) || (p.request.path !== undefined && !file))
       return;
     error.set("");
@@ -32,20 +36,56 @@ export function RevisionDialog(p: {
       key,
       async (git) => {
         try {
-          return { sha: await resolveCommit(git, id) };
+          return {
+            sha: await resolveCommit(git, id),
+            from: pair ? await resolveCommit(git, from) : undefined,
+          };
         } catch (e) {
           return { error: String(e) };
         }
       },
       (result) => {
-        if (w.revisionDialog() !== p.request || value().trim() !== id || path() !== file) return;
+        if (
+          w.revisionDialog() !== p.request ||
+          value().trim() !== id ||
+          source().trim() !== from ||
+          path() !== file
+        )
+          return;
         if (result.error || !result.sha) {
           error.set(result.error || t("Unknown commit"));
           return;
         }
         close();
-        p.request.apply(result.sha, file);
+        p.request.apply(result.sha, file, result.from);
       },
+    );
+  }
+  function revisionField(field: typeof value, first: boolean) {
+    return (
+      <View class="flex-row items-center gap-2">
+        <Input
+          autoFocus={!first}
+          accessibilityLabel={first ? "Source revision" : "Commit SHA"}
+          placeholder={t("SHA or ref")}
+          style={{ ...dialogField(), flex: 1 }}
+          value={field()}
+          onChange={(e) => {
+            field.set(e.value);
+            error.set("");
+          }}
+          onCompositionChange={(e) => composing.set(e.composing)}
+        />
+        <MenuTrigger
+          icon="GitBranch"
+          accessibilityLabel={first ? "Select source revision" : "Select revision"}
+          items={w.refs().map((r) => ({ id: r.full, label: r.full }))}
+          onSelect={(e) => {
+            field.set(e.id);
+            error.set("");
+          }}
+        />
+      </View>
     );
   }
   return (
@@ -55,30 +95,13 @@ export function RevisionDialog(p: {
         class="absolute self-center gap-3 shadow-lg"
         style={{ ...surface(), width: 460, maxWidth: "90%" }}
       >
-        <Heading icon="GitCompare" text={t("Compare with Commit…")} />
-        <View class="flex-row items-center gap-2">
-          <Input
-            autoFocus
-            accessibilityLabel="Commit SHA"
-            placeholder={t("SHA or ref")}
-            style={{ ...dialogField(), flex: 1 }}
-            value={value()}
-            onChange={(e) => {
-              value.set(e.value);
-              error.set("");
-            }}
-            onCompositionChange={(e) => composing.set(e.composing)}
-          />
-          <MenuTrigger
-            icon="GitBranch"
-            accessibilityLabel="Select revision"
-            items={w.refs().map((r) => ({ id: r.full, label: r.full }))}
-            onSelect={(e) => {
-              value.set(e.id);
-              error.set("");
-            }}
-          />
-        </View>
+        <Heading icon="GitCompare" text={t(pair ? "Compare Revisions…" : "Compare with Commit…")} />
+        <If when={pair}>
+          <Label text={t("From revision")} size="meta" tone="muted" />
+          {revisionField(source, true)}
+          <Label text={t("To revision")} size="meta" tone="muted" />
+        </If>
+        {revisionField(value, false)}
         <If when={p.request.path !== undefined}>
           <Input
             onCompositionChange={(e) => composing.set(e.composing)}
@@ -99,7 +122,11 @@ export function RevisionDialog(p: {
             dialogKey="enter"
             dialogKeyDisabled={composing()}
             label="Compare"
-            disabled={!value().trim() || (p.request.path !== undefined && !path())}
+            disabled={
+              !value().trim() ||
+              (pair && !source().trim()) ||
+              (p.request.path !== undefined && !path())
+            }
             loading={w.busy().includes(key)}
             action={apply}
           />

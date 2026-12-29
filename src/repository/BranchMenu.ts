@@ -72,6 +72,7 @@ export function refMenu(w: Workbench, ref: Ref, copy: Copy): MenuItem[] {
     w.compareBranch({ from, to: destination });
   }
   const comparison: MenuItem[] = [
+    { label: t("Compare Revisions…"), disabled: busy, onSelect: () => w.compareRevisions(ref.sha) },
     ...(w.headSha()
       ? [
           {
@@ -223,6 +224,11 @@ export function context(w: Workbench, target: Target, e: ContextMenuEvent, copy:
   const children =
     multiple || w.fileScope() ? [] : w.history().filter((c) => c.parents.includes(target.sha));
   const comparison: MenuItem[] = menuGroups([
+    !multiple && {
+      label: t("Compare Revisions…"),
+      disabled: busy,
+      onSelect: () => w.compareRevisions(target.sha),
+    },
     multiple
       ? picked.length === 2 && {
           label: t("Compare Selected Revisions"),

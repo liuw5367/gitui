@@ -1791,9 +1791,25 @@ export class Workbench extends Session {
   diffOptions = codeStyle;
   lines = signal(false);
   full = signal(false);
-  revisionDialog = signal<{ apply: (sha: string, path: string) => void; path?: string } | null>(
-    null,
-  );
+  revisionDialog = signal<{
+    apply: (sha: string, path: string, from?: string) => void;
+    path?: string;
+    source?: string;
+  } | null>(null);
+  compareRevisions(source = "HEAD") {
+    if (this.writing()) return;
+    this.dialog.set(null);
+    this.revisionDialog.set({
+      source,
+      apply: (sha, _, from) => {
+        if (from && !this.writing())
+          this.compareBranch({
+            from: { sha: from, label: from.slice(0, 8) },
+            to: { sha, label: sha.slice(0, 8) },
+          });
+      },
+    });
+  }
   askRevision(apply: (sha: string, path: string) => void, path?: string) {
     if (!this.writing()) this.revisionDialog.set({ apply, path });
   }

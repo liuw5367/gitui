@@ -492,6 +492,11 @@ function SessionToolbar(
     },
     branchReady,
   );
+  command(
+    "compareRevisions",
+    () => w.compareRevisions(),
+    () => ready(true) && !!w.headSha(),
+  );
   command("stash", stash, () => available() && !stashBusy());
   command(
     "stashes",
