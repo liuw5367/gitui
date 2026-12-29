@@ -1,4 +1,4 @@
-import { cleanup, effect, signal, untracked, View } from "nsh";
+import { computed, cleanup, effect, signal, untracked, View } from "nsh";
 import { colors } from "../design/theme";
 import { commits, format, shortSha, type Commit } from "../git/parse";
 import { rangeArgs, type Endpoint, type Range } from "../git/range";
@@ -32,8 +32,15 @@ export function Comparison(p: { w: Workbench; range: Range }) {
     });
     cleanup(() => untracked(() => w.cancel("Comparison counts")));
   });
-  const totals = () =>
-    w.detail().files.reduce((s, f) => [s[0] + (f.added ?? 0), s[1] + (f.deleted ?? 0)], [0, 0]);
+  const totals = computed(() => {
+    let added = 0,
+      deleted = 0;
+    for (const file of w.detail().files) {
+      added += file.added ?? 0;
+      deleted += file.deleted ?? 0;
+    }
+    return [added, deleted];
+  });
   const loaded = signal<Commit[]>([]);
   const key = "Comparison summaries";
   effect(() => {
@@ -127,7 +134,9 @@ export function Comparison(p: { w: Workbench; range: Range }) {
               <View
                 role="button"
                 onPress={() => w.onlyIn(p.range, side())}
-                tooltip={<Hint literal label={t("Only in") + " " + p.range[side()]!.label} />}
+                tooltip={
+                  <Hint literal label={t("Only in") + " " + (p.range[side()]?.label ?? "")} />
+                }
               >
                 <Label
                   tone="accent"

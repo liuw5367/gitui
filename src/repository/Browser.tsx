@@ -294,7 +294,7 @@ export function Browser() {
   const keys = signal<Map<string, string> | null>(null);
   effect(() => {
     const visible = (!starting() && !current()) || picker();
-    const recent = paths(),
+    const recent = [...new Set([...stars(), ...paths()])],
       scanned = settings().repositories;
     if (!visible || !recent.length || !scanned.length) return;
     let active = true;
