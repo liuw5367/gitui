@@ -1,6 +1,6 @@
 import { run } from "process";
 import { powershellArgs, windowsLiteral } from "../windows";
-import { absoluteFolder, hostPath } from "../platform";
+import { absoluteFolder, hostPath, repositoryKey } from "../platform";
 import { checkWindowsName } from "../windows";
 import type { Runtime, Tool, Tools } from "./tools";
 
@@ -41,37 +41,60 @@ async function invoke(script: string) {
   return result.stdout.trim();
 }
 
+// 只保存自定义目录前缀，系统 PATH 在进程启动时继承。保持首次出现的目录顺序。
+export function windowsToolPath(tools: Tools) {
+  const dirs = new Map<string, string>();
+  for (const name of ["git", "node", "npx"] as const) {
+    if (!tools[name]) continue;
+    const path = hostPath(tools[name], true);
+    const end = path.lastIndexOf("/");
+    const dir = path
+      .slice(0, end === 2 ? 3 : end)
+      .split("/")
+      .join("\\");
+    const key = repositoryKey(dir, true);
+    if (!dirs.has(key)) dirs.set(key, dir);
+  }
+  return [...dirs.values()].join(";");
+}
+function prependPath(prefix: string) {
+  return prefix ? "$env:Path=" + windowsLiteral(prefix) + " + ';' + $env:Path" : "";
+}
+
 // 明确选择 .exe 和 .cmd，不加载用户 PowerShell 配置，也不执行同名的别名或 npx.ps1。
 export async function detectWindows(tools: Tools): Promise<Runtime> {
   validateWindowsTools(tools);
-  const custom = Object.values(toolFiles)
-    .map((file) => {
-      const name = file.split(".")[0] as Tool;
-      return name + "=" + windowsLiteral(tools[name].split("/").join("\\"));
-    })
-    .join(";");
+  const path = windowsToolPath(tools);
   const paths = JSON.parse(
     await invoke(`
-    $custom = @{${custom}}
+    $systemGit = Get-Command git.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+    ${prependPath(path)}
+    $customGit = ${windowsLiteral(tools.git.split("/").join("\\"))}
     $paths = @{}
     foreach ($file in '${Object.values(toolFiles).join("','")}') {
       $name = [IO.Path]::GetFileNameWithoutExtension($file)
-      if ($custom[$name]) {
-        $item = Get-Item -LiteralPath $custom[$name] -Force
+      if ($name -eq 'git' -and $customGit) {
+        $item = Get-Item -LiteralPath $customGit -Force
         if ($item.PSIsContainer) { throw ('Not executable: ' + $name) }
         $paths[$name] = $item.FullName
         continue
       }
+      if ($name -eq 'git') { $paths.git = [string]$systemGit.Source; continue }
       $match = Get-Command $file -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
       $paths[$name] = [string]$match.Source
     }
     $paths | ConvertTo-Json -Compress`),
   );
-  return { paths, path: "", customGit: !!tools.git };
+  for (const key of ["node", "npx"] as const) {
+    if (tools[key] && repositoryKey(paths[key], true) !== repositoryKey(tools[key], true))
+      throw Error(paths[key] ? "PATH conflict: " + paths[key] : "Not executable: " + tools[key]);
+  }
+  return { paths, path };
 }
 
 export function windowsVersion(value: Runtime, name: Tool) {
   return invoke(`
+    ${prependPath(value.path)}
     $tool = ${windowsLiteral(value.paths[name])}
     & $tool --version
     exit $LASTEXITCODE`);

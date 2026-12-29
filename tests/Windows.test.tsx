@@ -148,7 +148,7 @@ test("Windows binary export uses raw bytes, unique output and protected destinat
   expect(save("")).toContain("ReadOnly");
 });
 
-import { validateWindowsTools } from "../src/settings/windowsTools";
+import { validateWindowsTools, windowsToolPath } from "../src/settings/windowsTools";
 import { windowsArg, windowsGit } from "../src/git/windowsGit";
 import { system } from "../src/settings/tools";
 test("Windows custom tools require the intended programs and reject path lists", () => {
@@ -182,4 +182,16 @@ test("Windows Git keeps arguments separate from PowerShell and preserves quoting
   expect(launch.args.join("").includes("whoami")).toBe(false);
   expect(JSON.parse(launch.header).indexFile).toBe("D:/index");
   expect(JSON.parse(launch.header).args).toContain('"$(whoami)"');
+});
+test("Windows hook PATH keeps custom directory order and ignores casing duplicates", () => {
+  const path = windowsToolPath({
+    git: "C:/Git Tools/git.exe",
+    node: "D:/Node/node.exe",
+    npx: "d:\\node\\npx.cmd",
+  });
+  expect(path).toBe("C:\\Git Tools;D:\\Node");
+  expect(windowsToolPath({ ...system, node: "D:/node.exe" })).toBe("D:\\");
+  const call = windowsGit("C:/Git Tools/git.exe", ["commit"], undefined, path);
+  expect(JSON.parse(call.header).path).toBe(path);
+  expect(call.args.join(" ")).toContain("$env:Path");
 });

@@ -19,8 +19,9 @@ export function windowsArg(value: string) {
 
 // NSH 的进程权限只列出固定命令。自定义 Git 使用系统 PowerShell 启动，
 // 通过标准输入首行传入参数，余下字节原样转发，避免补丁、NUL 分隔和换行被转换。
-export function windowsGit(git: string, args: string[], indexFile?: string) {
-  const header = JSON.stringify({ git, args: args.map(windowsArg).join(" "), indexFile }) + "\n";
+export function windowsGit(git: string, args: string[], indexFile?: string, path = "") {
+  const header =
+    JSON.stringify({ git, path, args: args.map(windowsArg).join(" "), indexFile }) + "\n";
   const command = `
     $ErrorActionPreference='Stop'
     $source = [Console]::OpenStandardInput()
@@ -38,6 +39,7 @@ export function windowsGit(git: string, args: string[], indexFile?: string) {
     $start.RedirectStandardInput = $true
     $start.RedirectStandardOutput = $true
     $start.RedirectStandardError = $true
+    if ($request.path) { $start.EnvironmentVariables['PATH'] = $request.path + ';' + $env:Path }
     if ($request.indexFile) { $start.EnvironmentVariables['GIT_INDEX_FILE'] = $request.indexFile }
     $child = [Diagnostics.Process]::Start($start)
     try {

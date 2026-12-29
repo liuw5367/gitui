@@ -41,6 +41,22 @@ with tempfile.TemporaryDirectory() as directory:
     (repo / "delete-me").write_text("test")
     lock = repo / ".git/index.lock"
     lock.touch()
+    hooks = Path(directory).resolve() / "hook repo"
+    tools = Path(directory).resolve() / "hook tools"
+    tools.mkdir()
+    hooks.mkdir()
+    hook_git = ["git", "-C", str(hooks)]
+    subprocess.run([*hook_git,"init","-q"],check=True)
+    for key, value in [("user.name","Test"),("user.email","test@example.invalid"),
+                       ("commit.gpgsign","false"),("core.hooksPath",".git/hooks")]:
+        subprocess.run([*hook_git,"config",key,value],check=True)
+    (tools / "npx.cmd").write_bytes(b"@echo fixture-npx\r\n")
+    runner = tools / "npx"
+    runner.write_bytes(b"#!/bin/sh\necho fixture-npx\n")
+    runner.chmod(0o755)
+    hook = hooks / ".git/hooks/pre-commit"
+    hook.write_bytes(b'#!/bin/sh\nset -e\ntest "$(npx --version)" = fixture-npx\necho ok > hook-result\n')
+    hook.chmod(0o755)
     source = """
 import { mount, signal } from "nsh";
 import { Window } from "nsh/desktop";
@@ -93,6 +109,12 @@ async function probe() {
     await windowsAction("removeFile",root,"delete-me");
     check(await windowsAction("removeFile",root,"empty").then(() => false, () => true), true);
   }
+  const hookTools = await detect({...system,npx:TOOLS_DIR + (windows ? "/npx.cmd" : "/npx")});
+  check(await toolVersion(hookTools,"npx"),"fixture-npx");
+  configure(hookTools);
+  const hookRepo = new Git(HOOK_ROOT,undefined,true);
+  await hookRepo.run(["commit","--allow-empty","-F","-"],{input:"hook test"});
+  configure(await detect(system));
   const repo = new Git(root, undefined, true);
   const disk = JSON.parse(await repo.mediaInfo("version.png","","pair"));
   check(disk.width,32);
@@ -128,6 +150,7 @@ mount(() => {
 });
 """
     # 使用 JSON 字符串将临时路径传给测试，避免路径中的特殊字符破坏源码。
+    source = source.replace("TOOLS_DIR",json.dumps(tools.as_posix())).replace("HOOK_ROOT",json.dumps(hooks.as_posix()))
     source = source.replace("BINARY_ID",binary_oid).replace("IMAGE_ID",oid).replace("ROOT_PATH", json.dumps(repo.as_posix())).replace("FILE_NAME", json.dumps(name))
     with tempfile.NamedTemporaryFile(dir="tests", suffix=".tsx", delete=False, mode="w", encoding="utf-8") as test:
         test.write(source)
@@ -147,6 +170,8 @@ if (!app.texts().includes("ok")) throw Error(app.texts().join(" "))
     assert not (repo / "second").exists()
     assert (repo / "export $x [1].bin").read_bytes() == binary
     assert not (repo / "missing.bin").exists() and not list(repo.glob(".gitui-*.tmp"))
+    assert (hooks / "hook-result").read_text().strip() == "ok"
+    assert subprocess.check_output([*hook_git,"log","-1","--format=%s"], text=True).strip() == "hook test"
     assert index.read_bytes() == original and lock.exists()
     assert not list(index.parent.glob("index.temporary*"))
     if os.name == "nt":

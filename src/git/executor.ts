@@ -556,8 +556,8 @@ export class Git {
       const remote = executable === "git" && remoteOperation(operation);
       const auth = !windows && remote;
       const custom =
-        windows && executable === "git" && this.tools?.customGit
-          ? windowsGit(this.tools.paths.git, args, opts.indexFile)
+        windows && executable === "git" && this.tools?.path
+          ? windowsGit(this.tools.paths.git || "git.exe", args, opts.indexFile, this.tools.path)
           : undefined;
       if (!custom && windows && opts.indexFile) args = indexArgs("git", opts.indexFile, ...args);
       const input = custom ? custom.header + (opts.input ?? "") : opts.input;
