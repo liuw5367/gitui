@@ -1,5 +1,5 @@
 import { pickerEscape } from "../ui/listNavigation";
-import { Heading, surface, shade, footer } from "../ui/Dialog";
+import { Heading, Modal, surface, shade, footer } from "../ui/Dialog";
 import { Check } from "../ui/Check";
 import { uiFamily } from "../design/appearance";
 import { t } from "../settings/i18n";
@@ -189,48 +189,49 @@ export function RestoreDialog(p: { w: Workbench }) {
   return (
     <If when={w.restoring() ? w.undo() : null}>
       {(point) => (
-        <>
-          <View class="absolute inset-0" style={shade()} onPress={() => w.restoring.set(false)} />
-          <View class="absolute self-center gap-3 shadow-lg" style={{ ...surface(), width: 420 }}>
-            <Heading icon="RotateCcwClock" text={"Restore " + point().head + " before rewrite?"} />
-            <If
-              when={commits().length}
-              else={
-                <Label
-                  text={w.errors()["Restore preview"] || t("Loading…")}
-                  size="meta"
-                  tone="muted"
-                />
-              }
-            >
-              <CommitPreview rows={commits()} />
-            </If>
-            <Label
-              text={t("This changes local history and files. Remotes stay unchanged.")}
-              tone="modified"
-              size="meta"
-            />
-            <View class="flex-row justify-end items-center gap-2" style={footer()}>
-              <Button dialog label="Cancel" action={() => w.restoring.set(false)} />
-              <Button
-                dialog
-                label="Restore history"
-                primary
-                dialogKey="enter"
-                disabled={!!w.writing() || w.busy().includes("Changes")}
-                action={() => {
-                  const saved = point();
-                  w.restoring.set(false);
-                  void w.write("Restore history", async (git) => {
-                    await restore(git, saved);
-                    w.undo.set(null);
-                    w.focusAfterWrite(saved.original);
-                  });
-                }}
+        <Modal
+          label={"Restore " + point().head + " before rewrite?"}
+          width={420}
+          close={() => w.restoring.set(false)}
+        >
+          <Heading icon="RotateCcwClock" text={"Restore " + point().head + " before rewrite?"} />
+          <If
+            when={commits().length}
+            else={
+              <Label
+                text={w.errors()["Restore preview"] || t("Loading…")}
+                size="meta"
+                tone="muted"
               />
-            </View>
+            }
+          >
+            <CommitPreview rows={commits()} />
+          </If>
+          <Label
+            text={t("This changes local history and files. Remotes stay unchanged.")}
+            tone="modified"
+            size="meta"
+          />
+          <View class="flex-row justify-end items-center gap-2" style={footer()}>
+            <Button dialog label="Cancel" action={() => w.restoring.set(false)} />
+            <Button
+              dialog
+              label="Restore history"
+              primary
+              dialogKey="enter"
+              disabled={!!w.writing() || w.busy().includes("Changes")}
+              action={() => {
+                const saved = point();
+                w.restoring.set(false);
+                void w.write("Restore history", async (git) => {
+                  await restore(git, saved);
+                  w.undo.set(null);
+                  w.focusAfterWrite(saved.original);
+                });
+              }}
+            />
           </View>
-        </>
+        </Modal>
       )}
     </If>
   );

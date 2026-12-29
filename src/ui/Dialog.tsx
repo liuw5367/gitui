@@ -1,3 +1,5 @@
+import { Dialog, DialogContent } from "nsh-ui";
+import type { JSX } from "nsh/types";
 import { colorScheme, View } from "nsh";
 import { colors, layout } from "../design/theme";
 import { Label, fieldStyle } from "./Controls";
@@ -17,6 +19,45 @@ export function surface(kind: "dialog" | "popover" | "panel" = "dialog") {
 }
 export function shade() {
   return { backgroundColor: colorScheme() === "dark" ? "#00000054" : "#11182724" };
+}
+// 调用方按业务状态挂载弹窗。点遮罩和 Esc 只关闭，不触发主操作。
+export function Modal(p: {
+  label: string;
+  width: number;
+  testID?: string;
+  close: () => void;
+  children?: JSX.Element;
+}) {
+  return (
+    <Dialog
+      open
+      accessibilityLabel={p.label}
+      closeOnEscape
+      closeOnBackdropPress
+      onOpenChange={({ open }) => {
+        if (!open) p.close();
+      }}
+    >
+      <DialogContent
+        placement="top"
+        closeButton={false}
+        overlayStyle={shade()}
+        class="gap-3 shadow-lg"
+        style={{
+          ...surface("panel"),
+          width: p.width,
+          maxWidth: "95%",
+          maxHeight: "78%",
+          paddingHorizontal: 18,
+          paddingVertical: 16,
+        }}
+      >
+        <View testID={p.testID} class="gap-3 shrink">
+          {p.children}
+        </View>
+      </DialogContent>
+    </Dialog>
+  );
 }
 export function footer() {
   return { borderTopWidth: 1, borderColor: colors().line, paddingTop: 10, flexShrink: 0 };
