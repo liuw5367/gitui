@@ -119,6 +119,7 @@ Git 默认设置中的「空白草稿加载提交模板」默认关闭。开启�
 
 设置 → 工具 → 复制日志路径。Windows 可按 Win+R 输入 `%USERPROFILE%\.config\gitui`，macOS 可在访达按 ⇧⌘G 输入 `~/.config/gitui`。
 
+- 文件定位请求成功交给系统时记录 `reveal.dispatched`，调用失败记录 `reveal.failed`。日志不记录路径，成功分发不代表系统已将窗口置前。
 - `application.log` 记录本次启动，`application.previous.log` 保留上一次启动的内容。每次最多保留最近 500 条，按行保存 JSON，时间为 UTC。重启后查看上次故障时请先复制 previous 文件。
 - 可按时间查看启动阶段。`settings.ready` 和 `repository.ready` 的 ms 分别统计配置加载和仓库识别耗时。`history.ready` 与 `workspace.ready` 的 ms 从工作台创建起算，分别标记首批历史和首次工作区变更就绪。`window.closing` 表示正在处理关闭请求。
 - `read.slow` 记录耗时达到 1 秒的成功读取，包含等待与同步应用结果的时间。`read.failed` 记录失败读取。任务名限于固定类别，取消或已被替换的读取不记录。

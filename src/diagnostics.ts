@@ -14,6 +14,8 @@ type Event =
   | "repository.open"
   | "repository.ready"
   | "repository.failed"
+  | "reveal.dispatched"
+  | "reveal.failed"
   | "window.closing"
   | "window.closed"
   | "window.opened"
