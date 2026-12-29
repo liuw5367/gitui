@@ -489,3 +489,28 @@ test("focused history refresh keeps the Commit panel and reloads its details", (
   expect(reads.includes("Details")).toBe(true);
   w.dispose();
 });
+
+test("previous branch never skips a missing or occupied destination", () => {
+  const w = new Workbench({ root: "/tmp/previous-branch", name: "test", version: "" });
+  const main = {
+    kind: "Local" as const,
+    current: true,
+    full: "refs/heads/main",
+    name: "main",
+    sha: "a",
+    upstream: "",
+    tracking: "",
+    time: 0,
+  };
+  const topic = { ...main, current: false, full: "refs/heads/topic", name: "topic", sha: "b" };
+  w.refs.set([main, topic]);
+  w.recentBranches.set([main.full]);
+  expect(w.previousBranch()).toBe(undefined);
+  w.recentBranches.set([main.full, "refs/heads/missing", topic.full]);
+  expect(w.previousBranch()).toBe(undefined);
+  w.recentBranches.set([main.full, topic.full]);
+  expect(w.previousBranch()?.name).toBe("topic");
+  w.refs.set([main, { ...topic, worktree: "/tmp/other" }]);
+  expect(w.previousBranch()).toBe(undefined);
+  w.dispose();
+});

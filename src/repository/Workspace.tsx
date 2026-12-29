@@ -621,6 +621,12 @@ function SessionToolbar(
   }
   bind("sidebar", sidebar);
   shortcut("switchBranch", branch, { when: "notEditing" }, () => ready(true) && !w.pending());
+  shortcut(
+    "previousBranch",
+    () => w.switchPreviousBranch(),
+    { when: "notEditing" },
+    () => ready(true) && !!w.previousBranch(),
+  );
   bind("activity", toggleOutput);
   bind("changes", () => panel("Changes"));
   bind("branches", () => panel("Branches"));

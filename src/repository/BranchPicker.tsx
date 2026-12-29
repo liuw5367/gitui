@@ -1,6 +1,6 @@
 import { useCopy } from "../ui/Copy";
 import { listNavigation, pickerEscape } from "../ui/listNavigation";
-import type { Ref } from "../git/refs";
+import { trackingCounts, type Ref } from "../git/refs";
 import { MenuTrigger } from "../ui/MenuTrigger";
 import { Heading, surface, shade, footer, dialogField } from "../ui/Dialog";
 import { Check } from "../ui/Check";
@@ -51,6 +51,10 @@ function cancelDialog(w: Workbench) {
   w.dialog.set(null);
   w.restoreFocus();
 }
+function trackingSummary(value: string) {
+  const { ahead, behind } = trackingCounts(value);
+  return [ahead && "↑" + ahead, behind && "↓" + behind].filter(Boolean).join(" ") || value;
+}
 export function BranchPicker(p: {
   w: Workbench;
   compareTo?: Pick<Ref, "sha" | "name"> & { full?: string };
@@ -61,7 +65,7 @@ export function BranchPicker(p: {
   const matches = computed(() => {
     const term = query().trim().toLowerCase();
     const rank = new Map<string, number>();
-    for (const id of [...w.favorites(), ...w.recentBranches()])
+    for (const id of [...w.recentBranches(), ...w.favorites()])
       if (!rank.has(id)) rank.set(id, rank.size);
     const priority = (full: string) => rank.get(full) ?? rank.size;
     return w
@@ -117,6 +121,18 @@ export function BranchPicker(p: {
           grow
         />
         <If when={!p.compareTo}>
+          <If when={w.previousBranch()}>
+            {(ref) => (
+              <Button
+                compact
+                label="Switch to Previous Branch"
+                icon="ArrowLeft"
+                action={() => {
+                  if (w.previousBranch()?.full === ref().full) w.switchPreviousBranch();
+                }}
+              />
+            )}
+          </If>
           <Button
             label="New branch"
             icon="Plus"
@@ -184,7 +200,14 @@ export function BranchPicker(p: {
               accessibilityLabel={
                 p.compareTo ? "Compare from " + r().full : "Switch to " + r().name
               }
-              tooltip={<Hint literal label={r().name} />}
+              tooltip={
+                <Hint
+                  literal
+                  label={[r().name, r().upstream, r().tracking, !r().current && r().worktree]
+                    .filter(Boolean)
+                    .join(" · ")}
+                />
+              }
               class="flex-1 flex-row items-center gap-2 px-2 rounded-md hover:bg-black/5 dark:hover:bg-white/10"
               style={{
                 height: layout.field,
@@ -200,6 +223,12 @@ export function BranchPicker(p: {
                 color={colors().accent}
               />
               <Label text={r().name} grow bold={r().current} />
+              <If when={!p.compareTo && !r().current && r().worktree}>
+                <Icon name="FolderGit2" color={colors().muted} size={14} />
+              </If>
+              <If when={!p.compareTo && r().tracking}>
+                <Label size="meta" tone="muted" text={trackingSummary(r().tracking)} />
+              </If>
             </View>
             <If when={!p.compareTo}>
               <Button

@@ -154,6 +154,19 @@ export class Workbench extends Session {
     this.favorites.set(ids.includes(full) ? ids.filter((id) => id !== full) : [full, ...ids]);
     this.saveBranches("favorites", this.favorites());
   }
+  previousBranch() {
+    const current = this.current();
+    if (!current || this.pending() || this.writing() || this.busy().includes("Branches")) return;
+    // 最近记录按仓库保存。上一个分支失效时不能悄悄切换至更早的分支。
+    const previous = this.recentBranches().find((id) => id !== current.full);
+    return previous
+      ? this.refs().find((r) => r.kind === "Local" && r.full === previous && !r.worktree)
+      : undefined;
+  }
+  switchPreviousBranch() {
+    const target = this.previousBranch();
+    if (target) this.request("Switch", target);
+  }
   async rememberBranch() {
     await this.branchReady;
     if (this.disposed) return;

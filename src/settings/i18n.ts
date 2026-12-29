@@ -168,6 +168,7 @@ const zh: Record<string, string> = {
   Uncheck: "取消勾选",
   "Toggle sidebar": "切换侧栏",
   "Open repository path": "打开仓库目录",
+  "Switch to Previous Branch": "切回上一个分支",
   "Commit options": "提交选项",
   "Commit and Push": "提交并推送",
   "Open in terminal": "在终端打开",
