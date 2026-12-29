@@ -1823,9 +1823,15 @@ export class Workbench extends Session {
       this.openVersion(file, revision, mode);
   }
   compareLocal(file: Change, mode: string, fromTree = false) {
-    // 从文件树进入时可以没有本地差异，切换文件或面板由 showFile 取消旧请求。
+    // 文件树和编辑器可在 Files 面板直接追溯，异步返回时保留原面板和编辑位置。
+    const tab = this.tab();
+    const editor = this.editorPath();
     const current = () =>
-      fromTree ? this.tab() === "Changes" && !this.active() : file === this.active();
+      fromTree
+        ? this.tab() === tab &&
+          ((tab === "Changes" && !this.active()) ||
+            (tab === "Files" && mode === "Annotate with Git Blame" && this.editorPath() === editor))
+        : file === this.active();
     const head = this.headSha();
     if (!head || !current() || this.writing()) return;
     void this.read(

@@ -10,7 +10,7 @@ import { MenuTrigger } from "../ui/MenuTrigger";
 import { ExternalStatusActions } from "../ui/files/ExternalFileActions";
 import { diffSearch } from "./DiffSearch";
 import { DiffToolbar, PreviewButton } from "./DiffToolbar";
-import { VersionView, localVersionActions, versionGroups } from "./VersionView";
+import { localVersionActions, versionGroups } from "./VersionView";
 import { Filters } from "./Filters";
 import { Hint } from "../ui/Controls";
 import { command } from "../settings/commands";
@@ -77,9 +77,6 @@ export function Viewer(p: { w: Workbench }) {
       </View>
       <Each of={[p.w]}>
         {(item) => <Preview w={item()} width={width} height={height} ratio={ratio} top={top} />}
-      </Each>
-      <Each of={p.w.version() ? [p.w.version()!] : []}>
-        {(item) => <VersionView w={p.w} request={item()} />}
       </Each>
     </View>
   );

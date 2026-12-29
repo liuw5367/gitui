@@ -29,6 +29,7 @@ import { BranchDialog } from "./BranchPicker";
 import { OutputLog } from "./OutputLog";
 import { ErrorDialog } from "./Errors";
 import { Viewer } from "./Viewer";
+import { VersionView } from "./VersionView";
 import { cleanup, effect, keymap, lifecycle, signal, untracked, View } from "nsh";
 import { colors, glyph, layout, transition } from "../design/theme";
 import { Button, Hint, Label, Segments } from "../ui/Controls";
@@ -203,6 +204,9 @@ export function Workspace(p: {
                   <FileEditor w={item()} tools={tools} close={closeEditor} guard={guardDrafts} />
                 </If>
               )}
+            </Each>
+            <Each of={p.w.version() ? [p.w.version()!] : []}>
+              {(item) => <VersionView w={p.w} request={item()} />}
             </Each>
           </View>
           <If when={output()}>
@@ -738,13 +742,6 @@ function SessionToolbar(
             />
           </If>
           <If when={w.tab() === "Files"}>
-            <Button
-              compact
-              icon="PanelLeft"
-              label="Toggle file tree"
-              shortcut={shortcutLabel("sidebar")}
-              action={sidebar}
-            />
             <Button
               compact
               icon="FileSearch"

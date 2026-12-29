@@ -7,6 +7,7 @@ import { SvgPreview, svgPath } from "../ui/diff/SvgPreview";
 import { WrapButton } from "../ui/diff/WrapButton";
 import { tabTitles, languageName, binaryMeta } from "../ui/files/editorStatus";
 import { StatusBar, StatusIcon } from "../ui/files/StatusBar";
+import { blameLabel } from "../ui/files/blameLabel";
 import { computed } from "nsh";
 import { fileMenu } from "./WorkingFileActions";
 import { Markdown, markdownPath } from "../ui/files/Markdown";
@@ -115,12 +116,18 @@ export function FileEditor(p: {
     cursor = signal(1),
     attribution = signal<{ label: string; sha?: string; path?: string }>({ label: "" });
   effect(() => {
-    attribution.set({ label: "" });
     const doc = original();
-    if (!annotate() || !doc || preview()) return;
+    if (!annotate() || !doc || preview()) {
+      attribution.set({ label: "" });
+      return;
+    }
     const line = cursor(),
       input = text();
-    if (!input) return;
+    if (!input) {
+      attribution.set({ label: "" });
+      return;
+    }
+    // 光标移动期间保留上一次结果，查询完成后再替换，避免状态栏闪烁。
     const timer = setTimeout(
       () =>
         void w.read(
@@ -152,7 +159,7 @@ export function FileEditor(p: {
               const row = blameLines(raw)[0];
               return row && row.sha !== "0".repeat(row.sha.length)
                 ? {
-                    label: row.sha.slice(0, 8) + " · " + row.author + " · " + row.title,
+                    label: blameLabel(row, doc.path),
                     sha: row.sha,
                     path: row.path ?? doc.path,
                   }
@@ -207,7 +214,6 @@ export function FileEditor(p: {
     () => {
       const file = trackedFile();
       if (file) {
-        w.switchPanel("Changes");
         w.compareLocal(file, "Annotate with Git Blame", true);
       }
     },

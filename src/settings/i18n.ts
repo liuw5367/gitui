@@ -175,7 +175,6 @@ const zh: Record<string, string> = {
   "No reflog entries": "暂无引用日志",
   "Find Action": "查找操作",
   "Find file by name": "按文件名或路径搜索",
-  "Toggle file tree": "切换文件树",
   "Close editor": "关闭编辑器",
   Sync: "远程同步",
   "Select all": "全选",

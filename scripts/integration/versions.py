@@ -24,7 +24,10 @@ with tempfile.TemporaryDirectory(dir=TEMP) as root:
     sha=git("rev-parse","HEAD").decode().strip()
     git("branch","original",sha)
     f.write_text("const second = 2;\n")
-    git("commit","-qam","Revision")
+    (Path(root)/"multi.ts").write_text("".join(
+        f"// revised {i}\n" if 20 <= i <= 35 else f"// number {i}\n"
+        for i in range(1,202)))
+    git("-c","user.name=Alexandra Montgomery-Smith","commit","-qam","Revision")
     f.write_text("const staged = 3;\n")
     git("add",".")
     f.write_text("const local = 4;\n")
@@ -87,7 +90,7 @@ await app.waitUntil(()=>app.texts().includes("const first = 1;"))
 await app.press("Close versions")
 await app.press("File versions")
 await app.chooseMenuItem("Annotate with Git Blame")
-await app.waitUntil(()=>app.count("Line commit 1")>0 && app.texts().includes("Fixture") && app.texts().includes("const second = 2;"))
+await app.waitUntil(()=>app.count("Line commit 1")>0 && app.texts().includes("Alexandra Montgomery-Smith") && app.count("Blame code")>0)
 await app.press("Close versions")
 await app.press("File versions")
 await app.chooseMenuItem("Restore File…")
@@ -98,8 +101,20 @@ await app.waitUntil(()=>app.texts().includes("Restore file succeeded"))
 await app.rightClick("multi.ts")
 await app.chooseMenuItem("Annotate with Git Blame")
 await app.waitUntil(()=>app.count("Line commit 1")>0)
-await app.press("Next page")
-await app.waitUntil(()=>app.texts().includes("// number 201"))
+function railWidth() {
+  const find = nodes => {
+    for (const node of nodes) {
+      if (node.testID === "blame-rail") return node.frame.width
+      const width = find(node.children || [])
+      if (width !== undefined) return width
+    }
+  }
+  return find(app.layoutTree())
+}
+await app.waitUntil(()=>app.texts().includes("Alexandra Montgomery-Smith") && railWidth()>200)
+const wide = railWidth()
+await app.scroll("id:blame-rail", 4200)
+await app.waitUntil(()=>app.count("Line commit 201")>0 && railWidth()<wide-40)
 await app.press("Line commit 201")
 // 先定位追溯行所属文件，再核对同一提交的另一个文件。
 await app.waitUntil(()=>app.texts().includes("Changed files")&&app.texts().includes("// number 1")&&app.texts().filter(t=>t==="multi.ts").length===2)

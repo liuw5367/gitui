@@ -10,6 +10,23 @@ export type Line = {
   text: string;
 };
 export const pageSize = 200;
+
+// Git 的行号从 1 开始，查询按固定大小的区间缓存。
+export function blamePageStart(number: number) {
+  return Math.floor((number - 1) / pageSize) * pageSize + 1;
+}
+
+export function startsBlameGroup(sha: string, previous?: string) {
+  return sha !== previous;
+}
+
+// 文件末尾换行不对应额外的 Git 行。
+export function blameLineCount(text: string) {
+  if (!text) return 0;
+  let count = text.endsWith("\n") ? 0 : 1;
+  for (let i = 0; i < text.length; i++) if (text[i] === "\n") count++;
+  return count;
+}
 export function blameLines(output: string) {
   const lines: Line[] = [];
   let row: Line | undefined;

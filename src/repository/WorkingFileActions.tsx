@@ -94,7 +94,6 @@ export function fileMenu(w: Workbench) {
       if (!file.binary && !imagePath(path))
         history.push(
           item("Annotate with Git Blame", () => {
-            w.switchPanel("Changes");
             w.compareLocal(file, "Annotate with Git Blame", true);
           }),
         );

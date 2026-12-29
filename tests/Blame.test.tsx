@@ -1,0 +1,42 @@
+import { expect, test } from "nsh/test";
+import { blamePageStart, startsBlameGroup, blameLineCount } from "../src/git/blame";
+import { blameLabel } from "../src/ui/files/blameLabel";
+import { formatDate } from "../src/settings/format";
+
+test("blame pages use Git's one-based line numbers", () => {
+  expect(blamePageStart(1)).toBe(1);
+  expect(blamePageStart(200)).toBe(1);
+  expect(blamePageStart(201)).toBe(201);
+  expect(blamePageStart(401)).toBe(401);
+});
+
+test("only a change of commit starts a new attribution group", () => {
+  expect(startsBlameGroup("a", undefined)).toBe(true);
+  expect(startsBlameGroup("a", "a")).toBe(false);
+  expect(startsBlameGroup("b", "a")).toBe(true);
+});
+
+test("a trailing newline does not have a Git blame line", () => {
+  expect(blameLineCount("")).toBe(0);
+  expect(blameLineCount("a\r\nb\r\n")).toBe(2);
+  expect(blameLineCount("a\nb")).toBe(2);
+  expect(blameLineCount("\n")).toBe(1);
+});
+
+test("blame labels include the commit date and the historical path when different", () => {
+  const line = {
+    sha: "123456789abcdef",
+    author: "Alice",
+    time: new Date(2024, 0, 2, 3, 4, 5).getTime() / 1000,
+    title: "Update file",
+    path: "old.ts",
+    number: 1,
+    text: "",
+  };
+  expect(blameLabel(line, "new.ts")).toBe(
+    ["12345678", "Alice", formatDate(line.time, true), "Update file", "old.ts"].join(" · "),
+  );
+  expect(blameLabel(line, "old.ts")).toBe(
+    ["12345678", "Alice", formatDate(line.time, true), "Update file"].join(" · "),
+  );
+});
