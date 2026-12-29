@@ -2,8 +2,7 @@ import { Menu } from "nsh/desktop";
 import { openExternalFile } from "../ui/files/ExternalFileActions";
 import { trackingCounts } from "../git/refs";
 import { ConflictReview } from "./ConflictReview";
-import { windowsAction } from "../windows";
-import { macTools, windows } from "../platform";
+import { openDirectory } from "../reveal";
 import { FileDialog } from "./WorkingFileActions";
 import { t } from "../settings/i18n";
 import { MergeViewer } from "./MergeViewer";
@@ -12,7 +11,6 @@ import { Reflog } from "./Reflog";
 import { ActionPicker } from "./ActionPicker";
 import { actionChoices, command } from "../settings/commands";
 import { FeedbackContext } from "../ui/Feedback";
-import { run } from "process";
 import { shortcut, shortcutLabel, settingsOpen } from "../settings/shortcuts";
 import { TagDetails } from "./TagDetails";
 import { LinkedDialog } from "./Linked";
@@ -374,12 +372,8 @@ function SessionToolbar(
     if (!refreshing()) w.refresh();
   };
   async function openRepository(terminal = false) {
-    // 只启动固定的系统工具，仓库路径作为数据传入。
-    const args = terminal ? ["-b", "com.apple.Terminal", w.repo.root] : [w.repo.root];
     try {
-      if (windows) return await windowsAction(terminal ? "terminal" : "repository", w.repo.root);
-      const result = await run(macTools.open, args, { timeoutMs: 10000 });
-      if (result.code !== 0) throw Error(result.stderr || "Could not open repository");
+      await openDirectory(w.repo.root, terminal);
     } catch (error) {
       w.errors.update((old) => ({ ...old, Open: String(error) }));
     }

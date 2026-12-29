@@ -8,9 +8,8 @@ import { selectedLines, segments } from "./hunkLists";
 import { sliceId, rowIdentity } from "../ui/files/tree";
 import { shortcutLabel } from "../settings/shortcuts";
 import { folderSummaries } from "../ui/files/appearance";
-import { fileMenu } from "./WorkingFileActions";
+import { fileMenu, openWithItems } from "./WorkingFileActions";
 import type { HistoryPatch } from "../git/historyPatch";
-import { canOpenExternalFile, openExternalFile } from "../ui/files/ExternalFileActions";
 import { versionGroups } from "./VersionView";
 import type { MenuItem } from "nsh/desktop";
 import { canRollback, changeFiles, ignoreRule } from "../git/write";
@@ -407,16 +406,7 @@ export function Panel(p: { openLinked: (path: string) => void; w: Workbench; wid
             ...entry("Open in Editor", () => w.openEditor(file.path)),
             shortcut: "mod+down",
           });
-        if (canOpenExternalFile(file.path))
-          open.push(
-            entry(
-              "Open with default app",
-              () =>
-                void openExternalFile(w.repo.root, file.path).catch((error) =>
-                  w.errors.update((old) => ({ ...old, Menu: String(error) })),
-                ),
-            ),
-          );
+        open.push(...openWithItems(w, file.path, entry));
       }
       if (w.headSha() && file.source !== "untracked" && file.status !== "A") {
         const path = file.oldPath ?? file.path;

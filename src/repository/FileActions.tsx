@@ -17,6 +17,9 @@ export function ConfirmDiscard(p: { w: Workbench }) {
         style={{ backgroundColor: colors().canvas, zIndex: 10 }}
       >
         <Label text={description()} bold tone="negative" />
+        <If when={pending().length > 1}>
+          <Label text={t("Files") + " · " + new Set(pending().map((f) => f.path)).size} bold />
+        </If>
         <Label
           text={pending()
             .map((file) =>

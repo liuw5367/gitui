@@ -1,3 +1,4 @@
+import { openDirectory } from "../reveal";
 import { selectedLines, useRemoteLink } from "./remoteLink";
 import { workingFileKeys } from "../settings/actions";
 import { settings } from "../settings/store";
@@ -18,6 +19,42 @@ import { dialogField, footer, shade, surface } from "../ui/Dialog";
 import { canOpenExternalFile, openExternalFile } from "../ui/files/ExternalFileActions";
 import type { Workbench } from "./workbench";
 
+export function openWithItems(
+  w: Workbench,
+  path: string,
+  item: (label: string, onSelect: () => void) => MenuItem,
+): MenuItem[] {
+  const busy = !!w.writing() || !!w.fileRequest();
+  const report = (error: unknown) => w.errors.update((old) => ({ ...old, Open: String(error) }));
+  const absolute = w.repo.root + "/" + path;
+  const openWith: MenuItem[] = !canOpenExternalFile(path)
+    ? []
+    : [
+        item("Open with default app", () => void openExternalFile(w.repo.root, path).catch(report)),
+        item("Open With…", () => {
+          if (windows) {
+            void windowsAction("chooseApp", w.repo.root, path).catch(report);
+            return;
+          }
+          void Picker.openFile({
+            title: t("Open With…"),
+            directory: "/Applications",
+            filters: [{ name: t("Applications"), extensions: ["app"] }],
+          })
+            .then(async (app) => {
+              if (!app) return;
+              if (!app.startsWith("/") || !app.endsWith(".app"))
+                throw Error(t("Choose an application"));
+              const result = await run(macTools.open, ["-a", app, absolute], {
+                timeoutMs: 10000,
+              });
+              if (result.code) throw Error(result.stderr || t("Could not open file"));
+            })
+            .catch(report);
+        }),
+      ];
+  return openWith.length ? [{ label: t("Open With"), disabled: busy, submenu: openWith }] : [];
+}
 export function fileMenu(w: Workbench) {
   const copy = useCopy();
   const link = useRemoteLink(w);
@@ -43,51 +80,7 @@ export function fileMenu(w: Workbench) {
     const absolute = w.repo.root + "/" + path;
     const local = folder ? undefined : w.files().find((f) => f.path === path);
     const file = local ?? { path, status: "", source: "work" as const };
-    const openWith: MenuItem[] = !canOpenExternalFile(path)
-      ? []
-      : [
-          item(
-            "Open with default app",
-            () => void openExternalFile(w.repo.root, path).catch(report),
-          ),
-          item("Open With…", () => {
-            if (windows) {
-              void windowsAction("chooseApp", w.repo.root, path).catch(report);
-              return;
-            }
-            void Picker.openFile({
-              title: t("Open With…"),
-              directory: "/Applications",
-              filters: [{ name: t("Applications"), extensions: ["app"] }],
-            })
-              .then(async (app) => {
-                if (!app) return;
-                if (!app.startsWith("/") || !app.endsWith(".app"))
-                  throw Error(t("Choose an application"));
-                const result = await run(macTools.open, ["-a", app, absolute], {
-                  timeoutMs: 10000,
-                });
-                if (result.code) throw Error(result.stderr || t("Could not open file"));
-              })
-              .catch(report);
-          }),
-        ];
-    const openWithMenu: MenuItem[] = openWith.length
-      ? [{ label: t("Open With"), disabled: busy, submenu: openWith }]
-      : [];
-    const terminal = (): MenuItem =>
-      item("Open in Terminal", () => {
-        const directory = folder ? absolute : absolute.slice(0, absolute.lastIndexOf("/"));
-        if (windows) {
-          void windowsAction("terminal", directory).catch(report);
-          return;
-        }
-        void run(macTools.open, ["-b", "com.apple.Terminal", directory])
-          .then((result) => {
-            if (result.code) report(result.stderr);
-          })
-          .catch(report);
-      });
+    const openWithMenu = folder ? [] : openWithItems(w, path, item);
     const history: MenuItem[] = [];
     if (local) history.push(item("Show in Changes", () => w.showInChanges(path)));
     if (local?.source !== "untracked" && local?.source !== "conflict" && local?.status !== "A") {
@@ -118,7 +111,14 @@ export function fileMenu(w: Workbench) {
               }),
             ]
           : [],
-        [terminal()],
+        [
+          !path &&
+            item("Open repository path", () => void openDirectory(w.repo.root).catch(report)),
+          item(
+            "Open in Terminal",
+            () => void openDirectory(path ? absolute : w.repo.root, true).catch(report),
+          ),
+        ],
         path ? [request("Rename…"), request("Duplicate…")] : [],
         path ? [request("Move to Trash…")] : [],
       );
