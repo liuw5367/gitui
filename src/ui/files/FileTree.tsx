@@ -833,16 +833,13 @@ export function FileTree(p: {
         >
           {(row) => (
             <View class="flex-row items-center" style={{ paddingRight: p.gutter }}>
-              <If when={p.check && row().listId && !row().members?.length}>
-                <View style={{ width: 20 }} />
-              </If>
-              <If when={p.check && row().members?.length}>
+              <If when={p.check && row().members !== undefined}>
                 <TreeCheck
                   state={() => mark(row())}
                   id={row().id}
                   toggle={() => toggle(row())}
                   staging={p.staging}
-                  disabled={p.disableCheck || filter() !== query()}
+                  disabled={p.disableCheck || filter() !== query() || !row().members?.length}
                 />
               </If>
               <View
@@ -1137,7 +1134,7 @@ function TreeCheck(p: {
       accessibilityLabel={
         (p.staging ? (state() === true ? "Unstage " : "Stage ") : "Include ") + p.id
       }
-      class="items-center justify-center"
+      class="items-center justify-center disabled:opacity-50"
       style={{ width: 20, height: layout.fileRow }}
       onChange={p.toggle}
       indicatorClass="items-center justify-center"
