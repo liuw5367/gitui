@@ -83,6 +83,41 @@ await app.waitUntil(() => app.texts().includes("Commit succeeded") && app.texts(
         assert f.git_strip("diff", "--name-only").splitlines() == ["logo.bin", "src/shell/App.tsx"]
 
 
+def previous_branch(shots=False):
+    """切回最近分支，并从成功反馈定位记录。远程链接只读本地配置。"""
+    with Fixture() as f:
+        f.git("add", ".")
+        f.git("commit", "-qm", "Local snapshot")
+        f.git("branch", "topic")
+        f.git("remote", "add", "origin", "git@github.com:example/project.git")
+        sha = f.git_strip("rev-parse", "HEAD")
+        run_steps("""
+await app.type("Repository path","ROOT")
+await app.press("Open")
+await app.waitFor("Local snapshot")
+await app.press("Switch branch")
+await app.waitFor("Switch to topic")
+await app.press("Switch to topic")
+await app.waitFor("Switch succeeded")
+await app.press("Operation details")
+await app.waitFor("Show all operations")
+await app.press("Hide Git Console")
+await app.waitUntil(()=>app.texts().filter(t=>t==="topic").length===2)
+await app.keyboard.press("mod+shift+b")
+await app.waitUntil(()=>app.texts().filter(t=>t==="main").length===2 && app.texts().includes("Switch succeeded"))
+await app.keyboard.press("mod+p")
+await app.waitFor("Find file by name")
+await app.type("Find file by name","App.tsx:2")
+await app.waitFor("Open src/shell/App.tsx")
+await app.keyboard.press("Enter")
+await app.waitFor("Ln 2, Col 1")
+await app.rightClick("Tab src/shell/App.tsx")
+await app.chooseMenuItem("Copy > Remote Link")
+await app.waitUntil(()=>app.clipboard()==="https://github.com/example/project/blob/OBJECT/src/shell/App.tsx#L2")
+""".replace("ROOT",str(f.repo)).replace("OBJECT",sha), env=f.env)
+        assert f.git_strip("branch", "--show-current") == "main"
+
+
 def warnings(shots=False):
     """只检查已选文件，取消提醒不创建提交，明确继续后才写入。"""
     with Fixture() as f:
@@ -420,6 +455,7 @@ await app.waitUntil(()=>app.texts().includes("Fetch succeeded"))
 
 
 CASES = {
+    "write-previous": ("快速切回分支与复制代码链接", previous_branch),
     "write-warnings": ("提交风险提醒与取消", warnings),
     "write-permission": ("分支引用无写入权限时保留提交现场", permission),
     "write-cancel": ("取消传输并验证子进程退出", cancel_transfer),
