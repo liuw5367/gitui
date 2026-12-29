@@ -1,13 +1,12 @@
 import type { JSX } from "nsh/types";
 import { monoFamily } from "../platform";
 import { Spinner } from "./Spinner";
-import { Select, Tooltip, type SelectItem } from "nsh/base";
+import { Tabs, Tab, Select, Tooltip, type SelectItem } from "nsh/base";
 import { uiFamily } from "../design/appearance";
 import { t } from "../settings/i18n";
 import { effect, keymap, Text, View } from "nsh";
 import { colors, focusRing, glyph, layout, type, type Tone } from "../design/theme";
 import { Icon, type IconName } from "./Icon";
-import { Tabs } from "./Tabs";
 
 export function Label(p: {
   text: string;
@@ -352,59 +351,55 @@ export function Segments(p: {
   badge?: { item: string; text: string; hint: string; warning: boolean };
 }) {
   return (
-    <Tabs.Root
+    <Tabs
       accessibilityLabel={p.label}
-      value={p.value}
-      onValueChange={(v) => {
-        if (!p.inactive && v && v !== p.disabled) p.change(v);
-      }}
+      class="flex-row p-0.5 gap-0.5"
+      style={{ borderRadius: 8, backgroundColor: colors().chip }}
     >
-      <Tabs.List
-        class="flex-row p-0.5 gap-0.5"
-        style={{ borderRadius: 8, backgroundColor: colors().chip }}
-      >
-        <Each of={p.options}>
-          {(item) => (
-            <Tabs.Tab
-              value={item()}
-              label={item()}
-              disabled={p.inactive || item() === p.disabled}
-              class={item() === p.badge?.item ? "flex-[1.25]" : "flex-1"}
+      <Each of={p.options}>
+        {(item) => (
+          <Tab
+            selected={p.value === item()}
+            accessibilityLabel={item()}
+            onPress={() => {
+              if (!p.inactive && p.disabled !== item() && p.value !== item()) p.change(item());
+            }}
+            disabled={p.inactive || item() === p.disabled}
+            class={item() === p.badge?.item ? "flex-[1.25]" : "flex-1"}
+          >
+            <View
+              tooltip={
+                p.shortcuts?.[item()] ? (
+                  <Hint label={item()} shortcut={p.shortcuts[item()]} />
+                ) : undefined
+              }
+              class="relative w-full flex-row items-center justify-center hover:bg-black/5 dark:hover:bg-white/10 active:opacity-60"
+              style={{
+                height: layout.segment,
+                borderRadius: layout.radius,
+                opacity: item() === p.disabled ? 0.45 : 1,
+                backgroundColor: p.value === item() ? colors().canvas : undefined,
+              }}
             >
-              <View
-                tooltip={
-                  p.shortcuts?.[item()] ? (
-                    <Hint label={item()} shortcut={p.shortcuts[item()]} />
-                  ) : undefined
-                }
-                class="relative w-full flex-row items-center justify-center hover:bg-black/5 dark:hover:bg-white/10 active:opacity-60"
-                style={{
-                  height: layout.segment,
-                  borderRadius: layout.radius,
-                  opacity: item() === p.disabled ? 0.45 : 1,
-                  backgroundColor: p.value === item() ? colors().canvas : undefined,
-                }}
-              >
-                <Label text={t(item())} size="meta" bold={p.value === item()} />
-                <If when={item() === p.badge?.item}>
-                  <View
-                    testID="segment-count"
-                    class="ml-1 px-1 rounded-md"
-                    style={{ backgroundColor: colors().chip }}
-                  >
-                    <Label
-                      text={p.badge?.text ?? ""}
-                      tone={p.badge?.warning ? "negative" : "muted"}
-                      size="meta"
-                    />
-                    <Hint label={p.badge?.hint ?? ""} />
-                  </View>
-                </If>
-              </View>
-            </Tabs.Tab>
-          )}
-        </Each>
-      </Tabs.List>
-    </Tabs.Root>
+              <Label text={t(item())} size="meta" bold={p.value === item()} />
+              <If when={item() === p.badge?.item}>
+                <View
+                  testID="segment-count"
+                  class="ml-1 px-1 rounded-md"
+                  style={{ backgroundColor: colors().chip }}
+                >
+                  <Label
+                    text={p.badge?.text ?? ""}
+                    tone={p.badge?.warning ? "negative" : "muted"}
+                    size="meta"
+                  />
+                  <Hint label={p.badge?.hint ?? ""} />
+                </View>
+              </If>
+            </View>
+          </Tab>
+        )}
+      </Each>
+    </Tabs>
   );
 }

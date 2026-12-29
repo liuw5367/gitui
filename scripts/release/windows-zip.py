@@ -16,7 +16,7 @@ with zipfile.ZipFile(archive) as bundle:
         if not bundle.getinfo(item).file_size:
             raise SystemExit(f"Empty entry: {item}")
     for asset in ("LICENSE", "THIRD_PARTY_NOTICES.md", "licenses/NSH-APACHE-2.0.txt",
-                 "licenses/NSH-UI-SDK-NOTICE.txt", "src/ui/LUCIDE-LICENSE"):
+                 "src/ui/LUCIDE-LICENSE"):
         # Windows 检出时可能转换换行，跨平台复验时按文本比较。
         if bundle.read(f"{name}/nsh/assets/" + asset).decode().splitlines() != Path(asset).read_text(encoding="utf-8").splitlines():
             raise SystemExit("Incorrect license: " + asset)

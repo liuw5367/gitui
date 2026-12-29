@@ -2,7 +2,6 @@ import { signal, Text, View } from "nsh";
 import project from "../../../LICENSE?url";
 import notices from "../../../THIRD_PARTY_NOTICES.md?url";
 import apache from "../../../licenses/NSH-APACHE-2.0.txt?url";
-import sdk from "../../../licenses/NSH-UI-SDK-NOTICE.txt?url";
 import icons from "../../ui/LUCIDE-LICENSE?url";
 import { colors, focusRing, type } from "../../design/theme";
 import { Selectable } from "../../ui/Copy";
@@ -21,7 +20,7 @@ export function Licenses() {
     busy.set(true);
     try {
       const files = await Promise.all(
-        [project, notices, apache, sdk, icons].map(async (url) => {
+        [project, notices, apache, icons].map(async (url) => {
           const response = await fetch(url);
           if (!response.ok) throw Error(url);
           return response.text();

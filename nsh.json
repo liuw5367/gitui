@@ -24,11 +24,5 @@
       "execute": ["git", "powershell.exe", "osascript", "env", "/usr/bin/open", "/bin/rm"]
     }
   },
-  "icon": "icon.png",
-  "dependencies": {
-    "nsh-ui-sdk": {
-      "github": "realmorrisliu/nsh-ui-sdk",
-      "version": "^0.16.0"
-    }
-  }
+  "icon": "icon.png"
 }

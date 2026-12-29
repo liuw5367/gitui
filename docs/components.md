@@ -47,12 +47,11 @@ History 的分支、作者和高级筛选使用同一弹层，三页共享待应
 | src/design/theme.ts      | 系统外观、语义颜色、文字层级、控件尺寸与减少动态效果     |
 | src/ui/Controls.tsx      | 文字、按钮、分段选择和共用输入外观。调用方提供状态和事件 |
 | src/ui/Icon.tsx          | 用 Image 绘制已选 Lucide SVG。新增图标沿用同源和许可     |
-| src/ui/Tabs.ts           | 使用 nsh-ui-sdk 的 tabs primitive 管理选择行为           |
 | src/ui/Copy.tsx、Sha.tsx | 选择、复制反馈和版本号展示                               |
 | src/ui/files             | 文件图标、状态、层级和选择规则                           |
 | src/repository           | Git 操作、写入保护、筛选节流、键盘命令和布局             |
 
-沿用 NSH 原生 Input、MenuButton、List、DiffView 的交互。已有 SDK primitive 与应用主题配合使用，不叠加另一套全局皮肤。菜单项、确认条件和异步写入锁由业务代码决定。相同外观优先复用样式，只有行为一致时才抽取组件。
+沿用 NSH 原生 Input、MenuButton、List、DiffView 的交互。分段选择和设置导航使用 nsh/base 的 Tabs、Tab 与应用主题配合，不叠加另一套全局皮肤。菜单项、确认条件和异步写入锁由业务代码决定。相同外观优先复用样式，只有行为一致时才抽取组件。
 
 ## 状态与可读性
 
