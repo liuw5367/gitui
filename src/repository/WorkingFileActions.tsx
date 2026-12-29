@@ -89,7 +89,7 @@ export function fileMenu(w: Workbench) {
     const history: MenuItem[] = [];
     if (local) history.push(item("Show in Changes", () => w.showInChanges(path)));
     if (local?.source !== "untracked" && local?.source !== "conflict" && local?.status !== "A") {
-      if (w.headSha())
+      if (local && w.headSha())
         history.push(
           item("Compare with HEAD", () => {
             w.switchPanel("Changes");
@@ -123,33 +123,25 @@ export function fileMenu(w: Workbench) {
     }
     if (tab) {
       return menuGroups(
-        [
-          item("Reveal in Files", () => {
-            w.openEditor(path);
-            w.revealSequence.update((n) => n + 1);
-          }),
-          item(revealLabel, () => void openExternalFile(w.repo.root, path, true).catch(report)),
-        ],
+        [item(revealLabel, () => void openExternalFile(w.repo.root, path, true).catch(report))],
         [
           {
             label: t("Copy"),
             disabled: busy,
             submenu: [
-              item("Copy names", () => void copy(path.split("/").pop()!)),
-              item("Copy relative paths", () => void copy(path)),
-              item("Copy absolute paths", () => void copy(absolute)),
+              item("File Name", () => void copy(path.split("/").pop()!)),
+              item("Relative Path", () => void copy(path)),
+              item("Absolute Path", () => void copy(absolute)),
             ],
           },
         ],
         openWithMenu,
         history,
-        [request("Move to Trash…")],
       );
     }
     return menuGroups(
       openWithMenu,
       history,
-      [terminal()],
       path ? [request("Rename…"), request("Duplicate…")] : [],
       path ? [request("Move to Trash…")] : [],
     );

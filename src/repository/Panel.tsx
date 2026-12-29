@@ -1065,6 +1065,7 @@ function FilesPanel(p: { w: Workbench; gutter: number }) {
     <View testID="files-tree" class="flex-1">
       <FileTree
         rootOnly
+        samePath
         revealCurrent
         revealSequence={w.revealSequence()}
         expandDirectory={expand}

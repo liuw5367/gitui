@@ -6,7 +6,7 @@ import { t } from "../../settings/i18n";
 import { Button } from "../Controls";
 import { FeedbackContext } from "../Feedback";
 import { StatusIcon } from "./StatusBar";
-import { reveal } from "./FileTree";
+import { reveal } from "../../reveal";
 
 export const canOpenExternalFile = (path: string) => !windows || canOpenWindowsFile(path);
 

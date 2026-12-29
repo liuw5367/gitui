@@ -1,13 +1,12 @@
 import { fileActions } from "../menu";
 import { primaryModifier } from "../../platform";
-import { windowsAction } from "../../windows";
+import { reveal } from "../../reveal";
 import { windows, revealLabel } from "../../platform";
 import * as Storage from "../../settings/storage";
 import { MenuTrigger } from "../MenuTrigger";
 import { Checkbox } from "nsh/base";
 import { Mark, boxStyle, selectionState } from "../Check";
 import { Menu, type MenuItem } from "nsh/desktop";
-import { run } from "process";
 import { Hint } from "../Controls";
 import { chinese, t } from "../../settings/i18n";
 import { ChangeStats } from "./ChangeStats";
@@ -33,21 +32,6 @@ import {
   type Row,
 } from "./tree";
 import type { Change } from "../../git/parse";
-
-// 只将绝对路径作为独立参数传入固定脚本，不拼接文件名到脚本中。
-export async function reveal(paths: string[]) {
-  if (windows) {
-    if (paths.length !== 1) throw Error("Select one file");
-    await windowsAction("reveal", paths[0]);
-    return;
-  }
-  const script =
-    'function run(paths) { ObjC.import("AppKit"); const urls=paths.map(path=>$.NSURL.fileURLWithPath(path)); $.NSWorkspace.sharedWorkspace.activateFileViewerSelectingURLs(urls); }';
-  const result = await run("osascript", ["-l", "JavaScript", "-e", script, ...paths], {
-    timeoutMs: 10000,
-  });
-  if (result.code !== 0) throw Error(result.stderr || "Could not reveal in Finder");
-}
 
 export function FileTree(p: {
   groups: Group[];
@@ -343,11 +327,13 @@ export function FileTree(p: {
     }
     if (changed) closed.set(next);
     const row = visible().find((item) => item.file && matches(item.file));
-    if (!row || (cursor() === row.id && selected().has(row.id))) return;
-    pendingOffset.set(undefined);
-    selected.set(new Set([row.id]));
-    cursor.set(row.id);
-    anchor.set(row.id);
+    if (!row) return;
+    if (cursor() !== row.id || !selected().has(row.id)) {
+      pendingOffset.set(undefined);
+      selected.set(new Set([row.id]));
+      cursor.set(row.id);
+      anchor.set(row.id);
+    }
     // 等待虚拟列表应用展开后的行，再按最新索引滚动。
     scrollTimer = setTimeout(() => {
       const index = visible().findIndex((item) => item.id === row.id);
@@ -927,18 +913,18 @@ export function FileTree(p: {
                   if (paths.length) {
                     copying.push(
                       {
-                        label: t("Copy names"),
+                        label: t("File Name"),
                         onSelect: () =>
                           void copy(paths.map((item) => item.split("/").pop()).join("\n")),
                       },
                       {
-                        label: t("Copy relative paths"),
+                        label: t("Relative Path"),
                         onSelect: () => void copy(paths.join("\n")),
                       },
                     );
                     if (root)
                       copying.push({
-                        label: t("Copy absolute paths"),
+                        label: t("Absolute Path"),
                         onSelect: () => void copy(absolute.join("\n")),
                       });
                   }
@@ -950,7 +936,7 @@ export function FileTree(p: {
                         !!root &&
                           !!paths.length &&
                           (!windows || paths.length === 1) &&
-                          (!p.context || !files.some((f) => f.status === "D")) && {
+                          (!file || !files.some((f) => f.status === "D")) && {
                             label: t(revealLabel),
                             onSelect: () =>
                               void reveal(absolute).catch((error) => p.error?.(String(error))),

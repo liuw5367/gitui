@@ -633,6 +633,7 @@ export class Workbench extends Session {
       if (this.editorOrigin) this.trail.record(this.editorOrigin);
       this.switchPanel("Files");
     }
+    if (this.editorPath() === path) this.revealSequence.update((n) => n + 1);
     this.editorPath.set(path);
   }
   visitEditor(path: string) {

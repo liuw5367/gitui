@@ -79,7 +79,7 @@ await app.rightClick("id:files-tree >> 例 file.txt")
 await app.waitUntil(()=>!!app.menu()?.length)
 const treeMenu=app.menu().map(item=>item.label)
 if(treeMenu.includes("Open"))throw Error("Redundant Open in file tree: "+JSON.stringify(treeMenu))
-for (const expected of ["Open With > Open with default app","Open With > Open With…","Copy > Copy names","Copy > Copy relative paths","Copy > Copy absolute paths","Reveal in Finder"]) {
+for (const expected of ["Open With > Open with default app","Open With > Open With…","Copy > File Name","Copy > Relative Path","Copy > Absolute Path","Reveal in Finder"]) {
   if(!treeMenu.includes(expected))throw Error("Missing file tree menu item "+expected+": "+JSON.stringify(treeMenu))
 }
 if(treeMenu.at(-1)!=="Move to Trash…")throw Error("Trash must stay last in file tree: "+JSON.stringify(treeMenu))
@@ -266,8 +266,8 @@ await app.waitUntil(()=>tabVisible("row-79.txt"))
 await app.rightClick("Tab row-79.txt")
 await app.waitUntil(()=>!!app.menu()?.length)
 const tabMenu=app.menu().map(item=>item.label)
-if(tabMenu[0]!=="Close"||tabMenu.at(-1)!=="Move to Trash…")throw Error("Tab menu order: "+JSON.stringify(tabMenu))
-for (const expected of ["Copy > Copy names","Open With > Open with default app"]) {
+if(tabMenu[0]!=="Close"||tabMenu.includes("Move to Trash…")||tabMenu.includes("Reveal in Files"))throw Error("Tab menu order: "+JSON.stringify(tabMenu))
+for (const expected of ["Copy > File Name","Open With > Open with default app"]) {
   if(!tabMenu.includes(expected))throw Error("Missing tab menu item "+expected+": "+JSON.stringify(tabMenu))
 }
 for (const removed of ["Open","Rename…","Duplicate…","Open in Terminal"]) {
@@ -713,9 +713,9 @@ await app.chooseMenuItem("Duplicate…")
 await app.waitFor("File name")
 await app.press("Apply")
 await app.waitFor("Tab renamed copy.txt")
-await app.rightClick("Tab renamed copy.txt")
+await app.rightClick("id:files-tree >> renamed copy.txt")
 await app.waitUntil(()=>!!app.menu()?.length)
-if(app.menu().at(-1).label!=="Move to Trash…") throw Error("Trash must follow tab actions")
+if(app.menu().at(-1).label!=="Move to Trash…") throw Error("Trash must follow tree actions")
 await app.chooseMenuItem("Move to Trash…")
 await app.waitFor("Move to Trash")
 await app.press("Cancel")

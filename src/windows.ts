@@ -136,7 +136,8 @@ public static class OpenWith {
   terminal: `
     Start-Process -FilePath ($env:SystemRoot + '\\System32\\cmd.exe') -ArgumentList '/D' -WorkingDirectory $root`,
   reveal: `
-    Start-Process -FilePath ($env:SystemRoot + '\\explorer.exe') -ArgumentList ('/select,' + [char]34 + $root + [char]34)`,
+    if (!(Test-Path -LiteralPath $root)) { throw 'Missing file or directory' }
+    Start-Process -FilePath ($env:SystemRoot + '\\explorer.exe') -ArgumentList ('/select, ' + [char]34 + $root + [char]34)`,
 };
 export function commandPrefix(path: string, relative: string) {
   if (relative) for (const part of relative.split("/")) checkWindowsName(part);

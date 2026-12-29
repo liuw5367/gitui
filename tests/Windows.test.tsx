@@ -8,6 +8,10 @@ import { parseGit } from "../src/settings/git";
 test("Windows host scripts keep repository and file names out of PowerShell syntax", () => {
   const root = "C:/中文 项目/$test; 'example' & [dir]";
   const name = "nested/$(whoami).txt";
+  const reveal = windowsCommand("reveal", root + "/" + name);
+  expect(reveal).toContain("Test-Path -LiteralPath $root");
+  expect(reveal).toContain("/select, ");
+  expect(reveal.includes("whoami")).toBe(false);
   const command = windowsCommand("size", root, name);
   expect(command.includes("whoami")).toBe(false);
   expect(command.includes("example")).toBe(false);
