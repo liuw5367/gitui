@@ -50,7 +50,6 @@ export function FileTree(p: {
   groups: Group[];
   folderChanges?: Map<string, FolderSummary>;
   changeMode?: { disabled: boolean; toggle: () => void };
-  compactSearch?: boolean;
   onReviewOrder?: (files: Change[]) => void;
   requestFocus?: () => number;
   state?: FileTreeState;
@@ -111,7 +110,7 @@ export function FileTree(p: {
   const query = signal(saved?.search ?? "");
   const filter = signal(query());
   const finding = signal(false);
-  const compact = () => !!p.changeMode || !!p.compactSearch;
+  const compact = () => !!p.changeMode;
   const expandSearch = () => {
     if (compact() && !finding() && !query()) finding.set(true);
     else searchInput?.focus();

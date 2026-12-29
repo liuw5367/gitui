@@ -10,7 +10,8 @@ import { uiFamily } from "../design/appearance";
 import { formatDate } from "../settings/format";
 import { Sha } from "../ui/Sha";
 import { computed, effect, signal, Scroll, Text, View } from "nsh";
-import { colors, type } from "../design/theme";
+import { colors, focusRing, type } from "../design/theme";
+import { MenuButton } from "nsh/base";
 import { shortSha } from "../git/parse";
 import { CopyButton, Selectable } from "../ui/Copy";
 import { Button, Label } from "../ui/Controls";
@@ -112,7 +113,7 @@ export function Details(p: { w: Workbench; gutter: number }) {
           </If>
           <If when={w.picked().length < 2 && !w.range()}>
             <Scroll style={{ maxHeight: "34%", flexShrink: 1, marginRight: -p.gutter }}>
-              <View style={{ paddingRight: p.gutter }}>
+              <View class="gap-1" style={{ paddingRight: p.gutter, paddingTop: 4 }}>
                 <View class="flex-row gap-1">
                   <View class="flex-1" tooltip={<Hint literal label={commit().title} />}>
                     <ExpandableText
@@ -143,7 +144,7 @@ export function Details(p: { w: Workbench; gutter: number }) {
                     toggle={toggleMessage}
                   />
                 </If>
-                <Selectable>
+                <Selectable compact>
                   <Text
                     style={{ fontFamily: uiFamily(), fontSize: type.meta, color: colors().muted }}
                   >
@@ -161,11 +162,16 @@ export function Details(p: { w: Workbench; gutter: number }) {
                         color: colors().muted,
                       }}
                     >
-                      {(chinese() ? "创作于 " : "Authored ") +
-                        formatDate(commit().authored, true) +
-                        " · " +
-                        (chinese() ? "提交者 " : "Committed by ") +
-                        commit().committer}
+                      {(chinese() ? "创作于 " : "Authored ") + formatDate(commit().authored, true)}
+                    </Text>
+                    <Text
+                      style={{
+                        fontFamily: uiFamily(),
+                        fontSize: type.small,
+                        color: colors().muted,
+                      }}
+                    >
+                      {(chinese() ? "提交者 " : "Committed by ") + commit().committer}
                     </Text>
                   </If>
                 </Selectable>
@@ -179,56 +185,36 @@ export function Details(p: { w: Workbench; gutter: number }) {
                 toggle={() => expanded.set(expanded() === commit().sha ? "" : commit().sha)}
               />
             </View>
+            <If when={expanded() === commit().sha}>
+              <Selectable compact>
+                <Text style={{ fontSize: type.small, fontFamily: monoFamily, color: colors().ink }}>
+                  {commit().sha}
+                </Text>
+              </Selectable>
+            </If>
             <If when={!w.selectedStash()}>
-              <View class="flex-row items-center gap-1">
-                <View
-                  role="button"
-                  accessibilityLabel="Locate checked out revision"
-                  tooltip={<Hint literal label={branchHint()} />}
-                  class="flex-row flex-1 items-center gap-1"
-                  onPress={() => {
-                    if (w.headSha()) w.jump(w.headSha());
-                  }}
-                >
-                  <Icon
-                    name="GitBranch"
-                    size={13}
-                    color={member() ? colors().accent : colors().muted}
-                  />
-                  <Label
-                    grow
-                    size="meta"
-                    bold
-                    text={
-                      !w.current() && w.head() === "Detached"
-                        ? "HEAD · " + shortSha(w.headSha())
-                        : w.head()
-                    }
-                  />
-                </View>
-                <If when={children()?.sha === commit().sha}>
-                  <If
-                    when={!!children()?.ids.length}
-                    else={
-                      <Label
-                        size="small"
-                        tone="muted"
-                        text={chinese() ? "无子提交" : "No children"}
-                      />
-                    }
+              <View class="gap-1">
+                <If when={tags()}>
+                  <View
+                    class="flex-row items-center gap-1"
+                    style={{ height: 22 }}
+                    tooltip={<Hint literal label={tags()} />}
+                    testID="commit-tags"
                   >
-                    <MenuTrigger
-                      small
-                      text={t("Children")}
-                      accessibilityLabel="Choose child"
-                      items={(children()?.ids ?? []).map((id) => ({ id, label: shortSha(id) }))}
-                      onSelect={(e) => w.followCommit(e.id)}
-                    />
-                  </If>
+                    <Icon name="Tag" size={13} color={colors().accent} />
+                    <View class="flex-1">
+                      <Selectable>
+                        <Label text={tags()} size="meta" tone="ink" />
+                      </Selectable>
+                    </View>
+                  </View>
                 </If>
-                <MenuTrigger
-                  small
-                  icon="GitCompare"
+                <MenuButton
+                  testID="commit-compare"
+                  class="flex-row items-center gap-1 rounded hover:bg-black/5 dark:hover:bg-white/10 active:opacity-60"
+                  style={{ height: 22 }}
+                  focusVisibleStyle={focusRing()}
+                  tooltip={<Hint literal label={branchHint() + " · " + t("Compare revision")} />}
                   accessibilityLabel="Compare revision"
                   items={buttonGroups(
                     [
@@ -287,31 +273,43 @@ export function Details(p: { w: Workbench; gutter: number }) {
                       w.compare({ from: current, to: { sha: w.headSha(), label: "HEAD" } });
                     else w.compare({ from: endpoint(e.id), to: current });
                   }}
-                />
-              </View>
-              <If when={tags()}>
-                <View
-                  class="flex-row items-center gap-1"
-                  tooltip={<Hint literal label={tags()} />}
-                  testID="commit-tags"
                 >
-                  <Icon name="Tag" size={13} color={colors().muted} />
-                  <View class="flex-1">
-                    <Selectable>
-                      <Label text={tags()} size="meta" tone="accent" />
-                    </Selectable>
-                  </View>
-                </View>
-              </If>
+                  <Icon name="GitCompare" size={13} color={colors().accent} />
+                  <Label
+                    grow
+                    size="meta"
+                    bold
+                    text={
+                      !w.current() && w.head() === "Detached"
+                        ? "HEAD · " + shortSha(w.headSha())
+                        : w.head()
+                    }
+                  />
+                </MenuButton>
+                <If when={children()?.sha === commit().sha}>
+                  <If
+                    when={!!children()?.ids.length}
+                    else={
+                      <Label
+                        size="small"
+                        tone="muted"
+                        text={chinese() ? "无子提交" : "No children"}
+                      />
+                    }
+                  >
+                    <MenuTrigger
+                      small
+                      text={t("Children")}
+                      accessibilityLabel="Choose child"
+                      items={(children()?.ids ?? []).map((id) => ({ id, label: shortSha(id) }))}
+                      onSelect={(e) => w.followCommit(e.id)}
+                    />
+                  </If>
+                </If>
+              </View>
               <ContainingBranches w={w} membership={(value) => member.set(value)} />
             </If>
-            <If when={expanded() === commit().sha}>
-              <Selectable>
-                <Text style={{ fontSize: type.small, fontFamily: monoFamily, color: colors().ink }}>
-                  {commit().sha}
-                </Text>
-              </Selectable>
-            </If>
+            <View style={{ height: 1, backgroundColor: colors().line, marginTop: 4 }} />
           </If>
         </>
       )}

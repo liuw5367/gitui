@@ -23,7 +23,7 @@ export function ExpandableText(p: {
     fontFamily: uiFamily(),
     fontSize: p.title ? type.body : type.meta,
     fontWeight: p.title ? 600 : 400,
-    color: p.count === undefined ? colors().ink : colors().accent,
+    color: colors().ink,
   });
   // 取原生换行结果，前几行保持原宽，只有末行和展开链接共用一行。
   const preview = signal({ head: "", tail: "" });

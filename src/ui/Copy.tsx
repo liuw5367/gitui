@@ -21,7 +21,7 @@ export function useCopy() {
 }
 
 // 只在存在内容选区时注册复制。输入框和原生 DiffView 继续处理自己的快捷键。
-export function Selectable(p: { children?: JSX.Element }) {
+export function Selectable(p: { children?: JSX.Element; compact?: boolean }) {
   const copyText = useCopy();
   const selection = signal("");
   effect(() => {
@@ -36,7 +36,11 @@ export function Selectable(p: { children?: JSX.Element }) {
     }
   });
   return (
-    <View selectable onSelectionChange={(event) => selection.set(event.text)} class="gap-2">
+    <View
+      selectable
+      onSelectionChange={(event) => selection.set(event.text)}
+      class={p.compact ? "gap-0" : "gap-2"}
+    >
       {p.children}
     </View>
   );

@@ -668,7 +668,7 @@ export function Panel(p: { openLinked: (path: string) => void; w: Workbench; wid
     <View
       onFocusIn={() => w.diffFocused.set(false)}
       onTouchStart={() => w.diffFocused.set(false)}
-      class="py-2 gap-2"
+      class={w.tab() === "Commit" ? "py-2 gap-1" : "py-2 gap-2"}
       style={sidebarStyle(p.width)}
     >
       <Segments
@@ -858,9 +858,6 @@ export function Panel(p: { openLinked: (path: string) => void; w: Workbench; wid
             changes() && !resolving()
               ? { disabled: windows || !!w.writing(), toggle: () => w.setMode(!staging()) }
               : undefined
-          }
-          compactSearch={
-            !!commit() && !w.tree() && groups().reduce((n, g) => n + g.files.length, 0) <= 5
           }
           gutter={gutter}
           actions={
