@@ -32,6 +32,8 @@ du -h .nsh/size-check/*.tar.gz
 
 ## GitHub Actions 发布
 
+工作流使用完整提交 SHA 固定 Action，同行注释标记对应的发布版本。升级时核对上游发布标签和 SHA，并一起检查产物上传与下载的参数兼容性。`NSH_VERSION` 单独控制安装的 NSH 版本。
+
 1. 在 GitHub 仓库 Settings → Secrets and variables → Actions 添加 `GITUI_UPDATE_SECRET`，值为当前 `updater.publicKey` 对应的 NSH `.secret` 文件内容。不要重新生成一对密钥来替换旧客户端已信任的公钥，也不要把私钥提交到 Git 或上传为附件。发布使用 Actions 自带的 `GITHUB_TOKEN`，发布任务需要 `contents: write`。
 2. `Release` 只监听 `main`。比较推送前后的 `nsh.json.version`，只接受递增的三段正式版本。首次建分支、之前没有配置文件、版本相同或只改 `build` 时跳过。版本回退、非法版本和指向其他提交的同名标签会阻止发布。首版也需要在已有 `main` 上提高版本。
 3. 两个只读打包任务使用 NSH 0.11.1 并执行类型检查。macOS 15 ARM64 解压最终归档，校验临时签名、ARM64 架构和版本，Windows Server 2022 检查 ZIP 完整性、应用 ID、资源、版本、PE x64 架构，以及运行 Git 和 Windows PowerShell、选择目录、获取主目录和应用重启所需的权限。任一任务失败都不会进入发布。归档及各自的 SHA-256 校验文件保留七天。
