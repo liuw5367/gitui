@@ -43,7 +43,7 @@ export function ExternalStatusActions(p: { root: string; path: string }) {
   if (windows) return <View />;
   return (
     <View class="flex-row items-center gap-1">
-      <StatusIcon icon="FolderSearch" label="Reveal in Finder" onPress={() => void open(true)} />
+      <StatusIcon icon="FolderOpen" label="Reveal in Finder" onPress={() => void open(true)} />
       <StatusIcon
         icon="ExternalLink"
         label="Open with default app"

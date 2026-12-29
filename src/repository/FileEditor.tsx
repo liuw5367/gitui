@@ -37,8 +37,8 @@ import { Editor, DiffView, type EditorRef } from "nsh/base";
 import type { ContextMenuEvent, ViewRef } from "nsh/types";
 import { UnsupportedDocument, openDocument, saveDocument, type Document } from "../git/editor";
 import type { Change } from "../git/parse";
-import { colors, focusRing, layout } from "../design/theme";
-import { Button, Label, Hint, iconButtonClass } from "../ui/Controls";
+import { colors, layout } from "../design/theme";
+import { Button, Label, Hint } from "../ui/Controls";
 import type { Workbench } from "./workbench";
 
 export type EditorTools = ReturnType<typeof signal<null | (() => import("nsh/types").JSX.Element)>>;
@@ -1154,32 +1154,6 @@ export function FileEditor(p: {
                     </If>
                   </If>
                   <If when={svgView()}>{(view) => <ImageViewBar view={view()} />}</If>
-                  <If when={!svgRendered()}>
-                    <View
-                      role="button"
-                      focusable
-                      accessibilityLabel="Reveal in Files"
-                      tooltip={<Hint literal label={current()?.path ?? ""} />}
-                      onPress={() => {
-                        w.sidebar.set(true);
-                        w.revealSequence.update((n) => n + 1);
-                      }}
-                      class={iconButtonClass + " gap-1"}
-                      focusVisibleStyle={focusRing()}
-                      style={{ height: 22, borderRadius: layout.radius }}
-                    >
-                      <Icon name="FolderOpen" size={13} color={colors().muted} />
-                      <If when={width() > 900}>
-                        <View style={{ maxWidth: 180 }}>
-                          <Label
-                            size="meta"
-                            text={(current()?.path ?? "").split("/").join(" › ")}
-                            tone="muted"
-                          />
-                        </View>
-                      </If>
-                    </View>
-                  </If>
                   <View class="flex-row items-center gap-1">
                     <If when={w.trail.forward()}>
                       <StatusIcon
