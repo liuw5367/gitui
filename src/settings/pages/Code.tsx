@@ -97,15 +97,6 @@ export function EditorPage(p: Props) {
           />
           <Toggle label="Soft Wrap" value={p.value.wrap} change={(wrap) => p.change({ wrap })} />
         </View>
-        <View class="gap-1">
-          <Label text={zh() ? "差异视图默认位置" : "Default diff position"} />
-          <Segments
-            label="Default diff position"
-            options={["Below History", "Replace History"]}
-            value={p.value.diffOverHistory ? "Replace History" : "Below History"}
-            change={(v) => p.change({ diffOverHistory: v === "Replace History" })}
-          />
-        </View>
         <Toggle
           label="Use preview tab in Files"
           value={p.value.previewTabs}
@@ -176,6 +167,17 @@ export function DiffPage(p: Props) {
     <Scroll class="flex-1" style={{ marginRight: -20 }}>
       <View class="gap-3" style={{ paddingRight: 20 }}>
         <View class="p-3 gap-2" style={card()}>
+          <View class="flex-row items-center">
+            <Label grow text={zh() ? "默认显示位置" : "Default position"} />
+            <View style={{ width: 275 }}>
+              <Segments
+                label="Default diff position"
+                options={["Below History", "Replace History"]}
+                value={p.value.diffOverHistory ? "Replace History" : "Below History"}
+                change={(v) => p.change({ diffOverHistory: v === "Replace History" })}
+              />
+            </View>
+          </View>
           <View class="flex-row items-center">
             <Label grow text={zh() ? "默认布局" : "Layout"} />
             <View style={{ width: 275 }}>
