@@ -347,6 +347,8 @@ const zh: Record<string, string> = {
   "Expand operation": "展开操作",
   "Collapse operation": "折叠操作",
   "No matching operations": "没有匹配的操作",
+  "Operation details": "操作详情",
+  "Show Stashes": "显示储藏",
   "Git Console": "Git 控制台",
   Details: "详情",
   "No matching options": "没有匹配项",

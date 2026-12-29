@@ -403,11 +403,35 @@ function SessionToolbar(
     else w.activatePanel(tab, true);
   }
   const notify = FeedbackContext();
+  let mounted = true;
+  cleanup(() => {
+    mounted = false;
+  });
   effect(() => {
     const text = w.notice();
     if (!text) return;
     // 通知内部会读取提示状态；不追踪它，避免提示关闭后旧通知被重新显示。
-    untracked(() => notify(text, "success", 4000));
+    untracked(() => {
+      const operation = w.operations()[0];
+      if (!operation || operation.state !== "Succeeded" || text !== operation.label + " succeeded")
+        return notify(text, "success", 4000);
+      const stash = operation.label === "Save stash";
+      const branch = w.head();
+      notify(text, "success", 4000, {
+        label: stash ? "Show Stashes" : "Operation details",
+        run: () => {
+          // 通知可能跨越切库或下一次操作。只定位发出通知的记录，不重放命令。
+          if (!mounted || !ready(true) || w.operations()[0]?.id !== operation.id) return;
+          if (stash && branch === w.head()) {
+            panel("Branches");
+            w.revealStashes.update((n) => n + 1);
+          } else {
+            w.consoleTarget.set(operation.id);
+            output.set(true);
+          }
+        },
+      });
+    });
     const timer = setTimeout(() => {
       if (w.notice() === text) w.notice.set("");
     }, 4000);

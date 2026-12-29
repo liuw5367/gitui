@@ -7,7 +7,13 @@ import { Icon } from "./Icon";
 import { Button, Label } from "./Controls";
 
 export type FeedbackKind = "success" | "warning" | "error";
-export type Notify = (text: string, kind?: FeedbackKind, duration?: number) => void;
+type FeedbackAction = { label: string; run: () => void };
+export type Notify = (
+  text: string,
+  kind?: FeedbackKind,
+  duration?: number,
+  action?: FeedbackAction,
+) => void;
 export const FeedbackContext = context<Notify>(() => {});
 
 const appearance = {
@@ -18,7 +24,12 @@ const appearance = {
 
 export function Feedback(p: { render: () => JSX.Element }) {
   const Content = p.render;
-  const note = signal<{ text: string; kind: FeedbackKind; duration: number } | null>(null);
+  const note = signal<{
+    text: string;
+    kind: FeedbackKind;
+    duration: number;
+    action?: FeedbackAction;
+  } | null>(null);
   let timer: number | undefined;
   function dismiss() {
     clearTimeout(timer);
@@ -28,10 +39,11 @@ export function Feedback(p: { render: () => JSX.Element }) {
     clearTimeout(timer);
     timer = setTimeout(dismiss, note()?.duration ?? 2400);
   }
-  const notify: Notify = (text, kind = "success", duration) => {
+  const notify: Notify = (text, kind = "success", duration, action) => {
     note.set({
       text,
       kind,
+      action,
       duration: duration ?? (kind === "error" ? 6000 : kind === "warning" ? 4000 : 2400),
     });
     schedule();
@@ -58,6 +70,19 @@ export function Feedback(p: { render: () => JSX.Element }) {
                 color={colors()[appearance[message().kind].color]}
               />
               <Label text={t(message().text)} tone="ink" bold />
+              <If when={message().action}>
+                {(action) => (
+                  <Button
+                    small
+                    label={action().label}
+                    action={() => {
+                      const run = action().run;
+                      dismiss();
+                      run();
+                    }}
+                  />
+                )}
+              </If>
               <View
                 role="button"
                 tooltip={<Hint label="Dismiss" />}
@@ -79,7 +104,13 @@ export function FeedbackExamples() {
   const notify = FeedbackContext();
   return (
     <View class="flex-row gap-2">
-      <Button label="Success" icon="CircleCheck" action={() => notify("Copied to clipboard")} />
+      <Button
+        label="Success"
+        icon="CircleCheck"
+        action={() =>
+          notify("Copied to clipboard", "success", 4000, { label: "Dismiss", run: () => {} })
+        }
+      />
       <Button label="Warning" icon="CircleAlert" action={() => notify("Warning", "warning")} />
       <Button label="Error" icon="X" action={() => notify("Could not copy", "error")} />
     </View>
