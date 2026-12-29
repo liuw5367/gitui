@@ -1,0 +1,229 @@
+import { keymap, effect, cleanup, computed, List, signal, View } from "nsh";
+import { Input } from "nsh/base";
+import { colors } from "../design/theme";
+import { searchRepository, type SearchHit, type SearchOptions } from "../git/search";
+import { t } from "../settings/i18n";
+import { Check } from "../ui/Check";
+import { Button, Hint, Label, ListStatus } from "../ui/Controls";
+import { dialogField, shade, surface } from "../ui/Dialog";
+import { listNavigation, pickerEscape } from "../ui/listNavigation";
+import { shortPath } from "../ui/shortPath";
+import type { Workbench } from "./workbench";
+
+export function RepositorySearch(p: { w: Workbench }) {
+  const w = p.w;
+  const key = "Search in Repository";
+  const options = signal<SearchOptions>(
+    w.lastSearch?.options ?? {
+      query: "",
+      folder: "",
+      extension: "",
+      word: false,
+      matchCase: false,
+      untracked: false,
+    },
+  );
+  const results = signal(w.lastSearch?.results);
+  const page = signal(w.lastSearch?.page ?? 0);
+  const rows = computed(() => results()?.hits.slice(page() * 50, page() * 50 + 50) ?? []);
+  const error = signal("");
+  const busy = () => w.busy().includes(key);
+  const close = () => {
+    w.searchOpen.set(false);
+    w.restoreFocus();
+  };
+  const composing = pickerEscape(close);
+  const id = (h: SearchHit) => h.path + "\0" + h.line;
+  const nav = listNavigation(rows, id, () => w.lastSearch?.selected, composing);
+  cleanup(() => w.cancel(key));
+  effect(() => {
+    if (!composing())
+      return keymap.bind(
+        "enter",
+        () => {
+          const hit = nav.active();
+          if (hit) open(hit);
+          else search();
+        },
+        { when: "always", overFocused: true },
+      );
+  });
+  function update(patch: Partial<SearchOptions>) {
+    w.cancel(key);
+    options.set({ ...options(), ...patch });
+    results.set(undefined);
+    error.set("");
+    page.set(0);
+    nav.reset();
+    w.lastSearch = { options: options(), page: 0 };
+  }
+  function search() {
+    if (busy() || composing() || !options().query) return;
+    const request = options();
+    error.set("");
+    page.set(0);
+    nav.reset();
+    results.set(undefined);
+    w.lastSearch = { options: request, page: 0 };
+    void w.read(
+      key,
+      (git) => searchRepository(git, request).catch((e) => String(e)),
+      (value) => {
+        if (typeof value === "string") error.set(value);
+        else {
+          results.set(value);
+          w.lastSearch = { options: request, results: value, page: 0 };
+        }
+      },
+    );
+  }
+  function open(hit: SearchHit) {
+    if (w.writing()) return;
+    w.lastSearch = { options: options(), results: results(), page: page(), selected: id(hit) };
+    w.searchOpen.set(false);
+    if (w.files().some((f) => f.path === hit.path && f.source === "conflict"))
+      w.showInChanges(hit.path);
+    else w.openEditor(hit.path, hit.line, hit);
+  }
+  function move(step: number) {
+    page.update((n) => n + step);
+    nav.reset();
+  }
+  function filter(name: "folder" | "extension", label: string) {
+    return (
+      <Input
+        accessibilityLabel={label}
+        placeholder={t(label)}
+        value={options()[name]}
+        style={{ ...dialogField(), flex: 1 }}
+        onChange={(e) => update({ [name]: e.value })}
+        onCompositionChange={(e) => composing.set(e.composing)}
+      />
+    );
+  }
+  return (
+    <>
+      <View class="absolute inset-0" style={shade()} onPress={close} />
+      <View
+        class="absolute gap-2 p-3 shadow-lg"
+        style={{ ...surface("popover"), top: 48, left: "12%", right: "12%", height: "77%" }}
+      >
+        <View class="flex-row items-center gap-2">
+          <Input
+            autoFocus
+            selectTextOnFocus
+            accessibilityLabel={key}
+            placeholder={t(key)}
+            style={{ ...dialogField(), flex: 1 }}
+            value={options().query}
+            onFocus={nav.onFocus}
+            onBlur={nav.onBlur}
+            onCompositionChange={(e) => composing.set(e.composing)}
+            onChange={(e) => update({ query: e.value })}
+          />
+          <Button
+            label={busy() ? "Cancel" : "Search"}
+            disabled={!options().query}
+            action={() => (busy() ? w.cancel(key) : search())}
+          />
+          <Button compact icon="X" label="Close search" action={close} />
+        </View>
+        <View class="flex-row items-center gap-2">
+          {filter("folder", "Relative folder")}
+          {filter("extension", "File extension")}
+        </View>
+        <View class="flex-row gap-3 items-center">
+          <Check
+            small
+            label="Match case"
+            checked={options().matchCase}
+            action={() => update({ matchCase: !options().matchCase })}
+          />
+          <Check
+            small
+            label="Whole word"
+            checked={options().word}
+            action={() => update({ word: !options().word })}
+          />
+          <Check
+            small
+            label="Include untracked"
+            checked={options().untracked}
+            action={() => update({ untracked: !options().untracked })}
+          />
+        </View>
+        <If when={busy() || error() || (results() && !rows().length)}>
+          <ListStatus loading={busy()} error={error()} empty="No results" />
+        </If>
+        <If when={rows().length}>
+          <View class="flex-row items-center gap-1">
+            <Label
+              grow
+              size="meta"
+              tone="muted"
+              text={
+                String(results()?.hits.length) +
+                (results()?.limited ? "+" : "") +
+                " · " +
+                new Set(results()?.hits.map((h) => h.path)).size +
+                " " +
+                t("Files")
+              }
+            />
+            <If when={(results()?.hits.length ?? 0) > 50}>
+              <Button
+                compact
+                small
+                icon="ArrowLeft"
+                label="Previous page"
+                disabled={!page()}
+                action={() => move(-1)}
+              />
+              <Label
+                size="meta"
+                text={page() + 1 + " / " + Math.ceil((results()?.hits.length ?? 0) / 50)}
+              />
+              <Button
+                compact
+                small
+                icon="ArrowRight"
+                label="Next page"
+                disabled={(page() + 1) * 50 >= (results()?.hits.length ?? 0)}
+                action={() => move(1)}
+              />
+            </If>
+          </View>
+        </If>
+        <List
+          class="flex-1"
+          estimatedItemSize={46}
+          each={rows()}
+          keyExtractor={id}
+          ref={(node) => nav.bind(node)}
+          onViewableItemsChange={(e) => nav.visible(e.viewableItems)}
+        >
+          {(hit) => (
+            <View
+              class="px-2 rounded-md justify-center hover:bg-black/5 dark:hover:bg-white/10"
+              role="button"
+              accessibilityLabel={hit().path + ":" + hit().line}
+              tooltip={<Hint literal label={hit().path} />}
+              onPress={() => open(hit())}
+              style={{
+                height: 46,
+                backgroundColor: hit() === nav.active() ? colors().selected : undefined,
+              }}
+            >
+              <Label
+                size="meta"
+                tone="accent"
+                text={shortPath(hit().path, 60) + ":" + hit().line}
+              />
+              <Label mono size="small" text={hit().excerpt} />
+            </View>
+          )}
+        </List>
+      </View>
+    </>
+  );
+}

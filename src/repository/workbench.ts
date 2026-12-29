@@ -1,3 +1,4 @@
+import type { SearchHit, SearchOptions } from "../git/search";
 import { diagnostic } from "../diagnostics";
 import { repositoryKey } from "../platform";
 import type { DocumentMode } from "../ui/files/DocumentModes";
@@ -110,6 +111,7 @@ export class Workbench extends Session {
       !this.reflog() &&
       !this.conflictReview() &&
       !this.actionChoices() &&
+      !this.searchOpen() &&
       !this.quickFile()
     );
   }
@@ -618,6 +620,14 @@ export class Workbench extends Session {
   undoTarget = signal<import("../git/undoCommit").UndoTarget | null>(null);
   recoveredMessage = signal("");
   lastCreated: import("../git/undoCommit").UndoTarget | null = null;
+  searchOpen = signal(false);
+  lastSearch?: {
+    options: SearchOptions;
+    results?: { hits: SearchHit[]; limited: boolean };
+    page: number;
+    selected?: string;
+  };
+  editorHit?: SearchHit;
   quickFile = signal(false);
   private lastEditor: string | null = null;
   private editorOrigin: Visit | null = null;
@@ -653,12 +663,13 @@ export class Workbench extends Session {
     this.openEditor(path);
     this.temporaryTab.set(path);
   }
-  openEditor(path: string, line: number | null = null) {
+  openEditor(path: string, line: number | null = null, hit?: SearchHit) {
     if (this.disposed || this.writing() || !path) return;
     if (this.temporaryTab() === path) this.temporaryTab.set("");
     this.sidebar.set(true);
     this.visitEditor(path);
     this.lastEditor = path;
+    this.editorHit = hit;
     this.editorLine.set(line);
     if (this.tab() !== "Files") {
       const fromDiff =

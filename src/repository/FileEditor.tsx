@@ -646,11 +646,21 @@ export function FileEditor(p: {
       line++;
     }
     startLine = null;
-    const point = { line, column: 0 };
-    node.setSelections([{ anchor: point, head: point }]);
+    const hit = w.editorHit;
+    w.editorHit = undefined;
+    // 磁盘搜索结果可能早于编辑器草稿，只在仍匹配时选中文本。
+    const valid =
+      hit &&
+      current()?.path === hit.path &&
+      line + 1 === hit.line &&
+      text().startsWith(hit.match, offset + hit.column);
+    const point = { line, column: valid ? hit.column : 0 };
+    node.setSelections([
+      { anchor: point, head: valid ? { line, column: hit.column + hit.match.length } : point },
+    ]);
     node.scrollToLine(line);
     cursor.set(line + 1);
-    column.set(1);
+    column.set(valid ? hit.column + hit.match.length + 1 : 1);
     node.focus();
   }
   let start = w.editorPath();

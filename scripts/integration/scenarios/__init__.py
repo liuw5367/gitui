@@ -2,6 +2,7 @@
 from . import diff, file_menu, history, navigation, output, repos, stress, toolbar, workspace, write
 
 SCENARIOS = {
+    "repo-search": ("分支创建与全文搜索", repos.search),
     "write-undo": ("撤销本地提交", write.undo_commit),
     "workspace": ("工作区、暂存与提交详情", workspace.run),
     "diff": ("差异视图、工具栏与输出日志入口", diff.run),

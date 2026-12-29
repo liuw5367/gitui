@@ -55,6 +55,8 @@ await app.press("Open")
 await app.waitFor("main · no commits")
 await app.press("Switch repository")
 await app.press("中文 repo")
+await app.waitFor("Changes")
+await app.press("Branches")
 await app.waitUntil(()=>app.count("Locate refs/heads/feature/test")>0)
 """
 
@@ -65,3 +67,41 @@ def run(shots=False):
             render(STEPS, {"ROOT": f.repo, "BIG": f.huge_repo, "EMPTY": f.empty_repo}, shots),
             env=f.env,
         )
+
+
+def search(shots=False):
+    with Fixture() as f:
+        run_steps(render("""
+await app.type("Repository path","ROOT")
+await app.press("Open")
+await app.waitFor("Update workspace")
+await app.press("Switch repository")
+await app.waitFor("±4")
+await app.press("Add favorite")
+await app.waitFor("Remove favorite")
+await app.keyboard.press("Escape")
+await app.press("Switch branch")
+await app.type("Find branch","topic/new")
+await app.waitFor("Create matching branch")
+await app.keyboard.press("Enter")
+await app.waitUntil(()=>app.value("Branch name")==="topic/new")
+await app.keyboard.press("Escape")
+await app.waitUntil(()=>!app.count("Branch name"))
+await app.keyboard.press("mod+alt+f")
+await app.waitFor("Search in Repository")
+await app.type("Search in Repository","extra")
+await app.keyboard.press("Enter")
+await app.waitFor("src/shell/App.tsx:2")
+await app.keyboard.press("Enter")
+await app.waitFor("id:editor-surface")
+await app.waitFor("Ln 2, Col 12")
+await app.keyboard.press("mod+alt+f")
+await app.waitFor("src/shell/App.tsx:2")
+await app.clear("Search in Repository")
+await app.type("Search in Repository","Panel")
+await app.keyboard.press("Enter")
+await app.waitFor("No results")
+await app.press("Include untracked")
+await app.keyboard.press("Enter")
+await app.waitFor("src/shell/Panel.tsx:1")
+""", {"ROOT":f.repo}),env=f.env)

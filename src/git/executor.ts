@@ -41,6 +41,7 @@ type Options = {
   chunk?: (data: string) => void;
 };
 const reads = [
+  "grep",
   "blame",
   "--version",
   "rev-parse",
@@ -118,6 +119,20 @@ export class Git {
   }
   async run(args: string[], opts: Options = {}): Promise<string> {
     const operation = args[0];
+    // 搜索只能以固定纯文本参数调用，禁止打开外部分页器或读取模式文件。
+    if (operation === "grep") {
+      const end = args.indexOf("-e");
+      if (
+        args.slice(1, 8).join(" ") !==
+          "-n -z --column -I -F --no-textconv --no-recurse-submodules" ||
+        end < 8 ||
+        args.slice(8, end).some((flag) => !["--untracked", "-i", "-w"].includes(flag)) ||
+        !args[end + 1] ||
+        args[end + 2] !== "--" ||
+        args.length > end + 4
+      )
+        throw Error("Unavailable search operation");
+    }
     const listTrees =
       operation === "worktree" &&
       args.length === 4 &&
@@ -651,7 +666,7 @@ export class Git {
             (failed &&
               !(
                 code === 1 &&
-                ["rev-parse", "symbolic-ref", "config", "check-ignore"].includes(operation)
+                ["grep", "rev-parse", "symbolic-ref", "config", "check-ignore"].includes(operation)
               )))
         )
           diagnostic("git.exit", {

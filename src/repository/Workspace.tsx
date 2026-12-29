@@ -15,6 +15,7 @@ import { shortcut, shortcutLabel, settingsOpen } from "../settings/shortcuts";
 import { TagDetails } from "./TagDetails";
 import { LinkedDialog } from "./Linked";
 import { RemoteDialog } from "./RemotePanel";
+import { RepositorySearch } from "./RepositorySearch";
 import { QuickFile, recentFirst } from "./QuickFile";
 import { FileEditor, type EditorTools } from "./FileEditor";
 import { DraftPrompt } from "./DraftPrompt";
@@ -265,6 +266,9 @@ export function Workspace(p: {
                     }}
                   />
                 )}
+              </If>
+              <If when={w.searchOpen()}>
+                <RepositorySearch w={w} />
               </If>
               <If when={w.quickFile()}>
                 <QuickFile
@@ -605,6 +609,15 @@ function SessionToolbar(
     undefined,
     () => ready(true) && !!w.editorPath() && w.editorTabs().length > 1,
   );
+  shortcut(
+    "repositorySearch",
+    () => {
+      w.rememberFocus();
+      w.searchOpen.set(true);
+    },
+    undefined,
+    () => ready(true),
+  );
   shortcut("quickFile", quick, undefined, () => ready(true));
   shortcut(
     "files",
@@ -672,6 +685,7 @@ function SessionToolbar(
           w.promptOpen() ||
           w.fileRequest() ||
           w.historyMerge() ||
+          w.searchOpen() ||
           w.undoTarget() ||
           w.revisionDialog()
         )
