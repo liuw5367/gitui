@@ -112,7 +112,11 @@ export function workingFileKeys(keys: Bindings) {
     ["Duplicate…", "mod+d"],
     ["Move to Trash…", "mod+backspace"],
   ];
-  return new Map(entries.filter(([, key]) => !assigned.includes(key)));
+  return new Map(
+    entries.filter(
+      ([action, key]) => (!windows || action !== "Move to Trash…") && !assigned.includes(key),
+    ),
+  );
 }
 
 export function parseKeys(value?: Partial<Bindings>): Bindings {

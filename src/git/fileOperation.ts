@@ -1,7 +1,10 @@
+import { windows } from "../platform";
+import { checkWindowsName } from "../windows";
 import type { Git } from "./executor";
 export type Operation = "Rename…" | "Duplicate…" | "Move to Trash…" | "New File…" | "New Folder…";
 export type FileRequest = { stamp?: string; action: Operation; path: string; folder: boolean };
 export function checkName(name: string) {
+  if (windows) checkWindowsName(name);
   if (
     !name.trim() ||
     name === "." ||

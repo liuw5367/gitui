@@ -167,7 +167,7 @@ python3 scripts/integration/media.py
 
 ## Windows x64 试用包手动验收
 
-发布工作流只检查归档。在安装 NSH 的开发机上运行 `python scripts/integration/windows.py`，用临时仓库检查索引快照、独立写入、锁保护和清理。macOS 只能验证这组 Git 命令，Windows 还会验证扫描、目录枚举、文件大小、普通文件删除和拒绝删除目录。
+发布工作流只检查归档。在安装 NSH 的开发机上运行 `python scripts/integration/windows.py`，用临时仓库检查索引快照、独立写入、锁保护和清理，并通过当前平台的文件操作实现验证新建、重命名、复制、同名保护和状态变化拦截。Windows 还会验证扫描、目录枚举、文件大小、普通文件删除和拒绝删除目录。
 
 以下操作在 Windows 上使用临时仓库，记录系统版本、应用版本和 Git 版本。
 

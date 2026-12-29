@@ -1,7 +1,7 @@
 import { gitPath } from "../src/platform";
 import { test, expect } from "nsh/test";
 import { indexArgs } from "../src/git/windowsIndex";
-import { windowsCommand } from "../src/windows";
+import { windowsCommand, windowsFileCommand, checkWindowsName } from "../src/windows";
 import { parseGit } from "../src/settings/git";
 
 test("Windows host scripts keep repository and file names out of PowerShell syntax", () => {
@@ -41,4 +41,34 @@ test("temporary Git index keeps user arguments separate from the alias", () => {
 test("Git host paths strip only the platform line ending", () => {
   expect(gitPath("C:\\项目\\.git\r\n", true)).toBe("C:/项目/.git");
   expect(gitPath("/repo/name \r\n", false)).toBe("/repo/name \r");
+});
+
+test("Windows file operations protect the parent and keep names and stamps out of scripts", () => {
+  for (const name of [
+    "NUL.txt",
+    "con",
+    "Lpt1.log",
+    "COM¹",
+    "file.",
+    "a:b",
+    "a/b",
+    "a\\b",
+    ".git",
+    "bad\nname",
+  ])
+    expect(() => checkWindowsName(name)).toThrow();
+  const root = "C:/项目";
+  const stamp = "test-stamp";
+  const change = { action: "Rename…" as const, stamp, to: "dir/$(whoami).txt" };
+  const script = windowsFileCommand(root, "dir/file", false, change);
+  expect(script.includes(stamp)).toBe(false);
+  expect(script.includes("whoami")).toBe(false);
+  expect(() =>
+    windowsFileCommand(root, "dir/file", false, { ...change, to: "other/file" }),
+  ).toThrow();
+  expect(() => windowsFileCommand(root, "", true, { ...change, to: "file" })).toThrow();
+  expect(() => windowsFileCommand(root, "dir/file", false, { ...change, stamp: "" })).toThrow();
+  expect(
+    windowsFileCommand(root, "", true, { action: "New File…", stamp, to: "new.txt" }),
+  ).toContain("CreateNew");
 });

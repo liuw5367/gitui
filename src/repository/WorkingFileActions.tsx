@@ -29,7 +29,7 @@ export function fileMenu(w: Workbench) {
       },
     });
     const request = (action: Operation): MenuItem | false =>
-      !windows && {
+      (!windows || action !== "Move to Trash…") && {
         label: t(action),
         shortcut: tab ? undefined : workingFileKeys(settings().keys).get(action),
         disabled: busy,
@@ -145,7 +145,6 @@ export function fileMenu(w: Workbench) {
         [request("Move to Trash…")],
       );
     }
-    if (windows) return menuGroups(history, [terminal()]);
     return menuGroups(
       openWithMenu,
       history,

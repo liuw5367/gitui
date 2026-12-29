@@ -1070,10 +1070,10 @@ function FilesPanel(p: { w: Workbench; gutter: number }) {
         revealSequence={w.revealSequence()}
         expandDirectory={expand}
         rootMenu={() => menu("", true)}
-        fileKeys={windows ? [] : [...shortcuts().values()]}
+        fileKeys={[...shortcuts().values()]}
         fileKey={(row, key, mods) => {
           const path = row.file?.path ?? row.directory?.slice(0, -1);
-          if (windows || !path || w.writing() || w.fileRequest()) return;
+          if (!path || w.writing() || w.fileRequest()) return;
           const combo = recorded({ key, code: "", modifiers: mods });
           const action = [...shortcuts()].find(([, binding]) => binding === combo)?.[0];
           if (action) w.fileRequest.set({ path, folder: !row.file, action });

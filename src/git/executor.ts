@@ -1,11 +1,11 @@
 import { fullObjectId } from "./parse";
 import { diagnostic } from "../diagnostics";
-import { windowsAction } from "../windows";
+import { windowsAction, windowsFile } from "../windows";
 import { indexArgs } from "./windowsIndex";
 import { absoluteFolder, gitPath, macTools, windows, unsupported } from "../platform";
 import { templateScript } from "./messageTemplate";
 import { exportScript } from "./exportBlob";
-import { checkName, fileScript } from "./fileOperation";
+import { checkName, fileScript, type Operation } from "./fileOperation";
 import { runtime } from "../settings/tools";
 import { promptHelper, remoteOperation, cleanRemoteMessage } from "./askPass";
 import { commandOutputLimit, formatCommand, type CommandLog } from "./commandLog";
@@ -479,6 +479,7 @@ export class Git {
   async fileStamp(path: string, folder: boolean) {
     if (!this.path) throw Error("Missing repository");
     if (path) for (const part of path.split("/")) checkName(part);
+    if (windows) return windowsFile(this.path, path, folder);
     return (
       await this.execute(
         "inspect",
@@ -498,8 +499,9 @@ export class Git {
       )
     ).trim();
   }
-  changeFile(path: string, to: string, action: string, folder: boolean, stamp: string) {
+  changeFile(path: string, to: string, action: Operation, folder: boolean, stamp: string) {
     if (!this.path || !this.writable) throw Error("Missing writable repository");
+    if (windows) return windowsFile(this.path, path, folder, { action, to, stamp });
     return this.execute(
       "file",
       "osascript",

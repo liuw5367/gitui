@@ -31,6 +31,8 @@ function check(value: unknown, expected: unknown) {
 }
 import { run } from "process";
 import { windows } from "../src/platform";
+import { Git } from "../src/git/executor";
+import { perform, type Operation } from "../src/git/fileOperation";
 import { indexArgs } from "../src/git/windowsIndex";
 import { windowsAction } from "../src/windows";
 import { scan } from "../src/settings/scan";
@@ -60,6 +62,19 @@ async function probe() {
     await windowsAction("removeFile",root,"delete-me");
     check(await windowsAction("removeFile",root,"empty").then(() => false, () => true), true);
   }
+  const repo = new Git(root, undefined, true);
+  async function edit(path: string, folder: boolean, action: Operation, name: string) {
+    const stamp = await repo.fileStamp(path,folder);
+    return perform(repo,{path,folder,action,stamp},name);
+  }
+  await edit("",true,"New Folder…","new");
+  await edit("new",true,"New File…","sample");
+  await edit("new/sample",false,"Rename…","renamed");
+  await edit("new/renamed",false,"Duplicate…","copy");
+  check(await edit("new/renamed",false,"Rename…","copy").then(() => false, () => true),true);
+  check(await perform(repo,{path:"new/copy",folder:false,action:"Rename…",stamp:"stale"},"bad").then(() => false, () => true),true);
+  await edit("new",true,"Duplicate…","second");
+  await edit("second",true,"Rename…","final");
 }
 mount(() => {
   const result = signal("pending");
@@ -69,7 +84,7 @@ mount(() => {
 """
     # 使用 JSON 字符串将临时路径传给测试，避免路径中的特殊字符破坏源码。
     source = source.replace("ROOT_PATH", json.dumps(repo.as_posix())).replace("FILE_NAME", json.dumps(name))
-    with tempfile.NamedTemporaryFile(dir="tests", suffix=".tsx", delete=False, mode="w") as test:
+    with tempfile.NamedTemporaryFile(dir="tests", suffix=".tsx", delete=False, mode="w", encoding="utf-8") as test:
         test.write(source)
     try:
         nsh = "nsh" if os.name == "nt" else "./scripts/nsh.sh"
@@ -82,6 +97,9 @@ if (!app.texts().includes("ok")) throw Error(app.texts().join(" "))
                        check=True, text=True, input=steps)
     finally:
         Path(test.name).unlink()
+    for folder in ("new","final"):
+        assert sorted(p.name for p in (repo / folder).iterdir()) == ["copy", "renamed"]
+    assert not (repo / "second").exists()
     assert index.read_bytes() == original and lock.exists()
     assert not list(index.parent.glob("index.temporary*"))
     if os.name == "nt":

@@ -1,3 +1,4 @@
+import type { Operation } from "./git/fileOperation";
 import { run } from "process";
 import { absoluteFolder, hostPath } from "./platform";
 
@@ -13,11 +14,32 @@ const inspect = `
   if ($relative) {
     foreach ($part in $relative.Split('/')) {
       $item = Get-Item -LiteralPath ([IO.Path]::Combine($item.FullName,$part)) -Force
-      if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Unsupported link' }
+      if ($item.Name -eq '.git' -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw 'Unsupported link' }
       if ($item.PSIsContainer -and (Test-Path -LiteralPath ([IO.Path]::Combine($item.FullName,'.git')))) { throw 'Nested repository' }
     }
   }`;
+// Windows 的设备名带扩展名时仍然保留，末尾空格和点也可能被系统折叠。
+export function checkWindowsName(name: string) {
+  const stem = name.split(".")[0].trimEnd().toUpperCase();
+  if (
+    !name ||
+    name.endsWith(".") ||
+    name.endsWith(" ") ||
+    name.toLowerCase() === ".git" ||
+    [...name].some((c) => c.charCodeAt(0) < 32 || '\\/:"<>|?*\uFFFD'.includes(c)) ||
+    ["CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$"].includes(stem) ||
+    (stem.length === 4 &&
+      ["COM", "LPT"].includes(stem.slice(0, 3)) &&
+      "123456789¹²³".includes(stem[3]))
+  )
+    throw Error("Invalid file name");
+}
+
 const scripts = {
+  inspect:
+    inspect +
+    `
+    $stamp = '{0}:{1}:{2}:{3}' -f $item.CreationTimeUtc.Ticks,$item.LastWriteTimeUtc.Ticks,$item.Length,$item.Attributes`,
   folders:
     inspect +
     `
@@ -71,20 +93,7 @@ const scripts = {
 };
 export function windowsCommand(action: keyof typeof scripts, path: string, relative = "") {
   if ((action === "removeFile" || action === "size") && !relative) throw Error("Missing file");
-  if (
-    relative &&
-    relative
-      .split("/")
-      .some(
-        (part) =>
-          !part ||
-          part.endsWith(".") ||
-          part.endsWith(" ") ||
-          part.toLowerCase() === ".git" ||
-          [...part].some((c) => '\\:"<>|?*\0'.includes(c)),
-      )
-  )
-    throw Error("Invalid file name");
+  if (relative) for (const part of relative.split("/")) checkWindowsName(part);
   if (
     !absoluteFolder(path, true) ||
     path.includes('"') ||
@@ -103,11 +112,98 @@ export function windowsCommand(action: keyof typeof scripts, path: string, relat
 }
 export async function windowsAction(action: keyof typeof scripts, path: string, relative = "") {
   const command = windowsCommand(action, path, relative);
+  return runWindows(command, action, action === "scan" ? 60000 : 10000);
+}
+async function runWindows(command: string, action: string, timeoutMs: number) {
   const out = await run(
     "powershell.exe",
     ["-NoLogo", "-NoProfile", "-NonInteractive", "-Command", command],
-    { timeoutMs: action === "scan" ? 60000 : 10000 },
+    { timeoutMs },
   );
   if (out.code !== 0) throw Error(out.stderr || action + " failed");
   return out.stdout;
+}
+
+// 目录复制不跟随重解析点，也不把子仓库带入新目录。先检查整棵目录树再创建目标。
+const duplicate = `
+  if (!$item.PSIsContainer) {
+    [IO.File]::Copy($item.FullName,$dest,$false)
+  } else {
+    $queue = New-Object 'System.Collections.Generic.Queue[System.IO.DirectoryInfo]'
+    $entries = New-Object 'System.Collections.Generic.List[System.IO.FileSystemInfo]'
+    $queue.Enqueue($item)
+    while ($queue.Count) {
+      foreach ($entry in $queue.Dequeue().GetFileSystemInfos()) {
+        if ($entry.Name -eq '.git' -or ($entry.Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw 'Nested repository or unsupported link' }
+        $entries.Add($entry)
+        if ($entry -is [IO.DirectoryInfo]) { $queue.Enqueue($entry) }
+      }
+    }
+    [void][IO.Directory]::CreateDirectory($dest)
+    foreach ($entry in $entries) {
+      $target = $dest + $entry.FullName.Substring($item.FullName.Length)
+      if ($entry -is [IO.DirectoryInfo]) { [void][IO.Directory]::CreateDirectory($target) }
+      else { [IO.File]::Copy($entry.FullName,$target,$false) }
+    }
+  }`;
+
+type FileChange = { action: Operation; to: string; stamp: string };
+export function windowsFileCommand(
+  root: string,
+  path: string,
+  folder: boolean,
+  change?: FileChange,
+) {
+  const command =
+    windowsCommand("inspect", root, path) +
+    "\nif ($item.PSIsContainer -ne " +
+    (folder ? "$true" : "$false") +
+    ") { throw 'File type changed' }\n";
+  if (!change) return command + "$stamp";
+  const { action, to, stamp } = change;
+  const create = action === "New File…" || action === "New Folder…";
+  const name = to.split("/").pop()!;
+  checkWindowsName(name);
+  const parent = create ? path : path.slice(0, Math.max(0, path.lastIndexOf("/")));
+  if (!stamp || (create ? !folder : !path) || to !== (parent ? parent + "/" : "") + name)
+    throw Error("Invalid file operation");
+  let operation: string;
+  switch (action) {
+    case "New File…":
+      operation = "[IO.File]::Open($dest,[IO.FileMode]::CreateNew).Dispose()";
+      break;
+    case "New Folder…":
+      operation = "[void][IO.Directory]::CreateDirectory($dest)";
+      break;
+    case "Rename…":
+      operation = "$item.MoveTo($dest)";
+      break;
+    case "Duplicate…":
+      operation = duplicate;
+      break;
+    default:
+      throw Error("Invalid file operation");
+  }
+  return (
+    command +
+    "if ($stamp -cne " +
+    literal(stamp) +
+    ") { throw 'File changed on disk. Try again.' }\n" +
+    "$dest = [IO.Path]::Combine(" +
+    (create ? "$item.FullName" : "[IO.Path]::GetDirectoryName($item.FullName)") +
+    "," +
+    literal(name) +
+    ")\nif (Test-Path -LiteralPath $dest) { throw 'File already exists' }\n" +
+    operation
+  );
+}
+export async function windowsFile(
+  root: string,
+  path: string,
+  folder: boolean,
+  change?: FileChange,
+) {
+  return (
+    await runWindows(windowsFileCommand(root, path, folder, change), "File operation", 30000)
+  ).trim();
 }
