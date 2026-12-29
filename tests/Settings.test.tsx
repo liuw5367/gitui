@@ -186,5 +186,5 @@ test("Files shortcuts yield to custom bindings and do not consume Gallery", () =
   expect(keys.get("Duplicate…")).toBe("mod+d");
   expect([...keys.values()].includes("mod+shift+d")).toBe(false);
   const custom = workingFileKeys(parseKeys({ refresh: "f2", open: "mod+d" }));
-  expect([...custom.values()]).toEqual(windows ? [] : ["mod+backspace"]);
+  expect([...custom.values()]).toEqual(["mod+backspace"]);
 });

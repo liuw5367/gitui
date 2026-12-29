@@ -1,3 +1,4 @@
+import { windows } from "../platform";
 import { settings } from "./store";
 
 // 仅翻译界面文案。文件名、提交内容、分支名、用户输入和 Git 原始输出保持原样。
@@ -791,6 +792,10 @@ const zh: Record<string, string> = {
 };
 export const chinese = () => settings().language === "中文";
 export function t(label: string): string {
+  if (windows && label.includes("Trash")) {
+    if (!chinese()) return label.replace("Trash", "Recycle Bin");
+    if (zh[label]) return zh[label].replace("废纸篓", "回收站");
+  }
   if (!chinese()) return label;
   if (Object.prototype.hasOwnProperty.call(zh, label)) return zh[label];
   if (label.startsWith("Copy SHA ")) return "复制 SHA " + label.slice(9);

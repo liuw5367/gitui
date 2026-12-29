@@ -1,3 +1,4 @@
+import { recycleSetup } from "./windowsRecycle";
 import type { Operation } from "./git/fileOperation";
 import { run } from "process";
 import { absoluteFolder, hostPath } from "./platform";
@@ -91,8 +92,7 @@ const scripts = {
   reveal: `
     Start-Process -FilePath ($env:SystemRoot + '\\explorer.exe') -ArgumentList ('/select,' + [char]34 + $root + [char]34)`,
 };
-export function windowsCommand(action: keyof typeof scripts, path: string, relative = "") {
-  if ((action === "removeFile" || action === "size") && !relative) throw Error("Missing file");
+function commandPrefix(path: string, relative: string) {
   if (relative) for (const part of relative.split("/")) checkWindowsName(part);
   if (
     !absoluteFolder(path, true) ||
@@ -106,9 +106,12 @@ export function windowsCommand(action: keyof typeof scripts, path: string, relat
     literal(path.split("/").join("\\")) +
     "; $relative=" +
     literal(relative) +
-    "; " +
-    scripts[action]
+    "; "
   );
+}
+export function windowsCommand(action: keyof typeof scripts, path: string, relative = "") {
+  if ((action === "removeFile" || action === "size") && !relative) throw Error("Missing file");
+  return commandPrefix(path, relative) + scripts[action];
 }
 export async function windowsAction(action: keyof typeof scripts, path: string, relative = "") {
   const command = windowsCommand(action, path, relative);
@@ -155,12 +158,21 @@ export function windowsFileCommand(
   change?: FileChange,
 ) {
   const command =
-    windowsCommand("inspect", root, path) +
+    commandPrefix(root, path) +
+    (change?.action === "Move to Trash…" ? recycleSetup : "") +
+    scripts.inspect +
     "\nif ($item.PSIsContainer -ne " +
     (folder ? "$true" : "$false") +
     ") { throw 'File type changed' }\n";
   if (!change) return command + "$stamp";
   const { action, to, stamp } = change;
+  const verify =
+    "if ($stamp -cne " + literal(stamp) + ") { throw 'File changed on disk. Try again.' }\n";
+  if (action === "Move to Trash…") {
+    if (!path || !stamp || to || hostPath(root, true).startsWith("//"))
+      throw Error("Recycle Bin unavailable");
+    return command + verify + "[Recycle]::Move($item.FullName)";
+  }
   const create = action === "New File…" || action === "New Folder…";
   const name = to.split("/").pop()!;
   checkWindowsName(name);
@@ -186,9 +198,7 @@ export function windowsFileCommand(
   }
   return (
     command +
-    "if ($stamp -cne " +
-    literal(stamp) +
-    ") { throw 'File changed on disk. Try again.' }\n" +
+    verify +
     "$dest = [IO.Path]::Combine(" +
     (create ? "$item.FullName" : "[IO.Path]::GetDirectoryName($item.FullName)") +
     "," +

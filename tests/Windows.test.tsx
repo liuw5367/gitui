@@ -72,3 +72,17 @@ test("Windows file operations protect the parent and keep names and stamps out o
     windowsFileCommand(root, "", true, { action: "New File…", stamp, to: "new.txt" }),
   ).toContain("CreateNew");
 });
+
+test("Windows recycling requires an inspected local item and never invokes permanent deletion", () => {
+  const change = { action: "Move to Trash…" as const, stamp: "before", to: "" };
+  for (const folder of [true, false]) {
+    const command = windowsFileCommand("C:/repo", "sample", folder, change);
+    expect(command).toContain("PreDeleteItem");
+    expect(command).toContain("TSF_DELETE_RECYCLE_IF_POSSIBLE");
+    expect(command.includes("::Delete(")).toBe(false);
+    expect(command.includes("Remove-Item")).toBe(false);
+  }
+  expect(() => windowsFileCommand("C:/repo", "", true, change)).toThrow();
+  expect(() => windowsFileCommand("//server/share", "a", false, change)).toThrow();
+  expect(() => windowsFileCommand("C:/repo", "a", false, { ...change, stamp: "" })).toThrow();
+});

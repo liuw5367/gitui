@@ -28,16 +28,15 @@ export function fileMenu(w: Workbench) {
         if (!w.writing() && !w.fileRequest()) onSelect();
       },
     });
-    const request = (action: Operation): MenuItem | false =>
-      (!windows || action !== "Move to Trash…") && {
-        label: t(action),
-        shortcut: tab ? undefined : workingFileKeys(settings().keys).get(action),
-        disabled: busy,
-        destructive: action === "Move to Trash…",
-        onSelect: () => {
-          if (!w.writing() && !w.fileRequest()) w.fileRequest.set({ action, path, folder });
-        },
-      };
+    const request = (action: Operation): MenuItem => ({
+      label: t(action),
+      shortcut: tab ? undefined : workingFileKeys(settings().keys).get(action),
+      disabled: busy,
+      destructive: action === "Move to Trash…",
+      onSelect: () => {
+        if (!w.writing() && !w.fileRequest()) w.fileRequest.set({ action, path, folder });
+      },
+    });
     const report = (error: unknown) => w.errors.update((e) => ({ ...e, Files: String(error) }));
     const absolute = w.repo.root + "/" + path;
     const local = folder ? undefined : w.files().find((f) => f.path === path);
