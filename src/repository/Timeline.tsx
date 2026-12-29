@@ -59,8 +59,6 @@ export function Timeline(p: { w: Workbench }) {
     p.w.filterTab.set(tab);
     p.w.filtering.set(true);
   }
-  // 原生 List 预建多屏单元格，离开可见区的行只保留标题和交互。
-  const windowRows = signal({ first: 0, last: 24 });
   const listHeight = signal(0);
   const rowsHeight = () => displayRows().length * layout.historyRow;
   const wide = signal(true);
@@ -664,17 +662,13 @@ export function Timeline(p: { w: Workbench }) {
               const rows = displayRows(),
                 over = hover();
               let first = viewableItems[0].index,
-                last = first,
                 hoverVisible = false;
               for (const { index } of viewableItems) {
                 first = Math.min(first, index);
-                last = Math.max(last, index);
                 if (over && rows[index]?.sha === over) hoverVisible = true;
               }
               if (over && !hoverVisible) hover.set("");
               p.w.historyTop = rows[first]?.sha ?? "";
-              if (first >= windowRows().first + 2 && last <= windowRows().last - 2) return;
-              windowRows.set({ first: first - 6, last: last + 6 });
             }}
             estimatedItemSize={layout.historyRow}
             keyExtractor={(item) => item.sha}
@@ -709,7 +703,7 @@ export function Timeline(p: { w: Workbench }) {
               if (step) move(step, e.modifiers.shift);
             }}
           >
-            {(c, index) => (
+            {(c) => (
               <View
                 class="flex-row items-center px-4 gap-3 hover:bg-black/5 dark:hover:bg-white/10"
                 style={{
@@ -780,103 +774,96 @@ export function Timeline(p: { w: Workbench }) {
                   }
                 >
                   <If
-                    when={index() >= windowRows().first && index() <= windowRows().last}
-                    else={<Label text={c().title || "(no subject)"} size="meta" grow />}
+                    when={showGraph() && lanes().has(c().sha)}
+                    else={
+                      <Icon
+                        name={c().parents.length > 1 ? "GitMerge" : "GitCommitHorizontal"}
+                        color={colors().accent}
+                      />
+                    }
                   >
-                    <If
-                      when={showGraph() && lanes().has(c().sha)}
-                      else={
-                        <Icon
-                          name={c().parents.length > 1 ? "GitMerge" : "GitCommitHorizontal"}
-                          color={colors().accent}
+                    <View
+                      accessibilityLabel="Commit graph"
+                      onMouseEnter={() => hover.set(c().sha)}
+                      onMouseLeave={() => {
+                        if (hover() === c().sha) hover.set("");
+                      }}
+                      tooltip={
+                        <Hint
+                          label={[
+                            describe(c().sha),
+                            ...c().parents.map(
+                              (id, i) =>
+                                t("Parent") +
+                                " " +
+                                (i + 1) +
+                                " · " +
+                                describe(id) +
+                                (i < 2 && c().parents.length > 1 ? (i ? "  ⇧→" : "  ⇧←") : ""),
+                            ),
+                          ].join("\n")}
                         />
                       }
+                      role="image"
+                      testID={"graph:" + shortSha(c().sha)}
+                      onContextMenu={(e) => rowMenu(c(), e)}
                     >
-                      <View
-                        accessibilityLabel="Commit graph"
-                        onMouseEnter={() => hover.set(c().sha)}
-                        onMouseLeave={() => {
-                          if (hover() === c().sha) hover.set("");
-                        }}
-                        tooltip={
-                          <Hint
-                            label={[
-                              describe(c().sha),
-                              ...c().parents.map(
-                                (id, i) =>
-                                  t("Parent") +
-                                  " " +
-                                  (i + 1) +
-                                  " · " +
-                                  describe(id) +
-                                  (i < 2 && c().parents.length > 1 ? (i ? "  ⇧→" : "  ⇧←") : ""),
-                              ),
-                            ].join("\n")}
-                          />
-                        }
-                        role="image"
-                        testID={"graph:" + shortSha(c().sha)}
-                        onContextMenu={(e) => rowMenu(c(), e)}
-                      >
-                        <Graph
-                          index={rawIndex(c().sha)}
-                          focus={focus()}
-                          row={lanes().get(c().sha)!}
-                          width={graphWidth()}
-                          head={c().sha === p.w.headSha()}
-                        />
-                      </View>
-                    </If>
-                    <If when={c().sha === p.w.headSha() || badges().has(c().sha)}>
-                      <RefBadges
-                        lane={lanes().get(c().sha)?.tone}
-                        narrow={narrow()}
-                        showHistory={
-                          p.w.fileScope() ? undefined : (full) => p.w.showRefHistory(full)
-                        }
-                        context={p.w.fileScope() ? undefined : refActions}
+                      <Graph
+                        index={rawIndex(c().sha)}
+                        focus={focus()}
+                        row={lanes().get(c().sha)!}
+                        width={graphWidth()}
                         head={c().sha === p.w.headSha()}
-                        items={badges().get(c().sha) ?? []}
-                        wide={wide()}
                       />
-                    </If>
-                    <If when={stashes().get(c().sha)}>
-                      {(stash) => (
-                        <Label
-                          text={"stash@{" + stash().index + "}"}
-                          tone="accent"
-                          size="small"
-                          bold
-                        />
-                      )}
-                    </If>
-                    <Label text={c().title || "(no subject)"} size="meta" grow />
-                    <If when={showAuthor()}>
-                      <View style={{ width: author.value() }}>
-                        <Label text={c().author} size="meta" tone="muted" />
-                      </View>
-                    </If>
-                    <If when={showDate()}>
-                      <View
-                        style={{ width: dateWidth() }}
-                        tooltip={<Hint label={formatDate(c().time, true, "Absolute")} />}
-                      >
-                        <Label
-                          text={formatDate(
-                            c().time,
-                            false,
-                            wide() ? settings().date : narrow() ? "Relative" : "Compact",
-                          )}
-                          size="meta"
-                          tone="muted"
-                        />
-                      </View>
-                    </If>
-                    <If when={wide()}>
-                      <View style={{ width: shaWidth() }}>
-                        <HistorySha value={stashes().get(c().sha)?.oid ?? c().sha} />
-                      </View>
-                    </If>
+                    </View>
+                  </If>
+                  <If when={c().sha === p.w.headSha() || badges().has(c().sha)}>
+                    <RefBadges
+                      lane={lanes().get(c().sha)?.tone}
+                      narrow={narrow()}
+                      showHistory={p.w.fileScope() ? undefined : (full) => p.w.showRefHistory(full)}
+                      context={p.w.fileScope() ? undefined : refActions}
+                      head={c().sha === p.w.headSha()}
+                      items={badges().get(c().sha) ?? []}
+                      wide={wide()}
+                    />
+                  </If>
+                  <If when={stashes().get(c().sha)}>
+                    {(stash) => (
+                      <Label
+                        text={"stash@{" + stash().index + "}"}
+                        tone="accent"
+                        size="small"
+                        bold
+                      />
+                    )}
+                  </If>
+                  <Label text={c().title || "(no subject)"} size="meta" grow />
+                  <If when={showAuthor()}>
+                    <View style={{ width: author.value() }}>
+                      <Label text={c().author} size="meta" tone="muted" />
+                    </View>
+                  </If>
+                  <If when={showDate()}>
+                    <View
+                      style={{ width: dateWidth() }}
+                      tooltip={<Hint label={formatDate(c().time, true, "Absolute")} />}
+                    >
+                      <Label
+                        text={formatDate(
+                          c().time,
+                          false,
+                          wide() ? settings().date : narrow() ? "Relative" : "Compact",
+                        )}
+                        size="meta"
+                        tone="muted"
+                      />
+                    </View>
+                  </If>
+                  <If when={wide()}>
+                    <View style={{ width: shaWidth() }}>
+                      <HistorySha value={stashes().get(c().sha)?.oid ?? c().sha} />
+                    </View>
                   </If>
                 </If>
               </View>

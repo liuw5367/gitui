@@ -50,8 +50,33 @@ with tempfile.TemporaryDirectory(dir=TEMP) as root:
         else:
             assert result.splitlines()[50] == deep
 
+    # 标题和图、SHA 必须属于同一行，覆盖原生列表预建、翻页及淘汰后回滚。
+    hashes = [sha[:8] for sha in git("log", "-1200", "--format=%H").splitlines()]
     run_steps("""
-await app.setViewport(1140,740)
+await app.setViewport(1320,740)
+const hashes = HASHES
+function checkRows(){
+  const texts = app.texts()
+  const rows = texts.filter(text => text.startsWith("Record "))
+  if(rows.length < 2) throw Error("Missing history rows")
+  // 原生列表会保留少量不连续的屏外缓存行，连续性只检查实际可见区。
+  const list = app.layout("id:history-list")
+  if(!list) throw Error("Missing history list")
+  let visible = 0, previous = -1
+  for(const text of rows){
+    const number = Number(text.slice(7))
+    const sha = hashes[100000-number]
+    if(!texts.includes(sha)) throw Error(text+" missing SHA "+sha)
+    const row = app.layout("id:history-list >> "+text)
+    if(!row || row.y < list.y || row.y + row.height > list.y + list.height) continue
+    if(visible && number !== previous-1) throw Error(text+" discontinuous visible rows")
+    previous = number
+    visible++
+  }
+  if(visible < Math.floor(list.height/28)-1) throw Error("Blank rows in history")
+  const sha = hashes[100000-previous]
+  if(!app.layout("id:graph:"+sha)) throw Error("Missing graph "+sha)
+}
 await app.type("Repository path","ROOT")
 await app.press("Open")
 await app.waitUntil(()=>app.texts().includes("100001") && app.count("Loaded commits 1–200")>0,{timeout:15000})
@@ -71,14 +96,19 @@ await app.waitUntil(()=>app.texts().includes("Record 099999") && app.texts().inc
 await app.press("Expand linear history")
 await app.waitUntil(()=>!app.texts().includes("12 commits"))
 await app.press("Changes")
+await app.scroll("id:history-list",1120)
+await app.wait(300)
+checkRows()
 for(const range of ["1–400","1–600","201–800","401–1000"]){
   await app.scroll("id:history-list",5600)
   await app.wait(450)
   if(!app.count("Loaded commits "+range)) await app.scroll("id:history-list",5600)
   await app.waitUntil(()=>!!app.count("Loaded commits "+range))
+  checkRows()
 }
 await app.scroll("id:history-list",-17000)
 await app.waitUntil(()=>!!app.count("Loaded commits 201–800")||!!app.count("Loaded commits 1–600"))
+checkRows()
 await app.press("Branches")
 await app.press("Locate refs/heads/deep")
 await app.waitUntil(()=>app.texts().includes("Record 009950"),{timeout:15000})
@@ -92,6 +122,8 @@ await app.waitFor("Show less")
 await app.waitUntil(()=>app.texts().some(v=>v.startsWith("group/ref-000, main, group/ref-001") && v.endsWith("deep")))
 await app.press("Compare revision")
 await app.chooseMenuItem("Compare with HEAD")
+await app.waitFor("tracked.txt")
+await app.press("tracked.txt")
 await app.waitUntil(()=>app.texts().includes("Record 000000") && app.texts().includes("Record 100000"))
 await app.press("Exit comparison")
 await app.waitFor("Compare revision")
@@ -112,5 +144,5 @@ await app.press("History back")
 await app.waitUntil(()=>app.value("Search commits")==="Record 099" && app.texts().includes("1000") && !!app.layout("Compare revision"),{timeout:15000})
 await app.press("History forward")
 await app.waitUntil(()=>app.texts().includes("Record 100000") && app.texts().includes("100001"),{timeout:15000})
-""".replace("ROOT",root),env=ENV)
+""".replace("ROOT",root).replace("HASHES",str(hashes)),env=ENV)
     assert not git("status", "--porcelain")
