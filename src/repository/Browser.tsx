@@ -341,11 +341,17 @@ export function Browser() {
       return;
     }
     const rows = entries();
-    status.visible(
-      visibleIndices()
-        .map((i) => rows[i])
-        .filter(Boolean),
-    );
+    const visible = visibleIndices()
+      .map((i) => rows[i])
+      .filter(Boolean);
+    let active = true;
+    // 在响应式更新结束后启动进程，避免列表重新布局时销毁仍在读取的 Git 子进程。
+    void Promise.resolve().then(() => {
+      if (active) status.visible(visible);
+    });
+    return () => {
+      active = false;
+    };
   });
   const nav = listNavigation(
     entries,
