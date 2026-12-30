@@ -435,6 +435,7 @@ export function diffActions(
   );
   function menu(item: Target) {
     const entries: string[] = [];
+    const changes: string[] = [];
     const action = (id: string) => ({ id, label: t(id) });
     const disk = editableFile();
     if (disk) {
@@ -449,7 +450,7 @@ export function diffActions(
       if (!w.lists().staging && writable() && lineIds()?.size && anchor(item) >= 0) {
         const group = edits().groups[anchor(item)];
         if (group?.length && [...lineIds()!].every((id) => group.includes(id)))
-          entries.push(allIncluded(group) ? "Exclude Entire Change" : "Include Entire Change");
+          changes.push(allIncluded(group) ? "Exclude Entire Change" : "Include Entire Change");
       }
     }
     const copies = item.hunk === undefined ? [action("Copy text")] : [];
@@ -490,10 +491,11 @@ export function diffActions(
       items.push({ id: "new-list", label: t("New Changelist…") });
     }
     return buttonGroups(
-      entries.map(action),
-      copies,
+      changes.map(action),
       items,
       writable() && !index() && narrow() ? [{ ...action("Discard…"), destructive: true }] : [],
+      entries.map(action),
+      copies,
     );
   }
   const menuItems = computed(() => {
@@ -696,6 +698,7 @@ export function diffActions(
             <If when={confirm()}>
               <Button
                 small
+                tone="negative"
                 label="Discard changes"
                 icon="Check"
                 disabled={busy()}
@@ -728,7 +731,7 @@ export function diffActions(
                         : "Plus"
                       : allIncluded(includedIds(item()))
                         ? "Minus"
-                        : "Check"
+                        : "Plus"
                   }
                   disabled={
                     busy() ||
@@ -760,7 +763,6 @@ export function diffActions(
                 />
               </If>
             </If>
-            <Button compact label="Clear selection" icon="X" action={clear} />
           </View>
         )}
       </If>
