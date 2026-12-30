@@ -97,10 +97,17 @@ function Command(p: {
     (c.stderr ?? "");
   return (
     <View class="gap-2">
-      <View class="flex-row items-start gap-2">
-        <View class="flex-1 min-w-0">
+      <View
+        class="flex-row items-center gap-2 pl-2 pr-2 rounded-md"
+        style={{
+          backgroundColor: colors().toolbar,
+          borderWidth: 1,
+          borderColor: colors().line,
+        }}
+      >
+        <View class="flex-1 min-w-0 py-1.5">
           <Selectable>
-            <Text style={{ fontFamily: monoFamily, fontSize: type.meta, color: colors().ink }}>
+            <Text style={{ fontFamily: monoFamily, fontSize: type.body, color: colors().ink }}>
               <Each of={commandParts(c.command)}>
                 {(part) => (
                   <Text
@@ -116,7 +123,6 @@ function Command(p: {
             </Text>
           </Selectable>
         </View>
-        <CopyButton tiny label="Copy command" text={c.command} />
         <If when={c.code !== undefined && c.code !== 0}>
           <Label
             text={c.code === null ? t("Stopped") : t("Exit") + " " + c.code}
@@ -124,6 +130,7 @@ function Command(p: {
             size="meta"
           />
         </If>
+        <CopyButton tiny label="Copy command" text={c.command} />
       </View>
       <If when={!!combined}>
         <If when={!bad}>
@@ -295,16 +302,16 @@ export function OutputLog(p: {
                 {(operation) => (
                   <View
                     testID={"operation-" + operation().id}
-                    class="gap-1 py-2"
+                    class="gap-1"
                     style={{ borderBottomWidth: 1, borderColor: colors().line }}
                   >
-                    <View class="flex-row items-center gap-2 pl-3 pr-2">
+                    <View class="flex-row items-center gap-2 pl-3 pr-2 hover:bg-black/5 dark:hover:bg-white/10">
                       <View
                         role="button"
                         accessibilityLabel={
                           isOpen(operation()) ? "Collapse operation" : "Expand operation"
                         }
-                        class="flex-1 flex-row items-center gap-2 py-0.5 rounded-md active:opacity-60"
+                        class="flex-1 flex-row items-center gap-2 py-2 active:opacity-60"
                         onPress={() => fold(operation())}
                       >
                         <Icon
@@ -354,7 +361,7 @@ export function OutputLog(p: {
                         key={(command) => command.id + ":" + command.code + ":" + operation().state}
                       >
                         {(command) => (
-                          <View class="px-3">
+                          <View class="pl-3 pr-2">
                             <Command
                               command={command()}
                               failed={operation().state === "Failed"}
@@ -387,6 +394,7 @@ export function OutputLog(p: {
                           </Selectable>
                         </View>
                       </If>
+                      <View style={{ height: 4 }} />
                     </If>
                   </View>
                 )}

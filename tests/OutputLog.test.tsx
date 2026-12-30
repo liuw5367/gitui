@@ -1,4 +1,4 @@
-import { test, expect } from "nsh/test";
+import { test, expect, open } from "nsh/test";
 import {
   commandParts,
   formatCommand,
@@ -11,6 +11,19 @@ import {
 } from "../src/git/commandLog";
 import { formatDuration, formatTimestamp } from "../src/settings/format";
 import { Workbench } from "../src/repository/workbench";
+
+test("console operation header responds at its edge and command copy does not fold it", async () => {
+  const app = await open("./OutputLogPreview.tsx", { platform: "macos", width: 850, height: 420 });
+  await app.waitFor("Copy command");
+  expect(app.texts()).toContain("Exit 1");
+  await app.press("Copy command");
+  expect(app.clipboard()).toBe("git merge topic");
+  await app.press("Collapse operation", { position: { x: 300, y: 1 } });
+  await app.waitFor("Expand operation");
+  expect(app.count("Copy command")).toBe(0);
+  await app.press("Expand operation", { position: { x: 300, y: 1 } });
+  await app.waitFor("Copy command");
+});
 
 test("commands quote arguments, redact URL credentials and classify parts", () => {
   const command = formatCommand([
