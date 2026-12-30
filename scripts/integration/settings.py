@@ -23,7 +23,8 @@ def add(name, subject):
     git("add",name)
     git("commit","-qm",subject)
 
-with tempfile.TemporaryDirectory(dir=TEMP,prefix="gitui-settings-") as folder:
+# 保持临时仓库完整路径在欢迎页 56 字符的显示范围内，便于精确核对扫描结果。
+with tempfile.TemporaryDirectory(dir=TEMP,prefix="zs-") as folder:
     root=Path(folder)
     repo=root/"工作 repo"
     alias=Path("/tmp")/root.name/repo.name
@@ -89,7 +90,7 @@ await app.press("Split")
 await app.press("Character")
 await app.press("Updates")
 await app.press("View licenses")
-await app.waitUntil(()=>app.texts().some(t=>t.startsWith("MIT License") && t.includes("Copyright (c) 2026 liuw") && t.includes("Morris Liu") && t.includes("Cole Bemis")))
+await app.waitUntil(()=>app.texts().some(t=>t.startsWith("MIT License") && t.includes("Copyright (c) 2026 liuw") && t.includes("native-shell/nsh-ui") && !t.includes("Morris Liu") && t.includes("Cole Bemis")))
 await app.press("Hide licenses")
 await app.press("Never")
 await app.waitUntil(()=>app.texts().includes("Only checks when you request it."))
