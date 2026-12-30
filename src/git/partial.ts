@@ -151,7 +151,7 @@ export async function partial(
         "--binary",
         "--full-index",
         "--",
-        ":(literal)" + file.path,
+        file.path,
       ]);
       if (!staged || staged.includes("\uFFFD")) throw Error("Cannot safely decode staged changes");
       await git.run(["apply", "--cached", "--reverse", "--check", "--whitespace=nowarn"], {

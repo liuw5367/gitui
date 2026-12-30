@@ -82,7 +82,10 @@ test("discarding net lines unstages the file before changing the worktree", asyn
   const git = new Git(".");
   const writes: string[] = [];
   git.run = async (args) => {
-    if (args[0] === "diff") return preview;
+    if (args[0] === "diff") {
+      if (args.includes("--cached")) expect(args.slice(-2)).toEqual(["--", "a"]);
+      return preview;
+    }
     if (args[0] === "status") return "M  a\0M  b\0";
     if (args[0] === "rev-parse") {
       if (args.includes("--quiet")) throw new GitFailure("rev-parse", 1, "");
