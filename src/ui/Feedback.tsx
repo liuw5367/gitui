@@ -51,7 +51,7 @@ export function Feedback(p: { render: () => JSX.Element }) {
           "toast-close-button-visible": 1,
           "toast-width": 440,
           "toast-padding-x": 10,
-          "toast-padding-y": 3,
+          "toast-padding-y": 8,
           "toast-gap": 6,
           primary: colors().accent,
           "primary-foreground": colors().contrast,
