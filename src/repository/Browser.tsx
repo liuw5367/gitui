@@ -492,7 +492,7 @@ export function Browser() {
                     </View>
                   </If>
                   <View
-                    class="flex-row items-center mb-0.5 rounded-md"
+                    class="flex-row items-center mb-0.5 rounded-md hover:bg-black/5 dark:hover:bg-white/10"
                     style={{
                       backgroundColor: path() === nav.active() ? colors().selected : undefined,
                     }}
@@ -505,7 +505,7 @@ export function Browser() {
                     />
                     <View
                       tooltip={<Hint literal label={path()} />}
-                      class="flex-1 py-2 pr-2 rounded-md hover:bg-black/5 dark:hover:bg-white/10"
+                      class="flex-1 py-2 pr-2"
                       role="button"
                       onPress={() => openResult(path())}
                     >
