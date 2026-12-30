@@ -670,11 +670,7 @@ function SessionToolbar(
   bind("activity", toggleOutput);
   bind("changes", () => panel("Changes"));
   bind("branches", () => panel("Branches"));
-  bind("snapshot", () => {
-    // 保留原有 ⌘4 语义，查看历史版本时只展开侧栏，⇧⌘1 始终回到工作树。
-    w.sidebar.set(true);
-    if (w.tab() !== "Commit") panel("Files");
-  });
+  bind("snapshot", () => panel("Files"));
   cleanup(
     keymap.bind(
       "escape",
