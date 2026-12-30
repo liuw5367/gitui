@@ -1,6 +1,7 @@
 import type { Change } from "./parse";
 import { diff } from "./diff";
-import { changes } from "./changes";
+import { changes, diffFlags } from "./changes";
+import { pending } from "./operation";
 import type { Git } from "./executor";
 
 export interface PatchLine {
@@ -116,16 +117,8 @@ export async function partial(
 ) {
   if (file.status !== "M" || file.source !== (action === "Unstage lines" ? "index" : "work"))
     throw Error("Select a modified tracked file");
-  if (
-    file.baseline &&
-    (action !== "Discard lines" ||
-      (await changes(git)).some(
-        (f) => f.source === "index" && (f.path === file.path || f.oldPath === file.path),
-      ))
-  )
-    throw Error(
-      "Selected changes overlap externally staged changes. Use Staging mode or unstage them first.",
-    );
+  if (file.baseline && action !== "Discard lines")
+    throw Error("Use Staging mode to change the index.");
   const current = await diff(git, file, null, context, false);
   if (current.patch !== preview) throw new StalePartialPreview();
   const input = selectedPatch(parsePatch(preview), ids, action !== "Stage lines");
@@ -136,5 +129,54 @@ export async function partial(
     ...(action === "Stage lines" ? [] : ["--reverse"]),
   ];
   await git.run([...args, "--check"], { input });
-  await git.run(args, { input });
+  // Changelists 展示 HEAD 到工作树的净差异。先撤销该文件的暂存，保留未选中的工作树内容。
+  let staged = "";
+  if (file.baseline && action === "Discard lines") {
+    const rows = await changes(git);
+    if (rows.some((f) => f.source === "conflict")) throw Error("Resolve conflicts first");
+    const overlap = rows.filter(
+      (f) => f.source === "index" && (f.path === file.path || f.oldPath === file.path),
+    );
+    if (overlap.length) {
+      if (overlap.length !== 1 || overlap[0].status !== "M" || overlap[0].path !== file.path)
+        throw Error("Use whole-file actions for staged renames or type changes.");
+      if (await pending(git)) throw Error("Finish the current Git operation first.");
+      const head = (await git.run(["rev-parse", "--verify", "HEAD"])).trim();
+      const base = (await git.run(["rev-parse", "--verify", file.baseline])).trim();
+      if (head !== base) throw new StalePartialPreview();
+      staged = await git.run([
+        "diff",
+        "--cached",
+        ...diffFlags,
+        "--binary",
+        "--full-index",
+        "--",
+        ":(literal)" + file.path,
+      ]);
+      if (!staged || staged.includes("\uFFFD")) throw Error("Cannot safely decode staged changes");
+      await git.run(["apply", "--cached", "--reverse", "--check", "--whitespace=nowarn"], {
+        input: staged,
+      });
+    }
+  }
+  if (!staged) {
+    await git.run(args, { input });
+    return;
+  }
+  const indexArgs = ["apply", "--cached", "--whitespace=nowarn"];
+  await git.run([...indexArgs, "--reverse"], { input: staged });
+  try {
+    await git.run(args, { input });
+  } catch (error) {
+    // 工作树写入失败时恢复原暂存补丁，避免留下意外的取消暂存。
+    try {
+      await git.run([...indexArgs, "--check"], { input: staged });
+      await git.run(indexArgs, { input: staged });
+    } catch (restoreError) {
+      throw Error(
+        "Could not restore staged changes: " + String(restoreError) + " · " + String(error),
+      );
+    }
+    throw error;
+  }
 }

@@ -74,6 +74,65 @@ test("native ranges map both sides, skip context and check offsets after gaps", 
 });
 
 import { Git } from "../src/git/executor";
+import { GitFailure } from "../src/git/executor";
+
+test("discarding net lines unstages the file before changing the worktree", async () => {
+  const preview =
+    "diff --git a/a b/a\nindex 123..456 100644\n--- a/a\n+++ b/a\n@@ -1 +1 @@\n-old\n+new\n";
+  const git = new Git(".");
+  const writes: string[] = [];
+  git.run = async (args) => {
+    if (args[0] === "diff") return preview;
+    if (args[0] === "status") return "M  a\0M  b\0";
+    if (args[0] === "rev-parse") {
+      if (args.includes("--quiet")) throw new GitFailure("rev-parse", 1, "");
+      return "head";
+    }
+    if (args[0] === "apply" && !args.includes("--check"))
+      writes.push(args.includes("--cached") ? "index" : "worktree");
+    return "";
+  };
+  await partial(
+    git,
+    { path: "a", source: "work", status: "M", baseline: "head" },
+    preview,
+    3,
+    new Set(parsePatch(preview).blocks[0].lines.map((line) => line.id)),
+    "Discard lines",
+  );
+  expect(writes).toEqual(["index", "worktree"]);
+});
+
+test("failed worktree discard restores the staged patch", async () => {
+  const preview =
+    "diff --git a/a b/a\nindex 123..456 100644\n--- a/a\n+++ b/a\n@@ -1 +1 @@\n-old\n+new\n";
+  const git = new Git(".");
+  const writes: string[] = [];
+  git.run = async (args) => {
+    if (args[0] === "diff") return preview;
+    if (args[0] === "status") return "M  a\0";
+    if (args[0] === "rev-parse") {
+      if (args.includes("--quiet")) throw new GitFailure("rev-parse", 1, "");
+      return "head";
+    }
+    if (args[0] === "apply" && !args.includes("--check")) {
+      if (!args.includes("--cached")) throw Error("worktree changed");
+      writes.push(args.includes("--reverse") ? "unstage" : "restore index");
+    }
+    return "";
+  };
+  await expect(
+    partial(
+      git,
+      { path: "a", source: "work", status: "M", baseline: "head" },
+      preview,
+      3,
+      new Set(parsePatch(preview).blocks[0].lines.map((line) => line.id)),
+      "Discard lines",
+    ),
+  ).rejects.toThrow();
+  expect(writes).toEqual(["unstage", "restore index"]);
+});
 
 test("stale preview stops before apply and final newline needs a whole block", async () => {
   const header = "diff --git a/a b/a\nindex 123..456 100644\n--- a/a\n+++ b/a\n";
