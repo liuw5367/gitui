@@ -29,6 +29,7 @@ import { Button, Label } from "../ui/Controls";
 import { Icon } from "../ui/Icon";
 import { chooseFolder, discover, recent, remember, repositoryPathKeys } from "./open";
 import { MenuTrigger } from "../ui/MenuTrigger";
+import { buttonGroups } from "../ui/menu";
 import { openDirectory, reveal } from "../reveal";
 
 // App 层关窗时把是否放行交给当前仓库会话，避免直接销毁未保存草稿。
@@ -537,14 +538,13 @@ export function Browser() {
                     <MenuTrigger
                       icon="Ellipsis"
                       accessibilityLabel="Repository actions"
-                      items={[
-                        {
-                          id: "reveal",
-                          label: t(revealLabel),
-                        },
-                        { id: "open", label: t("Open path") },
-                        ...(recent() ? [{ id: "remove", label: t("Remove from recent") }] : []),
-                      ]}
+                      items={buttonGroups(
+                        [
+                          { id: "reveal", label: t(revealLabel) },
+                          { id: "open", label: t("Open path") },
+                        ],
+                        recent() ? [{ id: "remove", label: t("Remove from recent") }] : [],
+                      )}
                       onSelect={(event) => {
                         const item = path();
                         if (event.id === "remove") {
