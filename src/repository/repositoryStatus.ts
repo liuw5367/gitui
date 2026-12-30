@@ -36,16 +36,15 @@ async function inspect(git: Git) {
   return { ...info, operation: op?.kind };
 }
 type Summary = Awaited<ReturnType<typeof inspect>>;
-export function badges(s: Summary) {
-  return [
-    s.changed && "±" + s.changed,
-    s.ahead && "↑" + s.ahead,
-    s.behind && "↓" + s.behind,
-    s.conflicts && "⚠ " + s.conflicts,
-    s.operation && t(s.operation),
-  ]
-    .filter(Boolean)
-    .join("  ");
+export function badges(s: Summary): { text: string; tone: "positive" | "negative" | "modified" }[] {
+  const result: ReturnType<typeof badges> = [];
+  const changeTone = s.conflicts ? "negative" : "modified";
+  if (s.changed) result.push({ text: "±" + s.changed, tone: changeTone });
+  if (s.ahead) result.push({ text: "↑" + s.ahead, tone: "positive" });
+  if (s.behind) result.push({ text: "↓" + s.behind, tone: "negative" });
+  if (s.conflicts) result.push({ text: "⚠ " + s.conflicts, tone: "negative" });
+  if (s.operation) result.push({ text: t(s.operation), tone: changeTone });
+  return result;
 }
 
 export function repositoryStatus() {

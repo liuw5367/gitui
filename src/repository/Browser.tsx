@@ -527,11 +527,13 @@ export function Browser() {
                           {(s) => (
                             <>
                               <Label size="meta" tone="muted" text={shortPath(s().branch, 19)} />
-                              <Label
-                                size="meta"
-                                tone={s().conflicts ? "negative" : "modified"}
-                                text={badges(s())}
-                              />
+                              <View class="flex-row items-center gap-1.5">
+                                <Each of={badges(s())}>
+                                  {(badge) => (
+                                    <Label size="meta" tone={badge().tone} text={badge().text} />
+                                  )}
+                                </Each>
+                              </View>
                             </>
                           )}
                         </If>
