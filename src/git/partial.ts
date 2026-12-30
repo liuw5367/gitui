@@ -72,6 +72,43 @@ export function parsePatch(patch: string): PartialPatch {
 
 export const changed = (line: PatchLine) => line.raw[0] !== " ";
 
+// 丢弃替换行时恢复对应旧行。等长替换按行序配对，长度不同时须选中整个替换的一侧。
+export function discardPatch(patch: PartialPatch, selection: Set<number>) {
+  const ids = new Set(selection);
+  const blocks = patch.blocks.map((block) => {
+    const lines: PatchLine[] = [];
+    for (let i = 0; i < block.lines.length;) {
+      if (!changed(block.lines[i])) {
+        lines.push(block.lines[i++]);
+        continue;
+      }
+      const edits: PatchLine[] = [];
+      while (i < block.lines.length && changed(block.lines[i])) edits.push(block.lines[i++]);
+      const old = edits.filter((line) => line.raw[0] === "-");
+      const next = edits.filter((line) => line.raw[0] === "+");
+      if (!old.length || !next.length || !edits.some((line) => ids.has(line.id))) {
+        lines.push(...edits);
+      } else if (old.length === next.length) {
+        // 按配对顺序排列补丁，未选中的新行保留在原位置。
+        for (let j = 0; j < old.length; j++) {
+          if (ids.has(old[j].id) || ids.has(next[j].id)) {
+            ids.add(old[j].id);
+            ids.add(next[j].id);
+          }
+          lines.push(old[j], next[j]);
+        }
+      } else if (old.every((line) => ids.has(line.id)) || next.every((line) => ids.has(line.id))) {
+        for (const line of edits) ids.add(line.id);
+        lines.push(...edits);
+      } else {
+        throw Error("Select the whole replacement to discard it safely.");
+      }
+    }
+    return { ...block, lines };
+  });
+  return selectedPatch({ ...patch, blocks }, ids, true);
+}
+
 export function selectedPatch(patch: PartialPatch, ids: Set<number>, reverse: boolean) {
   let result = patch.header,
     offset = 0;
@@ -121,7 +158,11 @@ export async function partial(
     throw Error("Use Staging mode to change the index.");
   const current = await diff(git, file, null, context, false);
   if (current.patch !== preview) throw new StalePartialPreview();
-  const input = selectedPatch(parsePatch(preview), ids, action !== "Stage lines");
+  const parsed = parsePatch(preview);
+  const input =
+    action === "Discard lines"
+      ? discardPatch(parsed, ids)
+      : selectedPatch(parsed, ids, action !== "Stage lines");
   const args = [
     "apply",
     "--whitespace=nowarn",

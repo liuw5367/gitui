@@ -1,5 +1,5 @@
 import { expect, test } from "nsh/test";
-import { partial, parsePatch, selectedPatch } from "../src/git/partial";
+import { discardPatch, partial, parsePatch, selectedPatch } from "../src/git/partial";
 import { stagingLineMap, type DiffPart } from "../src/ui/diff/combined";
 
 test("net diff keeps original edit order after staging changes at shifted lines", () => {
@@ -29,6 +29,30 @@ test("partially selected edits preserve the untouched source on each side", () =
   expect(add.endsWith("@@ -1,3 +1,4 @@\n keep\n old\n+new\n end\n")).toBe(true);
   const undo = selectedPatch(patch, new Set([rows[1].id]), true);
   expect(undo.endsWith("@@ -1,4 +1,3 @@\n keep\n-old\n new\n end\n")).toBe(true);
+});
+
+test("discard restores the old side of a selected replacement", () => {
+  const header = "diff --git a/a b/a\nindex 123..456 100644\n--- a/a\n+++ b/a\n";
+  const patch = parsePatch(header + "@@ -1,4 +1,4 @@\n keep\n-old1\n-old2\n+new1\n+new2\n end\n");
+  const rows = patch.blocks[0].lines;
+  const result = discardPatch(patch, new Set([rows[4].id]));
+  expect(result.endsWith("@@ -1,4 +1,4 @@\n keep\n new1\n-old2\n+new2\n end\n")).toBe(true);
+  expect(discardPatch(patch, new Set([rows[1].id])).includes("-old1\n+new1\n new2\n")).toBe(true);
+});
+
+test("discard handles pure changes and rejects ambiguous partial replacements", () => {
+  const header = "diff --git a/a b/a\nindex 123..456 100644\n--- a/a\n+++ b/a\n";
+  for (const body of ["@@ -0,0 +1 @@\n+new\n", "@@ -1 +0,0 @@\n-old\n"]) {
+    const patch = parsePatch(header + body);
+    const result = discardPatch(patch, new Set([patch.blocks[0].lines[0].id]));
+    expect(parsePatch(result).blocks[0].lines[0].raw).toBe(patch.blocks[0].lines[0].raw);
+  }
+  const patch = parsePatch(header + "@@ -1,2 +1,3 @@\n-a\n-b\n+x\n+y\n+z\n");
+  const rows = patch.blocks[0].lines;
+  expect(() => discardPatch(patch, new Set([rows[2].id]))).toThrow();
+  expect(discardPatch(patch, new Set([rows[0].id, rows[1].id]))).toBe(
+    header + "@@ -1,2 +1,3 @@\n-a\n-b\n+x\n+y\n+z\n",
+  );
 });
 
 test("empty sides use the preceding line number in either direction", () => {
