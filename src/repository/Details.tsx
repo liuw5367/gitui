@@ -65,6 +65,18 @@ export function Details(p: { w: Workbench; gutter: number }) {
     <If when={w.selected()}>
       {(commit) => (
         <>
+          <If when={!w.range()}>
+            <View class="flex-row items-center gap-1">
+              <Label grow bold text={t(w.selectedStash() ? "Stash" : "Commit")} />
+              <Button
+                compact
+                small
+                icon="X"
+                label="Close commit details"
+                action={() => w.leaveCommit()}
+              />
+            </View>
+          </If>
           <If when={w.range()}>{(range) => <Comparison w={w} range={range()} />}</If>
           <If when={!w.range() && w.picked().length > 1}>
             <View class="gap-1">
