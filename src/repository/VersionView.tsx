@@ -308,7 +308,11 @@ export function VersionView(p: { w: Workbench; request: Request }) {
       <View
         onLayout={(e) => narrow.set(e.bounds.size.width < 600)}
         class="flex-row items-center px-3 gap-2 h-10"
-        style={{ backgroundColor: colors().toolbar }}
+        style={{
+          backgroundColor: colors().toolbar,
+          borderBottomWidth: 1,
+          borderColor: colors().line,
+        }}
       >
         <View class="flex-1 min-w-0">
           <View class="flex-row items-center gap-2">

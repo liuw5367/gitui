@@ -49,6 +49,10 @@ export function Feedback(p: { render: () => JSX.Element }) {
         tokens={{
           "toast-placement": 4,
           "toast-close-button-visible": 1,
+          "toast-width": 440,
+          "toast-padding-x": 10,
+          "toast-padding-y": 3,
+          "toast-gap": 6,
           primary: colors().accent,
           "primary-foreground": colors().contrast,
           border: colors().line,
@@ -59,6 +63,7 @@ export function Feedback(p: { render: () => JSX.Element }) {
         <Content />
         <Toaster
           timer={false}
+          closeStyle={{ alignSelf: "center", marginTop: 0, marginEnd: 0 }}
           visibleToasts={1}
           offset={{ bottom: 20 }}
           toastStyle={{

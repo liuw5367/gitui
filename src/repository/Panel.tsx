@@ -679,16 +679,6 @@ export function Panel(p: { openLinked: (path: string) => void; w: Workbench; wid
         <FilesPanel w={w} gutter={gutter} />
       </If>
       <If when={w.tab() === "Commit"}>
-        <View class="flex-row items-center px-2 gap-2">
-          <Label grow bold text={t(w.selectedStash() ? "Stash" : "Commit")} />
-          <Button
-            compact
-            tiny
-            icon="X"
-            label="Close commit details"
-            action={() => w.switchPanel("Files")}
-          />
-        </View>
         <If when={!patch()}>
           <Details w={w} gutter={gutter} />
         </If>

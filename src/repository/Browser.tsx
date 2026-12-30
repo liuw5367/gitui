@@ -7,7 +7,7 @@ import { readWorkspace } from "./workspaceState";
 import { FeedbackContext } from "../ui/Feedback";
 import { exitController } from "./exit";
 import { diagnostic } from "../diagnostics";
-import { absoluteFolder, hostPath, repositoryKey } from "../platform";
+import { absoluteFolder, hostPath, repositoryKey, revealLabel } from "../platform";
 import { listNavigation, pickerEscape } from "../ui/listNavigation";
 import { appName } from "../appInfo";
 import { footer, Heading, shade, surface, dialogField } from "../ui/Dialog";
@@ -28,11 +28,14 @@ import { Git } from "../git/executor";
 import { Button, Label } from "../ui/Controls";
 import { Icon } from "../ui/Icon";
 import { chooseFolder, discover, recent, remember, repositoryPathKeys } from "./open";
+import { MenuTrigger } from "../ui/MenuTrigger";
+import { openDirectory, reveal } from "../reveal";
 
 // App 层关窗时把是否放行交给当前仓库会话，避免直接销毁未保存草稿。
 export const exitGuard = signal<((proceed: () => void) => void) | null>(null);
 
 export function Browser() {
+  const notify = FeedbackContext();
   const preferences = settingsOpen;
   cleanup(() => preferences.set(false));
   function openPreferences(page = "General") {
@@ -488,7 +491,12 @@ export function Browser() {
                       />
                     </View>
                   </If>
-                  <View class="flex-row items-center gap-2 mb-0.5">
+                  <View
+                    class="flex-row items-center mb-0.5 rounded-md"
+                    style={{
+                      backgroundColor: path() === nav.active() ? colors().selected : undefined,
+                    }}
+                  >
                     <Button
                       compact
                       icon={starred() ? "StarFilled" : "Star"}
@@ -497,15 +505,17 @@ export function Browser() {
                     />
                     <View
                       tooltip={<Hint literal label={path()} />}
-                      class="flex-1 py-2 px-2 rounded-md hover:bg-black/5 dark:hover:bg-white/10"
-                      style={{
-                        backgroundColor: path() === nav.active() ? colors().selected : undefined,
-                      }}
+                      class="flex-1 py-2 pr-2 rounded-md hover:bg-black/5 dark:hover:bg-white/10"
                       role="button"
                       onPress={() => openResult(path())}
                     >
                       <View class="flex-row gap-2 items-center">
-                        <Label text={shortPath(path().split("/").pop()!, 24)} bold grow />
+                        <View class="flex-row items-center gap-1 flex-1 min-w-0">
+                          <Label text={shortPath(path().split("/").pop()!, 24)} bold />
+                          <If when={current()?.root === path()}>
+                            <Icon name="Check" size={14} color={colors().accent} />
+                          </If>
+                        </View>
                         <If when={info()}>
                           {(s) => (
                             <>
@@ -524,21 +534,29 @@ export function Browser() {
                       </View>
                       <Label text={shortPath(path(), 56)} size="meta" tone="muted" />
                     </View>
-                    <If when={current()?.root === path()}>
-                      <Icon name="Check" size={14} color={colors().accent} />
-                    </If>
-                    <If when={recent()}>
-                      <Button
-                        compact
-                        icon="X"
-                        label="Forget repository"
-                        action={() => {
-                          const item = path();
+                    <MenuTrigger
+                      icon="Ellipsis"
+                      accessibilityLabel="Repository actions"
+                      items={[
+                        {
+                          id: "reveal",
+                          label: t(revealLabel),
+                        },
+                        { id: "open", label: t("Open path") },
+                        ...(recent() ? [{ id: "remove", label: t("Remove from recent") }] : []),
+                      ]}
+                      onSelect={(event) => {
+                        const item = path();
+                        if (event.id === "remove") {
                           if (stars().includes(item)) star(item);
                           save(paths().filter((p) => p !== item));
-                        }}
-                      />
-                    </If>
+                        } else {
+                          const operation =
+                            event.id === "reveal" ? reveal([item]) : openDirectory(item);
+                          void operation.catch((error) => notify(String(error), "error"));
+                        }
+                      }}
+                    />
                   </View>
                 </View>
               );
