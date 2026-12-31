@@ -1,5 +1,5 @@
-import { windowsAction } from "../windows";
-import { absoluteFolder, macTools, windows } from "../platform";
+import { perform } from "./fileOperation";
+import { absoluteFolder } from "../platform";
 import {
   checkTree,
   checkState,
@@ -8,7 +8,7 @@ import {
   type CommitPlan,
   type ReviewedCommit,
 } from "./commitScope";
-import { run } from "process";
+
 import { commitParts } from "./commitParts";
 import { changes, diffFlags, workingChanges } from "./changes";
 import { pending } from "./operation";
@@ -197,7 +197,7 @@ export function canRollback(file: Change) {
 export async function changeFiles(git: Git, files: Change[], action: string, directory?: string) {
   if (!files.length) throw Error("Check files first");
   if (
-    (action === "Delete" || action === "Reset" || action === "Discard Changes") &&
+    (action === "Move to Trash" || action === "Reset" || action === "Discard Changes") &&
     (await pending(git))
   )
     throw Error("Finish the current Git operation first.");
@@ -288,7 +288,7 @@ export async function changeFiles(git: Git, files: Change[], action: string, dir
     return "";
   }
   if (
-    action === "Delete" &&
+    action === "Move to Trash" &&
     absoluteFolder(git.path) &&
     files.every(
       (f) =>
@@ -296,19 +296,16 @@ export async function changeFiles(git: Git, files: Change[], action: string, dir
         !f.path.split("/").some((part) => part.toLowerCase() === ".git"),
     )
   ) {
-    if (windows) {
-      for (const name of names) await windowsAction("removeFile", git.path, name);
-      return;
+    const failed: string[] = [];
+    for (const path of names) {
+      try {
+        const stamp = await git.fileStamp(path, false);
+        await perform(git, { path, folder: false, action: "Move to Trash…", stamp }, "");
+      } catch (error) {
+        failed.push(path + " · " + String(error));
+      }
     }
-    // 不加递归选项，因此即使目标在确认后变成目录，也不会删除其内容。
-    const result = await run(
-      macTools.remove,
-      ["--", ...names.map((name) => git.path + "/" + name)],
-      {
-        timeoutMs: 10000,
-      },
-    );
-    if (result.code !== 0) throw Error(result.stderr || "Could not delete untracked files");
+    if (failed.length) throw Error(failed.join("\n"));
     return;
   }
   if (action === "Stage" && files.every((f) => f.source === "work" || f.source === "untracked"))

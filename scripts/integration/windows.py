@@ -120,8 +120,8 @@ async function probe() {
     check((await scan(root)).found, [root]);
     check(JSON.parse(await windowsAction("folders",root)), ["empty"]);
     check(JSON.parse(await windowsAction("size",root,FILE_NAME)).size, 8);
-    await windowsAction("removeFile",root,"delete-me");
-    check(await windowsAction("removeFile",root,"empty").then(() => false, () => true), true);
+    await configured.changeFile("delete-me","","Move to Trash…",false,await configured.fileStamp("delete-me",false));
+    check(await configured.fileStamp("empty",false).then(() => false, () => true), true);
   }
   const hookTools = await detect({...system,npx:TOOLS_DIR + (windows ? "/npx.cmd" : "/npx")});
   check(await toolVersion(hookTools,"npx"),"fixture-npx");

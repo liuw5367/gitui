@@ -16,7 +16,7 @@ export function DiscardDialog(p: {
   close: () => void;
   confirm: () => void;
 }) {
-  const title = () => t(p.trash ? "Delete untracked files?" : "Discard selected changes?");
+  const title = () => t(p.trash ? "Move untracked files to Trash?" : "Discard selected changes?");
   const index = new Set(p.files.filter((f) => f.source === "index").map((f) => f.path));
   const staged = index.size > 0;
   const work = p.files.some((f) => f.source === "work" && !index.has(f.path));
@@ -67,7 +67,9 @@ export function DiscardDialog(p: {
           text={t("Unselected changes will be preserved. Otherwise the operation will stop.")}
         />
       </If>
-      <Label text={t("Cannot be undone.")} tone="negative" />
+      <If when={!p.trash}>
+        <Label text={t("Cannot be undone.")} tone="negative" />
+      </If>
       <View class="flex-row justify-end gap-2" style={footer()}>
         <Button dialog label="Cancel" action={p.close} />
         <Button
@@ -75,7 +77,7 @@ export function DiscardDialog(p: {
           primary
           tone="negative"
           dialogKey="enter"
-          label={p.trash ? "Delete files" : "Discard Changes"}
+          label={p.trash ? "Move to Trash" : "Discard Changes"}
           disabled={p.disabled}
           action={p.confirm}
         />

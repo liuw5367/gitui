@@ -315,7 +315,7 @@ export function Panel(p: { openLinked: (path: string) => void; w: Workbench; wid
     }
     prompt.set(null);
   }
-  function confirm(action: "Discard Changes" | "Delete", selection: Change[]) {
+  function confirm(action: "Discard Changes" | "Move to Trash", selection: Change[]) {
     if (!changes() || w.pending() || w.writing()) return;
     w.discardAction.set(action);
     w.discard.set(selection);
@@ -586,7 +586,7 @@ export function Panel(p: { openLinked: (path: string) => void; w: Workbench; wid
         ...(file && fresh.length
           ? [
               {
-                ...entry("Delete Untracked Files…", () => confirm("Delete", fresh)),
+                ...entry("Move to Trash…", () => confirm("Move to Trash", fresh)),
                 destructive: true,
               },
             ]

@@ -9,7 +9,7 @@ export function ConfirmDiscard(p: { w: Workbench }) {
       <DiscardDialog
         files={w.discard()}
         staging={w.lists().staging}
-        trash={w.discardAction() === "Delete"}
+        trash={w.discardAction() === "Move to Trash"}
         close={() => w.discard.set([])}
         disabled={!!w.writing() || !!w.pending() || w.busy().includes("Changes")}
         confirm={() => {

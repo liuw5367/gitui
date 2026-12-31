@@ -29,7 +29,9 @@ test("Windows host scripts keep repository and file names out of PowerShell synt
     "/file",
     "a//b",
   ])
-    expect(() => windowsCommand("removeFile", root, path)).toThrow();
+    expect(() =>
+      windowsFileCommand(root, path, false, { action: "Move to Trash…", stamp: "before", to: "" }),
+    ).toThrow();
   expect(() => windowsCommand("scan", "C:relative")).toThrow();
 });
 

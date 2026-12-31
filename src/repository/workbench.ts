@@ -374,7 +374,7 @@ export class Workbench extends Session {
     this.historyAfterWrite = revision;
   }
   discard = signal<Change[]>([]);
-  discardAction = signal<"Delete" | "Discard Changes">("Discard Changes");
+  discardAction = signal<"Move to Trash" | "Discard Changes">("Discard Changes");
   retryPush = signal<PendingPush | null>(null);
   async pushCreated(git: Git, request: PendingPush) {
     this.transfer.set(git);

@@ -100,11 +100,6 @@ public static class OpenWith {
     `
     if ($item.PSIsContainer) { throw 'Not a regular file' }
     @{size=$item.Length} | ConvertTo-Json -Compress`,
-  removeFile:
-    inspect +
-    `
-    if ($item.PSIsContainer) { throw 'Not a regular file' }
-    [IO.File]::Delete($item.FullName)`,
   scan: `
     $queue = New-Object 'System.Collections.Generic.Stack[string]'
     $queue.Push($root)
@@ -159,7 +154,7 @@ export function commandPrefix(path: string, relative: string) {
 export function windowsCommand(action: keyof typeof scripts, path: string, relative = "") {
   if ((action === "open" || action === "chooseApp") && !canOpenWindowsFile(relative))
     throw Error("Unsupported file type");
-  if ((action === "removeFile" || action === "size") && !relative) throw Error("Missing file");
+  if (action === "size" && !relative) throw Error("Missing file");
   return commandPrefix(path, relative) + scripts[action];
 }
 export async function windowsAction(action: keyof typeof scripts, path: string, relative = "") {
