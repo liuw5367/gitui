@@ -1,17 +1,26 @@
-import { Textarea } from "nsh-ui";
+import {
+  Textarea,
+  Switch,
+  NumberInput,
+  InputGroup,
+  InputGroupAddon,
+  Input,
+  Field,
+  FieldLabel,
+  FieldError,
+  Progress,
+  FilterChip,
+  Empty,
+  EmptyHeader,
+  EmptyTitle,
+  Alert,
+  AlertDescription,
+  Separator,
+} from "nsh-ui";
+import { TagMetadata } from "./TagMetadata";
 import { FileManagementChoice } from "../settings/pages/Git";
-import { Switch } from "nsh-ui";
-import { NumberInput } from "nsh-ui";
-import { InputGroup, InputGroupAddon } from "nsh-ui";
-import { Input } from "nsh-ui";
-import { Field, FieldLabel, FieldError } from "nsh-ui";
 import { ResetPaths } from "./ResetPaths";
-import { Progress } from "nsh-ui";
 import { colors } from "../design/theme";
-import { FilterChip } from "nsh-ui";
-import { Empty, EmptyHeader, EmptyTitle } from "nsh-ui";
-import { Alert, AlertDescription } from "nsh-ui";
-import { Separator } from "nsh-ui";
 import { StatusBadge } from "./StatusBadge";
 import { signal, View } from "nsh";
 import { Label } from "./Controls";
@@ -29,6 +38,7 @@ export function ComponentExamples() {
   const applied = signal(true);
   return (
     <View class="gap-3">
+      <Label bold text="Tool paths" />
       <View class="flex-row items-center gap-2">
         <ResetPaths custom reset={() => resets.update((n) => n + 1)} />
         <Label text={"Resets · " + resets()} />
@@ -46,6 +56,7 @@ export function ComponentExamples() {
           <FieldError>Executable not found</FieldError>
         </If>
       </Field>
+      <Label bold text="Preferences" />
       <InputGroup size="sm">
         <Input
           accessibilityLabel="Example shortcut search"
@@ -80,6 +91,7 @@ export function ComponentExamples() {
         Auto stash by default
       </Switch>
       <FileManagementChoice staging={staging()} change={(v) => staging.set(v)} />
+      <Label bold text="Rewrite message" />
       <Textarea
         size="sm"
         accessibilityLabel="Example rewrite message"
@@ -136,6 +148,10 @@ export function ComponentExamples() {
         value={25}
         trackStyle={{ height: 4, backgroundColor: colors().line }}
         indicatorStyle={{ backgroundColor: colors().positive }}
+      />
+      <Label bold text="Annotated tag" />
+      <TagMetadata
+        fields={["Alex <alex@example.com>", "2026-12-31 18:12 +0800", "Release candidate"]}
       />
     </View>
   );

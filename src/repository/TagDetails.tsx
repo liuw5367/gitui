@@ -1,11 +1,11 @@
-import { cleanup, Scroll, signal, Text, View } from "nsh";
+import { cleanup, Scroll, signal, View } from "nsh";
 import type { Ref } from "../git/refs";
 import { t } from "../settings/i18n";
 import { Button, Label } from "../ui/Controls";
-import { Selectable } from "../ui/Copy";
+import { TagMetadata } from "../ui/TagMetadata";
 import { Heading, shade, surface } from "../ui/Dialog";
 import { Sha } from "../ui/Sha";
-import { colors } from "../design/theme";
+
 import type { Workbench } from "./workbench";
 
 export function TagDetails(p: { w: Workbench; tag: Ref }) {
@@ -41,11 +41,7 @@ export function TagDetails(p: { w: Workbench; tag: Ref }) {
         <Sha value={tag.sha} />
         <If when={annotated}>
           <Scroll style={{ height: 170 }}>
-            <Selectable>
-              <Each of={details()}>
-                {(part) => <Text style={{ color: colors().ink }}>{part()}</Text>}
-              </Each>
-            </Selectable>
+            <TagMetadata fields={details()} />
             <Label text={w.errors()["Tag details"] || ""} tone="negative" />
           </Scroll>
         </If>
