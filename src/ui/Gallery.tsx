@@ -1,3 +1,4 @@
+import { CommitDetailsExample } from "./gallery/CommitDetailsExample";
 import { BranchesTagsExample } from "./gallery/BranchesTagsExample";
 import { BranchPickerExample } from "./gallery/BranchPickerExample";
 import { RepositoryPickerExample } from "./gallery/RepositoryPickerExample";
@@ -211,6 +212,14 @@ const pages = [
     name: "Branches & Tags",
     icon: "GitBranch",
     hint: "切换本地、远程与标签，查看引用和附注",
+  },
+  {
+    id: "g12",
+    group: "History",
+    layout: "scroll",
+    name: "Commit Details",
+    icon: "GitCommitHorizontal",
+    hint: "查看合并提交、父提交与文件统计",
   },
   {
     id: "components",
@@ -638,6 +647,9 @@ export function Gallery() {
               </If>
               <If when={page().id === "g11"}>
                 <BranchesTagsExample />
+              </If>
+              <If when={page().id === "g12"}>
+                <CommitDetailsExample />
               </If>
               <If when={page().id === "components"}>
                 <ComponentExamples />
