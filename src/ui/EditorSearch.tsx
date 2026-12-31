@@ -7,7 +7,7 @@ import { Button, Label, fieldStyle } from "./Controls";
 import { Check } from "./Check";
 import { FeedbackContext } from "./Feedback";
 
-export function editorSearch(blocked: () => boolean) {
+export function editorSearch(blocked: () => boolean, readOnly = false) {
   const visible = signal(false),
     query = signal(""),
     replacement = signal(""),
@@ -80,31 +80,33 @@ export function editorSearch(blocked: () => boolean) {
             <Button compact icon="ArrowDown" label="Next match" disabled={empty()} action={next} />
             <Button compact icon="X" label="Close search" action={close} />
           </View>
-          <View class="flex-row items-center gap-1">
-            <Input
-              onCompositionChange={(e) => composing.set(e.composing)}
-              accessibilityLabel="Replace with"
-              class="flex-1"
-              style={fieldStyle()}
-              placeholder={t("Replace with")}
-              value={replacement()}
-              onChange={(e) => replacement.set(e.value)}
-            />
-            <Button
-              small
-              label="Replace"
-              disabled={blocked() || empty() || stats().current == null}
-              action={() => editor?.replace(replacement())}
-            />
-            <Button
-              small
-              label="Replace all"
-              disabled={blocked() || empty()}
-              action={() => {
-                void editor?.replaceAll(replacement()).catch((e) => notify(String(e), "error"));
-              }}
-            />
-          </View>
+          <If when={!readOnly}>
+            <View class="flex-row items-center gap-1">
+              <Input
+                onCompositionChange={(e) => composing.set(e.composing)}
+                accessibilityLabel="Replace with"
+                class="flex-1"
+                style={fieldStyle()}
+                placeholder={t("Replace with")}
+                value={replacement()}
+                onChange={(e) => replacement.set(e.value)}
+              />
+              <Button
+                small
+                label="Replace"
+                disabled={blocked() || empty() || stats().current == null}
+                action={() => editor?.replace(replacement())}
+              />
+              <Button
+                small
+                label="Replace all"
+                disabled={blocked() || empty()}
+                action={() => {
+                  void editor?.replaceAll(replacement()).catch((e) => notify(String(e), "error"));
+                }}
+              />
+            </View>
+          </If>
         </View>
       </If>
     );

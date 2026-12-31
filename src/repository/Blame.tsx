@@ -20,6 +20,7 @@ export function Blame(p: {
   });
   return (
     <BlameView
+      shortcuts
       cursor={p.cursor}
       sha={p.sha}
       path={p.path}

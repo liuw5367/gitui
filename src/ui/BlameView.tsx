@@ -1,4 +1,8 @@
-import { cleanup, colorScheme, List, signal, Text, View } from "nsh";
+import { editorSearch } from "./EditorSearch";
+import { settingsOpen } from "../settings/shortcuts";
+import { fieldStyle } from "./Controls";
+import { Input } from "nsh/base";
+import { cleanup, effect, keymap, colorScheme, List, signal, Text, View } from "nsh";
 import { Editor, type EditorRef } from "nsh/base";
 import type { ListRef } from "nsh/types";
 import {
@@ -17,6 +21,7 @@ import { blameLabel } from "./files/blameLabel";
 import { t } from "../settings/i18n";
 import { Button, Hint, Label } from "./Controls";
 export function BlameView(p: {
+  shortcuts?: boolean;
   cursor?: { line: number; text: string };
   sha: string;
   path: string;
@@ -37,6 +42,25 @@ export function BlameView(p: {
   const rows = signal(new Map<number, Line>());
   const count = signal(0);
   const selected = signal(1);
+  const find = editorSearch(() => true, true);
+  const lineInput = signal("");
+  const valid = () =>
+    Number.isInteger(Number(lineInput())) &&
+    Number(lineInput()) > 0 &&
+    Number(lineInput()) <= count();
+  function go() {
+    if (!valid()) return;
+    jump(Number(lineInput()));
+    lineInput.set("");
+    editor?.focus();
+  }
+  effect(() => {
+    if (!settingsOpen() && p.shortcuts && find.visible() && !find.composing())
+      return keymap.bind("escape", find.close, { when: "always", overFocused: true });
+  });
+  effect(() => {
+    if (count() && !settingsOpen() && p.shortcuts) return keymap.bind("mod+f", find.open);
+  });
   const firstVisible = signal(1);
   const lastVisible = signal(1);
   const authorWidths = signal(new Map<string, number>());
@@ -184,8 +208,21 @@ export function BlameView(p: {
       >
         <Label text={t("Git Blame") + " · " + shortSha(p.sha)} bold />
         <Label text={p.path} grow />
+        <If when={count() > 0}>
+          <Button compact label="Find in Blame" icon="Search" action={find.open} />
+          <Input
+            accessibilityLabel="Blame line number"
+            placeholder={t("Line")}
+            style={{ ...fieldStyle(), width: 78 }}
+            value={lineInput()}
+            onChange={(e) => lineInput.set(e.value)}
+            onSubmit={go}
+          />
+          <Button compact icon="ArrowRight" label="Go to line" disabled={!valid()} action={go} />
+        </If>
         <Button label="Close versions" compact icon="X" action={p.close} />
       </View>
+      <find.Bar />
       <If when={!!message() || !!p.fileError}>
         <View class="gap-2 p-3 items-start">
           <Label text={p.fileError || message()} wrap tone="negative" />
@@ -289,6 +326,7 @@ export function BlameView(p: {
             <Editor
               ref={(node) => {
                 editor = node;
+                find.attach(node);
                 if (initial > 1)
                   void Promise.resolve().then(() => {
                     if (editor === node) jump(initial);
@@ -297,6 +335,8 @@ export function BlameView(p: {
               class="flex-1 min-w-0"
               accessibilityLabel="Blame code"
               testID="blame-code"
+              search={find.search()}
+              onSearchChange={(e) => find.report(e.result)}
               readOnly
               value={source() ?? ""}
               language={p.path}
