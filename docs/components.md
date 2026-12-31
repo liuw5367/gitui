@@ -188,3 +188,4 @@ CommitReview 显示即将提交的文件范围与只读差异。CommitPreview �
 - **Command Palette**　按关键词搜索操作，查看快捷键及禁用条件
 - **Quick File**　模糊匹配文件或输入文件名和行号
 - **Repository Search**　按文件浏览匹配行，切换大小写与无结果状态
+- **File Editor**　编辑本地草稿、查找、换行与还原
