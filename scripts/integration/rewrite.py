@@ -1280,7 +1280,30 @@ for(let i=0;i<20;i++){
     assert f.read_text().startswith("first\nsecond\n")
     git("restore","base")
 
-for case in [workspace_cycles,mode_guard,message_template,temp_failure,preview_tree,stale_review,retry_push,reject_message,independent_commit,discard_guard,rollback_groups,revert_reset,edges,cherry,conflict,reword,squash,interactive,undo,merge_pick,blocked,partial_lines,stash_selection,list_moves,hunk_lists,commit_parts,amend_lines,push_parts,dense,direct,direct_line]:
+def preview_adjust():
+    (repo/"base").write_text("first\nsecond\n")
+    index=repo/".git/index"
+    before=index.read_bytes()
+    drive("""
+await app.press("Include work:base")
+await app.press("Commit preview")
+await app.waitFor("Remove from preview base")
+await app.press("Remove from preview base")
+await app.press("Add to preview base")
+await app.waitFor("Select lines base")
+await app.press("Select lines base")
+await app.waitFor("Line 6")
+await app.press("Line 6")
+await app.press("Update preview")
+await app.waitUntil(()=>app.texts().includes("Lines"))
+await app.type("Preview message","Keep draft")
+await app.press("Close commit preview")
+await app.waitUntil(()=>app.value("Draft")==="Keep draft")
+""",ready="Include work:base")
+    assert index.read_bytes()==before
+    git("restore","base")
+
+for case in [preview_adjust,workspace_cycles,mode_guard,message_template,temp_failure,preview_tree,stale_review,retry_push,reject_message,independent_commit,discard_guard,rollback_groups,revert_reset,edges,cherry,conflict,reword,squash,interactive,undo,merge_pick,blocked,partial_lines,stash_selection,list_moves,hunk_lists,commit_parts,amend_lines,push_parts,dense,direct,direct_line]:
     if len(sys.argv)>1 and case.__name__ not in sys.argv[1:]:
         continue
     with tempfile.TemporaryDirectory(dir=TEMP,prefix="gitui-history-") as folder:

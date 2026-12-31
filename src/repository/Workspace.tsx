@@ -307,7 +307,11 @@ export function Workspace(p: {
               <If when={w.historyMerge()}>
                 <HistoryResolution w={w} />
               </If>
-              <If when={w.review()}>{(r) => <CommitReview w={w} amend={r().amend} />}</If>
+              <If when={w.review()}>
+                {(r) => (
+                  <CommitReview w={w} amend={r().amend} message={r().message} edit={r().edit} />
+                )}
+              </If>
               <If when={w.lines()}>
                 <LinePicker w={w} />
               </If>

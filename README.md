@@ -41,3 +41,4 @@ Zars 是一款桌面 Git 客户端。沿分支图查看提交历史，在同一�
 ## 许可
 
 [MIT](LICENSE)
+提交预览与 Changes 共用提交说明草稿。Changelists 可增减文件、调整普通文本修改的块和行，关闭后保留选择。多来源路径及 Staging 的范围在 Changes 调整，预览不写真实索引。

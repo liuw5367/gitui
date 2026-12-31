@@ -315,7 +315,7 @@ export function Draft(p: { w: Workbench; group: string }) {
           class="flex-1 flex-row items-center gap-1 rounded-md hover:bg-black/5 dark:hover:bg-white/10"
           style={{ height: 24 }}
           onPress={() => {
-            if (canReview()) w.review.set({ amend: amend() });
+            if (canReview()) w.review.set({ amend: amend(), message: text, edit });
           }}
         >
           <If when={!w.lists().staging && p.group !== "default"}>
@@ -521,7 +521,7 @@ export function Draft(p: { w: Workbench; group: string }) {
                 label: [item.path, t(item.reason)].filter(Boolean).join(" · "),
               }))}
               onSelect={() => {
-                if (canReview()) w.review.set({ amend: amend() });
+                if (canReview()) w.review.set({ amend: amend(), message: text, edit });
               }}
             />
             <View class="flex-row items-center gap-1">

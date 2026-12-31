@@ -1,3 +1,6 @@
+import { identity } from "../ui/files/tree";
+import { patchLines } from "../ui/diff/PatchLines";
+import { CommitMessage } from "../ui/CommitMessage";
 import { PreviewRow } from "../ui/PreviewRow";
 import { FileNavigation } from "./FileNavigation";
 import { VersionActions } from "../ui/files/VersionActions";
@@ -34,7 +37,12 @@ import { diffStyles } from "../ui/diff/display";
 import { chinese, t } from "../settings/i18n";
 import type { Workbench } from "./workbench";
 
-export function CommitReview(p: { w: Workbench; amend: string }) {
+export function CommitReview(p: {
+  w: Workbench;
+  amend: string;
+  message: () => string;
+  edit: (value: string) => void;
+}) {
   const w = p.w;
   const result = signal<CommitScope | null>(null);
   const failure = signal("");
@@ -76,8 +84,31 @@ export function CommitReview(p: { w: Workbench; amend: string }) {
     git.cancel();
     w.cancel(key);
   });
-  const plan = w.planCommit(p.amend);
-  const { state, parts, independent } = plan;
+  const { state, independent } = w.planCommit(p.amend);
+  const editing = signal<{ file: Change; preview: string; context: number } | null>(null);
+  function target(file: Change) {
+    if (!independent) return;
+    const matches = w.files().filter((f) => f.path === file.path && f.source !== "conflict");
+    if (matches.length === 1) return matches[0];
+  }
+  function toggle(file: Change, include: boolean) {
+    const id = identity(file);
+    if (include) w.checkFiles(new Set([...w.checked(), id]), [id]);
+    else w.setPart(id);
+    rebuild();
+  }
+  function pick(file: Change) {
+    const context = w.parts().get(identity(file))?.context ?? options().context;
+    void w.read(
+      "Review lines",
+      (g) => diff(g, file, null, context),
+      (data) => {
+        if (data.patch) editing.set({ file, preview: data.patch, context });
+        else failure.set(t(data.message || "No differences"));
+      },
+    );
+  }
+  cleanup(() => w.cancel("Review lines"));
   const visual = signal<Preview | null>(null);
   const imageView = signal<ImageView | null>(null);
   const sources = signal<NonNullable<Preview["sources"]>>([]);
@@ -120,20 +151,44 @@ export function CommitReview(p: { w: Workbench; amend: string }) {
       },
     );
   }
-  void commit(git, plan)
-    .then((scope) => {
-      if (!scope || closed) return;
-      if (w.commitState() !== state || (independent && w.parts() !== parts)) {
-        close();
-        return;
-      }
-      w.reviewed.set({ tree: scope.tree, state });
-      result.set(scope);
-      if (scope.files.length) show(scope, scope.files[0]);
-    })
-    .catch((e) => {
-      if (!closed) failure.set(String(e));
-    });
+  rebuild();
+  function rebuild() {
+    if (!w.commitState() || state !== w.commitState()) {
+      close();
+      return;
+    }
+    const plan = w.planCommit(p.amend);
+    const { parts } = plan;
+    w.cancel(key);
+    w.cancel("Review lines");
+    generation++;
+    result.set(null);
+    current.set(null);
+    patch.set("");
+    visual.set(null);
+    imageView.set(null);
+    note.set("");
+    failure.set("");
+    nav.reset();
+    if (!plan.files.length && !p.amend) {
+      result.set({ files: [], excluded: w.files(), partial: new Map(), tree: "", base: "" });
+      return;
+    }
+    void commit(git, plan)
+      .then((scope) => {
+        if (!scope || closed) return;
+        if (w.commitState() !== state || (independent && w.parts() !== parts)) {
+          close();
+          return;
+        }
+        w.reviewed.set({ tree: scope.tree, state });
+        result.set(scope);
+        if (scope.files.length) show(scope, scope.files[0]);
+      })
+      .catch((e) => {
+        if (!closed) failure.set(String(e));
+      });
+  }
   const rows = computed(() => {
     const scope = result();
     if (!scope) return [];
@@ -249,18 +304,51 @@ export function CommitReview(p: { w: Workbench; amend: string }) {
                     {(row) => {
                       const file = () => row().file;
                       return (
-                        <PreviewRow
-                          file={file()}
-                          kind={data().partial.get(file().path)}
-                          included={row().included}
-                          current={current() === file()}
-                          disabled={
-                            !row().included && !w.files().some((f) => f.path === file().path)
-                          }
-                          open={() =>
-                            row().included ? show(data(), file()) : editSelection(file())
-                          }
-                        />
+                        <View class="flex-row items-center">
+                          <View class="flex-1">
+                            <PreviewRow
+                              file={file()}
+                              kind={data().partial.get(file().path)}
+                              included={row().included}
+                              current={current() === file()}
+                              disabled={
+                                !row().included && !w.files().some((f) => f.path === file().path)
+                              }
+                              open={() =>
+                                row().included ? show(data(), file()) : editSelection(file())
+                              }
+                            />
+                          </View>
+                          <If when={target(file())}>
+                            {(item) => (
+                              <>
+                                <If
+                                  when={
+                                    item().source === "work" &&
+                                    item().status === "M" &&
+                                    !item().submodule
+                                  }
+                                >
+                                  <Button
+                                    compact
+                                    icon="List"
+                                    label={"Select lines " + file().path}
+                                    action={() => pick(item())}
+                                  />
+                                </If>
+                                <Button
+                                  compact
+                                  icon={row().included ? "Minus" : "Plus"}
+                                  label={
+                                    (row().included ? "Remove from preview " : "Add to preview ") +
+                                    file().path
+                                  }
+                                  action={() => toggle(item(), !row().included)}
+                                />
+                              </>
+                            )}
+                          </If>
+                        </View>
                       );
                     }}
                   </List>
@@ -401,6 +489,47 @@ export function CommitReview(p: { w: Workbench; amend: string }) {
               </View>
             </>
           )}
+        </If>
+        <If when={result() && failure()}>
+          <Label tone="negative" text={failure()} />
+        </If>
+        <CommitMessage
+          label="Preview message"
+          placeholder={t("Commit message")}
+          value={p.message()}
+          edit={p.edit}
+          height={54}
+        />
+        <If when={editing()}>
+          {(entry) => {
+            const { file, preview, context } = entry();
+            const id = identity(file);
+            const { Lines, ids, checked, error } = patchLines(preview);
+            const prior = w.parts().get(id);
+            if (prior?.preview === preview) checked.set(new Set(prior.ids));
+            else if (!prior && w.checked().has(id)) checked.set(new Set(ids));
+            function apply() {
+              editing.set(null);
+              if (!checked().size || checked().size === ids.length)
+                return toggle(file, !!checked().size);
+              w.setPart(id, { context, preview, ids: checked(), total: ids.length });
+              rebuild();
+            }
+            return (
+              <View class="absolute inset-0 p-4 gap-2" style={surface("panel")} onPress={() => {}}>
+                <Label text={error || file.path} />
+                <Lines />
+                <View class="flex-row gap-2">
+                  <Button label={t("Cancel")} action={() => editing.set(null)} />
+                  <Button
+                    disabled={!!error || !ids.length}
+                    label={chinese() ? "更新预览" : "Update preview"}
+                    action={apply}
+                  />
+                </View>
+              </View>
+            );
+          }}
         </If>
       </View>
     </>

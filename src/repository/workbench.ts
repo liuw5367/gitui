@@ -908,7 +908,9 @@ export class Workbench extends Session {
     this.branches.set([]);
   }
   commitState = signal<CommitState | null>(null);
-  review = signal<{ amend: string } | null>(null);
+  review = signal<{ amend: string; message: () => string; edit: (value: string) => void } | null>(
+    null,
+  );
   commitFiles() {
     return this.lists().staging
       ? this.files().filter((f) => f.source === "index")
