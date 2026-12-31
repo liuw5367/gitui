@@ -283,7 +283,12 @@ export function BlameView(p: {
                       style={{
                         height: height(),
                         overflow: "hidden",
-                        backgroundColor: selected() === number() ? colors().selected : undefined,
+                        backgroundColor:
+                          selected() === number()
+                            ? colors().selectedHover
+                            : line() && line()!.sha === rows().get(selected())?.sha
+                              ? colors().selected
+                              : undefined,
                       }}
                     >
                       <View
