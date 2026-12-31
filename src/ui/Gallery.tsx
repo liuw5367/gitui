@@ -1,3 +1,4 @@
+import { ImagePreviewExample } from "./gallery/ImagePreviewExample";
 import { FileEditorExample } from "./gallery/FileEditorExample";
 import { RepositorySearchExample } from "./gallery/RepositorySearchExample";
 import { QuickFileExample } from "./gallery/QuickFileExample";
@@ -265,6 +266,14 @@ const pages = [
     name: "File Editor",
     icon: "FileCode",
     hint: "编辑本地草稿、查找、换行与还原",
+  },
+  {
+    id: "g18",
+    group: "Files",
+    layout: "scroll",
+    name: "Image Preview",
+    icon: "FileText",
+    hint: "比较两版图标、联动缩放与切换显示方式",
   },
   {
     id: "components",
@@ -710,6 +719,9 @@ export function Gallery() {
               </If>
               <If when={page().id === "g17"}>
                 <FileEditorExample />
+              </If>
+              <If when={page().id === "g18"}>
+                <ImagePreviewExample />
               </If>
               <If when={page().id === "components"}>
                 <ComponentExamples />
