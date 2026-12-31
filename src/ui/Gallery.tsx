@@ -1,3 +1,4 @@
+import { SettingsExample } from "./gallery/SettingsExample";
 import { SyncPreviewExample } from "./gallery/SyncPreviewExample";
 import { StashExample } from "./gallery/StashExample";
 import { ReflogExample } from "./gallery/ReflogExample";
@@ -346,6 +347,14 @@ const pages = [
     name: "Sync Preview",
     icon: "RefreshCw",
     hint: "对照推送、拉取和分叉时的提交范围",
+  },
+  {
+    id: "g27",
+    group: "Preferences",
+    layout: "scroll",
+    name: "Settings",
+    icon: "Box",
+    hint: "切换 Git 和性能设置，恢复示例默认值",
   },
   {
     id: "components",
@@ -818,6 +827,9 @@ export function Gallery() {
               </If>
               <If when={page().id === "g26"}>
                 <SyncPreviewExample />
+              </If>
+              <If when={page().id === "g27"}>
+                <SettingsExample />
               </If>
               <If when={page().id === "components"}>
                 <ComponentExamples />
