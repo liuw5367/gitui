@@ -14,14 +14,13 @@ import { command } from "../settings/commands";
 import { CommitBar } from "../ui/CommitBar";
 import { shortcut } from "../settings/shortcuts";
 import { settings } from "../settings/store";
-import { uiFamily } from "../design/appearance";
 import { chinese, t } from "../settings/i18n";
 import { commit, upstream } from "../git/write";
-import { Input } from "nsh/base";
+import { CommitMessage } from "../ui/CommitMessage";
 import { Button, Label, Hint } from "../ui/Controls";
 import { effect, untracked, cleanup, computed, View, signal } from "nsh";
 import * as Storage from "../settings/storage";
-import { colors, type } from "../design/theme";
+import { colors } from "../design/theme";
 import type { Workbench } from "./workbench";
 
 // 目录、分组组成稳定键，快速切换时不能把迟到结果写给其他分组。
@@ -421,12 +420,11 @@ export function Draft(p: { w: Workbench; group: string }) {
           }}
         />
       </View>
-      <Input
-        ref={(node) => {
+      <CommitMessage
+        bind={(node) => {
           input = node;
         }}
-        multiline
-        accessibilityLabel="Draft"
+        label="Draft"
         placeholder={
           canReview() && !text().trim()
             ? chinese()
@@ -435,27 +433,17 @@ export function Draft(p: { w: Workbench; group: string }) {
             : t("Commit message")
         }
         value={text()}
-        onFocus={() => {
+        focus={() => {
           draftFocused.set(true);
           w.focusedControl = restoreDraft;
         }}
-        onBlur={() => {
+        blur={() => {
           if (w.focusedControl === restoreDraft) w.focusedControl = undefined;
           draftFocused.set(false);
           flush();
         }}
-        onChange={(e) => edit(e.value)}
-        style={{
-          height: height.value(),
-          padding: 8,
-          borderRadius: 6,
-          backgroundColor: colors().canvas,
-          borderWidth: 1,
-          borderColor: colors().line,
-          color: colors().ink,
-          fontFamily: uiFamily(),
-          fontSize: type.body,
-        }}
+        edit={edit}
+        height={height.value()}
       />
       <If when={w.files().some((f) => f.source === "conflict")}>
         <Label

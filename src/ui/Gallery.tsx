@@ -1,3 +1,4 @@
+import { CommitEditorGallery } from "./CommitEditorGallery";
 import { DiffActionsGallery } from "./DiffActionsGallery";
 import { ChangesGallery } from "./ChangesGallery";
 import { GraphGallery } from "./GraphGallery";
@@ -156,6 +157,14 @@ const pages = [
     name: "Diff Actions",
     icon: "Columns2",
     hint: "Select a block or individual lines · local example",
+  },
+  {
+    id: "editor-example",
+    group: "Git",
+    layout: "scroll",
+    name: "Commit Editor",
+    icon: "GitCommitHorizontal",
+    hint: "Drafts and submission states · no Git writes",
   },
   {
     id: "components",
@@ -568,6 +577,9 @@ export function Gallery() {
               </If>
               <If when={page().id === "diff-actions"}>
                 <DiffActionsGallery />
+              </If>
+              <If when={page().id === "editor-example"}>
+                <CommitEditorGallery />
               </If>
               <If when={page().id === "components"}>
                 <ComponentExamples />
