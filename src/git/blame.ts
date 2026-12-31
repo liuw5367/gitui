@@ -1,9 +1,12 @@
+import { parsePatch } from "./partial";
 import type { Git } from "./executor";
 
 export type Line = {
   sha: string;
   path?: string;
   number: number;
+  original?: number;
+  previous?: { sha: string; path: string };
   author: string;
   time: number;
   title: string;
@@ -33,8 +36,20 @@ export function blameLines(output: string) {
   for (const part of output.split("\n")) {
     if (!row) {
       if (!part) continue;
-      const [sha, , number] = part.split(" ");
-      row = { sha, number: Number(number), author: "", time: 0, title: "", text: "" };
+      const [sha, original, number] = part.split(" ");
+      row = {
+        sha,
+        original: Number(original),
+        number: Number(number),
+        author: "",
+        time: 0,
+        title: "",
+        text: "",
+      };
+    } else if (part.startsWith("previous ")) {
+      // 只按提交号后的第一个空格分隔，历史路径本身可以含空格。
+      const end = part.indexOf(" ", 9);
+      if (end > 9) row.previous = { sha: part.slice(9, end), path: part.slice(end + 1) };
     } else if (part.startsWith("author ")) row.author = part.slice(7);
     else if (part.startsWith("author-time ")) row.time = Number(part.slice(12));
     // Git 对带控制字符的路径使用带引号的转义形式，无法直接对应时回退到当前文件名。
@@ -51,6 +66,35 @@ export function blameLines(output: string) {
   }
   if (row) throw Error("Incomplete blame data.");
   return lines;
+}
+
+export type LineChange = { lines: string[]; parentLine?: number };
+export async function lineChange(git: Git, line: Line): Promise<LineChange> {
+  if (!line.previous) return { lines: ["+" + line.text] };
+  if (!line.path || line.previous.path.startsWith('"') || !line.original)
+    throw Error("Line diff unavailable");
+  const patch = await git.run(
+    [
+      "diff",
+      "--no-color",
+      "--no-ext-diff",
+      "--no-textconv",
+      "--unified=0",
+      line.previous.sha + ":" + line.previous.path,
+      line.sha + ":" + line.path,
+    ],
+    { limit: 2097152 },
+  );
+  const block = parsePatch(patch).blocks.find((b) =>
+    b.lines.some((l) => l.after === line.original),
+  );
+  if (!block) throw Error("Line diff unavailable");
+  const old = block.lines.filter((l) => l.before !== undefined);
+  const index = block.lines
+    .filter((l) => l.after !== undefined)
+    .findIndex((l) => l.after === line.original);
+  // 多行替换以块内相对位置定位，纯新增行没有可继续追溯的旧行。
+  return { lines: block.lines.map((l) => l.raw), parentLine: old[index]?.before };
 }
 
 export async function blame(git: Git, sha: string, path: string, start: number) {

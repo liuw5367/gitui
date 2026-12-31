@@ -1,11 +1,11 @@
-import { HoverCard } from "nsh-ui";
+import { HoverCard, Popover, Button as Trigger } from "nsh-ui";
 import { Selectable, CopyButton } from "./Copy";
 import { formatDate } from "../settings/format";
 import { editorSearch } from "./EditorSearch";
 import { settingsOpen } from "../settings/shortcuts";
 import { fieldStyle } from "./Controls";
 import { Input } from "nsh/base";
-import { cleanup, effect, keymap, colorScheme, List, signal, Text, View } from "nsh";
+import { Scroll, cleanup, effect, keymap, colorScheme, List, signal, Text, View } from "nsh";
 import { Editor, type EditorRef } from "nsh/base";
 import type { ListRef } from "nsh/types";
 import {
@@ -14,6 +14,7 @@ import {
   blamePageStart,
   pageSize,
   startsBlameGroup,
+  type LineChange,
   type Line,
 } from "../git/blame";
 import type { Preferences } from "./diff/preferences";
@@ -24,6 +25,7 @@ import { blameLabel } from "./files/blameLabel";
 import { t } from "../settings/i18n";
 import { Button, Hint, Label } from "./Controls";
 export function BlameView(p: {
+  changes?: (line: Line, done: (data: LineChange | string) => void) => () => void;
   shortcuts?: boolean;
   cursor?: { line: number; text: string };
   sha: string;
@@ -40,11 +42,21 @@ export function BlameView(p: {
     done: (result: { start: number; lines: Line[] }[]) => void,
   ) => Promise<unknown>;
 }) {
+  const showChange = signal(false);
+  const change = signal<LineChange | string>("");
   const source = signal<string | null>(null);
   const message = signal("");
   const rows = signal(new Map<number, Line>());
   const count = signal(0);
   const selected = signal(1);
+  effect(() => {
+    const line = rows().get(selected());
+    if (!showChange() || !line) return;
+    change.set("");
+    if (p.changes) return p.changes(line, change.set);
+    change.set({ lines: ["-// Previous value", "+" + line.text] });
+  });
+
   const find = editorSearch(() => true, true);
   const lineInput = signal("");
   const valid = () =>
@@ -368,37 +380,85 @@ export function BlameView(p: {
             <Label text={t("Line") + " " + selected()} size="meta" tone="muted" />
             <If when={rows().get(selected())}>
               {(line) => (
-                <HoverCard
-                  placement="top"
-                  style={{ width: 340 }}
-                  trigger={
-                    <View
-                      accessibilityLabel="Blame commit summary"
-                      role="button"
-                      focusable
-                      class="flex-1 rounded hover:bg-black/5 dark:hover:bg-white/10"
-                      onPress={() => open(line())}
-                    >
-                      <Label text={details(line())} size="meta" tone="accent" />
+                <>
+                  <HoverCard
+                    placement="top"
+                    style={{ width: 340 }}
+                    trigger={
+                      <View
+                        accessibilityLabel="Blame commit summary"
+                        role="button"
+                        focusable
+                        class="flex-1 rounded hover:bg-black/5 dark:hover:bg-white/10"
+                        onPress={() => open(line())}
+                      >
+                        <Label text={details(line())} size="meta" tone="accent" />
+                      </View>
+                    }
+                  >
+                    <View class="gap-2">
+                      <View class="flex-row items-center gap-2">
+                        <Label mono grow text={shortSha(line().sha)} tone="accent" />
+                        <CopyButton label="Copy blame SHA" text={line().sha} />
+                      </View>
+                      <Selectable>
+                        <Label bold wrap text={line().title} />
+                        <Label
+                          wrap
+                          text={line().author + " · " + formatDate(line().time, true)}
+                          size="meta"
+                        />
+                        <Label wrap text={line().path ?? p.path} size="meta" tone="muted" />
+                      </Selectable>
                     </View>
-                  }
-                >
-                  <View class="gap-2">
-                    <View class="flex-row items-center gap-2">
-                      <Label mono grow text={shortSha(line().sha)} tone="accent" />
-                      <CopyButton label="Copy blame SHA" text={line().sha} />
-                    </View>
-                    <Selectable>
-                      <Label bold wrap text={line().title} />
+                  </HoverCard>
+                  <Popover
+                    open={showChange()}
+                    onOpenChange={(e) => showChange.set(e.open)}
+                    placement="top"
+                    style={{ width: 390 }}
+                    trigger={
+                      <Trigger variant="ghost" size="xs" accessibilityLabel="Line diff">
+                        {t("Line diff")}
+                      </Trigger>
+                    }
+                  >
+                    <View class="gap-2">
                       <Label
-                        wrap
-                        text={line().author + " · " + formatDate(line().time, true)}
-                        size="meta"
+                        bold
+                        text={
+                          shortSha(line().sha) +
+                          " · " +
+                          t("Line") +
+                          " " +
+                          (line().original ?? line().number)
+                        }
                       />
-                      <Label wrap text={line().path ?? p.path} size="meta" tone="muted" />
-                    </Selectable>
-                  </View>
-                </HoverCard>
+                      <If
+                        when={typeof change() === "object" ? (change() as LineChange) : null}
+                        else={<Label wrap text={t(String(change() || "Loading…"))} />}
+                      >
+                        {(data) => (
+                          <Scroll style={{ maxHeight: 220 }}>
+                            <Selectable>
+                              <Each of={data().lines}>
+                                {(raw) => (
+                                  <Label
+                                    mono
+                                    wrap
+                                    size="meta"
+                                    tone={raw().startsWith("-") ? "negative" : "positive"}
+                                    text={raw()}
+                                  />
+                                )}
+                              </Each>
+                            </Selectable>
+                          </Scroll>
+                        )}
+                      </If>
+                    </View>
+                  </Popover>
+                </>
               )}
             </If>
             <If when={!!p.lineError}>

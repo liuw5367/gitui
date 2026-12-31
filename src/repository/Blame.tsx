@@ -1,5 +1,5 @@
 import { cleanup } from "nsh";
-import { blame } from "../git/blame";
+import { blame, lineChange } from "../git/blame";
 import { readPreview } from "../git/previewLimit";
 import { BlameView } from "../ui/BlameView";
 import type { Workbench } from "./workbench";
@@ -20,6 +20,10 @@ export function Blame(p: {
   });
   return (
     <BlameView
+      changes={(line, done) => {
+        void w.read("Blame diff", (g) => lineChange(g, line).catch((e) => String(e)), done);
+        return () => w.cancel("Blame diff");
+      }}
       shortcuts
       cursor={p.cursor}
       sha={p.sha}

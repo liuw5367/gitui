@@ -131,6 +131,12 @@ await app.hover("Blame commit summary")
 await app.waitFor("Copy blame SHA")
 await app.hover("Close versions")
 await app.waitUntil(()=>!app.count("Copy blame SHA"))
+await app.type("Blame line number","20")
+await app.press("Go to line")
+await app.press("Line diff")
+await app.waitFor("-// number 20")
+await app.waitFor("+// revised 20")
+await app.press("Line diff")
 const wide = railWidth()
 await app.scroll("id:blame-rail", 4200)
 await app.waitUntil(()=>app.count("Line commit 201")>0 && railWidth()<wide-40)
@@ -140,7 +146,11 @@ await app.waitUntil(()=>app.texts().includes("Changed files")&&app.texts().inclu
 await app.press("demo.ts")
 await app.waitUntil(()=>app.texts().includes("Changed files") && app.texts().includes("const first = 1;"))
 """
-    subprocess.run([NSH,"test","--target","macos","tests/DesktopPreview.tsx"],input=steps.replace("ROOT",root).replace("FIRST",sha[:8]),text=True,check=True)
+    # 将长文件追溯独立运行，避免和历史比较共用单场景时限。
+    start,rest=steps.split('await app.rightClick("multi.ts")',1)
+    trace=steps.split('await app.waitFor("demo.ts")')[0]+ 'await app.press("Revision")\nawait app.waitUntil(()=>app.texts().includes("Changed files"))\nawait app.rightClick("multi.ts")'+rest
+    subprocess.run([NSH,"test","--target","macos","tests/DesktopPreview.tsx"],input=trace.replace("ROOT",root),text=True,check=True)
+    subprocess.run([NSH,"test","--target","macos","tests/DesktopPreview.tsx"],input=start.replace("ROOT",root).replace("FIRST",sha[:8]),text=True,check=True)
     assert f.read_bytes()==b"const second = 2;\n"
     assert git("show",":demo.ts")==b"const staged = 3;\n"
     # 重新打开，核对覆盖后的短期撤销只恢复工作区。

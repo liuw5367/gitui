@@ -264,6 +264,8 @@ const zh: Record<string, string> = {
   "Review lines": "选择提交行",
   "Review file": "审查文件",
   "Undo unavailable. Refresh changes first.": "无法撤销，请先刷新更改。",
+  "Line diff": "行差异",
+  "Line diff unavailable": "无法定位此行的修改",
   Undo: "撤销",
   "Undo block": "撤销块操作",
   "Redo block": "重做块操作",

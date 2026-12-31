@@ -1,5 +1,11 @@
 import { expect, test } from "nsh/test";
-import { blamePosition, blamePageStart, startsBlameGroup, blameLineCount } from "../src/git/blame";
+import {
+  blameLines,
+  blamePosition,
+  blamePageStart,
+  startsBlameGroup,
+  blameLineCount,
+} from "../src/git/blame";
 import { blameLabel } from "../src/ui/files/blameLabel";
 import { formatDate } from "../src/settings/format";
 
@@ -44,4 +50,14 @@ test("blame follows editor lines across local insertions and deletions", () => {
   expect(blamePosition("a\nb\nc\n", { line: 3, text: "x\na\nb\nc\n" })).toBe(2);
   expect(blamePosition("a\nb\nc\n", { line: 2, text: "a\nc\n" })).toBe(3);
   expect(blamePosition("a\n", { line: 3, text: "a\nx\n" })).toBe(1);
+});
+
+test("blame keeps original coordinates and the previous path across renames", () => {
+  const [row] = blameLines(
+    "abcdef 4 20 1\nprevious 012345 old file.ts\nfilename new file.ts\n\tconst value = 2;\n",
+  );
+  expect(row.original).toBe(4);
+  expect(row.number).toBe(20);
+  expect(row.previous?.path).toBe("old file.ts");
+  expect(row.previous?.sha).toBe("012345");
 });
