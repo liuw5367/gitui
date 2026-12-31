@@ -139,3 +139,13 @@ await app.waitUntil(()=>app.texts().includes("Changed files") && app.texts().inc
     subprocess.run([NSH,"test","--target","macos","tests/DesktopPreview.tsx"],input=steps.replace("ROOT",root).replace("FIRST",sha[:8]),text=True,check=True)
     assert f.read_bytes()==b"const second = 2;\n"
     assert git("show",":demo.ts")==b"const staged = 3;\n"
+    # 重新打开，核对覆盖后的短期撤销只恢复工作区。
+    f.write_text("const local = 4;\n")
+    undo=steps.split('await app.rightClick("multi.ts")')[0]+"""
+await app.waitFor("Refresh")
+await app.press("Undo")
+await app.waitUntil(()=>app.texts().includes("Undo succeeded"))
+"""
+    subprocess.run([NSH,"test","--target","macos","tests/DesktopPreview.tsx"],input=undo.replace("ROOT",root).replace("FIRST",sha[:8]),text=True,check=True)
+    assert f.read_bytes()==b"const local = 4;\n"
+    assert git("show",":demo.ts")==b"const staged = 3;\n"

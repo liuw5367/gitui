@@ -248,6 +248,7 @@ const zh: Record<string, string> = {
   "Zoom out": "缩小",
   Maximize: "最大化",
   Restore: "恢复",
+  Undo: "撤销",
   "Undo block": "撤销块操作",
   "Redo block": "重做块操作",
   "Last changed block": "定位上次处理的冲突块",

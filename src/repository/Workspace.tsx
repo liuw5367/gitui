@@ -423,6 +423,21 @@ function SessionToolbar(
       const undo = operation.label === "Commit" ? w.lastCreated : null;
       const stash = operation.label === "Save stash";
       const branch = w.head();
+      const fileUndo = w.fileUndo;
+      if (fileUndo)
+        return notify(text, "success", 15000, {
+          label: t("Undo"),
+          run: () => {
+            if (
+              !mounted ||
+              !ready(true) ||
+              w.fileUndo !== fileUndo ||
+              w.operations()[0]?.id !== operation.id
+            )
+              return;
+            void w.write("Undo", fileUndo.run, true);
+          },
+        });
       notify(text, "success", 4000, {
         label: undo ? "Undo Last Commit" : stash ? "Show Stashes" : "Operation details",
         run: () => {

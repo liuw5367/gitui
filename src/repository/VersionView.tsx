@@ -20,6 +20,8 @@ import { defaults, type Preferences } from "../ui/diff/preferences";
 import { navigation } from "../ui/diff/navigation";
 import { shortcut } from "../settings/shortcuts";
 import { Blame } from "./Blame";
+import { commitState } from "../git/commitScope";
+import { saveDocument } from "../git/editor";
 import { planRestore, restoreVersion } from "../git/restoreVersion";
 import { commitById, history } from "../git/history";
 import { treeEntries } from "../git/snapshot";
@@ -214,7 +216,11 @@ export function VersionView(p: { w: Workbench; request: Request }) {
       "Restore file",
       async (git) => {
         if (w.fileDrafts.has(file.path)) throw Error(t("Unsaved file draft"));
+        const state = await commitState(git);
         await restoreVersion(git, plan);
+        w.rememberUndo(state, [plan.disk.path], (g) =>
+          saveDocument(g, { ...plan.disk, text: plan.text }, plan.disk.text),
+        );
         if (w.version() === p.request) close();
       },
       true,

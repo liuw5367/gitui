@@ -9,6 +9,7 @@ import { resolvedPatch, type HistoryMerge } from "../git/historyMerge";
 import { finishHistoryMerge, applyHistoryPatch, type HistoryPatch } from "../git/historyPatch";
 import { push, type PendingPush } from "../git/write";
 import {
+  checkState,
   commitState,
   type CommitState,
   type ReviewedCommit,
@@ -395,6 +396,28 @@ export class Workbench extends Session {
   transfer = signal<Git | null>(null);
   writing = signal("");
   notice = signal("");
+  fileUndo?: { expires: number; run: (git: Git) => Promise<void> };
+  rememberUndo(state: CommitState, paths: string[], run: (git: Git) => Promise<void>) {
+    if (this.disposed) return;
+    const expires = Date.now() + 15000;
+    const item = {
+      expires,
+      run: async (git: Git) => {
+        if (
+          Date.now() > expires ||
+          paths.some((path) => this.fileDrafts.has(path)) ||
+          (await pending(git))
+        )
+          throw Error("Undo unavailable. Refresh changes first.");
+        checkState(state, await commitState(git));
+        await run(git);
+      },
+    };
+    this.fileUndo = item;
+    setTimeout(() => {
+      if (this.fileUndo === item) this.fileUndo = undefined;
+    }, 15000);
+  }
   // 仅记录用户写入操作及其完整命令输出；读取查询不进入日志。
   operations = signal<OperationLog[]>([]);
   private operationSerial = 0;
@@ -445,6 +468,7 @@ export class Workbench extends Session {
     );
     this.retryPush.set(null);
     diagnostic("write.start");
+    this.fileUndo = undefined;
     this.writing.set(label);
     this.notice.set("");
     this.failure.set("");
@@ -806,6 +830,7 @@ export class Workbench extends Session {
     }
   }
   override dispose() {
+    this.fileUndo = undefined;
     if (this.disposed) return;
     void this.saveWorkspace();
     // 先断开窗口回调并停止读取，避免清空信号时重新发起请求。写操作继续持有自己的锁。
