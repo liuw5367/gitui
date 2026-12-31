@@ -1,3 +1,4 @@
+import { CommitPreviewGallery } from "./CommitPreviewGallery";
 import { CommitEditorGallery } from "./CommitEditorGallery";
 import { DiffActionsGallery } from "./DiffActionsGallery";
 import { ChangesGallery } from "./ChangesGallery";
@@ -165,6 +166,14 @@ const pages = [
     name: "Commit Editor",
     icon: "GitCommitHorizontal",
     hint: "Drafts and submission states · no Git writes",
+  },
+  {
+    id: "commit-preview",
+    group: "Git",
+    layout: "scroll",
+    name: "Commit Preview",
+    icon: "GitCompare",
+    hint: "Included, partial and excluded files",
   },
   {
     id: "components",
@@ -580,6 +589,9 @@ export function Gallery() {
               </If>
               <If when={page().id === "editor-example"}>
                 <CommitEditorGallery />
+              </If>
+              <If when={page().id === "commit-preview"}>
+                <CommitPreviewGallery />
               </If>
               <If when={page().id === "components"}>
                 <ComponentExamples />

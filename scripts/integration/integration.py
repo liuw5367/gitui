@@ -102,6 +102,13 @@ await app.press("Conflicts")
 await app.waitFor("Resolved files")
 await app.press("Clean")
 await app.waitUntil(()=>app.count("Resolved files")===0)
+for(const name of ["Diff Actions","Commit Editor","Commit Preview"]){
+await app.press("Clear search")
+await app.type("Search components",name)
+await app.keyboard.press("enter")
+}
+await app.press("Preview logo.png")
+await app.waitFor("Binary file · logo.png")
 await app.press("Clear search")
 """
 

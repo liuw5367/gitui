@@ -1,3 +1,4 @@
+import { PreviewRow } from "../ui/PreviewRow";
 import { FileNavigation } from "./FileNavigation";
 import { VersionActions } from "../ui/files/VersionActions";
 import { RenderedPreview } from "../ui/diff/RenderedPreview";
@@ -24,7 +25,7 @@ import { diff } from "../git/diff";
 import type { Change } from "../git/parse";
 import type { CommitScope } from "../git/commitScope";
 import { colors } from "../design/theme";
-import { Button, Label, Hint } from "../ui/Controls";
+import { Button, Label } from "../ui/Controls";
 import { shade, surface, Heading } from "../ui/Dialog";
 import { ChangeStats } from "../ui/files/ChangeStats";
 import { binaryMeta, languageName } from "../ui/files/editorStatus";
@@ -247,52 +248,19 @@ export function CommitReview(p: { w: Workbench; amend: string }) {
                   >
                     {(row) => {
                       const file = () => row().file;
-                      const path = () => file().path;
-                      const kind = () => data().partial.get(path());
-                      const description = () =>
-                        row().included
-                          ? kind()
-                            ? t(kind()!)
-                            : t("Included")
-                          : (file().source === "index" ? t("Staged") : t("Unstaged")) +
-                            " · " +
-                            t("Excluded");
                       return (
-                        <View
-                          role="button"
-                          accessibilityLabel={(row().included ? "Preview " : "Excluded ") + path()}
-                          disabled={!row().included && !w.files().some((f) => f.path === path())}
-                          tooltip={
-                            <Hint
-                              label={
-                                row().included ? path() : t("Show in Changes") + " · " + path()
-                              }
-                            />
+                        <PreviewRow
+                          file={file()}
+                          kind={data().partial.get(file().path)}
+                          included={row().included}
+                          current={current() === file()}
+                          disabled={
+                            !row().included && !w.files().some((f) => f.path === file().path)
                           }
-                          class="px-2 justify-center rounded-md"
-                          style={{
-                            height: 42,
-                            backgroundColor: current() === file() ? colors().selected : undefined,
-                          }}
-                          onPress={() =>
+                          open={() =>
                             row().included ? show(data(), file()) : editSelection(file())
                           }
-                        >
-                          <Label
-                            text={file().oldPath ? file().oldPath + " → " + path() : path()}
-                            size="meta"
-                            tone={row().included ? "ink" : "muted"}
-                          />
-                          <View class="flex-row gap-1 items-center">
-                            <Label
-                              grow
-                              text={description()}
-                              size="small"
-                              tone={row().included ? "accent" : "muted"}
-                            />
-                            <ChangeStats added={file().added} deleted={file().deleted} />
-                          </View>
-                        </View>
+                        />
                       );
                     }}
                   </List>
