@@ -1,3 +1,6 @@
+import { HoverCard } from "nsh-ui";
+import { Selectable, CopyButton } from "./Copy";
+import { formatDate } from "../settings/format";
 import { editorSearch } from "./EditorSearch";
 import { settingsOpen } from "../settings/shortcuts";
 import { fieldStyle } from "./Controls";
@@ -365,15 +368,37 @@ export function BlameView(p: {
             <Label text={t("Line") + " " + selected()} size="meta" tone="muted" />
             <If when={rows().get(selected())}>
               {(line) => (
-                <View
-                  role="button"
-                  focusable
-                  class="flex-1 rounded hover:bg-black/5 dark:hover:bg-white/10"
-                  onPress={() => open(line())}
-                  tooltip={<Hint literal label={details(line())} />}
+                <HoverCard
+                  placement="top"
+                  style={{ width: 340 }}
+                  trigger={
+                    <View
+                      accessibilityLabel="Blame commit summary"
+                      role="button"
+                      focusable
+                      class="flex-1 rounded hover:bg-black/5 dark:hover:bg-white/10"
+                      onPress={() => open(line())}
+                    >
+                      <Label text={details(line())} size="meta" tone="accent" />
+                    </View>
+                  }
                 >
-                  <Label text={details(line())} size="meta" tone="accent" />
-                </View>
+                  <View class="gap-2">
+                    <View class="flex-row items-center gap-2">
+                      <Label mono grow text={shortSha(line().sha)} tone="accent" />
+                      <CopyButton label="Copy blame SHA" text={line().sha} />
+                    </View>
+                    <Selectable>
+                      <Label bold wrap text={line().title} />
+                      <Label
+                        wrap
+                        text={line().author + " · " + formatDate(line().time, true)}
+                        size="meta"
+                      />
+                      <Label wrap text={line().path ?? p.path} size="meta" tone="muted" />
+                    </Selectable>
+                  </View>
+                </HoverCard>
               )}
             </If>
             <If when={!!p.lineError}>
