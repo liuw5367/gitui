@@ -681,7 +681,9 @@ function SessionToolbar(
     if (w.editorPath() !== null) w.switchPanel("Changes");
     w.focusSearch.update((n) => n + 1);
   }
-  shortcut("searchHistory", searchHistory, undefined, historyVisible);
+  // 编辑器会先消费 ⌘L，跨面板命令需优先于编辑器，同时保留菜单和操作搜索入口。
+  command("searchHistory", searchHistory, historyVisible, "always");
+  shortcut("searchHistory", searchHistory, { when: "always", overFocused: true }, historyVisible);
   // 编辑器保留本地查找，跨面板搜索继续使用可配置的搜索提交快捷键。
   effect(() => {
     if (settingsOpen() || !historyVisible() || w.editorPath() !== null || w.diffFocused()) return;

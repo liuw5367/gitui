@@ -128,6 +128,13 @@ await app.keyboard.press("mod+f")
 await app.keyboard.press("Backspace")
 await app.waitUntil(()=>app.value("Search commits")==="")
 await app.press("Hide Git Console")
+"""
+    # 将弹层和编辑器焦点单独验收，避免整组步骤超过原生宿主的单测时限。
+    focus="""
+await app.setViewport(1100,720)
+await app.type("Repository path","ROOT")
+await app.press("Open")
+await app.waitUntil(()=>app.texts().includes("Seed") && app.count("id:changes-clean") > 0)
 for (const [key,field] of [["mod+b","Find branch"],["mod+k","Repository path"],["mod+o","Find file by name"]]) {
   for (const query of ["","main"]) {
     await app.keyboard.press(key)
@@ -187,8 +194,9 @@ await app.waitUntil(()=>app.value("Search commits")==="s")
 await app.keyboard.press("mod+shift+1")
 await app.waitUntil(()=>app.value("File contents")===draft)
 """
-    subprocess.run([NSH,"test","--target","macos","tests/DesktopPreview.tsx"],
-                   cwd=app,env=env,input=steps.replace("ROOT",str(repo)),text=True,check=True)
+    for scenario in (steps, focus):
+        subprocess.run([NSH,"test","--target","macos","tests/DesktopPreview.tsx"],
+                   cwd=app,env=env,input=scenario.replace("ROOT",str(repo)),text=True,check=True)
 
     assert git("rev-parse","recovered")==lost
     assert git("rev-parse","HEAD")==original
