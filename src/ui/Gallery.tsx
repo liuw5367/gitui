@@ -1,3 +1,4 @@
+import { SyncPreviewExample } from "./gallery/SyncPreviewExample";
 import { StashExample } from "./gallery/StashExample";
 import { ReflogExample } from "./gallery/ReflogExample";
 import { GitConsoleExample } from "./gallery/GitConsoleExample";
@@ -337,6 +338,14 @@ const pages = [
     name: "Stash",
     icon: "Folder",
     hint: "查看储藏内容，比较应用、弹出与删除行为",
+  },
+  {
+    id: "g26",
+    group: "Operations",
+    layout: "scroll",
+    name: "Sync Preview",
+    icon: "RefreshCw",
+    hint: "对照推送、拉取和分叉时的提交范围",
   },
   {
     id: "components",
@@ -806,6 +815,9 @@ export function Gallery() {
               </If>
               <If when={page().id === "g25"}>
                 <StashExample />
+              </If>
+              <If when={page().id === "g26"}>
+                <SyncPreviewExample />
               </If>
               <If when={page().id === "components"}>
                 <ComponentExamples />

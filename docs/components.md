@@ -197,3 +197,4 @@ CommitReview 显示即将提交的文件范围与只读差异。CommitPreview �
 - **Git Console**　检索命令、展开失败详情与清空示例日志
 - **Reflog**　检索 HEAD 移动记录并选取恢复起点
 - **Stash**　查看储藏内容，比较应用、弹出与删除行为
+- **Sync Preview**　对照推送、拉取和分叉时的提交范围
