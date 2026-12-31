@@ -1,3 +1,4 @@
+import { ChangesGallery } from "./ChangesGallery";
 import { GraphGallery } from "./GraphGallery";
 import { FeedbackGallery } from "./FeedbackGallery";
 import { ComponentExamples } from "./ComponentExamples";
@@ -138,6 +139,14 @@ const pages = [
     name: "Commit Graph",
     icon: "GitCommitHorizontal",
     hint: "Hover a lane or select a commit to trace its parents",
+  },
+  {
+    id: "changes",
+    group: "Git",
+    layout: "scroll",
+    name: "Changes",
+    icon: "ListTree",
+    hint: "Toggle selection, switch modes or inspect a conflict",
   },
   {
     id: "components",
@@ -544,6 +553,9 @@ export function Gallery() {
               </If>
               <If when={page().id === "graph"}>
                 <GraphGallery />
+              </If>
+              <If when={page().id === "changes"}>
+                <ChangesGallery />
               </If>
               <If when={page().id === "components"}>
                 <ComponentExamples />
