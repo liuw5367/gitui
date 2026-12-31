@@ -1,3 +1,4 @@
+import { NumberInput } from "nsh-ui";
 import { InputGroup, InputGroupAddon } from "nsh-ui";
 import { Input } from "nsh-ui";
 import { Field, FieldLabel, FieldError } from "nsh-ui";
@@ -18,6 +19,7 @@ export function ComponentExamples() {
 
   const tool = signal("/missing/git");
   const query = signal("");
+  const points = signal<number | null>(7);
   const applied = signal(true);
   return (
     <View class="gap-3">
@@ -56,6 +58,18 @@ export function ComponentExamples() {
           />
         </InputGroupAddon>
       </InputGroup>
+      <View class="flex-row items-center gap-2">
+        <Label grow text="Line spacing" />
+        <NumberInput
+          style={{ width: 180 }}
+          size="sm"
+          min={0}
+          max={16}
+          value={points()}
+          accessibilityLabel="Example spacing"
+          onChange={(e) => points.set(e.value)}
+        />
+      </View>
       <Label text="Keyboard shortcuts" bold />
       <View class="flex-row items-center gap-3">
         <ShortcutCaps binding="mod+p" />

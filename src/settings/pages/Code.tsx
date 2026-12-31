@@ -1,5 +1,6 @@
+import { NumberInput } from "nsh-ui";
 import { diffStyles } from "../../ui/diff/display";
-import { Scroll, View } from "nsh";
+import { Scroll, View, signal } from "nsh";
 import { Editor, DiffView } from "nsh/base";
 import { Label, Segments, SelectControl } from "../../ui/Controls";
 import { sizes, spacings, type Preferences } from "../../ui/diff/preferences";
@@ -36,6 +37,11 @@ function Toggle(p: { label: string; value: boolean; change: (v: boolean) => void
 }
 
 export function EditorPage(p: Props) {
+  // 编辑中允许暂时留空，只将合法整数写入偏好。失焦时还原无效输入。
+  const spacing = signal<number | null>(p.value.spacing);
+  function restore() {
+    spacing.set(p.value.spacing);
+  }
   // 原生编辑器修改字号等排版属性后会丢失语法着色，按样式组合重建只读预览。
   const previewKey = () =>
     [
@@ -72,15 +78,21 @@ export function EditorPage(p: Props) {
           </View>
           <View class="flex-row items-center">
             <Label grow text={t("Line spacing")} />
-            <SelectControl
-              label="Line spacing"
-              value={String(p.value.spacing)}
-              items={spacings.map((spacing) => ({
-                value: String(spacing),
-                title: "+" + spacing + " pt",
-              }))}
-              width={180}
-              change={(v) => p.change({ spacing: Number(v) })}
+            <NumberInput
+              size="sm"
+              accessibilityLabel="Line spacing"
+              style={{ width: 180 }}
+              min={spacings[0]}
+              max={spacings[spacings.length - 1]}
+              step={1}
+              value={spacing()}
+              suffix={<Label size="meta" text="pt" />}
+              onChange={({ value }) => {
+                spacing.set(value);
+                if (value !== null && spacings.includes(value)) p.change({ spacing: value });
+              }}
+              onBlur={restore}
+              onSubmit={restore}
             />
           </View>
         </View>
