@@ -1,6 +1,6 @@
 import { NumberInput } from "nsh-ui";
 import { diffStyles } from "../../ui/diff/display";
-import { Scroll, View, signal } from "nsh";
+import { Scroll, View, signal, effect } from "nsh";
 import { Editor, DiffView } from "nsh/base";
 import { Label, Segments, SelectControl } from "../../ui/Controls";
 import { sizes, spacings, type Preferences } from "../../ui/diff/preferences";
@@ -39,6 +39,8 @@ function Toggle(p: { label: string; value: boolean; change: (v: boolean) => void
 export function EditorPage(p: Props) {
   // 编辑中允许暂时留空，只将合法整数写入偏好。失焦时还原无效输入。
   const spacing = signal<number | null>(p.value.spacing);
+  // 恢复默认值时同步外部偏好，避免输入框仍显示原来的行距。
+  effect(restore);
   function restore() {
     spacing.set(p.value.spacing);
   }
