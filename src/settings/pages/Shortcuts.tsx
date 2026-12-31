@@ -2,7 +2,7 @@ import { ShortcutCaps } from "../../ui/ShortcutCaps";
 import { windows } from "../../platform";
 import { surface, footer, Heading } from "../../ui/Dialog";
 import { cleanup, keymap, Scroll, signal, View } from "nsh";
-import { Input } from "nsh/base";
+import { Input, InputGroup, InputGroupAddon } from "nsh-ui";
 import type { KeyEvent, ViewRef } from "nsh/types";
 import {
   actions,
@@ -14,7 +14,7 @@ import {
   type Bindings,
 } from "../actions";
 import { chinese as zh, t } from "../i18n";
-import { Button, Label, fieldStyle } from "../../ui/Controls";
+import { Button, Label } from "../../ui/Controls";
 import { colors } from "../../design/theme";
 
 type Props = { value: Bindings; change: (next: Bindings) => void };
@@ -134,13 +134,17 @@ export function Shortcuts(p: Props) {
       when={edit()}
       else={
         <View class="flex-1 gap-2">
-          <Input
-            accessibilityLabel="Search shortcuts"
-            value={query()}
-            onChange={(e) => query.set(e.value)}
-            placeholder={zh() ? "搜索操作或快捷键…" : "Search actions or shortcuts…"}
-            style={fieldStyle()}
-          />
+          <InputGroup size="sm">
+            <Input
+              accessibilityLabel="Search shortcuts"
+              value={query()}
+              onChange={(e) => query.set(e.value)}
+              placeholder={zh() ? "搜索操作或快捷键…" : "Search actions or shortcuts…"}
+            />
+            <InputGroupAddon align="inlineEnd">
+              <Label text={visible().length + " / " + ids.length} size="meta" tone="muted" />
+            </InputGroupAddon>
+          </InputGroup>
           <Scroll class="flex-1" style={{ marginRight: -20 }}>
             <View style={{ paddingRight: 20 }}>
               <If when={!visible().length}>

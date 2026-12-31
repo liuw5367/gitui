@@ -1,3 +1,4 @@
+import { InputGroup, InputGroupAddon } from "nsh-ui";
 import { Input } from "nsh-ui";
 import { Field, FieldLabel, FieldError } from "nsh-ui";
 import { ResetPaths } from "./ResetPaths";
@@ -16,6 +17,7 @@ export function ComponentExamples() {
   const resets = signal(0);
 
   const tool = signal("/missing/git");
+  const query = signal("");
   const applied = signal(true);
   return (
     <View class="gap-3">
@@ -36,6 +38,24 @@ export function ComponentExamples() {
           <FieldError>Executable not found</FieldError>
         </If>
       </Field>
+      <InputGroup size="sm">
+        <Input
+          accessibilityLabel="Example shortcut search"
+          value={query()}
+          placeholder="Search shortcuts"
+          onChange={(e) => query.set(e.value)}
+        />
+        <InputGroupAddon align="inlineEnd">
+          <Label
+            size="meta"
+            text={
+              ["Commit", "Push", "Pull"].filter((s) =>
+                s.toLowerCase().includes(query().toLowerCase()),
+              ).length + " / 3"
+            }
+          />
+        </InputGroupAddon>
+      </InputGroup>
       <Label text="Keyboard shortcuts" bold />
       <View class="flex-row items-center gap-3">
         <ShortcutCaps binding="mod+p" />
