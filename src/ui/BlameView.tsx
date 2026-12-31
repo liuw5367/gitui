@@ -225,7 +225,7 @@ export function BlameView(p: {
       <find.Bar />
       <If when={!!message() || !!p.fileError}>
         <View class="gap-2 p-3 items-start">
-          <Label text={p.fileError || message()} wrap tone="negative" />
+          <Label text={p.fileError || t(message())} wrap tone="negative" />
           <If when={!!p.fileError}>
             <Button label="Retry" action={loadFile} />
           </If>

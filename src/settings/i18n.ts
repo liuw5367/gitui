@@ -254,6 +254,16 @@ const zh: Record<string, string> = {
   "Use suggested path": "使用推荐路径",
   "Open after creation": "创建后打开",
   "Exit focus reading": "退出专注阅读",
+  "Find in Blame": "在逐行追溯中查找",
+  "Go to line": "跳转到行",
+  Line: "行",
+  "Blame file": "读取追溯文件",
+  "Blame lines": "读取行提交信息",
+  "No matching branches": "没有匹配的分支",
+  "Commit preview diff": "提交预览差异",
+  "Review lines": "选择提交行",
+  "Review file": "审查文件",
+  "Undo unavailable. Refresh changes first.": "无法撤销，请先刷新更改。",
   Undo: "撤销",
   "Undo block": "撤销块操作",
   "Redo block": "重做块操作",
@@ -850,6 +860,13 @@ const zh: Record<string, string> = {
   "Take both in result": "在结果中保留双方",
   "Reset block in result": "在结果中重置块",
 };
+const dynamicLabels = [
+  ["Select lines ", "选择提交行"],
+  ["Remove from preview ", "从预览移除"],
+  ["Add to preview ", "加入预览"],
+  ["Review deletion ", "确认删除分支"],
+  ["Close tab ", "关闭标签页"],
+] as const;
 export const chinese = () => settings().language === "中文";
 export function t(label: string): string {
   if (windows && label.includes("Trash")) {
@@ -858,6 +875,9 @@ export function t(label: string): string {
   }
   if (!chinese()) return label;
   if (Object.prototype.hasOwnProperty.call(zh, label)) return zh[label];
+  // 只翻译操作前缀，后面的分支和文件名保持原文。
+  for (const [prefix, verb] of dynamicLabels)
+    if (label.startsWith(prefix)) return verb + " " + label.slice(prefix.length);
   if (label.startsWith("Copy SHA ")) return "复制 SHA " + label.slice(9);
   if (label.startsWith("Copy ")) return "复制 " + label.slice(5);
   if (label.endsWith(" succeeded")) return t(label.slice(0, -10)) + "成功";

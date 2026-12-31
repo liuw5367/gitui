@@ -29,7 +29,7 @@ import { Icon } from "../ui/Icon";
 import { editorSearch } from "../ui/EditorSearch";
 import { diffStyles } from "../ui/diff/display";
 import { shortcut, shortcutLabel, settingsOpen } from "../settings/shortcuts";
-import { t } from "../settings/i18n";
+import { chinese, t } from "../settings/i18n";
 import { cleanup, effect, untracked, keymap, signal, Scroll, View } from "nsh";
 import { exists, writeFile } from "fs/promises";
 import { FeedbackContext } from "../ui/Feedback";
@@ -1195,7 +1195,11 @@ export function FileEditor(p: {
                       size="meta"
                       mono
                       tone="muted"
-                      text={"Ln " + cursor() + ", Col " + column()}
+                      text={
+                        chinese()
+                          ? "第 " + cursor() + " 行，第 " + column() + " 列"
+                          : "Ln " + cursor() + ", Col " + column()
+                      }
                     />
                   </If>
                   <If when={width() > 540 && !svgRendered()}>
