@@ -8,7 +8,7 @@ import {
   AlertDialogDescription,
   AlertDialogFooter,
 } from "nsh-ui";
-import { signal } from "nsh";
+import { signal, effect, keymap } from "nsh";
 import { Button } from "./Controls";
 import { chinese, t } from "../settings/i18n";
 
@@ -19,10 +19,24 @@ export function ResetPaths(p: { reset: () => void; custom: boolean }) {
     open.set(false);
     p.reset();
   }
+  // 设置窗口也绑定了 Esc，弹层打开时优先处理弹层的按键。
+  effect(() => {
+    if (!open()) return;
+    const options = { when: "always", overFocused: true } as const;
+    const cancel = keymap.bind("escape", () => open.set(false), options);
+    const submit = keymap.bind("enter", confirm, options);
+    return () => {
+      cancel();
+      submit();
+    };
+  });
   return (
     <>
       <Button label="Reset paths" action={() => (p.custom ? open.set(true) : p.reset())} />
-      <AlertDialog open={open()} onOpenChange={(e) => open.set(e.open)}>
+      <AlertDialog
+        open={open()}
+        onOpenChange={(e) => (e.reason === "select" ? confirm() : open.set(e.open))}
+      >
         <AlertDialogContent size="sm">
           <AlertDialogHeader>
             <AlertDialogTitle>
