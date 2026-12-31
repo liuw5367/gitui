@@ -34,12 +34,44 @@ import {
 } from "./Controls";
 import { Icon, type IconName } from "./Icon";
 
+const groups = ["Foundations", "Controls", "Git", "Code"] as const;
 const pages = [
-  { name: "Controls", icon: "Box", hint: "Actions, navigation and interaction states" },
-  { name: "Typography", icon: "FileText", hint: "System text and selectable code" },
-  { name: "Colors", icon: "Palette", hint: "Semantic roles in the current system appearance" },
-  { name: "Icons", icon: "Layers", hint: "Lucide · 16 pt" },
   {
+    id: "controls",
+    group: "Controls",
+    layout: "scroll",
+    name: "Controls",
+    icon: "Box",
+    hint: "Actions, navigation and interaction states",
+  },
+  {
+    id: "type",
+    group: "Foundations",
+    layout: "scroll",
+    name: "Typography",
+    icon: "FileText",
+    hint: "System text and selectable code",
+  },
+  {
+    id: "colors",
+    group: "Foundations",
+    layout: "scroll",
+    name: "Colors",
+    icon: "Palette",
+    hint: "Semantic roles in the current system appearance",
+  },
+  {
+    id: "icons",
+    group: "Foundations",
+    layout: "scroll",
+    name: "Icons",
+    icon: "Layers",
+    hint: "Lucide · 16 pt",
+  },
+  {
+    id: "files",
+    group: "Git",
+    layout: "scroll",
     name: "File Tree",
     icon: "ListTree",
     hint: windows
@@ -47,13 +79,33 @@ const pages = [
       : "Sidebar width · ⌘ / Shift to select multiple files",
   },
   {
+    id: "details",
+    group: "Git",
+    layout: "scroll",
     name: "Git details",
     icon: "GitCommitHorizontal",
     hint: "Versions, file types and line counts",
   },
-  { name: "Diff Viewer", icon: "Columns2", hint: "Compare a patch and complete texts" },
-  { name: "Merge Preview", icon: "GitMerge", hint: "Native three-pane editor" },
   {
+    id: "diff",
+    group: "Code",
+    layout: "fill",
+    name: "Diff Viewer",
+    icon: "Columns2",
+    hint: "Compare a patch and complete texts",
+  },
+  {
+    id: "merge",
+    group: "Code",
+    layout: "fill",
+    name: "Merge Preview",
+    icon: "GitMerge",
+    hint: "Native three-pane editor",
+  },
+  {
+    id: "states",
+    group: "Controls",
+    layout: "scroll",
     name: "Control states",
     icon: "SquareCheck",
     hint: "Compare enabled, selected and disabled controls",
@@ -328,7 +380,7 @@ function GitExamples() {
 
 export function Gallery() {
   const checked = signal(new Set(["work:src/shell/App.tsx"]));
-  const page = signal(0);
+  const page = signal<(typeof pages)[number]>(pages[0]);
   return (
     <View class="flex-1 flex-row" style={{ backgroundColor: colors().canvas }}>
       <View
@@ -343,38 +395,48 @@ export function Gallery() {
         <View class="px-2 pb-3">
           <Label text="UI Gallery" bold size="title" />
         </View>
-        <Each of={pages}>
-          {(item, index) => (
-            <View
-              role="button"
-              onPress={() => page.set(index())}
-              class="flex-row items-center gap-2 px-2 h-8 rounded-md hover:bg-black/5"
-              style={{ backgroundColor: page() === index() ? colors().selected : undefined }}
-            >
-              <Icon name={item().icon} color={colors().accent} />
-              <Label text={item().name} bold={page() === index()} />
-            </View>
-          )}
-        </Each>
-        <View class="flex-1" />
+        <Scroll class="flex-1">
+          <Each of={groups}>
+            {(group) => (
+              <View class="gap-1 py-2">
+                <Label text={group()} size="meta" tone="muted" />
+                <Each of={pages.filter((item) => item.group === group())}>
+                  {(item) => (
+                    <View
+                      role="button"
+                      onPress={() => page.set(item())}
+                      class="flex-row items-center gap-2 px-2 h-8 rounded-md hover:bg-black/5"
+                      style={{
+                        backgroundColor: page().id === item().id ? colors().selected : undefined,
+                      }}
+                    >
+                      <Icon name={item().icon} color={colors().accent} />
+                      <Label text={item().name} bold={page().id === item().id} />
+                    </View>
+                  )}
+                </Each>
+              </View>
+            )}
+          </Each>
+        </Scroll>
         <Label text={"System · " + colorScheme()} size="meta" tone="muted" />
       </View>
       <If
-        when={page() === 6 || page() === 7}
+        when={page().layout === "fill"}
         else={
           <Scroll class="flex-1">
             <View class="p-6" style={{ maxWidth: 760 }}>
-              <Label text={pages[page()].name} size="heading" bold />
+              <Label text={page().name} size="heading" bold />
               <View class="pt-1 pb-5">
-                <Label text={pages[page()].hint} tone="muted" />
+                <Label text={page().hint} tone="muted" />
               </View>
-              <If when={page() === 8}>
+              <If when={page().id === "states"}>
                 <ControlStates />
               </If>
-              <If when={page() === 0}>
+              <If when={page().id === "controls"}>
                 <Examples />
               </If>
-              <If when={page() === 1}>
+              <If when={page().id === "type"}>
                 <Selectable>
                   <Each of={Object.keys(type) as (keyof typeof type)[]}>
                     {(size) => (
@@ -386,7 +448,7 @@ export function Gallery() {
                   <Text style={{ fontFamily: monoFamily, color: colors().ink }}>d00b0360</Text>
                 </Selectable>
               </If>
-              <If when={page() === 2}>
+              <If when={page().id === "colors"}>
                 <Each of={tones}>
                   {(tone) => (
                     <View class="flex-row items-center gap-3 py-2">
@@ -404,10 +466,10 @@ export function Gallery() {
                   )}
                 </Each>
               </If>
-              <If when={page() === 5}>
+              <If when={page().id === "details"}>
                 <GitExamples />
               </If>
-              <If when={page() === 4}>
+              <If when={page().id === "files"}>
                 <View
                   class="p-3 rounded-lg"
                   style={{ width: layout.sidebar, height: 430, backgroundColor: colors().sidebar }}
@@ -462,7 +524,7 @@ export function Gallery() {
                   />
                 </View>
               </If>
-              <If when={page() === 3}>
+              <If when={page().id === "icons"}>
                 <Each of={glyphs}>
                   {(group, i) => (
                     <Section name={["Repository", "Actions", "Layout", "Files"][i()]}>
@@ -484,7 +546,7 @@ export function Gallery() {
           </Scroll>
         }
       >
-        <If when={page() === 6} else={<MergeGallery />}>
+        <If when={page().id === "diff"} else={<MergeGallery />}>
           <DiffGallery />
         </If>
       </If>

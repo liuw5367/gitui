@@ -6,7 +6,7 @@
 
 ## 在 Gallery 中检查组件
 
-在 macOS 按 ⇧⌘D 打开独立的组件示例窗口。打开 Diff Viewer 可对照补丁和完整文本，打开 Merge Preview 可切换两侧控件并检查三栏滚动。示例使用内置数据。涉及实际文件写入、提交或冲突状态的检查请使用[临时仓库专项验证](testing.md#专项验证)。
+在 macOS 按 ⇧⌘D 打开独立的组件示例窗口。左侧按 Foundations、Controls、Git 和 Code 分组，空间不足时可滚动。打开 Diff Viewer 可对照补丁和完整文本，打开 Merge Preview 可切换两侧控件并检查三栏滚动。示例使用内置数据。涉及实际文件写入、提交或冲突状态的检查请使用[临时仓库专项验证](testing.md#专项验证)。
 
 - [Diff 修改块和选区操作](diff.md#原生选区和局部操作)
 - [Merge 三栏联动](conflicts.md#三栏联动)
