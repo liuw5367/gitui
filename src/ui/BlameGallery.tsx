@@ -6,6 +6,7 @@ import { defaults } from "./diff/preferences";
 
 const scenes = [
   "Grouped lines",
+  "File error",
   "Long author",
   "Large file",
   "Large text",
@@ -43,6 +44,8 @@ export function BlameGallery() {
 
 function Sample(p: { scene: string; notify: (value: string) => void }) {
   const error = signal("");
+  const fileError = signal("");
+  let first = true;
   let fail = p.scene === "Page error";
   const lines = Array.from(
     { length: p.scene === "Large file" ? 1200 : 90 },
@@ -62,7 +65,14 @@ function Sample(p: { scene: string; notify: (value: string) => void }) {
       prefs={() => prefs}
       close={() => p.notify("Preview only")}
       open={(line) => p.notify("Commit " + line.sha.slice(0, 8))}
+      fileError={fileError()}
       readFile={(done) => {
+        if (first && p.scene === "File error") {
+          first = false;
+          fileError.set("File unavailable");
+          return;
+        }
+        fileError.set("");
         if (p.scene === "Loading") return;
         done(
           p.scene === "Binary"

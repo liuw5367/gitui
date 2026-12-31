@@ -50,6 +50,11 @@ await app.press("Line commit 1")
 await app.waitFor("Commit abc12345")
 await app.scroll("id:blame-rail", 600)
 await app.waitFor("Line commit 36")
+await app.press("Blame example")
+await app.press("File error")
+await app.waitFor("File unavailable")
+await app.press("Retry")
+await app.waitFor("Line commit 1")
 await app.press("Controls")
 """
 

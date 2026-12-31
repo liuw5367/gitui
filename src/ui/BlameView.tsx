@@ -149,17 +149,20 @@ export function BlameView(p: {
     generation++;
     if (timer !== undefined) clearTimeout(timer);
   });
-  p.readFile((result) => {
-    if (result.text === undefined || result.text.includes("\uFFFD")) {
-      message.set(result.message ?? "Non-UTF-8 content · preview unavailable");
-      return;
-    }
-    const n = blameLineCount(result.text);
-    count.set(n);
-    source.set(result.text);
-    if (n) loadPages(1, Math.min(n, pageSize));
-    schedule();
-  });
+  function loadFile() {
+    p.readFile((result) => {
+      if (result.text === undefined || result.text.includes("\uFFFD")) {
+        message.set(result.message ?? "Non-UTF-8 content · preview unavailable");
+        return;
+      }
+      const n = blameLineCount(result.text);
+      count.set(n);
+      source.set(result.text);
+      if (n) loadPages(1, Math.min(n, pageSize));
+      schedule();
+    });
+  }
+  loadFile();
 
   return (
     <View class="absolute inset-0" style={{ backgroundColor: colors().canvas }}>
@@ -172,7 +175,12 @@ export function BlameView(p: {
         <Button label="Close versions" compact icon="X" action={p.close} />
       </View>
       <If when={!!message() || !!p.fileError}>
-        <Label text={p.fileError || message()} tone="negative" />
+        <View class="gap-2 p-3 items-start">
+          <Label text={p.fileError || message()} wrap tone="negative" />
+          <If when={!!p.fileError}>
+            <Button label="Retry" action={loadFile} />
+          </If>
+        </View>
       </If>
       <If when={source() === null && !p.fileError && !message()}>
         <Label text={t("Loading…")} tone="muted" />
