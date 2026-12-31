@@ -3,7 +3,7 @@
   "id": "com.liuw5367.gitui",
   "version": "0.10.0",
   "build": 1,
-  "nsh": ">=0.11",
+  "nsh": ">=0.12",
   "appearance": "system",
   "updater": {
     "github": "liuw5367/gitui",
@@ -26,6 +26,10 @@
   },
   "icon": "icon.png",
   "dependencies": {
-    "nsh-ui": "0.2"
+    "nsh-ui": {
+      "github": "native-shell/nsh-ui",
+      "tag": "v0.3.0",
+      "version": "^0.3.0"
+    }
   }
 }

@@ -2,17 +2,17 @@
 
 Zars 的项目许可仅适用于项目自身的代码和文档。下列组件保留各自的版权与许可。
 
-## Native Shell (NSH) 0.11.0
+## Native Shell (NSH)
 
 Copyright 2026 Longbridge <https://longbridge.com>
 
 应用使用 NSH 原生宿主与基础控件。[上游项目](https://github.com/longbridge/nsh) · [Apache License 2.0 及版权声明](licenses/NSH-APACHE-2.0.txt)
 
-## nsh-ui 0.2.0
+## nsh-ui
 
 Copyright 2026 Longbridge
 
-[官方组件库](https://github.com/native-shell/nsh-ui/tree/v0.2.0) · [Apache License 2.0](licenses/NSH-APACHE-2.0.txt)
+[官方组件库](https://github.com/native-shell/nsh-ui) · [Apache License 2.0](licenses/NSH-APACHE-2.0.txt)
 
 ## Lucide 与 Feather
 

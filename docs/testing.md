@@ -2,7 +2,7 @@
 
 ## 开发
 
-下列命令均在仓库根目录运行。Zars 使用 NSH 和 TSX 开发，不依赖应用层 Rust、Node.js 运行时或 WebView。开发和验证环境为 Apple Silicon、macOS 15 或更新版本、Apple Git 和通过 Homebrew 安装的 NSH 0.11.1。官方 nsh-ui 组件需要可用的 cargo 和 rustc，首次运行会编译宿主。原生集成脚本还需要 Python 3。首次运行需要联网下载锁定的依赖。
+下列命令均在仓库根目录运行。Zars 使用 NSH 和 TSX 开发，不依赖应用层 Rust、Node.js 运行时或 WebView。开发和验证环境为 Apple Silicon、macOS 15 或更新版本、Apple Git 和通过 Homebrew 安装的 NSH。官方 nsh-ui 组件需要可用的 cargo 和 rustc，首次运行会编译宿主。原生集成脚本还需要 Python 3。首次运行需要联网下载锁定的依赖。
 
 NSH 的 `application` 权限用于注册 [macOS 原生菜单](usage.md#macos-菜单)和处理应用重新打开。
 
@@ -17,7 +17,7 @@ nsh run --target macos
 
 ### 提交时格式化
 
-开发机需要 Node.js 22.22.1 或更新版本和 pnpm 12，仅用于开发，不是应用运行时依赖。每次克隆后在仓库根目录安装本地依赖并启用钩子。
+开发机需要 Node.js 和 pnpm，仅用于开发，不是应用运行时依赖。pnpm 版本见 `package.json` 的 `packageManager`。每次克隆后在仓库根目录安装本地依赖并启用钩子。
 
 ```sh
 pnpm install --frozen-lockfile --ignore-scripts

@@ -34,7 +34,7 @@ Zars 是一款桌面 Git 客户端。沿分支图查看提交历史，在同一�
 
 ## 开发与验证
 
-使用 Apple Silicon Mac、macOS 15 或更新版本和 NSH 0.11.1。构建官方 UI 组件需要 Rust 工具链。在仓库根目录运行 `nsh run --target macos` 启动开发宿主，运行 `sh scripts/check-ui.sh` 检查类型、测试和构建。
+使用 Apple Silicon Mac、macOS 15 或更新版本和 NSH 0.12.0。构建官方 UI 组件需要 Rust 工具链。在仓库根目录运行 `nsh run --target macos` 启动开发宿主，运行 `sh scripts/check-ui.sh` 检查类型、测试和构建。
 
 [开发环境与测试](docs/testing.md) · [打包与发布](docs/release.md)
 
