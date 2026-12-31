@@ -1,3 +1,4 @@
+import { StashExample } from "./gallery/StashExample";
 import { ReflogExample } from "./gallery/ReflogExample";
 import { GitConsoleExample } from "./gallery/GitConsoleExample";
 import { ConflictRecoveryExample } from "./gallery/ConflictRecoveryExample";
@@ -328,6 +329,14 @@ const pages = [
     name: "Reflog",
     icon: "Search",
     hint: "检索 HEAD 移动记录并选取恢复起点",
+  },
+  {
+    id: "g25",
+    group: "Operations",
+    layout: "scroll",
+    name: "Stash",
+    icon: "Folder",
+    hint: "查看储藏内容，比较应用、弹出与删除行为",
   },
   {
     id: "components",
@@ -794,6 +803,9 @@ export function Gallery() {
               </If>
               <If when={page().id === "g24"}>
                 <ReflogExample />
+              </If>
+              <If when={page().id === "g25"}>
+                <StashExample />
               </If>
               <If when={page().id === "components"}>
                 <ComponentExamples />
