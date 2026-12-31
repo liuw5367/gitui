@@ -1874,6 +1874,7 @@ export class Workbench extends Session {
   expandedDiff = signal(false);
   diffOptions = codeStyle;
   lines = signal(false);
+  reading = signal(false);
   full = signal(false);
   revisionDialog = signal<{
     apply: (sha: string, path: string, label: string, from?: NonNullable<Range["from"]>) => void;

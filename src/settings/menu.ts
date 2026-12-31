@@ -123,6 +123,7 @@ export function installMenu(reopen: () => void, gallery: () => void, closeWindow
         label: title("View", "视图"),
         submenu: [
           item("sidebar"),
+          item("reading"),
           item("changes"),
           item("branches"),
           item("files"),

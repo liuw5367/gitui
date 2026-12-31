@@ -71,7 +71,9 @@ export function Viewer(p: { w: Workbench }) {
         class="overflow-hidden"
         onFocusIn={() => p.w.diffFocused.set(false)}
         onTouchStart={() => p.w.diffFocused.set(false)}
-        style={{ height: !p.w.active() && !pending() ? height() : p.w.full() ? 0 : top() }}
+        style={{
+          height: !p.w.active() && !pending() ? height() : p.w.full() || p.w.reading() ? 0 : top(),
+        }}
       >
         <Timeline w={p.w} />
       </View>
@@ -511,7 +513,7 @@ function Preview(p: {
       <If when={w.active()}>
         {(file) => (
           <View class="flex-1">
-            <If when={!w.full()}>
+            <If when={!w.full() && !w.reading()}>
               <View
                 accessibilityLabel="Resize history"
                 class="hover:bg-black/5 dark:hover:bg-white/10"
@@ -689,15 +691,17 @@ function Preview(p: {
               />
               <If when={mergeHeader()}>{(state) => <MergeHeaderTools state={state()} />}</If>
               <If when={conflictHeader()}>{(state) => <ConflictHeaderTools state={state()} />}</If>
-              <Button
-                compact
-                label={w.full() ? "Restore" : "Maximize"}
-                icon={w.full() ? "Minimize2" : "Maximize2"}
-                action={() => {
-                  transition();
-                  w.full.set(!w.full());
-                }}
-              />
+              <If when={!w.reading()}>
+                <Button
+                  compact
+                  label={w.full() ? "Restore" : "Maximize"}
+                  icon={w.full() ? "Minimize2" : "Maximize2"}
+                  action={() => {
+                    transition();
+                    w.full.set(!w.full());
+                  }}
+                />
+              </If>
               <Button compact label="Close diff" icon="X" action={() => w.showFile(null)} />
             </View>
             <If when={!rendered()}>

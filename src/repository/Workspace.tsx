@@ -173,7 +173,7 @@ export function Workspace(p: {
       <View class="flex-row flex-1">
         <Each of={[p.w]}>
           {(item) => (
-            <If when={item().sidebar()}>
+            <If when={item().sidebar() && !item().reading()}>
               <Panel openLinked={p.openLinked} w={item()} width={panelWidth()} />
               <View
                 accessibilityLabel="Resize sidebar"
@@ -389,7 +389,25 @@ function SessionToolbar(
       w.errors.update((old) => ({ ...old, Open: String(error) }));
     }
   }
+  const readable = () => !!w.active() || !!w.editorPath();
+  function toggleReading() {
+    transition();
+    if (!w.reading()) {
+      output.set(false);
+      p.restoreContent();
+    }
+    w.reading.set(!w.reading());
+  }
+  effect(() => {
+    if (!readable()) w.reading.set(false);
+  });
+  shortcut("reading", toggleReading, undefined, () => ready(true) && readable());
   function sidebar() {
+    if (w.reading()) {
+      w.reading.set(false);
+      w.sidebar.set(true);
+      return;
+    }
     transition();
     w.sidebar.set(!w.sidebar());
   }
@@ -403,6 +421,7 @@ function SessionToolbar(
     output.set(!output());
   }
   function panel(tab: string) {
+    w.reading.set(false);
     w.sidebar.set(true);
     if (tab === "Commit") w.showTab(tab);
     else w.activatePanel(tab, true);
@@ -658,7 +677,7 @@ function SessionToolbar(
     undefined,
     () => ready(true) && !!detailTarget() && w.tab() !== "Commit",
   );
-  const historyVisible = () => ready(true) && !w.fileScope() && !w.full();
+  const historyVisible = () => ready(true) && !w.fileScope() && !w.full() && !w.reading();
   function searchHistory() {
     p.restoreContent();
     if (w.editorPath() !== null) w.switchPanel("Changes");
@@ -724,6 +743,7 @@ function SessionToolbar(
           transition();
           w.filtering.set(false);
         } else if (output()) output.set(false);
+        else if (w.reading()) toggleReading();
         else if (w.full()) {
           transition();
           w.full.set(false);
@@ -754,6 +774,17 @@ function SessionToolbar(
         class="flex-row items-center gap-1"
         style={toolbarStyle()}
       >
+        <If when={w.reading()}>
+          <View desktop={{ windowDrag: false }}>
+            <Button
+              compact
+              label="Exit focus reading"
+              icon="Minimize2"
+              shortcut={shortcutLabel("reading")}
+              action={toggleReading}
+            />
+          </View>
+        </If>
         <View
           desktop={{ windowDrag: false }}
           role="button"
