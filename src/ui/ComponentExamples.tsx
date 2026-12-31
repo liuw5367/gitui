@@ -1,12 +1,14 @@
+import { FilterChip } from "nsh-ui";
 import { Empty, EmptyHeader, EmptyTitle } from "nsh-ui";
 import { Alert, AlertDescription } from "nsh-ui";
 import { Separator } from "nsh-ui";
 import { StatusBadge } from "./StatusBadge";
-import { View } from "nsh";
+import { signal, View } from "nsh";
 import { Label } from "./Controls";
 import { ShortcutCaps } from "./ShortcutCaps";
 
 export function ComponentExamples() {
+  const applied = signal(true);
   return (
     <View class="gap-3">
       <Label text="Keyboard shortcuts" bold />
@@ -41,6 +43,17 @@ export function ComponentExamples() {
           <EmptyTitle>No results</EmptyTitle>
         </EmptyHeader>
       </Empty>
+      <Label text="History filters" bold />
+      <View class="flex-row gap-2">
+        <FilterChip
+          label="Branches"
+          size="xs"
+          valueText={applied() ? "2" : null}
+          onClear={() => applied.set(false)}
+          onPress={() => applied.set(!applied())}
+        />
+        <FilterChip label="Authors" size="xs" disabled />
+      </View>
     </View>
   );
 }

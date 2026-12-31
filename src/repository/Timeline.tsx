@@ -1,3 +1,4 @@
+import { FilterChip } from "nsh-ui";
 import { primaryModifier } from "../platform";
 import { Menu, type MenuItem } from "nsh/desktop";
 import type { ContextMenuEvent } from "nsh/types";
@@ -472,30 +473,35 @@ export function Timeline(p: { w: Workbench }) {
                 tab() === "Branches" ? p.w.branches().length : p.w.authors().length;
               return (
                 <View
-                  role="button"
-                  focusable
                   tooltip={
                     <Hint
+                      literal
                       label={
                         (tab() === "Branches" ? p.w.branches() : p.w.authors()).join(", ") ||
                         t(tab())
                       }
                     />
                   }
-                  accessibilityLabel={"Filter " + tab()}
-                  onPress={() => openFilter(tab())}
-                  class="flex-row items-center gap-1 px-1 rounded-md hover:bg-black/5 dark:hover:bg-white/10"
-                  style={{
-                    height: layout.search,
-                    backgroundColor: count() ? colors().selected : undefined,
-                  }}
                 >
-                  <Label
-                    text={t(tab()) + (count() && wide() ? " " + count() : "")}
-                    size="meta"
-                    tone={count() ? "accent" : "ink"}
+                  <FilterChip
+                    size="xs"
+                    label={t(tab())}
+                    valueText={count() && wide() ? String(count()) : null}
+                    cleanable={false}
+                    accessibilityLabel={"Filter " + tab()}
+                    onPress={() => openFilter(tab())}
+                    style={{
+                      height: layout.search,
+                      borderWidth: 0,
+                      paddingHorizontal: 5,
+                      backgroundColor: count() ? colors().selected : colors().canvas,
+                    }}
+                    labelStyle={{
+                      fontSize: type.meta,
+                      color: count() ? colors().accent : colors().ink,
+                    }}
+                    valueStyle={{ fontSize: type.meta, color: colors().accent }}
                   />
-                  <Icon name="ChevronDown" size={11} color={colors().muted} />
                 </View>
               );
             }}
