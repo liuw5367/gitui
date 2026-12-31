@@ -1,3 +1,4 @@
+import { CommandPaletteExample } from "./gallery/CommandPaletteExample";
 import { HistoryFiltersExample } from "./gallery/HistoryFiltersExample";
 import { CommitDetailsExample } from "./gallery/CommitDetailsExample";
 import { BranchesTagsExample } from "./gallery/BranchesTagsExample";
@@ -229,6 +230,14 @@ const pages = [
     name: "History Filters",
     icon: "GitCommitHorizontal",
     hint: "组合作者和分支筛选条件，清除筛选",
+  },
+  {
+    id: "g14",
+    group: "History",
+    layout: "scroll",
+    name: "Command Palette",
+    icon: "Search",
+    hint: "按关键词搜索操作，查看快捷键及禁用条件",
   },
   {
     id: "components",
@@ -662,6 +671,9 @@ export function Gallery() {
               </If>
               <If when={page().id === "g13"}>
                 <HistoryFiltersExample />
+              </If>
+              <If when={page().id === "g14"}>
+                <CommandPaletteExample />
               </If>
               <If when={page().id === "components"}>
                 <ComponentExamples />
