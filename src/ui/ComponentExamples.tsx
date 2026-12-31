@@ -1,3 +1,4 @@
+import { Switch } from "nsh-ui";
 import { NumberInput } from "nsh-ui";
 import { InputGroup, InputGroupAddon } from "nsh-ui";
 import { Input } from "nsh-ui";
@@ -20,6 +21,7 @@ export function ComponentExamples() {
   const tool = signal("/missing/git");
   const query = signal("");
   const points = signal<number | null>(7);
+  const stash = signal(true);
   const applied = signal(true);
   return (
     <View class="gap-3">
@@ -70,6 +72,9 @@ export function ComponentExamples() {
           onChange={(e) => points.set(e.value)}
         />
       </View>
+      <Switch size="sm" checked={stash()} onChange={(e) => stash.set(e.checked)}>
+        Auto stash by default
+      </Switch>
       <Label text="Keyboard shortcuts" bold />
       <View class="flex-row items-center gap-3">
         <ShortcutCaps binding="mod+p" />

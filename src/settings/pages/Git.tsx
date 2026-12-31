@@ -1,3 +1,4 @@
+import { Switch } from "nsh-ui";
 import { Scroll, View } from "nsh";
 import { Label, Segments } from "../../ui/Controls";
 import { chinese as zh } from "../i18n";
@@ -14,14 +15,12 @@ export function GitPage(p: { value: GitPreferences; change: (git: GitPreferences
     return (
       <View class="flex-row items-center">
         <Label grow text={zh() ? cn : en} />
-        <View style={{ width: 132 }}>
-          <Segments
-            label={en}
-            options={["Off", "On"]}
-            value={p.value[key] ? "On" : "Off"}
-            change={(v) => patch({ [key]: v === "On" })}
-          />
-        </View>
+        <Switch
+          size="sm"
+          accessibilityLabel={en}
+          checked={p.value[key]}
+          onChange={(e) => patch({ [key]: e.checked })}
+        />
       </View>
     );
   }
