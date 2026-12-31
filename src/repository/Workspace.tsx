@@ -10,7 +10,8 @@ import { MergeViewer } from "./MergeViewer";
 import { CommitReview } from "./CommitReview";
 import { Reflog } from "./Reflog";
 import { ActionPicker } from "./ActionPicker";
-import { actionChoices, command } from "../settings/commands";
+import { openSearchMode } from "./SearchModes";
+import { command } from "../settings/commands";
 import { FeedbackContext } from "../ui/Feedback";
 import { shortcut, shortcutLabel, settingsOpen } from "../settings/shortcuts";
 import { TagDetails } from "./TagDetails";
@@ -258,6 +259,7 @@ export function Workspace(p: {
               <If when={w.actionChoices()}>
                 {(rows) => (
                   <ActionPicker
+                    changeMode={(mode) => openSearchMode(w, mode)}
                     ranked
                     label="Find Action"
                     rows={rows()}
@@ -269,10 +271,11 @@ export function Workspace(p: {
                 )}
               </If>
               <If when={w.searchOpen()}>
-                <RepositorySearch w={w} />
+                <RepositorySearch changeMode={(mode) => openSearchMode(w, mode)} w={w} />
               </If>
               <If when={w.quickFile()}>
                 <QuickFile
+                  changeMode={(mode) => openSearchMode(w, mode)}
                   loading={w.busy().includes("Working files")}
                   error={w.errors()["Working files"]}
                   retry={() => w.loadWorkingFiles()}
@@ -610,19 +613,13 @@ function SessionToolbar(
   function quick() {
     if (!ready(true)) return;
     w.rememberFocus();
-    w.quickFile.set(true);
-    if (w.tab() !== "Files") w.loadWorkingFiles();
+    openSearchMode(w, "File names");
   }
   shortcut(
     "findAction",
     () => {
       w.rememberFocus();
-      w.actionChoices.set(
-        actionChoices(() => {
-          w.actionChoices.set(null);
-          w.restoreFocus();
-        }),
-      );
+      openSearchMode(w, "Commands");
     },
     undefined,
     () => ready(true),
@@ -653,7 +650,7 @@ function SessionToolbar(
     "repositorySearch",
     () => {
       w.rememberFocus();
-      w.searchOpen.set(true);
+      openSearchMode(w, "File contents");
     },
     undefined,
     () => ready(true),

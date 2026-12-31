@@ -1,3 +1,4 @@
+import { SearchModes, type ChangeMode } from "./SearchModes";
 import { shortPath } from "../ui/shortPath";
 import { pickerEscape } from "../ui/listNavigation";
 import { computed, signal, View } from "nsh";
@@ -54,6 +55,7 @@ export function fileQuery(files: Change[], value: string) {
   return { query: match[1], line: Number(match[2]) };
 }
 export function QuickFile(p: {
+  changeMode?: ChangeMode;
   loading: boolean;
   error?: string;
   retry: () => void;
@@ -74,6 +76,9 @@ export function QuickFile(p: {
         class="absolute gap-1 p-2 shadow-lg"
         style={{ ...surface("popover"), left: "16%", right: "16%", top: 54 }}
       >
+        <If when={p.changeMode}>
+          {(change) => <SearchModes mode="File names" change={change()} />}
+        </If>
         <Input
           autoFocus
           accessibilityLabel="Find file by name"

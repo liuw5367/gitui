@@ -1,3 +1,4 @@
+import { SearchModes, type ChangeMode } from "./SearchModes";
 import { Empty, EmptyHeader, EmptyTitle } from "nsh-ui";
 import { keymap, effect, cleanup, computed, List, signal, View } from "nsh";
 import { Input } from "nsh/base";
@@ -11,7 +12,7 @@ import { listNavigation, pickerEscape } from "../ui/listNavigation";
 import { shortPath } from "../ui/shortPath";
 import type { Workbench } from "./workbench";
 
-export function RepositorySearch(p: { w: Workbench }) {
+export function RepositorySearch(p: { changeMode?: ChangeMode; w: Workbench }) {
   const w = p.w;
   const key = "Search in Repository";
   const options = signal<SearchOptions>(
@@ -119,6 +120,9 @@ export function RepositorySearch(p: { w: Workbench }) {
         class="absolute gap-2 p-3 shadow-lg"
         style={{ ...surface("popover"), top: 48, left: "12%", right: "12%", height: "77%" }}
       >
+        <If when={p.changeMode}>
+          {(change) => <SearchModes mode="File contents" change={change()} />}
+        </If>
         <View class="flex-row items-center gap-2">
           <Input
             autoFocus

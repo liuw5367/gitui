@@ -1,3 +1,4 @@
+import { SearchModes, type ChangeMode } from "./SearchModes";
 import { searchActions } from "../settings/actionSearch";
 import { computed, List, signal, View } from "nsh";
 import { Input } from "nsh/base";
@@ -17,6 +18,7 @@ export interface Choice {
 }
 
 export function ActionPicker(p: {
+  changeMode?: ChangeMode;
   ranked?: boolean;
   label: string;
   rows: Choice[];
@@ -47,6 +49,7 @@ export function ActionPicker(p: {
         class="absolute gap-1 p-2 shadow-lg"
         style={{ ...surface("popover"), left: "16%", right: "16%", top: 54, height: "60%" }}
       >
+        <If when={p.changeMode}>{(change) => <SearchModes mode="Commands" change={change()} />}</If>
         <Input
           autoFocus
           accessibilityLabel={p.label}
