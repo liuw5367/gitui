@@ -1,3 +1,4 @@
+import { MergeActionsExample } from "./gallery/MergeActionsExample";
 import { SVGPreviewExample } from "./gallery/SVGPreviewExample";
 import { MarkdownPreviewExample } from "./gallery/MarkdownPreviewExample";
 import { ImagePreviewExample } from "./gallery/ImagePreviewExample";
@@ -292,6 +293,14 @@ const pages = [
     name: "SVG Preview",
     icon: "FileText",
     hint: "编辑静态图形并检查不支持的内容",
+  },
+  {
+    id: "g21",
+    group: "Operations",
+    layout: "scroll",
+    name: "Merge Actions",
+    icon: "GitMerge",
+    hint: "逐侧接受或忽略更改，重置冲突块",
   },
   {
     id: "components",
@@ -746,6 +755,9 @@ export function Gallery() {
               </If>
               <If when={page().id === "g20"}>
                 <SVGPreviewExample />
+              </If>
+              <If when={page().id === "g21"}>
+                <MergeActionsExample />
               </If>
               <If when={page().id === "components"}>
                 <ComponentExamples />
