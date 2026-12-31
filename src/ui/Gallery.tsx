@@ -1,3 +1,4 @@
+import { HistoryFiltersExample } from "./gallery/HistoryFiltersExample";
 import { CommitDetailsExample } from "./gallery/CommitDetailsExample";
 import { BranchesTagsExample } from "./gallery/BranchesTagsExample";
 import { BranchPickerExample } from "./gallery/BranchPickerExample";
@@ -220,6 +221,14 @@ const pages = [
     name: "Commit Details",
     icon: "GitCommitHorizontal",
     hint: "查看合并提交、父提交与文件统计",
+  },
+  {
+    id: "g13",
+    group: "History",
+    layout: "scroll",
+    name: "History Filters",
+    icon: "GitCommitHorizontal",
+    hint: "组合作者和分支筛选条件，清除筛选",
   },
   {
     id: "components",
@@ -650,6 +659,9 @@ export function Gallery() {
               </If>
               <If when={page().id === "g12"}>
                 <CommitDetailsExample />
+              </If>
+              <If when={page().id === "g13"}>
+                <HistoryFiltersExample />
               </If>
               <If when={page().id === "components"}>
                 <ComponentExamples />
