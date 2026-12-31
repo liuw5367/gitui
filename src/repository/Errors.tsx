@@ -1,11 +1,9 @@
-import { errorHint, reason } from "../git/errors";
+import { reason } from "../git/errors";
 import { Heading, footer, Modal } from "../ui/Dialog";
-import { CopyButton, Selectable } from "../ui/Copy";
+import { ErrorDetails } from "../ui/ErrorDetails";
 import { chinese, failedLabel, t } from "../settings/i18n";
-import { uiFamily } from "../design/appearance";
-import { effect, Scroll, Text, View } from "nsh";
-import { colors, type } from "../design/theme";
-import { Button, Label } from "../ui/Controls";
+import { effect, Scroll, View } from "nsh";
+import { Button } from "../ui/Controls";
 import type { Workbench } from "./workbench";
 
 // 错误弹窗只显示未确认的提示；确定后关闭入口，内联错误仍留在原视图。
@@ -29,47 +27,10 @@ export function ErrorDialog(p: { w: Workbench; close: () => void; console: () =>
         <View class="gap-3">
           <Each of={messages()}>
             {(entry) => (
-              <View class="gap-1.5">
-                <View class="flex-row items-center gap-2">
-                  <Label
-                    text={t(entry()[0] === "Write" && w.failure() ? w.failure() : entry()[0])}
-                    tone="negative"
-                    size="meta"
-                    bold
-                    grow
-                  />
-                  <CopyButton text={entry()[1]} label="Copy error" />
-                </View>
-                <If when={errorHint(entry()[1], chinese())}>
-                  {(hint) => (
-                    <Text
-                      style={{ color: colors().ink, fontSize: type.body, fontFamily: uiFamily() }}
-                    >
-                      {hint()}
-                    </Text>
-                  )}
-                </If>
-                <View
-                  class="p-2.5 rounded-md"
-                  style={{
-                    backgroundColor: colors().sidebar,
-                    borderWidth: 1,
-                    borderColor: colors().line,
-                  }}
-                >
-                  <Selectable>
-                    <Text
-                      style={{
-                        color: colors().ink,
-                        fontFamily: uiFamily(),
-                        fontSize: type.meta,
-                      }}
-                    >
-                      {entry()[1]}
-                    </Text>
-                  </Selectable>
-                </View>
-              </View>
+              <ErrorDetails
+                title={t(entry()[0] === "Write" && w.failure() ? w.failure() : entry()[0])}
+                message={entry()[1]}
+              />
             )}
           </Each>
         </View>

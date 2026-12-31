@@ -1,3 +1,4 @@
+import { FeedbackGallery } from "./FeedbackGallery";
 import { ComponentExamples } from "./ComponentExamples";
 import { DiscardDialog } from "./DiscardDialog";
 import { BlameGallery } from "./BlameGallery";
@@ -120,6 +121,14 @@ const pages = [
     name: "Dialogs",
     icon: "Box",
     hint: "Batch confirmation · no files are changed",
+  },
+  {
+    id: "feedback",
+    group: "Controls",
+    layout: "scroll",
+    name: "Feedback",
+    icon: "CircleAlert",
+    hint: "Notifications, actions and Git error details",
   },
   {
     id: "components",
@@ -520,6 +529,9 @@ export function Gallery() {
               </View>
               <If when={page().id === "dialogs"}>
                 <DialogExamples />
+              </If>
+              <If when={page().id === "feedback"}>
+                <FeedbackGallery />
               </If>
               <If when={page().id === "components"}>
                 <ComponentExamples />
