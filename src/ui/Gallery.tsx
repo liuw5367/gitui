@@ -1,3 +1,4 @@
+import { UpdatesExample } from "./gallery/UpdatesExample";
 import { SettingsExample } from "./gallery/SettingsExample";
 import { SyncPreviewExample } from "./gallery/SyncPreviewExample";
 import { StashExample } from "./gallery/StashExample";
@@ -355,6 +356,14 @@ const pages = [
     name: "Settings",
     icon: "Box",
     hint: "切换 Git 和性能设置，恢复示例默认值",
+  },
+  {
+    id: "g28",
+    group: "Preferences",
+    layout: "scroll",
+    name: "Updates",
+    icon: "RefreshCw",
+    hint: "模拟检查频率、可用更新和离线重试",
   },
   {
     id: "components",
@@ -830,6 +839,9 @@ export function Gallery() {
               </If>
               <If when={page().id === "g27"}>
                 <SettingsExample />
+              </If>
+              <If when={page().id === "g28"}>
+                <UpdatesExample />
               </If>
               <If when={page().id === "components"}>
                 <ComponentExamples />
