@@ -1,3 +1,4 @@
+import { Field, FieldLabel, FieldError } from "nsh-ui";
 import { ResetPaths } from "./ResetPaths";
 import { Progress } from "nsh-ui";
 import { colors } from "../design/theme";
@@ -12,6 +13,7 @@ import { ShortcutCaps } from "./ShortcutCaps";
 
 export function ComponentExamples() {
   const resets = signal(0);
+
   const applied = signal(true);
   return (
     <View class="gap-3">
@@ -19,6 +21,10 @@ export function ComponentExamples() {
         <ResetPaths custom reset={() => resets.update((n) => n + 1)} />
         <Label text={"Resets · " + resets()} />
       </View>
+      <Field invalid>
+        <FieldLabel>Git path</FieldLabel>
+        <FieldError>Executable not found</FieldError>
+      </Field>
       <Label text="Keyboard shortcuts" bold />
       <View class="flex-row items-center gap-3">
         <ShortcutCaps binding="mod+p" />

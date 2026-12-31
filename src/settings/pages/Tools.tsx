@@ -1,3 +1,4 @@
+import { Field, FieldLabel, FieldError } from "nsh-ui";
 import { ResetPaths } from "../../ui/ResetPaths";
 import { Alert, AlertDescription } from "nsh-ui";
 import { displayLogPath } from "../../diagnostics";
@@ -82,10 +83,12 @@ export function ToolsPage(p: { tools: Tools; change: (tools: Tools) => void }) {
         <View class="p-3 gap-2" style={card()}>
           <Each of={names}>
             {(name) => (
-              <View class="gap-1">
+              <Field invalid={!!report()[name()]?.error} class="gap-1">
                 <View class="flex-row gap-2 items-center">
                   <View style={{ width: 48 }}>
-                    <Label text={name() === "git" ? "Git" : name() === "node" ? "Node" : "npx"} />
+                    <FieldLabel>
+                      {name() === "git" ? "Git" : name() === "node" ? "Node" : "npx"}
+                    </FieldLabel>
                   </View>
                   <Input
                     class="flex-1"
@@ -100,16 +103,19 @@ export function ToolsPage(p: { tools: Tools; change: (tools: Tools) => void }) {
                   />
                 </View>
                 <View class="flex-row items-center gap-2" style={{ paddingLeft: 56 }}>
-                  <Label
-                    text={status(name())}
-                    tone={report()[name()]?.error ? "negative" : "ink"}
-                    size="meta"
-                  />
+                  <If
+                    when={report()[name()]?.error}
+                    else={<Label text={status(name())} size="meta" />}
+                  >
+                    <View selectable class="flex-1">
+                      <FieldError>{status(name())}</FieldError>
+                    </View>
+                  </If>
                   <If when={!p.tools[name()] && paths()[name()]}>
                     <Label grow text={paths()[name()]} size="meta" tone="muted" />
                   </If>
                 </View>
-              </View>
+              </Field>
             )}
           </Each>
         </View>
