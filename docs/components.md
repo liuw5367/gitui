@@ -190,3 +190,4 @@ CommitReview 显示即将提交的文件范围与只读差异。CommitPreview �
 - **Repository Search**　按文件浏览匹配行，切换大小写与无结果状态
 - **File Editor**　编辑本地草稿、查找、换行与还原
 - **Image Preview**　比较两版图标、联动缩放与切换显示方式
+- **Markdown Preview**　对照 Markdown 源文、标题、列表与代码

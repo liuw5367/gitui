@@ -1,3 +1,4 @@
+import { MarkdownPreviewExample } from "./gallery/MarkdownPreviewExample";
 import { ImagePreviewExample } from "./gallery/ImagePreviewExample";
 import { FileEditorExample } from "./gallery/FileEditorExample";
 import { RepositorySearchExample } from "./gallery/RepositorySearchExample";
@@ -274,6 +275,14 @@ const pages = [
     name: "Image Preview",
     icon: "FileText",
     hint: "比较两版图标、联动缩放与切换显示方式",
+  },
+  {
+    id: "g19",
+    group: "Files",
+    layout: "scroll",
+    name: "Markdown Preview",
+    icon: "FileText",
+    hint: "对照 Markdown 源文、标题、列表与代码",
   },
   {
     id: "components",
@@ -722,6 +731,9 @@ export function Gallery() {
               </If>
               <If when={page().id === "g18"}>
                 <ImagePreviewExample />
+              </If>
+              <If when={page().id === "g19"}>
+                <MarkdownPreviewExample />
               </If>
               <If when={page().id === "components"}>
                 <ComponentExamples />
