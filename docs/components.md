@@ -195,3 +195,4 @@ CommitReview 显示即将提交的文件范围与只读差异。CommitPreview �
 - **Merge Actions**　逐侧接受或忽略更改，重置冲突块
 - **Conflict Recovery**　解决冲突后继续，或确认中止与重新开始
 - **Git Console**　检索命令、展开失败详情与清空示例日志
+- **Reflog**　检索 HEAD 移动记录并选取恢复起点

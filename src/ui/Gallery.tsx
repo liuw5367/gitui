@@ -1,3 +1,4 @@
+import { ReflogExample } from "./gallery/ReflogExample";
 import { GitConsoleExample } from "./gallery/GitConsoleExample";
 import { ConflictRecoveryExample } from "./gallery/ConflictRecoveryExample";
 import { MergeActionsExample } from "./gallery/MergeActionsExample";
@@ -319,6 +320,14 @@ const pages = [
     name: "Git Console",
     icon: "FileText",
     hint: "检索命令、展开失败详情与清空示例日志",
+  },
+  {
+    id: "g24",
+    group: "History",
+    layout: "scroll",
+    name: "Reflog",
+    icon: "Search",
+    hint: "检索 HEAD 移动记录并选取恢复起点",
   },
   {
     id: "components",
@@ -782,6 +791,9 @@ export function Gallery() {
               </If>
               <If when={page().id === "g23"}>
                 <GitConsoleExample />
+              </If>
+              <If when={page().id === "g24"}>
+                <ReflogExample />
               </If>
               <If when={page().id === "components"}>
                 <ComponentExamples />
