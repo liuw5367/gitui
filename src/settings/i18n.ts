@@ -266,6 +266,9 @@ const zh: Record<string, string> = {
   "Undo unavailable. Refresh changes first.": "无法撤销，请先刷新更改。",
   "Line diff": "行差异",
   "Line diff unavailable": "无法定位此行的修改",
+  "Trace previous version": "继续追溯上一版本",
+  "Back in Blame": "返回上一处追溯",
+  "Copy blame SHA": "复制提交 SHA",
   Undo: "撤销",
   "Undo block": "撤销块操作",
   "Redo block": "重做块操作",
@@ -863,6 +866,8 @@ const zh: Record<string, string> = {
   "Reset block in result": "在结果中重置块",
 };
 const dynamicLabels = [
+  ["Blame file ", "读取追溯文件"],
+  ["Blame lines ", "读取行提交信息"],
   ["Select lines ", "选择提交行"],
   ["Remove from preview ", "从预览移除"],
   ["Add to preview ", "加入预览"],

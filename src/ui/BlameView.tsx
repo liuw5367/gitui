@@ -26,6 +26,9 @@ import { t } from "../settings/i18n";
 import { Button, Hint, Label } from "./Controls";
 export function BlameView(p: {
   changes?: (line: Line, done: (data: LineChange | string) => void) => () => void;
+  initial?: number;
+  back?: () => void;
+  follow?: (from: number, previous: { sha: string; path: string }, line: number) => void;
   shortcuts?: boolean;
   cursor?: { line: number; text: string };
   sha: string;
@@ -70,6 +73,11 @@ export function BlameView(p: {
     editor?.focus();
   }
   effect(() => {
+    if (!settingsOpen() && showChange())
+      return keymap.bind("escape", () => showChange.set(false), {
+        when: "always",
+        overFocused: true,
+      });
     if (!settingsOpen() && p.shortcuts && find.visible() && !find.composing())
       return keymap.bind("escape", find.close, { when: "always", overFocused: true });
   });
@@ -207,7 +215,9 @@ export function BlameView(p: {
       }
       const n = blameLineCount(result.text);
       count.set(n);
-      initial = p.cursor ? blamePosition(result.text, p.cursor) : 1;
+      initial = p.cursor
+        ? blamePosition(result.text, p.cursor)
+        : Math.max(1, Math.min(n, p.initial ?? 1));
       source.set(result.text);
       if (n) loadPages(initial, initial);
       schedule();
@@ -221,6 +231,9 @@ export function BlameView(p: {
         class="flex-row items-center gap-2 px-3 h-10"
         style={{ backgroundColor: colors().toolbar }}
       >
+        <If when={p.back}>
+          <Button compact icon="ArrowLeft" label="Back in Blame" action={() => p.back?.()} />
+        </If>
         <Label text={t("Git Blame") + " · " + shortSha(p.sha)} bold />
         <Label text={p.path} grow />
         <If when={count() > 0}>
@@ -439,21 +452,37 @@ export function BlameView(p: {
                         else={<Label wrap text={t(String(change() || "Loading…"))} />}
                       >
                         {(data) => (
-                          <Scroll style={{ maxHeight: 220 }}>
-                            <Selectable>
-                              <Each of={data().lines}>
-                                {(raw) => (
-                                  <Label
-                                    mono
-                                    wrap
-                                    size="meta"
-                                    tone={raw().startsWith("-") ? "negative" : "positive"}
-                                    text={raw()}
-                                  />
-                                )}
-                              </Each>
-                            </Selectable>
-                          </Scroll>
+                          <>
+                            <Scroll style={{ maxHeight: 220 }}>
+                              <Selectable>
+                                <Each of={data().lines}>
+                                  {(raw) => (
+                                    <Label
+                                      mono
+                                      wrap
+                                      size="meta"
+                                      tone={raw().startsWith("-") ? "negative" : "positive"}
+                                      text={raw()}
+                                    />
+                                  )}
+                                </Each>
+                              </Selectable>
+                            </Scroll>
+                            <If when={p.follow && data().parentLine && line().previous}>
+                              <Button
+                                small
+                                label="Trace previous version"
+                                action={() => {
+                                  const prev = line().previous,
+                                    number = data().parentLine;
+                                  if (prev && number) {
+                                    showChange.set(false);
+                                    p.follow?.(line().number, prev, number);
+                                  }
+                                }}
+                              />
+                            </If>
+                          </>
                         )}
                       </If>
                     </View>
