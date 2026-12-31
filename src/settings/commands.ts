@@ -121,6 +121,18 @@ for (const id of ["merge", "rebase"] as const)
   requirements[id] = ["Select another branch", "选择其他分支"];
 for (const id of ["fileHistory", "compareFile", "blame", "findDiff"] as const)
   requirements[id] = ["Select a compatible file", "选择适用的文件"];
+for (const id of ["commit", "commitPush"] as const)
+  requirements[id] = [
+    "Include changes and enter a commit message",
+    "选择要提交的更改并填写提交信息",
+  ];
+for (const id of ["push", "pull", "pullRebase", "force"] as const)
+  requirements[id] = [
+    "Check the current branch, remote and pending operations",
+    "检查当前分支、远程仓库及未完成操作",
+  ];
+for (const id of ["discardFile", "moveFile"] as const)
+  requirements[id] = ["Select an eligible change in Changes", "在更改中选择适用的文件"];
 let recent: Command[] = [];
 // 打开前按菜单优先级取快照。弹层关闭后再次验证，避免执行已卸载或失效的操作。
 export function actionChoices(close: () => void) {

@@ -1,3 +1,4 @@
+import { Hint } from "./Controls";
 import { Spinner } from "./Spinner";
 import { View } from "nsh";
 import { colors, layout } from "../design/theme";
@@ -8,6 +9,7 @@ export function CommitBar(p: {
   amend: boolean;
   loading?: boolean;
   disabled: boolean;
+  reason?: string;
   submit: () => void;
 }) {
   return (
@@ -15,6 +17,7 @@ export function CommitBar(p: {
       role="button"
       accessibilityState={{ busy: !!p.loading, disabled: p.disabled }}
       disabled={p.disabled}
+      tooltip={p.disabled && p.reason ? <Hint literal label={p.reason} /> : undefined}
       accessibilityLabel={p.amend ? "Amend commit" : "Commit changes"}
       class="flex-row gap-1 items-center justify-center hover:opacity-90 active:opacity-70"
       style={{

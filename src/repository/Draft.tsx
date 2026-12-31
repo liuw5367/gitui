@@ -202,23 +202,33 @@ export function Draft(p: { w: Workbench; group: string }) {
     !!amend() &&
     !!w.commitState() &&
     (amend() !== w.commitState()?.head || amendBranch() !== w.commitState()?.branch);
-  const canReview = () =>
-    !staleAmend() &&
-    !!w.commitState() &&
-    !w.pending() &&
-    !w.writing() &&
-    !w.files().some((f) => f.source === "conflict") &&
-    (!!included().length || !!amend());
-  const disabled = () =>
-    staleAmend() ||
-    !w.canNavigate() ||
-    !w.commitState() ||
-    w.files().some((f) => f.source === "conflict") ||
-    !!w.pending() ||
-    w.busy().includes("Changes") ||
-    !text().trim() ||
-    w.busy().includes("Amend") ||
-    (!amend() && !included().length);
+  function reason(preview = false) {
+    if (staleAmend())
+      return chinese() ? "HEAD 已变化，请重新选择修订" : "HEAD changed. Select Amend again.";
+    if (!w.commitState()) return chinese() ? "请先刷新更改" : "Refresh changes first";
+    if (w.files().some((f) => f.source === "conflict"))
+      return chinese() ? "请先解决冲突" : "Resolve conflicts first";
+    if (w.pending())
+      return chinese() ? "请先完成当前 Git 操作" : "Finish the current Git operation";
+    if (
+      preview
+        ? w.writing()
+        : !w.canNavigate() || w.busy().includes("Changes") || w.busy().includes("Amend")
+    )
+      return chinese() ? "请等待当前操作完成" : "Wait for the current operation";
+    if (!amend() && !included().length)
+      return w.lists().staging
+        ? chinese()
+          ? "请先暂存文件"
+          : "Stage files first"
+        : chinese()
+          ? "请先勾选文件"
+          : "Check files first";
+    if (!preview && !text().trim()) return chinese() ? "请输入提交信息" : "Enter a commit message";
+    return "";
+  }
+  const canReview = () => !reason(true);
+  const disabled = () => !!reason();
   const warning = signal<{ key: string; items: Warning[]; sync: boolean } | null>(null);
   function submit() {
     submitMode(false);
@@ -310,7 +320,7 @@ export function Draft(p: { w: Workbench; group: string }) {
         <View
           role="button"
           accessibilityLabel="Commit preview"
-          tooltip={<Hint label={t("Commit preview")} />}
+          tooltip={<Hint label={reason(true) || t("Commit preview")} />}
           disabled={!canReview()}
           class="flex-1 flex-row items-center gap-1 rounded-md hover:bg-black/5 dark:hover:bg-white/10"
           style={{ height: 24 }}
@@ -545,13 +555,14 @@ export function Draft(p: { w: Workbench; group: string }) {
             }
             amend={!!amend()}
             disabled={disabled()}
+            reason={reason()}
             submit={submit}
           />
         </View>
         <If when={!amend() && !!w.current()?.remote}>
           <MenuTrigger
             accessibilityLabel="Commit options"
-            hint={t("Commit options")}
+            hint={reason() || t("Commit options")}
             disabled={disabled()}
             items={[{ id: "push", label: t("Commit and Push") }]}
             onSelect={({ id }) => {
