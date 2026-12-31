@@ -1,3 +1,5 @@
+import { Progress } from "nsh-ui";
+import { colors } from "../design/theme";
 import { FilterChip } from "nsh-ui";
 import { Empty, EmptyHeader, EmptyTitle } from "nsh-ui";
 import { Alert, AlertDescription } from "nsh-ui";
@@ -54,6 +56,13 @@ export function ComponentExamples() {
         />
         <FilterChip label="Authors" size="xs" disabled />
       </View>
+      <Label text="Conflict resolution" bold />
+      <Progress
+        accessibilityLabel="1 / 4 files resolved"
+        value={25}
+        trackStyle={{ height: 4, backgroundColor: colors().line }}
+        indicatorStyle={{ backgroundColor: colors().positive }}
+      />
     </View>
   );
 }

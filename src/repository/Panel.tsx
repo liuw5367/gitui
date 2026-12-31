@@ -1,3 +1,4 @@
+import { Progress } from "nsh-ui";
 import { recorded, workingFileKeys } from "../settings/actions";
 import { settings } from "../settings/store";
 import { command } from "../settings/commands";
@@ -971,23 +972,15 @@ export function Panel(p: { openLinked: (path: string) => void; w: Workbench; wid
               size="meta"
               bold
             />
-            <View
-              style={{
-                height: 4,
-                borderRadius: 2,
-                backgroundColor: colors().line,
-                overflow: "hidden",
-              }}
-            >
-              <View
-                style={{
-                  height: 4,
-                  backgroundColor: colors().positive,
-                  width:
-                    `${(100 * w.resolvedFiles().size) / Math.max(1, w.resolvedFiles().size + conflicts().length)}%` as const,
-                }}
-              />
-            </View>
+            <Progress
+              accessibilityLabel={progress() + (chinese() ? " 个文件已解决" : " files resolved")}
+              value={
+                (100 * w.resolvedFiles().size) /
+                Math.max(1, w.resolvedFiles().size + conflicts().length)
+              }
+              trackStyle={{ height: 4, backgroundColor: colors().line }}
+              indicatorStyle={{ backgroundColor: colors().positive }}
+            />
           </View>
         </If>
       </If>
