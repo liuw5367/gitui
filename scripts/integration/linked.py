@@ -71,3 +71,15 @@ if (!app.count("id:error-dialog")) await app.press("View errors")
 await app.waitUntil(()=>app.texts().some(t=>t.includes("Worktree contains local or ignored files.")))
 """,env=f.env)
     assert (target/"untracked").read_text()=="keep"
+    suggested=f.repo.parent/(f.repo.name+"-topic-review")
+    run_steps(start.replace("Worktrees · 1","Worktrees · 2")+f"""
+await app.press("New worktree")
+await app.type("Worktree branch","topic/review")
+await app.press("Use suggested path")
+await app.waitUntil(()=>app.value("Worktree path")==="{suggested}")
+await app.press("Open after creation")
+await app.press("Create")
+await app.waitFor("{suggested.name}")
+await app.waitFor("Link library")
+""",env=f.env)
+    assert f.git_strip("branch","--show-current",cwd=suggested)=="topic/review"

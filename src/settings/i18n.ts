@@ -251,6 +251,8 @@ const zh: Record<string, string> = {
   "Merged branches": "已合并分支",
   "Review local branches before deleting. Favorites and checked out branches are hidden.":
     "逐个确认后删除本地分支。已隐藏收藏和工作树占用的分支。",
+  "Use suggested path": "使用推荐路径",
+  "Open after creation": "创建后打开",
   Undo: "撤销",
   "Undo block": "撤销块操作",
   "Redo block": "重做块操作",

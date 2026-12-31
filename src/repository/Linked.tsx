@@ -1,3 +1,4 @@
+import { Check } from "../ui/Check";
 import { repositoryKey } from "../platform";
 import { pickerEscape } from "../ui/listNavigation";
 import { cleanup, computed, effect, signal, Text, View } from "nsh";
@@ -202,6 +203,8 @@ export function LinkedDialog(p: { w: Workbench; request: LinkedAction }) {
     create = request.kind === "New worktree";
   const branch = signal(request.kind === "New worktree" ? (request.branch ?? "") : ""),
     location = signal("");
+  const openAfter = signal(false);
+  const suggestion = () => w.repo.root + "-" + (branch().trim().split("/").join("-") || "topic");
   const existing = () =>
     w.refs().some((ref) => ref.kind === "Local" && ref.name === branch().trim());
   const close = () => w.linkedDialog.set(null);
@@ -216,7 +219,20 @@ export function LinkedDialog(p: { w: Workbench; request: LinkedAction }) {
       path = location();
     close();
     const action = request.kind === "New worktree" ? { ...request, existing: existing() } : request;
-    void w.write(request.kind, (git) => changeLinked(git, action, name, path), true);
+    const open = create && openAfter();
+    let created = false;
+    void w
+      .write(
+        request.kind,
+        async (git) => {
+          await changeLinked(git, action, name, path);
+          created = true;
+        },
+        true,
+      )
+      .then(() => {
+        if (created && open) w.openLinked?.(path);
+      });
   }
   return (
     <>
@@ -242,10 +258,24 @@ export function LinkedDialog(p: { w: Workbench; request: LinkedAction }) {
               onCompositionChange={(e) => composing.set(e.composing)}
               accessibilityLabel="Worktree path"
               style={dialogField()}
-              placeholder={w.repo.root + "-" + (branch().trim().split("/").join("-") || "topic")}
+              placeholder={suggestion()}
               value={location()}
               onChange={(e) => location.set(e.value)}
             />
+            <View class="flex-row items-center gap-2">
+              <Button
+                small
+                label="Use suggested path"
+                disabled={!branch().trim() || location() === suggestion()}
+                action={() => location.set(suggestion())}
+              />
+              <Check
+                small
+                label="Open after creation"
+                checked={openAfter()}
+                action={() => openAfter.set(!openAfter())}
+              />
+            </View>
           </>
         ) : (
           <>
