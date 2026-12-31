@@ -1,3 +1,4 @@
+import { Separator } from "nsh-ui";
 import { ExpandableText } from "./ExpandableText";
 import { monoFamily } from "../platform";
 import { Comparison } from "./Comparison";
@@ -321,7 +322,7 @@ export function Details(p: { w: Workbench; gutter: number }) {
               </View>
               <ContainingBranches w={w} membership={(value) => member.set(value)} />
             </If>
-            <View style={{ height: 1, backgroundColor: colors().line, marginTop: 4 }} />
+            <Separator style={{ marginTop: 4 }} />
           </If>
         </>
       )}

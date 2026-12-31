@@ -1,3 +1,4 @@
+import { Separator } from "nsh-ui";
 import { Menu } from "nsh/desktop";
 import { openExternalFile } from "../ui/files/ExternalFileActions";
 import { trackingCounts } from "../git/refs";
@@ -758,7 +759,7 @@ function SessionToolbar(
           <Label text={w.repo.name} bold />
           <Icon name="ChevronDown" size={13} color={colors().muted} />
         </View>
-        <View class="mx-1" style={{ height: 16, width: 1, backgroundColor: colors().line }} />
+        <Separator orientation="vertical" class="mx-1 h-4 self-center" />
         <View class="flex-row items-center gap-2 flex-1">
           <View
             desktop={{ windowDrag: false }}
