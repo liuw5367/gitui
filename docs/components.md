@@ -191,3 +191,4 @@ CommitReview 显示即将提交的文件范围与只读差异。CommitPreview �
 - **File Editor**　编辑本地草稿、查找、换行与还原
 - **Image Preview**　比较两版图标、联动缩放与切换显示方式
 - **Markdown Preview**　对照 Markdown 源文、标题、列表与代码
+- **SVG Preview**　编辑静态图形并检查不支持的内容

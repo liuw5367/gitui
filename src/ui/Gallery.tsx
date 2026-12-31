@@ -1,3 +1,4 @@
+import { SVGPreviewExample } from "./gallery/SVGPreviewExample";
 import { MarkdownPreviewExample } from "./gallery/MarkdownPreviewExample";
 import { ImagePreviewExample } from "./gallery/ImagePreviewExample";
 import { FileEditorExample } from "./gallery/FileEditorExample";
@@ -283,6 +284,14 @@ const pages = [
     name: "Markdown Preview",
     icon: "FileText",
     hint: "对照 Markdown 源文、标题、列表与代码",
+  },
+  {
+    id: "g20",
+    group: "Files",
+    layout: "scroll",
+    name: "SVG Preview",
+    icon: "FileText",
+    hint: "编辑静态图形并检查不支持的内容",
   },
   {
     id: "components",
@@ -734,6 +743,9 @@ export function Gallery() {
               </If>
               <If when={page().id === "g19"}>
                 <MarkdownPreviewExample />
+              </If>
+              <If when={page().id === "g20"}>
+                <SVGPreviewExample />
               </If>
               <If when={page().id === "components"}>
                 <ComponentExamples />
