@@ -43,6 +43,12 @@ await app.screenshot("files.local/shots/diff-char-dark.png")
 await app.press("File Tree")
 await app.waitUntil(() => app.texts().includes("+36"))
 await app.screenshot("files.local/shots/gallery-files-dark.png")
+await app.press("Git Blame")
+await app.waitFor("Blame code")
+await app.waitFor("Line commit 1")
+await app.press("Line commit 1")
+await app.waitFor("Commit abc12345")
+await app.press("Controls")
 """
 
 

@@ -1,3 +1,4 @@
+import { BlameGallery } from "./BlameGallery";
 import { monoFamily, windows } from "../platform";
 import { DocumentModes, type DocumentMode } from "./files/DocumentModes";
 import { ControlStates } from "./ControlStates";
@@ -85,6 +86,14 @@ const pages = [
     name: "Git details",
     icon: "GitCommitHorizontal",
     hint: "Versions, file types and line counts",
+  },
+  {
+    id: "blame",
+    group: "Git",
+    layout: "fill",
+    name: "Git Blame",
+    icon: "GitCommitHorizontal",
+    hint: "Line history and synchronized scrolling",
   },
   {
     id: "diff",
@@ -546,7 +555,14 @@ export function Gallery() {
           </Scroll>
         }
       >
-        <If when={page().id === "diff"} else={<MergeGallery />}>
+        <If
+          when={page().id === "diff"}
+          else={
+            <If when={page().id === "blame"} else={<MergeGallery />}>
+              <BlameGallery />
+            </If>
+          }
+        >
           <DiffGallery />
         </If>
       </If>
