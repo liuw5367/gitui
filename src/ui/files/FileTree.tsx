@@ -35,6 +35,12 @@ import type { Change } from "../../git/parse";
 
 export function FileTree(p: {
   groups: Group[];
+  reviewMode?: {
+    active: boolean;
+    toggle: () => void;
+    done: Map<string, string>;
+    onOrder: (files: Change[]) => void;
+  };
   folderChanges?: Map<string, FolderSummary>;
   changeMode?: { disabled: boolean; toggle: () => void };
   onReviewOrder?: (files: Change[]) => void;
@@ -147,6 +153,12 @@ export function FileTree(p: {
       ? reviewFiles(Array.isArray(group) ? group : [group], mode(), filter())
       : [];
     untracked(() => p.onReviewOrder?.(files));
+  });
+  effect(() => {
+    const modeReview = p.reviewMode;
+    if (!modeReview?.active) return;
+    const files = reviewFiles(p.groups, mode(), filter());
+    untracked(() => modeReview.onOrder(files));
   });
   const visible = computed(() =>
     rows(p.groups, mode(), filter(), closed(), !!(p.check || p.context), rootOnly(), !p.rootOnly),
@@ -656,6 +668,17 @@ export function FileTree(p: {
             />
           )}
         </If>
+        <If when={p.reviewMode}>
+          {(mode) => (
+            <Button
+              compact
+              icon="CircleCheck"
+              label="File review"
+              selected={mode().active}
+              action={mode().toggle}
+            />
+          )}
+        </If>
         <If when={p.changeMode}>
           {(mode) => (
             <Button
@@ -993,6 +1016,13 @@ export function FileTree(p: {
                   <View style={{ maxWidth: 60 }}>
                     <Label text={row().folder!} tone="muted" size="small" />
                   </View>
+                </If>
+                <If
+                  when={
+                    p.reviewMode?.active && !!row().file && p.reviewMode.done.has(row().file!.path)
+                  }
+                >
+                  <Icon name="CircleCheck" color={colors().positive} size={13} />
                 </If>
                 <If when={row().active}>
                   <Label text={t("Active")} size="small" tone="accent" />

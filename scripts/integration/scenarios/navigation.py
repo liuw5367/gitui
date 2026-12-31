@@ -18,6 +18,16 @@ await app.wait(250)
 SHOT diff-navigation
 await app.press("Collapse Unchanged Lines")
 await app.waitUntil(() => app.texts().includes("6 / 10"))
+await app.press("File review")
+await app.waitUntil(()=>app.count("Mark reviewed")>0 && app.enabled("Mark reviewed"))
+await app.press("Mark reviewed")
+await app.waitFor("Mark unreviewed")
+await app.press("Hide reviewed")
+await app.waitFor("Show reviewed")
+await app.press("Next unreviewed file")
+await app.waitFor("Mark reviewed")
+await app.press("Show reviewed")
+await app.press("File review")
 await app.press("Close diff")
 """
 

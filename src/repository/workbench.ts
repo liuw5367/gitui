@@ -1,3 +1,4 @@
+import { reviewStamp } from "./fileReview";
 import type { SearchHit, SearchOptions } from "../git/search";
 import { diagnostic } from "../diagnostics";
 import { repositoryKey } from "../platform";
@@ -718,6 +719,28 @@ export class Workbench extends Session {
   leaveCommit() {
     if (this.tab() === "Commit") this.switchPanel(this.beforeCommit);
   }
+  fileReviews = signal(new Map<string, string>());
+  reviewingFiles = signal(false);
+  hideReviewed = signal(false);
+  toggleReviewed(file: Change) {
+    const remove = this.fileReviews().has(file.path);
+    if (remove) {
+      const next = new Map(this.fileReviews());
+      next.delete(file.path);
+      this.fileReviews.set(next);
+      return;
+    }
+    const state = this.commitState();
+    if (!state || this.writing()) return;
+    void this.read(
+      "Review file",
+      (git) => reviewStamp(git, file),
+      (stamp) => {
+        if (this.commitState() === state)
+          this.fileReviews.set(new Map(this.fileReviews()).set(file.path, stamp));
+      },
+    );
+  }
   reviewOrder = signal<Change[]>([]);
   reviewFile(file: Change) {
     this.revealChange.set(file);
@@ -817,6 +840,9 @@ export class Workbench extends Session {
     this.committedPaths.clear();
     this.splits.set(new Map());
     this.reviewOrder.set([]);
+    this.fileReviews.set(new Map());
+    this.reviewingFiles.set(false);
+    this.hideReviewed.set(false);
     this.trail.clear();
     this.comparisonOrigin = undefined;
     this.resetGraph();
@@ -2050,6 +2076,8 @@ export class Workbench extends Session {
   }
   private refreshChanges() {
     this.cancel("Statistics");
+    this.cancel("Review file");
+    const previousState = this.commitState();
     this.review.set(null);
     this.commitState.set(null);
     void this.read(
@@ -2139,9 +2167,27 @@ export class Workbench extends Session {
           untracked: raw.filter((file) => file.source === "untracked").length,
           conflicts: raw.filter((file) => file.source === "conflict").length,
         };
-        return [rows, lists, state, stale, counts, resume, splits, dropped] as const;
+        const retained = new Map<string, string>();
+        if (
+          previousState?.head === state.head &&
+          previousState.branch === state.branch &&
+          lists.staging === this.lists().staging
+        ) {
+          const byPath = new Map(rows.map((f) => [f.path, f]));
+          for (const [path, stamp] of this.fileReviews()) {
+            const file = byPath.get(path);
+            if (!file || file.source === "conflict") continue;
+            try {
+              if ((await reviewStamp(git, file)) === stamp) retained.set(path, stamp);
+            } catch {
+              if (git.cancelled) break;
+            }
+          }
+        }
+        return [rows, lists, state, stale, counts, resume, splits, dropped, retained] as const;
       },
-      ([rows, lists, state, stale, counts, resume, splits, dropped]) => {
+      ([rows, lists, state, stale, counts, resume, splits, dropped, retained]) => {
+        this.fileReviews.set(retained);
         const priorOrder = this.reviewOrder();
         this.committedPaths.clear();
         this.splits.set(splits);

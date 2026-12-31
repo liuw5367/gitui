@@ -1,3 +1,4 @@
+import { reviewQueue } from "./fileReview";
 import { Progress } from "nsh-ui";
 import { recorded, workingFileKeys } from "../settings/actions";
 import { settings } from "../settings/store";
@@ -136,6 +137,17 @@ export function Panel(p: { openLinked: (path: string) => void; w: Workbench; wid
           ])
         : [],
   );
+  const reviewAvailable = () => changes() && !resolving() && w.files().length > 0;
+  const reviewOn = () => reviewAvailable() && w.reviewingFiles();
+  const reviewPaths = computed(() => new Set(groups().flatMap((g) => g.files.map((f) => f.path))));
+  const visibleGroups = computed(() =>
+    reviewOn() && w.hideReviewed()
+      ? groups().map((g) => ({ ...g, files: g.files.filter((f) => !w.fileReviews().has(f.path)) }))
+      : groups(),
+  );
+  const reviewList = signal<Change[]>([]);
+  const nextReview = () => reviewQueue(reviewList(), w.fileReviews(), w.active()?.path);
+  const reviewed = () => !!w.active() && w.fileReviews().has(w.active()!.path);
   const stagedPaths = computed(
     () =>
       new Set(
@@ -838,7 +850,61 @@ export function Panel(p: { openLinked: (path: string) => void; w: Workbench; wid
         testID={clean() ? "changes-clean" : undefined}
         style={{ display: changes() || commit() ? "flex" : "none", flexDirection: "column" }}
       >
+        <If when={reviewOn()}>
+          <View class="flex-row items-center gap-1 py-1">
+            <Label
+              size="meta"
+              grow
+              text={w.fileReviews().size + " / " + reviewPaths().size + " " + t("reviewed")}
+            />
+            <Button
+              compact
+              icon="Check"
+              label={reviewed() ? "Mark unreviewed" : "Mark reviewed"}
+              selected={reviewed()}
+              disabled={
+                !w.active() ||
+                !reviewPaths().has(w.active()!.path) ||
+                !!w.writing() ||
+                !w.commitState() ||
+                w.busy().includes("Review file") ||
+                w.busy().includes("Diff")
+              }
+              action={() => {
+                const f = w.active();
+                if (f) w.toggleReviewed(f);
+              }}
+            />
+            <Button
+              compact
+              icon="List"
+              selected={w.hideReviewed()}
+              label={w.hideReviewed() ? "Show reviewed" : "Hide reviewed"}
+              action={() => w.hideReviewed.set(!w.hideReviewed())}
+            />
+            <Button
+              compact
+              icon="ArrowRight"
+              label="Next unreviewed file"
+              disabled={!nextReview()}
+              action={() => {
+                const f = nextReview();
+                if (f) w.reviewFile(f);
+              }}
+            />
+          </View>
+        </If>
         <FileTree
+          reviewMode={
+            reviewAvailable()
+              ? {
+                  active: w.reviewingFiles(),
+                  toggle: () => w.reviewingFiles.set(!w.reviewingFiles()),
+                  done: w.fileReviews(),
+                  onOrder: reviewList.set,
+                }
+              : undefined
+          }
           requestFocus={() => (changes() ? w.focusTree() : 0)}
           workViews={w.workViews}
           changeMode={
@@ -913,7 +979,7 @@ export function Panel(p: { openLinked: (path: string) => void; w: Workbench; wid
               ? (paths, id) => w.moveFiles(paths, id)
               : undefined
           }
-          groups={groups()}
+          groups={visibleGroups()}
           root={w.repo.root}
           repositoryTree={
             commit() && w.picked().length < 2 && !w.selectedStash() && !w.range()
@@ -958,7 +1024,13 @@ export function Panel(p: { openLinked: (path: string) => void; w: Workbench; wid
           loading={w.busy().includes(changes() ? "Changes" : "Details")}
           loadError={w.errors()[changes() ? "Changes" : "Details"]}
           hidePlaceholder={clean() || (changes() && w.busy().includes("Changes"))}
-          empty={changes() ? undefined : t(w.range() ? "No differences" : "Empty commit")}
+          empty={
+            reviewOn() && w.hideReviewed()
+              ? "No unreviewed files"
+              : changes()
+                ? undefined
+                : t(w.range() ? "No differences" : "Empty commit")
+          }
         />
       </View>
       <If when={changes()}>
