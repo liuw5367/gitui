@@ -1,3 +1,4 @@
+import { Textarea } from "nsh-ui";
 import { FileManagementChoice } from "../settings/pages/Git";
 import { Switch } from "nsh-ui";
 import { NumberInput } from "nsh-ui";
@@ -24,6 +25,7 @@ export function ComponentExamples() {
   const points = signal<number | null>(7);
   const stash = signal(true);
   const staging = signal(false);
+  const message = signal("Fix branch selection");
   const applied = signal(true);
   return (
     <View class="gap-3">
@@ -78,6 +80,13 @@ export function ComponentExamples() {
         Auto stash by default
       </Switch>
       <FileManagementChoice staging={staging()} change={(v) => staging.set(v)} />
+      <Textarea
+        size="sm"
+        accessibilityLabel="Example rewrite message"
+        value={message()}
+        onChange={(e) => message.set(e.value)}
+        style={{ height: 92 }}
+      />
       <Label text="Keyboard shortcuts" bold />
       <View class="flex-row items-center gap-3">
         <ShortcutCaps binding="mod+p" />

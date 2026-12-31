@@ -6,7 +6,7 @@ import { t } from "../settings/i18n";
 import { CommitPreview } from "./CommitPreview";
 import { Sequence } from "./Sequence";
 import { cleanup, computed, effect, signal, View } from "nsh";
-import { Input } from "nsh/base";
+import { Textarea } from "nsh-ui";
 import { colors, type } from "../design/theme";
 import { commitById } from "../git/history";
 import { shortSha, type Commit } from "../git/parse";
@@ -111,8 +111,10 @@ export function RewriteDialog(p: { w: Workbench; request: Rewrite }) {
               </If>
               <If when={!interactive}>
                 <CommitPreview rows={data().rows.map((row) => row.commit)} />
-                <Input
-                  multiline
+                <Textarea
+                  inputStyle={{ fontFamily: uiFamily(), fontSize: type.body, color: colors().ink }}
+                  size="sm"
+                  autoCorrect={false}
                   onCompositionChange={(e) => composing.set(e.composing)}
                   accessibilityLabel="New commit message"
                   value={message()}
@@ -120,10 +122,7 @@ export function RewriteDialog(p: { w: Workbench; request: Rewrite }) {
                   style={{
                     height: 110,
                     flexShrink: 1,
-                    padding: 8,
-                    fontFamily: uiFamily(),
-                    fontSize: type.body,
-                    color: colors().ink,
+
                     backgroundColor: colors().sidebar,
                     borderRadius: 6,
                   }}
