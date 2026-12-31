@@ -61,11 +61,16 @@ export function ListStatus(p: {
   );
 }
 
+// flex-1 负责在横向容器里撑满宽度；高度锁定为搜索框尺寸，避免在纵向容器中被拉高。
 export function FilterField(p: { children?: JSX.Element }) {
   return (
     <View
       class="flex-row flex-1 items-center gap-1 px-1.5 rounded-md"
-      style={{ backgroundColor: colors().canvas }}
+      style={{
+        height: layout.search,
+        maxHeight: layout.search,
+        backgroundColor: colors().canvas,
+      }}
     >
       <Icon name="Search" size={glyph.small} color={colors().muted} />
       {p.children}
