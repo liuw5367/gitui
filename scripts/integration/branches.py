@@ -36,6 +36,20 @@ await app.wait(300)
     (repo/"readme").write_text("base\n")
     git("add","readme")
     git("commit","-qm","Seed")
+    if "cleanup" in sys.argv:
+        git("branch","done")
+        git("branch","develop")
+        drive("""
+await app.press("Branches")
+await app.press("Merged branches")
+await app.waitFor("Review deletion done")
+if(app.count("Review deletion main")||app.count("Review deletion develop"))throw Error("Protected branch listed")
+await app.press("Review deletion done")
+await app.waitFor("Cancel")
+await app.press("Cancel")
+""")
+        assert git("rev-parse","done")==git("rev-parse","HEAD")
+        sys.exit(0)
     if len(sys.argv) == 1 or "tags" in sys.argv[1:]:
         drive("""
 await app.rightClick("Seed")

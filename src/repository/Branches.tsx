@@ -13,12 +13,58 @@ import { cleanup, computed, effect, signal, Scroll, View } from "nsh";
 import { Menu } from "nsh/desktop";
 import { Input } from "nsh/base";
 import { colors } from "../design/theme";
-import { FilterField, searchStyle, Hint, Label } from "../ui/Controls";
+import { Button, FilterField, searchStyle, Hint, Label } from "../ui/Controls";
 import { Icon } from "../ui/Icon";
 import type { Workbench } from "./workbench";
 
 export function Branches(p: { openLinked: (path: string) => void; w: Workbench; gutter: number }) {
   const query = signal("");
+  const merged = signal(false);
+  const candidates = signal<string[]>([]);
+  const key = "Merged branches";
+  effect(() => {
+    const w = p.w;
+    if (!merged()) return;
+    const head = w.headSha(),
+      refs = w.refs(),
+      favorites = w.favorites();
+    candidates.set([]);
+    if (!head || !w.current()) return;
+    void w.read(
+      key,
+      async (git) => {
+        const raw = await git.run([
+          "for-each-ref",
+          "--merged=" + head,
+          "--format=%(objectname) %(refname)",
+          "refs/heads",
+        ]);
+        const tips = new Set(raw.split("\n"));
+        return refs
+          .filter(
+            (r) =>
+              r.kind === "Local" &&
+              !r.current &&
+              !r.worktree &&
+              !favorites.includes(r.full) &&
+              !["main", "master", "develop", "trunk"].includes(r.name) &&
+              !r.tracking.includes("ahead ") &&
+              tips.has(r.sha + " " + r.full),
+          )
+          .map((r) => r.full);
+      },
+      candidates.set,
+    );
+    return () => w.cancel(key);
+  });
+  const cleanupRows = () =>
+    p.w
+      .refs()
+      .filter(
+        (r) =>
+          candidates().includes(r.full) &&
+          r.name.toLowerCase().includes(query().trim().toLowerCase()),
+      );
   const closed = p.w.closedGroups;
   const expanded = p.w.expandedFolders;
   effect(() => {
@@ -180,97 +226,159 @@ export function Branches(p: { openLinked: (path: string) => void; w: Workbench; 
             style={searchStyle()}
           />
         </FilterField>
+        <Button
+          compact
+          icon="GitMerge"
+          label="Merged branches"
+          selected={merged()}
+          disabled={!merged() && !p.w.current()}
+          action={() => merged.set(!merged())}
+        />
       </View>
       <Scroll class="flex-1" style={{ marginRight: -p.gutter }}>
         <View style={{ paddingRight: p.gutter }}>
-          <Each of={["Favorites", "Recent branches", "Local", "Remotes", "Tags"]}>
-            {(group) => (
-              <If when={group() !== "Remotes"} else={remoteSection()}>
-                <If when={refs(group()).length || (!query() && group() === "Tags")}>
+          <If
+            when={merged()}
+            else={
+              <>
+                <Each of={["Favorites", "Recent branches", "Local", "Remotes", "Tags"]}>
+                  {(group) => (
+                    <If when={group() !== "Remotes"} else={remoteSection()}>
+                      <If when={refs(group()).length || (!query() && group() === "Tags")}>
+                        <View
+                          role="button"
+                          class="flex-row items-center gap-1 py-2"
+                          onPress={() => toggle(group())}
+                        >
+                          <Icon
+                            name={
+                              !searching() && closed().has(group()) ? "ChevronRight" : "ChevronDown"
+                            }
+                            color={colors().muted}
+                            size={13}
+                          />
+                          <Label
+                            text={t(group()) + " · " + refs(group()).length}
+                            tone="muted"
+                            size="meta"
+                            bold
+                          />
+                        </View>
+                        <If when={searching() || !closed().has(group())}>
+                          <RefTree
+                            w={p.w}
+                            rows={refRows(refs(group()), expanded(), group(), searching())}
+                            expanded={expanded()}
+                            searching={searching()}
+                            toggle={toggleFolder}
+                          />
+                        </If>
+                      </If>
+                    </If>
+                  )}
+                </Each>
+                <If when={stashes().length || !searching()}>
                   <View
                     role="button"
                     class="flex-row items-center gap-1 py-2"
-                    onPress={() => toggle(group())}
+                    onPress={() => toggle("Stashes")}
+                    onContextMenu={(e) => {
+                      void Menu.popup(
+                        [
+                          {
+                            label: t("Save stash"),
+                            disabled: !!p.w.pending() || !!p.w.writing() || !p.w.files().length,
+                            onSelect: () => p.w.stashAction.set({ action: "Save" }),
+                          },
+                        ],
+                        e.pagePosition,
+                      ).catch((err) => p.w.errors.update((old) => ({ ...old, Menu: String(err) })));
+                    }}
                   >
                     <Icon
-                      name={!searching() && closed().has(group()) ? "ChevronRight" : "ChevronDown"}
+                      name={
+                        closed().has("Stashes") && !searching() ? "ChevronRight" : "ChevronDown"
+                      }
                       color={colors().muted}
                       size={13}
                     />
                     <Label
-                      text={t(group()) + " · " + refs(group()).length}
+                      text={t("Stashes") + " · " + stashes().length}
                       tone="muted"
                       size="meta"
                       bold
                     />
                   </View>
-                  <If when={searching() || !closed().has(group())}>
-                    <RefTree
-                      w={p.w}
-                      rows={refRows(refs(group()), expanded(), group(), searching())}
-                      expanded={expanded()}
-                      searching={searching()}
-                      toggle={toggleFolder}
-                    />
+                  <If when={searching() || !closed().has("Stashes")}>
+                    <Each of={stashes()}>
+                      {(stash) => (
+                        <View
+                          role="button"
+                          accessibilityLabel={"Locate stash " + stash().index}
+                          focusable
+                          onPress={() => p.w.locateStash(stash())}
+                          onContextMenu={(e) => stashMenu(p.w, stash(), e)}
+                          class="flex-row gap-1 items-center px-1 rounded-md hover:bg-black/5 dark:hover:bg-white/10"
+                          style={{
+                            height: 24,
+                            backgroundColor:
+                              p.w.target()?.sha === stashRowKey(stash())
+                                ? colors().selected
+                                : undefined,
+                          }}
+                        >
+                          <View style={{ width: 12 }} />
+                          <Icon name="Archive" size={14} color={colors().accent} />
+                          <Label
+                            text={"stash@{" + stash().index + "} · " + stash().title}
+                            size="meta"
+                            grow
+                          />
+                        </View>
+                      )}
+                    </Each>
                   </If>
                 </If>
-              </If>
-            )}
-          </Each>
-          <If when={stashes().length || !searching()}>
-            <View
-              role="button"
-              class="flex-row items-center gap-1 py-2"
-              onPress={() => toggle("Stashes")}
-              onContextMenu={(e) => {
-                void Menu.popup(
-                  [
-                    {
-                      label: t("Save stash"),
-                      disabled: !!p.w.pending() || !!p.w.writing() || !p.w.files().length,
-                      onSelect: () => p.w.stashAction.set({ action: "Save" }),
-                    },
-                  ],
-                  e.pagePosition,
-                ).catch((err) => p.w.errors.update((old) => ({ ...old, Menu: String(err) })));
-              }}
-            >
-              <Icon
-                name={closed().has("Stashes") && !searching() ? "ChevronRight" : "ChevronDown"}
-                color={colors().muted}
-                size={13}
+                <LinkedGroups w={p.w} query={query()} open={p.openLinked} toggle={toggle} />
+              </>
+            }
+          >
+            <View class="gap-2">
+              <Label bold text={t("Merged branches") + " · " + p.w.head()} />
+              <Label
+                size="meta"
+                wrap
+                tone="muted"
+                text={t(
+                  "Review local branches before deleting. Favorites and checked out branches are hidden.",
+                )}
               />
-              <Label text={t("Stashes") + " · " + stashes().length} tone="muted" size="meta" bold />
-            </View>
-            <If when={searching() || !closed().has("Stashes")}>
-              <Each of={stashes()}>
-                {(stash) => (
+              <If when={!cleanupRows().length}>
+                <Label
+                  tone="muted"
+                  text={t(p.w.busy().includes(key) ? "Loading…" : "No matching branches")}
+                />
+              </If>
+              <Each of={cleanupRows()}>
+                {(r) => (
                   <View
-                    role="button"
-                    accessibilityLabel={"Locate stash " + stash().index}
-                    focusable
-                    onPress={() => p.w.locateStash(stash())}
-                    onContextMenu={(e) => stashMenu(p.w, stash(), e)}
-                    class="flex-row gap-1 items-center px-1 rounded-md hover:bg-black/5 dark:hover:bg-white/10"
-                    style={{
-                      height: 24,
-                      backgroundColor:
-                        p.w.target()?.sha === stashRowKey(stash()) ? colors().selected : undefined,
-                    }}
+                    class="flex-row items-center gap-1"
+                    tooltip={<Hint literal label={r().name} />}
                   >
-                    <View style={{ width: 12 }} />
-                    <Icon name="Archive" size={14} color={colors().accent} />
-                    <Label
-                      text={"stash@{" + stash().index + "} · " + stash().title}
-                      size="meta"
-                      grow
+                    <Label grow text={r().name} />
+                    <Label size="small" mono text={r().sha.slice(0, 8)} />
+                    <Button
+                      compact
+                      icon="Trash2"
+                      label={"Review deletion " + r().name}
+                      disabled={!!p.w.pending() || !!p.w.writing()}
+                      action={() => p.w.request("Delete", r(), undefined, true)}
                     />
                   </View>
                 )}
               </Each>
-            </If>
+            </View>
           </If>
-          <LinkedGroups w={p.w} query={query()} open={p.openLinked} toggle={toggle} />
         </View>
       </Scroll>
     </View>

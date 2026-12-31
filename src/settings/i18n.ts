@@ -248,6 +248,9 @@ const zh: Record<string, string> = {
   "Zoom out": "缩小",
   Maximize: "最大化",
   Restore: "恢复",
+  "Merged branches": "已合并分支",
+  "Review local branches before deleting. Favorites and checked out branches are hidden.":
+    "逐个确认后删除本地分支。已隐藏收藏和工作树占用的分支。",
   Undo: "撤销",
   "Undo block": "撤销块操作",
   "Redo block": "重做块操作",
