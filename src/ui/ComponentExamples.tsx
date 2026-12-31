@@ -1,3 +1,4 @@
+import { Input } from "nsh-ui";
 import { Field, FieldLabel, FieldError } from "nsh-ui";
 import { ResetPaths } from "./ResetPaths";
 import { Progress } from "nsh-ui";
@@ -14,6 +15,7 @@ import { ShortcutCaps } from "./ShortcutCaps";
 export function ComponentExamples() {
   const resets = signal(0);
 
+  const tool = signal("/missing/git");
   const applied = signal(true);
   return (
     <View class="gap-3">
@@ -21,9 +23,18 @@ export function ComponentExamples() {
         <ResetPaths custom reset={() => resets.update((n) => n + 1)} />
         <Label text={"Resets · " + resets()} />
       </View>
-      <Field invalid>
+      <Field invalid={tool() === "/missing/git"}>
         <FieldLabel>Git path</FieldLabel>
-        <FieldError>Executable not found</FieldError>
+        <Input
+          size="sm"
+          cleanable
+          accessibilityLabel="Example Git path"
+          value={tool()}
+          onChange={(e) => tool.set(e.value)}
+        />
+        <If when={tool() === "/missing/git"}>
+          <FieldError>Executable not found</FieldError>
+        </If>
       </Field>
       <Label text="Keyboard shortcuts" bold />
       <View class="flex-row items-center gap-3">

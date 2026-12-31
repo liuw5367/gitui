@@ -6,8 +6,8 @@ import { useCopy } from "../../ui/Copy";
 import { toolFiles } from "../windowsTools";
 import { windows } from "../../platform";
 import { cleanup, Scroll, signal, View } from "nsh";
-import { Input } from "nsh/base";
-import { Button, fieldStyle, Label } from "../../ui/Controls";
+import { Input } from "nsh-ui";
+import { Button, Label } from "../../ui/Controls";
 import { card } from "../card";
 import { chinese as zh } from "../i18n";
 import { detect, names, system, toolVersion, type Tool, type Tools } from "../tools";
@@ -95,7 +95,10 @@ export function ToolsPage(p: { tools: Tools; change: (tools: Tools) => void }) {
                     accessibilityLabel={name() + " path"}
                     value={p.tools[name()]}
                     placeholder={windows ? "C:/…/" + toolFiles[name()] : "/path/to/" + name()}
-                    style={fieldStyle()}
+                    size="sm"
+                    autoCorrect={false}
+                    cleanable
+                    invalid={!!report()[name()]?.error}
                     onChange={(e) => {
                       clear();
                       p.change({ ...p.tools, [name()]: e.value });
