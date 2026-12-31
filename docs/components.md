@@ -6,7 +6,7 @@
 
 ## 在 Gallery 中检查组件
 
-在 macOS 按 ⇧⌘D 打开独立的组件示例窗口。左侧按 Foundations、Controls、Git 和 Code 分组，空间不足时可滚动。输入页面名称可忽略大小写筛选，回车打开首项，清空搜索恢复全部分组。打开 NSH UI 可试用路径重置确认框、字段校验、快捷键搜索、行距输入、Git 开关、默认文件管理方式、改写说明和附注标签详情。还可检查快捷键键帽、仓库状态徽标、分隔线、检测异常、搜索空状态、历史筛选、冲突进度。打开 Diff Viewer 可对照补丁和完整文本，打开 Merge Preview 可切换两侧控件并检查三栏滚动。示例使用内置数据。涉及实际文件写入、提交或冲突状态的检查请使用[临时仓库专项验证](testing.md#专项验证)。
+在 macOS 按 ⇧⌘D 打开独立的组件示例窗口。左侧按 Foundations、Controls、Git、Code、Repositories、History、Files、Operations 和 Preferences 分组，空间不足时可滚动。输入页面名称可忽略大小写筛选，回车打开首项，清空搜索恢复全部分组。打开 NSH UI 可试用路径重置确认框、字段校验、快捷键搜索、行距输入、Git 开关、默认文件管理方式、改写说明和附注标签详情。还可检查快捷键键帽、仓库状态徽标、分隔线、检测异常、搜索空状态、历史筛选、冲突进度。打开 Diff Viewer 可对照补丁和完整文本，打开 Merge Preview 可切换两侧控件并检查三栏滚动。示例使用内置数据。涉及实际文件写入、提交或冲突状态的检查请使用[临时仓库专项验证](testing.md#专项验证)。
 
 - [Diff 修改块和选区操作](diff.md#原生选区和局部操作)
 - [Merge 三栏联动](conflicts.md#三栏联动)
@@ -175,3 +175,9 @@ CommitReview 显示即将提交的文件范围与只读差异。CommitPreview �
 ### Git 菜单用词
 
 菜单使用动词开头的英文标题，需要用户继续输入或确认时加省略号。Commit 详情的版本比较菜单用 Compare with 和 Go to 区分比较与导航，并分别分组。分组使用 Untracked Files，移动目标放在 Move to 中。Include / Exclude 管理提交范围，Stage / Unstage 操作 Index。Working Tree 指磁盘工作区，未保存的 Editor 草稿单独说明。历史操作用 Cherry-Pick、Revert、Restore、Reset 表达不同结果，显示名称与 Git 命令及改写操作标识分别维护。常驻选项使用短标签，Skip hooks 的提示说明具体跳过的钩子。
+
+### 工作流示例
+
+搜索页面名可直接打开。仓库数据来自内置样例，操作只更新示例状态。
+
+- **Repository Picker**　筛选仓库、查看状态与收藏

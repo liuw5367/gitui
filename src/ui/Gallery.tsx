@@ -1,3 +1,4 @@
+import { RepositoryPickerExample } from "./gallery/RepositoryPickerExample";
 import { CommitPreviewGallery } from "./CommitPreviewGallery";
 import { CommitEditorGallery } from "./CommitEditorGallery";
 import { DiffActionsGallery } from "./DiffActionsGallery";
@@ -43,7 +44,17 @@ import {
 } from "./Controls";
 import { Icon, type IconName } from "./Icon";
 
-const groups = ["Foundations", "Controls", "Git", "Code"] as const;
+const groups = [
+  "Foundations",
+  "Controls",
+  "Git",
+  "Code",
+  "Repositories",
+  "History",
+  "Files",
+  "Operations",
+  "Preferences",
+] as const;
 const pages = [
   {
     id: "controls",
@@ -174,6 +185,14 @@ const pages = [
     name: "Commit Preview",
     icon: "GitCompare",
     hint: "Included, partial and excluded files",
+  },
+  {
+    id: "g09",
+    group: "Repositories",
+    layout: "scroll",
+    name: "Repository Picker",
+    icon: "FolderGit2",
+    hint: "筛选仓库、查看状态与收藏",
   },
   {
     id: "components",
@@ -592,6 +611,9 @@ export function Gallery() {
               </If>
               <If when={page().id === "commit-preview"}>
                 <CommitPreviewGallery />
+              </If>
+              <If when={page().id === "g09"}>
+                <RepositoryPickerExample />
               </If>
               <If when={page().id === "components"}>
                 <ComponentExamples />
