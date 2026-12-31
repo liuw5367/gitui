@@ -1,3 +1,4 @@
+import { DiscardDialog } from "./DiscardDialog";
 import { BlameGallery } from "./BlameGallery";
 import { monoFamily, windows } from "../platform";
 import { DocumentModes, type DocumentMode } from "./files/DocumentModes";
@@ -110,6 +111,14 @@ const pages = [
     name: "Merge Preview",
     icon: "GitMerge",
     hint: "Native three-pane editor",
+  },
+  {
+    id: "dialogs",
+    group: "Controls",
+    layout: "scroll",
+    name: "Dialogs",
+    icon: "Box",
+    hint: "Batch confirmation · no files are changed",
   },
   {
     id: "states",
@@ -387,6 +396,34 @@ function GitExamples() {
   );
 }
 
+function DialogExamples() {
+  const mode = signal("");
+  const close = () => mode.set("");
+  const files: Change[] = Array.from({ length: 24 }, (_, i) => ({
+    path: "src/long directory/示例项目/components/Settings/Preferences" + i + ".tsx",
+    source: "work",
+    status: "M",
+  }));
+  const mixed: Change[] = [{ ...files[0], source: "index" }, ...files];
+  const fresh: Change[] = files.map((f) => ({ ...f, source: "untracked", status: "?" }));
+  return (
+    <View class="gap-2 pt-3">
+      <Each of={["Mixed changes", "Untracked files", "Disabled confirmation"]}>
+        {(label) => <Button label={label()} action={() => mode.set(label())} />}
+      </Each>
+      <If when={!!mode()}>
+        <DiscardDialog
+          files={mode() === "Untracked files" ? fresh : mixed}
+          trash={mode() === "Untracked files"}
+          staging
+          disabled={mode() === "Disabled confirmation"}
+          close={close}
+          confirm={close}
+        />
+      </If>
+    </View>
+  );
+}
 export function Gallery() {
   const checked = signal(new Set(["work:src/shell/App.tsx"]));
   const page = signal<(typeof pages)[number]>(pages[0]);
@@ -439,6 +476,9 @@ export function Gallery() {
               <View class="pt-1 pb-5">
                 <Label text={page().hint} tone="muted" />
               </View>
+              <If when={page().id === "dialogs"}>
+                <DialogExamples />
+              </If>
               <If when={page().id === "states"}>
                 <ControlStates />
               </If>

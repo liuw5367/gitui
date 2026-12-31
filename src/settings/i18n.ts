@@ -745,6 +745,7 @@ const zh: Record<string, string> = {
   "Discard unstaged changes…": "丢弃未暂存修改…",
   "Discard changes": "丢弃修改",
   "Cannot be undone.": "此操作无法撤销。",
+  "Files selected on both sides will be restored from HEAD.": "两侧均选中的文件将从 HEAD 恢复。",
   "Filter by": "筛选条件",
   "Find text": "查找文本",
   "Match case": "区分大小写",

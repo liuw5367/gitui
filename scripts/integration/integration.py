@@ -56,6 +56,14 @@ await app.waitFor("File unavailable")
 await app.press("Retry")
 await app.waitFor("Line commit 1")
 await app.press("Controls")
+await app.press("Dialogs")
+await app.press("Mixed changes")
+await app.waitFor("Discard Changes")
+await app.keyboard.press("escape")
+await app.press("Disabled confirmation")
+await app.keyboard.press("enter")
+await app.waitFor("Discard Changes")
+await app.press("Cancel")
 """
 
 
