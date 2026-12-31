@@ -3,7 +3,7 @@ import { keymap, effect, cleanup, computed, List, signal, View } from "nsh";
 import { Input } from "nsh/base";
 import { colors } from "../design/theme";
 import { searchRepository, type SearchHit, type SearchOptions } from "../git/search";
-import { t } from "../settings/i18n";
+import { chinese, t } from "../settings/i18n";
 import { Check } from "../ui/Check";
 import { Button, Hint, Label, ListStatus } from "../ui/Controls";
 import { dialogField, shade, surface } from "../ui/Dialog";
@@ -27,6 +27,16 @@ export function RepositorySearch(p: { w: Workbench }) {
   const results = signal(w.lastSearch?.results);
   const page = signal(w.lastSearch?.page ?? 0);
   const rows = computed(() => results()?.hits.slice(page() * 50, page() * 50 + 50) ?? []);
+  // 分页仍以命中行为单位，跨页文件在每页重复标题，键盘导航跳过标题。
+  const groups = computed(() => {
+    const map = new Map<string, { first: SearchHit; count: number }>();
+    for (const hit of rows()) {
+      const group = map.get(hit.path);
+      if (group) group.count++;
+      else map.set(hit.path, { first: hit, count: 1 });
+    }
+    return map;
+  });
   const error = signal("");
   const busy = () => w.busy().includes(key);
   const close = () => {
@@ -154,6 +164,9 @@ export function RepositorySearch(p: { w: Workbench }) {
           />
         </View>
         <If when={busy() || !!error()}>
+          <If when={!!error() && !busy()}>
+            <Button label="Retry" action={search} />
+          </If>
           <ListStatus loading={busy()} error={error()} empty="No results" />
         </If>
         <If when={!busy() && !error() && !!results() && !rows().length}>
@@ -202,6 +215,17 @@ export function RepositorySearch(p: { w: Workbench }) {
             </If>
           </View>
         </If>
+        <If when={results()?.limited}>
+          <Label
+            size="meta"
+            tone="modified"
+            text={
+              chinese()
+                ? "仅显示前 1000 条结果，请缩小搜索范围"
+                : "Showing the first 1,000 matches. Narrow your search."
+            }
+          />
+        </If>
         <List
           class="flex-1"
           estimatedItemSize={46}
@@ -211,23 +235,35 @@ export function RepositorySearch(p: { w: Workbench }) {
           onViewableItemsChange={(e) => nav.visible(e.viewableItems)}
         >
           {(hit) => (
-            <View
-              class="px-2 rounded-md justify-center hover:bg-black/5 dark:hover:bg-white/10"
-              role="button"
-              accessibilityLabel={hit().path + ":" + hit().line}
-              tooltip={<Hint literal label={hit().path} />}
-              onPress={() => open(hit())}
-              style={{
-                height: 46,
-                backgroundColor: hit() === nav.active() ? colors().selected : undefined,
-              }}
-            >
-              <Label
-                size="meta"
-                tone="accent"
-                text={shortPath(hit().path, 60) + ":" + hit().line}
-              />
-              <Label mono size="small" text={hit().excerpt} />
+            <View>
+              <If when={groups().get(hit().path)?.first === hit()}>
+                <View
+                  class="px-2 py-1 flex-row items-center"
+                  style={{ backgroundColor: colors().sidebar }}
+                  tooltip={<Hint literal label={hit().path} />}
+                >
+                  <Label grow bold size="meta" text={shortPath(hit().path, 60)} />
+                  <Label
+                    size="small"
+                    tone="muted"
+                    text={String(groups().get(hit().path)?.count ?? 0)}
+                  />
+                </View>
+              </If>
+              <View
+                class="px-2 rounded-md justify-center hover:bg-black/5 dark:hover:bg-white/10"
+                role="button"
+                accessibilityLabel={hit().path + ":" + hit().line}
+                tooltip={<Hint literal label={hit().path} />}
+                onPress={() => open(hit())}
+                style={{
+                  height: 46,
+                  backgroundColor: hit() === nav.active() ? colors().selected : undefined,
+                }}
+              >
+                <Label size="meta" tone="accent" text={String(hit().line)} />
+                <Label mono size="small" text={hit().excerpt} />
+              </View>
             </View>
           )}
         </List>
