@@ -181,3 +181,4 @@ CommitReview 显示即将提交的文件范围与只读差异。CommitPreview �
 搜索页面名可直接打开。仓库数据来自内置样例，操作只更新示例状态。
 
 - **Repository Picker**　筛选仓库、查看状态与收藏
+- **Branch Picker**　查找本地与远程分支，预览新分支名

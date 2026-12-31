@@ -1,3 +1,4 @@
+import { BranchPickerExample } from "./gallery/BranchPickerExample";
 import { RepositoryPickerExample } from "./gallery/RepositoryPickerExample";
 import { CommitPreviewGallery } from "./CommitPreviewGallery";
 import { CommitEditorGallery } from "./CommitEditorGallery";
@@ -193,6 +194,14 @@ const pages = [
     name: "Repository Picker",
     icon: "FolderGit2",
     hint: "筛选仓库、查看状态与收藏",
+  },
+  {
+    id: "g10",
+    group: "Repositories",
+    layout: "scroll",
+    name: "Branch Picker",
+    icon: "GitBranch",
+    hint: "查找本地与远程分支，预览新分支名",
   },
   {
     id: "components",
@@ -614,6 +623,9 @@ export function Gallery() {
               </If>
               <If when={page().id === "g09"}>
                 <RepositoryPickerExample />
+              </If>
+              <If when={page().id === "g10"}>
+                <BranchPickerExample />
               </If>
               <If when={page().id === "components"}>
                 <ComponentExamples />
