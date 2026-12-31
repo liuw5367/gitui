@@ -4,7 +4,13 @@ import { readPreview } from "../git/previewLimit";
 import { BlameView } from "../ui/BlameView";
 import type { Workbench } from "./workbench";
 
-export function Blame(p: { w: Workbench; sha: string; path: string; close: () => void }) {
+export function Blame(p: {
+  w: Workbench;
+  cursor?: { line: number; text: string };
+  sha: string;
+  path: string;
+  close: () => void;
+}) {
   const w = p.w;
   cleanup(() => {
     w.cancel("Blame file");
@@ -14,6 +20,7 @@ export function Blame(p: { w: Workbench; sha: string; path: string; close: () =>
   });
   return (
     <BlameView
+      cursor={p.cursor}
       sha={p.sha}
       path={p.path}
       close={p.close}

@@ -526,6 +526,7 @@ export class Workbench extends Session {
   fileDrafts = new Map<string, DraftFile>();
   // 切换工作区时只保留文件标识、定位与草稿，不保留原生编辑器和完整文件列表。
   editorPath = signal<string | null>(null);
+  blameCursor?: (path: string) => { line: number; text: string } | undefined;
   editorLine = signal<number | null>(null);
   editorTabs = signal<Change[]>([]);
   editorLocations = new Map<
@@ -1890,6 +1891,7 @@ export class Workbench extends Session {
     }, file.path);
   }
   version = signal<{
+    cursor?: { line: number; text: string };
     file: Change;
     revision: Commit;
     mode: string;
@@ -1919,6 +1921,7 @@ export class Workbench extends Session {
     // 文件树和编辑器可在 Files 面板直接追溯，异步返回时保留原面板和编辑位置。
     const tab = this.tab();
     const editor = this.editorPath();
+    const cursor = mode === "Annotate with Git Blame" ? this.blameCursor?.(file.path) : undefined;
     const current = () =>
       fromTree
         ? this.tab() === tab &&
@@ -1933,6 +1936,7 @@ export class Workbench extends Session {
       (revision) => {
         if (revision && current() && !this.writing())
           this.version.set({
+            cursor,
             file:
               mode === "Annotate with Git Blame" && file.oldPath
                 ? { ...file, path: file.oldPath }

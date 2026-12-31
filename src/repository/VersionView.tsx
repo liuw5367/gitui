@@ -221,7 +221,9 @@ export function VersionView(p: { w: Workbench; request: Request }) {
     );
   }
   if (mode === "Annotate with Git Blame")
-    return <Blame w={w} sha={revision.sha} path={file.path} close={close} />;
+    return (
+      <Blame cursor={p.request.cursor} w={w} sha={revision.sha} path={file.path} close={close} />
+    );
   if (mode === "Compare with Previous Revision") {
     const rows = w.history();
     const i = rows.findIndex((c) => c.sha === revision.sha);

@@ -69,3 +69,33 @@ export async function blame(git: Git, sha: string, path: string, start: number) 
   );
   return blameLines(raw);
 }
+
+// 优先匹配光标所在的未改动前缀或后缀。中间修改区找最近的同文行，新增行回退到相邻位置。
+export function blamePosition(head: string, cursor: { line: number; text: string }) {
+  const count = blameLineCount(head);
+  const fallback = Math.max(1, Math.min(count, cursor.line));
+  if (!count || cursor.text === head) return fallback;
+  const before = head.split("\n"),
+    after = cursor.text.split("\n");
+  const i = cursor.line - 1;
+  if (i >= blameLineCount(cursor.text)) return fallback;
+  let start = 0;
+  while (start <= i && start < count && before[start] === after[start]) start++;
+  if (start > i) return cursor.line;
+  let end = before.length - 1,
+    j = after.length - 1;
+  while (j >= i && end >= start && before[end] === after[j]) {
+    end--;
+    j--;
+  }
+  if (j < i) return Math.min(count, end + 2);
+  let best = fallback,
+    distance = Infinity;
+  for (let k = start; k <= end && k < count; k++) {
+    if (before[k] === after[i] && Math.abs(k - i) < distance) {
+      best = k + 1;
+      distance = Math.abs(k - i);
+    }
+  }
+  return best;
+}

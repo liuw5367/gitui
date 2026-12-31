@@ -116,6 +116,12 @@ export function FileEditor(p: {
   const annotate = w.editorBlame,
     cursor = signal(1),
     attribution = signal<{ label: string; sha?: string; path?: string }>({ label: "" });
+  const blameCursor = (path: string) =>
+    original()?.path === path ? { line: cursor(), text: text() } : undefined;
+  w.blameCursor = blameCursor;
+  cleanup(() => {
+    if (w.blameCursor === blameCursor) w.blameCursor = undefined;
+  });
   effect(() => {
     const doc = original();
     if (!annotate() || !doc || preview()) {

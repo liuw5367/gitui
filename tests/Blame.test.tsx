@@ -1,5 +1,5 @@
 import { expect, test } from "nsh/test";
-import { blamePageStart, startsBlameGroup, blameLineCount } from "../src/git/blame";
+import { blamePosition, blamePageStart, startsBlameGroup, blameLineCount } from "../src/git/blame";
 import { blameLabel } from "../src/ui/files/blameLabel";
 import { formatDate } from "../src/settings/format";
 
@@ -39,4 +39,9 @@ test("blame labels include the commit date and the historical path when differen
   expect(blameLabel(line, "old.ts")).toBe(
     ["12345678", "Alice", formatDate(line.time, true), "Update file"].join(" · "),
   );
+});
+test("blame follows editor lines across local insertions and deletions", () => {
+  expect(blamePosition("a\nb\nc\n", { line: 3, text: "x\na\nb\nc\n" })).toBe(2);
+  expect(blamePosition("a\nb\nc\n", { line: 2, text: "a\nc\n" })).toBe(3);
+  expect(blamePosition("a\n", { line: 3, text: "a\nx\n" })).toBe(1);
 });

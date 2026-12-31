@@ -3,6 +3,7 @@ import { Editor, type EditorRef } from "nsh/base";
 import type { ListRef } from "nsh/types";
 import {
   blameLineCount,
+  blamePosition,
   blamePageStart,
   pageSize,
   startsBlameGroup,
@@ -16,6 +17,7 @@ import { blameLabel } from "./files/blameLabel";
 import { t } from "../settings/i18n";
 import { Button, Hint, Label } from "./Controls";
 export function BlameView(p: {
+  cursor?: { line: number; text: string };
   sha: string;
   path: string;
   close: () => void;
@@ -149,6 +151,15 @@ export function BlameView(p: {
     generation++;
     if (timer !== undefined) clearTimeout(timer);
   });
+  function jump(number: number) {
+    if (!editor || !count()) return;
+    const point = { line: number - 1, column: 0 };
+    editor.setSelections([{ anchor: point, head: point }]);
+    editor.scrollToLine(point.line);
+    selected.set(number);
+    schedule();
+  }
+  let initial = 1;
   function loadFile() {
     p.readFile((result) => {
       if (result.text === undefined || result.text.includes("\uFFFD")) {
@@ -157,8 +168,9 @@ export function BlameView(p: {
       }
       const n = blameLineCount(result.text);
       count.set(n);
+      initial = p.cursor ? blamePosition(result.text, p.cursor) : 1;
       source.set(result.text);
-      if (n) loadPages(1, Math.min(n, pageSize));
+      if (n) loadPages(initial, initial);
       schedule();
     });
   }
@@ -275,7 +287,13 @@ export function BlameView(p: {
               </List>
             </View>
             <Editor
-              ref={(node) => (editor = node)}
+              ref={(node) => {
+                editor = node;
+                if (initial > 1)
+                  void Promise.resolve().then(() => {
+                    if (editor === node) jump(initial);
+                  });
+              }}
               class="flex-1 min-w-0"
               accessibilityLabel="Blame code"
               testID="blame-code"
