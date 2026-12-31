@@ -186,3 +186,4 @@ CommitReview 显示即将提交的文件范围与只读差异。CommitPreview �
 - **Commit Details**　查看合并提交、父提交与文件统计
 - **History Filters**　组合作者和分支筛选条件，清除筛选
 - **Command Palette**　按关键词搜索操作，查看快捷键及禁用条件
+- **Quick File**　模糊匹配文件或输入文件名和行号
