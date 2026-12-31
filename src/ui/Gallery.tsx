@@ -1,3 +1,4 @@
+import { GitConsoleExample } from "./gallery/GitConsoleExample";
 import { ConflictRecoveryExample } from "./gallery/ConflictRecoveryExample";
 import { MergeActionsExample } from "./gallery/MergeActionsExample";
 import { SVGPreviewExample } from "./gallery/SVGPreviewExample";
@@ -310,6 +311,14 @@ const pages = [
     name: "Conflict Recovery",
     icon: "GitMerge",
     hint: "解决冲突后继续，或确认中止与重新开始",
+  },
+  {
+    id: "g23",
+    group: "Operations",
+    layout: "scroll",
+    name: "Git Console",
+    icon: "FileText",
+    hint: "检索命令、展开失败详情与清空示例日志",
   },
   {
     id: "components",
@@ -770,6 +779,9 @@ export function Gallery() {
               </If>
               <If when={page().id === "g22"}>
                 <ConflictRecoveryExample />
+              </If>
+              <If when={page().id === "g23"}>
+                <GitConsoleExample />
               </If>
               <If when={page().id === "components"}>
                 <ComponentExamples />
