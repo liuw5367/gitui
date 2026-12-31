@@ -1,3 +1,4 @@
+import { StatusBadge } from "../ui/StatusBadge";
 import { repositoryStatus, badges } from "./repositoryStatus";
 import { shortPath } from "../ui/shortPath";
 import { Hint } from "../ui/Controls";
@@ -530,7 +531,7 @@ export function Browser() {
                               <View class="flex-row items-center gap-1.5">
                                 <Each of={badges(s())}>
                                   {(badge) => (
-                                    <Label size="meta" tone={badge().tone} text={badge().text} />
+                                    <StatusBadge tone={badge().tone} text={badge().text} />
                                   )}
                                 </Each>
                               </View>
