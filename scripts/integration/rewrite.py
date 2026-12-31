@@ -803,6 +803,51 @@ await app.waitUntil(() => app.texts().includes("Commit succeeded"))
     git("restore","part.txt")
 
 
+def discard_guard():
+    # 始终保持 M 状态。分别在确认后改写工作区和索引，两次均须拒绝丢弃。
+    (repo/"base").write_text("first\n")
+    source = r"""
+import {mount,signal,Text} from "nsh";
+import {Window} from "nsh/desktop";
+import {Git} from "./src/git/executor";
+import {changes} from "./src/git/changes";
+import {discardSnapshot,changeFiles} from "./src/git/write";
+async function probe(){
+  const git=new Git("ROOT",undefined,true);
+  for(const staged of [false,true]){
+    if(staged) await git.run(["add","--","base"]);
+    const files=await changes(git);
+    const expected=await discardSnapshot(git,files);
+    const patch="--- a/base\n+++ b/base\n@@ -1 +1 @@\n"+(staged?"-second\n+third\n":"-first\n+second\n");
+    await git.run(staged?["apply","--index"]:["apply"],{input:patch});
+    const before=await discardSnapshot(git,files);
+    try{
+      await changeFiles(git,files,"Discard Changes",undefined,expected);
+      throw Error("accepted stale confirmation");
+    }catch(error){
+      if(!String(error).includes("File contents changed")) throw error;
+    }
+    if(JSON.stringify(before)!==JSON.stringify(await discardSnapshot(git,files)))throw Error("target was changed");
+  }
+}
+mount(()=>{
+ const result=signal("pending");
+ probe().then(()=>result.set("ok"),e=>result.set(String(e)));
+ return <Window id="main" title="Discard"><Text>{result()}</Text></Window>;
+});
+"""
+    with tempfile.NamedTemporaryFile(mode="w",dir=".",suffix=".tsx") as script:
+        script.write(source.replace("ROOT",str(repo)))
+        script.flush()
+        from scenarios.common import run_preview
+        run_preview(Path(script.name).name, """
+await app.waitUntil(()=>app.texts().length>0 && !app.texts().includes("pending"))
+if(!app.texts().includes("ok"))throw Error(app.texts().join(" "))
+""",env=env)
+    assert (repo/"base").read_text()=="third\n" and git("show",":base")=="third"
+    git("restore","--source=HEAD","--staged","--worktree","--","base")
+
+
 def rollback_groups():
     file=repo/"rollback.txt"
     add(file.name,"Rollback base")
@@ -815,7 +860,7 @@ if (app.count("Staging")) await app.press("Staging")
 await app.waitFor("Git Staging Area")
 await app.rightClick("rollback.txt")
 await app.chooseMenuItem("Discard Changes… > Unstaged · 1")
-await app.waitFor("Discard Changes")
+await app.waitUntil(()=>app.count("Discard Changes") > 0 && app.enabled("Discard Changes"))
 await app.press("Discard Changes")
 await app.waitUntil(() => app.texts().includes("Discard Changes succeeded"))
 ""","Changes")
@@ -826,7 +871,7 @@ if (app.count("Staging")) await app.press("Staging")
 await app.waitFor("Git Staging Area")
 await app.rightClick("rollback.txt")
 await app.chooseMenuItem("Discard Changes…")
-await app.waitFor("Discard Changes")
+await app.waitUntil(()=>app.count("Discard Changes") > 0 && app.enabled("Discard Changes"))
 await app.press("Discard Changes")
 await app.waitUntil(() => app.texts().includes("Discard Changes succeeded"))
 ""","Changes")
@@ -845,7 +890,7 @@ await app.waitUntil(() => app.texts().includes("Discard Changes succeeded"))
 if (app.count("Staging")) await app.press("Staging")
 await app.rightClick("rollback.txt")
 await app.chooseMenuItem("Discard Changes… > Staged · 1")
-await app.waitFor("Discard Changes")
+await app.waitUntil(()=>app.count("Discard Changes") > 0 && app.enabled("Discard Changes"))
 await app.press("Discard Changes")
 await app.waitFor("Discard Changes succeeded")
 ""","Changes")
@@ -860,7 +905,7 @@ await app.waitFor("Discard Changes succeeded")
 if (app.count("Staging")) await app.press("Staging")
 await app.rightClick("rollback.txt")
 await app.chooseMenuItem("Discard Changes… > Staged · 1")
-await app.waitFor("Discard Changes")
+await app.waitUntil(()=>app.count("Discard Changes") > 0 && app.enabled("Discard Changes"))
 await app.press("Discard Changes")
 await app.waitUntil(()=>app.count("View errors")===1)
 await app.press("View errors")
@@ -1235,7 +1280,7 @@ for(let i=0;i<20;i++){
     assert f.read_text().startswith("first\nsecond\n")
     git("restore","base")
 
-for case in [workspace_cycles,mode_guard,message_template,temp_failure,preview_tree,stale_review,retry_push,reject_message,independent_commit,rollback_groups,revert_reset,edges,cherry,conflict,reword,squash,interactive,undo,merge_pick,blocked,partial_lines,stash_selection,list_moves,hunk_lists,commit_parts,amend_lines,push_parts,dense,direct,direct_line]:
+for case in [workspace_cycles,mode_guard,message_template,temp_failure,preview_tree,stale_review,retry_push,reject_message,independent_commit,discard_guard,rollback_groups,revert_reset,edges,cherry,conflict,reword,squash,interactive,undo,merge_pick,blocked,partial_lines,stash_selection,list_moves,hunk_lists,commit_parts,amend_lines,push_parts,dense,direct,direct_line]:
     if len(sys.argv)>1 and case.__name__ not in sys.argv[1:]:
         continue
     with tempfile.TemporaryDirectory(dir=TEMP,prefix="gitui-history-") as folder:

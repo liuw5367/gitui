@@ -254,7 +254,7 @@ await app.waitFor("Unstage succeeded")
             """
 await app.rightClick("logo.bin")
 await app.chooseMenuItem("Discard Changes…")
-await app.waitFor("Discard Changes")
+await app.waitUntil(()=>app.count("Discard Changes") > 0 && app.enabled("Discard Changes"))
 await app.press("Discard Changes")
 await app.waitFor("Discard Changes succeeded")
 """,

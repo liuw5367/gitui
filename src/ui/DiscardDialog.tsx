@@ -13,6 +13,8 @@ export function DiscardDialog(p: {
   trash: boolean;
   staging: boolean;
   disabled?: boolean;
+  checking?: boolean;
+  error?: string;
   close: () => void;
   confirm: () => void;
 }) {
@@ -70,6 +72,9 @@ export function DiscardDialog(p: {
       <If when={!p.trash}>
         <Label text={t("Cannot be undone.")} tone="negative" />
       </If>
+      <If when={!!p.error}>
+        <Label tone="negative" wrap text={p.error ?? ""} />
+      </If>
       <View class="flex-row justify-end gap-2" style={footer()}>
         <Button dialog label="Cancel" action={p.close} />
         <Button
@@ -77,6 +82,7 @@ export function DiscardDialog(p: {
           primary
           tone="negative"
           dialogKey="enter"
+          loading={p.checking}
           label={p.trash ? "Move to Trash" : "Discard Changes"}
           disabled={p.disabled}
           action={p.confirm}

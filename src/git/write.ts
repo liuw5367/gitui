@@ -1,3 +1,4 @@
+import { t } from "../settings/i18n";
 import { perform } from "./fileOperation";
 import { absoluteFolder } from "../platform";
 import {
@@ -194,7 +195,44 @@ export function canRollback(file: Change) {
   );
 }
 
-export async function changeFiles(git: Git, files: Change[], action: string, directory?: string) {
+// 只核对选中路径（含重命名前的路径）。完整对象 ID 也能区分状态相同的二进制修改。
+// 读取失败或超出限制时停止，不能退化为仅比较状态字母。
+export async function discardSnapshot(git: Git, files: Change[]) {
+  const names = paths(files);
+  if (!names.length) throw Error("Check files first");
+  const index = await git.run(["ls-files", "--stage", "-z", "--", ...names]);
+  const staged = await git.run([
+    "diff",
+    "--cached",
+    "--raw",
+    "--no-abbrev",
+    "--no-renames",
+    "--no-ext-diff",
+    "-z",
+    "--",
+    ...names,
+  ]);
+  const disk = await git.run([
+    "diff",
+    "--no-renames",
+    "--no-ext-diff",
+    "--no-textconv",
+    "--no-color",
+    "--full-index",
+    "--unified=0",
+    "--",
+    ...names,
+  ]);
+  return { index, staged, disk };
+}
+type Snapshot = Awaited<ReturnType<typeof discardSnapshot>>;
+export async function changeFiles(
+  git: Git,
+  files: Change[],
+  action: string,
+  directory?: string,
+  expected?: Snapshot,
+) {
   if (!files.length) throw Error("Check files first");
   if (
     (action === "Move to Trash" || action === "Reset" || action === "Discard Changes") &&
@@ -204,6 +242,16 @@ export async function changeFiles(git: Git, files: Change[], action: string, dir
   const current = await changes(git);
   const net = files.some((f) => f.baseline);
   const names = validate(net ? await workingChanges(git, current) : current, files);
+  if (action === "Discard Changes") {
+    if (!expected) throw Error("Confirm discard first.");
+    const actual = await discardSnapshot(git, files);
+    if (
+      actual.index !== expected.index ||
+      actual.staged !== expected.staged ||
+      actual.disk !== expected.disk
+    )
+      throw Error(t("File contents changed. Review and confirm again."));
+  }
   if (net && action === "Discard Changes") {
     if (!files.every(canRollback)) throw Error("Action unavailable for these files");
     if (

@@ -65,7 +65,7 @@ if (!app.layout("Collapse all")) await app.press("Expand all")
 await app.rightClick("src/shell/App.tsx")
 await app.waitUntil(()=>!!app.menu()?.length)
 await app.chooseMenuItem("Discard Changes… > Unstaged · 1")
-await app.waitFor("Discard Changes")
+await app.waitUntil(()=>app.count("Discard Changes") > 0 && app.enabled("Discard Changes"))
 await app.press("Discard Changes")
 await app.waitUntil(()=>app.texts().includes("Discard Changes succeeded"))
 """
