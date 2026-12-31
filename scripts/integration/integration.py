@@ -48,6 +48,8 @@ await app.waitFor("Blame code")
 await app.waitFor("Line commit 1")
 await app.press("Line commit 1")
 await app.waitFor("Commit abc12345")
+await app.scroll("id:blame-rail", 600)
+await app.waitFor("Line commit 36")
 await app.press("Controls")
 """
 

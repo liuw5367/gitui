@@ -54,7 +54,8 @@ export function BlameView(p: {
   let editor: EditorRef | undefined, rail: ListRef | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined,
     generation = 0;
-  let codeY = 0,
+  let codeX = 0,
+    codeY = 0,
     railY = 0,
     codeTarget: number | undefined,
     railTarget: number | undefined;
@@ -104,7 +105,8 @@ export function BlameView(p: {
     }, 120);
   }
   // 两栏使用相同行高。忽略程序定位产生的回调，避免互相驱动滚动。
-  function scrollCode(y: number) {
+  function scrollCode({ x, y }: { x: number; y: number }) {
+    codeX = x;
     codeY = y;
     if (codeTarget !== undefined && Math.abs(y - codeTarget) < 1) {
       codeTarget = undefined;
@@ -120,7 +122,7 @@ export function BlameView(p: {
       railTarget = undefined;
     } else if (Math.abs(codeY - y) >= 1) {
       codeTarget = y;
-      editor?.setScrollOffset({ x: 0, y });
+      editor?.setScrollOffset({ x: codeX, y });
     }
   }
   function measureAuthor(author: string, width: number) {
@@ -281,7 +283,7 @@ export function BlameView(p: {
               folding={false}
               scrollBeyondLastLine={false}
               styles={{ content: { paddingTop: 0, paddingBottom: 0 } }}
-              onScroll={(e) => scrollCode(e.offset.y)}
+              onScroll={(e) => scrollCode(e.offset)}
               onSelectionChange={(e) => selected.set((e.selections.at(-1)?.head.line ?? 0) + 1)}
             />
           </View>
