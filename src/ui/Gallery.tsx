@@ -1,3 +1,4 @@
+import { RepositorySearchExample } from "./gallery/RepositorySearchExample";
 import { QuickFileExample } from "./gallery/QuickFileExample";
 import { CommandPaletteExample } from "./gallery/CommandPaletteExample";
 import { HistoryFiltersExample } from "./gallery/HistoryFiltersExample";
@@ -247,6 +248,14 @@ const pages = [
     name: "Quick File",
     icon: "FileCode",
     hint: "模糊匹配文件或输入文件名和行号",
+  },
+  {
+    id: "g16",
+    group: "Files",
+    layout: "scroll",
+    name: "Repository Search",
+    icon: "Search",
+    hint: "按文件浏览匹配行，切换大小写与无结果状态",
   },
   {
     id: "components",
@@ -686,6 +695,9 @@ export function Gallery() {
               </If>
               <If when={page().id === "g15"}>
                 <QuickFileExample />
+              </If>
+              <If when={page().id === "g16"}>
+                <RepositorySearchExample />
               </If>
               <If when={page().id === "components"}>
                 <ComponentExamples />
