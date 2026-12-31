@@ -422,21 +422,18 @@ export function Browser() {
             ...surface("popover"),
             top: current() ? layout.toolbar : layout.toolbar + 12,
             left: current() ? layout.repositoryLeft : undefined,
-            width: 470,
-            maxHeight: "82%",
+            width: current() ? 400 : 470,
+            maxHeight: current() ? "65%" : "82%",
           }}
         >
-          <View class="flex-row items-center gap-2">
-            <Icon name="FolderGit2" size={22} color={colors().accent} />
-            <Label
-              text={current() ? t("Switch repository") : appName}
-              size={current() ? "title" : "heading"}
-              bold
-              grow
-            />
-            <Button compact icon="Settings2" label="Settings" action={() => openPreferences()} />
-            <Button primary icon="FolderOpen" label="Open Repository…" action={browse} />
-          </View>
+          <If when={!current()}>
+            <View class="flex-row items-center gap-2">
+              <Icon name="FolderGit2" size={22} color={colors().accent} />
+              <Label text={appName} size={"heading"} bold grow />
+              <Button compact icon="Settings2" label="Settings" action={() => openPreferences()} />
+              <Button primary icon="FolderOpen" label="Open Repository…" action={browse} />
+            </View>
+          </If>
           <View class="flex-row items-center gap-2">
             <Input
               autoFocus
@@ -460,6 +457,9 @@ export function Browser() {
               }
               style={dialogField()}
             />
+            <If when={current()}>
+              <Button compact icon="FolderOpen" label="Open Repository…" action={browse} />
+            </If>
             <If when={absoluteFolder(scanRoot())}>
               <Button
                 label="Scan"
@@ -543,9 +543,13 @@ export function Browser() {
               flexShrink: 1,
               // 滚动条延伸到弹窗右侧内边距，列表项保留对应空间。
               marginRight: -layout.pickerGutter,
-              height: Math.min(480, entries().length * 60 + (entries().length ? 60 : 0)),
+              height: Math.min(
+                current() ? 340 : 480,
+                entries().length * (current() ? 48 : 60) +
+                  (entries().length ? (current() ? 30 : 60) : 0),
+              ),
             }}
-            estimatedItemSize={54}
+            estimatedItemSize={current() ? 46 : 54}
             each={entries()}
             keyExtractor={(path) => path}
             ref={(node) => nav.bind(node)}
@@ -593,7 +597,7 @@ export function Browser() {
                     />
                     <View
                       tooltip={<Hint literal label={path()} />}
-                      class="flex-1 py-2 pr-2"
+                      class={current() ? "flex-1 py-1 pr-2" : "flex-1 py-2 pr-2"}
                       role="button"
                       onPress={() => openResult(path())}
                     >
