@@ -1,3 +1,4 @@
+import { Alert, AlertDescription } from "nsh-ui";
 import { displayLogPath } from "../../diagnostics";
 import { useCopy } from "../../ui/Copy";
 import { toolFiles } from "../windowsTools";
@@ -112,7 +113,13 @@ export function ToolsPage(p: { tools: Tools; change: (tools: Tools) => void }) {
           </Each>
         </View>
         <If when={failure()}>
-          <Label text={failure()} tone="negative" size="meta" />
+          <Alert variant="destructive">
+            <AlertDescription>
+              <View selectable>
+                <Label wrap text={failure()} tone="negative" size="meta" />
+              </View>
+            </AlertDescription>
+          </Alert>
         </If>
         <View class="flex-row justify-end gap-2">
           <Button

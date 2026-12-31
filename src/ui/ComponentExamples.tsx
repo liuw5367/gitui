@@ -1,3 +1,4 @@
+import { Alert, AlertDescription } from "nsh-ui";
 import { Separator } from "nsh-ui";
 import { StatusBadge } from "./StatusBadge";
 import { View } from "nsh";
@@ -20,6 +21,19 @@ export function ComponentExamples() {
         <StatusBadge tone="positive" text="↑3" />
         <StatusBadge tone="negative" text="↓2" />
       </View>
+      <Label text="Tool detection" bold />
+      <Alert variant="destructive">
+        <AlertDescription>
+          <View selectable>
+            <Label
+              wrap
+              tone="negative"
+              size="meta"
+              text="Git executable not found in the selected directory."
+            />
+          </View>
+        </AlertDescription>
+      </Alert>
     </View>
   );
 }
