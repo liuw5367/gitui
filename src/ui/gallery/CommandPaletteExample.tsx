@@ -8,7 +8,7 @@ export function CommandPaletteExample() {
     ["Switch repository", "⌘K", "仓库"],
     ["Show File History", "⌥H", "历史"],
     ["Commit", "Check files first", "disabled"],
-    ["Open File", "⌘P", "文件"],
+    ["Open File", "⌘O", "文件"],
   ];
   return (
     <View class="gap-3">

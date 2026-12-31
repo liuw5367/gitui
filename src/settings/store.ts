@@ -2,7 +2,7 @@ import { diagnostic } from "../diagnostics";
 import { absoluteFolder } from "../platform";
 import { parsePerformance, historyDefaults, type Performance } from "./performance";
 import { gitDefaults, parseGit, type GitPreferences } from "./git";
-import { defaultKeys, parseKeys, type Bindings } from "./actions";
+import { defaultKeys, parseKeys, upgradeKeys, type Bindings } from "./actions";
 import { loadCodeStyle } from "./code";
 import { standard, appearance, parseAppearance, type Appearance } from "../design/appearance";
 import { localFonts } from "./fonts";
@@ -49,14 +49,14 @@ export function parseStartupPage(value: unknown, reopen: unknown): Settings["sta
   return reopen === false ? "Welcome" : defaults.startupPage;
 }
 export async function saveSettings(next: Settings, value: Runtime) {
-  await Storage.setItem(key, JSON.stringify(next));
+  await Storage.setItem(key, JSON.stringify({ ...next, keyVersion: 2 }));
   configure(value);
   settings.set(next);
   settingsError.set("");
 }
 export async function saveAutoStash(autoStash: boolean) {
   const next = { ...settings(), git: { ...settings().git, autoStash } };
-  await Storage.setItem(key, JSON.stringify(next));
+  await Storage.setItem(key, JSON.stringify({ ...next, keyVersion: 2 }));
   settings.set(next);
 }
 export async function loadSettings() {
@@ -77,7 +77,7 @@ export async function loadSettings() {
       startupPage: parseStartupPage(data.startupPage, data.git?.reopen),
       performance: parsePerformance(data.performance),
       git: parseGit(data.git, stash == null ? undefined : stash === "true"),
-      keys: parseKeys(data.keys),
+      keys: data.keyVersion === 2 ? parseKeys(data.keys) : upgradeKeys(data.keys),
       appearance: style,
       scheme: data.scheme === "dark" || data.scheme === "light" ? data.scheme : "system",
       updates: frequency(data.updates),

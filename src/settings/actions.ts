@@ -3,7 +3,7 @@ import type { KeyEvent } from "nsh/types";
 
 export const actions = {
   settings: ["Application", "Settings", "设置", "mod+,"],
-  open: ["Application", "Open repository", "打开仓库", "mod+o"],
+  open: ["Application", "Open repository", "打开仓库", "mod+shift+o"],
   switcher: ["Application", "Switch repository", "切换仓库", "mod+k"],
   refresh: ["Application", "Refresh repository", "刷新仓库", "mod+r"],
   reading: ["Application", "Focus reading", "专注阅读", "mod+shift+r"],
@@ -15,11 +15,11 @@ export const actions = {
   branches: ["Application", "Show branches panel", "打开分支面板", "mod+3"],
   files: ["Application", "Show files panel", "打开文件面板", "mod+shift+1"],
   details: ["Application", "Show commit details", "显示提交详情", "mod+shift+2"],
-  findAction: ["Application", "Find Action", "查找操作", "mod+shift+a"],
-  repositorySearch: ["Application", "Search in Repository", "仓库全文搜索", "mod+alt+f"],
-  quickFile: ["Application", "Quick open", "快速打开", "mod+p"],
+  findAction: ["Application", "Find Action", "查找操作", "mod+p"],
+  repositorySearch: ["Application", "Search in Repository", "仓库全文搜索", "mod+shift+f"],
+  quickFile: ["Application", "Quick open", "快速打开", "mod+o"],
   snapshot: ["Application", "Show Files", "显示 Files", "mod+4"],
-  searchHistory: ["History", "Search commits", "搜索提交", "mod+shift+f"],
+  searchHistory: ["History", "Search commits", "搜索提交", "mod+l"],
   historyBack: ["History", "History back", "历史后退", windows ? "mod+shift+[" : "mod+ctrl+["],
   historyForward: [
     "History",
@@ -118,6 +118,21 @@ export function workingFileKeys(keys: Bindings) {
   return new Map(entries.filter(([, key]) => !assigned.includes(key)));
 }
 
+// 旧版持久化整张键表。仅移除旧默认值，保留改键和显式解绑。
+export function upgradeKeys(value?: Partial<Bindings>) {
+  const keys = { ...value };
+  const previous = {
+    open: "mod+o",
+    quickFile: "mod+p",
+    findAction: "mod+shift+a",
+    repositorySearch: "mod+alt+f",
+    searchHistory: "mod+shift+f",
+  };
+  for (const id of Object.keys(previous) as (keyof typeof previous)[])
+    if (keys[id] === previous[id]) delete keys[id];
+  return parseKeys(keys);
+}
+
 export function parseKeys(value?: Partial<Bindings>): Bindings {
   const result = {
     ...defaultKeys,
@@ -128,6 +143,7 @@ export function parseKeys(value?: Partial<Bindings>): Bindings {
   // 升级时保留已有的自定义绑定，冲突的新默认键留空。
   const saved = new Set(ids.map((id) => value?.[id]).filter(Boolean));
   for (const id of [
+    "open",
     "previousFile",
     "nextFile",
     "sidebar",

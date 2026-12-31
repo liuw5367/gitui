@@ -647,7 +647,7 @@ await app.press("part.txt")
 await app.wait(600)
 """+actions,"Changes")
     show("""
-await app.keyboard.press("mod+shift+a")
+await app.keyboard.press("mod+p")
 await app.waitFor("Find Action")
 await app.type("Find Action","move to changelist")
 await app.waitFor("Run Move Current File to Changelist…")

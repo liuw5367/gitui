@@ -239,7 +239,7 @@ await app.waitFor("src/shell/App.tsx")
         run_steps(start+"""
 await app.press("src/shell/App.tsx")
 await app.waitFor("Code diff")
-await app.keyboard.press("mod+shift+a")
+await app.keyboard.press("mod+p")
 await app.waitFor("Find Action")
 await app.type("Find Action","revert current file")
 await app.waitFor("Run Revert Current File Changes…")

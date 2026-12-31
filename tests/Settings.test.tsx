@@ -41,6 +41,7 @@ import {
   defaultKeys,
   allowed,
   parseKeys,
+  upgradeKeys,
   recorded,
 } from "../src/settings/actions";
 test("keyboard mapping rejects reserved and duplicate combinations and preserves cleared actions", () => {
@@ -53,10 +54,21 @@ test("keyboard mapping rejects reserved and duplicate combinations and preserves
   expect(new Set(assigned).size).toBe(assigned.length);
   for (const key of ["mod+q", "mod+c", "mod+ctrl+f", "a", "shift+s", "escape", "ctrl+ctrl+a"])
     expect(allowed(key)).toBe(false);
-  expect(parseKeys({ refresh: "mod+o" })).toEqual(defaultKeys);
+  expect(parseKeys({ refresh: "mod+o" }).quickFile).toBe("");
+  expect(
+    upgradeKeys({
+      open: "mod+o",
+      quickFile: "mod+p",
+      findAction: "mod+shift+a",
+      searchHistory: "mod+shift+f",
+      repositorySearch: "mod+alt+f",
+    }),
+  ).toEqual(defaultKeys);
+  expect(upgradeKeys({ open: "", refresh: "mod+l" }).searchHistory).toBe("");
+  expect(upgradeKeys({ open: "" }).open).toBe("");
   expect(parseKeys({ refresh: "mod+1" }).sidebar).toBe("");
   expect(parseKeys({ refresh: "mod+1" }).refresh).toBe("mod+1");
-  expect(parseKeys({ refresh: "mod+shift+f" }).searchHistory).toBe("");
+  expect(parseKeys({ refresh: "mod+shift+f" }).repositorySearch).toBe("");
   const upgraded = parseKeys({
     refresh: "mod+p",
     changes: "mod+shift+1",
@@ -69,7 +81,7 @@ test("keyboard mapping rejects reserved and duplicate combinations and preserves
     "mod+shift+2",
     "",
   ]);
-  expect([upgraded.quickFile, upgraded.files, upgraded.details]).toEqual(["", "", ""]);
+  expect([upgraded.findAction, upgraded.files, upgraded.details]).toEqual(["", "", ""]);
   expect(parseKeys({ refresh: "" }).refresh).toBe("");
   expect(
     recorded({
