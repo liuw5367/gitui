@@ -1,3 +1,4 @@
+import { ShortcutCaps } from "../../ui/ShortcutCaps";
 import { windows } from "../../platform";
 import { surface, footer, Heading } from "../../ui/Dialog";
 import { cleanup, keymap, Scroll, signal, View } from "nsh";
@@ -169,13 +170,18 @@ export function Shortcuts(p: Props) {
                         focusable
                         accessibilityLabel={"Edit " + id()}
                         class="px-3 py-1 items-center rounded-md"
-                        style={{ minWidth: 94, backgroundColor: colors().chip }}
+                        style={{
+                          minWidth: 94,
+                          backgroundColor: p.value[id()] ? undefined : colors().chip,
+                        }}
                         onPress={() => edit.set({ id: id() })}
                       >
-                        <Label
-                          text={label(p.value[id()])}
-                          tone={p.value[id()] === defaultKeys[id()] ? "ink" : "accent"}
-                        />
+                        <If when={!!p.value[id()]} else={<Label text={label("")} tone="muted" />}>
+                          <ShortcutCaps
+                            binding={p.value[id()]}
+                            changed={p.value[id()] !== defaultKeys[id()]}
+                          />
+                        </If>
                       </View>
                     </View>
                   </View>

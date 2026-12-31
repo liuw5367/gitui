@@ -1,3 +1,4 @@
+import { ComponentExamples } from "./ComponentExamples";
 import { DiscardDialog } from "./DiscardDialog";
 import { BlameGallery } from "./BlameGallery";
 import { monoFamily, windows } from "../platform";
@@ -119,6 +120,14 @@ const pages = [
     name: "Dialogs",
     icon: "Box",
     hint: "Batch confirmation · no files are changed",
+  },
+  {
+    id: "components",
+    group: "Controls",
+    layout: "scroll",
+    name: "NSH UI",
+    icon: "Box",
+    hint: "Shared controls in Zars",
   },
   {
     id: "states",
@@ -511,6 +520,9 @@ export function Gallery() {
               </View>
               <If when={page().id === "dialogs"}>
                 <DialogExamples />
+              </If>
+              <If when={page().id === "components"}>
+                <ComponentExamples />
               </If>
               <If when={page().id === "states"}>
                 <ControlStates />
