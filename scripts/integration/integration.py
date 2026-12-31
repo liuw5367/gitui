@@ -121,6 +121,52 @@ await app.waitFor("Binary file · logo.png")
 await app.press("Clear search")
 """
 
+WORKFLOWS = """
+await app.setViewport(1140,740)
+for(const [name,hint] of [
+  ["Repository Picker","筛选仓库、查看状态与收藏"],
+  ["Branch Picker","查找本地与远程分支，预览新分支名"],
+  ["Branches & Tags","切换本地、远程与标签，查看引用和附注"],
+  ["Commit Details","查看合并提交、父提交与文件统计"],
+  ["History Filters","组合作者和分支筛选条件，清除筛选"],
+  ["Command Palette","按关键词搜索操作，查看快捷键及禁用条件"],
+  ["Quick File","模糊匹配文件或输入文件名和行号"],
+  ["Repository Search","按文件浏览匹配行，切换大小写与无结果状态"],
+  ["File Editor","编辑本地草稿、查找、换行与还原"],
+  ["Image Preview","比较两版图标、联动缩放与切换显示方式"],
+  ["Markdown Preview","对照 Markdown 源文、标题、列表与代码"],
+  ["SVG Preview","编辑静态图形并检查不支持的内容"],
+  ["Merge Actions","逐侧接受或忽略更改，重置冲突块"],
+  ["Conflict Recovery","解决冲突后继续，或确认中止与重新开始"],
+  ["Git Console","检索命令、展开失败详情与清空示例日志"],
+  ["Reflog","检索 HEAD 移动记录并选取恢复起点"],
+  ["Stash","查看储藏内容，比较应用、弹出与删除行为"],
+  ["Sync Preview","对照推送、拉取和分叉时的提交范围"],
+  ["Settings","切换 Git 和性能设置，恢复示例默认值"],
+  ["Updates","模拟检查频率、可用更新和离线重试"]
+]){
+  if(app.count("Clear search"))await app.press("Clear search")
+  await app.type("Search components",name)
+  await app.keyboard.press("enter")
+  await app.waitFor(hint)
+  if(name==="Merge Actions"){
+    await app.press("Accept left")
+    await app.press("Ignore right")
+    await app.waitFor("Result · Left")
+  }
+  if(name==="Conflict Recovery"){
+    await app.press("src/theme.ts")
+    await app.waitFor("1 / 2 resolved")
+  }
+  if(name==="Updates"){
+    await app.press("Offline")
+    await app.press("Check sample update")
+    await app.waitFor("Retry")
+  }
+}
+await app.press("Clear search")
+"""
+
 
 def usage():
     print("用法: python3 scripts/integration/integration.py [--list] [--shots] [场景...]")
@@ -181,6 +227,7 @@ def main():
         run(shots=shots)
     if shots:
         run_preview("tests/GalleryPreview.tsx", GALLERY)
+        run_preview("tests/GalleryPreview.tsx", WORKFLOWS)
 
 
 if __name__ == "__main__":
