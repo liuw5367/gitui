@@ -1,3 +1,4 @@
+import { ResetPaths } from "../../ui/ResetPaths";
 import { Alert, AlertDescription } from "nsh-ui";
 import { displayLogPath } from "../../diagnostics";
 import { useCopy } from "../../ui/Copy";
@@ -122,9 +123,9 @@ export function ToolsPage(p: { tools: Tools; change: (tools: Tools) => void }) {
           </Alert>
         </If>
         <View class="flex-row justify-end gap-2">
-          <Button
-            label="Reset paths"
-            action={() => {
+          <ResetPaths
+            custom={names.some((name) => !!p.tools[name])}
+            reset={() => {
               p.change(system);
               void verify(system);
             }}

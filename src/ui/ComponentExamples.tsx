@@ -1,3 +1,4 @@
+import { ResetPaths } from "./ResetPaths";
 import { Progress } from "nsh-ui";
 import { colors } from "../design/theme";
 import { FilterChip } from "nsh-ui";
@@ -10,9 +11,14 @@ import { Label } from "./Controls";
 import { ShortcutCaps } from "./ShortcutCaps";
 
 export function ComponentExamples() {
+  const resets = signal(0);
   const applied = signal(true);
   return (
     <View class="gap-3">
+      <View class="flex-row items-center gap-2">
+        <ResetPaths custom reset={() => resets.update((n) => n + 1)} />
+        <Label text={"Resets · " + resets()} />
+      </View>
       <Label text="Keyboard shortcuts" bold />
       <View class="flex-row items-center gap-3">
         <ShortcutCaps binding="mod+p" />
