@@ -19,6 +19,7 @@ SCENARIOS = {
     "write-warnings": write.CASES["write-warnings"],
     "write-sync": write.CASES["write-sync"],
     "write-actions": write.CASES["write-actions"],
+    "write-missing-tool": write.CASES["write-missing-tool"],
     "write-push-failure": write.CASES["write-push-failure"],
     "toolbar": ("变更列表工具栏", toolbar.run),
     "file-menu": ("文件右键菜单", file_menu.run),

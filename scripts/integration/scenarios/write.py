@@ -275,6 +275,27 @@ await app.waitUntil(() => app.texts().includes("Ignore succeeded"))
             f.git("check-ignore", name)
 
 
+def missing_tool(shots=False):
+    with Fixture() as f:
+        f.git("commit","-qm","Staged edit")
+        hook=f.folder/"pre-commit"
+        hook.write_text("#!/bin/sh\necho 'node: not found' >&2\nexit 1\n")
+        hook.chmod(0o755)
+        f.git("config","core.hooksPath",str(f.folder))
+        drive(f,"""
+await app.press("Include work:src/shell/App.tsx")
+await app.type("Draft","Keep this draft")
+await app.press("Commit changes")
+await app.waitFor("View errors")
+await app.press("View errors")
+await app.press("Open Tools settings")
+await app.waitFor("node path")
+await app.press("Close")
+await app.waitUntil(()=>app.value("Draft")==="Keep this draft")
+""")
+        assert f.git_strip("log","-1","--format=%s")=="Staged edit"
+
+
 def push_failure(shots=False):
     """远端拒绝推送时保留本地提交并显示错误详情。"""
     with Fixture() as f:
@@ -464,6 +485,7 @@ CASES = {
     "write-hooks": ("拒绝提交的错误弹窗、修订提交与跳过钩子", hooks),
     "write-sync": ("提交并推送已暂存内容", sync),
     "write-actions": ("暂存、取消暂存、回滚与忽略文件", actions),
+    "write-missing-tool": ("钩子工具缺失定位",missing_tool),
     "write-push-failure": ("远端拒绝推送时保留本地提交并显示错误详情", push_failure),
 }
 
