@@ -16,7 +16,7 @@ import { browserMenu, initialPage, pendingOpen } from "../settings/menu";
 import { shortcut, settingsOpen } from "../settings/shortcuts";
 import { uiFamily } from "../design/appearance";
 import { checkOnLaunch } from "../settings/release";
-import { t } from "../settings/i18n";
+import { t, chinese } from "../settings/i18n";
 import { loadSettings, settings, settingsError } from "../settings/store";
 import { SettingsPanel } from "../settings/SettingsPanel";
 import { pendingWrite, Workbench } from "./workbench";
@@ -26,7 +26,7 @@ import { Input, TitleBar } from "nsh/base";
 import { colors, layout, type } from "../design/theme";
 import { Application } from "nsh/desktop";
 import { Git } from "../git/executor";
-import { Button, Label } from "../ui/Controls";
+import { Button, Label, SelectControl } from "../ui/Controls";
 import { Icon } from "../ui/Icon";
 import { chooseFolder, discover, recent, remember, repositoryPathKeys } from "./open";
 import { MenuTrigger } from "../ui/MenuTrigger";
@@ -317,11 +317,15 @@ export function Browser() {
     };
   });
   const matches = (path: string) => hostPath(path).toLowerCase().includes(term());
+  const filter = signal("All");
+  const revision = signal(0);
+  const filters = ["All", "Changes", "Ahead", "Behind", "Conflicts", "Unavailable"];
   const recentMatches = () => [...new Set([...stars(), ...paths()])].filter(matches);
   const scannedMatches = () => {
     const local = scannedHere();
     if (local) return local;
-    if ((paths().length || stars().length) && (!term() || !keys())) return [];
+    if ((paths().length || stars().length) && ((!term() && filter() === "All") || !keys()))
+      return [];
     const key = (path: string) => keys()?.get(path) ?? path;
     const seen = new Set([...stars(), ...paths()].map(key));
     const rows = settings().repositories.filter((path) => {
@@ -330,10 +334,29 @@ export function Browser() {
       seen.add(id);
       return true;
     });
-    return term() ? rows : rows.slice(0, 10);
+    return term() || filter() !== "All" ? rows : rows.slice(0, 10);
   };
-  const entries = computed(() => scannedHere() ?? [...recentMatches(), ...scannedMatches()]);
+  const candidates = computed(() => scannedHere() ?? [...recentMatches(), ...scannedMatches()]);
 
+  const entries = computed(() => {
+    const mode = filter();
+    if (mode === "All") return candidates();
+    const cache = status.cache();
+    return candidates().filter((path) => {
+      const info = cache.get(path);
+      if (!info) return mode === "Unavailable" && info === null;
+      return mode === "Changes"
+        ? info.changed > 0
+        : mode === "Ahead"
+          ? info.ahead > 0
+          : mode === "Behind"
+            ? info.behind > 0
+            : mode === "Conflicts" && info.conflicts > 0;
+    });
+  });
+  const progress = computed(() =>
+    filter() === "All" ? 0 : candidates().filter((path) => !status.cache().has(path)).length,
+  );
   const visibleIndices = signal<number[]>([]);
   effect(() => {
     if (starting() || (current() && !picker())) {
@@ -341,10 +364,14 @@ export function Browser() {
       visibleIndices.set([]);
       return;
     }
-    const rows = entries();
-    const visible = visibleIndices()
-      .map((i) => rows[i])
-      .filter(Boolean);
+    revision();
+    const rows = candidates();
+    const visible =
+      filter() !== "All"
+        ? rows
+        : visibleIndices()
+            .map((i) => rows[i])
+            .filter(Boolean);
     let active = true;
     // 在响应式更新结束后启动进程，避免列表重新布局时销毁仍在读取的 Git 子进程。
     void Promise.resolve().then(() => {
@@ -447,6 +474,46 @@ export function Browser() {
               action={() => openResult(openTarget() ?? "")}
             />
           </View>
+          <View class="flex-row gap-2 items-center">
+            <SelectControl
+              compact
+              label="Repository status"
+              width={140}
+              value={filter()}
+              items={filters.map((value, i) => ({
+                value,
+                title: chinese()
+                  ? ["全部状态", "有改动", "领先", "落后", "有冲突", "不可用"][i]
+                  : value,
+              }))}
+              change={(v) => {
+                filter.set(v);
+                nav.reset();
+              }}
+            />
+            <Button
+              compact
+              icon="RefreshCw"
+              label={chinese() ? "刷新仓库状态" : "Refresh repository status"}
+              action={() => {
+                status.close();
+                status.cache.set(new Map());
+                revision.update((n) => n + 1);
+              }}
+            />
+            <If when={filter() !== "All"}>
+              <Label
+                size="meta"
+                tone="muted"
+                text={
+                  entries().length +
+                  " / " +
+                  candidates().length +
+                  (progress() ? " · " + t("Loading…") + " " + progress() : "")
+                }
+              />
+            </If>
+          </View>
           <If when={busy()}>
             <Label text={t("Opening repository…")} tone="muted" />
           </If>
@@ -459,9 +526,13 @@ export function Browser() {
               </Text>
             </View>
           </If>
-          <If when={!scanning() && !entries().length}>
+          <If when={!scanning() && !progress() && !entries().length}>
             <Label
-              text={t(term() ? "No matching repositories" : "No recent repositories")}
+              text={t(
+                term() || filter() !== "All"
+                  ? "No matching repositories"
+                  : "No recent repositories",
+              )}
               size="meta"
               tone="muted"
             />
@@ -489,7 +560,16 @@ export function Browser() {
               const info = () => status.cache().get(path());
               return (
                 <View style={{ paddingRight: layout.pickerGutter }}>
-                  <If when={path() === (recent() ? recentMatches() : scannedMatches())[0]}>
+                  <If
+                    when={
+                      path() ===
+                      entries().find(
+                        (item) =>
+                          (!scannedHere() && (stars().includes(item) || paths().includes(item))) ===
+                          recent(),
+                      )
+                    }
+                  >
                     <View class="py-1">
                       <Label
                         text={t(recent() ? "Recent repositories" : "Scanned repositories")}
