@@ -33,7 +33,9 @@ export function ResetPaths(p: { reset: () => void; custom: boolean }) {
   return (
     <>
       <Button label="Reset paths" action={() => (p.custom ? open.set(true) : p.reset())} />
+      {/* 官方默认聚焦取消按钮，会抢先接收 Enter。 */}
       <AlertDialog
+        autoFocus={false}
         open={open()}
         onOpenChange={(e) => (e.reason === "select" ? confirm() : open.set(e.open))}
       >
