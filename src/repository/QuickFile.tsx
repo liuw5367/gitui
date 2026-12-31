@@ -1,12 +1,12 @@
-import { SearchModes, type ChangeMode } from "./SearchModes";
+import { PaletteField, paletteField, SearchModes, type ChangeMode } from "./SearchModes";
 import { shortPath } from "../ui/shortPath";
-import { pickerEscape } from "../ui/listNavigation";
-import { computed, signal, View } from "nsh";
+import { listNavigation, pickerEscape } from "../ui/listNavigation";
+import { computed, List, signal, View } from "nsh";
 import { Input } from "nsh/base";
 import { colors } from "../design/theme";
 import { t } from "../settings/i18n";
 import type { Change } from "../git/parse";
-import { dialogField, shade, surface } from "../ui/Dialog";
+import { shade, surface } from "../ui/Dialog";
 import { Button, Hint, Label, ListStatus } from "../ui/Controls";
 import { Icon } from "../ui/Icon";
 import { fileIcon } from "../ui/files/appearance";
@@ -65,42 +65,45 @@ export function QuickFile(p: {
   close: () => void;
 }) {
   const query = signal(""),
-    cursor = signal(0),
     target = computed(() => fileQuery(p.files, query())),
     hits = computed(() => fileMatches(p.files, target().query));
   const composing = pickerEscape(p.close);
+  const nav = listNavigation(
+    hits,
+    (file) => file.path,
+    () => undefined,
+    composing,
+  );
   return (
     <>
       <View class="absolute inset-0" style={shade()} onPress={p.close} />
       <View
-        class="absolute gap-1 p-2 shadow-lg"
-        style={{ ...surface("popover"), left: "16%", right: "16%", top: 54 }}
+        class="absolute gap-1.5 p-3 shadow-lg"
+        style={{ ...surface("popover"), left: "16%", right: "16%", top: 54, maxHeight: "84%" }}
       >
         <If when={p.changeMode}>
           {(change) => <SearchModes mode="File names" change={change()} />}
         </If>
-        <Input
-          autoFocus
-          accessibilityLabel="Find file by name"
-          style={dialogField()}
-          placeholder={t("File name or path:line")}
-          value={query()}
-          onChange={(e) => {
-            query.set(e.value);
-            cursor.set(0);
-          }}
-          onCompositionChange={(e) => composing.set(e.composing)}
-          onKeyDown={(e) => {
-            if (composing()) return;
-            if (e.key === "ArrowDown")
-              cursor.set(Math.max(0, Math.min(cursor() + 1, hits().length - 1)));
-            if (e.key === "ArrowUp") cursor.set(Math.max(0, cursor() - 1));
-          }}
-          onSubmit={() => {
-            const f = hits()[cursor()];
-            if (f && !composing()) p.open(f, target().line);
-          }}
-        />
+        <PaletteField>
+          <Input
+            autoFocus
+            accessibilityLabel="Find file by name"
+            style={paletteField()}
+            placeholder={t("File name or path:line")}
+            value={query()}
+            onChange={(e) => {
+              query.set(e.value);
+              nav.reset();
+            }}
+            onCompositionChange={(e) => composing.set(e.composing)}
+            onFocus={nav.onFocus}
+            onBlur={nav.onBlur}
+            onSubmit={() => {
+              const f = nav.active();
+              if (f && !composing()) p.open(f, target().line);
+            }}
+          />
+        </PaletteField>
         <If when={p.loading}>
           <Label text={t("Loading…")} tone="muted" />
         </If>
@@ -119,14 +122,21 @@ export function QuickFile(p: {
                 label="Clear"
                 action={() => {
                   query.set("");
-                  cursor.set(0);
+                  nav.reset();
                 }}
               />
             </If>
           </View>
         </If>
-        <Each of={hits()}>
-          {(file, i) => (
+        <List
+          each={hits()}
+          keyExtractor={(file) => file.path}
+          estimatedItemSize={34}
+          style={{ height: hits().length * 34, flexShrink: 1 }}
+          ref={(node) => nav.bind(node)}
+          onViewableItemsChange={(e) => nav.visible(e.viewableItems)}
+        >
+          {(file) => (
             <View
               class="flex-row items-center gap-2 px-2 rounded-md hover:bg-black/5 dark:hover:bg-white/10"
               role="button"
@@ -134,12 +144,23 @@ export function QuickFile(p: {
               tooltip={<Hint literal label={file().path} />}
               onPress={() => p.open(file(), target().line)}
               style={{
-                height: 28,
-                backgroundColor: i() === cursor() ? colors().selected : undefined,
+                height: 34,
+                backgroundColor: file().path === nav.active()?.path ? colors().selected : undefined,
               }}
             >
-              <Icon name={fileIcon(file())} size={14} color={colors().muted} />
-              <Label text={shortPath(file().path)} grow />
+              <Icon name={fileIcon(file())} size={16} color={colors().muted} />
+              <Label
+                bold
+                text={file().path.slice(file().path.lastIndexOf("/") + 1)}
+                textOverflow="ellipsis-middle"
+              />
+              <Label
+                grow
+                size="meta"
+                tone="muted"
+                textOverflow="ellipsis-middle"
+                text={shortPath(file().path.slice(0, file().path.lastIndexOf("/") + 1))}
+              />
               <If when={target().line}>
                 {(line) => <Label size="meta" tone="muted" text={":" + line()} />}
               </If>
@@ -148,7 +169,7 @@ export function QuickFile(p: {
               </If>
             </View>
           )}
-        </Each>
+        </List>
       </View>
     </>
   );

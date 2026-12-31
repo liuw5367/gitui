@@ -650,7 +650,7 @@ function SessionToolbar(
     "repositorySearch",
     () => {
       w.rememberFocus();
-      openSearchMode(w, "File contents");
+      openSearchMode(w, "Full text");
     },
     undefined,
     () => ready(true),

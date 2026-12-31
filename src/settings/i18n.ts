@@ -230,7 +230,7 @@ const zh: Record<string, string> = {
   "Collapse all": "全部折叠",
   Commands: "操作",
   "File names": "文件名",
-  "File contents": "文件内容",
+  "Full text": "文件内容",
   Files: "文件",
   "Close commit details": "关闭提交详情",
   "Show in Changes": "在变更中显示",

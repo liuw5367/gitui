@@ -2,13 +2,16 @@ import { effect, keymap, View } from "nsh";
 import { settings } from "../settings/store";
 import { shortcutLabel } from "../settings/shortcuts";
 import { actionChoices } from "../settings/commands";
-import { Segments } from "../ui/Controls";
+import type { JSX } from "nsh/types";
+import { colors } from "../design/theme";
+import { Icon } from "../ui/Icon";
+import { Segments, fieldStyle } from "../ui/Controls";
 import type { Workbench } from "./workbench";
 
 const modes = {
   Commands: "findAction",
   "File names": "quickFile",
-  "File contents": "repositorySearch",
+  "Full text": "repositorySearch",
 } as const;
 type Mode = keyof typeof modes;
 
@@ -51,3 +54,26 @@ export function SearchModes(p: { mode: Mode; change: (mode: Mode) => void }) {
   );
 }
 export type ChangeMode = (mode: Mode) => void;
+
+export function PaletteField(p: { children?: JSX.Element }) {
+  return (
+    <View
+      class="flex-row items-center px-2 rounded-lg"
+      style={{
+        flexGrow: 1,
+        flexShrink: 1,
+        height: 36,
+        maxHeight: 36,
+        backgroundColor: colors().canvas,
+        borderWidth: 1,
+        borderColor: colors().line,
+      }}
+    >
+      <Icon name="Search" size={16} color={colors().muted} />
+      {p.children}
+    </View>
+  );
+}
+export function paletteField() {
+  return { ...fieldStyle("canvas"), height: 32, flex: 1 };
+}

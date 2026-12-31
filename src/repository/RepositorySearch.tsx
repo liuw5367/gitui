@@ -1,4 +1,4 @@
-import { SearchModes, type ChangeMode } from "./SearchModes";
+import { PaletteField, paletteField, SearchModes, type ChangeMode } from "./SearchModes";
 import { Empty, EmptyHeader, EmptyTitle } from "nsh-ui";
 import { keymap, effect, cleanup, computed, List, signal, View } from "nsh";
 import { Input } from "nsh/base";
@@ -118,24 +118,33 @@ export function RepositorySearch(p: { changeMode?: ChangeMode; w: Workbench }) {
       <View class="absolute inset-0" style={shade()} onPress={close} />
       <View
         class="absolute gap-2 p-3 shadow-lg"
-        style={{ ...surface("popover"), top: 48, left: "12%", right: "12%", height: "77%" }}
+        style={{
+          ...surface("popover"),
+          top: 54,
+          left: "16%",
+          right: "16%",
+          height: Math.min(680, 225 + rows().length * 34 + groups().size * 30),
+          maxHeight: "77%",
+        }}
       >
         <If when={p.changeMode}>
-          {(change) => <SearchModes mode="File contents" change={change()} />}
+          {(change) => <SearchModes mode="Full text" change={change()} />}
         </If>
         <View class="flex-row items-center gap-2">
-          <Input
-            autoFocus
-            selectTextOnFocus
-            accessibilityLabel={key}
-            placeholder={t(key)}
-            style={{ ...dialogField(), flex: 1 }}
-            value={options().query}
-            onFocus={nav.onFocus}
-            onBlur={nav.onBlur}
-            onCompositionChange={(e) => composing.set(e.composing)}
-            onChange={(e) => update({ query: e.value })}
-          />
+          <PaletteField>
+            <Input
+              autoFocus
+              selectTextOnFocus
+              accessibilityLabel={key}
+              placeholder={t(key)}
+              style={paletteField()}
+              value={options().query}
+              onFocus={nav.onFocus}
+              onBlur={nav.onBlur}
+              onCompositionChange={(e) => composing.set(e.composing)}
+              onChange={(e) => update({ query: e.value })}
+            />
+          </PaletteField>
           <Button
             label={busy() ? "Cancel" : "Search"}
             disabled={!options().query}
@@ -232,7 +241,7 @@ export function RepositorySearch(p: { changeMode?: ChangeMode; w: Workbench }) {
         </If>
         <List
           class="flex-1"
-          estimatedItemSize={46}
+          estimatedItemSize={34}
           each={rows()}
           keyExtractor={id}
           ref={(node) => nav.bind(node)}
@@ -255,18 +264,20 @@ export function RepositorySearch(p: { changeMode?: ChangeMode; w: Workbench }) {
                 </View>
               </If>
               <View
-                class="px-2 rounded-md justify-center hover:bg-black/5 dark:hover:bg-white/10"
+                class="flex-row items-center gap-2 px-2 rounded-md hover:bg-black/5 dark:hover:bg-white/10"
                 role="button"
                 accessibilityLabel={hit().path + ":" + hit().line}
                 tooltip={<Hint literal label={hit().path} />}
                 onPress={() => open(hit())}
                 style={{
-                  height: 46,
+                  height: 34,
                   backgroundColor: hit() === nav.active() ? colors().selected : undefined,
                 }}
               >
-                <Label size="meta" tone="accent" text={String(hit().line)} />
-                <Label mono size="small" text={hit().excerpt} />
+                <View style={{ width: 48 }}>
+                  <Label mono size="meta" tone="muted" text={String(hit().line)} />
+                </View>
+                <Label grow mono size="small" text={hit().excerpt} />
               </View>
             </View>
           )}
