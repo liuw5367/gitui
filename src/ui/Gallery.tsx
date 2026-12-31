@@ -1,3 +1,4 @@
+import { DiffActionsGallery } from "./DiffActionsGallery";
 import { ChangesGallery } from "./ChangesGallery";
 import { GraphGallery } from "./GraphGallery";
 import { FeedbackGallery } from "./FeedbackGallery";
@@ -147,6 +148,14 @@ const pages = [
     name: "Changes",
     icon: "ListTree",
     hint: "Toggle selection, switch modes or inspect a conflict",
+  },
+  {
+    id: "diff-actions",
+    group: "Code",
+    layout: "scroll",
+    name: "Diff Actions",
+    icon: "Columns2",
+    hint: "Select a block or individual lines · local example",
   },
   {
     id: "components",
@@ -556,6 +565,9 @@ export function Gallery() {
               </If>
               <If when={page().id === "changes"}>
                 <ChangesGallery />
+              </If>
+              <If when={page().id === "diff-actions"}>
+                <DiffActionsGallery />
               </If>
               <If when={page().id === "components"}>
                 <ComponentExamples />

@@ -6,7 +6,8 @@ import { LayoutButton } from "./LayoutButton";
 import { WrapButton } from "./WrapButton";
 import type { Preferences } from "./preferences";
 
-const patch = `diff --git a/theme.ts b/theme.ts
+export const patch = `diff --git a/theme.ts b/theme.ts
+index 1111111..2222222 100644
 --- a/theme.ts
 +++ b/theme.ts
 @@ -18,3 +18,4 @@
