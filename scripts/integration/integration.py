@@ -64,6 +64,15 @@ await app.press("Disabled confirmation")
 await app.keyboard.press("enter")
 await app.waitFor("Discard Changes")
 await app.press("Cancel")
+await app.setViewport(650,440)
+await app.type("Search components","zzz")
+await app.waitFor("No matching pages")
+await app.press("Clear search")
+await app.type("Search components","bLaMe")
+await app.keyboard.press("enter")
+await app.waitFor("Blame code")
+await app.press("Clear search")
+await app.waitFor("Dialogs")
 """
 
 

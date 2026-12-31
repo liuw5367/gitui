@@ -427,6 +427,13 @@ function DialogExamples() {
 export function Gallery() {
   const checked = signal(new Set(["work:src/shell/App.tsx"]));
   const page = signal<(typeof pages)[number]>(pages[0]);
+  const search = signal("");
+  const composing = signal(false);
+  const matches = () =>
+    pages.filter((item) => item.name.toLowerCase().includes(search().trim().toLowerCase()));
+  const visibleGroups = () =>
+    groups.filter((group) => matches().some((item) => item.group === group));
+
   return (
     <View class="flex-1 flex-row" style={{ backgroundColor: colors().canvas }}>
       <View
@@ -441,12 +448,38 @@ export function Gallery() {
         <View class="px-2 pb-3">
           <Label text="UI Gallery" bold size="title" />
         </View>
+        <FilterField>
+          <Input
+            class="flex-1"
+            accessibilityLabel="Search components"
+            placeholder="Search…"
+            value={search()}
+            onChange={(e) => search.set(e.value)}
+            onCompositionChange={(e) => composing.set(e.composing)}
+            onSubmit={() => {
+              const first = matches().find((item) => item.group === visibleGroups()[0]);
+              if (first && !composing()) page.set(first);
+            }}
+            style={searchStyle()}
+          />
+          <If when={!!search()}>
+            <Button label="Clear search" compact tiny icon="X" action={() => search.set("")} />
+          </If>
+        </FilterField>
         <Scroll class="flex-1">
-          <Each of={groups}>
+          <If when={!matches().length}>
+            <View class="py-3">
+              <Label text="No matching pages" tone="muted" wrap />
+            </View>
+          </If>
+          <Each of={visibleGroups()} key={(group) => group}>
             {(group) => (
               <View class="gap-1 py-2">
                 <Label text={group()} size="meta" tone="muted" />
-                <Each of={pages.filter((item) => item.group === group())}>
+                <Each
+                  of={matches().filter((item) => item.group === group())}
+                  key={(item) => item.id}
+                >
                   {(item) => (
                     <View
                       role="button"

@@ -6,10 +6,16 @@
 
 ## 在 Gallery 中检查组件
 
-在 macOS 按 ⇧⌘D 打开独立的组件示例窗口。左侧按 Foundations、Controls、Git 和 Code 分组，空间不足时可滚动。打开 Diff Viewer 可对照补丁和完整文本，打开 Merge Preview 可切换两侧控件并检查三栏滚动。示例使用内置数据。涉及实际文件写入、提交或冲突状态的检查请使用[临时仓库专项验证](testing.md#专项验证)。
+在 macOS 按 ⇧⌘D 打开独立的组件示例窗口。左侧按 Foundations、Controls、Git 和 Code 分组，空间不足时可滚动。输入页面名称可忽略大小写筛选，回车打开首项，清空搜索恢复全部分组。打开 Diff Viewer 可对照补丁和完整文本，打开 Merge Preview 可切换两侧控件并检查三栏滚动。示例使用内置数据。涉及实际文件写入、提交或冲突状态的检查请使用[临时仓库专项验证](testing.md#专项验证)。
 
 - [Diff 修改块和选区操作](diff.md#原生选区和局部操作)
 - [Merge 三栏联动](conflicts.md#三栏联动)
+
+Git Blame 示例共用产品视图，可切换连续分组、长作者名、跨页文件、大字号、加载、首次读取失败与重试、分页失败、空文件和二进制状态。点击提交只在示例内显示提交号。
+
+在 Git Blame 左侧作者栏上下滚动时，右侧保留代码的横向阅读位置。
+
+Dialogs 可检查长路径、两侧同时选中、未跟踪文件和禁用确认。确认列表可滚动查看路径、状态及来源，支持逐项复制。
 
 ## 弹窗和复选框
 
@@ -162,9 +168,3 @@ CommitReview 显示即将提交的文件范围与只读差异。CommitPreview �
 ### Git 菜单用词
 
 菜单使用动词开头的英文标题，需要用户继续输入或确认时加省略号。Commit 详情的版本比较菜单用 Compare with 和 Go to 区分比较与导航，并分别分组。分组使用 Untracked Files，移动目标放在 Move to 中。Include / Exclude 管理提交范围，Stage / Unstage 操作 Index。Working Tree 指磁盘工作区，未保存的 Editor 草稿单独说明。历史操作用 Cherry-Pick、Revert、Restore、Reset 表达不同结果，显示名称与 Git 命令及改写操作标识分别维护。常驻选项使用短标签，Skip hooks 的提示说明具体跳过的钩子。
-
-Git Blame 示例共用产品视图，可切换连续分组、长作者名、跨页文件、大字号、加载、分页失败、空文件和二进制状态。点击提交只在示例内显示提交号。
-
-在 Git Blame 左侧作者栏上下滚动时，右侧保留代码的横向阅读位置。
-
-Dialogs 可检查长路径、两侧同时选中、未跟踪文件和禁用确认。确认列表可滚动查看路径、状态及来源，支持逐项复制。
