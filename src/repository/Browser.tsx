@@ -407,7 +407,7 @@ export function Browser() {
           openLinked={(path) => void activate(path, true)}
           picking={picker()}
           w={session()!}
-          settings={() => openPreferences()}
+          settings={openPreferences}
           switcher={toggle}
           onWriting={(v) => writing.set(v)}
         />

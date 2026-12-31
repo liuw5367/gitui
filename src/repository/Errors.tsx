@@ -7,7 +7,12 @@ import { Button } from "../ui/Controls";
 import type { Workbench } from "./workbench";
 
 // 错误弹窗只显示未确认的提示；确定后关闭入口，内联错误仍留在原视图。
-export function ErrorDialog(p: { w: Workbench; close: () => void; console: () => void }) {
+export function ErrorDialog(p: {
+  w: Workbench;
+  close: () => void;
+  tools: () => void;
+  console: () => void;
+}) {
   const w = p.w;
   effect(() => {
     if (!w.pendingErrors().length) p.close();
@@ -16,6 +21,20 @@ export function ErrorDialog(p: { w: Workbench; close: () => void; console: () =>
     w
       .pendingErrors()
       .filter(([, text], i, all) => all.findIndex(([, message]) => message === text) === i);
+  // 只定位仓库中仍存在的路径，多个匹配时留在更改列表供用户选择。
+  function target() {
+    const files = w.files().filter((f) =>
+      messages().some(([, message]) => {
+        const kind = reason(message);
+        return (
+          (kind === "conflict" && f.source === "conflict") ||
+          (kind === "overwrite" && message.split("\n").some((line) => line.trim() === f.path))
+        );
+      }),
+    );
+    const paths = new Set(files.map((f) => f.path));
+    return paths.size === 1 ? files[0].path : "";
+  }
   function acknowledge() {
     w.acknowledgeErrors();
     p.close();
@@ -36,6 +55,17 @@ export function ErrorDialog(p: { w: Workbench; close: () => void; console: () =>
         </View>
       </Scroll>
       <View class="flex-row flex-wrap items-center justify-end gap-2" style={footer()}>
+        <If when={messages().some(([, msg]) => ["gitMissing", "hookPath"].includes(reason(msg)))}>
+          <Button
+            dialog
+            label={chinese() ? "打开工具设置" : "Open Tools settings"}
+            disabled={!!w.writing()}
+            action={() => {
+              p.close();
+              p.tools();
+            }}
+          />
+        </If>
         <If when={w.pendingErrors().some(([key]) => key === "Write") && !!w.failedLog()}>
           <Button
             dialog
@@ -64,7 +94,10 @@ export function ErrorDialog(p: { w: Workbench; close: () => void; console: () =>
             action={() => {
               p.close();
               w.sidebar.set(true);
-              w.switchPanel("Changes");
+              w.reading.set(false);
+              const path = target();
+              if (path) w.showInChanges(path);
+              else w.switchPanel("Changes");
             }}
           />
         </If>
@@ -83,6 +116,7 @@ export function ErrorDialog(p: { w: Workbench; close: () => void; console: () =>
             action={() => {
               p.close();
               w.sidebar.set(true);
+              w.reading.set(false);
               w.switchPanel("Branches");
             }}
           />

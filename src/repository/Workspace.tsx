@@ -95,7 +95,7 @@ export function OpeningWorkspace(p: { name: string; cancel: () => void }) {
 export function Workspace(p: {
   openLinked: (path: string) => void;
   w: Workbench;
-  settings: () => void;
+  settings: (page?: string) => void;
   switcher: () => void;
   picking: boolean;
   onWriting: (value: boolean) => void;
@@ -318,6 +318,7 @@ export function Workspace(p: {
               <If when={w.rewrite()}>{(req) => <RewriteDialog w={w} request={req()} />}</If>
               <If when={errorsOpen()}>
                 <ErrorDialog
+                  tools={() => p.settings("Tools")}
                   console={() => output.set(true)}
                   w={w}
                   close={() => errorsOpen.set(false)}
