@@ -1,3 +1,4 @@
+import { FileManagementChoice } from "../settings/pages/Git";
 import { Switch } from "nsh-ui";
 import { NumberInput } from "nsh-ui";
 import { InputGroup, InputGroupAddon } from "nsh-ui";
@@ -22,6 +23,7 @@ export function ComponentExamples() {
   const query = signal("");
   const points = signal<number | null>(7);
   const stash = signal(true);
+  const staging = signal(false);
   const applied = signal(true);
   return (
     <View class="gap-3">
@@ -75,6 +77,7 @@ export function ComponentExamples() {
       <Switch size="sm" checked={stash()} onChange={(e) => stash.set(e.checked)}>
         Auto stash by default
       </Switch>
+      <FileManagementChoice staging={staging()} change={(v) => staging.set(v)} />
       <Label text="Keyboard shortcuts" bold />
       <View class="flex-row items-center gap-3">
         <ShortcutCaps binding="mod+p" />

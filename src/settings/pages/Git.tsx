@@ -1,3 +1,5 @@
+import { RadioGroup, RadioGroupItem } from "nsh-ui";
+import { t } from "../i18n";
 import { Switch } from "nsh-ui";
 import { Scroll, View } from "nsh";
 import { Label, Segments } from "../../ui/Controls";
@@ -5,6 +7,24 @@ import { chinese as zh } from "../i18n";
 import type { GitPreferences } from "../git";
 import { card } from "../card";
 
+export function FileManagementChoice(p: { staging: boolean; change: (staging: boolean) => void }) {
+  return (
+    <RadioGroup
+      class="flex-row gap-4"
+      size="sm"
+      accessibilityLabel="Default file management"
+      value={p.staging ? "index" : "lists"}
+      onChange={(e) => p.change(e.value === "index")}
+    >
+      <RadioGroupItem value="lists" accessibilityLabel="Changelists">
+        {t("Changelists")}
+      </RadioGroupItem>
+      <RadioGroupItem value="index" accessibilityLabel="Git Staging Area">
+        {t("Git Staging Area")}
+      </RadioGroupItem>
+    </RadioGroup>
+  );
+}
 export function GitPage(p: { value: GitPreferences; change: (git: GitPreferences) => void }) {
   const patch = (v: Partial<GitPreferences>) => p.change({ ...p.value, ...v });
   function toggle(
@@ -46,11 +66,9 @@ export function GitPage(p: { value: GitPreferences; change: (git: GitPreferences
         </View>
         <View class="gap-3 p-3" style={card()}>
           <Label bold text={zh() ? "新仓库的默认文件管理方式" : "Default for new repositories"} />
-          <Segments
-            label="Default file management"
-            options={["Changelists", "Git Staging Area"]}
-            value={p.value.staging ? "Git Staging Area" : "Changelists"}
-            change={(v) => patch({ staging: v === "Git Staging Area" })}
+          <FileManagementChoice
+            staging={p.value.staging}
+            change={(staging) => patch({ staging })}
           />
           {toggle("clearMessage", "Clear message after commit", "提交后清空提交信息")}
           {toggle("loadTemplate", "Load template for empty drafts", "空白草稿加载提交模板")}
