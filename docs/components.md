@@ -193,3 +193,4 @@ CommitReview 显示即将提交的文件范围与只读差异。CommitPreview �
 - **Markdown Preview**　对照 Markdown 源文、标题、列表与代码
 - **SVG Preview**　编辑静态图形并检查不支持的内容
 - **Merge Actions**　逐侧接受或忽略更改，重置冲突块
+- **Conflict Recovery**　解决冲突后继续，或确认中止与重新开始

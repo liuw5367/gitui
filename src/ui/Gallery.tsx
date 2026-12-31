@@ -1,3 +1,4 @@
+import { ConflictRecoveryExample } from "./gallery/ConflictRecoveryExample";
 import { MergeActionsExample } from "./gallery/MergeActionsExample";
 import { SVGPreviewExample } from "./gallery/SVGPreviewExample";
 import { MarkdownPreviewExample } from "./gallery/MarkdownPreviewExample";
@@ -301,6 +302,14 @@ const pages = [
     name: "Merge Actions",
     icon: "GitMerge",
     hint: "逐侧接受或忽略更改，重置冲突块",
+  },
+  {
+    id: "g22",
+    group: "Operations",
+    layout: "scroll",
+    name: "Conflict Recovery",
+    icon: "GitMerge",
+    hint: "解决冲突后继续，或确认中止与重新开始",
   },
   {
     id: "components",
@@ -758,6 +767,9 @@ export function Gallery() {
               </If>
               <If when={page().id === "g21"}>
                 <MergeActionsExample />
+              </If>
+              <If when={page().id === "g22"}>
+                <ConflictRecoveryExample />
               </If>
               <If when={page().id === "components"}>
                 <ComponentExamples />
