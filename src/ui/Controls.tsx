@@ -17,6 +17,7 @@ export function Label(p: {
   mono?: boolean;
   grow?: boolean;
   wrap?: boolean;
+  textOverflow?: "ellipsis" | "ellipsis-start" | "ellipsis-middle";
 }) {
   return (
     <Text
@@ -29,7 +30,7 @@ export function Label(p: {
         alignSelf: p.wrap ? "stretch" : undefined,
         flexShrink: p.wrap ? 0 : 1,
         numberOfLines: p.wrap ? undefined : 1,
-        textOverflow: p.wrap ? undefined : "ellipsis",
+        textOverflow: p.wrap ? undefined : (p.textOverflow ?? "ellipsis"),
       }}
     >
       {p.text}

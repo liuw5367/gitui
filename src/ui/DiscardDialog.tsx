@@ -1,8 +1,8 @@
-import { colors } from "../design/theme";
+import { colors, glyph } from "../design/theme";
 import { Scroll, View } from "nsh";
 import type { Change } from "../git/parse";
 import { t } from "../settings/i18n";
-import { Button, Label } from "./Controls";
+import { Button, Hint, Label } from "./Controls";
 import { CopyButton } from "./Copy";
 import { Heading, Modal, footer } from "./Dialog";
 import { fileIcon, statusTone } from "./files/appearance";
@@ -23,58 +23,74 @@ export function DiscardDialog(p: {
   const staged = index.size > 0;
   const work = p.files.some((f) => f.source === "work" && !index.has(f.path));
   const both = p.files.some((f) => f.source === "work" && index.has(f.path));
+  const displayPath = (f: Change) => (f.oldPath ? f.oldPath + " → " : "") + f.path;
   return (
     <Modal label={title()} width={520} close={p.close}>
       <Heading icon="CircleAlert" tone="negative" text={title()} />
-      <Label text={t("Files") + " · " + new Set(p.files.map((f) => f.path)).size} bold />
-      <Scroll class="shrink" style={{ height: Math.min(220, p.files.length * 48 + 12) }}>
-        <View class="gap-2 pr-4" selectable>
-          <Each of={p.files}>
-            {(f) => (
-              <View class="flex-row items-center gap-2">
-                <Icon name={fileIcon(f())} color={colors().muted} />
-                <Label text={f().status} tone={statusTone(f().status)} />
-                <View class="flex-1">
-                  <Label wrap text={(f().oldPath ? f().oldPath + " → " : "") + f().path} />
-                </View>
-                <If when={!p.trash}>
-                  <Label
-                    size="meta"
-                    tone="muted"
-                    text={t(f().source === "index" ? "Staged" : "Unstaged")}
-                  />
-                </If>
-                <CopyButton label="Copy path" text={f().path} tiny />
-              </View>
-            )}
-          </Each>
+      <View class="shrink-0">
+        <Label text={t("Files") + " · " + new Set(p.files.map((f) => f.path)).size} bold />
+      </View>
+      <Scroll class="shrink" style={{ minHeight: 0, marginRight: -16 }}>
+        <View class="gap-3" style={{ paddingRight: 16 }}>
+          <Scroll
+            class="shrink-0"
+            style={{
+              maxHeight: 128,
+              backgroundColor: colors().sidebar,
+              borderRadius: 7,
+            }}
+          >
+            <View class="py-1 pr-3" selectable>
+              <Each of={p.files}>
+                {(f) => (
+                  <View class="flex-row items-center gap-2 px-2" style={{ height: 24 }}>
+                    <Icon name={fileIcon(f())} size={glyph.file} color={colors().muted} />
+                    <Label text={f().status} size="small" bold tone={statusTone(f().status)} />
+                    <View class="flex-1" tooltip={<Hint literal label={displayPath(f())} />}>
+                      <Label size="meta" textOverflow="ellipsis-middle" text={displayPath(f())} />
+                    </View>
+                    <If when={!p.trash}>
+                      <Label
+                        size="small"
+                        tone="muted"
+                        text={t(f().source === "index" ? "Staged" : "Unstaged")}
+                      />
+                    </If>
+                    <CopyButton label="Copy path" text={f().path} tiny />
+                  </View>
+                )}
+              </Each>
+            </View>
+          </Scroll>
+          <View class="gap-2">
+            <If when={work}>
+              <Label
+                wrap
+                text={t(
+                  p.staging
+                    ? "Unstaged files will be restored from the index."
+                    : "Selected files will be restored from HEAD.",
+                )}
+              />
+            </If>
+            <If when={both}>
+              <Label wrap text={t("Files selected on both sides will be restored from HEAD.")} />
+            </If>
+            <If when={staged}>
+              <Label
+                wrap
+                text={t("Unselected changes will be preserved. Otherwise the operation will stop.")}
+              />
+            </If>
+            <If when={!p.trash}>
+              <Label text={t("Cannot be undone.")} tone="negative" />
+            </If>
+            <If when={!!p.error}>
+              <Label tone="negative" wrap text={p.error ?? ""} />
+            </If>
+          </View>
         </View>
       </Scroll>
-      <If when={work}>
-        <Label
-          wrap
-          text={t(
-            p.staging
-              ? "Unstaged files will be restored from the index."
-              : "Selected files will be restored from HEAD.",
-          )}
-        />
-      </If>
-      <If when={both}>
-        <Label wrap text={t("Files selected on both sides will be restored from HEAD.")} />
-      </If>
-      <If when={staged}>
-        <Label
-          wrap
-          text={t("Unselected changes will be preserved. Otherwise the operation will stop.")}
-        />
-      </If>
-      <If when={!p.trash}>
-        <Label text={t("Cannot be undone.")} tone="negative" />
-      </If>
-      <If when={!!p.error}>
-        <Label tone="negative" wrap text={p.error ?? ""} />
-      </If>
       <View class="flex-row justify-end gap-2" style={footer()}>
         <Button dialog label="Cancel" action={p.close} />
         <Button
