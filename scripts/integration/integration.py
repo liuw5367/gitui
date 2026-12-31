@@ -81,6 +81,14 @@ await app.keyboard.press("enter")
 await app.waitFor("Blame code")
 await app.press("Clear search")
 await app.waitFor("Dialogs")
+await app.type("Search components","Commit Graph")
+await app.keyboard.press("enter")
+await app.waitFor("Inspect 201fe032")
+await app.press("Inspect 201fe032")
+await app.waitFor("201fe032 ← ac120f83, 7da7890f")
+await app.press("Detached HEAD")
+await app.press("Compact graph")
+await app.press("Clear search")
 """
 
 
