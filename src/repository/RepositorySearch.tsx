@@ -1,3 +1,4 @@
+import { Empty, EmptyHeader, EmptyTitle } from "nsh-ui";
 import { keymap, effect, cleanup, computed, List, signal, View } from "nsh";
 import { Input } from "nsh/base";
 import { colors } from "../design/theme";
@@ -152,8 +153,15 @@ export function RepositorySearch(p: { w: Workbench }) {
             action={() => update({ untracked: !options().untracked })}
           />
         </View>
-        <If when={busy() || error() || (results() && !rows().length)}>
+        <If when={busy() || !!error()}>
           <ListStatus loading={busy()} error={error()} empty="No results" />
+        </If>
+        <If when={!busy() && !error() && !!results() && !rows().length}>
+          <Empty class="py-3">
+            <EmptyHeader>
+              <EmptyTitle>{t("No results")}</EmptyTitle>
+            </EmptyHeader>
+          </Empty>
         </If>
         <If when={rows().length}>
           <View class="flex-row items-center gap-1">

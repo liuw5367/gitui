@@ -1,3 +1,4 @@
+import { Empty, EmptyHeader, EmptyTitle } from "nsh-ui";
 import { Alert, AlertDescription } from "nsh-ui";
 import { Separator } from "nsh-ui";
 import { StatusBadge } from "./StatusBadge";
@@ -34,6 +35,12 @@ export function ComponentExamples() {
           </View>
         </AlertDescription>
       </Alert>
+      <Label text="Repository search" bold />
+      <Empty class="py-3">
+        <EmptyHeader>
+          <EmptyTitle>No results</EmptyTitle>
+        </EmptyHeader>
+      </Empty>
     </View>
   );
 }
