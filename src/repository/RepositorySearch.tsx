@@ -168,14 +168,14 @@ export function RepositorySearch(p: {
             190 +
               (rows().length ? 40 + Math.max(...rows().map((hit) => hit.context.length)) * 19 : 0) +
               rows().length * 34 +
-              groups().size * 30,
+              groups().size * 42,
           ),
           maxHeight: "84%",
         }}
       >
         <If when={p.changeMode}>
           {(change) => (
-            <SearchModes mode="Full text" change={(mode) => change()(mode, options().query)} />
+            <SearchModes mode="Text" change={(mode) => change()(mode, options().query)} />
           )}
         </If>
         <View class="flex-row items-center gap-2">
@@ -219,12 +219,9 @@ export function RepositorySearch(p: {
               action={() => update({ untracked: !options().untracked })}
             />
           </View>
-          <Button
-            primary={!busy()}
-            label={busy() ? "Cancel" : "Search"}
-            disabled={!options().query}
-            action={() => (busy() ? w.cancel(key) : search())}
-          />
+          <If when={busy()}>
+            <Button label="Cancel" action={() => w.cancel(key)} />
+          </If>
           <Button compact icon="X" label="Close search" action={close} />
         </View>
         <View class="flex-row items-center gap-2">
@@ -294,7 +291,7 @@ export function RepositorySearch(p: {
             <View>
               <If when={groups().get(hit().path)?.first === hit()}>
                 <View
-                  class="px-2 py-1 flex-row items-center gap-2 rounded-md"
+                  class="px-2 py-1 mt-2 mb-1 flex-row items-center gap-2 rounded-md"
                   style={{ backgroundColor: colors().sidebar }}
                   tooltip={<Hint literal label={hit().path} />}
                 >
@@ -324,7 +321,10 @@ export function RepositorySearch(p: {
                 accessibilityLabel={hit().path + ":" + hit().line}
                 testID={hit() === nav.active() ? "active-search-result" : undefined}
                 tooltip={<Hint literal label={hit().path} />}
-                onPress={() => open(hit())}
+                onPress={(e) => {
+                  if (e.clickCount === 2) open(hit());
+                  else nav.select(hit());
+                }}
                 style={{
                   height: 34,
                   backgroundColor: hit() === nav.active() ? colors().selected : undefined,

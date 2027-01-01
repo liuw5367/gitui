@@ -619,7 +619,7 @@ function SessionToolbar(
   function quick() {
     if (!ready(true)) return;
     w.rememberFocus();
-    openSearchMode(w, "File names");
+    openSearchMode(w, "Files");
   }
   shortcut(
     "findAction",
@@ -656,7 +656,7 @@ function SessionToolbar(
     "repositorySearch",
     () => {
       w.rememberFocus();
-      openSearchMode(w, "Full text");
+      openSearchMode(w, "Text");
     },
     undefined,
     () => ready(true),

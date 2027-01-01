@@ -12,8 +12,8 @@ import type { Workbench } from "./workbench";
 
 const modes = {
   Commands: "findAction",
-  "File names": "quickFile",
-  "Full text": "repositorySearch",
+  Files: "quickFile",
+  Text: "repositorySearch",
 } as const;
 type Mode = keyof typeof modes;
 
@@ -30,7 +30,7 @@ export function openSearchMode(w: Workbench, mode: Mode, query = "") {
         w.restoreFocus();
       }),
     );
-  } else if (mode === "File names") {
+  } else if (mode === "Files") {
     w.quickFile.set(true);
     if (w.tab() !== "Files") w.loadWorkingFiles();
   } else w.searchOpen.set(true);
@@ -45,7 +45,7 @@ export function SearchModes(p: { mode: Mode; change: (mode: Mode) => void }) {
     });
   }
   return (
-    <Tabs accessibilityLabel="Search mode" class="flex-row gap-3" style={{ flexShrink: 0 }}>
+    <Tabs accessibilityLabel="Search mode" class="flex-row gap-1" style={{ flexShrink: 0 }}>
       <Each of={options}>
         {(item) => (
           <Tab
@@ -56,12 +56,13 @@ export function SearchModes(p: { mode: Mode; change: (mode: Mode) => void }) {
             }}
           >
             <View
-              class="px-2 justify-center"
+              class="px-3 rounded-md justify-center hover:bg-black/5 dark:hover:bg-white/10"
               tooltip={<Hint label={item()} shortcut={shortcutLabel(modes[item()])} />}
               style={{
                 height: 30,
-                borderBottomWidth: 2,
-                borderBottomColor: p.mode === item() ? colors().accent : "transparent",
+                backgroundColor: p.mode === item() ? colors().selected : undefined,
+                borderWidth: 1,
+                borderColor: p.mode === item() ? colors().accent : "transparent",
               }}
             >
               <Label

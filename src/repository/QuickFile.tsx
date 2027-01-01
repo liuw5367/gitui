@@ -83,7 +83,7 @@ export function QuickFile(p: {
         style={{ ...surface("popover"), left: "16%", right: "16%", top: 54, maxHeight: "84%" }}
       >
         <If when={p.changeMode}>
-          {(change) => <SearchModes mode="File names" change={(mode) => change()(mode, query())} />}
+          {(change) => <SearchModes mode="Files" change={(mode) => change()(mode, query())} />}
         </If>
         <PaletteField>
           <Input

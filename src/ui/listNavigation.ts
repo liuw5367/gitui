@@ -56,6 +56,9 @@ export function listNavigation<T>(
       picked.set(null);
       ref?.scrollToOffset({ offset: 0, animated: false });
     },
+    select(item: T) {
+      picked.set(key(item));
+    },
     move,
   };
 }
