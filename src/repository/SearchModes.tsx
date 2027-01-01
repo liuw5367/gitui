@@ -45,7 +45,12 @@ export function SearchModes(p: { mode: Mode; change: (mode: Mode) => void }) {
     });
   }
   return (
-    <Tabs accessibilityLabel="Search mode" class="flex-row gap-1" style={{ flexShrink: 0 }}>
+    <Tabs
+      testID="search-modes"
+      accessibilityLabel="Search mode"
+      class="flex-row gap-1"
+      style={{ flexShrink: 0 }}
+    >
       <Each of={options}>
         {(item) => (
           <Tab

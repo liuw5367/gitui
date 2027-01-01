@@ -144,7 +144,6 @@ export function BranchPicker(p: {
       </If>
       <View class="flex-row items-center gap-2">
         <PaletteField>
-          {" "}
           <Input
             autoFocus
             onCompositionChange={(e) => {
