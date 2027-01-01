@@ -35,6 +35,7 @@ export function Modal(p: {
   label: string;
   width: number;
   testID?: string;
+  closeOnEscape?: boolean;
   close: () => void;
   children?: JSX.Element;
 }) {
@@ -42,7 +43,7 @@ export function Modal(p: {
     <Dialog
       open
       accessibilityLabel={p.label}
-      closeOnEscape
+      closeOnEscape={p.closeOnEscape !== false}
       closeOnBackdropPress
       onOpenChange={({ open }) => {
         if (!open) p.close();

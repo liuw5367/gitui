@@ -4,7 +4,7 @@ import { shortSha } from "../git/parse";
 import { resolveCommit } from "../git/history";
 import { t } from "../settings/i18n";
 import { Button, Label } from "../ui/Controls";
-import { footer, Heading, shade, surface } from "../ui/Dialog";
+import { footer, Heading, Modal } from "../ui/Dialog";
 import { MenuTrigger } from "../ui/MenuTrigger";
 import { pickerEscape } from "../ui/listNavigation";
 import type { Workbench } from "./workbench";
@@ -99,49 +99,48 @@ export function RevisionDialog(p: {
     );
   }
   return (
-    <>
-      <View class="absolute inset-0" style={shade()} onPress={close} />
-      <View
-        class="absolute self-center gap-3 shadow-lg"
-        style={{ ...surface(), width: 460, maxWidth: "90%" }}
-      >
-        <Heading icon="GitCompare" text={t(pair ? "Compare Revisions…" : "Compare with Commit…")} />
-        <If when={pair}>
-          <Label text={t("From revision")} size="meta" tone="muted" />
-          {revisionField(source, true)}
-          <Label text={t("To revision")} size="meta" tone="muted" />
-        </If>
-        {revisionField(value, false)}
-        <If when={p.request.path !== undefined}>
-          <Input
-            onCompositionChange={(e) => composing.set(e.composing)}
-            accessibilityLabel="Revision path"
-            size="sm"
-            value={path()}
-            onChange={(e) => path.set(e.value)}
-          />
-        </If>
-        <If when={error()}>
-          <Label text={error()} tone="negative" size="meta" />
-        </If>
-        <View class="flex-row items-center justify-end gap-2" style={footer()}>
-          <Button dialog label="Cancel" action={close} />
-          <Button
-            dialog
-            primary
-            dialogKey="enter"
-            dialogKeyDisabled={composing()}
-            label="Compare"
-            disabled={
-              !value().trim() ||
-              (pair && !source().trim()) ||
-              (p.request.path !== undefined && !path())
-            }
-            loading={w.busy().includes(key)}
-            action={apply}
-          />
-        </View>
+    <Modal
+      label={t(pair ? "Compare Revisions…" : "Compare with Commit…")}
+      width={460}
+      close={close}
+      closeOnEscape={false}
+    >
+      <Heading icon="GitCompare" text={t(pair ? "Compare Revisions…" : "Compare with Commit…")} />
+      <If when={pair}>
+        <Label text={t("From revision")} size="meta" tone="muted" />
+        {revisionField(source, true)}
+        <Label text={t("To revision")} size="meta" tone="muted" />
+      </If>
+      {revisionField(value, false)}
+      <If when={p.request.path !== undefined}>
+        <Input
+          onCompositionChange={(e) => composing.set(e.composing)}
+          accessibilityLabel="Revision path"
+          size="sm"
+          value={path()}
+          onChange={(e) => path.set(e.value)}
+        />
+      </If>
+      <If when={error()}>
+        <Label text={error()} tone="negative" size="meta" />
+      </If>
+      <View class="flex-row items-center justify-end gap-2" style={footer()}>
+        <Button dialog label="Cancel" action={close} />
+        <Button
+          dialog
+          primary
+          dialogKey="enter"
+          dialogKeyDisabled={composing()}
+          label="Compare"
+          disabled={
+            !value().trim() ||
+            (pair && !source().trim()) ||
+            (p.request.path !== undefined && !path())
+          }
+          loading={w.busy().includes(key)}
+          action={apply}
+        />
       </View>
-    </>
+    </Modal>
   );
 }

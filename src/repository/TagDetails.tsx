@@ -1,9 +1,9 @@
-import { cleanup, Scroll, signal, View } from "nsh";
+import { cleanup, Scroll, signal } from "nsh";
 import type { Ref } from "../git/refs";
 import { t } from "../settings/i18n";
 import { Button, Label } from "../ui/Controls";
 import { TagMetadata } from "../ui/TagMetadata";
-import { Heading, shade, surface } from "../ui/Dialog";
+import { Heading, Modal } from "../ui/Dialog";
 import { Sha } from "../ui/Sha";
 
 import type { Workbench } from "./workbench";
@@ -33,20 +33,17 @@ export function TagDetails(p: { w: Workbench; tag: Ref }) {
     cleanup(() => w.cancel("Tag details"));
   }
   return (
-    <>
-      <View class="absolute inset-0" style={shade()} onPress={close} />
-      <View class="absolute self-center gap-3 shadow-lg" style={{ ...surface(), width: 440 }}>
-        <Heading icon="Tag" text={tag.name} />
-        <Label text={t(annotated ? "Annotated tag" : "Lightweight tag")} />
-        <Sha value={tag.sha} />
-        <If when={annotated}>
-          <Scroll style={{ height: 170 }}>
-            <TagMetadata fields={details()} />
-            <Label text={w.errors()["Tag details"] || ""} tone="negative" />
-          </Scroll>
-        </If>
-        <Button dialog label="Close" action={close} />
-      </View>
-    </>
+    <Modal label={tag.name} width={440} close={close}>
+      <Heading icon="Tag" text={tag.name} />
+      <Label text={t(annotated ? "Annotated tag" : "Lightweight tag")} />
+      <Sha value={tag.sha} />
+      <If when={annotated}>
+        <Scroll style={{ height: 170 }}>
+          <TagMetadata fields={details()} />
+          <Label text={w.errors()["Tag details"] || ""} tone="negative" />
+        </Scroll>
+      </If>
+      <Button dialog label="Close" action={close} />
+    </Modal>
   );
 }

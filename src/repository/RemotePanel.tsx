@@ -1,5 +1,5 @@
 import { pickerEscape } from "../ui/listNavigation";
-import { Heading, surface, shade, footer } from "../ui/Dialog";
+import { Heading, Modal, footer } from "../ui/Dialog";
 import { signal, View } from "nsh";
 import { Input } from "nsh-ui";
 import { changeRemote } from "../git/remotes";
@@ -33,48 +33,50 @@ export function RemoteDialog(p: {
     );
   }
   return (
-    <>
-      <View class="absolute inset-0" style={shade()} onPress={close} />
-      <View class="absolute self-center gap-3 shadow-lg" style={{ ...surface(), width: 460 }}>
-        <Heading
-          icon="Cloud"
-          text={t(remove ? "Remove remote" : "Edit remote URL") + " · " + remote.name}
+    <Modal
+      label={t(remove ? "Remove remote" : "Edit remote URL")}
+      width={460}
+      close={close}
+      closeOnEscape={false}
+    >
+      <Heading
+        icon="Cloud"
+        text={t(remove ? "Remove remote" : "Edit remote URL") + " · " + remote.name}
+      />
+      <If
+        when={!remove}
+        else={
+          <Label
+            text={t("Remove local remote configuration and tracking branches?")}
+            tone="negative"
+          />
+        }
+      >
+        <Label text={t("Remote URL")} size="meta" />
+        <Input
+          autoFocus
+          selectTextOnFocus
+          onCompositionChange={(e) => composing.set(e.composing)}
+          accessibilityLabel="Remote URL"
+          value={url()}
+          onChange={(e) => url.set(e.value)}
         />
-        <If
-          when={!remove}
-          else={
-            <Label
-              text={t("Remove local remote configuration and tracking branches?")}
-              tone="negative"
-            />
-          }
-        >
-          <Label text={t("Remote URL")} size="meta" />
-          <Input
-            autoFocus
-            selectTextOnFocus
-            onCompositionChange={(e) => composing.set(e.composing)}
-            accessibilityLabel="Remote URL"
-            value={url()}
-            onChange={(e) => url.set(e.value)}
-          />
-          <If when={remote.fetch.length > 1 || remote.push.length > 1}>
-            <Label text={t("Other URLs stay unchanged.")} size="meta" tone="muted" />
-          </If>
+        <If when={remote.fetch.length > 1 || remote.push.length > 1}>
+          <Label text={t("Other URLs stay unchanged.")} size="meta" tone="muted" />
         </If>
-        <View class="flex-row justify-end items-center gap-2" style={footer()}>
-          <Button dialog label="Cancel" action={close} />
-          <Button
-            dialog
-            primary
-            dialogKey="enter"
-            dialogKeyDisabled={composing()}
-            label={remove ? "Remove remote" : "Save"}
-            disabled={disabled()}
-            action={submit}
-          />
-        </View>
+      </If>
+      <View class="flex-row justify-end items-center gap-2" style={footer()}>
+        <Button dialog label="Cancel" action={close} />
+        <Button
+          dialog
+          primary
+          dialogKey="enter"
+          dialogKeyDisabled={composing()}
+          label={remove ? "Remove remote" : "Save"}
+          disabled={disabled()}
+          action={submit}
+        />
       </View>
-    </>
+    </Modal>
   );
 }
