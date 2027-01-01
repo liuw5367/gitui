@@ -1,7 +1,7 @@
 import { pickerEscape } from "../ui/listNavigation";
-import { Heading, surface, shade, footer, dialogField } from "../ui/Dialog";
+import { Heading, surface, shade, footer } from "../ui/Dialog";
 import { signal, View } from "nsh";
-import { Input } from "nsh/base";
+import { Input } from "nsh-ui";
 import { changeRemote } from "../git/remotes";
 import { Button, Label } from "../ui/Controls";
 import { t } from "../settings/i18n";
@@ -55,7 +55,6 @@ export function RemoteDialog(p: {
             selectTextOnFocus
             onCompositionChange={(e) => composing.set(e.composing)}
             accessibilityLabel="Remote URL"
-            style={dialogField()}
             value={url()}
             onChange={(e) => url.set(e.value)}
           />

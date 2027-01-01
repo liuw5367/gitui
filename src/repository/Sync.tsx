@@ -1,6 +1,6 @@
 import { pickerEscape } from "../ui/listNavigation";
 import { Spinner } from "../ui/Spinner";
-import { Heading, surface, shade, footer, dialogField } from "../ui/Dialog";
+import { Heading, surface, shade, footer } from "../ui/Dialog";
 import { Check } from "../ui/Check";
 import { command } from "../settings/commands";
 import { Menu } from "nsh/desktop";
@@ -9,7 +9,7 @@ import { Hint } from "../ui/Controls";
 import { t } from "../settings/i18n";
 import { shortSha } from "../git/parse";
 import { Scroll, View, signal, effect } from "nsh";
-import { Input } from "nsh/base";
+import { Input } from "nsh-ui";
 import { trackingCounts } from "../git/refs";
 import type { CommitOptions } from "../ui/CommitBar";
 import { colors } from "../design/theme";
@@ -436,7 +436,6 @@ function PushDialog(p: { w: Workbench; request: SyncRequest }) {
                 <View class="flex-1 min-w-0">
                   <Input
                     autoFocus
-                    style={dialogField()}
                     selectTextOnFocus
                     onCompositionChange={(e) => composing.set(e.composing)}
                     accessibilityLabel="Target branch"

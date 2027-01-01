@@ -7,7 +7,7 @@ import { menuGroups } from "../ui/menu";
 import { windowsAction } from "../windows";
 import { macTools, windows, revealLabel } from "../platform";
 import { signal, View, cleanup } from "nsh";
-import { Input } from "nsh/base";
+import { Input } from "nsh-ui";
 import { FileDialog as Picker, type MenuItem } from "nsh/desktop";
 import { run } from "process";
 import { destination, within, type FileRequest, type Operation } from "../git/fileOperation";
@@ -15,7 +15,7 @@ import { imagePath } from "../git/media";
 import { t } from "../settings/i18n";
 import { useCopy } from "../ui/Copy";
 import { Button, Label } from "../ui/Controls";
-import { dialogField, footer, shade, surface } from "../ui/Dialog";
+import { footer, shade, surface } from "../ui/Dialog";
 import { canOpenExternalFile, openExternalFile } from "../ui/files/ExternalFileActions";
 import type { Workbench } from "./workbench";
 
@@ -226,7 +226,6 @@ export function FileDialog(p: {
             selectTextOnFocus
             onCompositionChange={(e) => composing.set(e.composing)}
             accessibilityLabel="File name"
-            style={dialogField()}
             value={name()}
             onChange={(e) => name.set(e.value)}
           />

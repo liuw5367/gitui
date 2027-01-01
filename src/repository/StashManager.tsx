@@ -1,12 +1,12 @@
 import { pickerEscape } from "../ui/listNavigation";
 import { selectionIssue, saveSelectedStash } from "../git/selectedStash";
-import { Heading, surface, shade, footer, dialogField } from "../ui/Dialog";
+import { Heading, surface, shade, footer } from "../ui/Dialog";
 import { Check } from "../ui/Check";
 import { t } from "../settings/i18n";
 import { Menu } from "nsh/desktop";
 import type { ContextMenuEvent } from "nsh/types";
 import { computed, List, signal, View } from "nsh";
-import { Input } from "nsh/base";
+import { Input } from "nsh-ui";
 import { Button, Label } from "../ui/Controls";
 import { saveStash, type Stash } from "../git/stash";
 import { runStash } from "./stashRun";
@@ -108,7 +108,6 @@ export function StashConfirmation(p: {
             placeholder={t("Stash name")}
             value={name()}
             onChange={(e) => name.set(e.value)}
-            style={dialogField()}
           />
           <If when={!!selection && selected().length > 0}>
             <List

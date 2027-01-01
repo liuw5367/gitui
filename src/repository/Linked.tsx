@@ -3,13 +3,13 @@ import { repositoryKey } from "../platform";
 import { pickerEscape } from "../ui/listNavigation";
 import { cleanup, computed, effect, signal, Text, View } from "nsh";
 import { Menu, type MenuItem } from "nsh/desktop";
-import { Input } from "nsh/base";
+import { Input } from "nsh-ui";
 import { changeLinked, submodules, worktrees, type LinkedAction } from "../git/linked";
 import { colors } from "../design/theme";
 import { t } from "../settings/i18n";
 import { Button, Hint, Label } from "../ui/Controls";
 import { Selectable, useCopy } from "../ui/Copy";
-import { Heading, surface, shade, footer, dialogField } from "../ui/Dialog";
+import { Heading, surface, shade, footer } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
 import type { Workbench } from "./workbench";
 
@@ -249,7 +249,6 @@ export function LinkedDialog(p: { w: Workbench; request: LinkedAction }) {
               autoFocus
               onCompositionChange={(e) => composing.set(e.composing)}
               accessibilityLabel="Worktree branch"
-              style={dialogField()}
               value={branch()}
               onChange={(e) => branch.set(e.value)}
             />
@@ -257,7 +256,6 @@ export function LinkedDialog(p: { w: Workbench; request: LinkedAction }) {
             <Input
               onCompositionChange={(e) => composing.set(e.composing)}
               accessibilityLabel="Worktree path"
-              style={dialogField()}
               placeholder={suggestion()}
               value={location()}
               onChange={(e) => location.set(e.value)}

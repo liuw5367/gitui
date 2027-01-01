@@ -18,8 +18,7 @@ import type { Change } from "../git/parse";
 import { identity, type Row } from "../ui/files/tree";
 import { chinese, t } from "../settings/i18n";
 import { ConfirmDiscard } from "./FileActions";
-import { Input } from "nsh/base";
-import { dialogField } from "../ui/Dialog";
+import { Input, Textarea } from "nsh-ui";
 import { Draft } from "./Draft";
 import { Details } from "./Details";
 import { Branches } from "./Branches";
@@ -784,18 +783,16 @@ export function Panel(p: { openLinked: (path: string) => void; w: Workbench; wid
                   onCompositionChange={(e) => composing.set(e.composing)}
                   accessibilityLabel="List name"
                   value={name()}
-                  style={dialogField()}
                   onChange={(e) => name.set(e.value)}
                 />
               </If>
               <If when={request().kind === "Save"}>
-                <Input
-                  multiline
+                <Textarea
                   autoFocus
                   onCompositionChange={(e) => composing.set(e.composing)}
                   accessibilityLabel="Changelist description"
                   value={name()}
-                  style={{ ...dialogField(), height: 72 }}
+                  style={{ height: 72 }}
                   onChange={(e) => name.set(e.value)}
                 />
               </If>

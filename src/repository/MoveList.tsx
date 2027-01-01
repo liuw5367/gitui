@@ -1,5 +1,5 @@
 import { signal, View } from "nsh";
-import { Input } from "nsh/base";
+import { Input } from "nsh-ui";
 import { t } from "../settings/i18n";
 import { Check } from "../ui/Check";
 import { Button, Label } from "../ui/Controls";
@@ -117,7 +117,6 @@ function NewList(p: {
         <Input
           autoFocus
           accessibilityLabel="List name"
-          style={dialogField()}
           value={title()}
           onChange={(e) => title.set(e.value)}
           onCompositionChange={(e) => composing.set(e.composing)}

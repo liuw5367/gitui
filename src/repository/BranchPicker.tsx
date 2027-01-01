@@ -4,12 +4,13 @@ import { useCopy } from "../ui/Copy";
 import { listNavigation, pickerEscape } from "../ui/listNavigation";
 import { trackingCounts, type Ref } from "../git/refs";
 import { MenuTrigger } from "../ui/MenuTrigger";
-import { Heading, surface, shade, footer, dialogField } from "../ui/Dialog";
+import { Heading, surface, shade, footer } from "../ui/Dialog";
 import { Check } from "../ui/Check";
 import { t } from "../settings/i18n";
 import { cleanup, computed, List, signal, Text, View } from "nsh";
 import { options, context } from "./BranchMenu";
-import { Input } from "nsh/base";
+import { Input as SearchInput } from "nsh/base";
+import { Input } from "nsh-ui";
 import { colors, glyph, layout } from "../design/theme";
 import { Button, Hint, ListStatus, Label, iconButtonClass, iconButtonStyle } from "../ui/Controls";
 import { SelectControl } from "../ui/Select";
@@ -137,7 +138,7 @@ export function BranchPicker(p: {
       </If>
       <View class="flex-row items-center gap-2">
         <PaletteField>
-          <Input
+          <SearchInput
             autoFocus
             onCompositionChange={(e) => {
               composing.set(e.composing);
@@ -568,7 +569,6 @@ function Confirm(p: { w: Workbench; request: Request }) {
           placeholder={t(req.action === "Tag" ? "Tag name" : "New branch name")}
           value={name()}
           onChange={(e) => name.set(e.value)}
-          style={dialogField()}
         />
       </If>
       <If when={req.action === "Tag"}>
@@ -578,7 +578,6 @@ function Confirm(p: { w: Workbench; request: Request }) {
           placeholder={t("Tag message (optional)")}
           value={message()}
           onChange={(e) => message.set(e.value)}
-          style={dialogField()}
         />
       </If>
       <If
