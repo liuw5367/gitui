@@ -57,7 +57,11 @@ export function diffSearch(
     return (
       <View
         class="flex-row items-center gap-1 px-3 py-1"
-        style={{ backgroundColor: colors().toolbar }}
+        style={{
+          backgroundColor: colors().toolbar,
+          borderBottomWidth: 1,
+          borderBottomColor: colors().line,
+        }}
       >
         <Input
           onCompositionChange={(e) => composing.set(e.composing)}
