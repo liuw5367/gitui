@@ -1,10 +1,10 @@
 import { cleanup, signal, View } from "nsh";
-import { Input } from "nsh/base";
+import { Input } from "nsh-ui";
 import { shortSha } from "../git/parse";
 import { resolveCommit } from "../git/history";
 import { t } from "../settings/i18n";
 import { Button, Label } from "../ui/Controls";
-import { dialogField, footer, Heading, shade, surface } from "../ui/Dialog";
+import { footer, Heading, shade, surface } from "../ui/Dialog";
 import { MenuTrigger } from "../ui/MenuTrigger";
 import { pickerEscape } from "../ui/listNavigation";
 import type { Workbench } from "./workbench";
@@ -77,7 +77,8 @@ export function RevisionDialog(p: {
           autoFocus={!first}
           accessibilityLabel={first ? "Source revision" : "Commit SHA"}
           placeholder={t("SHA or ref")}
-          style={{ ...dialogField(), flex: 1 }}
+          size="sm"
+          class="flex-1"
           value={field()}
           onChange={(e) => {
             field.set(e.value);
@@ -115,7 +116,7 @@ export function RevisionDialog(p: {
           <Input
             onCompositionChange={(e) => composing.set(e.composing)}
             accessibilityLabel="Revision path"
-            style={dialogField()}
+            size="sm"
             value={path()}
             onChange={(e) => path.set(e.value)}
           />

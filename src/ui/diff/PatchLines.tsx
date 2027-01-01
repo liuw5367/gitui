@@ -1,7 +1,7 @@
-import { List, signal } from "nsh";
+import { List, signal, View } from "nsh";
 import { colors } from "../../design/theme";
-import { Checkbox } from "nsh/base";
-import { Mark, boxStyle, selectionState } from "../Check";
+import { Checkbox } from "nsh-ui";
+import { selectionState } from "../Check";
 import { Label } from "../Controls";
 import { changed, parsePatch } from "../../git/partial";
 
@@ -51,34 +51,44 @@ export function patchLines(patch: string) {
     return (
       <List class="flex-1" each={items} estimatedItemSize={24} keyExtractor={(r) => r.key}>
         {(r) => (
-          <Checkbox
-            checked={mark(r().ids) === true}
-            indeterminate={mark(r().ids) === "mixed"}
-            disabled={!r().ids.length}
-            indicatorClass="items-center justify-center"
-            indicatorStyle={r().ids.length ? boxStyle(mark(r().ids)) : { width: 14 }}
-            indicator={<Mark state={mark(r().ids)} />}
-            accessibilityLabel={r().key}
-            class="flex-row items-center px-2 gap-2"
-            style={{
-              height: 24,
-              backgroundColor: r().title
-                ? colors().chip
-                : r().ids.length
-                  ? r().added
-                    ? colors().addition
-                    : colors().removal
-                  : undefined,
-            }}
-            onChange={() => {
-              if (r().ids.length) {
-                toggle(r().ids);
-                p.onChange?.();
-              }
-            }}
+          <If
+            when={r().ids.length > 0}
+            else={
+              <View
+                class="flex-row items-center px-2 gap-2"
+                style={{ height: 24, backgroundColor: r().title ? colors().chip : undefined }}
+              >
+                <View style={{ width: 14 }} />
+                <Label mono size="meta" text={r().label} grow tone={r().title ? "accent" : "ink"} />
+              </View>
+            }
           >
-            <Label mono size="meta" text={r().label} grow tone={r().title ? "accent" : "ink"} />
-          </Checkbox>
+            <Checkbox
+              size="sm"
+              checked={mark(r().ids) === true}
+              indeterminate={mark(r().ids) === "mixed"}
+              accessibilityLabel={r().key}
+              class="flex-row items-center px-2 gap-2"
+              style={{
+                height: 24,
+                backgroundColor: r().title
+                  ? colors().chip
+                  : r().ids.length
+                    ? r().added
+                      ? colors().addition
+                      : colors().removal
+                    : undefined,
+              }}
+              onChange={() => {
+                if (r().ids.length) {
+                  toggle(r().ids);
+                  p.onChange?.();
+                }
+              }}
+            >
+              <Label mono size="meta" text={r().label} grow tone={r().title ? "accent" : "ink"} />
+            </Checkbox>
+          </If>
         )}
       </List>
     );

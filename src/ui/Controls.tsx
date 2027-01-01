@@ -1,12 +1,12 @@
 import type { JSX } from "nsh/types";
 import { monoFamily } from "../platform";
 import { Button as ActionButton, Tooltip } from "nsh-ui";
-import { Spinner } from "./Spinner";
 import { Tabs, Tab } from "nsh/base";
+import { Spinner } from "./Spinner";
 import { uiFamily } from "../design/appearance";
 import { t } from "../settings/i18n";
-import { effect, keymap, Text, View } from "nsh";
-import { colors, focusRing, glyph, layout, type, type Tone } from "../design/theme";
+import { effect, keymap, reduceMotion, Text, View } from "nsh";
+import { colors, glyph, layout, type, type Tone } from "../design/theme";
 import { Icon, type IconName } from "./Icon";
 
 export function Label(p: {
@@ -106,28 +106,8 @@ export function fieldStyle(surface: "sidebar" | "canvas" = "sidebar") {
 // 路径、引用和提交信息按原文换行，避免与界面翻译键重名。
 export function Hint(p: { label: string; shortcut?: string; literal?: boolean }) {
   return (
-    <Tooltip
-      style={{
-        maxWidth: 436,
-        paddingHorizontal: 8,
-        paddingVertical: 4,
-        backgroundColor: colors().toolbar,
-        borderWidth: 1,
-        borderColor: colors().line,
-      }}
-    >
-      <Text
-        style={{
-          maxWidth: 420,
-          fontSize: type.meta,
-          fontFamily: uiFamily(),
-          color: colors().ink,
-          numberOfLines: p.literal ? 6 : 1,
-          textOverflow: "ellipsis",
-        }}
-      >
-        {(p.literal ? p.label : t(p.label)) + (p.shortcut ? "  " + p.shortcut : "")}
-      </Text>
+    <Tooltip style={{ maxWidth: 436 }}>
+      {(p.literal ? p.label : t(p.label)) + (p.shortcut ? "  " + p.shortcut : "")}
     </Tooltip>
   );
 }
@@ -175,69 +155,28 @@ export function Button(p: {
   return (
     <ActionButton
       testID={p.testID}
-      variant="ghost"
+      variant={
+        p.tone === "negative"
+          ? "destructive"
+          : p.primary
+            ? "default"
+            : p.secondary || p.dialog
+              ? "outline"
+              : "ghost"
+      }
+      size={p.tiny || p.small ? "xs" : "sm"}
       iconOnly={p.compact}
       selected={p.selected}
-      focusVisibleStyle={focusRing()}
+      loading={!!p.loading && !reduceMotion()}
       accessibilityLabel={p.label}
       tooltip={p.compact ? <Hint label={p.label} shortcut={p.shortcut} /> : undefined}
       disabled={locked()}
       accessibilityState={{ busy: !!p.loading, disabled: locked(), selected: p.selected }}
-      class="flex-row items-center justify-center gap-1.5"
-      style={{
-        paddingVertical: 0,
-        height: p.dialog
-          ? layout.button - 2
-          : p.tiny
-            ? 20
-            : p.small
-              ? layout.search
-              : layout.button,
-        minWidth: p.dialog ? 72 : undefined,
-        width: p.tiny ? 20 : p.compact ? layout.button : undefined,
-        paddingHorizontal: p.compact || p.tiny ? 0 : p.dialog ? 12 : 8,
-        borderRadius: layout.radius,
-        opacity: !p.loading && locked() ? 0.48 : 1,
-        borderWidth: p.secondary ? 1 : undefined,
-        borderColor: p.secondary ? colors().line : undefined,
-        backgroundColor:
-          p.primary && p.tone === "negative"
-            ? colors().negative
-            : p.primary
-              ? colors().accent
-              : p.tone === "negative"
-                ? colors().removal
-                : p.selected
-                  ? colors().selected
-                  : p.secondary
-                    ? colors().canvas
-                    : p.dialog
-                      ? colors().chip
-                      : undefined,
-      }}
-      hoverStyle={
-        locked()
-          ? undefined
-          : p.primary && p.tone === "negative"
-            ? { opacity: 0.8 }
-            : p.primary
-              ? { backgroundColor: colors().accentHover }
-              : p.selected
-                ? { backgroundColor: colors().selectedHover }
-                : p.tone === "negative"
-                  ? { opacity: 0.8 }
-                  : {
-                      backgroundColor: p.dialog
-                        ? colors().line
-                        : p.secondary
-                          ? colors().sidebar
-                          : colors().chip,
-                    }
-      }
-      activeStyle={locked() ? undefined : { opacity: 0.65 }}
+      style={p.tiny ? { width: 20, height: 20 } : p.dialog ? { minWidth: 72 } : undefined}
+      labelStyle={p.labelSize ? { fontSize: type[p.labelSize] } : undefined}
       onPress={press}
     >
-      <If when={p.loading}>
+      <If when={p.loading && reduceMotion()}>
         <Spinner size={p.iconSize ?? glyph.small} tone={p.primary ? "contrast" : "accent"} />
       </If>
       <If when={p.loading ? undefined : p.icon}>
@@ -245,18 +184,19 @@ export function Button(p: {
           <Icon
             name={icon()}
             size={p.iconSize ?? (p.tiny ? 12 : p.compact || p.small ? glyph.small : glyph.normal)}
-            color={colors()[p.primary ? "contrast" : p.selected ? "accent" : (p.tone ?? "ink")]}
+            color={
+              colors()[
+                p.primary && p.tone !== "negative"
+                  ? "contrast"
+                  : p.selected
+                    ? "accent"
+                    : (p.tone ?? "ink")
+              ]
+            }
           />
         )}
       </If>
-      <If when={!p.compact}>
-        <Label
-          text={t(p.label) + (p.loading ? "…" : "")}
-          size={p.labelSize ?? (p.small ? "meta" : undefined)}
-          bold={p.primary}
-          tone={p.primary ? "contrast" : p.selected ? "accent" : (p.tone ?? "ink")}
-        />
-      </If>
+      {t(p.label) + (p.loading ? "…" : "")}
     </ActionButton>
   );
 }

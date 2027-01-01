@@ -5,9 +5,9 @@ import { actionChoices } from "../settings/commands";
 import type { JSX } from "nsh/types";
 import { colors } from "../design/theme";
 import { Icon } from "../ui/Icon";
-import { Tabs, Tab } from "nsh/base";
+import { Tabs, TabsList, TabsTrigger } from "nsh-ui";
 import { t } from "../settings/i18n";
-import { Hint, Label, fieldStyle } from "../ui/Controls";
+import { Hint, fieldStyle } from "../ui/Controls";
 import type { Workbench } from "./workbench";
 
 const modes = {
@@ -47,38 +47,24 @@ export function SearchModes(p: { mode: Mode; change: (mode: Mode) => void }) {
   return (
     <Tabs
       testID="search-modes"
-      accessibilityLabel="Search mode"
-      class="flex-row gap-1"
+      value={p.mode}
       style={{ flexShrink: 0 }}
+      onChange={({ value }) => {
+        const mode = options.find((option) => option === value);
+        if (mode && mode !== p.mode) p.change(mode);
+      }}
     >
-      <Each of={options}>
-        {(item) => (
-          <Tab
-            selected={p.mode === item()}
-            accessibilityLabel={item()}
-            onPress={() => {
-              if (p.mode !== item()) p.change(item());
-            }}
-          >
-            <View
-              class="px-3 rounded-md justify-center hover:bg-black/5 dark:hover:bg-white/10"
-              tooltip={<Hint label={item()} shortcut={shortcutLabel(modes[item()])} />}
-              style={{
-                height: 30,
-                backgroundColor: p.mode === item() ? colors().selected : undefined,
-                borderWidth: 1,
-                borderColor: p.mode === item() ? colors().accent : "transparent",
-              }}
-            >
-              <Label
-                text={t(item())}
-                bold={p.mode === item()}
-                tone={p.mode === item() ? "accent" : "muted"}
-              />
+      <TabsList variant="outline" size="sm" accessibilityLabel="Search mode">
+        <Each of={options}>
+          {(item) => (
+            <View tooltip={<Hint label={item()} shortcut={shortcutLabel(modes[item()])} />}>
+              <TabsTrigger value={item()} accessibilityLabel={item()}>
+                {t(item())}
+              </TabsTrigger>
             </View>
-          </Tab>
-        )}
-      </Each>
+          )}
+        </Each>
+      </TabsList>
     </Tabs>
   );
 }

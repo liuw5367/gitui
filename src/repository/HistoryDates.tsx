@@ -1,11 +1,9 @@
 import { validDateRange } from "../git/history";
 import { signal, View } from "nsh";
-import { Input } from "nsh/base";
-import { DatePicker } from "nsh-ui";
+import { DatePicker, Input } from "nsh-ui";
 import { formatDate } from "../settings/format";
 import { t } from "../settings/i18n";
 import { Button, Label } from "../ui/Controls";
-import { dialogField } from "../ui/Dialog";
 
 export function HistoryDates(p: {
   since?: string;
@@ -69,7 +67,7 @@ export function HistoryDates(p: {
             accessibilityLabel="Since date"
             placeholder="YYYY-MM-DD"
             value={p.since ?? ""}
-            style={dialogField()}
+            size="sm"
             onCompositionChange={(e) => p.composing?.(e.composing)}
             onChange={(e) => p.change(e.value, p.until ?? "")}
           />
@@ -79,7 +77,7 @@ export function HistoryDates(p: {
             accessibilityLabel="Until date"
             placeholder="YYYY-MM-DD"
             value={p.until ?? ""}
-            style={dialogField()}
+            size="sm"
             onCompositionChange={(e) => p.composing?.(e.composing)}
             onChange={(e) => p.change(p.since ?? "", e.value)}
           />

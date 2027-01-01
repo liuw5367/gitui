@@ -6,15 +6,10 @@ import { buttonGroups } from "../ui/menu";
 import { MenuTrigger } from "../ui/MenuTrigger";
 import { identity } from "../ui/files/tree";
 import { cleanup, computed, effect, keymap, signal, View } from "nsh";
-import {
-  Checkbox,
-  type DiffHunkBounds,
-  type DiffHunk,
-  type DiffLineRange,
-  type DiffViewRef,
-} from "nsh/base";
+import { type DiffHunkBounds, type DiffHunk, type DiffLineRange, type DiffViewRef } from "nsh/base";
 import { colors, layout } from "../design/theme";
-import { boxStyle, Mark, selectionState } from "../ui/Check";
+import { Checkbox } from "nsh-ui";
+import { selectionState } from "../ui/Check";
 import { t } from "../settings/i18n";
 import { barHeight, toolbarTop, visibleChanges } from "../ui/diff/floating";
 import { Button, Hint } from "../ui/Controls";
@@ -648,9 +643,7 @@ export function diffActions(
                     toggle(h);
                   else restoreActions();
                 }}
-                indicatorClass="items-center justify-center"
-                indicatorStyle={boxStyle(state(row().index))}
-                indicator={<Mark state={state(row().index)} />}
+                size="sm"
               />
             )}
           </Each>

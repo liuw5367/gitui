@@ -2,8 +2,8 @@ import { pickerEscape } from "../ui/listNavigation";
 import { filters } from "../git/history";
 import { HistoryDates } from "./HistoryDates";
 import { surface, dialogField } from "../ui/Dialog";
-import { Checkbox } from "nsh/base";
-import { Check, Mark, boxStyle } from "../ui/Check";
+import { Checkbox } from "nsh-ui";
+import { Check } from "../ui/Check";
 import { t } from "../settings/i18n";
 import { cleanup, computed, Scroll, List, signal, View } from "nsh";
 import { Input } from "nsh/base";
@@ -210,9 +210,7 @@ export function Filters(p: { w: Workbench; width: number; height: number; close:
               class="flex-row items-center px-2 gap-2 rounded-md hover:bg-black/5 dark:hover:bg-white/10"
               style={{ height: layout.fileRow + 4 }}
               onChange={() => toggle(value())}
-              indicatorClass="items-center justify-center"
-              indicatorStyle={boxStyle(selected().has(value()))}
-              indicator={<Mark state={selected().has(value())} />}
+              size="sm"
             >
               <If when={branch()}>
                 <Icon

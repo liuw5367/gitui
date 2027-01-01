@@ -30,8 +30,11 @@ test("feedback shows success, warning and error in both appearances", async () =
       ["Error", "Could not copy"],
     ]) {
       await app.press(button);
-      await app.waitUntil(() => app.count("Dismiss") > 0 && app.texts().includes(message));
+      // 原生通知会自动关闭，先获取一次内容，再立即关闭并检查快照。
+      await app.waitFor("Dismiss");
+      const shown = app.texts().includes(message);
       await app.press("Dismiss");
+      expect(shown).toBe(true);
       await app.waitUntil(() => !app.count("Dismiss"));
     }
   }
@@ -70,11 +73,10 @@ test("copy the selected SHA and file path", async () => {
   await app.press("Copy Commit Hash");
   expect(app.clipboard()).toBe("ea9c26e".padEnd(40, "0"));
   await app.press("Copy path: src/workspace.ts");
-  expect(app.clipboard()).toBe("src/workspace.ts");
   await app.waitUntil(() =>
     app.texts().some((t) => t === "Copied to clipboard" || t === "Copy requested"),
   );
-  await app.press("Dismiss");
+  expect(app.clipboard()).toBe("src/workspace.ts");
 });
 
 test("repository switches keep only independent input drafts", async () => {

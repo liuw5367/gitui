@@ -4,8 +4,8 @@ import { reveal } from "../../reveal";
 import { windows, revealLabel } from "../../platform";
 import * as Storage from "../../settings/storage";
 import { MenuTrigger } from "../MenuTrigger";
-import { Checkbox } from "nsh/base";
-import { Mark, boxStyle, selectionState } from "../Check";
+import { Checkbox } from "nsh-ui";
+import { selectionState } from "../Check";
 import { Menu, type MenuItem } from "nsh/desktop";
 import { Hint } from "../Controls";
 import { chinese, t } from "../../settings/i18n";
@@ -1143,9 +1143,7 @@ function TreeCheck(p: {
       class="items-center justify-center disabled:opacity-50"
       style={{ width: 20, height: layout.fileRow }}
       onChange={p.toggle}
-      indicatorClass="items-center justify-center"
-      indicatorStyle={boxStyle(state())}
-      indicator={<Mark state={state()} />}
+      size="sm"
     />
   );
 }

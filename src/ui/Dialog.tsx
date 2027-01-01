@@ -41,15 +41,11 @@ export function Modal(p: {
       <DialogContent
         placement="top"
         closeButton={false}
-        overlayStyle={shade()}
-        class="gap-3 shadow-lg"
+        class="gap-3"
         style={{
-          ...surface("panel"),
           width: p.width,
           maxWidth: "95%",
           maxHeight: "78%",
-          paddingHorizontal: 18,
-          paddingVertical: 16,
         }}
       >
         <View testID={p.testID} class="gap-3 shrink">

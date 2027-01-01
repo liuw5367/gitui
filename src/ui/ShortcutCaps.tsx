@@ -17,9 +17,7 @@ export function ShortcutCaps(p: { binding: string; changed?: boolean }) {
     <KbdGroup>
       <Each of={caps(p.binding)}>
         {(key) => (
-          <Kbd style={{ backgroundColor: p.changed ? colors().selected : colors().chip }}>
-            {key()}
-          </Kbd>
+          <Kbd style={p.changed ? { backgroundColor: colors().selected } : undefined}>{key()}</Kbd>
         )}
       </Each>
     </KbdGroup>

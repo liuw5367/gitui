@@ -83,11 +83,20 @@ export function Feedback(p: { render: () => JSX.Element }) {
 
 export function FeedbackExamples() {
   const notify = FeedbackContext();
+  // 示例延长显示时间，便于在 Gallery 中查看和手动关闭各类通知。
   return (
     <View class="flex-row gap-2">
-      <Button label="Success" icon="CircleCheck" action={() => notify("Copied to clipboard")} />
-      <Button label="Warning" icon="CircleAlert" action={() => notify("Warning", "warning")} />
-      <Button label="Error" icon="X" action={() => notify("Could not copy", "error")} />
+      <Button
+        label="Success"
+        icon="CircleCheck"
+        action={() => notify("Copied to clipboard", "success", 10000)}
+      />
+      <Button
+        label="Warning"
+        icon="CircleAlert"
+        action={() => notify("Warning", "warning", 10000)}
+      />
+      <Button label="Error" icon="X" action={() => notify("Could not copy", "error", 10000)} />
     </View>
   );
 }
