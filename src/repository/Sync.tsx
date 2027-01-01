@@ -386,57 +386,67 @@ function PushDialog(p: { w: Workbench; request: SyncRequest }) {
         <Heading icon="ArrowDownUp" text={t("Push to remote")} />
         <Scroll class="shrink">
           <View class="gap-3">
-            <Label text={t("Source branch")} size="meta" tone="muted" />
-            <SelectControl
-              label="Source branch"
-              value={source()?.full ?? ""}
-              items={branches().map((r) => ({ value: r.full, title: r.name }))}
-              change={(value) => {
-                const ref = branches().find((r) => r.full === value);
-                if (ref) {
-                  source.set(ref);
-                  targetBranch.set(initialTarget(ref, remote()));
-                  resetForce();
-                }
-              }}
-            />
-            <Label text={t("Remote")} size="meta" tone="muted" />
-            <SelectControl
-              label="Push remote"
-              value={remote()}
-              items={w.remotes().map((value) => ({ value, title: value }))}
-              change={(value) => {
-                remote.set(value);
-                if (source()) targetBranch.set(initialTarget(source(), value));
-                resetForce();
-              }}
-            />
-            <Label text={t("Target branch")} size="meta" tone="muted" />
-            <View class="flex-row items-center gap-2">
-              <SelectControl
-                label="Choose target branch"
-                width={190}
-                disabled={!destinations().length}
-                value={targetBranch()}
-                items={destinations().map((value) => ({ value, title: value }))}
-                change={(value) => {
-                  targetBranch.set(value);
-                  resetForce();
-                }}
-              />
-              <Input
-                autoFocus
-                class="flex-1"
-                style={dialogField()}
-                selectTextOnFocus
-                onCompositionChange={(e) => composing.set(e.composing)}
-                accessibilityLabel="Target branch"
-                value={targetBranch()}
-                onChange={(e) => {
-                  targetBranch.set(e.value);
-                  resetForce();
-                }}
-              />
+            <View class="flex-row gap-2">
+              <View class="flex-1 min-w-0 gap-1">
+                <Label text={t("Source branch")} size="meta" tone="muted" />
+                <SelectControl
+                  label="Source branch"
+                  value={source()?.full ?? ""}
+                  items={branches().map((r) => ({ value: r.full, title: r.name }))}
+                  change={(value) => {
+                    const ref = branches().find((r) => r.full === value);
+                    if (ref) {
+                      source.set(ref);
+                      targetBranch.set(initialTarget(ref, remote()));
+                      resetForce();
+                    }
+                  }}
+                />
+              </View>
+              <View class="flex-1 min-w-0 gap-1">
+                <Label text={t("Remote")} size="meta" tone="muted" />
+                <SelectControl
+                  label="Push remote"
+                  value={remote()}
+                  items={w.remotes().map((value) => ({ value, title: value }))}
+                  change={(value) => {
+                    remote.set(value);
+                    if (source()) targetBranch.set(initialTarget(source(), value));
+                    resetForce();
+                  }}
+                />
+              </View>
+            </View>
+            <View class="gap-1">
+              <Label text={t("Target branch")} size="meta" tone="muted" />
+              <View class="flex-row items-center gap-2">
+                <View class="flex-1 min-w-0">
+                  <SelectControl
+                    label="Choose target branch"
+                    disabled={!destinations().length}
+                    value={targetBranch()}
+                    items={destinations().map((value) => ({ value, title: value }))}
+                    change={(value) => {
+                      targetBranch.set(value);
+                      resetForce();
+                    }}
+                  />
+                </View>
+                <View class="flex-1 min-w-0">
+                  <Input
+                    autoFocus
+                    style={dialogField()}
+                    selectTextOnFocus
+                    onCompositionChange={(e) => composing.set(e.composing)}
+                    accessibilityLabel="Target branch"
+                    value={targetBranch()}
+                    onChange={(e) => {
+                      targetBranch.set(e.value);
+                      resetForce();
+                    }}
+                  />
+                </View>
+              </View>
             </View>
             <Label
               text={t("Type a new name to create a remote branch.")}
