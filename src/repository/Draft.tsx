@@ -3,7 +3,7 @@ import type { GroupCheck } from "../ui/files/FileTree";
 import { commitOptions } from "./Sync";
 import { commitWarnings, ReviewWarnings, type Warning } from "../git/commitWarnings";
 import { containingBranches } from "../git/refs";
-import { splitPreference } from "../ui/split";
+import { draftHeight } from "./draftHeight";
 import type { InputRef } from "nsh/types";
 import { prefixes, commitPrefix, withPrefix } from "./commitPrefix";
 import { ChangeStats } from "../ui/files/ChangeStats";
@@ -77,10 +77,6 @@ export function Draft(p: { w: Workbench; group: string; groupCheck: GroupCheck |
     flush();
     closed = true;
   });
-  const height = splitPreference("layout.commitMessage", 96, 52, 168);
-  const resizeHover = signal(false);
-  const resizing = signal(false);
-  let drag = 0;
   const recent = signal<string[]>([]);
   function useMessage(message?: string) {
     if (!message || w.writing()) return;
@@ -435,36 +431,6 @@ export function Draft(p: { w: Workbench; group: string; groupCheck: GroupCheck |
           onSelect={(e) => useMessage(recent()[Number(e.id)])}
         />
       </View>
-      <View
-        accessibilityLabel="Resize commit message"
-        style={{
-          height: 5,
-          // 抵消两侧大部分间距，保留拖动区域的高度。
-          marginTop: -3,
-          marginBottom: -3,
-          cursor: "row-resize",
-          justifyContent: "center",
-        }}
-        onMouseEnter={() => resizeHover.set(true)}
-        onMouseLeave={() => resizeHover.set(false)}
-        onTouchStart={(e) => {
-          resizing.set(true);
-          height.begin();
-          drag = height.value() + e.pageY;
-        }}
-        onTouchMove={(e) => height.move(Math.round(drag - e.pageY))}
-        onTouchEnd={() => {
-          resizing.set(false);
-          height.save();
-        }}
-      >
-        <View
-          style={{
-            height: 2,
-            backgroundColor: resizeHover() || resizing() ? colors().selected : "transparent",
-          }}
-        />
-      </View>
       <CommitMessage
         bind={(node) => {
           input = node;
@@ -488,7 +454,7 @@ export function Draft(p: { w: Workbench; group: string; groupCheck: GroupCheck |
           flush();
         }}
         edit={edit}
-        height={height.value()}
+        height={draftHeight}
       />
       <If when={w.files().some((f) => f.source === "conflict")}>
         <Label

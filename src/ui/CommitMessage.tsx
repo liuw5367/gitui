@@ -17,10 +17,11 @@ export function CommitMessage(p: {
   const focused = signal(false);
   return (
     <View
+      testID="commit-message"
       style={{
         height: p.height,
         minHeight: 0,
-        flexShrink: 1,
+        flexShrink: 0,
         borderRadius: 6,
         borderWidth: 1,
         borderColor: focused() ? colors().accent : colors().line,
