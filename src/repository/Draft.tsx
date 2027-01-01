@@ -1,3 +1,4 @@
+import type { SyncRequest } from "../git/sync";
 import type { GroupCheck } from "../ui/files/FileTree";
 import { commitOptions } from "./Sync";
 import { commitWarnings, ReviewWarnings, type Warning } from "../git/commitWarnings";
@@ -231,11 +232,13 @@ export function Draft(p: { w: Workbench; group: string; groupCheck: GroupCheck |
   }
   const canReview = () => !reason(true);
   const disabled = () => !!reason();
-  const warning = signal<{ key: string; items: Warning[]; sync: boolean } | null>(null);
+  // 强推保存选择时的上游和租约，确认提交警告时也不能换成新的远端目标。
+  type CommitSync = "push" | SyncRequest | null;
+  const warning = signal<{ key: string; items: Warning[]; sync: CommitSync } | null>(null);
   function submit() {
-    submitMode(false);
+    submitMode(null);
   }
-  function submitMode(pushOverride: boolean, acknowledged = "") {
+  function submitMode(sync: CommitSync, acknowledged = "") {
     if (disabled()) return;
     const plan = w.planCommit(amend());
     const reviewed = w.reviewed();
@@ -243,11 +246,19 @@ export function Draft(p: { w: Workbench; group: string; groupCheck: GroupCheck |
     flush();
     const target = amend(),
       bypass = skip();
-    if (pushOverride && (target || !w.current()?.remote)) return;
-    const sync = pushOverride;
-    void w.write(sync ? "Commit & Push" : target ? "Amend" : "Commit", async (git) => {
+    if (sync && (target || !w.current()?.remote)) return;
+    const force = sync && sync !== "push" ? sync : null;
+    void w.write(sync === "push" ? "Commit & Push" : target ? "Amend" : "Commit", async (git) => {
       w.writing.set(chinese() ? "正在准备提交…" : "Preparing commit…");
       const destination = sync ? await upstream(git) : null;
+      if (
+        force &&
+        (!force.lease ||
+          force.ref?.full !== destination?.branch ||
+          force.remote !== destination?.remote ||
+          force.ref?.destination !== destination?.to)
+      )
+        throw Error("Upstream changed. Review and retry.");
       await commit(git, plan, {
         message,
         skip: bypass,
@@ -273,7 +284,7 @@ export function Draft(p: { w: Workbench; group: string; groupCheck: GroupCheck |
         onCommit: () => w.writing.set(chinese() ? "正在创建提交…" : "Creating commit…"),
       });
       w.lastCreated = null;
-      if (!sync && !target && plan.state.branch && plan.state.head) {
+      if (sync !== "push" && !target && plan.state.branch && plan.state.head) {
         const sha = await git.run(["rev-parse", "HEAD"]).catch(() => "");
         if (sha.trim()) w.lastCreated = { sha: sha.trim(), branch: plan.state.branch };
       }
@@ -303,15 +314,21 @@ export function Draft(p: { w: Workbench; group: string; groupCheck: GroupCheck |
       }
       if (destination) {
         w.checkFiles(new Set());
+        const sha = w.lastCreated?.sha ?? (await git.run(["rev-parse", "HEAD"])).trim();
+        if (force) {
+          // 引用列表将在写入完成后刷新，预览和源分支都必须指向刚创建的提交。
+          const source = { ...force.ref!, sha };
+          w.syncDialog.set({ ...force, sha, ref: source, source, forceInitially: true });
+          return;
+        }
         w.writing.set("Committed · pushing to " + destination.remote);
-        const sha = (await git.run(["rev-parse", "HEAD"])).trim();
         await w.pushCreated(git, { target: destination, sha });
       }
     });
   }
   command(
     "commitPush",
-    () => submitMode(true),
+    () => submitMode("push"),
     () => !disabled() && !amend() && !!w.current()?.remote,
   );
   shortcut("commit", submit, undefined, () => !disabled());
@@ -556,8 +573,14 @@ export function Draft(p: { w: Workbench; group: string; groupCheck: GroupCheck |
               <Button small label="Cancel" action={() => warning.set(null)} />
               <Button
                 small
-                label={entry().sync ? "Commit and Push Anyway" : "Commit Anyway"}
-                disabled={disabled() || (entry().sync && !!amend())}
+                label={
+                  entry().sync === "push"
+                    ? "Commit and Push Anyway"
+                    : entry().sync
+                      ? "Commit and Force Push Anyway"
+                      : "Commit Anyway"
+                }
+                disabled={disabled() || (!!entry().sync && !!amend())}
                 action={() => submitMode(entry().sync, entry().key)}
               />
             </View>
@@ -565,7 +588,7 @@ export function Draft(p: { w: Workbench; group: string; groupCheck: GroupCheck |
         )}
       </If>
       <CommitBar
-        options={amend() ? undefined : commitOptions(w, () => submitMode(true))}
+        options={amend() ? undefined : commitOptions(w, submitMode)}
         loading={
           w.operations()[0]?.state === "Running" &&
           ["Commit", "Commit & Push", "Amend"].includes(w.operations()[0].label)

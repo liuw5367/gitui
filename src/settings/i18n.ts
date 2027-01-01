@@ -187,6 +187,8 @@ const zh: Record<string, string> = {
     "链接指向 HEAD，本地修改和行号可能与提交不同。",
   "Commit options": "提交选项",
   "Commit and Push": "提交并推送",
+  "Commit and Force Push": "提交并强制推送",
+  "Commit and Force Push Anyway": "仍然提交并强制推送",
   "Open in terminal": "在终端打开",
   "Quick open": "快速打开",
   "Search HEAD reflog": "搜索 HEAD 引用日志",

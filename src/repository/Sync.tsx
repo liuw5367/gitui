@@ -40,7 +40,10 @@ function request(
   };
 }
 
-export function commitOptions(w: Workbench, commitPush: () => void): CommitOptions | undefined {
+export function commitOptions(
+  w: Workbench,
+  commitPush: (mode: "push" | SyncRequest) => void,
+): CommitOptions | undefined {
   const remote = w.current()?.remote;
   if (!remote) return;
   const target = request(w, "Push to", remote);
@@ -53,7 +56,7 @@ export function commitOptions(w: Workbench, commitPush: () => void): CommitOptio
       w.busy().includes("Changes") ||
       !w.remotes().includes(remote),
     canForce: !!target.ref?.destination?.startsWith("refs/heads/") && !!target.lease,
-    commitPush,
+    commitPush: (force) => commitPush(force ? target : "push"),
     push: (forceInitially) => w.syncDialog.set({ ...target, forceInitially }),
   };
 }
@@ -319,7 +322,7 @@ export function SyncDialog(p: { w: Workbench }) {
 function PushDialog(p: { w: Workbench; request: SyncRequest }) {
   const w = p.w;
   const branches = () => w.refs().filter((r) => r.kind === "Local");
-  const source = signal(w.current() ?? branches()[0]);
+  const source = signal(p.request.source ?? w.current() ?? branches()[0]);
   const remote = signal(p.request.remote);
   const initialTarget = (ref: NonNullable<SyncRequest["source"]>, name: string) =>
     ref.remote === name && ref.destination?.startsWith("refs/heads/")

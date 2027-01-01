@@ -10,7 +10,7 @@ export type CommitOptions = {
   disabled: boolean;
   ahead: number;
   canForce: boolean;
-  commitPush: () => void;
+  commitPush: (force: boolean) => void;
   push: (force: boolean) => void;
 };
 
@@ -76,20 +76,31 @@ export function CommitBar(p: {
                 width: layout.button,
               }}
               disabled={disabled() || options().disabled}
-              items={[
-                ...(pushOnly()
-                  ? []
+              items={
+                pushOnly()
+                  ? [
+                      {
+                        id: "force",
+                        label: t("Force push with lease…"),
+                        disabled: !options().canForce,
+                      },
+                    ]
                   : [
                       { id: "commit", label: t("Commit and Push") },
-                      { id: "push", label: t("Push") },
-                    ]),
-                { id: "force", label: t("Force push with lease…"), disabled: !options().canForce },
-              ]}
+                      {
+                        id: "commitForce",
+                        label: t("Commit and Force Push"),
+                        disabled: !options().canForce,
+                      },
+                    ]
+              }
               onSelect={({ id }) => {
                 if (disabled() || options().disabled) return;
-                if (id === "commit" && !p.disabled) options().commitPush();
-                if (id === "push" || (id === "force" && options().canForce))
-                  options().push(id === "force");
+                if (pushOnly()) {
+                  if (id === "force" && options().canForce) options().push(true);
+                } else if (id === "commit" || (id === "commitForce" && options().canForce)) {
+                  options().commitPush(id === "commitForce");
+                }
               }}
             >
               <Icon name="ChevronDown" size={14} color={colors().contrast} />

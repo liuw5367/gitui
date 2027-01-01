@@ -61,7 +61,8 @@ export function CommitEditorGallery() {
             disabled: state() === "Busy",
             ahead: state() === "Ahead" ? 2 : 0,
             canForce: true,
-            commitPush: () => note.set("Commit and Push requested"),
+            commitPush: (force) =>
+              note.set(force ? "Commit and Force Push requested" : "Commit and Push requested"),
             push: (force) => note.set(force ? "Force push requested" : "Push requested"),
           }}
           amend={amend()}
