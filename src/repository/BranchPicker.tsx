@@ -1,3 +1,4 @@
+import { PaletteField, paletteField } from "./SearchModes";
 import { shortPath } from "../ui/shortPath";
 import { useCopy } from "../ui/Copy";
 import { listNavigation, pickerEscape } from "../ui/listNavigation";
@@ -138,17 +139,33 @@ export function BranchPicker(p: {
   }
   return (
     <View class="flex-1 gap-2">
-      <View class="flex-row items-center">
-        <Label
-          text={
-            p.compareTo
-              ? t("Compare from Branch or Tag") + " → " + p.compareTo.name
-              : t("Switch branch")
-          }
-          bold
-          size="title"
-          grow
-        />
+      <If when={p.compareTo}>
+        {(ref) => <Label bold text={t("Compare from Branch or Tag") + " → " + ref().name} />}
+      </If>
+      <View class="flex-row items-center gap-2">
+        <PaletteField>
+          {" "}
+          <Input
+            autoFocus
+            onCompositionChange={(e) => {
+              composing.set(e.composing);
+            }}
+            onFocus={nav.onFocus}
+            onBlur={nav.onBlur}
+            accessibilityLabel="Find branch"
+            placeholder={t("Find branch")}
+            value={query()}
+            onChange={(e) => {
+              query.set(e.value);
+              nav.reset();
+            }}
+            onSubmit={() => {
+              const r = nav.active();
+              if (!composing()) r ? activate(r) : create();
+            }}
+            style={paletteField()}
+          />
+        </PaletteField>
         <If when={!p.compareTo}>
           <If when={w.previousBranch()}>
             {(ref) => (
@@ -163,6 +180,7 @@ export function BranchPicker(p: {
             )}
           </If>
           <Button
+            compact
             label="New branch"
             icon="Plus"
             disabled={!w.headSha()}
@@ -177,26 +195,6 @@ export function BranchPicker(p: {
           />
         </If>
       </View>
-      <Input
-        autoFocus
-        onCompositionChange={(e) => {
-          composing.set(e.composing);
-        }}
-        onFocus={nav.onFocus}
-        onBlur={nav.onBlur}
-        accessibilityLabel="Find branch"
-        placeholder={t("Find branch")}
-        value={query()}
-        onChange={(e) => {
-          query.set(e.value);
-          nav.reset();
-        }}
-        onSubmit={() => {
-          const r = nav.active();
-          if (!composing()) r ? activate(r) : create();
-        }}
-        style={dialogField()}
-      />
       <If when={offer()}>
         <View
           role="button"
@@ -660,7 +658,7 @@ export function BranchDialog(p: { w: Workbench; left: number }) {
   const picker = () => w.dialog() === "picker" || !!compareTo();
   const pickerHeight = () => {
     const rows = Math.max(2, w.refs().filter((r) => r.kind !== "Tags").length);
-    return Math.min(360, 50 + layout.button + layout.field + (layout.field + 2) * rows);
+    return Math.min(360, 78 + (compareTo() ? layout.button : 0) + (layout.field + 2) * rows);
   };
   return (
     <If when={w.dialog()}>
