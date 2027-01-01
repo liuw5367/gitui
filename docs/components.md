@@ -71,7 +71,7 @@ History 的分支、作者和高级筛选使用同一弹层，三页共享待应
 | src/ui/files             | 文件图标、状态、层级和选择规则                           |
 | src/repository           | Git 操作、写入保护、筛选节流、键盘命令和布局             |
 
-通用按钮、复选框、提示、对话框和徽标优先使用 nsh-ui 的变体与 `theme.json`。搜索模式和设置导航使用 nsh-ui Tabs，页面状态由业务层管理。分段选择使用 nsh-ui ToggleGroup 的单选模式，保留快捷键、禁用状态和计数提示。NSH 原生 MenuButton、List、DiffView 保留各自的交互。菜单项、确认条件和异步写入锁由业务代码决定。
+通用按钮、复选框、提示、对话框和徽标优先使用 nsh-ui 的变体与 `theme.json`。搜索模式和设置导航使用 nsh-ui Tabs，页面状态由业务层管理。分段选择使用 nsh-ui ToggleGroup 的单选 outline 模式，边框与选中背景沿用主题，保留快捷键、禁用状态和计数提示。NSH 原生 MenuButton、List、DiffView 保留各自的交互。菜单项、确认条件和异步写入锁由业务代码决定。
 
 设置左侧导航按应用、代码、Git 和高级分组。选中项使用应用强调色和对应的前景色，图标随选中状态变化。导航内的主题范围保留官方 Tabs 的焦点与方向键行为。
 

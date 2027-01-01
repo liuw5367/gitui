@@ -224,20 +224,12 @@ export function Segments(p: {
       }}
     >
       <Each of={p.options}>
-        {(item, index) => (
+        {(item) => (
           <ToggleGroupItem
             value={item()}
             accessibilityLabel={item()}
             disabled={item() === p.disabled}
             class={item() === p.badge?.item ? "flex-[1.25]" : "flex-1"}
-            // 相邻项共用一条边，选中项左侧的边由前一项绘制。
-            style={
-              item() === p.value
-                ? { borderColor: colors().accent }
-                : p.options[index() + 1] === p.value
-                  ? { borderEndColor: colors().accent }
-                  : undefined
-            }
             tooltip={
               item() === p.badge?.item ? (
                 <Hint label={p.badge?.hint ?? ""} shortcut={p.shortcuts?.[item()]} />

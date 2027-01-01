@@ -18,11 +18,8 @@ test("segments preserve selection, disabled options and count", async () => {
   const first = app.viewStyle("label:Changes");
   const middle = app.viewStyle("label:Branches");
   expect(!!first?.borderColors && !!middle?.borderColors).toBe(true);
-  expect(first?.borderColors?.[1]).toBe(middle?.borderColors?.[1]);
+  expect(first?.backgroundColor === middle?.backgroundColor).toBe(false);
   await app.press("Files");
   await app.waitFor("Selected: Files");
-  const previous = app.viewStyle("label:Branches");
-  const last = app.viewStyle("label:Files");
-  expect(!!previous?.borderColors && !!last?.borderColors).toBe(true);
-  expect(previous?.borderColors?.[1]).toBe(last?.borderColors?.[1]);
+  expect(!!app.viewStyle("label:Files")?.borderColors).toBe(true);
 });
