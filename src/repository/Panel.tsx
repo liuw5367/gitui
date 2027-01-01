@@ -1057,8 +1057,6 @@ export function Panel(p: { openLinked: (path: string) => void; w: Workbench; wid
                 (100 * w.resolvedFiles().size) /
                 Math.max(1, w.resolvedFiles().size + conflicts().length)
               }
-              trackStyle={{ height: 4, backgroundColor: colors().line }}
-              indicatorStyle={{ backgroundColor: colors().positive }}
             />
           </View>
         </If>

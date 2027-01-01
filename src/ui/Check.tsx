@@ -19,7 +19,7 @@ export function Check(p: {
     <Checkbox
       tooltip={p.hint ? <Hint label={p.hint} /> : undefined}
       accessibilityLabel={p.name ?? p.label}
-      size={p.small ? "xs" : "sm"}
+      size={p.small ? "sm" : undefined}
       checked={p.checked === true}
       indeterminate={p.checked === "mixed"}
       disabled={p.disabled}

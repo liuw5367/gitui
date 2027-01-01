@@ -209,7 +209,6 @@ export function Filters(p: { w: Workbench; width: number; height: number; close:
                 checked={selected().has(value())}
                 accessibilityLabel={"Filter " + value()}
                 onChange={() => toggle(value())}
-                size="sm"
               />
               {/* 图标和文字使用同一横向布局，避免作为 Checkbox 的文字子节点排版。 */}
               <View

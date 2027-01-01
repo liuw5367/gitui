@@ -1,13 +1,12 @@
 import { pickerEscape } from "../ui/listNavigation";
 import { Heading, Modal, surface, shade, footer } from "../ui/Dialog";
 import { Check } from "../ui/Check";
-import { uiFamily } from "../design/appearance";
 import { t } from "../settings/i18n";
 import { CommitPreview } from "./CommitPreview";
 import { Sequence } from "./Sequence";
 import { cleanup, computed, effect, signal, View } from "nsh";
 import { Textarea } from "nsh-ui";
-import { colors, type } from "../design/theme";
+import { colors } from "../design/theme";
 import { commitById } from "../git/history";
 import { shortSha, type Commit } from "../git/parse";
 import {
@@ -112,8 +111,6 @@ export function RewriteDialog(p: { w: Workbench; request: Rewrite }) {
               <If when={!interactive}>
                 <CommitPreview rows={data().rows.map((row) => row.commit)} />
                 <Textarea
-                  inputStyle={{ fontFamily: uiFamily(), fontSize: type.body, color: colors().ink }}
-                  size="sm"
                   autoCorrect={false}
                   onCompositionChange={(e) => composing.set(e.composing)}
                   accessibilityLabel="New commit message"
@@ -122,9 +119,7 @@ export function RewriteDialog(p: { w: Workbench; request: Rewrite }) {
                   style={{
                     height: 110,
                     flexShrink: 1,
-
-                    backgroundColor: colors().sidebar,
-                    borderRadius: 6,
+                    backgroundColor: colors().canvas,
                   }}
                 />
               </If>

@@ -484,23 +484,11 @@ export function Timeline(p: { w: Workbench }) {
                   }
                 >
                   <FilterChip
-                    size="xs"
                     label={t(tab())}
                     valueText={count() && wide() ? String(count()) : null}
                     cleanable={false}
                     accessibilityLabel={"Filter " + tab()}
                     onPress={() => openFilter(tab())}
-                    style={{
-                      height: layout.search,
-                      borderWidth: 0,
-                      paddingHorizontal: 5,
-                      backgroundColor: count() ? colors().selected : colors().canvas,
-                    }}
-                    labelStyle={{
-                      fontSize: type.meta,
-                      color: count() ? colors().accent : colors().ink,
-                    }}
-                    valueStyle={{ fontSize: type.meta, color: colors().accent }}
                   />
                 </View>
               );

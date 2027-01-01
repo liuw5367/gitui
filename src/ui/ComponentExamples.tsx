@@ -20,10 +20,10 @@ import {
 import { TagMetadata } from "./TagMetadata";
 import { FileManagementChoice } from "../settings/pages/Git";
 import { ResetPaths } from "./ResetPaths";
-import { colors } from "../design/theme";
 import { StatusBadge } from "./StatusBadge";
 import { signal, View } from "nsh";
 import { Label } from "./Controls";
+import { colors } from "../design/theme";
 import { ShortcutCaps } from "./ShortcutCaps";
 
 export function ComponentExamples() {
@@ -97,7 +97,7 @@ export function ComponentExamples() {
         accessibilityLabel="Example rewrite message"
         value={message()}
         onChange={(e) => message.set(e.value)}
-        style={{ height: 92 }}
+        style={{ height: 92, backgroundColor: colors().canvas }}
       />
       <Label text="Keyboard shortcuts" bold />
       <View class="flex-row items-center gap-3">
@@ -135,20 +135,14 @@ export function ComponentExamples() {
       <View class="flex-row gap-2">
         <FilterChip
           label="Branches"
-          size="xs"
           valueText={applied() ? "2" : null}
           onClear={() => applied.set(false)}
           onPress={() => applied.set(!applied())}
         />
-        <FilterChip label="Authors" size="xs" disabled />
+        <FilterChip label="Authors" disabled />
       </View>
       <Label text="Conflict resolution" bold />
-      <Progress
-        accessibilityLabel="1 / 4 files resolved"
-        value={25}
-        trackStyle={{ height: 4, backgroundColor: colors().line }}
-        indicatorStyle={{ backgroundColor: colors().positive }}
-      />
+      <Progress accessibilityLabel="1 / 4 files resolved" value={25} />
       <Label bold text="Annotated tag" />
       <TagMetadata
         fields={["Alex <alex@example.com>", "2026-12-31 18:12 +0800", "Release candidate"]}
