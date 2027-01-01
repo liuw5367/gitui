@@ -41,7 +41,7 @@ export function FontSelect(p: {
       label={p.label}
       value={!p.code && !p.value ? "system" : p.value}
       items={items()}
-      width={p.width ?? 180}
+      width={p.width}
       popupWidth={260}
       searchable
       searchPlaceholder={zh() ? "搜索字体" : "Search fonts"}

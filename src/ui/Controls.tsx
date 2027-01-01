@@ -5,7 +5,7 @@ import { Spinner } from "./Spinner";
 import { Tabs, Tab } from "nsh/base";
 import { uiFamily } from "../design/appearance";
 import { t } from "../settings/i18n";
-import { effect, keymap, Text, View } from "nsh";
+import { effect, keymap, signal, Text, View } from "nsh";
 import { colors, focusRing, glyph, layout, type, type Tone } from "../design/theme";
 import { Icon, type IconName } from "./Icon";
 
@@ -286,7 +286,9 @@ export function SelectControl(p: {
 }) {
   const title = () =>
     p.items.find((item) => item.value === p.value)?.title ?? (p.value || p.placeholder || "");
-  return (
+  // 原生 Select 按内容收缩，百分比宽度也相对于触发器的内部容器计算。
+  const measured = signal<number | undefined>(undefined);
+  const Field = () => (
     <Select
       accessibilityLabel={p.label}
       items={p.items}
@@ -310,7 +312,7 @@ export function SelectControl(p: {
       size={p.compact ? "xs" : "sm"}
       placeholder={title()}
       triggerStyle={{
-        width: p.width,
+        width: p.width ?? measured(),
         height: p.compact ? layout.search : layout.field,
         paddingHorizontal: 8,
         borderRadius: layout.radius,
@@ -335,6 +337,13 @@ export function SelectControl(p: {
       itemClass={"h-7 rounded-md selected:bg-[" + colors().selected + "]"}
       itemStyle={{ color: colors().ink, fontSize: type.body, fontFamily: uiFamily() }}
     />
+  );
+  return (
+    <If when={p.width === undefined} else={<Field />}>
+      <View class="w-full" onLayout={(e) => measured.set(e.bounds.size.width)}>
+        <Field />
+      </View>
+    </If>
   );
 }
 

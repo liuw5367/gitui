@@ -550,15 +550,16 @@ function Examples() {
         <View class="flex-row gap-3">
           <Each of={[false, true]}>
             {(searchable) => (
-              <SelectControl
-                label={searchable() ? "Search branch" : "Choose branch"}
-                width={170}
-                items={["main", "develop", "release"].map((value) => ({ value, title: value }))}
-                searchable={searchable()}
-                searchPlaceholder="Search branches…"
-                value={branch()}
-                change={branch.set}
-              />
+              <View class="flex-1 min-w-0">
+                <SelectControl
+                  label={searchable() ? "Search branch" : "Choose branch"}
+                  items={["main", "develop", "release"].map((value) => ({ value, title: value }))}
+                  searchable={searchable()}
+                  searchPlaceholder="Search branches…"
+                  value={branch()}
+                  change={branch.set}
+                />
+              </View>
             )}
           </Each>
         </View>
