@@ -180,7 +180,7 @@ export function RepositorySearch(p: {
               small
               name="Whole word"
               hint="Whole word"
-              label={compact() ? "[ab]" : "Whole word"}
+              label={compact() ? (chinese() ? "全词" : "Word") : "Whole word"}
               checked={options().word}
               action={() => update({ word: !options().word })}
             />
@@ -188,7 +188,7 @@ export function RepositorySearch(p: {
               small
               name="Include untracked"
               hint="Include untracked"
-              label={compact() ? "+?" : "Include untracked"}
+              label={compact() ? "Untracked" : "Include untracked"}
               checked={options().untracked}
               action={() => update({ untracked: !options().untracked })}
             />
