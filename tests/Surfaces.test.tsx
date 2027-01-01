@@ -19,3 +19,20 @@ test("Gallery surfaces open and close in both appearances", async () => {
     expect(app.count("Close example")).toBe(0);
   }
 });
+
+test("Gallery density samples keep their input and selection independent", async () => {
+  const app = await open("./GalleryPreview.tsx", {
+    platform: "macos",
+    width: 760,
+    height: 520,
+  });
+  await app.press("Control density");
+  await app.waitFor("Current appearance");
+  await app.type("Compact input", "feature");
+  expect(app.value("Compact input")).toBe("feature");
+  expect(app.value("Default input")).toBe("");
+  await app.press("Compact selection");
+  await app.type("Relaxed input", "release");
+  expect(app.value("Compact input")).toBe("feature");
+  expect(app.value("Relaxed input")).toBe("release");
+});

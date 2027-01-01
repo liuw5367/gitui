@@ -35,6 +35,7 @@ import { ControlStates } from "./ControlStates";
 import { SegmentsComparison } from "./gallery/SegmentsComparison";
 import { FormFieldsExample } from "./gallery/FormFieldsExample";
 import { SurfacesExample } from "./gallery/SurfacesExample";
+import { DensityExample } from "./gallery/DensityExample";
 import { Heading, footer, Modal } from "./Dialog";
 import { Input as UiInput } from "nsh-ui";
 import { Check, selectionState } from "./Check";
@@ -120,6 +121,14 @@ const pages = [
     name: "DatePicker & Calendar",
     icon: "Box",
     hint: "单日、日期范围和 History 提交日期筛选",
+  },
+  {
+    id: "density",
+    group: "Foundations",
+    layout: "scroll",
+    name: "Control density",
+    icon: "SlidersHorizontal",
+    hint: "Current theme, compact, default and relaxed controls",
   },
   {
     id: "type",
@@ -912,6 +921,9 @@ export function Gallery() {
               </If>
               <If when={page().id === "surfaces"}>
                 <SurfacesExample />
+              </If>
+              <If when={page().id === "density"}>
+                <DensityExample />
               </If>
               <If when={page().id === "segments-comparison"}>
                 <SegmentsComparison />
