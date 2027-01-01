@@ -433,9 +433,6 @@ export function Browser() {
                 style={paletteField()}
               />
             </PaletteField>
-            <If when={current()}>
-              <Button compact icon="FolderOpen" label="Open Repository…" action={browse} />
-            </If>
             <If when={absoluteFolder(scanRoot())}>
               <Button
                 label="Scan"
@@ -444,13 +441,18 @@ export function Browser() {
                 action={() => void scanHere()}
               />
             </If>
-            <Button
-              compact={!!current()}
-              icon={current() ? "ArrowRight" : undefined}
-              label="Open"
-              disabled={!openTarget() || busy() || scanning()}
-              action={() => openResult(openTarget() ?? "")}
-            />
+            <If when={!current() || !!openTarget()}>
+              <Button
+                compact={!!current()}
+                icon={current() ? "ArrowRight" : undefined}
+                label="Open"
+                disabled={!openTarget() || busy() || scanning()}
+                action={() => openResult(openTarget() ?? "")}
+              />
+            </If>
+            <If when={current()}>
+              <Button compact icon="FolderOpen" label="Open Repository…" action={browse} />
+            </If>
           </View>
           <If when={busy()}>
             <Label text={t("Opening repository…")} tone="muted" />
