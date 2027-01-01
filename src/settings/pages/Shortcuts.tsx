@@ -134,7 +134,7 @@ export function Shortcuts(p: Props) {
       when={edit()}
       else={
         <View class="flex-1 gap-2">
-          <InputGroup size="sm">
+          <InputGroup size="md">
             <Input
               accessibilityLabel="Search shortcuts"
               value={query()}
