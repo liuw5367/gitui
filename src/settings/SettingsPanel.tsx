@@ -155,7 +155,10 @@ export function SettingsPanel(p: { close: () => void; open: (path: string) => vo
     note.set(messages.join(" · "));
   }
   effect(() => {
-    if (snapshot() === saved && code() === savedCode) return;
+    // 两组设置都要订阅，避免其他设置尚未保存时漏掉编辑器偏好的后续变更。
+    const next = snapshot(),
+      prefs = code();
+    if (next === saved && prefs === savedCode) return;
     const timer = setTimeout(() => {
       void save().catch((error) => {
         warning.set(true);

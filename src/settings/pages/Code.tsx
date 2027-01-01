@@ -56,7 +56,7 @@ export function EditorPage(p: Props) {
       p.value.wrap,
     ].join("|");
   return (
-    <Scroll class="flex-1" style={{ marginRight: -20 }}>
+    <Scroll testID="editor-settings-scroll" class="flex-1" style={{ marginRight: -20 }}>
       <View class="gap-3" style={{ paddingRight: 20 }}>
         <View class="p-3 gap-2" style={card()}>
           <View class="flex-row items-center">
@@ -112,11 +112,6 @@ export function EditorPage(p: Props) {
           />
           <Toggle label="Soft Wrap" value={p.value.wrap} change={(wrap) => p.change({ wrap })} />
         </View>
-        <Toggle
-          label="Use preview tab in Files"
-          value={p.value.previewTabs}
-          change={(previewTabs) => p.change({ previewTabs })}
-        />
         <Label
           size="meta"
           tone="muted"
@@ -126,6 +121,23 @@ export function EditorPage(p: Props) {
               : "These settings also apply to the diff viewer."
           }
         />
+        <View class="p-3 gap-2" style={card()}>
+          <Toggle
+            label="Use preview tab in Files"
+            value={p.value.previewTabs}
+            change={(previewTabs) => p.change({ previewTabs })}
+          />
+          <Label
+            size="meta"
+            tone="muted"
+            wrap
+            text={
+              zh()
+                ? "单击文件树中的文件会打开临时标签，继续单击可替换它。双击文件或开始编辑会固定标签。"
+                : "Click a file in the tree to open a temporary tab. Clicking another file replaces it. Double-click or edit to keep the tab open."
+            }
+          />
+        </View>
         <View
           class="overflow-hidden"
           style={{

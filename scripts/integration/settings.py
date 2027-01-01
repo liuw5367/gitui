@@ -6,7 +6,8 @@ import tempfile
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from probe_paths import GIT, NSH, ROOT, TEMP
+from probe_paths import GIT, ROOT, TEMP
+from scenarios.common import run_steps
 
 os.chdir(ROOT)
 env = dict(os.environ, GIT_ALLOW_PROTOCOL="", GIT_CONFIG_GLOBAL="/dev/null",
@@ -84,6 +85,12 @@ await app.press("16")
 await app.press("Relaxed")
 await app.waitUntil(()=>app.texts().some(t=>t.includes("16 pt")))
 await app.press("Editor")
+await app.scroll("id:editor-settings-scroll", 500)
+await app.waitFor("Use preview tab in Files")
+await app.press("role:radiogroup[Use preview tab in Files] >> label:On")
+await app.waitUntil(()=>JSON.parse(app.storage()["diff.preferences.v1"]??"{{}}").previewTabs===true)
+await app.press("role:radiogroup[Use preview tab in Files] >> label:Off")
+await app.scroll("id:editor-settings-scroll", -500)
 await app.clear("Line spacing")
 await app.type("Line spacing","11")
 await app.press("Restore defaults")
@@ -162,9 +169,9 @@ await app.waitUntil(()=>JSON.parse(app.storage()["diff.preferences.v1"]).diffOve
 await app.waitUntil(()=>JSON.parse(app.storage()["diff.preferences.v1"]).inline==="char" && JSON.parse(app.storage()["diff.preferences.v1"]).mode==="Split")
 await app.keyboard.press("mod+k")
 await app.wait(160)
-if (app.texts().includes("Switch repository")) throw Error("Stale shortcut")
+if (app.count("label:Repository path")) throw Error("Stale shortcut")
 await app.keyboard.press("mod+shift+k")
-await app.waitUntil(()=>app.texts().includes("Switch repository"))
+await app.waitUntil(()=>!!app.count("label:Repository path"))
 if (app.texts().includes("Scanned repositories")) throw Error("Scanned repositories should be hidden without a query")
 await app.type("Repository path","repo")
 await app.waitFor("Scanned repositories")
@@ -174,7 +181,7 @@ if (listing.filter(t=>t==="{repo}").length!==1 || listing.includes("{alias}") ||
 await app.keyboard.press("ArrowDown")
 await app.keyboard.press("ArrowUp")
 await app.keyboard.press("Enter")
-await app.waitUntil(()=>!app.texts().includes("Switch repository"))
+await app.waitUntil(()=>!app.count("label:Repository path"))
 await app.wait(220)
 await app.press("Include work:base")
 await app.waitUntil(()=>app.texts().some(t=>t.includes("1 included")))
@@ -200,6 +207,6 @@ await app.waitFor("Go to HEAD")
 await app.waitUntil(()=>!app.layout("id:containing-branches") && app.texts().includes("变更文件"))
 await app.screenshot("files.local/shots/history-zh.png")
 """
-    subprocess.run([NSH,"test","--target","macos","tests/DesktopPreview.tsx"],input=steps,text=True,env=env,check=True)
+    run_steps(steps, env=env)
     assert git("log","-1","--format=%s")=="Hook verification"
     assert len((root/"git-log").read_text().splitlines())>2
