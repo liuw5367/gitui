@@ -2,7 +2,7 @@ import { Spinner } from "./Spinner";
 import { cleanup, signal, View } from "nsh";
 import { colors } from "../design/theme";
 import { t } from "../settings/i18n";
-import { Hint, Label } from "./Controls";
+import { Hint, Label, iconButtonClass } from "./Controls";
 import { Icon } from "./Icon";
 
 // 顶部工具栏 Fetch 左侧的写入进度胶囊；等待状态不挤占分支与同步操作。
@@ -40,7 +40,7 @@ export function OperationStatus(p: { label: string; cancel?: () => void; narrow?
           focusable
           accessibilityLabel={cancelLabel()}
           tooltip={<Hint label={cancelLabel()} />}
-          class="items-center justify-center rounded-md hover:bg-black/5 dark:hover:bg-white/10 active:opacity-60"
+          class={iconButtonClass}
           style={{ width: 20, height: 20, flexShrink: 0 }}
           onPress={() => p.cancel?.()}
         >

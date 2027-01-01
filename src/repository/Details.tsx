@@ -15,7 +15,7 @@ import { colors, focusRing, type } from "../design/theme";
 import { MenuButton } from "nsh/base";
 import { shortSha } from "../git/parse";
 import { CopyButton, Selectable } from "../ui/Copy";
-import { Button, Label } from "../ui/Controls";
+import { Button, Label, iconButtonClass } from "../ui/Controls";
 import { Icon } from "../ui/Icon";
 import { Hint } from "../ui/Controls";
 import { buttonGroups } from "../ui/menu";
@@ -224,7 +224,7 @@ export function Details(p: { w: Workbench; gutter: number }) {
                 </If>
                 <MenuButton
                   testID="commit-compare"
-                  class="flex-row items-center gap-1 rounded hover:bg-black/5 dark:hover:bg-white/10 active:opacity-60"
+                  class={iconButtonClass + " gap-1"}
                   style={{ height: 22 }}
                   focusVisibleStyle={focusRing()}
                   tooltip={<Hint literal label={branchHint() + " · " + t("Compare revision")} />}

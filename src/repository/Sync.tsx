@@ -13,7 +13,7 @@ import { Input } from "nsh/base";
 import { trackingCounts } from "../git/refs";
 import type { CommitOptions } from "../ui/CommitBar";
 import { colors } from "../design/theme";
-import { Button, Label } from "../ui/Controls";
+import { Button, Label, iconButtonClass } from "../ui/Controls";
 import { SelectControl } from "../ui/Select";
 import { Icon } from "../ui/Icon";
 import { previewSync, refDestinations, sync, type SyncAction, type SyncRequest } from "../git/sync";
@@ -124,7 +124,7 @@ export function SyncMenu(p: { w: Workbench; available: () => boolean }) {
             accessibilityState={{ busy: loading(), disabled: disabled() }}
             disabled={disabled()}
             tooltip={<Hint label={label} />}
-            class="items-center justify-center rounded-md hover:bg-black/5 dark:hover:bg-white/10"
+            class={iconButtonClass}
             style={{ width: 28, height: 30, opacity: disabled() && !loading() ? 0.4 : 1 }}
             onPress={() => {
               if (disabled()) return;

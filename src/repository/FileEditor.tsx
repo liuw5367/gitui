@@ -40,7 +40,7 @@ import type { ContextMenuEvent, ViewRef } from "nsh/types";
 import { UnsupportedDocument, openDocument, saveDocument, type Document } from "../git/editor";
 import type { Change } from "../git/parse";
 import { colors, layout } from "../design/theme";
-import { Button, Label, Hint } from "../ui/Controls";
+import { Button, Label, Hint, iconButtonClass } from "../ui/Controls";
 import type { Workbench } from "./workbench";
 
 export type EditorTools = ReturnType<typeof signal<null | (() => import("nsh/types").JSX.Element)>>;
@@ -858,7 +858,7 @@ export function FileEditor(p: {
                             role="button"
                             accessibilityLabel={"Close tab " + tab().path}
                             tooltip={<Hint label={"Close tab " + tab().path} />}
-                            class="items-center justify-center rounded-md hover:bg-black/5 dark:hover:bg-white/10 active:opacity-60"
+                            class={iconButtonClass}
                             style={{ width: 18, height: 18, marginLeft: 2 }}
                             onPress={() => closeTab(tab())}
                           >

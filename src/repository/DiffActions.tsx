@@ -12,7 +12,7 @@ import { Checkbox } from "nsh-ui";
 import { selectionState } from "../ui/Check";
 import { t } from "../settings/i18n";
 import { barHeight, toolbarTop, visibleChanges } from "../ui/diff/floating";
-import { Button, Hint } from "../ui/Controls";
+import { Button, Hint, iconHoverClass } from "../ui/Controls";
 import { useCopy } from "../ui/Copy";
 import { FeedbackContext } from "../ui/Feedback";
 import { editGroups, ranges, selectedIds } from "../ui/diff/selection";
@@ -619,7 +619,7 @@ export function diffActions(
                   " " +
                   (row().index + 1)
                 }
-                class="absolute items-center justify-center rounded hover:bg-black/5 dark:hover:bg-white/10"
+                class={"absolute items-center justify-center rounded " + iconHoverClass}
                 tooltip={
                   <Hint
                     label={
