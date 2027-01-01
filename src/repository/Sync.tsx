@@ -327,6 +327,8 @@ export function SyncDialog(p: { w: Workbench }) {
 
 function PushDialog(p: { w: Workbench; request: SyncRequest }) {
   const w = p.w;
+  // Select 的触发器按内容收缩，三处统一使用等分列的实测宽度。
+  const columnWidth = signal<number | undefined>(undefined);
   const branches = () => w.refs().filter((r) => r.kind === "Local");
   const source = signal(p.request.source ?? w.current() ?? branches()[0]);
   const remote = signal(p.request.remote);
@@ -387,9 +389,13 @@ function PushDialog(p: { w: Workbench; request: SyncRequest }) {
         <Scroll class="shrink">
           <View class="gap-3">
             <View class="flex-row gap-2">
-              <View class="flex-1 min-w-0 gap-1">
+              <View
+                class="flex-1 min-w-0 gap-1"
+                onLayout={(e) => columnWidth.set(e.bounds.size.width)}
+              >
                 <Label text={t("Source branch")} size="meta" tone="muted" />
                 <SelectControl
+                  width={columnWidth()}
                   label="Source branch"
                   value={source()?.full ?? ""}
                   items={branches().map((r) => ({ value: r.full, title: r.name }))}
@@ -406,6 +412,7 @@ function PushDialog(p: { w: Workbench; request: SyncRequest }) {
               <View class="flex-1 min-w-0 gap-1">
                 <Label text={t("Remote")} size="meta" tone="muted" />
                 <SelectControl
+                  width={columnWidth()}
                   label="Push remote"
                   value={remote()}
                   items={w.remotes().map((value) => ({ value, title: value }))}
@@ -422,6 +429,7 @@ function PushDialog(p: { w: Workbench; request: SyncRequest }) {
               <View class="flex-row items-center gap-2">
                 <View class="flex-1 min-w-0">
                   <SelectControl
+                    width={columnWidth()}
                     label="Choose target branch"
                     disabled={!destinations().length}
                     value={targetBranch()}
