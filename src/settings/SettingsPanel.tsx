@@ -16,6 +16,7 @@ import { defaults as codeDefaults, type Preferences } from "../ui/diff/preferenc
 import { appearance, standard } from "../design/appearance";
 import { AppearancePage } from "./pages/Appearance";
 import { card } from "./card";
+import { SettingsCard } from "./SettingsCard";
 import { Theme } from "./pages/Theme";
 import { chinese, t } from "./i18n";
 import {
@@ -392,7 +393,7 @@ export function SettingsPanel(p: { close: () => void; open: (path: string) => vo
             <If when={page() === "Updates"}>
               <Scroll class="flex-1" style={{ marginRight: -20 }}>
                 <View class="gap-3" style={{ paddingRight: 20 }}>
-                  <View class="p-4 gap-3" style={card()}>
+                  <SettingsCard>
                     <View class="flex-row items-center gap-3">
                       <Icon name="GitBranch" size={26} color={colors().accent} />
                       <View class="flex-1 gap-1">
@@ -425,7 +426,7 @@ export function SettingsPanel(p: { close: () => void; open: (path: string) => vo
                         change={(value) => patch({ updates: value as Frequency })}
                       />
                     </View>
-                  </View>
+                  </SettingsCard>
                   <Label
                     size="meta"
                     tone="muted"

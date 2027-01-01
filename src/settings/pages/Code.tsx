@@ -8,6 +8,7 @@ import { sizes, spacings, type Preferences } from "../../ui/diff/preferences";
 import { chinese as zh, t } from "../i18n";
 import { FontSelect } from "./FontSelect";
 import { card } from "../card";
+import { SettingsCard } from "../SettingsCard";
 
 type Props = { value: Preferences; change: (v: Partial<Preferences>) => void };
 const example = [
@@ -58,7 +59,7 @@ export function EditorPage(p: Props) {
   return (
     <Scroll testID="editor-settings-scroll" class="flex-1" style={{ marginRight: -20 }}>
       <View class="gap-3" style={{ paddingRight: 20 }}>
-        <View class="p-3 gap-2" style={card()}>
+        <SettingsCard>
           <View class="flex-row items-center">
             <Label grow text={t("Font family")} />
             <FontSelect
@@ -98,8 +99,8 @@ export function EditorPage(p: Props) {
               onSubmit={restore}
             />
           </View>
-        </View>
-        <View class="p-3 gap-2" style={card()}>
+        </SettingsCard>
+        <SettingsCard>
           <Toggle
             label="Line numbers"
             value={p.value.numbers}
@@ -111,7 +112,7 @@ export function EditorPage(p: Props) {
             change={(syntax) => p.change({ syntax })}
           />
           <Toggle label="Soft Wrap" value={p.value.wrap} change={(wrap) => p.change({ wrap })} />
-        </View>
+        </SettingsCard>
         <Label
           size="meta"
           tone="muted"
@@ -121,7 +122,7 @@ export function EditorPage(p: Props) {
               : "These settings also apply to the diff viewer."
           }
         />
-        <View class="p-3 gap-2" style={card()}>
+        <SettingsCard>
           <Toggle
             label="Use preview tab in Files"
             value={p.value.previewTabs}
@@ -137,7 +138,7 @@ export function EditorPage(p: Props) {
                 : "Click a file in the tree to open a temporary tab. Clicking another file replaces it. Double-click or edit to keep the tab open."
             }
           />
-        </View>
+        </SettingsCard>
         <View
           class="overflow-hidden"
           style={{
@@ -193,7 +194,7 @@ export function DiffPage(p: Props) {
   return (
     <Scroll class="flex-1" style={{ marginRight: -20 }}>
       <View class="gap-3" style={{ paddingRight: 20 }}>
-        <View class="p-3 gap-2" style={card()}>
+        <SettingsCard>
           <View class="flex-row items-center">
             <Label grow text={zh() ? "默认显示位置" : "Default position"} />
             <View style={{ width: 275 }}>
@@ -243,7 +244,7 @@ export function DiffPage(p: Props) {
             value={p.value.ignore}
             change={(ignore) => p.change({ ignore })}
           />
-        </View>
+        </SettingsCard>
         <Label
           size="meta"
           tone="muted"

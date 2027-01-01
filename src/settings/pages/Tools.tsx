@@ -8,7 +8,7 @@ import { windows } from "../../platform";
 import { cleanup, Scroll, signal, View } from "nsh";
 import { Input } from "nsh-ui";
 import { Button, Label } from "../../ui/Controls";
-import { card } from "../card";
+import { SettingsCard } from "../SettingsCard";
 import { chinese as zh } from "../i18n";
 import { detect, names, system, toolVersion, type Tool, type Tools } from "../tools";
 
@@ -80,7 +80,7 @@ export function ToolsPage(p: { tools: Tools; change: (tools: Tools) => void }) {
           tone="muted"
           size="meta"
         />
-        <View class="p-3 gap-2" style={card()}>
+        <SettingsCard>
           <Each of={names}>
             {(name) => (
               <Field invalid={!!report()[name()]?.error} class="gap-1">
@@ -121,7 +121,7 @@ export function ToolsPage(p: { tools: Tools; change: (tools: Tools) => void }) {
               </Field>
             )}
           </Each>
-        </View>
+        </SettingsCard>
         <If when={failure()}>
           <Alert variant="destructive">
             <AlertDescription>
@@ -146,7 +146,7 @@ export function ToolsPage(p: { tools: Tools; change: (tools: Tools) => void }) {
             action={() => void verify(p.tools)}
           />
         </View>
-        <View class="p-3 gap-2" style={card()}>
+        <SettingsCard>
           <View class="flex-row items-center">
             <Label bold grow text={zh() ? "应用日志" : "Application log"} />
             <Button
@@ -158,7 +158,7 @@ export function ToolsPage(p: { tools: Tools; change: (tools: Tools) => void }) {
           <View selectable>
             <Label size="meta" tone="muted" text={displayLogPath()} />
           </View>
-        </View>
+        </SettingsCard>
       </View>
     </Scroll>
   );
