@@ -136,21 +136,18 @@ export function Filters(p: { w: Workbench; width: number; height: number; close:
             />
             <View class="flex-row items-center gap-3">
               <Check
-                small
                 label="First parent"
                 hint="Follow only the first parent of merge commits."
                 checked={!!extra().firstParent}
                 action={() => extra.set({ ...extra(), firstParent: !extra().firstParent })}
               />
               <Check
-                small
                 label="Match case"
                 hint="Match case in commit message and author searches."
                 checked={!!extra().matchCase}
                 action={() => extra.set({ ...extra(), matchCase: !extra().matchCase })}
               />
               <Check
-                small
                 label="Regex"
                 hint="Search commit messages using extended regular expressions."
                 checked={!!extra().regex}
