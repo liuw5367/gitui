@@ -1,5 +1,5 @@
 import { cleanup, signal } from "nsh";
-import { SelectControl } from "../../ui/Controls";
+import { SelectControl } from "../../ui/Select";
 import { chinese as zh } from "../i18n";
 import { localFonts, type Font } from "../fonts";
 

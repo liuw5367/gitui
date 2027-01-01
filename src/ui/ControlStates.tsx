@@ -1,6 +1,7 @@
 import { signal, View } from "nsh";
 import { Check } from "./Check";
-import { Button, Label, SelectControl } from "./Controls";
+import { Button, Label } from "./Controls";
+import { SelectControl } from "./Select";
 import { MenuTrigger } from "./MenuTrigger";
 import { colors } from "../design/theme";
 

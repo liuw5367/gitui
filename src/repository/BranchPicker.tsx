@@ -11,15 +11,8 @@ import { cleanup, computed, List, signal, Text, View } from "nsh";
 import { options, context } from "./BranchMenu";
 import { Input } from "nsh/base";
 import { colors, glyph, layout } from "../design/theme";
-import {
-  SelectControl,
-  Button,
-  Hint,
-  ListStatus,
-  Label,
-  iconButtonClass,
-  iconButtonStyle,
-} from "../ui/Controls";
+import { Button, Hint, ListStatus, Label, iconButtonClass, iconButtonStyle } from "../ui/Controls";
+import { SelectControl } from "../ui/Select";
 import { Icon } from "../ui/Icon";
 import { shortSha, commits, format, type Commit } from "../git/parse";
 import { CommitPreview } from "./CommitPreview";

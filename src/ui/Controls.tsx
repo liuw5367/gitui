@@ -1,11 +1,11 @@
 import type { JSX } from "nsh/types";
 import { monoFamily } from "../platform";
-import { Button as ActionButton, Select, type SelectItem, Tooltip } from "nsh-ui";
+import { Button as ActionButton, Tooltip } from "nsh-ui";
 import { Spinner } from "./Spinner";
 import { Tabs, Tab } from "nsh/base";
 import { uiFamily } from "../design/appearance";
 import { t } from "../settings/i18n";
-import { effect, keymap, signal, Text, View } from "nsh";
+import { effect, keymap, Text, View } from "nsh";
 import { colors, focusRing, glyph, layout, type, type Tone } from "../design/theme";
 import { Icon, type IconName } from "./Icon";
 
@@ -258,92 +258,6 @@ export function Button(p: {
         />
       </If>
     </ActionButton>
-  );
-}
-
-function SelectEmpty(p: { text: string }) {
-  return (
-    <View class="items-center justify-center" style={{ height: 84, paddingHorizontal: 12 }}>
-      <Label text={p.text} size="meta" tone="muted" />
-    </View>
-  );
-}
-
-export function SelectControl(p: {
-  label: string;
-  value: string;
-  items: SelectItem[];
-  width?: number;
-  popupWidth?: number;
-  searchable?: boolean;
-  compact?: boolean;
-  disabled?: boolean;
-  placeholder?: string;
-  tone?: Tone;
-  searchPlaceholder?: string;
-  emptyText?: string;
-  change: (value: string) => void;
-}) {
-  const title = () =>
-    p.items.find((item) => item.value === p.value)?.title ?? (p.value || p.placeholder || "");
-  // 原生 Select 按内容收缩，百分比宽度也相对于触发器的内部容器计算。
-  const measured = signal<number | undefined>(undefined);
-  const Field = () => (
-    <Select
-      accessibilityLabel={p.label}
-      items={p.items}
-      value={p.value}
-      disabled={p.disabled}
-      focusVisibleStyle={focusRing()}
-      cover={false}
-      searchable={p.searchable}
-      searchPlaceholder={p.searchPlaceholder}
-      searchClass="rounded-md mb-1"
-      searchStyle={{
-        ...fieldStyle(),
-        borderWidth: 1,
-        borderColor: colors().line,
-        placeholderColor: colors().muted,
-      }}
-      empty={<SelectEmpty text={p.emptyText ?? t("No matching options")} />}
-      onChange={(e) => {
-        if (e.value !== null) p.change(e.value);
-      }}
-      size={p.compact ? "xs" : "sm"}
-      placeholder={title()}
-      triggerStyle={{
-        width: p.width ?? measured(),
-        height: p.compact ? layout.search : layout.field,
-        paddingHorizontal: 8,
-        borderRadius: layout.radius,
-        borderWidth: 1,
-        borderColor: colors().line,
-        backgroundColor: colors().canvas,
-      }}
-      valueStyle={{
-        color: colors()[p.tone ?? "ink"],
-        fontFamily: uiFamily(),
-        fontSize: p.compact ? type.meta : type.body,
-      }}
-      contentStyle={{
-        width: p.popupWidth,
-        maxHeight: p.searchable ? 276 : 192,
-        padding: 6,
-        backgroundColor: colors().canvas,
-        borderWidth: 1,
-        borderColor: colors().line,
-        borderRadius: 10,
-      }}
-      itemClass={"h-7 rounded-md selected:bg-[" + colors().selected + "]"}
-      itemStyle={{ color: colors().ink, fontSize: type.body, fontFamily: uiFamily() }}
-    />
-  );
-  return (
-    <If when={p.width === undefined} else={<Field />}>
-      <View class="w-full" onLayout={(e) => measured.set(e.bounds.size.width)}>
-        <Field />
-      </View>
-    </If>
   );
 }
 

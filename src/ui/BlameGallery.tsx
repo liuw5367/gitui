@@ -1,7 +1,8 @@
 import { signal, View } from "nsh";
 import { pageSize } from "../git/blame";
 import { BlameView } from "./BlameView";
-import { Label, SelectControl } from "./Controls";
+import { Label } from "./Controls";
+import { SelectControl } from "./Select";
 import { defaults } from "./diff/preferences";
 
 const scenes = [

@@ -60,8 +60,8 @@ import {
   FilterField,
   searchStyle,
   Segments,
-  SelectControl,
 } from "./Controls";
+import { SelectControl } from "./Select";
 import { Icon, type IconName } from "./Icon";
 
 const groups = [

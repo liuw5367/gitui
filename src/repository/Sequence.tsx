@@ -3,7 +3,8 @@ import { List, View } from "nsh";
 import { colors } from "../design/theme";
 import { shortSha } from "../git/parse";
 import type { Row, Step } from "../git/rewrite";
-import { SelectControl, Button, Label } from "../ui/Controls";
+import { Button, Label } from "../ui/Controls";
+import { SelectControl } from "../ui/Select";
 
 export function Sequence(p: { rows: Row[]; change: (rows: Row[]) => void }) {
   function change(row: Row, step: Step) {
@@ -37,7 +38,6 @@ export function Sequence(p: { rows: Row[]; change: (rows: Row[]) => void }) {
               compact
               width={92}
               value={row().step}
-              tone={row().step === "drop" ? "negative" : "ink"}
               items={["pick", "squash", "fixup", "drop"].map((value) => ({ value, title: value }))}
               change={(value) => change(row(), value as Step)}
             />
