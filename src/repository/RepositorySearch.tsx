@@ -9,6 +9,7 @@ import { Check } from "../ui/Check";
 import { Button, Hint, Label, ListStatus } from "../ui/Controls";
 import { dialogField, shade, surface } from "../ui/Dialog";
 import { listNavigation, pickerEscape } from "../ui/listNavigation";
+import { Icon } from "../ui/Icon";
 import { shortPath } from "../ui/shortPath";
 import type { Workbench } from "./workbench";
 
@@ -42,6 +43,18 @@ export function RepositorySearch(p: {
       else map.set(hit.path, { first: hit, count: 1 });
     }
     return map;
+  });
+  const summary = computed(() => {
+    const list = results()?.hits ?? [];
+    const count = list.length + (results()?.limited ? "+" : "");
+    const files = new Set(list.map((hit) => hit.path)).size;
+    return chinese()
+      ? count + " 个匹配行 · " + files + " 个文件"
+      : count +
+          (list.length === 1 ? " matching line" : " matching lines") +
+          " · " +
+          files +
+          (files === 1 ? " file" : " files");
   });
   const error = signal("");
   const busy = () => w.busy().includes(key);
@@ -207,19 +220,7 @@ export function RepositorySearch(p: {
         </If>
         <If when={rows().length}>
           <View class="flex-row items-center gap-1">
-            <Label
-              grow
-              size="meta"
-              tone="muted"
-              text={
-                String(results()?.hits.length) +
-                (results()?.limited ? "+" : "") +
-                " · " +
-                new Set(results()?.hits.map((h) => h.path)).size +
-                " " +
-                t("Files")
-              }
-            />
+            <Label grow size="meta" tone="muted" text={summary()} />
             <If when={(results()?.hits.length ?? 0) > 50}>
               <Button
                 compact
@@ -267,11 +268,23 @@ export function RepositorySearch(p: {
             <View>
               <If when={groups().get(hit().path)?.first === hit()}>
                 <View
-                  class="px-2 py-1 flex-row items-center"
+                  class="px-2 py-1 flex-row items-center gap-2 rounded-md"
                   style={{ backgroundColor: colors().sidebar }}
                   tooltip={<Hint literal label={hit().path} />}
                 >
-                  <Label grow bold size="meta" text={shortPath(hit().path, 60)} />
+                  <Icon name="FileText" size={14} color={colors().muted} />
+                  <Label
+                    bold
+                    text={hit().path.slice(hit().path.lastIndexOf("/") + 1)}
+                    textOverflow="ellipsis-middle"
+                  />
+                  <Label
+                    grow
+                    size="meta"
+                    tone="muted"
+                    textOverflow="ellipsis-middle"
+                    text={shortPath(hit().path.slice(0, hit().path.lastIndexOf("/") + 1))}
+                  />
                   <Label
                     size="small"
                     tone="muted"
@@ -290,10 +303,21 @@ export function RepositorySearch(p: {
                   backgroundColor: hit() === nav.active() ? colors().selected : undefined,
                 }}
               >
-                <View style={{ width: 48 }}>
+                <View style={{ width: 40 }}>
                   <Label mono size="meta" tone="muted" text={String(hit().line)} />
                 </View>
-                <Label grow mono size="small" text={hit().excerpt} />
+                <View class="flex-row items-center flex-1 overflow-hidden">
+                  <View style={{ maxWidth: "38%" }}>
+                    <Label mono size="meta" textOverflow="ellipsis-start" text={hit().before} />
+                  </View>
+                  <View
+                    class="rounded px-0.5"
+                    style={{ maxWidth: "58%", backgroundColor: colors().addition }}
+                  >
+                    <Label mono size="meta" bold text={hit().match} />
+                  </View>
+                  <Label grow mono size="meta" text={hit().after} />
+                </View>
               </View>
             </View>
           )}

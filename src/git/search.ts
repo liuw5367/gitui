@@ -14,7 +14,8 @@ export interface SearchHit {
   line: number;
   column: number;
   match: string;
-  excerpt: string;
+  before: string;
+  after: string;
 }
 
 // Git 的列号从 1 开始，单位是 UTF-8 字节。原生编辑器使用从 0 开始的 UTF-16 偏移。
@@ -70,7 +71,9 @@ export async function searchRepository(git: Git, options: SearchOptions) {
           line: Number(tail.slice(a + 1, b)),
           column,
           match: text.slice(column, column + query.length),
-          excerpt: text.slice(Math.max(0, column - 35), column + 130).trim(),
+          // 以 Git 返回的首个命中为准，避免全词搜索高亮前面不符合条件的子串。
+          before: text.slice(Math.max(0, column - 30), column).trimStart(),
+          after: text.slice(column + query.length, column + query.length + 120).trimEnd(),
         });
       }
       start = end + 1;
