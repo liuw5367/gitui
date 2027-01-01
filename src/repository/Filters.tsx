@@ -204,27 +204,36 @@ export function Filters(p: { w: Workbench; width: number; height: number; close:
           separator={<View style={{ height: 2 }} />}
         >
           {(value) => (
-            <Checkbox
-              checked={selected().has(value())}
-              accessibilityLabel={"Filter " + value()}
+            <View
               class="flex-row items-center px-2 gap-2 rounded-md hover:bg-black/5 dark:hover:bg-white/10"
               style={{ height: layout.fileRow + 4 }}
-              onChange={() => toggle(value())}
-              size="sm"
             >
-              <If when={branch()}>
-                <Icon
-                  name={value().startsWith("refs/remotes/") ? "Cloud" : "GitBranch"}
-                  size={14}
-                  color={colors().muted}
-                />
-              </If>
-              <Label
-                text={branch() ? value().slice(value().indexOf("/", 5) + 1) : value()}
-                grow
-                size="meta"
+              <Checkbox
+                checked={selected().has(value())}
+                accessibilityLabel={"Filter " + value()}
+                onChange={() => toggle(value())}
+                size="sm"
               />
-            </Checkbox>
+              {/* 图标和文字使用同一横向布局，避免作为 Checkbox 的文字子节点排版。 */}
+              <View
+                accessible={false}
+                testID={"filter-option:" + value()}
+                class="flex-1 flex-row items-center gap-2"
+                onPress={() => toggle(value())}
+              >
+                <If when={branch()}>
+                  <Icon
+                    name={value().startsWith("refs/remotes/") ? "Cloud" : "GitBranch"}
+                    size={14}
+                    color={colors().muted}
+                  />
+                </If>
+                <Label
+                  text={branch() ? value().slice(value().indexOf("/", 5) + 1) : value()}
+                  size="meta"
+                />
+              </View>
+            </View>
           )}
         </List>
       </If>
