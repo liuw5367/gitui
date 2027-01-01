@@ -41,6 +41,7 @@ export function Navigation(p: {
             class="w-full"
             tokens={{
               "tabs-line-border": "transparent",
+              "tabs-line-gap": "4px",
               "tabs-line-selected": colors().accent,
               "tabs-line-selected-foreground": colors().contrast,
               "tabs-trigger-foreground": colors().ink,
@@ -56,13 +57,7 @@ export function Navigation(p: {
                 if (!p.disabled && value !== p.page) p.change(value);
               }}
             >
-              <TabsList
-                variant="line"
-                size="md"
-                accessibilityLabel="Settings pages"
-                class="w-full"
-                style={{ gap: 4 }}
-              >
+              <TabsList variant="line" size="md" accessibilityLabel="Settings pages" class="w-full">
                 <View class="px-2 pb-1">
                   <Label size="small" bold tone="muted" text={zh() ? "应用" : "Application"} />
                 </View>

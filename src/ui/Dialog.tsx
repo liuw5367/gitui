@@ -41,7 +41,6 @@ export function Modal(p: {
       <DialogContent
         placement="top"
         closeButton={false}
-        class="gap-3"
         style={{
           width: p.width,
           maxWidth: "95%",
