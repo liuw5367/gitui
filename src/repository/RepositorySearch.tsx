@@ -18,6 +18,7 @@ export function RepositorySearch(p: {
   w: Workbench;
 }) {
   const w = p.w;
+  const compact = signal(false);
   const key = "Search in Repository";
   const options = signal<SearchOptions>(
     w.lastSearch?.options ?? {
@@ -123,12 +124,13 @@ export function RepositorySearch(p: {
       <View class="absolute inset-0" style={shade()} onPress={close} />
       <View
         class="absolute gap-2 p-3 shadow-lg"
+        onLayout={(e) => compact.set(e.bounds.size.width < 680)}
         style={{
           ...surface("popover"),
           top: 54,
           left: "16%",
           right: "16%",
-          height: Math.min(680, 225 + rows().length * 34 + groups().size * 30),
+          height: Math.min(680, 190 + rows().length * 34 + groups().size * 30),
           maxHeight: "77%",
         }}
       >
@@ -152,7 +154,34 @@ export function RepositorySearch(p: {
               onChange={(e) => update({ query: e.value })}
             />
           </PaletteField>
+          <View class="flex-row gap-2 items-center">
+            <Check
+              small
+              name="Match case"
+              hint="Match case"
+              label={compact() ? "Aa" : "Match case"}
+              checked={options().matchCase}
+              action={() => update({ matchCase: !options().matchCase })}
+            />
+            <Check
+              small
+              name="Whole word"
+              hint="Whole word"
+              label={compact() ? "[ab]" : "Whole word"}
+              checked={options().word}
+              action={() => update({ word: !options().word })}
+            />
+            <Check
+              small
+              name="Include untracked"
+              hint="Include untracked"
+              label={compact() ? "+?" : "Include untracked"}
+              checked={options().untracked}
+              action={() => update({ untracked: !options().untracked })}
+            />
+          </View>
           <Button
+            primary={!busy()}
             label={busy() ? "Cancel" : "Search"}
             disabled={!options().query}
             action={() => (busy() ? w.cancel(key) : search())}
@@ -162,26 +191,6 @@ export function RepositorySearch(p: {
         <View class="flex-row items-center gap-2">
           {filter("folder", "Relative folder")}
           {filter("extension", "File extension")}
-        </View>
-        <View class="flex-row gap-3 items-center">
-          <Check
-            small
-            label="Match case"
-            checked={options().matchCase}
-            action={() => update({ matchCase: !options().matchCase })}
-          />
-          <Check
-            small
-            label="Whole word"
-            checked={options().word}
-            action={() => update({ word: !options().word })}
-          />
-          <Check
-            small
-            label="Include untracked"
-            checked={options().untracked}
-            action={() => update({ untracked: !options().untracked })}
-          />
         </View>
         <If when={busy() || !!error()}>
           <If when={!!error() && !busy()}>
