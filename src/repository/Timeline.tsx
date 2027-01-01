@@ -484,6 +484,7 @@ export function Timeline(p: { w: Workbench }) {
                   }
                 >
                   <FilterChip
+                    size="sm"
                     label={t(tab())}
                     valueText={count() && wide() ? String(count()) : null}
                     cleanable={false}
