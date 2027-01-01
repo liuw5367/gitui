@@ -88,7 +88,7 @@ test("repository switches keep only independent input drafts", async () => {
   expect(app.value("Draft")).toBe("draft one");
 });
 
-test("commit message textarea preserves multiline text and external updates", async () => {
+test("commit message input preserves multiline text and external updates", async () => {
   const app = await open("./GalleryPreview.tsx", { platform: "macos", width: 940, height: 600 });
   await app.press("Commit Editor");
   const body = "fix: title\n\nFirst line\nSecond line\n";

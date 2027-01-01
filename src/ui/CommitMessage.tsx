@@ -1,4 +1,8 @@
-import { Textarea, type TextareaRef } from "nsh-ui";
+import { Input } from "nsh/base";
+import { signal, View } from "nsh";
+import type { InputRef } from "nsh/types";
+import { uiFamily } from "../design/appearance";
+import { colors, type } from "../design/theme";
 
 export function CommitMessage(p: {
   value: string;
@@ -6,26 +10,52 @@ export function CommitMessage(p: {
   label: string;
   height: number;
   edit: (text: string) => void;
-  bind?: (node: TextareaRef) => void;
+  bind?: (node: InputRef) => void;
   focus?: () => void;
   blur?: () => void;
 }) {
+  const focused = signal(false);
   return (
-    <Textarea
-      ref={(node) => p.bind?.(node)}
-      size="md"
-      autoCorrect={false}
-      accessibilityLabel={p.label}
-      placeholder={p.placeholder}
-      value={p.value}
-      onFocus={() => p.focus?.()}
-      onBlur={() => p.blur?.()}
-      onChange={(e) => p.edit(e.value)}
+    <View
       style={{
         height: p.height,
         minHeight: 0,
         flexShrink: 1,
+        borderRadius: 6,
+        borderWidth: 1,
+        borderColor: focused() ? colors().accent : colors().line,
+        backgroundColor: "#FFFFFF",
       }}
-    />
+    >
+      <Input
+        ref={(node) => p.bind?.(node)}
+        multiline
+        scrollbar={false}
+        autoCorrect={false}
+        accessibilityLabel={p.label}
+        placeholder={p.placeholder}
+        value={p.value}
+        onFocus={() => {
+          focused.set(true);
+          p.focus?.();
+        }}
+        onBlur={() => {
+          focused.set(false);
+          p.blur?.();
+        }}
+        onChange={(e) => p.edit(e.value)}
+        style={{
+          flex: 1,
+          minHeight: 0,
+          padding: 8,
+          color: "#202329",
+          placeholderColor: "#626A75",
+          caretColor: "#0071E3",
+          selectionColor: "#DCEBFF",
+          fontFamily: uiFamily(),
+          fontSize: type.body,
+        }}
+      />
+    </View>
   );
 }
