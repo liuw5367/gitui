@@ -15,11 +15,13 @@ export function DateExample() {
       />
       <Label bold text="DatePicker" />
       <DatePicker
+        style={{ width: 250 }}
         accessibilityLabel="Example single date"
         defaultValue="2026-12-10"
         dateFormat="%Y-%m-%d"
       />
       <DatePicker
+        style={{ width: 250 }}
         accessibilityLabel="Example date range"
         range
         defaultValue={["2026-12-10", "2026-12-20"]}

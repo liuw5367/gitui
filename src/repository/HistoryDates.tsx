@@ -39,9 +39,10 @@ export function HistoryDates(p: {
         />
       </View>
       <View class="flex-row items-center gap-1">
+        {/* 弹窗最小宽度跟随输入框，按单月日历宽度布置，右侧留给输入方式。 */}
         <If when={!manual()}>
           <DatePicker
-            class="flex-1"
+            style={{ width: 222, flexShrink: 1 }}
             size="sm"
             placement={p.sideways ? "left" : "bottom"}
             align={p.sideways ? "center" : "start"}
@@ -85,7 +86,7 @@ export function HistoryDates(p: {
         </If>
         <Button
           small
-          compact={!manual()}
+          labelSize="small"
           icon={manual() ? undefined : "Keyboard"}
           label={manual() ? "Pick date range" : "Type dates"}
           action={() => manual.set(!manual())}
