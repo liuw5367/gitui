@@ -1,9 +1,7 @@
 import { t } from "../settings/i18n";
 import { context, effect, View } from "nsh";
-import { ThemeScope, Toaster, toast, setTranslator } from "nsh-ui";
+import { Toaster, toast, setTranslator } from "nsh-ui";
 import type { JSX } from "nsh/types";
-import { colors } from "../design/theme";
-import { appearance } from "../design/appearance";
 import { Button } from "./Controls";
 
 export type FeedbackKind = "success" | "warning" | "error";
@@ -38,20 +36,9 @@ export function Feedback(p: { render: () => JSX.Element }) {
   };
   return (
     <FeedbackContext.Provider value={notify}>
-      <ThemeScope
-        class="flex-1"
-        tokens={
-          appearance().systemAccent
-            ? {
-                primary: colors().accent,
-                "primary-foreground": colors().contrast,
-                ring: colors().accent,
-              }
-            : {}
-        }
-      >
+      <View class="flex-1">
         <Content />
-      </ThemeScope>
+      </View>
       <Toaster
         timer
         visibleToasts={1}

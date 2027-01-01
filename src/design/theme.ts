@@ -60,12 +60,23 @@ function mix(from: string, to: string, weight: number) {
   );
 }
 
+// 系统强调色可能较浅，按相对亮度选择对比文字。
+export function accentContrast(color: string) {
+  const channels = [1, 3, 5].map((i) => {
+    const value = parseInt(color.slice(i, i + 2), 16) / 255;
+    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+  });
+  const luminance = channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722;
+  return luminance > 0.179 ? "#101010" : "#FFFFFF";
+}
+
 export function palette(night: boolean, system?: string | null) {
   const base = night ? dark : light;
   const accent = system || base.accent;
   const selected = system ? mix(base.canvas, accent, night ? 0.26 : 0.14) : base.selected;
   return {
     ...base,
+    contrast: system ? accentContrast(system) : base.contrast,
     accent,
     selected,
     accentHover: mix(accent, night ? "#FFFFFF" : "#000000", 0.14),

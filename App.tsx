@@ -4,6 +4,7 @@ import { appName } from "./src/appInfo";
 import { installMenu, browserMenu } from "./src/settings/menu";
 import { settingsOpen } from "./src/settings/shortcuts";
 import { layout } from "./src/design/theme";
+import { installUiTheme } from "./src/design/uiTheme";
 import { Feedback } from "./src/ui/Feedback";
 import { cleanup, keymap, mount, signal } from "nsh";
 import { Application, Window } from "nsh/desktop";
@@ -11,6 +12,7 @@ import { openGallery } from "./src/ui/Gallery";
 import { Browser, exitGuard } from "./src/repository/Browser";
 
 function App() {
+  installUiTheme();
   if (!isolatedStorage()) startDiagnostics();
   Application.setQuitMode("lastWindowClosed");
   const visible = signal(true);
