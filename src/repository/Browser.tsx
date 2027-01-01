@@ -481,11 +481,11 @@ export function Browser() {
               marginRight: -layout.pickerGutter,
               height: Math.min(
                 current() ? 340 : 480,
-                entries().length * (current() ? 48 : 60) +
+                entries().length * (current() ? 50 : 62) +
                   (entries().length ? (current() ? 30 : 60) : 0),
               ),
             }}
-            estimatedItemSize={current() ? 46 : 54}
+            estimatedItemSize={current() ? 48 : 56}
             each={entries()}
             keyExtractor={(path) => path}
             ref={(node) => nav.bind(node)}
@@ -520,7 +520,7 @@ export function Browser() {
                     </View>
                   </If>
                   <View
-                    class="flex-row items-center pr-1 mb-0.5 rounded-md hover:bg-black/5 dark:hover:bg-white/10"
+                    class="flex-row items-center pr-1 mb-1 rounded-md hover:bg-black/5 dark:hover:bg-white/10"
                     style={{
                       backgroundColor: path() === nav.active() ? colors().selected : undefined,
                     }}
