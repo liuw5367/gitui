@@ -142,6 +142,7 @@ export function QuickFile(p: {
               class="flex-row items-center gap-2 px-2 rounded-md hover:bg-black/5 dark:hover:bg-white/10"
               role="button"
               accessibilityLabel={"Open " + file().path}
+              testID={file().path === nav.active()?.path ? "active-search-result" : undefined}
               tooltip={<Hint literal label={file().path} />}
               onPress={() => p.open(file(), target().line)}
               style={{

@@ -121,3 +121,41 @@ await app.press("Include untracked")
 await app.keyboard.press("Enter")
 await app.waitFor("src/shell/Panel.tsx:1")
 """, {"ROOT":f.repo}, shots),env=f.env)
+
+def arrows(shots=False):
+    with Fixture() as f:
+        run_steps(render("""
+await app.setViewport(760,480)
+await app.type("Repository path","ROOT")
+await app.press("Open")
+await app.waitFor("Update workspace")
+const move = async (field, text) => {
+  await app.waitFor("id:active-search-result")
+  const start = app.layout("id:active-search-result")!.y
+  await app.keyboard.press("ArrowDown")
+  await app.waitUntil(()=>app.layout("id:active-search-result")!.y > start)
+  await app.keyboard.press("ArrowUp")
+  await app.waitUntil(()=>app.layout("id:active-search-result")!.y === start)
+  await app.keyboard.press("x")
+  await app.waitUntil(()=>app.value(field)===text+"x")
+  await app.keyboard.press("Backspace")
+}
+await app.keyboard.press("mod+p")
+await app.waitFor("Find Action")
+await move("Find Action","")
+await app.keyboard.press("mod+o")
+await app.waitFor("Open src/shell/App.tsx")
+await move("Find file by name","")
+await app.keyboard.press("mod+shift+f")
+await app.type("Search in Repository","const")
+await app.keyboard.press("Enter")
+await app.waitFor("src/shell/App.tsx:2")
+await move("Search in Repository","const")
+await app.type("File extension","tsx")
+await app.keyboard.press("Enter")
+await app.waitFor("src/shell/App.tsx:2")
+await app.keyboard.press("ArrowDown")
+SHOT palette-arrows
+await app.keyboard.press("Enter")
+await app.waitFor("Ln 2, Col 6")
+""", {"ROOT": f.repo}, shots), env=f.env)

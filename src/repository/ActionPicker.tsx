@@ -90,6 +90,7 @@ export function ActionPicker(p: {
             <View
               role="button"
               accessibilityLabel={"Run " + row().title}
+              testID={nav.active()?.id === row().id ? "active-search-result" : undefined}
               class="flex-row items-center gap-2 px-2 rounded-md hover:bg-black/5 dark:hover:bg-white/10"
               style={{
                 height: 30,

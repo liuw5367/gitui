@@ -124,6 +124,8 @@ export function RepositorySearch(p: {
     return (
       <Input
         accessibilityLabel={label}
+        onFocus={nav.onFocus}
+        onBlur={nav.onBlur}
         placeholder={t(label)}
         value={options()[name]}
         style={{ ...dialogField(), flex: 1 }}
@@ -296,6 +298,7 @@ export function RepositorySearch(p: {
                 class="flex-row items-center gap-2 px-2 rounded-md hover:bg-black/5 dark:hover:bg-white/10"
                 role="button"
                 accessibilityLabel={hit().path + ":" + hit().line}
+                testID={hit() === nav.active() ? "active-search-result" : undefined}
                 tooltip={<Hint literal label={hit().path} />}
                 onPress={() => open(hit())}
                 style={{

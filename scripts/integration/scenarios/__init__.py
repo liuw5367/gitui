@@ -3,6 +3,7 @@ from . import diff, file_menu, history, navigation, output, repos, stress, toolb
 
 SCENARIOS = {
     "history-dates": ("日期范围选择、手动输入与快捷日期", history.dates),
+    "search-arrows": ("搜索框保留焦点并用方向键选择结果", repos.arrows),
     "repo-search": ("分支创建与全文搜索", repos.search),
     "write-undo": ("撤销本地提交", write.undo_commit),
     "workspace": ("工作区、暂存与提交详情", workspace.run),
