@@ -469,16 +469,17 @@ export function Browser() {
               />
             </If>
             <Button
+              compact={!!current()}
+              icon={current() ? "ArrowRight" : undefined}
               label="Open"
               disabled={!openTarget() || busy() || scanning()}
               action={() => openResult(openTarget() ?? "")}
             />
-          </View>
-          <View class="flex-row gap-2 items-center">
             <SelectControl
               compact
               label="Repository status"
-              width={140}
+              width={filter() === "All" ? (chinese() ? 86 : 62) : 100}
+              popupWidth={142}
               value={filter()}
               items={filters.map((value, i) => ({
                 value,
@@ -501,19 +502,19 @@ export function Browser() {
                 revision.update((n) => n + 1);
               }}
             />
-            <If when={filter() !== "All"}>
-              <Label
-                size="meta"
-                tone="muted"
-                text={
-                  entries().length +
-                  " / " +
-                  candidates().length +
-                  (progress() ? " · " + t("Loading…") + " " + progress() : "")
-                }
-              />
-            </If>
           </View>
+          <If when={filter() !== "All"}>
+            <Label
+              size="meta"
+              tone="muted"
+              text={
+                entries().length +
+                " / " +
+                candidates().length +
+                (progress() ? " · " + t("Loading…") + " " + progress() : "")
+              }
+            />
+          </If>
           <If when={busy()}>
             <Label text={t("Opening repository…")} tone="muted" />
           </If>
