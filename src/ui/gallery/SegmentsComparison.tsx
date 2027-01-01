@@ -1,6 +1,6 @@
 import { signal, token, View } from "nsh";
 import { ThemeScope } from "nsh-ui";
-import { Label, Segments } from "../Controls";
+import { Label, SegmentGroup, segmentTokens } from "../Controls";
 
 // 三组共用选择，便于对照相同状态下的边框和背景。
 export function SegmentsComparison() {
@@ -16,12 +16,7 @@ export function SegmentsComparison() {
             <ThemeScope
               tokens={
                 index() === 1
-                  ? {
-                      "toggle-pressed": token("primary").slice(0, 7) + "1a",
-                      "toggle-pressed-border": token("primary").slice(0, 7) + "b3",
-                      "toggle-pressed-foreground": token("foreground"),
-                      "toggle-radius": "6px",
-                    }
+                  ? segmentTokens()
                   : index() === 2
                     ? {
                         "toggle-outline-border": "transparent",
@@ -49,7 +44,7 @@ export function SegmentsComparison() {
                         : {}),
                     }}
                   >
-                    <Segments
+                    <SegmentGroup
                       label={name() + " workspace"}
                       options={["Changes", "Branches", "Files"]}
                       value={workspace()}
@@ -80,7 +75,7 @@ export function SegmentsComparison() {
                         : undefined
                     }
                   >
-                    <Segments
+                    <SegmentGroup
                       label={name() + " density"}
                       options={["Compact", "Default", "Relaxed"]}
                       value={appearance()}
@@ -104,7 +99,7 @@ export function SegmentsComparison() {
                         : undefined
                     }
                   >
-                    <Segments
+                    <SegmentGroup
                       label={name() + " diff"}
                       options={["Unified", "Split"]}
                       value={mode()}

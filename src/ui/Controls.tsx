@@ -1,6 +1,6 @@
 import type { JSX } from "nsh/types";
 import { monoFamily } from "../platform";
-import { Button as ActionButton, ToggleGroup, ToggleGroupItem, Tooltip } from "nsh-ui";
+import { Button as ActionButton, ToggleGroup, ToggleGroupItem, Tooltip, ThemeScope } from "nsh-ui";
 import { Spinner } from "./Spinner";
 import { uiFamily } from "../design/appearance";
 import { t } from "../settings/i18n";
@@ -199,7 +199,7 @@ export function Button(p: {
   );
 }
 
-export function Segments(p: {
+type SegmentsProps = {
   label: string;
   options: string[];
   value: string;
@@ -209,7 +209,29 @@ export function Segments(p: {
   spacing?: number;
   shortcuts?: Record<string, string>;
   badge?: { item: string; text: string; hint: string; warning: boolean };
-}) {
+};
+
+// 选中背景和边框跟随应用或系统强调色，范围仅限分段控件。
+export function segmentTokens() {
+  const accent = colors().accent;
+  return {
+    "toggle-pressed": accent + "1a",
+    "toggle-pressed-border": accent + "b3",
+    "toggle-pressed-foreground": colors().ink,
+    "toggle-radius": "6px",
+  };
+}
+
+export function Segments(p: SegmentsProps) {
+  return (
+    <ThemeScope class="w-full" tokens={segmentTokens()}>
+      <SegmentGroup {...p} />
+    </ThemeScope>
+  );
+}
+
+// Gallery 也使用同一组控件，便于对照官方样式和局部主题。
+export function SegmentGroup(p: SegmentsProps) {
   return (
     <ToggleGroup
       accessibilityLabel={p.label}
