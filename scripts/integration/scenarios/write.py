@@ -222,7 +222,7 @@ await app.waitUntil(() => app.texts().includes("Commit & Push succeeded"))
         assert "extra" in f.file.read_text()
 
 
-    # 干净工作区仍能打开两种推送确认，取消后远端保持不变。
+    # 强推需要确认，取消后可从主按钮直接推送到临时远端。
     with Fixture() as f:
         f.git("add", ".")
         f.git("commit", "-qm", "Baseline")
@@ -239,18 +239,18 @@ await app.waitFor("Local only · 2")
 await app.press("Cancel")
 await app.waitFor("Push 2↑")
 await app.waitFor("Push commits")
-await app.press("Push commits")
-await app.waitFor("Push to remote")
-await app.press("Cancel")
 await app.press("Commit options")
 await app.chooseMenuItem("Force push with lease…")
 await app.waitFor("Force push")
 await app.waitFor("Local only · 2")
 await app.press("Cancel")
+await app.press("Push commits")
+await app.waitFor("Push succeeded")
+await app.waitFor("Commit changes")
 """)
         assert not f.git_strip("status", "--porcelain")
         assert f.git_strip("rev-parse", "HEAD") != before
-        assert f.git_strip("--git-dir=" + str(remote), "rev-parse", "main") == before
+        assert f.git_strip("--git-dir=" + str(remote), "rev-parse", "main") == f.git_strip("rev-parse", "HEAD")
 
 
 def actions(shots=False):

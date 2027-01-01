@@ -8,6 +8,7 @@ import { t } from "../settings/i18n";
 
 export type CommitOptions = {
   disabled: boolean;
+  upstream: string;
   ahead: number;
   canForce: boolean;
   commitPush: (force: boolean) => void;
@@ -38,7 +39,11 @@ export function CommitBar(p: {
         accessibilityState={{ busy: !!p.loading, disabled: disabled() }}
         disabled={disabled()}
         tooltip={
-          !pushOnly() && p.disabled && p.reason ? <Hint literal label={p.reason} /> : undefined
+          pushOnly() ? (
+            <Hint literal label={p.options!.upstream} />
+          ) : p.disabled && p.reason ? (
+            <Hint literal label={p.reason} />
+          ) : undefined
         }
         accessibilityLabel={
           pushOnly() ? "Push commits" : p.amend ? "Amend commit" : "Commit changes"

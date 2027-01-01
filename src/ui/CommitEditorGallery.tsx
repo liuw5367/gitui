@@ -59,6 +59,7 @@ export function CommitEditorGallery() {
         <CommitBar
           options={{
             disabled: state() === "Busy",
+            upstream: "origin/main",
             ahead: state() === "Ahead" ? 2 : 0,
             canForce: true,
             commitPush: (force) =>

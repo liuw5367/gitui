@@ -47,17 +47,23 @@ export function commitOptions(
   const remote = w.current()?.remote;
   if (!remote) return;
   const target = request(w, "Push to", remote);
+  const destination = target.ref?.destination;
+  if (!destination?.startsWith("refs/heads/")) return;
   const ahead = trackingCounts(target.ref?.tracking ?? "").ahead;
   return {
+    upstream: remote + "/" + destination.slice("refs/heads/".length),
     ahead: w.commitState() && !w.errors().Changes && !w.files().length ? Number(ahead ?? 0) : 0,
     disabled:
       !w.canNavigate() ||
       !!w.pending() ||
       w.busy().includes("Changes") ||
       !w.remotes().includes(remote),
-    canForce: !!target.ref?.destination?.startsWith("refs/heads/") && !!target.lease,
+    canForce: !!target.lease,
     commitPush: (force) => commitPush(force ? target : "push"),
-    push: (forceInitially) => w.syncDialog.set({ ...target, forceInitially }),
+    push: (force) => {
+      if (force) w.syncDialog.set({ ...target, forceInitially: true });
+      else run(w, { ...target, action: "Push" });
+    },
   };
 }
 
