@@ -105,15 +105,13 @@ export function fieldStyle(surface: "sidebar" | "canvas" = "sidebar") {
 // 路径、引用和提交信息按原文换行，避免与界面翻译键重名。
 export function Hint(p: { label: string; shortcut?: string; literal?: boolean }) {
   return (
-    <Tooltip style={{ maxWidth: 436 }}>
-      {(p.literal ? p.label : t(p.label)) + (p.shortcut ? "  " + p.shortcut : "")}
-    </Tooltip>
+    <Tooltip>{(p.literal ? p.label : t(p.label)) + (p.shortcut ? "  " + p.shortcut : "")}</Tooltip>
   );
 }
 
 // 工具栏图标按钮共用相同悬停、按压反馈和紧凑尺寸，Button 与 MenuButton 不各自维护样式。
 export const iconHoverClass =
-  "hover:bg-foreground/8 dark:hover:bg-foreground/12 active:bg-foreground/15";
+  "hover:bg-foreground/7 dark:hover:bg-foreground/10 active:bg-foreground/13";
 export const iconButtonClass = "flex-row items-center justify-center rounded-md " + iconHoverClass;
 export const iconButtonStyle = () => ({
   width: layout.button,
