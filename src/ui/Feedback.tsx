@@ -2,6 +2,7 @@ import { t } from "../settings/i18n";
 import { context, effect, View } from "nsh";
 import { ThemeScope, Toaster, toast, setTranslator } from "nsh-ui";
 import type { JSX } from "nsh/types";
+import { colors } from "../design/theme";
 import { Button } from "./Controls";
 
 export type FeedbackKind = "success" | "warning" | "error";
@@ -47,7 +48,18 @@ export function Feedback(p: { render: () => JSX.Element }) {
           "toast-max-width": 440,
         }}
       >
-        <Content />
+        <ThemeScope
+          class="flex-1"
+          tokens={{
+            primary: colors().accent,
+            "primary-foreground": colors().contrast,
+            border: colors().line,
+            foreground: colors().ink,
+            background: colors().canvas,
+          }}
+        >
+          <Content />
+        </ThemeScope>
         <Toaster
           timer={false}
           visibleToasts={1}
