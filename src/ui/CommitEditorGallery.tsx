@@ -56,6 +56,12 @@ export function CommitEditorGallery() {
           <Label tone="negative" text="Pre-commit hook rejected the commit" />
         </If>
         <CommitBar
+          options={{
+            disabled: state() === "Busy",
+            canForce: true,
+            commitPush: () => note.set("Commit and Push requested"),
+            push: (force) => note.set(force ? "Force push requested" : "Push requested"),
+          }}
           amend={amend()}
           disabled={disabled()}
           loading={state() === "Busy"}
@@ -64,12 +70,6 @@ export function CommitEditorGallery() {
         <View class="flex-row gap-1">
           <Button small label="Clear" action={() => value.set("")} />
           <Button small label="Template" action={() => value.set("feat: \n\nDetails\n")} />
-          <Button
-            small
-            label="Commit and Push"
-            disabled={disabled() || amend()}
-            action={() => note.set("Push requested")}
-          />
         </View>
         <Label tone="muted" text={note()} />
       </View>

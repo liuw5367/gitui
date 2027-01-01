@@ -1,5 +1,5 @@
 import type { GroupCheck } from "../ui/files/FileTree";
-import { DraftPush } from "./Sync";
+import { commitOptions } from "./Sync";
 import { commitWarnings, ReviewWarnings, type Warning } from "../git/commitWarnings";
 import { containingBranches } from "../git/refs";
 import { splitPreference } from "../ui/split";
@@ -564,23 +564,17 @@ export function Draft(p: { w: Workbench; group: string; groupCheck: GroupCheck |
           </View>
         )}
       </If>
-      <View class="flex-row items-center gap-1">
-        <View class="flex-1">
-          <CommitBar
-            loading={
-              w.operations()[0]?.state === "Running" &&
-              ["Commit", "Commit & Push", "Amend"].includes(w.operations()[0].label)
-            }
-            amend={!!amend()}
-            disabled={disabled()}
-            reason={reason()}
-            submit={submit}
-          />
-        </View>
-        <If when={!amend() && !!w.current()?.remote}>
-          <DraftPush w={w} commitDisabled={disabled()} commitPush={() => submitMode(true)} />
-        </If>
-      </View>
+      <CommitBar
+        options={amend() ? undefined : commitOptions(w, () => submitMode(true))}
+        loading={
+          w.operations()[0]?.state === "Running" &&
+          ["Commit", "Commit & Push", "Amend"].includes(w.operations()[0].label)
+        }
+        amend={!!amend()}
+        disabled={disabled()}
+        reason={reason()}
+        submit={submit}
+      />
     </View>
   );
 }

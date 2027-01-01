@@ -10,8 +10,8 @@ import { t } from "../settings/i18n";
 import { shortSha } from "../git/parse";
 import { Scroll, View, signal, effect } from "nsh";
 import { Input } from "nsh/base";
-import { MenuTrigger } from "../ui/MenuTrigger";
-import { colors, layout } from "../design/theme";
+import type { CommitOptions } from "../ui/CommitBar";
+import { colors } from "../design/theme";
 import { SelectControl, Button, Label } from "../ui/Controls";
 import { Icon } from "../ui/Icon";
 import { previewSync, refDestinations, sync, type SyncAction, type SyncRequest } from "../git/sync";
@@ -39,41 +39,20 @@ function request(
   };
 }
 
-export function DraftPush(p: { w: Workbench; commitDisabled: boolean; commitPush: () => void }) {
-  const w = p.w;
-  const remote = () => w.current()?.remote;
-  const locked = () =>
-    !!w.writing() ||
-    !!w.pending() ||
-    w.busy().includes("Changes") ||
-    !w.remotes().includes(remote() ?? "");
-  const canForce = () =>
-    !!w.current()?.destination?.startsWith("refs/heads/") &&
-    !!remote() &&
-    !!request(w, "Push to", remote()!).lease;
-  return (
-    <View style={{ borderWidth: 1, borderColor: colors().line, borderRadius: layout.radius }}>
-      <MenuTrigger
-        accessibilityLabel="Commit options"
-        text={t("Push")}
-        height={layout.button - 2}
-        tone="accent"
-        disabled={locked()}
-        items={[
-          ...(!p.commitDisabled ? [{ id: "commit", label: t("Commit and Push") }] : []),
-          { id: "push", label: t("Push") },
-          { id: "force", label: t("Force push with lease…"), disabled: !canForce() },
-        ]}
-        onSelect={({ id }) => {
-          const target = remote();
-          if (!target || locked()) return;
-          if (id === "commit" && !p.commitDisabled) p.commitPush();
-          if (id === "push" || (id === "force" && canForce()))
-            w.syncDialog.set({ ...request(w, "Push to", target), forceInitially: id === "force" });
-        }}
-      />
-    </View>
-  );
+export function commitOptions(w: Workbench, commitPush: () => void): CommitOptions | undefined {
+  const remote = w.current()?.remote;
+  if (!remote) return;
+  const target = request(w, "Push to", remote);
+  return {
+    disabled:
+      !!w.writing() ||
+      !!w.pending() ||
+      w.busy().includes("Changes") ||
+      !w.remotes().includes(remote),
+    canForce: !!target.ref?.destination?.startsWith("refs/heads/") && !!target.lease,
+    commitPush,
+    push: (forceInitially) => w.syncDialog.set({ ...target, forceInitially }),
+  };
 }
 
 export function SyncMenu(p: { w: Workbench; available: () => boolean }) {
