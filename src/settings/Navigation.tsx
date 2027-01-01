@@ -40,6 +40,7 @@ export function Navigation(p: {
           <ThemeScope
             class="w-full"
             tokens={{
+              "tabs-line-border": "transparent",
               "tabs-line-selected": colors().accent,
               "tabs-line-selected-foreground": colors().contrast,
               "tabs-trigger-foreground": colors().ink,
