@@ -1019,9 +1019,9 @@ export function FileTree(p: {
                   size="meta"
                   tone={row().heading ? "muted" : statusTone(row().file?.status)}
                   bold={row().root}
-                  grow={!row().stats}
+                  grow={!row().summary}
                 />
-                <If when={!!row().stats && row().count !== undefined}>
+                <If when={!!row().summary && row().count !== undefined}>
                   <Label text={String(row().count)} size="small" tone="muted" />
                 </If>
                 <If when={dropTarget()?.id === row().id}>
@@ -1047,15 +1047,15 @@ export function FileTree(p: {
                 <If when={row().active}>
                   <Label text={t("Active")} size="small" tone="accent" />
                 </If>
+                <If when={!!row().summary}>
+                  <View class="flex-1" />
+                </If>
                 <If when={row().stats}>
                   {(stats) => (
-                    <>
-                      <View class="flex-1" />
-                      <ChangeStats summary added={stats().added} deleted={stats().deleted} />
-                    </>
+                    <ChangeStats summary added={stats().added} deleted={stats().deleted} />
                   )}
                 </If>
-                <If when={!row().stats && row().count !== undefined}>
+                <If when={!row().summary && row().count !== undefined}>
                   <Label text={String(row().count)} size="small" tone="muted" />
                 </If>
                 <If when={row().file}>

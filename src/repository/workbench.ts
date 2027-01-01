@@ -59,7 +59,7 @@ import {
 } from "../git/history";
 import type { Commit } from "../git/parse";
 import { references, type Ref } from "../git/refs";
-import { partition, segments, selectedLines, type Split } from "./hunkLists";
+import { partition, segments, selectedLines, splitCounts, type Split } from "./hunkLists";
 import { sliceId } from "../ui/files/tree";
 import { nextChange, defaults, loadLists, reconcile, saveLists } from "./changelists";
 import { signal } from "nsh";
@@ -1824,10 +1824,8 @@ export class Workbench extends Session {
         if (file.source === "conflict") conflicts.push(file);
         else if (file.source === "untracked" && !owners.has(file.path)) untracked.push(file);
         else if (this.splits().has(file.path)) {
-          for (const list of this.splits().get(file.path)!.groups.keys())
-            buckets
-              .get(list)
-              ?.push({ ...file, listSlice: list, added: undefined, deleted: undefined });
+          for (const [list, counts] of splitCounts(this.splits().get(file.path)!))
+            buckets.get(list)?.push({ ...file, listSlice: list, ...counts });
         } else if (file.source !== "commit")
           buckets.get(owners.get(file.path) ?? "default")?.push(file);
       }

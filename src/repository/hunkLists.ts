@@ -9,6 +9,24 @@ export type Split = {
   groups: Map<string, number[]>;
   total: number;
 };
+
+// 分组只统计分配给该列表的增删行，避免同一文件跨列表时重复计数。
+export function splitCounts(split: Split) {
+  const lines = new Map(
+    parsePatch(split.preview).blocks.flatMap((block) =>
+      block.lines.map((line) => [line.id, line.raw[0]] as const),
+    ),
+  );
+  return new Map(
+    [...split.groups].map(([list, ids]) => [
+      list,
+      {
+        added: ids.filter((id) => lines.get(id) === "+").length,
+        deleted: ids.filter((id) => lines.get(id) === "-").length,
+      },
+    ]),
+  );
+}
 function fingerprint(text: string) {
   let a = 2166136261,
     b = 5381;

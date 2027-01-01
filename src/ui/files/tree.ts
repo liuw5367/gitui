@@ -23,6 +23,7 @@ export interface Group {
 }
 export interface Row {
   heading?: boolean;
+  summary?: boolean;
   stats?: { added: number; deleted: number };
   listId?: string;
   active?: boolean;
@@ -162,6 +163,7 @@ export function rows(
       id,
       listId: group.listId,
       active: group.active,
+      summary: group.summary,
       custom: group.custom,
       title: group.title,
       depth: 0,
@@ -172,15 +174,16 @@ export function rows(
         : group.heading
           ? undefined
           : count,
-      stats: group.summary
-        ? group.files.reduce(
-            (sum, f) => ({
-              added: sum.added + (f.added ?? 0),
-              deleted: sum.deleted + (f.deleted ?? 0),
-            }),
-            { added: 0, deleted: 0 },
-          )
-        : undefined,
+      stats:
+        group.summary && group.files.some((f) => f.added !== undefined || f.deleted !== undefined)
+          ? group.files.reduce(
+              (sum, f) => ({
+                added: sum.added + (f.added ?? 0),
+                deleted: sum.deleted + (f.deleted ?? 0),
+              }),
+              { added: 0, deleted: 0 },
+            )
+          : undefined,
       open: !group.heading && files.length ? !group.custom || open(id) : undefined,
       root: true,
     });

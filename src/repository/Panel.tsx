@@ -126,7 +126,7 @@ export function Panel(p: { openLinked: (path: string) => void; w: Workbench; wid
   }
   const groups = computed(() =>
     changes()
-      ? changeGroups()
+      ? changeGroups().map((group) => ({ ...group, summary: true }))
       : commit()
         ? (w.detail().groups ?? [
             {

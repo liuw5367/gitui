@@ -22,6 +22,19 @@ test("changed files heading keeps full counts and line totals while filtering", 
   expect(heading.stats?.deleted).toBe(7);
 });
 
+test("changelist headings retain active state and omit unavailable line totals", () => {
+  const files = status(" M a.ts\0 M b.ts\0");
+  const heading = rows(
+    [{ title: "Changes", listId: "default", active: true, summary: true, files }],
+    "Tree",
+    "",
+    new Set(),
+  )[0];
+  expect(heading.count).toBe(2);
+  expect(heading.active).toBe(true);
+  expect(heading.stats).toBe(undefined);
+});
+
 test("tree chains stop at files and search preserves collapsed IDs", () => {
   const group = [
     { title: "Changes", files: status(" M a/b/c.ts\0 M a/b/sub/e.ts\0 M a/b/sub/f.ts\0") },
