@@ -33,7 +33,14 @@ import {
 } from "./tree";
 import type { Change } from "../../git/parse";
 
+export type GroupCheck = {
+  checked: ReturnType<typeof selectionState>;
+  disabled: boolean;
+  toggle: () => void;
+};
+
 export function FileTree(p: {
+  onActiveCheck?: (value: GroupCheck) => void;
   groups: Group[];
   reviewMode?: {
     active: boolean;
@@ -559,6 +566,23 @@ export function FileTree(p: {
       else next.add(id);
     p.check?.(next, row.members ?? []);
   }
+  // 底部快捷勾选沿用文件树的筛选范围和部分选择规则。
+  effect(() => {
+    const publish = p.onActiveCheck;
+    if (!publish) return;
+    const row = visible().find((item) => item.active);
+    const disabled = !row?.members?.length || !!p.disableCheck || filter() !== query();
+    const checked = row ? mark(row) : false;
+    untracked(() =>
+      publish({
+        checked,
+        disabled,
+        toggle: () => {
+          if (row && !disabled && visible().includes(row) && filter() === query()) toggle(row);
+        },
+      }),
+    );
+  });
   return (
     <View class="flex-1 gap-1">
       <View class="flex-row items-center">

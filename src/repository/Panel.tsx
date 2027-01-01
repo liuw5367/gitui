@@ -27,7 +27,7 @@ import { Branches } from "./Branches";
 import { cleanup, computed, effect, signal, untracked, View } from "nsh";
 import { colors, type } from "../design/theme";
 import { Label, Button, Segments } from "../ui/Controls";
-import { FileTree } from "../ui/files/FileTree";
+import { FileTree, type GroupCheck } from "../ui/files/FileTree";
 import type { Workbench } from "./workbench";
 
 const gutter = 12;
@@ -145,6 +145,7 @@ export function Panel(p: { openLinked: (path: string) => void; w: Workbench; wid
       ? groups().map((g) => ({ ...g, files: g.files.filter((f) => !w.fileReviews().has(f.path)) }))
       : groups(),
   );
+  const activeCheck = signal<GroupCheck | null>(null);
   const reviewList = signal<Change[]>([]);
   const nextReview = () => reviewQueue(reviewList(), w.fileReviews(), w.active()?.path);
   const reviewed = () => !!w.active() && w.fileReviews().has(w.active()!.path);
@@ -993,6 +994,7 @@ export function Panel(p: { openLinked: (path: string) => void; w: Workbench; wid
               : undefined
           }
           error={(Menu) => w.errors.update((old) => ({ ...old, Menu }))}
+          onActiveCheck={changes() && !staging() && !resolving() ? activeCheck.set : undefined}
           onReviewOrder={w.reviewOrder.set}
           revealCurrent={!!w.revealChange()}
           current={currentRow()}
@@ -1036,7 +1038,11 @@ export function Panel(p: { openLinked: (path: string) => void; w: Workbench; wid
       <If when={changes()}>
         <If
           when={resolving()}
-          else={<Each of={[w.lists().active]}>{(id) => <Draft w={w} group={id()} />}</Each>}
+          else={
+            <Each of={[w.lists().active]}>
+              {(id) => <Draft w={w} group={id()} groupCheck={activeCheck()} />}
+            </Each>
+          }
         >
           <View class="gap-1 py-2" testID="conflict-progress">
             <Label

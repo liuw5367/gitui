@@ -283,7 +283,8 @@ def missing_tool(shots=False):
         hook.chmod(0o755)
         f.git("config","core.hooksPath",str(f.folder))
         drive(f,"""
-await app.press("Include work:src/shell/App.tsx")
+await app.press("Toggle active changelist")
+await app.waitUntil(()=>app.texts().some(t=>t.includes("2 included")))
 await app.type("Draft","Keep this draft")
 await app.press("Commit changes")
 await app.waitFor("View errors")

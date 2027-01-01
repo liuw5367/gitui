@@ -1,3 +1,4 @@
+import type { GroupCheck } from "../ui/files/FileTree";
 import { DraftPush } from "./Sync";
 import { commitWarnings, ReviewWarnings, type Warning } from "../git/commitWarnings";
 import { containingBranches } from "../git/refs";
@@ -25,7 +26,7 @@ import { colors } from "../design/theme";
 import type { Workbench } from "./workbench";
 
 // 目录、分组组成稳定键，快速切换时不能把迟到结果写给其他分组。
-export function Draft(p: { w: Workbench; group: string }) {
+export function Draft(p: { w: Workbench; group: string; groupCheck: GroupCheck | null }) {
   const key = "draft.v1:" + JSON.stringify([p.w.repo.root, p.group]);
   const normal = signal("");
   const amendment = signal("");
@@ -318,6 +319,22 @@ export function Draft(p: { w: Workbench; group: string }) {
   return (
     <View class="gap-1">
       <View class="flex-row items-center">
+        <If when={w.lists().staging ? null : p.groupCheck}>
+          {(group) => (
+            <Check
+              label=""
+              name="Toggle active changelist"
+              hint={
+                chinese()
+                  ? "勾选或取消当前变更列表中的匹配项"
+                  : "Toggle matching files in active changelist"
+              }
+              checked={group().checked}
+              disabled={group().disabled || !!w.writing() || w.busy().includes("Changes")}
+              action={() => group().toggle()}
+            />
+          )}
+        </If>
         <View
           role="button"
           accessibilityLabel="Commit preview"
