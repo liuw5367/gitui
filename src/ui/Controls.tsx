@@ -1,7 +1,6 @@
 import type { JSX } from "nsh/types";
 import { monoFamily } from "../platform";
-import { Button as ActionButton, Tooltip } from "nsh-ui";
-import { Tabs, Tab } from "nsh/base";
+import { Button as ActionButton, ToggleGroup, ToggleGroupItem, Tooltip } from "nsh-ui";
 import { Spinner } from "./Spinner";
 import { uiFamily } from "../design/appearance";
 import { t } from "../settings/i18n";
@@ -212,55 +211,48 @@ export function Segments(p: {
   badge?: { item: string; text: string; hint: string; warning: boolean };
 }) {
   return (
-    <Tabs
+    <ToggleGroup
       accessibilityLabel={p.label}
-      class="flex-row p-0.5 gap-0.5"
-      style={{ borderRadius: 8, backgroundColor: colors().chip }}
+      role="radiogroup"
+      size="xs"
+      class="w-full"
+      value={[p.value]}
+      disabled={p.inactive}
+      onChange={({ value }) => {
+        const next = value[0];
+        if (next && !p.inactive && next !== p.disabled && next !== p.value) p.change(next);
+      }}
     >
       <Each of={p.options}>
         {(item) => (
-          <Tab
-            selected={p.value === item()}
+          <ToggleGroupItem
+            value={item()}
             accessibilityLabel={item()}
-            onPress={() => {
-              if (!p.inactive && p.disabled !== item() && p.value !== item()) p.change(item());
-            }}
-            disabled={p.inactive || item() === p.disabled}
+            disabled={item() === p.disabled}
             class={item() === p.badge?.item ? "flex-[1.25]" : "flex-1"}
+            tooltip={
+              item() === p.badge?.item ? (
+                <Hint label={p.badge?.hint ?? ""} shortcut={p.shortcuts?.[item()]} />
+              ) : p.shortcuts?.[item()] ? (
+                <Hint label={item()} shortcut={p.shortcuts[item()]} />
+              ) : undefined
+            }
           >
-            <View
-              tooltip={
-                p.shortcuts?.[item()] ? (
-                  <Hint label={item()} shortcut={p.shortcuts[item()]} />
-                ) : undefined
-              }
-              class="relative w-full flex-row items-center justify-center hover:bg-black/5 dark:hover:bg-white/10 active:opacity-60"
-              style={{
-                height: layout.segment,
-                borderRadius: layout.radius,
-                opacity: item() === p.disabled ? 0.45 : 1,
-                backgroundColor: p.value === item() ? colors().canvas : undefined,
-              }}
-            >
-              <Label text={t(item())} size="meta" bold={p.value === item()} />
-              <If when={item() === p.badge?.item}>
-                <View
-                  testID="segment-count"
-                  class="ml-1 px-1 rounded-md"
-                  style={{ backgroundColor: colors().chip }}
+            {t(item())}
+            <If when={item() === p.badge?.item}>
+              <View testID="segment-count" class="px-1 rounded-md bg-muted">
+                <Text
+                  class={
+                    p.badge?.warning ? "text-xs text-destructive" : "text-xs text-muted-foreground"
+                  }
                 >
-                  <Label
-                    text={p.badge?.text ?? ""}
-                    tone={p.badge?.warning ? "negative" : "muted"}
-                    size="meta"
-                  />
-                  <Hint label={p.badge?.hint ?? ""} />
-                </View>
-              </If>
-            </View>
-          </Tab>
+                  {p.badge?.text ?? ""}
+                </Text>
+              </View>
+            </If>
+          </ToggleGroupItem>
         )}
       </Each>
-    </Tabs>
+    </ToggleGroup>
   );
 }
