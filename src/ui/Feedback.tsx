@@ -61,7 +61,7 @@ export function Feedback(p: { render: () => JSX.Element }) {
           <Content />
         </ThemeScope>
         <Toaster
-          timer={false}
+          timer
           visibleToasts={1}
           offset={{ bottom: 20 }}
           onAutoClose={() => {

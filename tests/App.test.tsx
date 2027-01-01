@@ -30,8 +30,7 @@ test("feedback shows success, warning and error in both appearances", async () =
       ["Error", "Could not copy"],
     ]) {
       await app.press(button);
-      await app.waitFor("Dismiss");
-      await app.waitFor(message);
+      await app.waitUntil(() => app.count("Dismiss") > 0 && app.texts().includes(message));
       await app.press("Dismiss");
       await app.waitUntil(() => !app.count("Dismiss"));
     }
