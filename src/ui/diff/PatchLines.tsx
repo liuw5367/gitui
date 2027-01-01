@@ -11,7 +11,7 @@ export function patchLines(patch: string) {
   const items: {
     key: string;
     label: string;
-    gutter?: string;
+    numbers?: { before?: number; after?: number };
     ids: number[];
     title: boolean;
     added?: boolean;
@@ -28,8 +28,7 @@ export function patchLines(patch: string) {
       for (const line of block.lines)
         items.push({
           key: "Line " + line.id,
-          gutter:
-            String(line.before ?? "").padStart(5) + " " + String(line.after ?? "").padStart(5),
+          numbers: { before: line.before, after: line.after },
           label: line.raw,
           title: false,
           added: line.raw[0] === "+",
@@ -39,7 +38,15 @@ export function patchLines(patch: string) {
   } catch (e) {
     error = String(e);
   }
-  const gutterChars = items.reduce((max, item) => Math.max(max, item.gutter?.length ?? 0), 11);
+  const digits = items.reduce(
+    (max, item) =>
+      Math.max(
+        max,
+        String(item.numbers?.before ?? "").length,
+        String(item.numbers?.after ?? "").length,
+      ),
+    3,
+  );
   function toggle(ids: number[]) {
     const next = new Set(checked());
     const remove = ids.every((id) => next.has(id));
@@ -92,19 +99,30 @@ export function patchLines(patch: string) {
               tooltip={!p.wrap ? <Hint literal label={r().label} /> : undefined}
               onPress={r().ids.length ? () => select(r().ids) : undefined}
             >
-              <If when={!!r().gutter}>
-                <Text
-                  style={{
-                    width: Math.ceil(gutterChars * type.meta * 0.65),
-                    fontFamily: monoFamily,
-                    fontSize: type.meta,
-                    color: colors().muted,
-                    textAlign: "right",
-                    numberOfLines: 1,
-                  }}
+              <If when={r().numbers}>
+                <View
+                  testID={"patch-gutter:" + r().key}
+                  class="flex-row items-start gap-1"
+                  style={{ alignSelf: "flex-start", flexShrink: 0 }}
                 >
-                  {r().gutter ?? ""}
-                </Text>
+                  <Each of={["before", "after"] as const}>
+                    {(side) => (
+                      <Text
+                        style={{
+                          width: Math.ceil(digits * type.meta * 0.65),
+                          fontFamily: monoFamily,
+                          fontSize: type.meta,
+                          fontWeight: 400,
+                          color: colors().muted,
+                          textAlign: "right",
+                          numberOfLines: 1,
+                        }}
+                      >
+                        {String(r().numbers?.[side()] ?? " ")}
+                      </Text>
+                    )}
+                  </Each>
+                </View>
               </If>
               <View testID={"patch-text:" + r().key} class="flex-1">
                 <Label

@@ -15,6 +15,7 @@ test("long patch lines stay in their text column and selection survives wrapping
     () => (app.layout("id:patch-text:Line 6")?.height ?? 0) > (first?.height ?? 0),
   );
   expect(app.layout("id:patch-text:Line 6")?.x).toBe(first?.x);
+  expect(app.layout("id:patch-gutter:Line 6")?.y).toBe(app.layout("id:patch-text:Line 6")?.y);
   await app.press("Block 1");
   await app.waitFor("2 selected");
   await app.press("Block 1");
