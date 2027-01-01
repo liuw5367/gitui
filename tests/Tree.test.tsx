@@ -226,8 +226,8 @@ test("inline menu sections preserve command state and skip empty groups", () => 
   expect(buttonGroups([], [])).toEqual([]);
 });
 
-import { reviewFiles } from "../src/ui/files/tree";
-test("review navigation matches expanded files across filters, modes and groups", () => {
+import { navigationFiles } from "../src/ui/files/tree";
+test("file navigation matches expanded files across filters, modes and groups", () => {
   const groups = [
     {
       title: "Changes",
@@ -240,7 +240,7 @@ test("review navigation matches expanded files across filters, modes and groups"
       const expected = rows(groups, mode, query, new Set(), false).flatMap((r) =>
         r.file && r.file.source !== "conflict" ? [r.file] : [],
       );
-      expect(reviewFiles(groups, mode, query)).toEqual(expected);
+      expect(navigationFiles(groups, mode, query)).toEqual(expected);
     }
 });
 

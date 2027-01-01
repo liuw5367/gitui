@@ -245,8 +245,8 @@ function Preview(p: {
     width() < 650 &&
     !covered() &&
     !mergeHeader() &&
-    w.reviewOrder().length > 1 &&
-    w.reviewOrder().some((f) => f.path === file()?.path);
+    w.fileNavigationOrder().length > 1 &&
+    w.fileNavigationOrder().some((f) => f.path === file()?.path);
   const canJump = () => w.canNavigate() && shortcutEnabled() && !!patch();
   const tracked = () => w.canNavigate() && !covered() && !!file() && showHistory();
   command("fileHistory", () => w.follow(file()), tracked);
@@ -542,11 +542,11 @@ function Preview(p: {
                   narrow={compactNav()}
                   history={showHistory() ? () => w.follow(file()) : undefined}
                   find={patch() ? () => searchOpen.set(!searchOpen()) : undefined}
-                  files={w.reviewOrder()}
+                  files={w.fileNavigationOrder()}
                   current={file()}
                   samePath={w.tab() === "Changes" && w.lists().staging}
                   enabled={shortcutEnabled() && !w.writing()}
-                  open={(f) => w.reviewFile(f)}
+                  open={(f) => w.navigateFile(f)}
                   last={nav.current() === nav.stats().hunks - 1}
                 />
               </If>

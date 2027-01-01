@@ -163,7 +163,7 @@ with tempfile.TemporaryDirectory(dir=TEMP, prefix="gitui-perf-") as directory:
       const preview = w.preview();
       live.retained += w.editorTabs().length + w.editorLocations.size + w.fileDrafts.size
         + w.mergeDrafts.size + w.workViews.size + w.expandedFolders().size
-        + w.resolvedFiles().size + w.operations().length + w.reviewOrder().length
+        + w.resolvedFiles().size + w.operations().length + w.fileNavigationOrder().length
         + w.files().length + w.workingFiles().length + w.detail().files.length
         + Number(!!w.revealChange() || !!w.otherDiff() || !!w.stagingDiff() || !!w.lineSelection())
         + Number(!!preview.media || !!preview.patch || !!preview.text || !!preview.conflict);

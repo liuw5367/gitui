@@ -123,8 +123,8 @@ function byPath(a: { path: string }, b: { path: string }) {
 function matching(files: Change[], query: string) {
   return query ? files.filter((f) => f.path.toLowerCase().includes(query)) : files;
 }
-// 审查顺序与展开整棵树相同，但不创建目录行、成员集合和每个文件的展示对象。
-export function reviewFiles(groups: Group[], mode: Mode, search: string) {
+// 导航顺序与展开整棵树相同，但不创建目录行、成员集合和每个文件的展示对象。
+export function navigationFiles(groups: Group[], mode: Mode, search: string) {
   const query = search.toLowerCase().trim();
   const result: Change[] = [];
   function visit(node: Dir) {

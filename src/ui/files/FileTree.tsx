@@ -25,7 +25,7 @@ import {
   groupKey,
   rowIdentity as identity,
   rows,
-  reviewFiles,
+  navigationFiles,
   type Group,
   type Mode,
   type FileTreeState,
@@ -42,15 +42,9 @@ export type GroupCheck = {
 export function FileTree(p: {
   onActiveCheck?: (value: GroupCheck) => void;
   groups: Group[];
-  reviewMode?: {
-    active: boolean;
-    toggle: () => void;
-    done: Map<string, string>;
-    onOrder: (files: Change[]) => void;
-  };
   folderChanges?: Map<string, FolderSummary>;
   changeMode?: { disabled: boolean; toggle: () => void };
-  onReviewOrder?: (files: Change[]) => void;
+  onNavigationOrder?: (files: Change[]) => void;
   requestFocus?: () => number;
   state?: FileTreeState;
   workViews?: Map<string, FileTreeState>;
@@ -140,7 +134,7 @@ export function FileTree(p: {
   function clearFilters() {
     search("");
   }
-  // 审查顺序遵循当前筛选与目录排序，不受折叠影响。只在有消费者时建立。
+  // 文件导航顺序遵循当前筛选与目录排序，不受折叠影响。只在有消费者时建立。
   const listByFile = computed(() => {
     const index = new Map<string, Group>();
     for (const group of p.groups)
@@ -154,18 +148,12 @@ export function FileTree(p: {
     return groups.some((g) => g.listId) ? (listByFile().get(identity(current)) ?? groups) : groups;
   });
   effect(() => {
-    if (!p.onReviewOrder) return;
+    if (!p.onNavigationOrder) return;
     const group = scope();
     const files = group
-      ? reviewFiles(Array.isArray(group) ? group : [group], mode(), filter())
+      ? navigationFiles(Array.isArray(group) ? group : [group], mode(), filter())
       : [];
-    untracked(() => p.onReviewOrder?.(files));
-  });
-  effect(() => {
-    const modeReview = p.reviewMode;
-    if (!modeReview?.active) return;
-    const files = reviewFiles(p.groups, mode(), filter());
-    untracked(() => modeReview.onOrder(files));
+    untracked(() => p.onNavigationOrder?.(files));
   });
   const visible = computed(() =>
     rows(p.groups, mode(), filter(), closed(), !!(p.check || p.context), rootOnly(), !p.rootOnly),
@@ -692,17 +680,6 @@ export function FileTree(p: {
             />
           )}
         </If>
-        <If when={p.reviewMode}>
-          {(mode) => (
-            <Button
-              compact
-              icon="CircleCheck"
-              label="File review"
-              selected={mode().active}
-              action={mode().toggle}
-            />
-          )}
-        </If>
         <If when={p.changeMode}>
           {(mode) => (
             <Button
@@ -1036,13 +1013,6 @@ export function FileTree(p: {
                   <View style={{ maxWidth: 60 }}>
                     <Label text={row().folder!} tone="muted" size="small" />
                   </View>
-                </If>
-                <If
-                  when={
-                    p.reviewMode?.active && !!row().file && p.reviewMode.done.has(row().file!.path)
-                  }
-                >
-                  <Icon name="CircleCheck" color={colors().positive} size={13} />
                 </If>
                 <If when={row().active}>
                   <Label text={t("Active")} size="small" tone="accent" />
