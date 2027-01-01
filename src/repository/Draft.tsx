@@ -77,7 +77,7 @@ export function Draft(p: { w: Workbench; group: string; groupCheck: GroupCheck |
     flush();
     closed = true;
   });
-  const height = splitPreference("layout.commitMessage", 64, 52, 168);
+  const height = splitPreference("layout.commitMessage", 96, 52, 168);
   const resizeHover = signal(false);
   const resizing = signal(false);
   let drag = 0;
