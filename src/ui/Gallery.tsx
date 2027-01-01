@@ -35,7 +35,8 @@ import { ControlStates } from "./ControlStates";
 import { SegmentsComparison } from "./gallery/SegmentsComparison";
 import { FormFieldsExample } from "./gallery/FormFieldsExample";
 import { SurfacesExample } from "./gallery/SurfacesExample";
-import { Heading, footer, Modal, dialogField } from "./Dialog";
+import { Heading, footer, Modal } from "./Dialog";
+import { Input as UiInput } from "nsh-ui";
 import { Check, selectionState } from "./Check";
 import { graph } from "../git/graph";
 import { Graph } from "./Graph";
@@ -518,11 +519,7 @@ function Examples() {
         <If when={showStash()}>
           <Modal label="Stash changes" width={420} close={closeStash}>
             <Heading icon="Archive" text="Stash changes" />
-            <Input
-              accessibilityLabel="Example stash message"
-              placeholder="Message"
-              style={dialogField()}
-            />
+            <UiInput accessibilityLabel="Example stash message" placeholder="Message" />
             <View class="flex-row">
               <Check
                 label="Include untracked"

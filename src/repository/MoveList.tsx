@@ -3,7 +3,7 @@ import { Input } from "nsh-ui";
 import { t } from "../settings/i18n";
 import { Check } from "../ui/Check";
 import { Button, Label } from "../ui/Controls";
-import { shade, surface, dialogField, footer } from "../ui/Dialog";
+import { shade, surface, footer } from "../ui/Dialog";
 import { pickerEscape } from "../ui/listNavigation";
 import { ActionPicker } from "./ActionPicker";
 import type { Workbench } from "./workbench";

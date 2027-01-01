@@ -2,7 +2,7 @@ import { Dialog, DialogContent } from "nsh-ui";
 import type { JSX } from "nsh/types";
 import { colorScheme, token, View } from "nsh";
 import { colors, layout } from "../design/theme";
-import { Label, fieldStyle } from "./Controls";
+import { Label } from "./Controls";
 import { Icon, type IconName } from "./Icon";
 
 // 确认窗留出标题栏，选择器则由调用方按触发按钮定位。
@@ -28,7 +28,7 @@ export function surface(kind: "dialog" | "popover" | "panel" = "dialog") {
   };
 }
 export function shade() {
-  return { backgroundColor: colorScheme() === "dark" ? "#00000054" : "#11182724" };
+  return { backgroundColor: token("dialog-overlay") };
 }
 // 调用方按业务状态挂载弹窗。点遮罩和 Esc 只关闭，不触发主操作。
 export function Modal(p: {
@@ -67,9 +67,6 @@ export function Modal(p: {
 }
 export function footer() {
   return { borderTopWidth: 1, borderColor: colors().line, paddingTop: 10, flexShrink: 0 };
-}
-export function dialogField() {
-  return { ...fieldStyle("canvas"), borderColor: colors().line, borderWidth: 1, borderRadius: 7 };
 }
 export function Heading(p: { icon: IconName; text: string; tone?: "accent" | "negative" }) {
   return (

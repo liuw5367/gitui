@@ -1,13 +1,12 @@
 import { PaletteField, paletteField, SearchModes, type ChangeMode } from "./SearchModes";
-import { Empty, EmptyHeader, EmptyTitle } from "nsh-ui";
+import { Empty, EmptyHeader, EmptyTitle, Input } from "nsh-ui";
 import { keymap, effect, cleanup, computed, List, signal, View } from "nsh";
-import { Input } from "nsh/base";
 import { colors } from "../design/theme";
 import { searchRepository, type SearchHit, type SearchOptions } from "../git/search";
 import { chinese, t } from "../settings/i18n";
 import { Check } from "../ui/Check";
 import { Button, Hint, Label, ListStatus } from "../ui/Controls";
-import { dialogField, shade, surface } from "../ui/Dialog";
+import { shade, surface } from "../ui/Dialog";
 import { listNavigation, pickerEscape } from "../ui/listNavigation";
 import { Icon } from "../ui/Icon";
 import { shortPath } from "../ui/shortPath";
@@ -146,11 +145,7 @@ export function RepositorySearch(p: {
         onBlur={nav.onBlur}
         placeholder={t(label)}
         value={options()[name]}
-        style={
-          name === "extension"
-            ? { ...dialogField(), width: 136, maxWidth: "36%" }
-            : { ...dialogField(), flex: 1 }
-        }
+        style={name === "extension" ? { width: 136, maxWidth: "36%" } : { flex: 1 }}
         onChange={(e) => update({ [name]: e.value })}
         onCompositionChange={(e) => composition(e.composing)}
       />

@@ -1,12 +1,11 @@
 import { pickerEscape } from "../ui/listNavigation";
 import { filters } from "../git/history";
 import { HistoryDates } from "./HistoryDates";
-import { surface, dialogField } from "../ui/Dialog";
-import { Checkbox } from "nsh-ui";
+import { surface } from "../ui/Dialog";
+import { Checkbox, Input } from "nsh-ui";
 import { Check } from "../ui/Check";
 import { t } from "../settings/i18n";
 import { cleanup, computed, Scroll, List, signal, View } from "nsh";
-import { Input } from "nsh/base";
 import { Button, ListStatus, Label, Segments } from "../ui/Controls";
 import { colors, layout } from "../design/theme";
 import { Icon } from "../ui/Icon";
@@ -117,7 +116,6 @@ export function Filters(p: { w: Workbench; width: number; height: number; close:
               accessibilityLabel="History path"
               placeholder={t("File or directory")}
               value={extra().path ?? ""}
-              style={dialogField()}
               onChange={(e) => extra.set({ ...extra(), path: e.value })}
             />
             <HistoryDates
@@ -169,7 +167,6 @@ export function Filters(p: { w: Workbench; width: number; height: number; close:
             value={query()}
             onChange={(e) => query.set(e.value)}
             placeholder={t(branch() ? "Find branch" : "Find author or email")}
-            style={dialogField()}
           />
           <If when={branch() && !!w.current()}>
             <Button
