@@ -145,8 +145,7 @@ export function installMenu(reopen: () => void, gallery: () => void, closeWindow
           item("next"),
           item("previousConflict"),
           item("nextConflict"),
-          divider,
-          galleryItem(),
+          ...(windows ? [divider, galleryItem()] : []),
         ],
       },
       {

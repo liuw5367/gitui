@@ -29,6 +29,7 @@ import { ComponentExamples } from "./ComponentExamples";
 import { DiscardDialog } from "./DiscardDialog";
 import { BlameGallery } from "./BlameGallery";
 import { monoFamily, windows } from "../platform";
+import { settings } from "../settings/store";
 import { DocumentModes, type DocumentMode } from "./files/DocumentModes";
 import { ControlStates } from "./ControlStates";
 import { SegmentsComparison } from "./gallery/SegmentsComparison";
@@ -49,7 +50,7 @@ import type { Change } from "../git/parse";
 import { FileTree } from "./files/FileTree";
 import { Feedback, FeedbackExamples } from "./Feedback";
 import { Selectable } from "./Copy";
-import { colorScheme, signal, Scroll, Text, View } from "nsh";
+import { cleanup, colorScheme, setColorScheme, signal, Scroll, Text, View } from "nsh";
 import { Window } from "nsh/desktop";
 import { colors, glyph, layout, transition, type, type Tone } from "../design/theme";
 import {
@@ -701,6 +702,15 @@ export function Gallery() {
   const page = signal<(typeof pages)[number]>(pages[0]);
   const search = signal("");
   const composing = signal(false);
+  let previewScheme = false;
+  function toggleScheme() {
+    previewScheme = true;
+    setColorScheme(colorScheme() === "dark" ? "light" : "dark");
+  }
+  // Gallery 的预览使用宿主全局外观，关闭时恢复设置中的选择。
+  cleanup(() => {
+    if (previewScheme) setColorScheme(settings().scheme);
+  });
   const matches = () =>
     pages.filter((item) => item.name.toLowerCase().includes(search().trim().toLowerCase()));
   const visibleGroups = () =>
@@ -774,8 +784,13 @@ export function Gallery() {
             </Each>
           </View>
         </Scroll>
-        <View class="px-3">
-          <Label text={"System · " + colorScheme()} size="meta" tone="muted" />
+        <View class="px-3 gap-2">
+          <Label text={"Appearance · " + colorScheme()} size="meta" tone="muted" />
+          <Button
+            label={colorScheme() === "dark" ? "Switch to light" : "Switch to dark"}
+            icon="Palette"
+            action={toggleScheme}
+          />
         </View>
       </View>
       <If
