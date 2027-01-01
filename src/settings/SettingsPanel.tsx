@@ -30,12 +30,12 @@ import {
   Scroll,
   windowSize,
 } from "nsh";
-import { Input } from "nsh/base";
+import { Input } from "nsh-ui";
 import { Navigation } from "./Navigation";
 import { Icon } from "../ui/Icon";
 import { formatDate } from "./format";
 import { colors } from "../design/theme";
-import { Label, Button, fieldStyle, Segments } from "../ui/Controls";
+import { Label, Button, Segments } from "../ui/Controls";
 import { chooseFolder } from "../repository/open";
 import { saveSettings, settings, settingsError, type Settings } from "./store";
 import { ToolsPage } from "./pages/Tools";
@@ -302,7 +302,6 @@ export function SettingsPanel(p: { close: () => void; open: (path: string) => vo
                             readonly={busy()}
                             value={row().path()}
                             onChange={(e) => changeFolder(row(), e.value)}
-                            style={fieldStyle()}
                           />
                           <Button
                             label="Browse…"

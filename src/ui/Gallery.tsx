@@ -33,6 +33,7 @@ import { settings } from "../settings/store";
 import { DocumentModes, type DocumentMode } from "./files/DocumentModes";
 import { ControlStates } from "./ControlStates";
 import { SegmentsComparison } from "./gallery/SegmentsComparison";
+import { FormFieldsExample } from "./gallery/FormFieldsExample";
 import { Heading, footer, Modal, dialogField } from "./Dialog";
 import { Check, selectionState } from "./Check";
 import { graph } from "../git/graph";
@@ -85,6 +86,14 @@ const pages = [
     name: "Controls",
     icon: "Box",
     hint: "Actions, navigation and interaction states",
+  },
+  {
+    id: "form-fields",
+    group: "Controls",
+    layout: "scroll",
+    name: "Inputs & fields",
+    icon: "Box",
+    hint: "Input, Field, InputGroup, NumberInput and Textarea",
   },
   {
     id: "segments-comparison",
@@ -712,7 +721,10 @@ export function Gallery() {
     if (previewScheme) setColorScheme(settings().scheme);
   });
   const matches = () =>
-    pages.filter((item) => item.name.toLowerCase().includes(search().trim().toLowerCase()));
+    pages.filter((item) => {
+      const query = search().trim().toLowerCase();
+      return [item.name, item.group, item.hint].some((text) => text.toLowerCase().includes(query));
+    });
   const visibleGroups = () =>
     groups.filter((group) => matches().some((item) => item.group === group));
 
@@ -888,6 +900,9 @@ export function Gallery() {
               </If>
               <If when={page().id === "states"}>
                 <ControlStates />
+              </If>
+              <If when={page().id === "form-fields"}>
+                <FormFieldsExample />
               </If>
               <If when={page().id === "segments-comparison"}>
                 <SegmentsComparison />

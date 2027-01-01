@@ -8,7 +8,7 @@
 
 ## 在 Gallery 中检查组件
 
-在 macOS 按 ⇧⌘D 打开独立的组件示例窗口。左侧按 Foundations、Controls、Git、Code、Repositories、History、Files、Operations 和 Preferences 分组，空间不足时可滚动。输入页面名称可忽略大小写筛选，回车打开首项，清空搜索恢复全部分组。打开 NSH UI 可试用路径重置确认框、字段校验、快捷键搜索、行距输入、Git 开关、默认文件管理方式、改写说明和附注标签详情。还可检查快捷键键帽、仓库状态徽标、分隔线、检测异常、搜索空状态、历史筛选、冲突进度。打开 Diff Viewer 可对照补丁和完整文本，打开 Merge Preview 可切换两侧控件并检查三栏滚动。示例使用内置数据。涉及实际文件写入、提交或冲突状态的检查请使用[临时仓库专项验证](testing.md#专项验证)。
+在 macOS 按 ⇧⌘D 打开独立的组件示例窗口。左侧按 Foundations、Controls、Git、Code、Repositories、History、Files、Operations 和 Preferences 分组，空间不足时可滚动。输入页面名称、分组或说明关键词可忽略大小写筛选，回车打开首项，清空搜索恢复全部分组。打开 NSH UI 可试用路径重置确认框、字段校验、快捷键搜索、行距输入、Git 开关、默认文件管理方式、改写说明和附注标签详情。还可检查快捷键键帽、仓库状态徽标、分隔线、检测异常、搜索空状态、历史筛选、冲突进度。打开 Diff Viewer 可对照补丁和完整文本，打开 Merge Preview 可切换两侧控件并检查三栏滚动。示例使用内置数据。涉及实际文件写入、提交或冲突状态的检查请使用[临时仓库专项验证](testing.md#专项验证)。
 
 - [Diff 修改块和选区操作](diff.md#原生选区和局部操作)
 - [Merge 三栏联动](conflicts.md#三栏联动)
@@ -100,7 +100,7 @@ History 的分支、作者和高级筛选使用同一弹层，三页共享待应
 
 列表用 HistorySha，详情和工具栏用 Sha。两者共享缩写格式，历史行悬停变色，点击复制完整 ID 并显示与详情一致的提示。ChangeStats 在文件行省略零值，在汇总模式显示两侧计数。文件与历史行高分别使用 layout.fileRow 和 layout.historyRow。文件列表估算行高另计 2 点间隔。
 
-Gallery 的 Controls 页用于核对图标按钮、禁用状态、分段选择和输入框。Controls → Segments comparison 使用相同选项对照官方 outline、轻量描边和中性底轨，选择会同步到三组。正式页面采用轻量描边，选中颜色随应用强调色变化。Gallery 侧栏可切换深浅色以检查控件，切换会临时影响宿主外观，关闭 Gallery 后恢复设置中的外观。Git details 页对照列表与详情的版本展示、文件类型图标、状态色和统计。File Tree 页验证实际的多选、展开收起与模式切换。自动截图额外生成 gallery-git.png 和 gallery-files-dark.png。
+Gallery 的 Controls 页用于核对图标按钮、禁用状态和分段选择。Controls → Inputs & fields 集中展示 Input、Field、InputGroup、NumberInput 和 Textarea 的校验及禁用状态。Git、Code、Repositories 等分组继续按实际功能展示业务示例。Controls → Segments comparison 使用相同选项对照官方 outline、轻量描边和中性底轨，选择会同步到三组。正式页面采用轻量描边，选中颜色随应用强调色变化。Gallery 侧栏可切换深浅色以检查控件，切换会临时影响宿主外观，关闭 Gallery 后恢复设置中的外观。Git details 页对照列表与详情的版本展示、文件类型图标、状态色和统计。File Tree 页验证实际的多选、展开收起与模式切换。自动截图额外生成 gallery-git.png 和 gallery-files-dark.png。
 
 ## 分隔线和窗口适配
 
