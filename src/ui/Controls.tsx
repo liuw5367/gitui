@@ -113,7 +113,7 @@ export function Hint(p: { label: string; shortcut?: string; literal?: boolean })
 
 // 工具栏图标按钮共用相同悬停、按压反馈和紧凑尺寸，Button 与 MenuButton 不各自维护样式。
 export const iconHoverClass =
-  "hover:bg-foreground/15 dark:hover:bg-foreground/20 active:bg-foreground/25";
+  "hover:bg-foreground/8 dark:hover:bg-foreground/12 active:bg-foreground/15";
 export const iconButtonClass = "flex-row items-center justify-center rounded-md " + iconHoverClass;
 export const iconButtonStyle = () => ({
   width: layout.button,
