@@ -10,6 +10,7 @@ import { t } from "../settings/i18n";
 import { shortSha } from "../git/parse";
 import { Scroll, View, signal, effect } from "nsh";
 import { Input } from "nsh/base";
+import { trackingCounts } from "../git/refs";
 import type { CommitOptions } from "../ui/CommitBar";
 import { colors } from "../design/theme";
 import { SelectControl, Button, Label } from "../ui/Controls";
@@ -43,9 +44,11 @@ export function commitOptions(w: Workbench, commitPush: () => void): CommitOptio
   const remote = w.current()?.remote;
   if (!remote) return;
   const target = request(w, "Push to", remote);
+  const ahead = trackingCounts(target.ref?.tracking ?? "").ahead;
   return {
+    pushOnly: !!w.commitState() && !w.errors().Changes && !w.files().length && Number(ahead) > 0,
     disabled:
-      !!w.writing() ||
+      !w.canNavigate() ||
       !!w.pending() ||
       w.busy().includes("Changes") ||
       !w.remotes().includes(remote),

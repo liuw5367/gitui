@@ -5,8 +5,10 @@ import { Spinner } from "./Spinner";
 import { View } from "nsh";
 import { colors, layout } from "../design/theme";
 import { t } from "../settings/i18n";
+
 export type CommitOptions = {
   disabled: boolean;
+  pushOnly: boolean;
   canForce: boolean;
   commitPush: () => void;
   push: (force: boolean) => void;
@@ -20,56 +22,75 @@ export function CommitBar(p: {
   reason?: string;
   submit: () => void;
 }) {
+  const pushOnly = () => !p.amend && !!p.options?.pushOnly;
+  const disabled = () => (pushOnly() ? !!p.options?.disabled : p.disabled);
   return (
-    <View class="flex-row overflow-hidden" style={{ borderRadius: layout.radius }}>
+    <View
+      class="flex-row overflow-hidden"
+      style={{
+        borderRadius: layout.radius,
+        backgroundColor: colors().accent,
+        opacity: disabled() && !p.loading ? 0.48 : 1,
+      }}
+    >
       <View
         role="button"
-        accessibilityState={{ busy: !!p.loading, disabled: p.disabled }}
-        disabled={p.disabled}
-        tooltip={p.disabled && p.reason ? <Hint literal label={p.reason} /> : undefined}
-        accessibilityLabel={p.amend ? "Amend commit" : "Commit changes"}
+        accessibilityState={{ busy: !!p.loading, disabled: disabled() }}
+        disabled={disabled()}
+        tooltip={
+          !pushOnly() && p.disabled && p.reason ? <Hint literal label={p.reason} /> : undefined
+        }
+        accessibilityLabel={
+          pushOnly() ? "Push commits" : p.amend ? "Amend commit" : "Commit changes"
+        }
         class="flex-1 flex-row gap-1 items-center justify-center hover:opacity-90 active:opacity-70"
-        style={{
-          height: layout.button,
-          backgroundColor: colors().accent,
-          opacity: p.disabled && !p.loading ? 0.48 : 1,
+        style={{ height: layout.button }}
+        onPress={() => {
+          if (pushOnly()) p.options?.push(false);
+          else p.submit();
         }}
-        onPress={p.submit}
       >
         <If when={p.loading}>
           <Spinner size={12} tone="contrast" />
         </If>
-        <Label bold tone="contrast" text={t(p.amend ? "Amend commit" : "Commit")} />
+        <Label
+          bold
+          tone="contrast"
+          text={t(pushOnly() ? "Push" : p.amend ? "Amend commit" : "Commit")}
+        />
       </View>
       <If when={!p.amend ? p.options : undefined}>
         {(options) => (
-          <MenuButton
-            accessibilityLabel="Commit options"
-            tooltip={<Hint label="Commit options" />}
-            class="items-center justify-center hover:opacity-90 active:opacity-70"
-            style={{
-              height: layout.button,
-              width: layout.button,
-              borderLeftWidth: 1,
-              borderLeftColor: colors().contrast,
-              backgroundColor: colors().accent,
-              opacity: options().disabled ? 0.48 : 1,
-            }}
-            disabled={options().disabled}
-            items={[
-              ...(!p.disabled ? [{ id: "commit", label: t("Commit and Push") }] : []),
-              { id: "push", label: t("Push") },
-              { id: "force", label: t("Force push with lease…"), disabled: !options().canForce },
-            ]}
-            onSelect={({ id }) => {
-              if (options().disabled) return;
-              if (id === "commit" && !p.disabled) options().commitPush();
-              if (id === "push" || (id === "force" && options().canForce))
-                options().push(id === "force");
-            }}
-          >
-            <Icon name="ChevronDown" size={14} color={colors().contrast} />
-          </MenuButton>
+          <>
+            <View style={{ width: 1, backgroundColor: "#FFFFFF", opacity: 0.38 }} />
+            <MenuButton
+              accessibilityLabel="Commit options"
+              tooltip={<Hint label="Commit options" />}
+              class="items-center justify-center hover:opacity-90 active:opacity-70"
+              style={{
+                height: layout.button,
+                width: layout.button,
+              }}
+              disabled={disabled() || options().disabled}
+              items={[
+                ...(pushOnly()
+                  ? []
+                  : [
+                      { id: "commit", label: t("Commit and Push") },
+                      { id: "push", label: t("Push") },
+                    ]),
+                { id: "force", label: t("Force push with lease…"), disabled: !options().canForce },
+              ]}
+              onSelect={({ id }) => {
+                if (disabled() || options().disabled) return;
+                if (id === "commit" && !p.disabled) options().commitPush();
+                if (id === "push" || (id === "force" && options().canForce))
+                  options().push(id === "force");
+              }}
+            >
+              <Icon name="ChevronDown" size={14} color={colors().contrast} />
+            </MenuButton>
+          </>
         )}
       </If>
     </View>

@@ -12,11 +12,12 @@ export function CommitEditorGallery() {
     note = signal("");
   const state = signal("Ready");
   const count = () => Array.from(value().split("\n", 1)[0]).length;
-  const disabled = () => !value().trim() || state() === "Busy" || state() === "No files";
+  const clean = () => state() === "No files" || state() === "Ahead";
+  const disabled = () => !value().trim() || state() === "Busy" || clean();
   return (
     <View class="gap-3">
       <View class="flex-row flex-wrap gap-1">
-        <Each of={["Ready", "No files", "Warning", "Busy", "Failed"]}>
+        <Each of={["Ready", "No files", "Ahead", "Warning", "Busy", "Failed"]}>
           {(name) => (
             <Button
               small
@@ -32,8 +33,8 @@ export function CommitEditorGallery() {
       </View>
       <View class="gap-2" style={{ width: 330, maxWidth: "100%" }}>
         <View class="flex-row items-center gap-2">
-          <Label text={state() === "No files" ? "0 included" : "2 included"} grow />
-          <If when={state() !== "No files"}>
+          <Label text={clean() ? "0 included" : "2 included"} grow />
+          <If when={!clean()}>
             <ChangeStats summary added={23} deleted={8} />
           </If>
         </View>
@@ -58,6 +59,7 @@ export function CommitEditorGallery() {
         <CommitBar
           options={{
             disabled: state() === "Busy",
+            pushOnly: state() === "Ahead",
             canForce: true,
             commitPush: () => note.set("Commit and Push requested"),
             push: (force) => note.set(force ? "Force push requested" : "Push requested"),
