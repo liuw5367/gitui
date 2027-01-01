@@ -699,68 +699,74 @@ export function Gallery() {
   return (
     <View class="flex-1 flex-row" style={{ backgroundColor: colors().canvas }}>
       <View
-        class="px-3 py-5 gap-1"
+        class="py-5 gap-1"
         style={{
-          width: 174,
+          width: 224,
           backgroundColor: colors().sidebar,
           borderRightWidth: 1,
           borderColor: colors().line,
         }}
       >
-        <View class="px-2 pb-3">
-          <Label text="UI Gallery" bold size="title" />
+        <View class="px-3">
+          <View class="px-2 pb-3">
+            <Label text="UI Gallery" bold size="title" />
+          </View>
+          <FilterField>
+            <Input
+              class="flex-1"
+              accessibilityLabel="Search components"
+              placeholder="Search…"
+              value={search()}
+              onChange={(e) => search.set(e.value)}
+              onCompositionChange={(e) => composing.set(e.composing)}
+              onSubmit={() => {
+                const first = matches().find((item) => item.group === visibleGroups()[0]);
+                if (first && !composing()) page.set(first);
+              }}
+              style={searchStyle()}
+            />
+            <If when={!!search()}>
+              <Button label="Clear search" compact tiny icon="X" action={() => search.set("")} />
+            </If>
+          </FilterField>
         </View>
-        <FilterField>
-          <Input
-            class="flex-1"
-            accessibilityLabel="Search components"
-            placeholder="Search…"
-            value={search()}
-            onChange={(e) => search.set(e.value)}
-            onCompositionChange={(e) => composing.set(e.composing)}
-            onSubmit={() => {
-              const first = matches().find((item) => item.group === visibleGroups()[0]);
-              if (first && !composing()) page.set(first);
-            }}
-            style={searchStyle()}
-          />
-          <If when={!!search()}>
-            <Button label="Clear search" compact tiny icon="X" action={() => search.set("")} />
-          </If>
-        </FilterField>
         <Scroll class="flex-1">
-          <If when={!matches().length}>
-            <View class="py-3">
-              <Label text="No matching pages" tone="muted" wrap />
-            </View>
-          </If>
-          <Each of={visibleGroups()} key={(group) => group}>
-            {(group) => (
-              <View class="gap-1 py-2">
-                <Label text={group()} size="meta" tone="muted" />
-                <Each
-                  of={matches().filter((item) => item.group === group())}
-                  key={(item) => item.id}
-                >
-                  {(item) => (
-                    <View
-                      role="button"
-                      onPress={() => page.set(item())}
-                      class="flex-row items-center gap-2 px-2 h-8 rounded-md hover:bg-black/5"
-                      style={{
-                        backgroundColor: page().id === item().id ? colors().selected : undefined,
-                      }}
-                    >
-                      <Icon name={item().icon} color={colors().accent} />
-                      <Label text={item().name} bold={page().id === item().id} />
-                    </View>
-                  )}
-                </Each>
+          <View class="px-3">
+            <If when={!matches().length}>
+              <View class="py-3">
+                <Label text="No matching pages" tone="muted" wrap />
               </View>
-            )}
-          </Each>
+            </If>
+            <Each of={visibleGroups()} key={(group) => group}>
+              {(group) => (
+                <View class="gap-1 py-2">
+                  <Label text={group()} size="meta" tone="muted" />
+                  <Each
+                    of={matches().filter((item) => item.group === group())}
+                    key={(item) => item.id}
+                  >
+                    {(item) => (
+                      <View
+                        role="button"
+                        onPress={() => page.set(item())}
+                        class="flex-row items-center gap-2 px-2 h-8 rounded-md hover:bg-black/5"
+                        style={{
+                          backgroundColor: page().id === item().id ? colors().selected : undefined,
+                        }}
+                      >
+                        <Icon name={item().icon} color={colors().accent} />
+                        <Label text={item().name} bold={page().id === item().id} />
+                      </View>
+                    )}
+                  </Each>
+                </View>
+              )}
+            </Each>
+          </View>
         </Scroll>
-        <Label text={"System · " + colorScheme()} size="meta" tone="muted" />
+        <View class="px-3">
+          <Label text={"System · " + colorScheme()} size="meta" tone="muted" />
+        </View>
       </View>
       <If
         when={page().layout === "fill"}
