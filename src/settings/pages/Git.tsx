@@ -4,7 +4,7 @@ import { Scroll, View } from "nsh";
 import { Label, Segments } from "../../ui/Controls";
 import { chinese as zh } from "../i18n";
 import type { GitPreferences } from "../git";
-import { card } from "../card";
+import { SettingsCard } from "../SettingsCard";
 import { layout } from "../../design/theme";
 
 export function FileManagementChoice(p: { staging: boolean; change: (staging: boolean) => void }) {
@@ -41,7 +41,7 @@ export function GitPage(p: { value: GitPreferences; change: (git: GitPreferences
   return (
     <Scroll class="flex-1" style={{ marginRight: -20 }}>
       <View class="gap-3" style={{ paddingRight: 20 }}>
-        <View class="gap-3 p-3" style={card()}>
+        <SettingsCard>
           {toggle(
             "openCommitDiff",
             "Open diff when selecting a commit",
@@ -57,8 +57,8 @@ export function GitPage(p: { value: GitPreferences; change: (git: GitPreferences
                 : "Direct operations stash and restore automatically. Dialogs stay checked and can opt out."
             }
           />
-        </View>
-        <View class="gap-2 p-3" style={card()}>
+        </SettingsCard>
+        <SettingsCard>
           <View class="flex-row items-center" style={{ minHeight: layout.field }}>
             <Label grow text={zh() ? "新仓库的默认文件管理方式" : "Default for new repositories"} />
             <FileManagementChoice
@@ -80,7 +80,7 @@ export function GitPage(p: { value: GitPreferences; change: (git: GitPreferences
               />
             </View>
           </View>
-        </View>
+        </SettingsCard>
       </View>
     </Scroll>
   );

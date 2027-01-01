@@ -34,6 +34,7 @@ import { DocumentModes, type DocumentMode } from "./files/DocumentModes";
 import { ControlStates } from "./ControlStates";
 import { SegmentsComparison } from "./gallery/SegmentsComparison";
 import { FormFieldsExample } from "./gallery/FormFieldsExample";
+import { SurfacesExample } from "./gallery/SurfacesExample";
 import { Heading, footer, Modal, dialogField } from "./Dialog";
 import { Check, selectionState } from "./Check";
 import { graph } from "../git/graph";
@@ -86,6 +87,14 @@ const pages = [
     name: "Controls",
     icon: "Box",
     hint: "Actions, navigation and interaction states",
+  },
+  {
+    id: "surfaces",
+    group: "Controls",
+    layout: "scroll",
+    name: "Cards & overlays",
+    icon: "Box",
+    hint: "Card, Dialog, Popover · theme spacing and corners",
   },
   {
     id: "form-fields",
@@ -903,6 +912,9 @@ export function Gallery() {
               </If>
               <If when={page().id === "form-fields"}>
                 <FormFieldsExample />
+              </If>
+              <If when={page().id === "surfaces"}>
+                <SurfacesExample />
               </If>
               <If when={page().id === "segments-comparison"}>
                 <SegmentsComparison />

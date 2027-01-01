@@ -1,20 +1,30 @@
 import { Dialog, DialogContent } from "nsh-ui";
 import type { JSX } from "nsh/types";
-import { colorScheme, View } from "nsh";
+import { colorScheme, token, View } from "nsh";
 import { colors, layout } from "../design/theme";
 import { Label, fieldStyle } from "./Controls";
 import { Icon, type IconName } from "./Icon";
 
 // 确认窗留出标题栏，选择器则由调用方按触发按钮定位。
 export function surface(kind: "dialog" | "popover" | "panel" = "dialog") {
+  const dialog = kind === "dialog";
+  const popover = kind === "popover";
   return {
-    backgroundColor: colors().canvas,
+    backgroundColor: dialog ? token("dialog") : popover ? token("popover") : colors().canvas,
     borderWidth: 1,
-    borderColor: colorScheme() === "dark" ? "#FFFFFF30" : "#15192324",
-    borderRadius: kind === "popover" ? 11 : 14,
-    ...(kind === "dialog"
-      ? { top: layout.toolbar + 52, paddingHorizontal: 18, paddingVertical: 16 }
-      : {}),
+    borderColor: dialog
+      ? token("dialog-border")
+      : popover
+        ? token("popover-border")
+        : colorScheme() === "dark"
+          ? "#FFFFFF30"
+          : "#15192324",
+    borderRadius: dialog
+      ? token("dialog-radius")
+      : popover
+        ? token("popover-radius")
+        : token("card-radius"),
+    ...(dialog ? { top: layout.toolbar + 52, padding: token("dialog-padding") } : {}),
   };
 }
 export function shade() {

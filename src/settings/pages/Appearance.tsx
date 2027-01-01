@@ -4,14 +4,14 @@ import { densities, type Appearance } from "../../design/appearance";
 import { Label, Segments } from "../../ui/Controls";
 import { chinese as zh } from "../i18n";
 import { FontSelect } from "./FontSelect";
-import { card } from "../card";
+import { SettingsCard } from "../SettingsCard";
 
 export function AppearancePage(p: { value: Appearance; change: (v: Appearance) => void }) {
   const patch = (v: Partial<Appearance>) => p.change({ ...p.value, ...v });
   return (
     <Scroll class="flex-1" style={{ marginRight: -20 }}>
       <View class="gap-3" style={{ paddingRight: 20 }}>
-        <View class="p-3 gap-3" style={card()}>
+        <SettingsCard>
           <View class="flex-row items-center gap-2">
             <Label grow text={zh() ? "界面字体" : "Interface font"} />
             <FontSelect
@@ -70,9 +70,9 @@ export function AppearancePage(p: { value: Appearance; change: (v: Appearance) =
               </View>
             )}
           </Each>
-        </View>
+        </SettingsCard>
         <Label bold size="meta" tone="muted" text={zh() ? "界面预览" : "Preview"} />
-        <View class="p-3 gap-2" style={card()}>
+        <SettingsCard>
           <Label bold text="Aa 0123 中文" size="title" />
           <View class="flex-row gap-2">
             <Label grow text="feat: 优化设置页面" size="meta" />
@@ -83,7 +83,7 @@ export function AppearancePage(p: { value: Appearance; change: (v: Appearance) =
             tone="modified"
             size="meta"
           />
-        </View>
+        </SettingsCard>
       </View>
     </Scroll>
   );
