@@ -121,6 +121,7 @@ export function Filters(p: { w: Workbench; width: number; height: number; close:
               onChange={(e) => extra.set({ ...extra(), path: e.value })}
             />
             <HistoryDates
+              sideways={p.height < 550}
               since={extra().since}
               until={extra().until}
               change={(since, until) => extra.set({ ...extra(), since, until })}

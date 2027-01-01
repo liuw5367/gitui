@@ -9,6 +9,7 @@ import { dialogField } from "../ui/Dialog";
 
 export function HistoryDates(p: {
   since?: string;
+  sideways?: boolean;
   until?: string;
   change: (since: string, until: string) => void;
   popup?: (open: boolean) => void;
@@ -42,6 +43,8 @@ export function HistoryDates(p: {
           <DatePicker
             class="flex-1"
             size="sm"
+            placement={p.sideways ? "left" : "bottom"}
+            align={p.sideways ? "center" : "start"}
             range
             accessibilityLabel="Commit date range"
             dateFormat="%Y-%m-%d"
