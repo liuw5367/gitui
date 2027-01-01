@@ -65,7 +65,21 @@ export function RepositorySearch(p: {
   const composing = pickerEscape(close);
   const id = (h: SearchHit) => h.path + "\0" + h.line;
   const nav = listNavigation(rows, id, () => w.lastSearch?.selected, composing);
-  cleanup(() => w.cancel(key));
+  // 只在查询条件变化时排队，保留重开面板时的结果，取消后也不会自动重试。
+  let pending = false;
+  let delay: number | undefined;
+  function schedule() {
+    clearTimeout(delay);
+    if (pending && !composing()) delay = setTimeout(search, 300);
+  }
+  function composition(active: boolean) {
+    composing.set(active);
+    schedule();
+  }
+  cleanup(() => {
+    clearTimeout(delay);
+    w.cancel(key);
+  });
   effect(() => {
     if (!composing())
       return keymap.bind(
@@ -86,10 +100,14 @@ export function RepositorySearch(p: {
     page.set(0);
     nav.reset();
     w.lastSearch = { options: options(), page: 0 };
+    pending = !!options().query;
+    schedule();
   }
   if (p.initialQuery && p.initialQuery !== options().query) update({ query: p.initialQuery });
   function search() {
     if (busy() || composing() || !options().query) return;
+    clearTimeout(delay);
+    pending = false;
     const request = options();
     error.set("");
     page.set(0);
@@ -130,7 +148,7 @@ export function RepositorySearch(p: {
         value={options()[name]}
         style={{ ...dialogField(), flex: 1 }}
         onChange={(e) => update({ [name]: e.value })}
-        onCompositionChange={(e) => composing.set(e.composing)}
+        onCompositionChange={(e) => composition(e.composing)}
       />
     );
   }
@@ -171,7 +189,7 @@ export function RepositorySearch(p: {
               value={options().query}
               onFocus={nav.onFocus}
               onBlur={nav.onBlur}
-              onCompositionChange={(e) => composing.set(e.composing)}
+              onCompositionChange={(e) => composition(e.composing)}
               onChange={(e) => update({ query: e.value })}
             />
           </PaletteField>
