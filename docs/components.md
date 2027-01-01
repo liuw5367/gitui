@@ -100,7 +100,7 @@ History 的分支、作者和高级筛选使用同一弹层，三页共享待应
 
 列表用 HistorySha，详情和工具栏用 Sha。两者共享缩写格式，历史行悬停变色，点击复制完整 ID 并显示与详情一致的提示。ChangeStats 在文件行省略零值，在汇总模式显示两侧计数。文件与历史行高分别使用 layout.fileRow 和 layout.historyRow。文件列表估算行高另计 2 点间隔。
 
-Gallery 的 Controls 页用于核对图标按钮、禁用状态、分段选择和输入框。Git details 页对照列表与详情的版本展示、文件类型图标、状态色和统计。File Tree 页验证实际的多选、展开收起与模式切换。自动截图额外生成 gallery-git.png 和 gallery-files-dark.png。
+Gallery 的 Controls 页用于核对图标按钮、禁用状态、分段选择和输入框。Controls → Segments comparison 使用相同选项对照官方 outline、轻量描边和中性底轨，选择会同步到三组，正式页面继续使用官方 outline。Git details 页对照列表与详情的版本展示、文件类型图标、状态色和统计。File Tree 页验证实际的多选、展开收起与模式切换。自动截图额外生成 gallery-git.png 和 gallery-files-dark.png。
 
 ## 分隔线和窗口适配
 

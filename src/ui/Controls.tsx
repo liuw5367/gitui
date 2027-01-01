@@ -206,6 +206,7 @@ export function Segments(p: {
   change: (v: string) => void;
   disabled?: string;
   inactive?: boolean;
+  spacing?: number;
   shortcuts?: Record<string, string>;
   badge?: { item: string; text: string; hint: string; warning: boolean };
 }) {
@@ -215,6 +216,7 @@ export function Segments(p: {
       role="radiogroup"
       variant="outline"
       size="xs"
+      spacing={p.spacing}
       class="w-full"
       value={[p.value]}
       disabled={p.inactive}

@@ -31,6 +31,7 @@ import { BlameGallery } from "./BlameGallery";
 import { monoFamily, windows } from "../platform";
 import { DocumentModes, type DocumentMode } from "./files/DocumentModes";
 import { ControlStates } from "./ControlStates";
+import { SegmentsComparison } from "./gallery/SegmentsComparison";
 import { Heading, footer, Modal, dialogField } from "./Dialog";
 import { Check, selectionState } from "./Check";
 import { graph } from "../git/graph";
@@ -83,6 +84,14 @@ const pages = [
     name: "Controls",
     icon: "Box",
     hint: "Actions, navigation and interaction states",
+  },
+  {
+    id: "segments-comparison",
+    group: "Controls",
+    layout: "scroll",
+    name: "Segments comparison",
+    icon: "Box",
+    hint: "Official outline, light outline and neutral track",
   },
   {
     id: "date-picker",
@@ -864,6 +873,9 @@ export function Gallery() {
               </If>
               <If when={page().id === "states"}>
                 <ControlStates />
+              </If>
+              <If when={page().id === "segments-comparison"}>
+                <SegmentsComparison />
               </If>
               <If when={page().id === "date-picker"}>
                 <DateExample />
