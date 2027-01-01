@@ -29,13 +29,12 @@ test("feedback shows success, warning and error in both appearances", async () =
       ["Warning", "Warning"],
       ["Error", "Could not copy"],
     ]) {
+      const before = app.count(message);
       await app.press(button);
-      // 原生通知会自动关闭，先获取一次内容，再立即关闭并检查快照。
-      await app.waitFor("Dismiss");
-      const shown = app.texts().includes(message);
-      await app.press("Dismiss");
-      expect(shown).toBe(true);
-      await app.waitUntil(() => !app.count("Dismiss"));
+      await app.waitUntil(() => app.count(message) > before);
+      expect(app.texts()).toContain(message);
+      // 默认通知不显示关闭按钮，下一条消息会更新同一条通知。
+      expect(app.count("Dismiss")).toBe(0);
     }
   }
 });

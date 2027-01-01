@@ -40,43 +40,30 @@ export function Feedback(p: { render: () => JSX.Element }) {
     <FeedbackContext.Provider value={notify}>
       <ThemeScope
         class="flex-1"
-        tokens={{
-          "toast-placement": 4,
-          "toast-close-button-visible": 1,
-          "toast-width": 440,
-          "toast-fit": 1,
-          "toast-min-width": 120,
-          "toast-max-width": 440,
-        }}
+        tokens={
+          appearance().systemAccent
+            ? {
+                primary: colors().accent,
+                "primary-foreground": colors().contrast,
+                ring: colors().accent,
+              }
+            : {}
+        }
       >
-        <ThemeScope
-          class="flex-1"
-          tokens={
-            appearance().systemAccent
-              ? {
-                  primary: colors().accent,
-                  "primary-foreground": colors().contrast,
-                  ring: colors().accent,
-                }
-              : {}
-          }
-        >
-          <Content />
-        </ThemeScope>
-        <Toaster
-          timer
-          visibleToasts={1}
-          offset={{ bottom: 20 }}
-          onAutoClose={() => {
-            current = undefined;
-          }}
-          onDismiss={(event) => {
-            const action = current;
-            current = undefined;
-            if (event.action === "run") action?.run();
-          }}
-        />
+        <Content />
       </ThemeScope>
+      <Toaster
+        timer
+        visibleToasts={1}
+        onAutoClose={() => {
+          current = undefined;
+        }}
+        onDismiss={(event) => {
+          const action = current;
+          current = undefined;
+          if (event.action === "run") action?.run();
+        }}
+      />
     </FeedbackContext.Provider>
   );
 }
