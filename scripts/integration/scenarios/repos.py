@@ -124,6 +124,14 @@ await app.waitFor("src/shell/Panel.tsx:1")
 
 def arrows(shots=False):
     with Fixture() as f:
+        f.file.write_text("""import { Theme } from "./theme";
+
+export function renderPanel() {
+  const theme = Theme.current();
+  const title = theme.name;
+  return title;
+}
+""")
         run_steps(render("""
 await app.setViewport(760,480)
 await app.type("Repository path","ROOT")
@@ -149,13 +157,16 @@ await move("Find file by name","")
 await app.keyboard.press("mod+shift+f")
 await app.type("Search in Repository","const")
 await app.keyboard.press("Enter")
-await app.waitFor("src/shell/App.tsx:2")
+await app.waitFor("src/shell/App.tsx:5")
+await app.waitFor("4:3")
 await move("Search in Repository","const")
 await app.type("File extension","tsx")
 await app.keyboard.press("Enter")
-await app.waitFor("src/shell/App.tsx:2")
+await app.waitFor("src/shell/App.tsx:5")
 await app.keyboard.press("ArrowDown")
+await app.waitFor("5:3")
+await app.waitFor("  return title;")
 SHOT palette-arrows
 await app.keyboard.press("Enter")
-await app.waitFor("Ln 2, Col 6")
+await app.waitFor("Ln 5, Col 8")
 """, {"ROOT": f.repo}, shots), env=f.env)

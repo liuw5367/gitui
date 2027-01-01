@@ -123,10 +123,10 @@ export class Git {
     if (operation === "grep") {
       const end = args.indexOf("-e");
       if (
-        args.slice(1, 8).join(" ") !==
-          "-n -z --column -I -F --no-textconv --no-recurse-submodules" ||
-        end < 8 ||
-        args.slice(8, end).some((flag) => !["--untracked", "-i", "-w"].includes(flag)) ||
+        args.slice(1, 9).join(" ") !==
+          "-n -z --column -C2 -I -F --no-textconv --no-recurse-submodules" ||
+        end < 9 ||
+        args.slice(9, end).some((flag) => !["--untracked", "-i", "-w"].includes(flag)) ||
         !args[end + 1] ||
         args[end + 2] !== "--" ||
         args.length > end + 4

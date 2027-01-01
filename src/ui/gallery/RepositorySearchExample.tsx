@@ -1,3 +1,4 @@
+import { SearchPreview } from "../../repository/RepositorySearch";
 import { signal, View, computed } from "nsh";
 import { Button, Label } from "../Controls";
 import { Input } from "nsh-ui";
@@ -14,12 +15,29 @@ export function RepositorySearchExample() {
     ]
       .map(([path, ...lines]) => ({
         path,
+        context: lines.map((text, i) => ({ text, line: i + 1 })),
         hits: lines
           .map((text, i) => ({ text, line: i + 1 }))
           .filter((h) => query() && normalize(h.text).includes(normalize(query()))),
       }))
       .filter((g) => g.hits.length),
   );
+  const preview = computed(() => {
+    const group =
+      groups().find((g) => g.hits.some((h) => selected() === g.path + h.line)) ?? groups()[0];
+    if (!group) return;
+    const hit = group.hits.find((h) => selected() === group.path + h.line) ?? group.hits[0];
+    const column = normalize(hit.text).indexOf(normalize(query()));
+    return {
+      path: group.path,
+      line: hit.line,
+      column,
+      context: group.context,
+      before: hit.text.slice(0, column),
+      match: hit.text.slice(column, column + query().length),
+      after: hit.text.slice(column + query().length),
+    };
+  });
   return (
     <View class="gap-3">
       <Input
@@ -47,6 +65,7 @@ export function RepositorySearchExample() {
           </View>
         )}
       </Each>
+      <If when={preview()}>{(hit) => <SearchPreview hit={hit()} />}</If>
     </View>
   );
 }

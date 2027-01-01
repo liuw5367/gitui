@@ -16,6 +16,7 @@ export interface SearchHit {
   match: string;
   before: string;
   after: string;
+  context: { line: number; text: string }[];
 }
 
 // Git 的列号从 1 开始，单位是 UTF-8 字节。原生编辑器使用从 0 开始的 UTF-16 偏移。
@@ -44,7 +45,38 @@ export async function searchRepository(git: Git, options: SearchOptions) {
   const hits: SearchHit[] = [];
   let tail = "",
     limited = false;
-  // 文件名允许制表符和换行。先读三个 NUL 分隔字段，再查找内容行末。
+  // 只保留相邻两行。重叠的命中共用上下文行，移动选择无需再读文件。
+  let previous: SearchHit["context"] = [];
+  let lastPath: string | undefined;
+  function record(path: string, line: number, text: string, byteColumn: number | null) {
+    if (path !== lastPath || previous.at(-1)?.line !== line - 1) previous = [];
+    lastPath = path;
+    if (!path.toLowerCase().endsWith(suffix)) return;
+    const row = { line, text: text.slice(0, 240).trimEnd() };
+    for (let i = hits.length - 1; i >= 0 && i >= hits.length - 2; i--) {
+      const hit = hits[i];
+      if (hit.path !== path || line - hit.line > 2) break;
+      hit.context.push(row);
+    }
+    if (byteColumn !== null) {
+      if (hits.length === 1000) {
+        limited = true;
+        throw Error("Search result limit");
+      }
+      const column = offset(text, byteColumn - 1);
+      hits.push({
+        path,
+        line,
+        column,
+        match: text.slice(column, column + query.length),
+        before: text.slice(Math.max(0, column - 30), column),
+        after: text.slice(column + query.length, column + query.length + 120).trimEnd(),
+        context: [...previous, row],
+      });
+    }
+    previous = [...previous.slice(-1), row];
+  }
+  // 文件名可含换行。-z 下路径和行号以 NUL 结束，只有命中行另带一列字节位置。
   function chunk(data: string) {
     if (limited) return;
     tail += data;
@@ -54,28 +86,22 @@ export async function searchRepository(git: Git, options: SearchOptions) {
       if (a < 0) break;
       const b = tail.indexOf("\0", a + 1);
       if (b < 0) break;
-      const c = tail.indexOf("\0", b + 1);
-      if (c < 0) break;
-      const end = tail.indexOf("\n", c + 1);
+      const end = tail.indexOf("\n", b + 1);
       if (end < 0) break;
-      const path = tail.slice(start, a);
-      if (path.toLowerCase().endsWith(suffix)) {
-        if (hits.length === 1000) {
-          limited = true;
-          throw Error("Search result limit");
-        }
-        const text = tail.slice(c + 1, end);
-        const column = offset(text, Number(tail.slice(b + 1, c)) - 1);
-        hits.push({
-          path,
-          line: Number(tail.slice(a + 1, b)),
-          column,
-          match: text.slice(column, column + query.length),
-          // 以 Git 返回的首个命中为准，避免全词搜索高亮前面不符合条件的子串。
-          before: text.slice(Math.max(0, column - 30), column).trimStart(),
-          after: text.slice(column + query.length, column + query.length + 120).trimEnd(),
-        });
-      }
+      // Git 在不连续的上下文块间输出独立的 -- 行。
+      const separator =
+        lastPath !== undefined &&
+        tail.startsWith("--\n", start) &&
+        tail.slice(start, a) !== lastPath;
+      const path = tail.slice(start + (separator ? 3 : 0), a);
+      const data = tail.slice(b + 1, end);
+      const c = data.indexOf("\0");
+      record(
+        path,
+        Number(tail.slice(a + 1, b)),
+        data.slice(c + 1),
+        c < 0 ? null : Number(data.slice(0, c)),
+      );
       start = end + 1;
     }
     tail = tail.slice(start);
@@ -88,6 +114,7 @@ export async function searchRepository(git: Git, options: SearchOptions) {
         "-n",
         "-z",
         "--column",
+        "-C2",
         "-I",
         "-F",
         "--no-textconv",

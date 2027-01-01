@@ -145,8 +145,14 @@ export function RepositorySearch(p: {
           top: 54,
           left: "16%",
           right: "16%",
-          height: Math.min(680, 190 + rows().length * 34 + groups().size * 30),
-          maxHeight: "77%",
+          height: Math.min(
+            680,
+            190 +
+              (rows().length ? 40 + Math.max(...rows().map((hit) => hit.context.length)) * 19 : 0) +
+              rows().length * 34 +
+              groups().size * 30,
+          ),
+          maxHeight: "84%",
         }}
       >
         <If when={p.changeMode}>
@@ -309,23 +315,74 @@ export function RepositorySearch(p: {
                 <View style={{ width: 40 }}>
                   <Label mono size="meta" tone="muted" text={String(hit().line)} />
                 </View>
-                <View class="flex-row items-center flex-1 overflow-hidden">
-                  <View style={{ maxWidth: "38%" }}>
-                    <Label mono size="meta" textOverflow="ellipsis-start" text={hit().before} />
-                  </View>
-                  <View
-                    class="rounded px-0.5"
-                    style={{ maxWidth: "58%", backgroundColor: colors().addition }}
-                  >
-                    <Label mono size="meta" bold text={hit().match} />
-                  </View>
-                  <Label grow mono size="meta" text={hit().after} />
-                </View>
+                <MatchedText hit={hit()} />
               </View>
             </View>
           )}
         </List>
+        <If when={nav.active()}>{(hit) => <SearchPreview hit={hit()} />}</If>
       </View>
     </>
+  );
+}
+
+function MatchedText(p: { hit: SearchHit; preserveIndent?: boolean }) {
+  return (
+    <View class="flex-row items-center flex-1 overflow-hidden">
+      <View style={{ maxWidth: "38%" }}>
+        <Label
+          mono
+          size="meta"
+          textOverflow="ellipsis-start"
+          text={p.preserveIndent ? p.hit.before : p.hit.before.trimStart()}
+        />
+      </View>
+      <View class="rounded px-0.5" style={{ maxWidth: "58%", backgroundColor: colors().addition }}>
+        <Label mono size="meta" bold text={p.hit.match} />
+      </View>
+      <Label grow mono size="meta" text={p.hit.after} />
+    </View>
+  );
+}
+
+export function SearchPreview(p: { hit: SearchHit }) {
+  return (
+    <View
+      class="rounded-md py-1"
+      selectable
+      style={{ backgroundColor: colors().sidebar, flexShrink: 0 }}
+    >
+      <View class="px-2 flex-row gap-2 items-center" style={{ height: 24 }}>
+        <Icon name="FileText" size={14} color={colors().muted} />
+        <Label grow size="meta" textOverflow="ellipsis-middle" text={p.hit.path} />
+        <Label mono size="meta" tone="muted" text={p.hit.line + ":" + (p.hit.column + 1)} />
+      </View>
+      <Each of={p.hit.context}>
+        {(row) => (
+          <View
+            class="px-2 flex-row gap-2 items-center"
+            style={{
+              height: 19,
+              backgroundColor: row().line === p.hit.line ? colors().selected : undefined,
+            }}
+          >
+            <View style={{ width: 40 }}>
+              <Label
+                mono
+                tone={row().line === p.hit.line ? "accent" : "muted"}
+                size="meta"
+                text={String(row().line)}
+              />
+            </View>
+            <If when={row().line === p.hit.line}>
+              <MatchedText hit={p.hit} preserveIndent />
+            </If>
+            <If when={row().line !== p.hit.line}>
+              <Label mono grow size="meta" text={row().text} />
+            </If>
+          </View>
+        )}
+      </Each>
+    </View>
   );
 }
