@@ -271,3 +271,42 @@ def history(shots=False):
 def paging(shots=False):
     with Fixture(huge=True) as f:
         run_steps(render(PAGING, {"ROOT": f.repo, "LARGE": f.huge_repo}, shots), env=f.env)
+
+
+def dates(shots=False):
+    with Fixture() as f:
+        run_steps(render("""
+await app.setViewport(1050,720)
+await app.type("Repository path","ROOT")
+await app.press("Open")
+await app.waitFor("Update workspace")
+await app.press("Advanced filters")
+await app.waitFor("Commit date range")
+SHOT history-dates
+await app.press("Commit date range")
+await app.wait(400)
+SHOT history-calendar
+await app.keyboard.press("Escape")
+await app.wait(350)
+await app.waitFor("Commit date range")
+await app.press("Type dates")
+await app.type("Since date","2026-12-10")
+await app.type("Until date","2026-12-20")
+await app.press("Pick date range")
+await app.press("Commit date range")
+await app.wait(350)
+SHOT history-period
+await app.press("14")
+await app.wait(350)
+SHOT history-pending
+await app.press("18")
+await app.wait(350)
+await app.press("Type dates")
+await app.waitUntil(()=>app.value("Since date")==="2026-12-14" && app.value("Until date")==="2026-12-18")
+await app.press("7 days")
+await app.waitFor("Since date")
+await app.press("Any date")
+await app.waitFor("Commit date range")
+await app.press("Apply")
+await app.waitUntil(()=>!app.count("Filter options"))
+""", {"ROOT": f.repo}, shots), env=f.env)

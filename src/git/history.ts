@@ -97,6 +97,15 @@ function boundary(value: string, end = false) {
   return end ? new Date(y, m - 1, d + 1).getTime() / 1000 - 1 : date.getTime() / 1000;
 }
 
+// 手动输入可能尚未完成，避免把无效日期传给原生日历。
+export function validDateRange(since: string, until: string) {
+  try {
+    return boundary(since) <= boundary(until, true);
+  } catch {
+    return false;
+  }
+}
+
 export function filters(query: HistoryQuery) {
   const o = query.options ?? {};
   const scope = query.exclusive;

@@ -63,6 +63,8 @@ const zh: Record<string, string> = {
   "Advanced filters": "高级筛选",
   "Clear filters": "清除筛选",
   "File or directory": "文件或目录",
+  "Pick date range": "选择日期范围",
+  "Type dates": "手动输入日期",
   "Commit date": "提交日期",
   "7 days": "近 7 天",
   "30 days": "近 30 天",

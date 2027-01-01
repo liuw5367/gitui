@@ -1,6 +1,6 @@
 import { pickerEscape } from "../ui/listNavigation";
 import { filters } from "../git/history";
-import { formatDate } from "../settings/format";
+import { HistoryDates } from "./HistoryDates";
 import { surface, dialogField } from "../ui/Dialog";
 import { Checkbox } from "nsh/base";
 import { Check, Mark, boxStyle } from "../ui/Check";
@@ -14,7 +14,8 @@ import type { Workbench } from "./workbench";
 
 export function Filters(p: { w: Workbench; width: number; height: number; close: () => void }) {
   const w = p.w;
-  const composing = pickerEscape(p.close);
+  const dateOpen = signal(false);
+  const composing = pickerEscape(p.close, () => !dateOpen());
   cleanup(() => w.cancel("Authors"));
   const tab = signal(w.filterTab());
   const query = signal("");
@@ -24,15 +25,6 @@ export function Filters(p: { w: Workbench; width: number; height: number; close:
   const extra = signal(w.options());
   const error = signal("");
   const more = () => tab() === "More";
-  function days(n: number) {
-    const d = new Date();
-    d.setDate(d.getDate() - n + 1);
-    extra.set({
-      ...extra(),
-      since: formatDate(d.getTime() / 1000, true, "Absolute").slice(0, 10),
-      until: "",
-    });
-  }
   const branch = () => tab() === "Branches";
   const chosen = () => (branch() ? branches() : authors());
   function switchTab(value: string) {
@@ -128,38 +120,13 @@ export function Filters(p: { w: Workbench; width: number; height: number; close:
               style={dialogField()}
               onChange={(e) => extra.set({ ...extra(), path: e.value })}
             />
-            <View class="flex-row gap-1 items-center">
-              <Label grow text={t("Commit date")} size="meta" />
-              <Button small labelSize="small" label="7 days" action={() => days(7)} />
-              <Button small labelSize="small" label="30 days" action={() => days(30)} />
-              <Button
-                small
-                labelSize="small"
-                label="Any date"
-                action={() => extra.set({ ...extra(), since: "", until: "" })}
-              />
-            </View>
-            <View class="flex-row gap-1 items-center">
-              <Input
-                onCompositionChange={(e) => composing.set(e.composing)}
-                class="flex-1"
-                accessibilityLabel="Since date"
-                placeholder="YYYY-MM-DD"
-                value={extra().since ?? ""}
-                style={dialogField()}
-                onChange={(e) => extra.set({ ...extra(), since: e.value })}
-              />
-              <Label text="–" />
-              <Input
-                onCompositionChange={(e) => composing.set(e.composing)}
-                class="flex-1"
-                accessibilityLabel="Until date"
-                placeholder="YYYY-MM-DD"
-                value={extra().until ?? ""}
-                style={dialogField()}
-                onChange={(e) => extra.set({ ...extra(), until: e.value })}
-              />
-            </View>
+            <HistoryDates
+              since={extra().since}
+              until={extra().until}
+              change={(since, until) => extra.set({ ...extra(), since, until })}
+              popup={(open) => dateOpen.set(open)}
+              composing={(active) => composing.set(active)}
+            />
             <Segments
               label="Commit type"
               options={["All", "Merges", "Non-merges"]}
@@ -287,7 +254,7 @@ export function Filters(p: { w: Workbench; width: number; height: number; close:
         <Button
           primary
           dialogKey="enter"
-          dialogKeyDisabled={composing()}
+          dialogKeyDisabled={composing() || dateOpen()}
           label="Apply"
           action={() => {
             try {
