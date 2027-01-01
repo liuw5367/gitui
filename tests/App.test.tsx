@@ -261,3 +261,18 @@ test("dialog escape cancels and enter confirms", async () => {
   await app.keyboard.press("enter");
   await app.waitFor("Stash pressed");
 });
+
+test("Gallery date range and manual history dates share values", async () => {
+  const app = await open("./GalleryPreview.tsx", { platform: "macos", width: 980, height: 760 });
+  await app.press("DatePicker & Calendar");
+  await app.waitFor("Example single date");
+  await app.waitFor("Example date range");
+  await app.press("Type dates");
+  expect(app.value("Since date")).toBe("2026-12-10");
+  expect(app.value("Until date")).toBe("2026-12-20");
+  await app.press("Any date");
+  await app.waitFor("Commit date range");
+  await app.press("30 days");
+  await app.waitFor("Since date");
+  expect(app.value("Until date")).toBe("");
+});

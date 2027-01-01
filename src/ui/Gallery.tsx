@@ -1,3 +1,4 @@
+import { DateExample } from "./gallery/DateExample";
 import { UpdatesExample } from "./gallery/UpdatesExample";
 import { SettingsExample } from "./gallery/SettingsExample";
 import { SyncPreviewExample } from "./gallery/SyncPreviewExample";
@@ -82,6 +83,14 @@ const pages = [
     name: "Controls",
     icon: "Box",
     hint: "Actions, navigation and interaction states",
+  },
+  {
+    id: "date-picker",
+    group: "Controls",
+    layout: "scroll",
+    name: "DatePicker & Calendar",
+    icon: "Box",
+    hint: "单日、日期范围和 History 提交日期筛选",
   },
   {
     id: "type",
@@ -848,6 +857,9 @@ export function Gallery() {
               </If>
               <If when={page().id === "states"}>
                 <ControlStates />
+              </If>
+              <If when={page().id === "date-picker"}>
+                <DateExample />
               </If>
               <If when={page().id === "controls"}>
                 <Examples />
