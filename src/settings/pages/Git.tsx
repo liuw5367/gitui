@@ -1,4 +1,3 @@
-import { RadioGroup, RadioGroupItem } from "nsh-ui";
 import { t } from "../i18n";
 import { Switch } from "nsh-ui";
 import { Scroll, View } from "nsh";
@@ -6,23 +5,18 @@ import { Label, Segments } from "../../ui/Controls";
 import { chinese as zh } from "../i18n";
 import type { GitPreferences } from "../git";
 import { card } from "../card";
+import { layout } from "../../design/theme";
 
 export function FileManagementChoice(p: { staging: boolean; change: (staging: boolean) => void }) {
   return (
-    <RadioGroup
-      class="flex-row gap-4"
-      size="sm"
-      accessibilityLabel="Default file management"
-      value={p.staging ? "index" : "lists"}
-      onChange={(e) => p.change(e.value === "index")}
-    >
-      <RadioGroupItem value="lists" accessibilityLabel="Changelists">
-        {t("Changelists")}
-      </RadioGroupItem>
-      <RadioGroupItem value="index" accessibilityLabel="Git Staging Area">
-        {t("Git Staging Area")}
-      </RadioGroupItem>
-    </RadioGroup>
+    <View style={{ width: 240 }}>
+      <Segments
+        label="Default file management"
+        options={["Changelists", "Git Staging Area"]}
+        value={p.staging ? "Git Staging Area" : "Changelists"}
+        change={(v) => p.change(v === "Git Staging Area")}
+      />
+    </View>
   );
 }
 export function GitPage(p: { value: GitPreferences; change: (git: GitPreferences) => void }) {
@@ -33,7 +27,7 @@ export function GitPage(p: { value: GitPreferences; change: (git: GitPreferences
     cn: string,
   ) {
     return (
-      <View class="flex-row items-center">
+      <View class="flex-row items-center" style={{ minHeight: layout.field }}>
         <Label grow text={zh() ? cn : en} />
         <Switch
           size="sm"
@@ -64,16 +58,18 @@ export function GitPage(p: { value: GitPreferences; change: (git: GitPreferences
             }
           />
         </View>
-        <View class="gap-3 p-3" style={card()}>
-          <Label bold text={zh() ? "新仓库的默认文件管理方式" : "Default for new repositories"} />
-          <FileManagementChoice
-            staging={p.value.staging}
-            change={(staging) => patch({ staging })}
-          />
+        <View class="gap-2 p-3" style={card()}>
+          <View class="flex-row items-center" style={{ minHeight: layout.field }}>
+            <Label grow text={zh() ? "新仓库的默认文件管理方式" : "Default for new repositories"} />
+            <FileManagementChoice
+              staging={p.value.staging}
+              change={(staging) => patch({ staging })}
+            />
+          </View>
           {toggle("clearMessage", "Clear message after commit", "提交后清空提交信息")}
           {toggle("loadTemplate", "Load template for empty drafts", "空白草稿加载提交模板")}
           {toggle("autoAdvance", "Auto advance to next conflict", "解决冲突后自动定位下一处")}
-          <View class="flex-row items-center">
+          <View class="flex-row items-center" style={{ minHeight: layout.field }}>
             <Label grow text={zh() ? "最近提交信息数量" : "Recent messages"} />
             <View style={{ width: 192 }}>
               <Segments
