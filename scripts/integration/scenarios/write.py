@@ -222,6 +222,33 @@ await app.waitUntil(() => app.texts().includes("Commit & Push succeeded"))
         assert "extra" in f.file.read_text()
 
 
+    # 干净工作区仍能打开两种推送确认，取消后远端保持不变。
+    with Fixture() as f:
+        f.git("add", ".")
+        f.git("commit", "-qm", "Baseline")
+        remote = make_remote(f)
+        before = f.git_strip("rev-parse", "HEAD")
+        f.file.write_text("const value = 4;\n")
+        drive(f, """
+await app.press("Toggle active changelist")
+await app.type("Draft","Local only")
+await app.press("Commit changes")
+await app.waitFor("Commit succeeded")
+await app.press("Commit options")
+await app.chooseMenuItem("Push")
+await app.waitFor("Push to remote")
+await app.press("Cancel")
+await app.press("Commit options")
+await app.chooseMenuItem("Force push with lease…")
+await app.waitFor("Force push")
+await app.waitFor("Local only · 1")
+await app.press("Cancel")
+""")
+        assert not f.git_strip("status", "--porcelain")
+        assert f.git_strip("rev-parse", "HEAD") != before
+        assert f.git_strip("--git-dir=" + str(remote), "rev-parse", "main") == before
+
+
 def actions(shots=False):
     """暂存、取消暂存、回滚与忽略文件。"""
     with Fixture() as f:
