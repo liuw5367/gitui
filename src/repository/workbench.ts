@@ -647,6 +647,7 @@ export class Workbench extends Session {
   recoveredMessage = signal("");
   lastCreated: import("../git/undoCommit").UndoTarget | null = null;
   searchOpen = signal(false);
+  paletteQuery = "";
   lastSearch?: {
     options: SearchOptions;
     results?: { hits: SearchHit[]; limited: boolean };

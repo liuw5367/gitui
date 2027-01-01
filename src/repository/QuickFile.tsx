@@ -55,6 +55,7 @@ export function fileQuery(files: Change[], value: string) {
   return { query: match[1], line: Number(match[2]) };
 }
 export function QuickFile(p: {
+  initialQuery?: string;
   changeMode?: ChangeMode;
   loading: boolean;
   error?: string;
@@ -64,7 +65,7 @@ export function QuickFile(p: {
   recent?: string[];
   close: () => void;
 }) {
-  const query = signal(""),
+  const query = signal(p.initialQuery ?? ""),
     target = computed(() => fileQuery(p.files, query())),
     hits = computed(() => fileMatches(p.files, target().query));
   const composing = pickerEscape(p.close);
@@ -82,7 +83,7 @@ export function QuickFile(p: {
         style={{ ...surface("popover"), left: "16%", right: "16%", top: 54, maxHeight: "84%" }}
       >
         <If when={p.changeMode}>
-          {(change) => <SearchModes mode="File names" change={change()} />}
+          {(change) => <SearchModes mode="File names" change={(mode) => change()(mode, query())} />}
         </If>
         <PaletteField>
           <Input

@@ -18,6 +18,7 @@ export interface Choice {
 }
 
 export function ActionPicker(p: {
+  initialQuery?: string;
   changeMode?: ChangeMode;
   ranked?: boolean;
   label: string;
@@ -26,7 +27,7 @@ export function ActionPicker(p: {
   status?: string;
   hint?: string;
 }) {
-  const query = signal("");
+  const query = signal(p.initialQuery ?? "");
   const hits = computed(() => {
     if (p.ranked) return searchActions(p.rows, query());
     const words = query().toLowerCase().trim().split(" ");
@@ -49,7 +50,9 @@ export function ActionPicker(p: {
         class="absolute gap-1.5 p-3 shadow-lg"
         style={{ ...surface("popover"), left: "16%", right: "16%", top: 54, height: "60%" }}
       >
-        <If when={p.changeMode}>{(change) => <SearchModes mode="Commands" change={change()} />}</If>
+        <If when={p.changeMode}>
+          {(change) => <SearchModes mode="Commands" change={(mode) => change()(mode, query())} />}
+        </If>
         <PaletteField>
           <Input
             autoFocus

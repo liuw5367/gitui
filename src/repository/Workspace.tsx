@@ -259,7 +259,8 @@ export function Workspace(p: {
               <If when={w.actionChoices()}>
                 {(rows) => (
                   <ActionPicker
-                    changeMode={(mode) => openSearchMode(w, mode)}
+                    initialQuery={w.paletteQuery}
+                    changeMode={(mode, query) => openSearchMode(w, mode, query)}
                     ranked
                     label="Find Action"
                     rows={rows()}
@@ -271,11 +272,16 @@ export function Workspace(p: {
                 )}
               </If>
               <If when={w.searchOpen()}>
-                <RepositorySearch changeMode={(mode) => openSearchMode(w, mode)} w={w} />
+                <RepositorySearch
+                  initialQuery={w.paletteQuery}
+                  changeMode={(mode, query) => openSearchMode(w, mode, query)}
+                  w={w}
+                />
               </If>
               <If when={w.quickFile()}>
                 <QuickFile
-                  changeMode={(mode) => openSearchMode(w, mode)}
+                  initialQuery={w.paletteQuery}
+                  changeMode={(mode, query) => openSearchMode(w, mode, query)}
                   loading={w.busy().includes("Working files")}
                   error={w.errors()["Working files"]}
                   retry={() => w.loadWorkingFiles()}

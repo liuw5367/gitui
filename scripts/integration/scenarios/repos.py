@@ -93,9 +93,12 @@ await app.waitUntil(()=>!app.count("Branch name"))
 await app.keyboard.press("mod+p")
 await app.waitFor("Find Action")
 SHOT palette-actions
+await app.type("Find Action","App")
 await app.press("File names")
 await app.waitFor("Find file by name")
 await app.waitFor("Open src/shell/App.tsx")
+await app.waitUntil(()=>app.value("Find file by name")==="App")
+await app.clear("Find file by name")
 SHOT palette-files
 await app.keyboard.press("mod+p")
 await app.waitFor("Find Action")

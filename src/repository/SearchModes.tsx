@@ -5,7 +5,9 @@ import { actionChoices } from "../settings/commands";
 import type { JSX } from "nsh/types";
 import { colors } from "../design/theme";
 import { Icon } from "../ui/Icon";
-import { Segments, fieldStyle } from "../ui/Controls";
+import { Tabs, Tab } from "nsh/base";
+import { t } from "../settings/i18n";
+import { Hint, Label, fieldStyle } from "../ui/Controls";
 import type { Workbench } from "./workbench";
 
 const modes = {
@@ -16,7 +18,8 @@ const modes = {
 type Mode = keyof typeof modes;
 
 // 切换模式不覆盖进入面板前的焦点。收起旧视图后再获取当前可执行命令。
-export function openSearchMode(w: Workbench, mode: Mode) {
+export function openSearchMode(w: Workbench, mode: Mode, query = "") {
+  w.paletteQuery = query;
   if (w.quickFile()) w.closeQuickFile();
   w.searchOpen.set(false);
   w.actionChoices.set(null);
@@ -42,18 +45,38 @@ export function SearchModes(p: { mode: Mode; change: (mode: Mode) => void }) {
     });
   }
   return (
-    <View style={{ flexShrink: 0 }}>
-      <Segments
-        label="Search mode"
-        options={options}
-        value={p.mode}
-        shortcuts={Object.fromEntries(options.map((mode) => [mode, shortcutLabel(modes[mode])]))}
-        change={(value) => p.change(value as Mode)}
-      />
-    </View>
+    <Tabs accessibilityLabel="Search mode" class="flex-row gap-3" style={{ flexShrink: 0 }}>
+      <Each of={options}>
+        {(item) => (
+          <Tab
+            selected={p.mode === item()}
+            accessibilityLabel={item()}
+            onPress={() => {
+              if (p.mode !== item()) p.change(item());
+            }}
+          >
+            <View
+              class="px-2 justify-center"
+              tooltip={<Hint label={item()} shortcut={shortcutLabel(modes[item()])} />}
+              style={{
+                height: 30,
+                borderBottomWidth: 2,
+                borderBottomColor: p.mode === item() ? colors().accent : "transparent",
+              }}
+            >
+              <Label
+                text={t(item())}
+                bold={p.mode === item()}
+                tone={p.mode === item() ? "accent" : "muted"}
+              />
+            </View>
+          </Tab>
+        )}
+      </Each>
+    </Tabs>
   );
 }
-export type ChangeMode = (mode: Mode) => void;
+export type ChangeMode = (mode: Mode, query: string) => void;
 
 export function PaletteField(p: { children?: JSX.Element }) {
   return (

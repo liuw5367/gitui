@@ -12,7 +12,11 @@ import { listNavigation, pickerEscape } from "../ui/listNavigation";
 import { shortPath } from "../ui/shortPath";
 import type { Workbench } from "./workbench";
 
-export function RepositorySearch(p: { changeMode?: ChangeMode; w: Workbench }) {
+export function RepositorySearch(p: {
+  initialQuery?: string;
+  changeMode?: ChangeMode;
+  w: Workbench;
+}) {
   const w = p.w;
   const key = "Search in Repository";
   const options = signal<SearchOptions>(
@@ -69,6 +73,7 @@ export function RepositorySearch(p: { changeMode?: ChangeMode; w: Workbench }) {
     nav.reset();
     w.lastSearch = { options: options(), page: 0 };
   }
+  if (p.initialQuery && p.initialQuery !== options().query) update({ query: p.initialQuery });
   function search() {
     if (busy() || composing() || !options().query) return;
     const request = options();
@@ -128,7 +133,9 @@ export function RepositorySearch(p: { changeMode?: ChangeMode; w: Workbench }) {
         }}
       >
         <If when={p.changeMode}>
-          {(change) => <SearchModes mode="Full text" change={change()} />}
+          {(change) => (
+            <SearchModes mode="Full text" change={(mode) => change()(mode, options().query)} />
+          )}
         </If>
         <View class="flex-row items-center gap-2">
           <PaletteField>
