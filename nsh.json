@@ -5,6 +5,7 @@
   "build": 1,
   "nsh": ">=0.12",
   "appearance": "system",
+  "theme": "theme.json",
   "updater": {
     "github": "liuw5367/gitui",
     "publicKey": "kf2jsahsGC1Vi1byks8XfPN0yQ2ldvAYdlwuWN8hFyo="

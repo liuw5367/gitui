@@ -3,6 +3,7 @@ import { context, effect, View } from "nsh";
 import { ThemeScope, Toaster, toast, setTranslator } from "nsh-ui";
 import type { JSX } from "nsh/types";
 import { colors } from "../design/theme";
+import { appearance } from "../design/appearance";
 import { Button } from "./Controls";
 
 export type FeedbackKind = "success" | "warning" | "error";
@@ -50,13 +51,15 @@ export function Feedback(p: { render: () => JSX.Element }) {
       >
         <ThemeScope
           class="flex-1"
-          tokens={{
-            primary: colors().accent,
-            "primary-foreground": colors().contrast,
-            border: colors().line,
-            foreground: colors().ink,
-            background: colors().canvas,
-          }}
+          tokens={
+            appearance().systemAccent
+              ? {
+                  primary: colors().accent,
+                  "primary-foreground": colors().contrast,
+                  ring: colors().accent,
+                }
+              : {}
+          }
         >
           <Content />
         </ThemeScope>
