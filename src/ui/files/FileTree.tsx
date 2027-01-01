@@ -951,9 +951,6 @@ export function FileTree(p: {
                     : path
                       ? [path.slice(0, -1)]
                       : [];
-                  const directory = file
-                    ? file.path.slice(0, file.path.lastIndexOf("/") + 1)
-                    : row().directory;
                   const root = p.root;
                   const absolute = paths.map((item) => root + "/" + item);
                   const copying: MenuItem[] = [];
@@ -988,10 +985,6 @@ export function FileTree(p: {
                             onSelect: () =>
                               void reveal(absolute).catch((error) => p.error?.(String(error))),
                           },
-                        !!directory && {
-                          label: t("Filter Files in Directory"),
-                          onSelect: () => search(directory),
-                        },
                       ],
                     ),
                     e.pagePosition,

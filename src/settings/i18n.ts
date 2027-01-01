@@ -98,7 +98,6 @@ const zh: Record<string, string> = {
   "Local only": "仅本地",
   "Remote only": "仅远端",
   "Remote commits to replace": "将被替换的远端提交",
-  "Filter Files in Directory": "筛选目录中的文件",
   "File versions": "文件版本",
   "Compare with": "对比来源",
   "Compare with Working Tree": "与工作区比较",
