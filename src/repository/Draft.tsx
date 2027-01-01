@@ -1,3 +1,4 @@
+import { DraftPush } from "./Sync";
 import { commitWarnings, ReviewWarnings, type Warning } from "../git/commitWarnings";
 import { containingBranches } from "../git/refs";
 import { splitPreference } from "../ui/split";
@@ -560,15 +561,7 @@ export function Draft(p: { w: Workbench; group: string }) {
           />
         </View>
         <If when={!amend() && !!w.current()?.remote}>
-          <MenuTrigger
-            accessibilityLabel="Commit options"
-            hint={reason() || t("Commit options")}
-            disabled={disabled()}
-            items={[{ id: "push", label: t("Commit and Push") }]}
-            onSelect={({ id }) => {
-              if (id === "push") submitMode(true);
-            }}
-          />
+          <DraftPush w={w} commitDisabled={disabled()} commitPush={() => submitMode(true)} />
         </If>
       </View>
     </View>
