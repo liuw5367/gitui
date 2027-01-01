@@ -8,7 +8,7 @@ import { t } from "../settings/i18n";
 
 export type CommitOptions = {
   disabled: boolean;
-  pushOnly: boolean;
+  ahead: number;
   canForce: boolean;
   commitPush: () => void;
   push: (force: boolean) => void;
@@ -22,7 +22,7 @@ export function CommitBar(p: {
   reason?: string;
   submit: () => void;
 }) {
-  const pushOnly = () => !p.amend && !!p.options?.pushOnly;
+  const pushOnly = () => !p.amend && !!p.options?.ahead;
   const disabled = () => (pushOnly() ? !!p.options?.disabled : p.disabled);
   return (
     <View
@@ -56,7 +56,11 @@ export function CommitBar(p: {
         <Label
           bold
           tone="contrast"
-          text={t(pushOnly() ? "Push" : p.amend ? "Amend commit" : "Commit")}
+          text={
+            pushOnly()
+              ? t("Push") + " " + p.options!.ahead + "↑"
+              : t(p.amend ? "Amend commit" : "Commit")
+          }
         />
       </View>
       <If when={!p.amend ? p.options : undefined}>

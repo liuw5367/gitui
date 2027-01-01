@@ -59,7 +59,7 @@ export function CommitEditorGallery() {
         <CommitBar
           options={{
             disabled: state() === "Busy",
-            pushOnly: state() === "Ahead",
+            ahead: state() === "Ahead" ? 2 : 0,
             canForce: true,
             commitPush: () => note.set("Commit and Push requested"),
             push: (force) => note.set(force ? "Force push requested" : "Push requested"),

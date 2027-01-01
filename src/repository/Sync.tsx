@@ -46,7 +46,7 @@ export function commitOptions(w: Workbench, commitPush: () => void): CommitOptio
   const target = request(w, "Push to", remote);
   const ahead = trackingCounts(target.ref?.tracking ?? "").ahead;
   return {
-    pushOnly: !!w.commitState() && !w.errors().Changes && !w.files().length && Number(ahead) > 0,
+    ahead: w.commitState() && !w.errors().Changes && !w.files().length ? Number(ahead ?? 0) : 0,
     disabled:
       !w.canNavigate() ||
       !!w.pending() ||
