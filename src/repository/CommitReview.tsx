@@ -518,8 +518,8 @@ export function CommitReview(p: {
             return (
               <View class="absolute inset-0 p-4 gap-2" style={surface("panel")} onPress={() => {}}>
                 <Label text={error || file.path} />
-                <Lines />
-                <View class="flex-row gap-2">
+                <Lines wrap={options().wrap} />
+                <View class="flex-row items-center justify-start gap-2">
                   <Button label={t("Cancel")} action={() => editing.set(null)} />
                   <Button
                     disabled={!!error || !ids.length}

@@ -1,6 +1,6 @@
 import { chinese } from "../settings/i18n";
 import { identity } from "../ui/files/tree";
-import { shade, footer, surface } from "../ui/Dialog";
+import { shade, surface } from "../ui/Dialog";
 import { signal, View } from "nsh";
 import { patchLines } from "../ui/diff/PatchLines";
 import { Label, Button } from "../ui/Controls";
@@ -51,8 +51,8 @@ export function LinePicker(p: { w: Workbench }) {
           tone={error || discard() ? "negative" : "muted"}
           size="meta"
         />
-        <Lines onChange={() => discard.set(false)} />
-        <View class="flex-row items-center justify-end gap-2" style={footer()}>
+        <Lines wrap={w.diffOptions().wrap} onChange={() => discard.set(false)} />
+        <View class="flex-row items-center justify-start gap-2">
           <Button dialog label="Cancel" action={close} />
           <If when={!w.lists().staging && !discard()}>
             <Button
