@@ -214,6 +214,7 @@ export function Segments(p: {
     <ToggleGroup
       accessibilityLabel={p.label}
       role="radiogroup"
+      variant="outline"
       size="xs"
       class="w-full"
       value={[p.value]}
