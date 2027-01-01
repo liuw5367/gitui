@@ -146,7 +146,11 @@ export function RepositorySearch(p: {
         onBlur={nav.onBlur}
         placeholder={t(label)}
         value={options()[name]}
-        style={{ ...dialogField(), flex: 1 }}
+        style={
+          name === "extension"
+            ? { ...dialogField(), width: 136, maxWidth: "36%" }
+            : { ...dialogField(), flex: 1 }
+        }
         onChange={(e) => update({ [name]: e.value })}
         onCompositionChange={(e) => composition(e.composing)}
       />
