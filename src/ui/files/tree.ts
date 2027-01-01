@@ -167,19 +167,20 @@ export function rows(
       depth: 0,
       heading: group.heading,
       members: group.heading ? undefined : members,
-      count: group.heading ? undefined : count,
-      stats:
-        !group.heading &&
-        group.summary &&
-        files.some((f) => f.added !== undefined || f.deleted !== undefined)
-          ? files.reduce(
-              (sum, f) => ({
-                added: sum.added + (f.added ?? 0),
-                deleted: sum.deleted + (f.deleted ?? 0),
-              }),
-              { added: 0, deleted: 0 },
-            )
-          : undefined,
+      count: group.summary
+        ? group.files.filter((f) => !f.path.endsWith("/")).length
+        : group.heading
+          ? undefined
+          : count,
+      stats: group.summary
+        ? group.files.reduce(
+            (sum, f) => ({
+              added: sum.added + (f.added ?? 0),
+              deleted: sum.deleted + (f.deleted ?? 0),
+            }),
+            { added: 0, deleted: 0 },
+          )
+        : undefined,
       open: !group.heading && files.length ? !group.custom || open(id) : undefined,
       root: true,
     });

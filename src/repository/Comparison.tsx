@@ -1,4 +1,4 @@
-import { computed, cleanup, effect, signal, untracked, View } from "nsh";
+import { cleanup, effect, signal, untracked, View } from "nsh";
 import { colors } from "../design/theme";
 import { commits, format, shortSha, type Commit } from "../git/parse";
 import { rangeArgs, type Endpoint, type Range } from "../git/range";
@@ -31,15 +31,6 @@ export function Comparison(p: { w: Workbench; range: Range }) {
       );
     });
     cleanup(() => untracked(() => w.cancel("Comparison counts")));
-  });
-  const totals = computed(() => {
-    let added = 0,
-      deleted = 0;
-    for (const file of w.detail().files) {
-      added += file.added ?? 0;
-      deleted += file.deleted ?? 0;
-    }
-    return [added, deleted];
   });
   const loaded = signal<Commit[]>([]);
   const key = "Comparison summaries";
@@ -155,15 +146,6 @@ export function Comparison(p: { w: Workbench; range: Range }) {
             )}
           </Each>
         </View>
-      </If>
-      <If when={w.detail().files.length}>
-        <Label
-          tone="muted"
-          size="meta"
-          text={
-            t("Files") + " " + w.detail().files.length + "   +" + totals()[0] + "   −" + totals()[1]
-          }
-        />
       </If>
       <Each of={[p.range.from, p.range.to].map((end, i) => ({ end, i }))}>
         {(row) => {

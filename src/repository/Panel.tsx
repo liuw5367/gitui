@@ -132,6 +132,7 @@ export function Panel(p: { openLinked: (path: string) => void; w: Workbench; wid
             {
               heading: true,
               title: w.tree() ? "Repository files" : "Changed files",
+              summary: !w.tree(),
               files: w.detail().files,
             },
           ])

@@ -4,6 +4,24 @@ import { test, expect, open } from "nsh/test";
 import { toggleScope, collapsedIds, firstTextFile, rows } from "../src/ui/files/tree";
 import { status } from "../src/git/parse";
 
+test("changed files heading keeps full counts and line totals while filtering", () => {
+  const files = status(" M a.ts\0 M b.ts\0").map((file, i) => ({
+    ...file,
+    added: i + 1,
+    deleted: i + 3,
+  }));
+  const heading = rows(
+    [{ title: "Changed files", heading: true, summary: true, files }],
+    "Tree",
+    "a.ts",
+    new Set(),
+    false,
+  )[0];
+  expect(heading.count).toBe(2);
+  expect(heading.stats?.added).toBe(3);
+  expect(heading.stats?.deleted).toBe(7);
+});
+
 test("tree chains stop at files and search preserves collapsed IDs", () => {
   const group = [
     { title: "Changes", files: status(" M a/b/c.ts\0 M a/b/sub/e.ts\0 M a/b/sub/f.ts\0") },
