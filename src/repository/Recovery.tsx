@@ -159,6 +159,15 @@ export function Recovery(p: { w: Workbench }) {
               when={confirm()}
               else={
                 <View class="flex-row items-center gap-2">
+                  <If when={conflicts().length > 1}>
+                    <Button
+                      compact
+                      icon="Search"
+                      label="Analyze conflicts"
+                      disabled={!!w.writing()}
+                      action={() => w.conflictReview.set(true)}
+                    />
+                  </If>
                   <Button
                     label="Abort"
                     disabled={!!w.writing()}
@@ -182,15 +191,6 @@ export function Recovery(p: { w: Workbench }) {
                       />
                     }
                   >
-                    <If when={conflicts().length > 1}>
-                      <Button
-                        compact
-                        icon="Search"
-                        label="Analyze conflicts"
-                        disabled={!!w.writing()}
-                        action={() => w.conflictReview.set(true)}
-                      />
-                    </If>
                     <ReviewButton />
                   </If>
                 </View>
