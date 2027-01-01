@@ -4,7 +4,7 @@ import { commitOptions } from "./Sync";
 import { commitWarnings, ReviewWarnings, type Warning } from "../git/commitWarnings";
 import { containingBranches } from "../git/refs";
 import { splitPreference } from "../ui/split";
-import type { InputRef } from "nsh/types";
+import type { TextareaRef } from "nsh-ui";
 import { prefixes, commitPrefix, withPrefix } from "./commitPrefix";
 import { ChangeStats } from "../ui/files/ChangeStats";
 import { Icon } from "../ui/Icon";
@@ -36,7 +36,7 @@ export function Draft(p: { w: Workbench; group: string; groupCheck: GroupCheck |
   const published = signal("");
   const originalTitle = signal("");
   const text = computed(() => (amend() ? amendment() : normal()));
-  let input: InputRef | undefined;
+  let input: TextareaRef | undefined;
   // 仅统计第一行的 Unicode 码点。推荐长度不影响提交和粘贴原文。
   const length = computed(() => Array.from(text().split("\n", 1)[0]).length);
   let dirty = false;

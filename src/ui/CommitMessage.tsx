@@ -1,7 +1,4 @@
-import { Input } from "nsh/base";
-import type { InputRef } from "nsh/types";
-import { uiFamily } from "../design/appearance";
-import { colors, type } from "../design/theme";
+import { Textarea, type TextareaRef } from "nsh-ui";
 
 export function CommitMessage(p: {
   value: string;
@@ -9,14 +6,15 @@ export function CommitMessage(p: {
   label: string;
   height: number;
   edit: (text: string) => void;
-  bind?: (node: InputRef) => void;
+  bind?: (node: TextareaRef) => void;
   focus?: () => void;
   blur?: () => void;
 }) {
   return (
-    <Input
+    <Textarea
       ref={(node) => p.bind?.(node)}
-      multiline
+      size="md"
+      autoCorrect={false}
       accessibilityLabel={p.label}
       placeholder={p.placeholder}
       value={p.value}
@@ -25,14 +23,8 @@ export function CommitMessage(p: {
       onChange={(e) => p.edit(e.value)}
       style={{
         height: p.height,
-        padding: 8,
-        borderRadius: 6,
-        backgroundColor: colors().canvas,
-        borderWidth: 1,
-        borderColor: colors().line,
-        color: colors().ink,
-        fontFamily: uiFamily(),
-        fontSize: type.body,
+        minHeight: 0,
+        flexShrink: 1,
       }}
     />
   );
