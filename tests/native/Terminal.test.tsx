@@ -30,7 +30,8 @@ test("Bottom panels stack their headers above content and share a draggable divi
   ).toBe(true);
   expect(
     Math.abs(viewport.x - terminal.x - 8) < 1 &&
-      Math.abs(terminal.width - viewport.width - 16) < 1 &&
+      Math.abs(terminal.x + terminal.width - viewport.x - viewport.width) < 1 &&
+      Math.abs(viewport.y - terminal.y - 6) < 1 &&
       Math.abs(terminal.y + terminal.height - viewport.y - viewport.height - 6) < 1,
   ).toBe(true);
   expect(Math.abs(header().height - 40) < 3).toBe(true);

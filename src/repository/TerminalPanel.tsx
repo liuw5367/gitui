@@ -189,7 +189,7 @@ export function TerminalPanel(p: {
         <View
           testID="terminal-content"
           class="flex-col flex-1"
-          style={{ minHeight: 0, paddingHorizontal: 8, paddingBottom: 6 }}
+          style={{ minHeight: 0, paddingLeft: 8, paddingTop: 6, paddingBottom: 6 }}
         >
           <View testID="terminal-viewport" class="flex-col flex-1" style={{ minHeight: 0 }}>
             <Terminal
