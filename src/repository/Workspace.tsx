@@ -1,3 +1,4 @@
+import { Modal, ModalBody, ModalHeading, ModalFooter } from "../ui/Dialog";
 import { TerminalPanel } from "./TerminalPanel";
 import { Separator } from "nsh-ui";
 import { Menu } from "nsh/desktop";
@@ -104,6 +105,40 @@ export function Workspace(p: {
   const tools: EditorTools = signal<null | (() => import("nsh/types").JSX.Element)>(null);
   const output = signal<"console" | "terminal" | null>(null);
   const terminalRoot = signal("");
+  const switchTerminal = signal(false);
+  let terminalControl:
+    | { focus: () => void; restart: () => void; running: () => boolean }
+    | undefined;
+  function openTerminal() {
+    const root = p.w.repo.root;
+    if (terminalRoot() && terminalRoot() !== root) {
+      if (terminalControl?.running()) {
+        switchTerminal.set(true);
+        return;
+      }
+      replaceTerminal();
+      return;
+    }
+    terminalRoot.set(root);
+    output.set("terminal");
+    terminalControl?.focus();
+  }
+  function replaceTerminal() {
+    switchTerminal.set(false);
+    terminalRoot.set(p.w.repo.root);
+    output.set("terminal");
+    terminalControl?.restart();
+  }
+  let refreshTimer: number | undefined;
+  function refreshAfterShell() {
+    clearTimeout(refreshTimer);
+    const w = p.w;
+    if (w.repo.root !== terminalRoot()) return;
+    refreshTimer = setTimeout(() => {
+      if (p.w === w && !w.writing()) w.refresh();
+    }, 250);
+  }
+  cleanup(() => clearTimeout(refreshTimer));
   const maximized = signal(false);
   const contentHeight = signal(0);
   const contentWidth = signal(0);
@@ -125,7 +160,7 @@ export function Workspace(p: {
     null,
   );
   effect(() => {
-    p.w.promptOpen.set(!!draftPrompt() || errorsOpen());
+    p.w.promptOpen.set(!!draftPrompt() || errorsOpen() || switchTerminal());
   });
   // 关闭标签页或编辑页前确认未保存草稿；没有受影响文件时直接执行。
   function guardDrafts(paths: string[], message: string, proceed: () => void) {
@@ -163,10 +198,7 @@ export function Workspace(p: {
             narrow={narrow()}
             measure={(v) => repositoryWidth.set(v)}
             output={output}
-            terminal={() => {
-              if (!terminalRoot()) terminalRoot.set(p.w.repo.root);
-              output.set("terminal");
-            }}
+            terminal={openTerminal}
             restoreContent={() => maximized.set(false)}
             errorsOpen={errorsOpen}
             closeEditor={closeEditor}
@@ -246,11 +278,16 @@ export function Workspace(p: {
             <If when={terminalRoot()}>
               <TerminalPanel
                 root={terminalRoot()}
+                bind={(control) => {
+                  terminalControl = control;
+                }}
+                refresh={refreshAfterShell}
                 visible={output() === "terminal"}
                 maximized={maximized()}
                 resize={() => maximized.set(!maximized())}
                 close={() => {
                   output.set(null);
+                  refreshAfterShell();
                   terminalRoot.set("");
                 }}
               />
@@ -266,6 +303,29 @@ export function Workspace(p: {
           </View>
         </View>
       </View>
+      <If when={switchTerminal()}>
+        <Modal
+          label={t("Switch terminal repository")}
+          width={460}
+          close={() => switchTerminal.set(false)}
+        >
+          <ModalHeading icon="SquareTerminal" text={t("Switch terminal repository")} />
+          <ModalBody>
+            <Label wrap text={t("End this terminal and its tasks?")} />
+            <Label wrap text={terminalRoot() + " → " + p.w.repo.root} />
+          </ModalBody>
+          <ModalFooter class="flex-row justify-end gap-2">
+            <Button dialog label="Cancel" action={() => switchTerminal.set(false)} />
+            <Button
+              dialog
+              primary
+              dialogKey="enter"
+              label="Switch Terminal"
+              action={replaceTerminal}
+            />
+          </ModalFooter>
+        </Modal>
+      </If>
       <Each of={[p.w]}>
         {(item) => {
           const w = item();
@@ -545,8 +605,9 @@ function SessionToolbar(
     () => void openRepository(),
     () => ready(true),
   );
+  command("openRepoTerminal", p.terminal, () => ready(true));
   command(
-    "openRepoTerminal",
+    "openExternalTerminal",
     () => void openRepository(true),
     () => ready(true),
   );
@@ -846,7 +907,11 @@ function SessionToolbar(
                 { label: "Reflog", disabled: !branchReady(), onSelect: showReflog },
                 { type: "separator" },
                 { label: t("Open repository path"), onSelect: () => void openRepository() },
-                { label: t("Open in terminal"), onSelect: () => void openRepository(true) },
+                { label: t("Open in Terminal"), onSelect: p.terminal },
+                {
+                  label: t("Open in External Terminal"),
+                  onSelect: () => void openRepository(true),
+                },
               ],
               e.pagePosition,
             ).catch((error) => w.errors.update((old) => ({ ...old, Open: String(error) })));

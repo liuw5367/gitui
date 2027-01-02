@@ -10,6 +10,8 @@ import { Button, Label } from "../ui/Controls";
 
 export function TerminalPanel(p: {
   root: string;
+  bind?: (control: { focus: () => void; restart: () => void; running: () => boolean }) => void;
+  refresh?: () => void;
   visible: boolean;
   maximized: boolean;
   resize: () => void;
@@ -52,6 +54,15 @@ export function TerminalPanel(p: {
     if (running) Pty.close();
     running = false;
   }
+  p.bind?.({
+    focus: () => terminal?.focus(),
+    running: () => running,
+    restart: () => {
+      stop();
+      confirming.set(false);
+      if (ready()) void start();
+    },
+  });
   cleanup(() => {
     closed = true;
     stop();
@@ -105,7 +116,11 @@ export function TerminalPanel(p: {
     }
   }
   return (
-    <View class="flex-1" style={{ display: p.visible ? "flex" : "none" }}>
+    <View
+      onFocusOut={() => p.refresh?.()}
+      class="flex-1"
+      style={{ display: p.visible ? "flex" : "none" }}
+    >
       <View class="flex-row items-center px-3 gap-2 h-8">
         <Label bold text={t("Terminal")} />
         <If when={windows} else={<Label tone="muted" text={shell()} />}>
