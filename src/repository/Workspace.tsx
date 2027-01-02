@@ -547,14 +547,11 @@ function SessionToolbar(
     () => ready(true) && !!diskPath(),
   );
   const branchReady = () => available() && !w.pending() && !!w.headSha();
-  command(
-    "reflog",
-    () => {
-      p.restoreContent();
-      w.showReflog(true);
-    },
-    branchReady,
-  );
+  function showReflog() {
+    p.restoreContent();
+    w.showReflog(true);
+  }
+  shortcut("reflog", showReflog, undefined, branchReady);
   command(
     "compareRevisions",
     () => w.compareRevisions(),
@@ -816,6 +813,8 @@ function SessionToolbar(
             if (!ready(true)) return;
             void Menu.popup(
               [
+                { label: "Reflog", disabled: !branchReady(), onSelect: showReflog },
+                { type: "separator" },
                 { label: t("Open repository path"), onSelect: () => void openRepository() },
                 { label: t("Open in terminal"), onSelect: () => void openRepository(true) },
               ],

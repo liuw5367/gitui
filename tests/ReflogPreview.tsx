@@ -25,6 +25,7 @@ mount(() => {
     if (key === "Reflog") apply({ rows, more: false } as never);
     if (key === "Details") apply({ body: "Reflog detail body", files: [] } as never);
   };
+  w.showReflog(true);
   return (
     <View class="flex-1 flex-row">
       <View style={{ width: 300 }}>

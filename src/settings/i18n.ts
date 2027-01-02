@@ -196,6 +196,8 @@ const zh: Record<string, string> = {
   "Open in terminal": "在终端打开",
   "Quick open": "快速打开",
   "Search HEAD reflog": "搜索 HEAD 引用日志",
+  Operation: "操作",
+  "Back to History": "返回历史",
   "Reflog Info": "引用日志详情",
   "Copy Reflog Selector": "复制引用日志序号",
   "Copy Reflog Message": "复制引用日志消息",

@@ -8,46 +8,41 @@ import { colors, layout, rowHover, rowSelection } from "../design/theme";
 import { reflogPage, sameEntry, type ReflogEntry } from "../git/reflog";
 import { t } from "../settings/i18n";
 import { settings } from "../settings/store";
-import {
-  Button,
-  FilterField,
-  Hint,
-  Label,
-  ListStatus,
-  NavigationTabs,
-  searchStyle,
-} from "../ui/Controls";
+import { Button, FilterField, Hint, Label, ListStatus, searchStyle } from "../ui/Controls";
 import { HistorySha } from "../ui/Sha";
 import type { Workbench } from "./workbench";
 
-export function HistoryTabs(p: { w: Workbench }) {
-  return (
-    <View style={{ width: 158 }}>
-      <NavigationTabs
-        label="History view"
-        options={["History", "Reflog"]}
-        value={p.w.reflog() ? "Reflog" : "History"}
-        change={(value) => p.w.showReflog(value === "Reflog")}
-      />
-    </View>
-  );
-}
-
-export function ReflogRow(p: { entry: ReflogEntry; width: number }) {
+function Columns(p: { entry?: ReflogEntry; width: number }) {
   return (
     <>
-      <Label mono size="meta" tone="muted" text={p.entry.id} />
-      <View class="flex-1" tooltip={<Hint literal label={p.entry.message} />}>
-        <Label text={p.entry.message} />
+      <View class="flex-1" tooltip={p.entry ? <Hint literal label={p.entry.message} /> : undefined}>
+        <Label
+          text={p.entry?.message ?? t("Operation")}
+          tone={p.entry ? "ink" : "muted"}
+          size={p.entry ? "body" : "meta"}
+        />
       </View>
-      <If when={p.width >= 470}>
-        <HistorySha value={p.entry.commit.sha} />
+      <If when={p.width >= 375}>
+        <View style={{ width: p.width > 670 ? 158 : 75 }}>
+          <Label
+            size="meta"
+            tone="muted"
+            text={p.entry ? p.entry.date.slice(p.width > 670 ? 0 : 11, 19) : t("Date")}
+          />
+        </View>
       </If>
-      <If when={p.width >= 360}>
-        <Label size="meta" tone="muted" text={p.entry.date.slice(p.width >= 610 ? 0 : 11, 19)} />
+      <If when={p.width > 670}>
+        <View style={{ width: 76 }}>
+          <If when={p.entry} else={<Label text="SHA" size="meta" tone="muted" />}>
+            {(entry) => <HistorySha value={entry().commit.sha} />}
+          </If>
+        </View>
       </If>
     </>
   );
+}
+export function ReflogRow(p: { entry: ReflogEntry; width: number }) {
+  return <Columns entry={p.entry} width={p.width} />;
 }
 
 export function Reflog(p: { w: Workbench }) {
@@ -145,7 +140,13 @@ export function Reflog(p: { w: Workbench }) {
         class="flex-row items-center px-3 gap-2 h-10"
         style={{ borderBottomWidth: 1, borderBottomColor: colors().line }}
       >
-        <HistoryTabs w={w} />
+        <Button
+          label="Back to History"
+          compact
+          icon="ArrowLeft"
+          action={() => w.showReflog(false)}
+        />
+        <Label text="Reflog" size="title" bold />
         <View class="flex-1" />
         <FilterField width={Math.min(235, Math.max(80, width() - 240))}>
           <Input
@@ -179,6 +180,16 @@ export function Reflog(p: { w: Workbench }) {
           disabled={busy()}
           action={() => load()}
         />
+      </View>
+      <View
+        class="flex-row items-center h-7 px-4 gap-3"
+        style={{
+          backgroundColor: colors().toolbar,
+          borderBottomWidth: 1,
+          borderColor: colors().line,
+        }}
+      >
+        <Columns width={width()} />
       </View>
       <If when={!rows().length || !!w.errors().Reflog}>
         <View class="px-3">

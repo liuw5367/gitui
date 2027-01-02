@@ -26,7 +26,6 @@ const gitLabels = {
   blame: ["Annotate with Git Blame", "Git 逐行追溯"],
   findDiff: ["Find in Changes", "在差异中查找"],
   compareFile: ["Compare with Working Tree", "与工作区比较"],
-  reflog: ["Show Reflog", "查看引用日志 Reflog"],
   commitPush: ["Commit and Push", "提交并推送"],
   fetch: ["Fetch", "抓取"],
   fetchAll: ["Fetch All", "抓取全部"],

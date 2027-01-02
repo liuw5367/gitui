@@ -1,4 +1,3 @@
-import { HistoryTabs } from "./Reflog";
 import { FilterChip } from "nsh-ui";
 import { primaryModifier } from "../platform";
 import { Menu, type MenuItem } from "nsh/desktop";
@@ -64,7 +63,6 @@ export function Timeline(p: { w: Workbench }) {
   const listHeight = signal(0);
   const rowsHeight = () => displayRows().length * layout.historyRow;
   const wide = signal(true);
-  const showTabs = signal(true);
   const showAuthor = signal(true);
   const showDate = signal(true);
   const narrow = signal(false);
@@ -334,7 +332,6 @@ export function Timeline(p: { w: Workbench }) {
         // 收窄时依次让出 SHA、作者、时间的位置，优先保证提交说明可读。
         const width = e.bounds.size.width;
         wide.set(width > 670);
-        showTabs.set(width > 810);
         showAuthor.set(width >= 560);
         showDate.set(width >= 375);
         narrow.set(e.bounds.size.width < 530);
@@ -380,18 +377,8 @@ export function Timeline(p: { w: Workbench }) {
         <If
           when={p.w.fileScope()}
           else={
-            <If
-              when={showTabs()}
-              else={
-                <Button
-                  label="Reflog"
-                  compact
-                  icon="RotateCcwClock"
-                  action={() => p.w.showReflog(true)}
-                />
-              }
-            >
-              <HistoryTabs w={p.w} />
+            <If when={wide()}>
+              <Label text={t("History")} size="title" bold />
             </If>
           }
         >

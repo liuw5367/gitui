@@ -76,7 +76,6 @@ test("Reflog selection restores History and the menu targets a commit outside lo
 
 test("Reflog rows open commit details and support keyboard selection", async () => {
   const app = await open("./ReflogPreview.tsx", { platform: "macos", width: 1250, height: 700 });
-  await app.press("Reflog");
   await app.waitFor("id:reflog-list");
   await app.press("HEAD@{0}");
   await app.waitFor("Reflog Info");
@@ -84,7 +83,7 @@ test("Reflog rows open commit details and support keyboard selection", async () 
   expect(app.count("id:commit-compare")).toBe(0);
   await app.keyboard.press("down");
   await app.waitFor("HEAD@{1} · 2027-01-02 12:30:00");
-  await app.press("History");
+  await app.press("Back to History");
   await app.waitFor("id:history-list");
   expect(app.count("Reflog Info")).toBe(0);
 });
