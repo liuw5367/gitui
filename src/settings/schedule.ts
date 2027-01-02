@@ -1,12 +1,13 @@
-export const frequencies = ["Never", "Weekly", "Every launch"] as const;
+export const frequencies = ["Never", "Weekly", "Launch"] as const;
 export type Frequency = (typeof frequencies)[number];
 export function frequency(value: unknown): Frequency {
-  return frequencies.find((option) => option === value) ?? "Weekly";
+  const normalized = value === "Every launch" ? "Launch" : value;
+  return frequencies.find((option) => option === normalized) ?? "Weekly";
 }
 export function due(mode: Frequency, last: number, now: number) {
   if (mode === "Never") return false;
   return (
-    mode === "Every launch" ||
+    mode === "Launch" ||
     !Number.isFinite(last) ||
     last <= 0 ||
     last > now ||

@@ -118,7 +118,7 @@ await app.waitUntil(()=>app.texts().some(t=>t.startsWith("MIT License") && t.inc
 await app.press("Hide licenses")
 await app.press("Never")
 await app.waitUntil(()=>app.texts().includes("Only checks when you request it."))
-await app.press("Every launch")
+await app.press("Launch")
 await app.press("Weekly")
 await app.press("Tools")
 await app.waitUntil(()=>app.texts().some(t=>t.startsWith("git version ")) && app.texts().some(t=>t.endsWith("/git")))

@@ -22,7 +22,7 @@ test("update preferences migrate and weekly checks wait seven full days", () => 
   expect(frequency("invalid")).toBe("Weekly");
   expect(frequency("Never")).toBe("Never");
   expect(due("Never", 0, start)).toBe(false);
-  expect(due("Every launch", start, start)).toBe(true);
+  expect(due("Launch", start, start)).toBe(true);
   expect(due("Weekly", 0, start)).toBe(true);
   expect(due("Weekly", start, start + week - 1)).toBe(false);
   expect(due("Weekly", start, start + week)).toBe(true);

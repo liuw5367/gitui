@@ -312,7 +312,7 @@ const zh: Record<string, string> = {
   On: "开",
   Never: "不自动检查",
   Weekly: "每周检查",
-  "Every launch": "每次启动检查",
+  Launch: "每次启动检查",
   Settings: "设置",
   General: "通用",
   "Startup page": "启动页面",
