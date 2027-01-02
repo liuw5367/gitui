@@ -40,36 +40,40 @@ export function UndoCommit(p: { w: Workbench; target: UndoTarget }) {
   return (
     <Modal label={t(key)} width={450} close={close}>
       <ModalHeading icon="ArrowLeft" text={t(key)} />
-      <Label mono text={target.branch.slice(11) + " · " + shortSha(target.sha)} />
-      <If
-        when={preview()}
-        else={<Label wrap tone={error() ? "negative" : "muted"} text={error() || t("Loading…")} />}
-      >
-        {(plan) => (
-          <>
-            <Label bold text={plan().message.split("\n")[0]} />
-            <Label
-              tone="muted"
-              text={
-                t("Files") + " " + plan().count + "   +" + plan().added + "   −" + plan().deleted
-              }
-            />
-            <Label
-              wrap
-              text={t(
-                "Keep changes staged and restore the message. Existing drafts take priority.",
-              )}
-            />
-            <Label
-              wrap
-              tone="modified"
-              text={t(
-                "Only local tracking data was checked. Confirm this commit was never published.",
-              )}
-            />
-          </>
-        )}
-      </If>
+      <View selectable class="gap-3">
+        <Label mono text={target.branch.slice(11) + " · " + shortSha(target.sha)} />
+        <If
+          when={preview()}
+          else={
+            <Label wrap tone={error() ? "negative" : "muted"} text={error() || t("Loading…")} />
+          }
+        >
+          {(plan) => (
+            <>
+              <Label bold text={plan().message.split("\n")[0]} />
+              <Label
+                tone="muted"
+                text={
+                  t("Files") + " " + plan().count + "   +" + plan().added + "   −" + plan().deleted
+                }
+              />
+              <Label
+                wrap
+                text={t(
+                  "Keep changes staged and restore the message. Existing drafts take priority.",
+                )}
+              />
+              <Label
+                wrap
+                tone="modified"
+                text={t(
+                  "Only local tracking data was checked. Confirm this commit was never published.",
+                )}
+              />
+            </>
+          )}
+        </If>
+      </View>
       <ModalFooter class="flex-row justify-end gap-2">
         <Button dialog label="Cancel" action={close} />
         <Button
