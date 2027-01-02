@@ -11,7 +11,7 @@ export function AppearancePage(p: { value: Appearance; change: (v: Appearance) =
   return (
     <Scroll class="flex-1" style={{ marginRight: -20 }}>
       <View class="gap-3" style={{ paddingRight: 20 }}>
-        <SettingsCard>
+        <SettingsCard rows>
           <SettingsField label={zh() ? "界面字体" : "Interface font"}>
             <FontSelect
               label="Interface font"
@@ -21,8 +21,7 @@ export function AppearancePage(p: { value: Appearance; change: (v: Appearance) =
               choose={(family) => patch({ family })}
             />
           </SettingsField>
-          <View class="flex-row items-center">
-            <Label grow text={zh() ? "字号" : "Text size"} />
+          <SettingsField label={zh() ? "字号" : "Text size"}>
             <View style={{ width: 290 }}>
               <Segments
                 label="Interface size"
@@ -31,9 +30,8 @@ export function AppearancePage(p: { value: Appearance; change: (v: Appearance) =
                 change={(v) => patch({ size: Number(v) })}
               />
             </View>
-          </View>
-          <View class="flex-row items-center">
-            <Label grow text={zh() ? "显示密度" : "Density"} />
+          </SettingsField>
+          <SettingsField label={zh() ? "显示密度" : "Density"}>
             <View style={{ width: 290 }}>
               <Segments
                 label="Density"
@@ -42,22 +40,20 @@ export function AppearancePage(p: { value: Appearance; change: (v: Appearance) =
                 change={(v) => patch({ density: v as Appearance["density"] })}
               />
             </View>
-          </View>
+          </SettingsField>
           <Each of={["motion", "systemAccent"] as const}>
             {(key) => (
-              <View class="flex-row items-center">
-                <Label
-                  grow
-                  text={
-                    key() === "motion"
-                      ? zh()
-                        ? "面板动画"
-                        : "Panel animations"
-                      : zh()
-                        ? "系统强调色"
-                        : "System accent color"
-                  }
-                />
+              <SettingsField
+                label={
+                  key() === "motion"
+                    ? zh()
+                      ? "面板动画"
+                      : "Panel animations"
+                    : zh()
+                      ? "系统强调色"
+                      : "System accent color"
+                }
+              >
                 <View style={{ width: 136 }}>
                   <Segments
                     label={key()}
@@ -66,7 +62,7 @@ export function AppearancePage(p: { value: Appearance; change: (v: Appearance) =
                     change={(v) => patch({ [key()]: v === "On" })}
                   />
                 </View>
-              </View>
+              </SettingsField>
             )}
           </Each>
         </SettingsCard>

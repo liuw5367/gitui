@@ -16,7 +16,7 @@ import { defaults as codeDefaults, type Preferences } from "../ui/diff/preferenc
 import { appearance, standard } from "../design/appearance";
 import { AppearancePage } from "./pages/Appearance";
 import { card } from "./card";
-import { SettingsCard } from "./SettingsCard";
+import { SettingsCard, SettingsField } from "./SettingsCard";
 import { Theme } from "./pages/Theme";
 import { chinese, t } from "./i18n";
 import {
@@ -203,9 +203,8 @@ export function SettingsPanel(p: { close: () => void; open: (path: string) => vo
                       setColorScheme(scheme);
                     }}
                   />
-                  <View class="px-4" style={card()}>
-                    <View class="flex-row items-center py-3">
-                      <Label grow text={t("Startup page")} />
+                  <SettingsCard rows>
+                    <SettingsField label={t("Startup page")}>
                       <View style={{ width: 218 }}>
                         <Segments
                           label="Startup page"
@@ -216,9 +215,8 @@ export function SettingsPanel(p: { close: () => void; open: (path: string) => vo
                           }
                         />
                       </View>
-                    </View>
-                    <View class="flex-row items-center py-3" style={footer()}>
-                      <Label grow text={zh() ? "界面语言" : "Language"} />
+                    </SettingsField>
+                    <SettingsField label={zh() ? "界面语言" : "Language"}>
                       <View style={{ width: 218 }}>
                         <Segments
                           label="Language"
@@ -227,9 +225,8 @@ export function SettingsPanel(p: { close: () => void; open: (path: string) => vo
                           change={(v) => patch({ language: v as Settings["language"] })}
                         />
                       </View>
-                    </View>
-                    <View class="flex-row items-center py-3" style={footer()}>
-                      <Label grow text={zh() ? "日期格式" : "Date format"} />
+                    </SettingsField>
+                    <SettingsField label={zh() ? "日期格式" : "Date format"}>
                       <View style={{ width: 300 }}>
                         <Segments
                           label="Date format"
@@ -238,8 +235,8 @@ export function SettingsPanel(p: { close: () => void; open: (path: string) => vo
                           change={(v) => patch({ date: v as Settings["date"] })}
                         />
                       </View>
-                    </View>
-                  </View>
+                    </SettingsField>
+                  </SettingsCard>
                   <View class="flex-row items-center px-1">
                     <Label
                       grow
@@ -396,8 +393,8 @@ export function SettingsPanel(p: { close: () => void; open: (path: string) => vo
             <If when={page() === "Updates"}>
               <Scroll class="flex-1" style={{ marginRight: -20 }}>
                 <View class="gap-3" style={{ paddingRight: 20 }}>
-                  <SettingsCard>
-                    <View class="flex-row items-center gap-3">
+                  <SettingsCard rows>
+                    <View class="flex-row items-center gap-3 py-3 border-b border-border">
                       <Icon name="GitBranch" size={26} color={colors().accent} />
                       <View class="flex-1 gap-1">
                         <Label text={appName + "  " + version} bold size="title" />
@@ -411,24 +408,26 @@ export function SettingsPanel(p: { close: () => void; open: (path: string) => vo
                         action={() => void task(() => checkRelease(zh()))}
                       />
                     </View>
-                    <View class="flex-row items-center gap-2" style={footer()}>
-                      <Label text="GitHub" grow tone="muted" size="meta" />
+                    <SettingsField label="GitHub">
                       <Button
                         label={repository}
                         icon="GitBranch"
                         disabled={busy()}
                         action={() => void task(openRepository)}
                       />
-                    </View>
-                    <View class="pt-3 gap-2" style={footer()}>
-                      <Label text={zh() ? "自动检查更新" : "Automatically check for updates"} />
-                      <Segments
-                        label="Update frequency"
-                        options={[...frequencies]}
-                        value={draft().updates}
-                        change={(value) => patch({ updates: value as Frequency })}
-                      />
-                    </View>
+                    </SettingsField>
+                    <SettingsField
+                      label={zh() ? "自动检查更新" : "Automatically check for updates"}
+                    >
+                      <View style={{ width: 280 }}>
+                        <Segments
+                          label="Update frequency"
+                          options={[...frequencies]}
+                          value={draft().updates}
+                          change={(value) => patch({ updates: value as Frequency })}
+                        />
+                      </View>
+                    </SettingsField>
                   </SettingsCard>
                   <Label
                     size="meta"

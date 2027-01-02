@@ -80,10 +80,14 @@ export function ToolsPage(p: { tools: Tools; change: (tools: Tools) => void }) {
           tone="muted"
           size="meta"
         />
-        <SettingsCard>
+        <SettingsCard rows>
           <Each of={names}>
             {(name) => (
-              <Field invalid={!!report()[name()]?.error} class="gap-1">
+              <Field
+                invalid={!!report()[name()]?.error}
+                class="gap-1 border-b border-border last:border-b-0 py-2"
+                style={{ minHeight: 44 }}
+              >
                 <View class="flex-row gap-2 items-center">
                   <View style={{ width: 48 }}>
                     <FieldLabel>

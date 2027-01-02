@@ -5,7 +5,6 @@ import { Label, Segments } from "../../ui/Controls";
 import { chinese as zh } from "../i18n";
 import type { GitPreferences } from "../git";
 import { SettingsCard, SettingsField } from "../SettingsCard";
-import { layout } from "../../design/theme";
 
 export function FileManagementChoice(p: { staging: boolean; change: (staging: boolean) => void }) {
   return (
@@ -27,7 +26,7 @@ export function GitPage(p: { value: GitPreferences; change: (git: GitPreferences
     cn: string,
   ) {
     return (
-      <SettingsField label={zh() ? cn : en} minHeight={layout.field}>
+      <SettingsField label={zh() ? cn : en}>
         <Switch
           size="sm"
           accessibilityLabel={zh() ? cn : en}
@@ -40,36 +39,34 @@ export function GitPage(p: { value: GitPreferences; change: (git: GitPreferences
   return (
     <Scroll class="flex-1" style={{ marginRight: -20 }}>
       <View class="gap-3" style={{ paddingRight: 20 }}>
-        <SettingsCard>
+        <SettingsCard rows>
           {toggle(
             "openCommitDiff",
             "Open diff when selecting a commit",
             "选择提交时自动打开文件差异",
           )}
           {toggle("autoStash", "Auto stash by default", "默认自动储藏并恢复")}
-          <Label
-            size="meta"
-            tone="muted"
-            text={
-              zh()
-                ? "直接执行的操作自动储藏并恢复；确认窗仍默认勾选，可单独取消。"
-                : "Direct operations stash and restore automatically. Dialogs stay checked and can opt out."
-            }
-          />
         </SettingsCard>
-        <SettingsCard>
-          <View class="flex-row items-center" style={{ minHeight: layout.field }}>
-            <Label grow text={zh() ? "新仓库的默认文件管理方式" : "Default for new repositories"} />
+        <Label
+          size="meta"
+          tone="muted"
+          text={
+            zh()
+              ? "直接执行的操作自动储藏并恢复；确认窗仍默认勾选，可单独取消。"
+              : "Direct operations stash and restore automatically. Dialogs stay checked and can opt out."
+          }
+        />
+        <SettingsCard rows>
+          <SettingsField label={zh() ? "新仓库的默认文件管理方式" : "Default for new repositories"}>
             <FileManagementChoice
               staging={p.value.staging}
               change={(staging) => patch({ staging })}
             />
-          </View>
+          </SettingsField>
           {toggle("clearMessage", "Clear message after commit", "提交后清空提交信息")}
           {toggle("loadTemplate", "Load template for empty drafts", "空白草稿加载提交模板")}
           {toggle("autoAdvance", "Auto advance to next conflict", "解决冲突后自动定位下一处")}
-          <View class="flex-row items-center" style={{ minHeight: layout.field }}>
-            <Label grow text={zh() ? "最近提交信息数量" : "Recent messages"} />
+          <SettingsField label={zh() ? "最近提交信息数量" : "Recent messages"}>
             <View style={{ width: 192 }}>
               <Segments
                 label="Message count"
@@ -78,7 +75,7 @@ export function GitPage(p: { value: GitPreferences; change: (git: GitPreferences
                 change={(v) => patch({ recent: Number(v) })}
               />
             </View>
-          </View>
+          </SettingsField>
         </SettingsCard>
       </View>
     </Scroll>

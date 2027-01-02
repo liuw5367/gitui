@@ -16,6 +16,7 @@ import {
 import { chinese as zh, t } from "../i18n";
 import { Button, Label } from "../../ui/Controls";
 import { colors } from "../../design/theme";
+import { SettingsCard } from "../SettingsCard";
 
 type Props = { value: Bindings; change: (next: Bindings) => void };
 const title = (id: Action) => actions[id][zh() ? 2 : 1];
@@ -129,6 +130,7 @@ export function Shortcuts(p: Props) {
         .toLowerCase()
         .includes(query().trim().toLowerCase()),
     );
+  const groups = () => [...new Set(visible().map((id) => actions[id][0]))];
   return (
     <If
       when={edit()}
@@ -150,44 +152,49 @@ export function Shortcuts(p: Props) {
               <If when={!visible().length}>
                 <Label text={zh() ? "无匹配操作" : "No matching actions"} tone="muted" />
               </If>
-              <Each of={visible()}>
-                {(id, i) => (
-                  <View>
-                    <If when={!i() || actions[visible()[i() - 1]]?.[0] !== actions[id()][0]}>
-                      <View class="pt-3 pb-1">
-                        <Label text={t(actions[id()][0])} size="meta" bold tone="muted" />
-                      </View>
-                    </If>
-                    <View
-                      class="flex-row items-center gap-2"
-                      style={{ height: 38, borderBottomWidth: 1, borderColor: colors().line }}
-                    >
-                      <Label grow text={title(id())} />
-                      <If when={p.value[id()] !== defaultKeys[id()]}>
-                        <Button
-                          label="Reset"
-                          action={() => edit.set({ id: id(), initial: defaultKeys[id()] })}
-                        />
-                      </If>
-                      <View
-                        role="button"
-                        focusable
-                        accessibilityLabel={"Edit " + id()}
-                        class="px-3 py-1 items-center rounded-md"
-                        style={{
-                          minWidth: 94,
-                          backgroundColor: p.value[id()] ? undefined : colors().chip,
-                        }}
-                        onPress={() => edit.set({ id: id() })}
-                      >
-                        <If when={!!p.value[id()]} else={<Label text={label("")} tone="muted" />}>
-                          <ShortcutCaps
-                            binding={p.value[id()]}
-                            changed={p.value[id()] !== defaultKeys[id()]}
-                          />
-                        </If>
-                      </View>
-                    </View>
+              <Each of={groups()}>
+                {(group) => (
+                  <View class="pt-3 gap-1">
+                    <Label text={t(group())} size="meta" bold tone="muted" />
+                    <SettingsCard rows>
+                      <Each of={visible().filter((id) => actions[id][0] === group())}>
+                        {(id) => (
+                          <View
+                            class="flex-row items-center gap-2 border-b border-border last:border-b-0 py-1"
+                            style={{ minHeight: 44 }}
+                          >
+                            <Label grow text={title(id())} />
+                            <If when={p.value[id()] !== defaultKeys[id()]}>
+                              <Button
+                                label="Reset"
+                                action={() => edit.set({ id: id(), initial: defaultKeys[id()] })}
+                              />
+                            </If>
+                            <View
+                              role="button"
+                              focusable
+                              accessibilityLabel={"Edit " + id()}
+                              class="px-3 py-1 items-center rounded-md"
+                              style={{
+                                minWidth: 94,
+                                backgroundColor: p.value[id()] ? undefined : colors().chip,
+                              }}
+                              onPress={() => edit.set({ id: id() })}
+                            >
+                              <If
+                                when={!!p.value[id()]}
+                                else={<Label text={label("")} tone="muted" />}
+                              >
+                                <ShortcutCaps
+                                  binding={p.value[id()]}
+                                  changed={p.value[id()] !== defaultKeys[id()]}
+                                />
+                              </If>
+                            </View>
+                          </View>
+                        )}
+                      </Each>
+                    </SettingsCard>
                   </View>
                 )}
               </Each>

@@ -24,8 +24,7 @@ const example = [
 ].join("\n");
 function Toggle(p: { label: string; value: boolean; change: (v: boolean) => void }) {
   return (
-    <View class="flex-row items-center">
-      <Label grow text={t(p.label)} />
+    <SettingsField label={t(p.label)}>
       <View style={{ width: 120 }}>
         <Segments
           label={p.label}
@@ -34,7 +33,7 @@ function Toggle(p: { label: string; value: boolean; change: (v: boolean) => void
           change={(v) => p.change(v === "On")}
         />
       </View>
-    </View>
+    </SettingsField>
   );
 }
 
@@ -59,7 +58,7 @@ export function EditorPage(p: Props) {
   return (
     <Scroll testID="editor-settings-scroll" class="flex-1" style={{ marginRight: -20 }}>
       <View class="gap-3" style={{ paddingRight: 20 }}>
-        <SettingsCard>
+        <SettingsCard rows>
           <SettingsField label={t("Font family")}>
             <FontSelect
               label="Font family"
@@ -79,25 +78,26 @@ export function EditorPage(p: Props) {
             />
           </SettingsField>
           <SettingsField label={t("Line spacing")}>
-            <NumberInput
-              size="sm"
-              accessibilityLabel="Line spacing"
-              style={{ width: 180 }}
-              min={spacings[0]}
-              max={spacings[spacings.length - 1]}
-              step={1}
-              value={spacing()}
-              suffix={<Label size="meta" text="pt" />}
-              onChange={({ value }) => {
-                spacing.set(value);
-                if (value !== null && spacings.includes(value)) p.change({ spacing: value });
-              }}
-              onBlur={restore}
-              onSubmit={restore}
-            />
+            <View style={{ width: 120 }}>
+              <NumberInput
+                size="sm"
+                accessibilityLabel="Line spacing"
+                min={spacings[0]}
+                max={spacings[spacings.length - 1]}
+                step={1}
+                value={spacing()}
+                suffix={<Label size="meta" text="pt" />}
+                onChange={({ value }) => {
+                  spacing.set(value);
+                  if (value !== null && spacings.includes(value)) p.change({ spacing: value });
+                }}
+                onBlur={restore}
+                onSubmit={restore}
+              />
+            </View>
           </SettingsField>
         </SettingsCard>
-        <SettingsCard>
+        <SettingsCard rows>
           <Toggle
             label="Line numbers"
             value={p.value.numbers}
@@ -119,23 +119,23 @@ export function EditorPage(p: Props) {
               : "These settings also apply to the diff viewer."
           }
         />
-        <SettingsCard>
+        <SettingsCard rows>
           <Toggle
             label="Use preview tab in Files"
             value={p.value.previewTabs}
             change={(previewTabs) => p.change({ previewTabs })}
           />
-          <Label
-            size="meta"
-            tone="muted"
-            wrap
-            text={
-              zh()
-                ? "单击文件树中的文件会打开临时标签，继续单击可替换它。双击文件或开始编辑会固定标签。"
-                : "Click a file in the tree to open a temporary tab. Clicking another file replaces it. Double-click or edit to keep the tab open."
-            }
-          />
         </SettingsCard>
+        <Label
+          size="meta"
+          tone="muted"
+          wrap
+          text={
+            zh()
+              ? "单击文件树中的文件会打开临时标签，继续单击可替换它。双击文件或开始编辑会固定标签。"
+              : "Click a file in the tree to open a temporary tab. Clicking another file replaces it. Double-click or edit to keep the tab open."
+          }
+        />
         <View
           class="overflow-hidden"
           style={{
@@ -191,9 +191,8 @@ export function DiffPage(p: Props) {
   return (
     <Scroll class="flex-1" style={{ marginRight: -20 }}>
       <View class="gap-3" style={{ paddingRight: 20 }}>
-        <SettingsCard>
-          <View class="flex-row items-center">
-            <Label grow text={zh() ? "默认显示位置" : "Default position"} />
+        <SettingsCard rows>
+          <SettingsField label={zh() ? "默认显示位置" : "Default position"}>
             <View style={{ width: 275 }}>
               <Segments
                 label="Default diff position"
@@ -202,9 +201,8 @@ export function DiffPage(p: Props) {
                 change={(v) => p.change({ diffOverHistory: v === "Replace History" })}
               />
             </View>
-          </View>
-          <View class="flex-row items-center">
-            <Label grow text={zh() ? "默认布局" : "Layout"} />
+          </SettingsField>
+          <SettingsField label={zh() ? "默认布局" : "Layout"}>
             <View style={{ width: 275 }}>
               <Segments
                 label="Diff layout"
@@ -213,9 +211,8 @@ export function DiffPage(p: Props) {
                 change={(v) => p.change({ mode: v === "Split" ? "Split" : "Unified" })}
               />
             </View>
-          </View>
-          <View class="flex-row items-center">
-            <Label grow text={zh() ? "上下文行数" : "Context lines"} />
+          </SettingsField>
+          <SettingsField label={zh() ? "上下文行数" : "Context lines"}>
             <View style={{ width: 275 }}>
               <Segments
                 label="Context lines"
@@ -224,9 +221,8 @@ export function DiffPage(p: Props) {
                 change={(v) => p.change({ context: Number(v) })}
               />
             </View>
-          </View>
-          <View class="flex-row items-center">
-            <Label grow text={t("Inline differences")} />
+          </SettingsField>
+          <SettingsField label={t("Inline differences")}>
             <View style={{ width: 275 }}>
               <Segments
                 label="Inline differences"
@@ -235,7 +231,7 @@ export function DiffPage(p: Props) {
                 change={(v) => p.change({ inline: inline[highlights.indexOf(v)] })}
               />
             </View>
-          </View>
+          </SettingsField>
           <Toggle
             label="Ignore whitespace"
             value={p.value.ignore}
