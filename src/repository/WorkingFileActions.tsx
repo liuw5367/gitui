@@ -224,7 +224,10 @@ export function FileDialog(p: {
             onCompositionChange={(e) => composing.set(e.composing)}
             accessibilityLabel={t("File name")}
             value={name()}
-            onChange={(e) => name.set(e.value)}
+            onChange={(e) => {
+              name.set(e.value);
+              nameError.set("");
+            }}
           />
           <If when={nameError()}>
             <FieldError>{nameError()}</FieldError>
