@@ -28,14 +28,9 @@ export function Navigation(p: {
         borderColor: colors().line,
       }}
     >
-      <View class="px-3 pt-5">
-        <View class="px-2 pb-5">
-          <Label bold size="title" text={t("Settings")} />
-        </View>
-      </View>
       {/* 滚动容器延伸到右侧分隔线，菜单内容在内层留白，滚动条不会遮挡条目。 */}
       <Scroll testID="settings-navigation" class="flex-1">
-        <View class="px-3 pb-5">
+        <View class="px-3 pt-5 pb-5">
           {/* 侧栏采用分组导航的选中底色，保留 Tabs 的焦点与方向键行为。 */}
           <ThemeScope
             class="w-full"
