@@ -593,6 +593,7 @@ function Preview(p: {
               <If when={snapshot()}>
                 <DocumentModes
                   wide={width() >= 630}
+                  editable={false}
                   mode={snapshotMode()}
                   change={snapshotMode.set}
                 />

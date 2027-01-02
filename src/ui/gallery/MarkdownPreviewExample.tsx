@@ -10,7 +10,7 @@ export function MarkdownPreviewExample() {
   );
   return (
     <View class="gap-3">
-      <DocumentModes wide mode={mode()} change={(v) => mode.set(v)} />
+      <DocumentModes wide editable={false} mode={mode()} change={(v) => mode.set(v)} />
       <View class="flex-row gap-2" style={{ height: 380 }}>
         <If when={mode() !== "Preview"}>
           <Editor
