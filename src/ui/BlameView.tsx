@@ -2,7 +2,6 @@ import { HoverCard, Popover, Button as Trigger } from "nsh-ui";
 import { Selectable } from "./Copy";
 import { CommitSummary } from "./CommitSummary";
 import { editorSearch } from "./EditorSearch";
-import { settingsOpen } from "../settings/shortcuts";
 import { fieldStyle } from "./Controls";
 import { Input } from "nsh/base";
 import { Scroll, cleanup, effect, keymap, colorScheme, List, signal, Text, View } from "nsh";
@@ -73,16 +72,16 @@ export function BlameView(p: {
     editor?.focus();
   }
   effect(() => {
-    if (!settingsOpen() && showChange())
+    if (showChange())
       return keymap.bind("escape", () => showChange.set(false), {
         when: "always",
         overFocused: true,
       });
-    if (!settingsOpen() && p.shortcuts && find.visible() && !find.composing())
+    if (p.shortcuts && find.visible() && !find.composing())
       return keymap.bind("escape", find.close, { when: "always", overFocused: true });
   });
   effect(() => {
-    if (count() && !settingsOpen() && p.shortcuts) return keymap.bind("mod+f", find.open);
+    if (count() && p.shortcuts) return keymap.bind("mod+f", find.open);
   });
   const firstVisible = signal(1);
   const lastVisible = signal(1);

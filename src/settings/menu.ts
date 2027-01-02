@@ -5,7 +5,7 @@ import { cleanup, effect, signal } from "nsh";
 import { Menu, type MenuItem } from "nsh/desktop";
 import { chinese } from "./i18n";
 import { settings } from "./store";
-import { settingsOpen, shortcut } from "./shortcuts";
+import { shortcut } from "./shortcuts";
 
 export const initialPage = signal("General");
 export const pendingOpen = signal<"open" | "settings" | "Shortcuts" | "Updates" | null>(null);
@@ -29,7 +29,7 @@ export function installMenu(reopen: () => void, gallery: () => void, closeWindow
       reopen();
       return;
     }
-    if (settingsOpen() || browser.locked()) return;
+    if (browser.locked()) return;
     if (id === "open") browser.open();
     else browser.preferences(id === "settings" ? "General" : id);
   }
@@ -37,12 +37,11 @@ export function installMenu(reopen: () => void, gallery: () => void, closeWindow
   shortcut("open", () => launch("open"));
   const galleryItem = (): MenuItem => ({
     ...keyTitle(title("Component Gallery", "组件示例"), "mod+shift+d"),
-    disabled: settingsOpen(),
     onSelect: gallery,
   });
   effect(() => {
     const browser = browserMenu();
-    const disabled = settingsOpen() || !!browser?.locked();
+    const disabled = !!browser?.locked();
     const keys = settings().keys;
     const item = menuItems(disabled);
     Menu.setApplicationMenu([

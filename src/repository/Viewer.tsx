@@ -13,7 +13,7 @@ import { DiffToolbar, PreviewButton } from "./DiffToolbar";
 import { localVersionActions, versionGroups } from "./VersionView";
 import { Hint } from "../ui/Controls";
 import { command } from "../settings/commands";
-import { shortcut, settingsOpen } from "../settings/shortcuts";
+import { shortcut } from "../settings/shortcuts";
 import { saveCodeStyle } from "../settings/code";
 import { t } from "../settings/i18n";
 import { ConflictHeaderTools, ConflictViewer, conflictHeader } from "./ConflictViewer";
@@ -218,7 +218,7 @@ function Preview(p: {
     patch,
     actions.hunks,
     nav,
-    () => !settingsOpen() && w.canNavigate() && shortcutEnabled() && w.diffFocused(),
+    () => w.canNavigate() && shortcutEnabled() && w.diffFocused(),
   );
   // 原生 Diff 拖选时未必触发焦点事件。更换文件或补丁后让查找回到历史。
   effect(() => {

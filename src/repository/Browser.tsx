@@ -13,13 +13,13 @@ import { absoluteFolder, hostPath, repositoryKey, revealLabel } from "../platfor
 import { listNavigation, pickerEscape } from "../ui/listNavigation";
 import { appName } from "../appInfo";
 import { ModalFooter, ModalHeading, Modal, surface } from "../ui/Dialog";
-import { browserMenu, initialPage, pendingOpen } from "../settings/menu";
+import { browserMenu, pendingOpen } from "../settings/menu";
 import { shortcut, settingsOpen } from "../settings/shortcuts";
 import { uiFamily } from "../design/appearance";
 import { checkOnLaunch } from "../settings/release";
 import { t } from "../settings/i18n";
 import { loadSettings, settings, settingsError } from "../settings/store";
-import { SettingsPanel } from "../settings/SettingsPanel";
+import { openSettingsWindow } from "../settings/window";
 import { pendingWrite, Workbench } from "./workbench";
 import { OpeningWorkspace, Workspace } from "./Workspace";
 import { cleanup, computed, List, effect, Scroll, signal, Text, View } from "nsh";
@@ -43,8 +43,7 @@ export function Browser() {
   cleanup(() => preferences.set(false));
   function openPreferences(page = "General") {
     if (writing()) return;
-    initialPage.set(page);
-    preferences.set(true);
+    openSettingsWindow(page, (path) => void activate(path));
   }
   const session = signal<Workbench | null>(null);
   const current = () => session()?.repo;
@@ -269,7 +268,7 @@ export function Browser() {
     locked: () => writing() || !!pendingExit() || (session() !== null && !session()!.canNavigate()),
     closeTab: () => {
       const w = session();
-      if (preferences() || pendingExit() || picker()) return true;
+      if (pendingExit() || picker()) return true;
       if (!w) return false;
       if (!w.canNavigate()) return true;
       if (!w.editorPath() || !w.closeActiveTab) return false;
@@ -294,7 +293,7 @@ export function Browser() {
     () => {
       if (picker()) toggle();
     },
-    () => picker() && !preferences() && !pendingExit(),
+    () => picker() && !pendingExit(),
   );
   const term = () => hostPath(query().trim()).toLowerCase();
   const keys = signal<Map<string, string> | null>(null);
@@ -592,9 +591,6 @@ export function Browser() {
             }}
           </List>
         </View>
-      </If>
-      <If when={preferences()}>
-        <SettingsPanel close={() => preferences.set(false)} open={(path) => void activate(path)} />
       </If>
       <If when={closing()}>
         <View class="absolute inset-0" onPress={() => {}} />

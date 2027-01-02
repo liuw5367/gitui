@@ -12,7 +12,7 @@ import { ActionPicker } from "./ActionPicker";
 import { openSearchMode } from "./SearchModes";
 import { command } from "../settings/commands";
 import { FeedbackContext } from "../ui/Feedback";
-import { shortcut, shortcutLabel, settingsOpen } from "../settings/shortcuts";
+import { shortcut, shortcutLabel } from "../settings/shortcuts";
 import { TagDetails } from "./TagDetails";
 import { LinkedDialog } from "./Linked";
 import { RemoteDialog } from "./RemotePanel";
@@ -693,7 +693,7 @@ function SessionToolbar(
   shortcut("searchHistory", searchHistory, { when: "always", overFocused: true }, historyVisible);
   // 编辑器保留本地查找，跨面板搜索继续使用可配置的搜索提交快捷键。
   effect(() => {
-    if (settingsOpen() || !historyVisible() || w.editorPath() !== null || w.diffFocused()) return;
+    if (!historyVisible() || w.editorPath() !== null || w.diffFocused()) return;
     return keymap.bind("mod+f", searchHistory);
   });
   for (const next of [false, true]) {
@@ -721,7 +721,7 @@ function SessionToolbar(
     keymap.bind(
       "escape",
       () => {
-        if (settingsOpen() || p.picking) return;
+        if (p.picking) return;
         else if (
           errorsOpen() ||
           w.stashAction() ||
@@ -769,7 +769,7 @@ function SessionToolbar(
     active = next;
   });
   effect(() => {
-    if (!w.activationPending() || refreshing() || !ready(true) || settingsOpen()) return;
+    if (!w.activationPending() || refreshing() || !ready(true)) return;
     const timer = setTimeout(refresh, 200);
     return () => clearTimeout(timer);
   });

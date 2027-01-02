@@ -2,7 +2,6 @@ import { startDiagnostics, diagnostic } from "./src/diagnostics";
 import { isolatedStorage } from "./src/settings/storage";
 import { appName } from "./src/appInfo";
 import { installMenu, browserMenu } from "./src/settings/menu";
-import { settingsOpen } from "./src/settings/shortcuts";
 import { layout } from "./src/design/theme";
 import { installUiTheme } from "./src/design/uiTheme";
 import { Feedback } from "./src/ui/Feedback";
@@ -22,8 +21,10 @@ function App() {
     else visible.set(false);
   }
   function closeFocusedWindow() {
+    const settings = Window.get("settings");
     const gallery = Window.get("gallery");
-    if (gallery && (gallery.state()?.focused || !visible())) gallery.close();
+    if (settings && (settings.state()?.focused || !visible())) settings.close();
+    else if (gallery && (gallery.state()?.focused || !visible())) gallery.close();
     else if (!browserMenu()?.closeTab()) requestClose();
   }
   cleanup(keymap.bind("mod+w", closeFocusedWindow, { when: "always" }));
@@ -35,9 +36,7 @@ function App() {
     openGallery,
     closeFocusedWindow,
   );
-  keymap.bind("mod+shift+d", () => {
-    if (!settingsOpen()) openGallery();
-  });
+  keymap.bind("mod+shift+d", openGallery);
   cleanup(
     Application.on("reopen", () => {
       visible.set(true);

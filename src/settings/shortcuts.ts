@@ -18,7 +18,7 @@ export function shortcut(
     ? computed(enabled ?? (() => true))
     : command(id, run, enabled, options?.when ?? "auto");
   effect(() => {
-    if (settingsOpen() || !available()) return;
+    if (!available()) return;
     const key = settings().keys[id];
     if (key) return keymap.bind(key, run, options);
   });

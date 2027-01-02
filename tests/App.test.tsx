@@ -226,6 +226,22 @@ test("Updates shows the project license and links to the release repository", as
   expect(app.openedUrls()).toContain("https://github.com/liuw5367/gitui");
 });
 
+test("settings opens in an independent window and closes cleanly", async () => {
+  const app = await open("./DesktopPreview.tsx", {
+    platform: "macos",
+    width: 1100,
+    height: 720,
+    storage: {},
+  });
+  await app.waitFor("Repository path");
+  await app.press("Settings");
+  await app.waitUntil(() => app.windowIds().includes("settings"));
+  expect(app.window("settings").state()?.visible).toBe(true);
+  await app.press("Close");
+  await app.waitUntil(() => !app.windowIds().includes("settings"));
+  expect(app.window("main").state()?.visible).toBe(true);
+});
+
 test("document mode icons remain compact and operable in both appearances", async () => {
   for (const colorScheme of ["light", "dark"] as const) {
     const app = await open("./GalleryPreview.tsx", {

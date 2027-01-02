@@ -28,7 +28,7 @@ import { fileIcon } from "../ui/files/appearance";
 import { Icon } from "../ui/Icon";
 import { editorSearch } from "../ui/EditorSearch";
 import { diffStyles } from "../ui/diff/display";
-import { shortcut, shortcutLabel, settingsOpen } from "../settings/shortcuts";
+import { shortcut, shortcutLabel } from "../settings/shortcuts";
 import { chinese, t } from "../settings/i18n";
 import { cleanup, effect, untracked, keymap, signal, Scroll, View } from "nsh";
 import { exists, writeFile } from "fs/promises";
@@ -501,11 +501,10 @@ export function FileEditor(p: {
     find.open();
   }
   effect(() => {
-    if (!settingsOpen() && w.canNavigate() && w.editorPath())
-      return keymap.bind("mod+f", openSearch);
+    if (w.canNavigate() && w.editorPath()) return keymap.bind("mod+f", openSearch);
   });
   effect(() => {
-    if (!settingsOpen() && w.canNavigate() && !find.composing() && (find.visible() || preview()))
+    if (w.canNavigate() && !find.composing() && (find.visible() || preview()))
       return keymap.bind(
         "escape",
         () => {
