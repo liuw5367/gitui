@@ -7,6 +7,13 @@ export function SegmentsComparison() {
   const workspace = signal("Changes");
   const appearance = signal("Default");
   const mode = signal("Unified");
+  const trackStyle = () => ({
+    backgroundColor: token("muted"),
+    borderColor: token("border"),
+    borderWidth: 1,
+    borderRadius: token("radius"),
+    padding: token("tabs-list-padding"),
+  });
   return (
     <View class="flex-row flex-wrap gap-4">
       <Each of={["Official outline", "A · Light outline", "B · Neutral track"]}>
@@ -23,7 +30,6 @@ export function SegmentsComparison() {
                         "toggle-pressed": token("card"),
                         "toggle-pressed-border": token("border"),
                         "toggle-pressed-foreground": token("foreground"),
-                        "toggle-radius": "6px",
                       }
                     : {}
               }
@@ -31,19 +37,7 @@ export function SegmentsComparison() {
               <View class="gap-3">
                 <View style={{ width: 278 }}>
                   <Label size="meta" tone="muted" text="Workspace · 3 options" />
-                  <View
-                    style={{
-                      ...(index() === 2
-                        ? {
-                            backgroundColor: token("muted"),
-                            borderColor: token("border"),
-                            borderWidth: 1,
-                            borderRadius: token("radius"),
-                            padding: token("tabs-list-padding"),
-                          }
-                        : {}),
-                    }}
-                  >
+                  <View style={index() === 2 ? trackStyle() : undefined}>
                     <SegmentGroup
                       label={name() + " workspace"}
                       options={["Changes", "Branches", "Files"]}
@@ -62,19 +56,7 @@ export function SegmentsComparison() {
                 </View>
                 <View style={{ width: 210 }}>
                   <Label size="meta" tone="muted" text="Density · 3 options" />
-                  <View
-                    style={
-                      index() === 2
-                        ? {
-                            backgroundColor: token("muted"),
-                            borderColor: token("border"),
-                            borderWidth: 1,
-                            borderRadius: token("radius"),
-                            padding: token("tabs-list-padding"),
-                          }
-                        : undefined
-                    }
-                  >
+                  <View style={index() === 2 ? trackStyle() : undefined}>
                     <SegmentGroup
                       label={name() + " density"}
                       options={["Compact", "Default", "Relaxed"]}
@@ -86,19 +68,7 @@ export function SegmentsComparison() {
                 </View>
                 <View style={{ width: 160 }}>
                   <Label size="meta" tone="muted" text="Diff · 2 options" />
-                  <View
-                    style={
-                      index() === 2
-                        ? {
-                            backgroundColor: token("muted"),
-                            borderColor: token("border"),
-                            borderWidth: 1,
-                            borderRadius: token("radius"),
-                            padding: token("tabs-list-padding"),
-                          }
-                        : undefined
-                    }
-                  >
+                  <View style={index() === 2 ? trackStyle() : undefined}>
                     <SegmentGroup
                       label={name() + " diff"}
                       options={["Unified", "Split"]}

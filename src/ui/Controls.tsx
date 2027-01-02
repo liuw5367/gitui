@@ -216,7 +216,6 @@ export function segmentTokens() {
     "toggle-pressed": accent + "1a",
     "toggle-pressed-border": accent + "b3",
     "toggle-pressed-foreground": colors().ink,
-    "toggle-radius": "6px",
   };
 }
 
@@ -264,9 +263,8 @@ export function SegmentGroup(p: SegmentsProps) {
             <If when={item() === p.badge?.item}>
               <View testID="segment-count" class="px-1 rounded-md bg-muted">
                 <Text
-                  class={
-                    p.badge?.warning ? "text-xs text-destructive" : "text-xs text-muted-foreground"
-                  }
+                  class={p.badge?.warning ? "text-destructive" : "text-muted-foreground"}
+                  style={{ fontSize: type.meta }}
                 >
                   {p.badge?.text ?? ""}
                 </Text>

@@ -1,4 +1,4 @@
-import { Scroll, View } from "nsh";
+import { Scroll, token, View } from "nsh";
 import { chinese as zh, t } from "./i18n";
 import { Tabs, TabsList, TabsTrigger, ThemeScope } from "nsh-ui";
 import { Icon, type IconName } from "../ui/Icon";
@@ -41,12 +41,10 @@ export function Navigation(p: {
             class="w-full"
             tokens={{
               "tabs-line-border": "transparent",
-              "tabs-line-gap": "4px",
+              "tabs-line-gap": token("tabs-list-padding") * 2,
               "tabs-line-selected": colors().accent,
               "tabs-line-selected-foreground": colors().contrast,
               "tabs-trigger-foreground": colors().ink,
-              "tabs-trigger-selected-font-weight": 600,
-              "tabs-trigger-font-weight": 400,
             }}
           >
             <Tabs
