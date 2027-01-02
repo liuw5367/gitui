@@ -25,6 +25,8 @@ const zh: Record<string, string> = {
   "Move to Changelist": "移至变更列表",
   "Find Changelist…": "查找变更列表…",
   "New Changelist…": "新建变更列表…",
+  "Changelist name": "变更列表名称",
+  "Name already exists or is reserved.": "名称已存在或为保留名称。",
   "Retry push": "重试推送",
   "Merge base": "共同祖先",
   "Swap sides": "交换方向",

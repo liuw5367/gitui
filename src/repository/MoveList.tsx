@@ -1,5 +1,5 @@
 import { signal, View } from "nsh";
-import { Input } from "nsh-ui";
+import { Field, FieldError, FieldLabel, Input } from "nsh-ui";
 import { t } from "../settings/i18n";
 import { Check } from "../ui/Check";
 import { Button } from "../ui/Controls";
@@ -108,16 +108,23 @@ function NewList(p: {
     active = signal(false),
     add = () => p.add(title(), active());
   const composing = signal(false);
+  const invalid = () => !!title().trim() && !validListName(p.state, title());
   return (
     <Modal label={t("New Changelist…")} width={360} close={p.close} closeOnEscape={!composing()}>
       <ModalHeading icon="List" text={t("New Changelist…")} />
-      <Input
-        autoFocus
-        accessibilityLabel="List name"
-        value={title()}
-        onChange={(e) => title.set(e.value)}
-        onCompositionChange={(e) => composing.set(e.composing)}
-      />
+      <Field invalid={invalid()} class="gap-1">
+        <FieldLabel>{t("Changelist name")}</FieldLabel>
+        <Input
+          autoFocus
+          accessibilityLabel="List name"
+          value={title()}
+          onChange={(e) => title.set(e.value)}
+          onCompositionChange={(e) => composing.set(e.composing)}
+        />
+        <If when={invalid()}>
+          <FieldError>{t("Name already exists or is reserved.")}</FieldError>
+        </If>
+      </Field>
       <Check
         label="Set Active Changelist"
         checked={active()}
