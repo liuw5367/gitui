@@ -392,6 +392,7 @@ const zh: Record<string, string> = {
   "Commit changed": "提交已变化",
   "Finish the current Git operation first": "请先完成当前 Git 操作",
   "Search in Repository": "仓库全文搜索",
+  "Search preview": "搜索预览",
   "Relative folder": "相对目录",
   "File extension": "扩展名",
   "Whole word": "全词匹配",

@@ -22,6 +22,7 @@ export function RepositorySearchExample() {
       }))
       .filter((g) => g.hits.length),
   );
+  const wrap = signal(false);
   const preview = computed(() => {
     const group =
       groups().find((g) => g.hits.some((h) => selected() === g.path + h.line)) ?? groups()[0];
@@ -32,6 +33,7 @@ export function RepositorySearchExample() {
       path: group.path,
       line: hit.line,
       column,
+      text: group.context.map((row) => row.text).join("\n"),
       context: group.context,
       before: hit.text.slice(0, column),
       match: hit.text.slice(column, column + query().length),
@@ -65,7 +67,16 @@ export function RepositorySearchExample() {
           </View>
         )}
       </Each>
-      <If when={preview()}>{(hit) => <SearchPreview hit={hit()} />}</If>
+      <If when={preview()}>
+        {(hit) => (
+          <SearchPreview
+            hit={hit()}
+            text={hit().text}
+            wrap={wrap()}
+            toggleWrap={() => wrap.set(!wrap())}
+          />
+        )}
+      </If>
     </View>
   );
 }

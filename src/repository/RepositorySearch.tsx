@@ -1,17 +1,23 @@
 import { PaletteField, paletteField, SearchModes, type ChangeMode } from "./SearchModes";
 import { Empty, EmptyHeader, EmptyTitle, Input } from "nsh-ui";
-import { Input as SearchInput } from "nsh/base";
+import { Editor, Input as SearchInput, type EditorDecoration, type EditorRef } from "nsh/base";
 import { keymap, effect, cleanup, computed, List, signal, View } from "nsh";
 import { colors } from "../design/theme";
 import { searchRepository, type SearchHit, type SearchOptions } from "../git/search";
+import { openDocument } from "../git/editor";
 import { chinese, t } from "../settings/i18n";
+import * as Storage from "../settings/storage";
+import { codeStyle } from "../settings/code";
 import { Check } from "../ui/Check";
 import { Button, Hint, Label, ListStatus } from "../ui/Controls";
 import { shade, surface } from "../ui/Dialog";
 import { listNavigation, pickerEscape } from "../ui/listNavigation";
 import { Icon } from "../ui/Icon";
 import { shortPath } from "../ui/shortPath";
+import { WrapButton } from "../ui/diff/WrapButton";
 import type { Workbench } from "./workbench";
+
+const wrapKey = "search.preview.wrap";
 
 export function RepositorySearch(p: {
   initialQuery?: string;
@@ -21,6 +27,7 @@ export function RepositorySearch(p: {
   const w = p.w;
   const compact = signal(false);
   const key = "Search in Repository";
+  const previewKey = "Search preview";
   const options = signal<SearchOptions>(
     w.lastSearch?.options ?? {
       query: "",
@@ -58,12 +65,28 @@ export function RepositorySearch(p: {
   });
   const error = signal("");
   const busy = () => w.busy().includes(key);
-  // 结果列表与预览各占一半高度；小结果集也保证预览内容不被压缩。
-  const previewHeight = () =>
-    rows().length ? 40 + Math.max(...rows().map((hit) => hit.context.length)) * 19 : 0;
-  const resultsHeight = () => rows().length * 30 + groups().size * 42;
+  // 搜索结果与只读编辑器预览各占剩余高度的一半。
+  const resultsHeight = () => rows().length * 24 + groups().size * 34;
   const popupHeight = () =>
-    Math.min(680, 190 + Math.max(previewHeight() + resultsHeight(), previewHeight() * 2));
+    rows().length ? Math.min(680, Math.max(360, 160 + resultsHeight() * 2)) : 220;
+  // 搜索预览的换行独立保存，不随其他编辑器的 Soft Wrap 设置变化。
+  const wrap = signal(false);
+  let wrapChanged = false,
+    alive = true;
+  cleanup(() => {
+    alive = false;
+  });
+  void Storage.getItem(wrapKey)
+    .then((raw) => {
+      if (alive && !wrapChanged && raw === "true") wrap.set(true);
+    })
+    .catch(() => {});
+  function toggleWrap() {
+    wrapChanged = true;
+    const next = !wrap();
+    wrap.set(next);
+    void Storage.setItem(wrapKey, String(next)).catch(() => {});
+  }
   const close = () => {
     w.searchOpen.set(false);
     w.restoreFocus();
@@ -71,6 +94,50 @@ export function RepositorySearch(p: {
   const composing = pickerEscape(close);
   const id = (h: SearchHit) => h.path + "\0" + h.line;
   const nav = listNavigation(rows, id, () => w.lastSearch?.selected, composing);
+  // 同一文件的多条命中共用全文缓存，切换行号无需重新读取。
+  const previewCache = new Map<string, string>();
+  const preview = signal<{
+    key: string;
+    text?: string;
+    error?: string;
+    loading?: boolean;
+  } | null>(null);
+  effect(() => {
+    const hit = nav.active();
+    if (!hit) {
+      w.cancel(previewKey);
+      preview.set(null);
+      return;
+    }
+    const hitKey = id(hit);
+    const cached = previewCache.get(hit.path);
+    if (cached !== undefined) {
+      w.cancel(previewKey);
+      preview.set({ key: hitKey, text: cached });
+      return;
+    }
+    preview.set({ key: hitKey, loading: true });
+    void w.read(
+      previewKey,
+      async (git) => {
+        try {
+          return { text: (await openDocument(git, hit.path)).text };
+        } catch (e) {
+          return { error: e instanceof Error ? e.message : String(e) };
+        }
+      },
+      (result) => {
+        if (result.text !== undefined) previewCache.set(hit.path, result.text);
+        const active = nav.active();
+        if (!active || id(active) !== hitKey) return;
+        preview.set(
+          result.text !== undefined
+            ? { key: hitKey, text: result.text }
+            : { key: hitKey, error: result.error ?? t("Unavailable") },
+        );
+      },
+    );
+  });
   // 只在查询条件变化时排队，保留重开面板时的结果，取消后也不会自动重试。
   let pending = false;
   let delay: number | undefined;
@@ -85,6 +152,7 @@ export function RepositorySearch(p: {
   cleanup(() => {
     clearTimeout(delay);
     w.cancel(key);
+    w.cancel(previewKey);
   });
   effect(() => {
     if (!composing())
@@ -100,6 +168,7 @@ export function RepositorySearch(p: {
   });
   function update(patch: Partial<SearchOptions>) {
     w.cancel(key);
+    previewCache.clear();
     options.set({ ...options(), ...patch });
     results.set(undefined);
     error.set("");
@@ -118,6 +187,7 @@ export function RepositorySearch(p: {
     error.set("");
     page.set(0);
     nav.reset();
+    previewCache.clear();
     results.set(undefined);
     w.lastSearch = { options: request, page: 0 };
     void w.read(
@@ -144,18 +214,19 @@ export function RepositorySearch(p: {
     page.update((n) => n + step);
     nav.reset();
   }
-  function filter(name: "folder" | "extension", label: string) {
+  function filter(name: "folder" | "extension", label: string, grow: number) {
     return (
-      <Input
-        accessibilityLabel={label}
-        onFocus={nav.onFocus}
-        onBlur={nav.onBlur}
-        placeholder={t(label)}
-        value={options()[name]}
-        style={name === "extension" ? { width: 136, maxWidth: "36%" } : { flex: 1 }}
-        onChange={(e) => update({ [name]: e.value })}
-        onCompositionChange={(e) => composition(e.composing)}
-      />
+      <View style={{ flex: grow, minWidth: 0 }}>
+        <Input
+          accessibilityLabel={label}
+          onFocus={nav.onFocus}
+          onBlur={nav.onBlur}
+          placeholder={t(label)}
+          value={options()[name]}
+          onChange={(e) => update({ [name]: e.value })}
+          onCompositionChange={(e) => composition(e.composing)}
+        />
+      </View>
     );
   }
   return (
@@ -173,27 +244,14 @@ export function RepositorySearch(p: {
           maxHeight: "84%",
         }}
       >
-        <If when={p.changeMode}>
-          {(change) => (
-            <SearchModes mode="Text" change={(mode) => change()(mode, options().query)} />
-          )}
-        </If>
         <View class="flex-row items-center gap-2">
-          <PaletteField>
-            <SearchInput
-              autoFocus
-              selectTextOnFocus
-              accessibilityLabel={key}
-              placeholder={t(key)}
-              style={paletteField()}
-              value={options().query}
-              onFocus={nav.onFocus}
-              onBlur={nav.onBlur}
-              onCompositionChange={(e) => composition(e.composing)}
-              onChange={(e) => update({ query: e.value })}
-            />
-          </PaletteField>
-          <View class="flex-row gap-2 items-center">
+          <If when={p.changeMode}>
+            {(change) => (
+              <SearchModes mode="Text" change={(mode) => change()(mode, options().query)} />
+            )}
+          </If>
+          <View class="flex-1" />
+          <View class="flex-row items-center gap-2">
             <Check
               small
               name="Match case"
@@ -218,15 +276,30 @@ export function RepositorySearch(p: {
               checked={options().untracked}
               action={() => update({ untracked: !options().untracked })}
             />
+            <If when={busy()}>
+              <Button label="Cancel" action={() => w.cancel(key)} />
+            </If>
           </View>
-          <If when={busy()}>
-            <Button label="Cancel" action={() => w.cancel(key)} />
-          </If>
-          <Button compact icon="X" label="Close search" action={close} />
         </View>
         <View class="flex-row items-center gap-2">
-          {filter("folder", "Relative folder")}
-          {filter("extension", "File extension")}
+          <View style={{ flex: 3, minWidth: 0 }}>
+            <PaletteField>
+              <SearchInput
+                autoFocus
+                selectTextOnFocus
+                accessibilityLabel={key}
+                placeholder={t(key)}
+                style={paletteField()}
+                value={options().query}
+                onFocus={nav.onFocus}
+                onBlur={nav.onBlur}
+                onCompositionChange={(e) => composition(e.composing)}
+                onChange={(e) => update({ query: e.value })}
+              />
+            </PaletteField>
+          </View>
+          {filter("folder", "Relative folder", 2)}
+          {filter("extension", "File extension", 1)}
         </View>
         <If when={busy() || !!error()}>
           <If when={!!error() && !busy()}>
@@ -281,17 +354,17 @@ export function RepositorySearch(p: {
         </If>
         <List
           class="flex-1 min-h-0"
-          estimatedItemSize={34}
+          estimatedItemSize={28}
           each={rows()}
           keyExtractor={id}
           ref={(node) => nav.bind(node)}
           onViewableItemsChange={(e) => nav.visible(e.viewableItems)}
         >
           {(hit) => (
-            <View style={{ paddingBottom: 2 }}>
+            <View>
               <If when={groups().get(hit().path)?.first === hit()}>
                 <View
-                  class="px-2 py-1 mt-2 mb-1 flex-row items-center gap-2 rounded-md"
+                  class="px-2 py-1 mt-1 flex-row items-center gap-2 rounded-md"
                   style={{ backgroundColor: colors().sidebar }}
                   tooltip={<Hint literal label={hit().path} />}
                 >
@@ -316,7 +389,7 @@ export function RepositorySearch(p: {
                 </View>
               </If>
               <View
-                class="flex-row items-center gap-2 px-2 rounded-md hover:bg-black/5 dark:hover:bg-white/10"
+                class="flex-row items-center gap-2 px-2 rounded-md"
                 role="button"
                 accessibilityLabel={hit().path + ":" + hit().line}
                 testID={hit() === nav.active() ? "active-search-result" : undefined}
@@ -326,7 +399,7 @@ export function RepositorySearch(p: {
                   else nav.select(hit());
                 }}
                 style={{
-                  height: 28,
+                  height: 24,
                   backgroundColor: hit() === nav.active() ? colors().selected : undefined,
                 }}
               >
@@ -338,22 +411,35 @@ export function RepositorySearch(p: {
             </View>
           )}
         </List>
-        <If when={nav.active()}>{(hit) => <SearchPreview hit={hit()} fill />}</If>
+        <If when={nav.active()}>
+          {(hit) => {
+            const data = () => {
+              const item = preview();
+              return item && item.key === id(hit()) ? item : null;
+            };
+            return (
+              <SearchPreview
+                hit={hit()}
+                text={data()?.text}
+                loading={!data()?.text && !data()?.error}
+                error={data()?.error}
+                wrap={wrap()}
+                toggleWrap={toggleWrap}
+                fill
+              />
+            );
+          }}
+        </If>
       </View>
     </>
   );
 }
 
-function MatchedText(p: { hit: SearchHit; preserveIndent?: boolean }) {
+function MatchedText(p: { hit: SearchHit }) {
   return (
     <View class="flex-row items-center flex-1 overflow-hidden">
       <View style={{ maxWidth: "38%" }}>
-        <Label
-          mono
-          size="meta"
-          textOverflow="ellipsis-start"
-          text={p.preserveIndent ? p.hit.before : p.hit.before.trimStart()}
-        />
+        <Label mono size="meta" textOverflow="ellipsis-start" text={p.hit.before.trimStart()} />
       </View>
       <View class="rounded px-0.5" style={{ maxWidth: "58%", backgroundColor: colors().addition }}>
         <Label mono size="meta" bold text={p.hit.match} />
@@ -363,49 +449,144 @@ function MatchedText(p: { hit: SearchHit; preserveIndent?: boolean }) {
   );
 }
 
-export function SearchPreview(p: { hit: SearchHit; fill?: boolean }) {
+interface HitPosition {
+  line: number;
+  column: number;
+  length: number;
+  lineLength: number;
+}
+
+function hitPosition(text: string, hit: SearchHit): HitPosition {
+  const target = Math.max(0, hit.line - 1);
+  let offset = 0,
+    line = 0;
+  while (line < target) {
+    const end = text.indexOf("\n", offset);
+    if (end < 0) break;
+    offset = end + 1;
+    line++;
+  }
+  const end = text.indexOf("\n", offset);
+  const lineLength = (end < 0 ? text.length : end) - offset;
+  const column = Math.max(0, Math.min(hit.column, lineLength));
+  const length =
+    hit.match.length <= lineLength - column && text.startsWith(hit.match, offset + column)
+      ? hit.match.length
+      : 0;
+  return { line, column, length, lineLength };
+}
+
+function revealHit(node: EditorRef, hit: SearchHit, text: string) {
+  const pos = hitPosition(text, hit);
+  const start = { line: pos.line, column: pos.column };
+  node.setSelections([
+    { anchor: start, head: { line: pos.line, column: pos.column + pos.length } },
+  ]);
+  node.revealPosition(start, true);
+}
+
+export function SearchPreview(p: {
+  hit: SearchHit;
+  text?: string;
+  loading?: boolean;
+  error?: string;
+  fill?: boolean;
+  wrap?: boolean;
+  toggleWrap?: () => void;
+}) {
+  let editor: EditorRef | undefined;
+  const prefs = codeStyle;
+  const position = computed(() => (p.text == null ? null : hitPosition(p.text, p.hit)));
+  const decorations = computed((): EditorDecoration[] => {
+    const pos = position();
+    if (!pos) return [];
+    const marks: EditorDecoration[] = [
+      {
+        range: {
+          start: { line: pos.line, column: 0 },
+          end: { line: pos.line, column: pos.lineLength },
+        },
+        lineStyle: { backgroundColor: colors().selected },
+      },
+    ];
+    if (pos.length > 0)
+      marks.push({
+        range: {
+          start: { line: pos.line, column: pos.column },
+          end: { line: pos.line, column: pos.column + pos.length },
+        },
+        style: { backgroundColor: colors().addition },
+      });
+    return marks;
+  });
+  effect(() => {
+    const text = p.text;
+    const hit = p.hit;
+    if (!editor || text == null) return;
+    const node = editor;
+    const timer = setTimeout(() => {
+      if (editor === node) revealHit(node, hit, text);
+    }, 0);
+    cleanup(() => clearTimeout(timer));
+  });
   return (
     <View
-      class={p.fill ? "rounded-md py-1 overflow-hidden" : "rounded-md py-1"}
-      selectable
+      class="rounded-md overflow-hidden"
       style={{
         backgroundColor: colors().sidebar,
         flexShrink: p.fill ? undefined : 0,
         flex: p.fill ? 1 : undefined,
         minHeight: p.fill ? 0 : undefined,
+        height: p.fill ? undefined : 220,
       }}
     >
-      <View class="px-2 flex-row gap-2 items-center" style={{ height: 24 }}>
+      <View class="px-2 flex-row gap-2 items-center" style={{ height: 28, flexShrink: 0 }}>
         <Icon name="FileText" size={14} color={colors().muted} />
         <Label grow size="meta" textOverflow="ellipsis-middle" text={p.hit.path} />
         <Label mono size="meta" tone="muted" text={p.hit.line + ":" + (p.hit.column + 1)} />
+        <If when={p.toggleWrap}>
+          <WrapButton wrap={!!p.wrap} toggle={() => p.toggleWrap?.()} />
+        </If>
       </View>
-      <Each of={p.hit.context}>
-        {(row) => (
-          <View
-            class="px-2 flex-row gap-2 items-center"
-            style={{
-              height: 19,
-              backgroundColor: row().line === p.hit.line ? colors().selected : undefined,
-            }}
-          >
-            <View style={{ width: 40 }}>
-              <Label
-                mono
-                tone={row().line === p.hit.line ? "accent" : "muted"}
-                size="meta"
-                text={String(row().line)}
-              />
-            </View>
-            <If when={row().line === p.hit.line}>
-              <MatchedText hit={p.hit} preserveIndent />
-            </If>
-            <If when={row().line !== p.hit.line}>
-              <Label mono grow size="meta" text={row().text} />
-            </If>
+      <View
+        class="flex-1 min-h-0"
+        style={{
+          backgroundColor: colors().canvas,
+          borderTopWidth: 1,
+          borderColor: colors().line,
+        }}
+      >
+        <If when={p.loading && p.text == null}>
+          <View class="flex-1 items-center justify-center">
+            <Label text={t("Loading…")} tone="muted" />
           </View>
-        )}
-      </Each>
+        </If>
+        <If when={!!p.error && p.text == null}>
+          <View class="flex-1 items-center justify-center px-3">
+            <Label text={t(p.error!)} tone="muted" />
+          </View>
+        </If>
+        <If when={p.text != null}>
+          <Editor
+            ref={(node) => {
+              editor = node;
+            }}
+            class="flex-1"
+            testID="search-preview-editor"
+            accessibilityLabel="Search preview"
+            readOnly
+            value={p.text}
+            language={p.hit.path}
+            lineNumbers={prefs().numbers}
+            softWrap={!!p.wrap}
+            fontFamily={prefs().family}
+            fontSize={prefs().size}
+            lineHeight={prefs().size + prefs().spacing}
+            highlighting={prefs().syntax}
+            decorations={decorations()}
+          />
+        </If>
+      </View>
     </View>
   );
 }
