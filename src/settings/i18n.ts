@@ -752,6 +752,7 @@ const zh: Record<string, string> = {
   Restart: "重新启动",
   "Close Terminal": "关闭终端",
   "End Terminal": "结束终端",
+  "Switch Shell": "切换 Shell",
   "Shell exited": "Shell 已退出",
   "End this terminal and its tasks?": "结束终端及其运行中的任务？",
   "Restore Terminal": "还原终端",

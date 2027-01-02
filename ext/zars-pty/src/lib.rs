@@ -38,7 +38,7 @@ fn size(cols: u32, rows: u32) -> PtySize {
 }
 
 #[cfg(unix)]
-fn shell() -> CommandBuilder {
+fn shell(_name: &str) -> CommandBuilder {
     let path = CommandBuilder::new_default_prog().get_shell();
     let mut cmd = CommandBuilder::new(if path.is_empty() { "/bin/zsh" } else { &path });
     cmd.arg("-l");
@@ -68,8 +68,32 @@ fn stream(mut reader: impl Read, tx: async_channel::Sender<String>) {
 pub struct Pty;
 #[module]
 impl Pty {
+    /// 返回本机支持的 Shell 名称，避免将界面字符串直接当作程序路径。
+    pub fn shells() -> Vec<String> {
+        #[cfg(windows)]
+        {
+            let mut names = vec!["PowerShell".to_string(), "CMD".to_string()];
+            if pwsh().is_file() {
+                names.push("PowerShell 7".into());
+            }
+            names
+        }
+        #[cfg(unix)]
+        {
+            let path = CommandBuilder::new_default_prog().get_shell();
+            vec![path.rsplit('/').next().unwrap_or("zsh").to_owned()]
+        }
+    }
+    /// ConPTY 的输出管道可能在进程退出后仍保持打开。
+    pub fn exited() -> bool {
+        SESSION.with(|cell| {
+            cell.borrow_mut()
+                .as_mut()
+                .is_some_and(|s| matches!(s.child.try_wait(), Ok(Some(_))))
+        })
+    }
     /// 在仓库根目录创建唯一会话。
-    pub fn start(root: String, cols: u32, rows: u32) -> Result<(), String> {
+    pub fn start(root: String, name: String, cols: u32, rows: u32) -> Result<(), String> {
         SESSION.with(|cell| {
             let mut state = cell.borrow_mut();
             if state.is_some() {
@@ -84,7 +108,7 @@ impl Pty {
                 .map_err(|e| e.to_string())?;
             let reader = pair.master.try_clone_reader().map_err(|e| e.to_string())?;
             let mut writer = pair.master.take_writer().map_err(|e| e.to_string())?;
-            let mut cmd = shell();
+            let mut cmd = shell(&name);
             cmd.cwd(path);
             cmd.env("TERM", "xterm-256color");
             let child = pair.slave.spawn_command(cmd).map_err(|e| e.to_string())?;
@@ -146,8 +170,26 @@ impl Pty {
 }
 
 #[cfg(windows)]
-fn shell() -> CommandBuilder {
-    CommandBuilder::new_default_prog()
+fn pwsh() -> std::path::PathBuf {
+    std::path::PathBuf::from(
+        std::env::var_os("ProgramFiles").unwrap_or_else(|| r"C:\Program Files".into()),
+    )
+    .join(r"PowerShell\7\pwsh.exe")
+}
+
+#[cfg(windows)]
+fn shell(name: &str) -> CommandBuilder {
+    let system = std::path::PathBuf::from(
+        std::env::var_os("SystemRoot").unwrap_or_else(|| r"C:\Windows".into()),
+    )
+    .join("System32");
+    let mut cmd = CommandBuilder::new(match name {
+        "CMD" => system.join("cmd.exe"),
+        "PowerShell 7" if pwsh().is_file() => pwsh(),
+        _ => system.join(r"WindowsPowerShell\v1.0\powershell.exe"),
+    });
+    cmd.arg(if name == "CMD" { "/D" } else { "-NoLogo" });
+    cmd
 }
 
 #[cfg(all(test, unix))]
@@ -157,8 +199,8 @@ mod tests {
     fn interactive_session() {
         let root = std::env::temp_dir().canonicalize().unwrap();
         let path = root.to_str().unwrap().to_owned();
-        Pty::start(path.clone(), 80, 24).unwrap();
-        assert!(Pty::start(path.clone(), 80, 24).is_err());
+        Pty::start(path.clone(), String::new(), 80, 24).unwrap();
+        assert!(Pty::start(path.clone(), String::new(), 80, 24).is_err());
         Pty::resize(112, 37).unwrap();
         Pty::write("pwd -P; stty size; printf 'zars-%s\\n' 中文; exit\r".into()).unwrap();
         let rx = SESSION.with(|cell| cell.borrow().as_ref().unwrap().output.clone());

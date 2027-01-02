@@ -1,6 +1,6 @@
 import { open, test, expect } from "nsh/test";
 test("Terminal keeps the same shell when hidden and can restart after exit", async () => {
-  const app = await open("./TerminalPreview.tsx", { platform: "macos", width: 840, height: 440 });
+  const app = await open("../TerminalPreview.tsx", { platform: "macos", width: 840, height: 440 });
   await app.waitFor("Terminal input");
   await app.wait(500);
   await app.keyboard.press("e");

@@ -1,3 +1,6 @@
+import { MenuTrigger } from "../ui/MenuTrigger";
+import { windows } from "../platform";
+import * as Storage from "../settings/storage";
 import { cleanup, effect, signal, View } from "nsh";
 import { Terminal, type TerminalRef } from "nsh/base";
 import { Pty } from "zars-pty";
@@ -18,18 +21,47 @@ export function TerminalPanel(p: {
   let size = { cols: 80, rows: 24 };
   const status = signal("");
   const confirming = signal(false);
+  const shells = Pty.shells();
+  const shell = signal(shells[0]);
+  const nextShell = signal("");
+  const ready = signal(!windows);
+  let closed = false;
+  let poll: number | undefined;
+  if (windows)
+    void Storage.getItem("terminal.shell")
+      .then((value) => {
+        if (value && shells.includes(value)) shell.set(value);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!closed) ready.set(true);
+      });
+  function switchShell() {
+    const next = nextShell();
+    if (!next) return p.close();
+    stop();
+    shell.set(next);
+    nextShell.set("");
+    confirming.set(false);
+    void Storage.setItem("terminal.shell", next).catch(() => {});
+    void start();
+  }
   function stop() {
+    clearTimeout(poll);
     generation++;
     if (running) Pty.close();
     running = false;
   }
-  cleanup(stop);
+  cleanup(() => {
+    closed = true;
+    stop();
+  });
   effect(() => {
-    if (!p.visible) {
-      confirming.set(false);
-      return;
-    }
-    const timer = setTimeout(() => terminal?.focus(), 0);
+    const visible = p.visible;
+    const timer = setTimeout(() => {
+      if (visible) terminal?.focus();
+      else confirming.set(false);
+    }, 0);
     return () => clearTimeout(timer);
   });
   function fail(error: unknown) {
@@ -41,7 +73,18 @@ export function TerminalPanel(p: {
     status.set("");
     terminal?.reset();
     try {
-      Pty.start(p.root, size.cols, size.rows);
+      Pty.start(p.root, shell(), size.cols, size.rows);
+      if (windows) {
+        const check = () => {
+          if (current !== generation) return;
+          if (Pty.exited()) {
+            status.set(t("Shell exited"));
+            stop();
+            confirming.set(false);
+          } else poll = setTimeout(check, 350);
+        };
+        poll = setTimeout(check, 350);
+      }
       running = true;
       terminal?.focus();
       // 旧会话的异步读取可能迟于新会话返回。
@@ -65,6 +108,21 @@ export function TerminalPanel(p: {
     <View class="flex-1" style={{ display: p.visible ? "flex" : "none" }}>
       <View class="flex-row items-center px-3 gap-2 h-8">
         <Label bold text={t("Terminal")} />
+        <If when={windows} else={<Label tone="muted" text={shell()} />}>
+          <MenuTrigger
+            small
+            accessibilityLabel="Shell"
+            text={shell()}
+            disabled={!ready() || confirming()}
+            items={shells.map((id) => ({ id, label: id, checked: shell() === id }))}
+            onSelect={(e) => {
+              if (e.id === shell()) return;
+              nextShell.set(e.id);
+              if (running) confirming.set(true);
+              else switchShell();
+            }}
+          />
+        </If>
         <Label
           grow
           tone="muted"
@@ -96,40 +154,46 @@ export function TerminalPanel(p: {
                 compact
                 label="Close Terminal"
                 icon="X"
-                action={() => (running ? confirming.set(true) : p.close())}
+                action={() => (running ? (nextShell.set(""), confirming.set(true)) : p.close())}
               />
             </>
           }
         >
           <Button small label="Cancel" action={() => confirming.set(false)} />
-          <Button small label="End Terminal" action={p.close} />
+          <Button
+            small
+            label={nextShell() ? "Switch Shell" : "End Terminal"}
+            action={switchShell}
+          />
         </If>
       </View>
-      <Terminal
-        class="flex-1"
-        accessibilityLabel="Terminal input"
-        ref={(node) => {
-          terminal = node;
-        }}
-        palette={{ foreground: colors().ink, background: colors().canvas }}
-        onData={(e) => {
-          try {
-            if (running) Pty.write(e.data);
-          } catch (error) {
-            fail(error);
-          }
-        }}
-        onResize={({ cols, rows }) => {
-          if (!p.visible || cols < 1 || rows < 1) return;
-          size = { cols, rows };
-          try {
-            if (running) Pty.resize(cols, rows);
-            else if (!status()) void start();
-          } catch (error) {
-            fail(error);
-          }
-        }}
-      />
+      <If when={ready()}>
+        <Terminal
+          class="flex-1"
+          accessibilityLabel="Terminal input"
+          ref={(node) => {
+            terminal = node;
+          }}
+          palette={{ foreground: colors().ink, background: colors().canvas }}
+          onData={(e) => {
+            try {
+              if (running) Pty.write(e.data);
+            } catch (error) {
+              fail(error);
+            }
+          }}
+          onResize={({ cols, rows }) => {
+            if (!p.visible || cols < 1 || rows < 1) return;
+            size = { cols, rows };
+            try {
+              if (running) Pty.resize(cols, rows);
+              else if (!status()) void start();
+            } catch (error) {
+              fail(error);
+            }
+          }}
+        />
+      </If>
     </View>
   );
 }
