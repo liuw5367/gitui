@@ -1,7 +1,7 @@
 import { PaletteField, paletteField, SearchModes, type ChangeMode } from "./SearchModes";
 import { Empty, EmptyHeader, EmptyTitle, Input } from "nsh-ui";
 import { Editor, Input as SearchInput, type EditorDecoration, type EditorRef } from "nsh/base";
-import { keymap, effect, cleanup, computed, List, signal, View } from "nsh";
+import { keymap, effect, cleanup, computed, List, signal, token, View } from "nsh";
 import { colors } from "../design/theme";
 import { searchRepository, type SearchHit, type SearchOptions } from "../git/search";
 import { openDocument } from "../git/editor";
@@ -435,13 +435,18 @@ export function RepositorySearch(p: {
   );
 }
 
+// 搜索命中使用主题的警告橙色，而不是 Git 新增行的淡绿色。
+function matchHighlight() {
+  return token("warning").slice(0, 7) + "59";
+}
+
 function MatchedText(p: { hit: SearchHit }) {
   return (
     <View class="flex-row items-center flex-1 overflow-hidden">
       <View style={{ maxWidth: "38%" }}>
         <Label mono size="meta" textOverflow="ellipsis-start" text={p.hit.before.trimStart()} />
       </View>
-      <View class="rounded px-0.5" style={{ maxWidth: "58%", backgroundColor: colors().addition }}>
+      <View class="rounded px-0.5" style={{ maxWidth: "58%", backgroundColor: matchHighlight() }}>
         <Label mono size="meta" bold text={p.hit.match} />
       </View>
       <Label grow mono size="meta" text={p.hit.after} />
@@ -515,7 +520,7 @@ export function SearchPreview(p: {
           start: { line: pos.line, column: pos.column },
           end: { line: pos.line, column: pos.column + pos.length },
         },
-        style: { backgroundColor: colors().addition },
+        style: { backgroundColor: matchHighlight() },
       });
     return marks;
   });
