@@ -56,7 +56,7 @@ test("a nested popover closes before its parent dialog", async () => {
   expect(app.count("Close example")).toBe(0);
 });
 
-test("an alert requires a choice and cancellation leaves the example unchanged", async () => {
+test("reset paths requires confirmation and cancellation leaves the example unchanged", async () => {
   const app = await open("./GalleryPreview.tsx", { platform: "macos" });
   await app.press("Dialogs");
   await app.press("Reset paths");
@@ -65,5 +65,19 @@ test("an alert requires a choice and cancellation leaves the example unchanged",
   expect(app.count("Example paths reset")).toBe(0);
   await app.press("Reset paths");
   await app.press("Reset");
+  await app.waitFor("Example paths reset");
+});
+
+test("reset paths handles Escape and Enter without resetting on cancellation", async () => {
+  const app = await open("./GalleryPreview.tsx", { platform: "macos" });
+  await app.press("Dialogs");
+  await app.press("Reset paths");
+  await app.waitFor("Reset tool paths?");
+  await app.keyboard.press("escape");
+  await app.waitUntil(() => app.count("Reset tool paths?") === 0);
+  expect(app.count("Example paths reset")).toBe(0);
+  await app.press("Reset paths");
+  await app.waitFor("Reset tool paths?");
+  await app.keyboard.press("enter");
   await app.waitFor("Example paths reset");
 });

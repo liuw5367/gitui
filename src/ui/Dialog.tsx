@@ -24,6 +24,7 @@ export function Modal(p: {
   width: number;
   testID?: string;
   closeOnEscape?: boolean;
+  closeOnBackdropPress?: boolean;
   close: () => void;
   children?: JSX.Element;
 }) {
@@ -34,7 +35,7 @@ export function Modal(p: {
       autoFocus={false}
       accessibilityLabel={p.label}
       closeOnEscape={p.closeOnEscape !== false}
-      closeOnBackdropPress
+      closeOnBackdropPress={p.closeOnBackdropPress !== false}
       onOpenChange={({ open }) => {
         if (!open) p.close();
       }}
