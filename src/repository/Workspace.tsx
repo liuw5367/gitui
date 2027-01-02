@@ -1,3 +1,4 @@
+import { TerminalPanel } from "./TerminalPanel";
 import { Separator } from "nsh-ui";
 import { Menu } from "nsh/desktop";
 import { openExternalFile } from "../ui/files/ExternalFileActions";
@@ -234,6 +235,9 @@ export function Workspace(p: {
                 }
                 onTouchEnd={() => consoleSize.save()}
               />
+            </If>
+            <If when={output() === "terminal"}>
+              <TerminalPanel root={p.w.repo.root} close={() => output.set(null)} />
             </If>
             <If when={output() === "console"}>
               <OutputLog
@@ -911,6 +915,13 @@ function SessionToolbar(
               loading={refreshing()}
               disabled={refreshing() || !!w.writing()}
               action={refresh}
+            />
+            <Button
+              label="Terminal"
+              icon="SquareTerminal"
+              compact
+              selected={output() === "terminal"}
+              action={() => output.set(output() === "terminal" ? null : "terminal")}
             />
             <Button
               label="Git Console"

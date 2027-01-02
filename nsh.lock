@@ -8,6 +8,12 @@
       "commit": "56c326dcb66de77c049fb2a1935a2d46cfc6c845",
       "dir": "github.com/native-shell/nsh-ui/56c326dcb66de77c049fb2a1935a2d46cfc6c845",
       "module": "nsh-ui"
+    },
+    {
+      "name": "zars-pty",
+      "version": "0.1.0",
+      "path": "ext/zars-pty",
+      "module": "zars-pty"
     }
   ]
 }

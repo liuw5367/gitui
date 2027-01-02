@@ -27,6 +27,7 @@
   },
   "icon": "icon.png",
   "dependencies": {
+    "zars-pty": { "path": "ext/zars-pty" },
     "nsh-ui": {
       "github": "native-shell/nsh-ui",
       "tag": "v0.3.0",
