@@ -19,9 +19,7 @@ import { CommitDetailsExample } from "./gallery/CommitDetailsExample";
 import { BranchesTagsExample } from "./gallery/BranchesTagsExample";
 import { BranchPickerExample } from "./gallery/BranchPickerExample";
 import { RepositoryPickerExample } from "./gallery/RepositoryPickerExample";
-import { CommitPreviewGallery } from "./CommitPreviewGallery";
 import { CommitEditorGallery } from "./CommitEditorGallery";
-import { DiffActionsGallery } from "./DiffActionsGallery";
 import { ChangesGallery } from "./ChangesGallery";
 import { GraphGallery } from "./GraphGallery";
 import { FeedbackGallery } from "./FeedbackGallery";
@@ -259,28 +257,12 @@ const pages = [
     hint: "Toggle selection, switch modes or inspect a conflict",
   },
   {
-    id: "diff-actions",
-    group: "Code",
-    layout: "scroll",
-    name: "Diff Actions",
-    icon: "Columns2",
-    hint: "Select a block or individual lines · local example",
-  },
-  {
     id: "editor-example",
     group: "Git",
     layout: "scroll",
     name: "Commit Editor",
     icon: "GitCommitHorizontal",
     hint: "Drafts and submission states · no Git writes",
-  },
-  {
-    id: "commit-preview",
-    group: "Git",
-    layout: "scroll",
-    name: "Commit Preview",
-    icon: "GitCompare",
-    hint: "Included, partial and excluded files",
   },
   {
     id: "g09",
@@ -908,14 +890,8 @@ export function Gallery() {
               <If when={page().id === "changes"}>
                 <ChangesGallery />
               </If>
-              <If when={page().id === "diff-actions"}>
-                <DiffActionsGallery />
-              </If>
               <If when={page().id === "editor-example"}>
                 <CommitEditorGallery />
-              </If>
-              <If when={page().id === "commit-preview"}>
-                <CommitPreviewGallery />
               </If>
               <If when={page().id === "g09"}>
                 <RepositoryPickerExample />
