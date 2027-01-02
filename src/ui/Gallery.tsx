@@ -808,7 +808,10 @@ export function Gallery() {
               onChange={(e) => search.set(e.value)}
               onCompositionChange={(e) => composing.set(e.composing)}
               onSubmit={() => {
-                const first = matches().find((item) => item.group === visibleGroups()[0]);
+                const query = search().trim().toLowerCase();
+                const first =
+                  matches().find((item) => item.name.toLowerCase() === query) ??
+                  matches().find((item) => item.group === visibleGroups()[0]);
                 if (first && !composing()) page.set(first);
               }}
               style={searchStyle()}
