@@ -322,7 +322,7 @@ export function Draft(p: { w: Workbench; group: string; groupCheck: GroupCheck |
   shortcut("commit", submit, { when: "always", overFocused: true }, draftFocused);
   return (
     <View class="gap-1">
-      <View class="flex-row items-center">
+      <View class="flex-row items-center gap-2">
         <If when={w.lists().staging ? null : p.groupCheck}>
           {(group) => (
             <Check

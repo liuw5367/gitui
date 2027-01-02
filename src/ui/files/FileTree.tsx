@@ -590,7 +590,7 @@ export function FileTree(p: {
   }
   return (
     <View class="flex-1 gap-1">
-      <View class="flex-row items-center">
+      <View class="flex-row items-center gap-1">
         <If when={compact() && !finding() && !query()}>
           <View class="flex-1 flex-row items-center">
             <Label

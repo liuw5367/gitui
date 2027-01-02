@@ -217,7 +217,7 @@ export function Branches(p: { openLinked: (path: string) => void; w: Workbench; 
   );
   return (
     <View class="flex-1 gap-2">
-      <View class="flex-row">
+      <View class="flex-row gap-1">
         <FilterField>
           <Input
             class="flex-1"
