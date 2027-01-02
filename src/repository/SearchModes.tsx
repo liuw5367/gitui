@@ -1,4 +1,4 @@
-import { effect, keymap } from "nsh";
+import { effect, keymap, token } from "nsh";
 import { settings } from "../settings/store";
 import { shortcutLabel } from "../settings/shortcuts";
 import { actionChoices } from "../settings/commands";
@@ -73,11 +73,11 @@ export type ChangeMode = (mode: Mode, query: string) => void;
 
 export function PaletteField(p: { children?: JSX.Element }) {
   return (
-    <FilterField height={36} iconSize={16}>
+    <FilterField height={token("control-height")} iconSize={16} radius={token("input-radius")}>
       {p.children}
     </FilterField>
   );
 }
 export function paletteField() {
-  return { ...searchStyle(), height: 32, flex: 1 };
+  return { ...searchStyle(), height: token("control-height") - 2, flex: 1 };
 }

@@ -84,6 +84,7 @@ export function FilterField(p: {
   width?: number;
   height?: number;
   iconSize?: number;
+  radius?: number;
 }) {
   const focused = signal(false);
   return (
@@ -101,6 +102,7 @@ export function FilterField(p: {
         maxHeight: p.height ?? layout.search,
         backgroundColor: colors().canvas,
         borderWidth: 1,
+        borderRadius: p.radius,
         borderColor: focused() ? colors().focusRing : colors().line,
         boxShadow: focused()
           ? [
