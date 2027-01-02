@@ -177,6 +177,8 @@ const zh: Record<string, string> = {
   "Switch to Previous Branch": "切回上一个分支",
   "From revision": "起点",
   "To revision": "终点",
+  Revision: "版本",
+  "Revision path": "版本文件路径",
   "Compare Revisions…": "比较版本…",
   "Commit Anyway": "仍然提交",
   "Commit and Push Anyway": "仍然提交并推送",

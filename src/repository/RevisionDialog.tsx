@@ -1,9 +1,9 @@
 import { cleanup, signal, View } from "nsh";
-import { Input } from "nsh-ui";
+import { Field, FieldError, FieldLabel, Input } from "nsh-ui";
 import { shortSha } from "../git/parse";
 import { resolveCommit } from "../git/history";
 import { t } from "../settings/i18n";
-import { Button, Label } from "../ui/Controls";
+import { Button } from "../ui/Controls";
 import { ModalFooter, ModalHeading, Modal } from "../ui/Dialog";
 import { MenuTrigger } from "../ui/MenuTrigger";
 import type { Workbench } from "./workbench";
@@ -18,6 +18,7 @@ export function RevisionDialog(p: {
   const value = signal("");
   const path = signal(p.request.path ?? "");
   const error = signal("");
+  const errorField = signal<"from" | "to">("to");
   const key = "Comparison revision";
   const close = () => {
     if (w.revisionDialog() === p.request) w.revisionDialog.set(null);
@@ -35,13 +36,16 @@ export function RevisionDialog(p: {
     void w.read(
       key,
       async (git) => {
+        let resolvingSource = false;
         try {
+          const sha = await resolveCommit(git, id);
+          resolvingSource = pair;
           return {
-            sha: await resolveCommit(git, id),
+            sha,
             from: pair ? await resolveCommit(git, from) : undefined,
           };
         } catch (e) {
-          return { error: String(e) };
+          return { error: String(e), field: resolvingSource ? ("from" as const) : ("to" as const) };
         }
       },
       (result) => {
@@ -53,6 +57,7 @@ export function RevisionDialog(p: {
         )
           return;
         if (result.error || !result.sha) {
+          errorField.set(result.field ?? "to");
           error.set(result.error || t("Unknown commit"));
           return;
         }
@@ -71,30 +76,36 @@ export function RevisionDialog(p: {
   }
   function revisionField(field: typeof value, first: boolean) {
     return (
-      <View class="flex-row items-center gap-2">
-        <Input
-          autoFocus={!first}
-          accessibilityLabel={first ? "Source revision" : "Commit SHA"}
-          placeholder={t("SHA or ref")}
-          size="sm"
-          class="flex-1"
-          value={field()}
-          onChange={(e) => {
-            field.set(e.value);
-            error.set("");
-          }}
-          onCompositionChange={(e) => composing.set(e.composing)}
-        />
-        <MenuTrigger
-          icon="GitBranch"
-          accessibilityLabel={first ? "Select source revision" : "Select revision"}
-          items={w.refs().map((r) => ({ id: r.full, label: r.full }))}
-          onSelect={(e) => {
-            field.set(e.id);
-            error.set("");
-          }}
-        />
-      </View>
+      <Field invalid={!!error() && errorField() === (first ? "from" : "to")} class="gap-1">
+        <FieldLabel>{t(first ? "From revision" : pair ? "To revision" : "Revision")}</FieldLabel>
+        <View class="flex-row items-center gap-2">
+          <Input
+            autoFocus={!first}
+            accessibilityLabel={first ? "Source revision" : "Commit SHA"}
+            placeholder={t("SHA or ref")}
+            size="sm"
+            class="flex-1"
+            value={field()}
+            onChange={(e) => {
+              field.set(e.value);
+              error.set("");
+            }}
+            onCompositionChange={(e) => composing.set(e.composing)}
+          />
+          <MenuTrigger
+            icon="GitBranch"
+            accessibilityLabel={first ? "Select source revision" : "Select revision"}
+            items={w.refs().map((r) => ({ id: r.full, label: r.full }))}
+            onSelect={(e) => {
+              field.set(e.id);
+              error.set("");
+            }}
+          />
+        </View>
+        <If when={!!error() && errorField() === (first ? "from" : "to")}>
+          <FieldError>{error()}</FieldError>
+        </If>
+      </Field>
     );
   }
   return (
@@ -108,23 +119,19 @@ export function RevisionDialog(p: {
         icon="GitCompare"
         text={t(pair ? "Compare Revisions…" : "Compare with Commit…")}
       />
-      <If when={pair}>
-        <Label text={t("From revision")} size="meta" tone="muted" />
-        {revisionField(source, true)}
-        <Label text={t("To revision")} size="meta" tone="muted" />
-      </If>
+      <If when={pair}>{revisionField(source, true)}</If>
       {revisionField(value, false)}
       <If when={p.request.path !== undefined}>
-        <Input
-          onCompositionChange={(e) => composing.set(e.composing)}
-          accessibilityLabel="Revision path"
-          size="sm"
-          value={path()}
-          onChange={(e) => path.set(e.value)}
-        />
-      </If>
-      <If when={error()}>
-        <Label text={error()} tone="negative" size="meta" />
+        <Field class="gap-1">
+          <FieldLabel>{t("Revision path")}</FieldLabel>
+          <Input
+            onCompositionChange={(e) => composing.set(e.composing)}
+            accessibilityLabel="Revision path"
+            size="sm"
+            value={path()}
+            onChange={(e) => path.set(e.value)}
+          />
+        </Field>
       </If>
       <ModalFooter class="flex-row items-center justify-end gap-2">
         <Button dialog label="Cancel" action={close} />
