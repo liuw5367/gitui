@@ -10,6 +10,14 @@ test("settings navigation switches pages with the keyboard and respects disabled
   await app.keyboard.press("tab");
   await app.keyboard.press("down");
   await app.waitFor("Page: Appearance");
+  await app.keyboard.press("down");
+  await app.waitFor("Page: Shortcuts");
+  await app.keyboard.press("down");
+  await app.waitFor("Page: Updates");
+  await app.keyboard.press("down");
+  await app.waitFor("Page: Editor");
+  await app.keyboard.press("up");
+  await app.waitFor("Page: Updates");
   await app.press("Tools");
   await app.waitFor("Page: Tools");
   const repositories = app.layout("Repositories")!;

@@ -57,11 +57,13 @@ export function SearchModes(p: { mode: Mode; change: (mode: Mode) => void }) {
       <TabsList variant="outline" size="sm" accessibilityLabel="Search mode">
         <Each of={options}>
           {(item) => (
-            <View tooltip={<Hint label={item()} shortcut={shortcutLabel(modes[item()])} />}>
-              <TabsTrigger value={item()} accessibilityLabel={item()}>
-                {t(item())}
-              </TabsTrigger>
-            </View>
+            <TabsTrigger
+              value={item()}
+              accessibilityLabel={item()}
+              tooltip={<Hint label={item()} shortcut={shortcutLabel(modes[item()])} />}
+            >
+              {t(item())}
+            </TabsTrigger>
           )}
         </Each>
       </TabsList>
