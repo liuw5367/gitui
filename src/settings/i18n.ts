@@ -362,6 +362,7 @@ const zh: Record<string, string> = {
   "Unsupported text encoding": "暂不支持此文本编码",
   "File exceeds the editor limit": "文件超出编辑器可显示范围",
   "Could not open file": "无法打开文件",
+  "Could not open log folder": "无法打开日志目录",
   "Choose a file": "选择文件",
   "Reveal in File Explorer": "在文件资源管理器中显示",
   "Reveal in Finder": "在访达中显示",

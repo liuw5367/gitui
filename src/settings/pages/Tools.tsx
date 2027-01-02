@@ -4,7 +4,10 @@ import { Alert, AlertDescription } from "nsh-ui";
 import { displayLogPath } from "../../diagnostics";
 import { useCopy } from "../../ui/Copy";
 import { toolFiles } from "../windowsTools";
-import { windows } from "../../platform";
+import { revealLabel, windows } from "../../platform";
+import { openDirectory } from "../../reveal";
+import { FeedbackContext } from "../../ui/Feedback";
+import { configFolder } from "../storage";
 import { cleanup, Scroll, signal, View } from "nsh";
 import { Input } from "nsh-ui";
 import { Button, Label } from "../../ui/Controls";
@@ -16,6 +19,7 @@ type Report = { version?: string; error?: string };
 
 export function ToolsPage(p: { tools: Tools; change: (tools: Tools) => void }) {
   const copy = useCopy();
+  const notify = FeedbackContext();
   const paths = signal<Tools>(system);
   const report = signal<Partial<Record<Tool, Report>>>({});
   const busy = signal(false);
@@ -150,12 +154,21 @@ export function ToolsPage(p: { tools: Tools; change: (tools: Tools) => void }) {
           />
         </View>
         <SettingsCard>
-          <View class="flex-row items-center">
+          <View class="flex-row items-center gap-2">
             <Label bold grow text={zh() ? "应用日志" : "Application log"} />
             <Button
               small
               label={zh() ? "复制日志路径" : "Copy log path"}
               action={() => void copy(displayLogPath())}
+            />
+            <Button
+              small
+              label={revealLabel}
+              action={() =>
+                void openDirectory(configFolder()).catch(() =>
+                  notify("Could not open log folder", "error"),
+                )
+              }
             />
           </View>
           <View selectable>
