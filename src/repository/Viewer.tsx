@@ -247,7 +247,7 @@ function Preview(p: {
     !mergeHeader() &&
     w.fileNavigationOrder().length > 1 &&
     w.fileNavigationOrder().some((f) => f.path === file()?.path);
-  const separatePath = () => width() < 540;
+  const narrowToolbar = () => width() < 760;
   const canJump = () => w.canNavigate() && shortcutEnabled() && !!patch();
   const tracked = () => w.canNavigate() && !covered() && !!file() && showHistory();
   command("fileHistory", () => w.follow(file()), tracked);
@@ -504,6 +504,24 @@ function Preview(p: {
     return "";
   };
   let start = 0;
+  function WindowActions() {
+    return (
+      <>
+        <If when={!w.reading()}>
+          <Button
+            compact
+            label={w.full() ? "Restore" : "Maximize"}
+            icon={w.full() ? "Minimize2" : "Maximize2"}
+            action={() => {
+              transition();
+              w.full.set(!w.full());
+            }}
+          />
+        </If>
+        <Button compact label="Close diff" icon="X" action={() => w.showFile(null)} />
+      </>
+    );
+  }
   return (
     <>
       <If when={pending()}>
@@ -530,16 +548,23 @@ function Preview(p: {
                 <View style={{ height: 1, backgroundColor: colors().line }} />
               </View>
             </If>
-            <If when={separatePath()}>
+            <If when={narrowToolbar()}>
               <View
-                class="flex-row items-center px-3"
+                class="flex-row items-center pl-3 pr-1 gap-1"
                 style={{ backgroundColor: colors().toolbar, minHeight: 28 }}
               >
-                <CopyPath path={file().path} oldPath={file().oldPath} bold textWidth />
+                <View class="flex-row flex-1 min-w-0 items-center">
+                  <CopyPath path={file().path} oldPath={file().oldPath} bold textWidth />
+                </View>
+                <WindowActions />
               </View>
             </If>
             <View
-              class="flex-row items-center pl-3 pr-1 gap-1 h-10"
+              class={
+                narrowToolbar()
+                  ? "flex-row flex-wrap items-center pl-3 pr-1 gap-1 py-1"
+                  : "flex-row items-center pl-3 pr-1 gap-1 h-10"
+              }
               style={{
                 backgroundColor: colors().toolbar,
                 borderBottomWidth: 1,
@@ -593,7 +618,7 @@ function Preview(p: {
                   />
                 </View>
               </If>
-              <If when={!separatePath()}>
+              <If when={!narrowToolbar()}>
                 <View
                   class="flex-row flex-1 min-w-0 items-center"
                   style={{ paddingLeft: file().source === "commit" ? 8 : 0 }}
@@ -686,7 +711,7 @@ function Preview(p: {
                 />
               </If>
               <DiffToolbar
-                narrow={width() < 760}
+                narrow={narrowToolbar()}
                 options={options()}
                 save={save}
                 nav={nav}
@@ -702,20 +727,14 @@ function Preview(p: {
               />
               <If when={mergeHeader()}>{(state) => <MergeHeaderTools state={state()} />}</If>
               <If when={conflictHeader()}>{(state) => <ConflictHeaderTools state={state()} />}</If>
-              <If when={!w.reading()}>
-                <Button
-                  compact
-                  label={w.full() ? "Restore" : "Maximize"}
-                  icon={w.full() ? "Minimize2" : "Maximize2"}
-                  action={() => {
-                    transition();
-                    w.full.set(!w.full());
-                  }}
-                />
+              <If when={!narrowToolbar()}>
+                <WindowActions />
               </If>
-              <Button compact label="Close diff" icon="X" action={() => w.showFile(null)} />
+              <If when={narrowToolbar() && !rendered()}>
+                <HeaderActions inline />
+              </If>
             </View>
-            <If when={!rendered()}>
+            <If when={!narrowToolbar() && !rendered()}>
               <HeaderActions />
             </If>
             <If when={searchOpen() && !!patch() && !covered()}>

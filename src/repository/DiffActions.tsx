@@ -654,20 +654,20 @@ export function diffActions(
       </>
     );
   }
-  // 整屏都是修改时借用文件标题栏，避免盖住任何一行增删内容。
-  function HeaderActions() {
+  // 整屏都是修改时借用文件工具栏，窄窗下参与换行以免遮挡窗口操作。
+  function HeaderActions(p: { inline?: boolean }) {
     return (
       <If when={activeTools() && position() === null && target()}>
-        <Tools />
+        <Tools inline={p.inline} />
       </If>
     );
   }
-  function Tools() {
+  function Tools(p: { inline?: boolean }) {
     return (
       <If when={target()}>
         {(item) => (
           <View
-            class="absolute flex-row items-center"
+            class={p.inline ? "flex-row items-center" : "absolute flex-row items-center"}
             accessibilityLabel="Change actions"
             onMouseEnter={() => {
               overTools = true;
@@ -678,8 +678,9 @@ export function diffActions(
               leave();
             }}
             style={{
-              right: position() === null ? 38 : 13,
-              top: position() ?? 5,
+              ...(p.inline
+                ? { flexShrink: 0 }
+                : { right: position() === null ? 38 : 13, top: position() ?? 5 }),
               height: toolbarHeight(),
               borderRadius: token("popover-radius"),
               overflow: "hidden",

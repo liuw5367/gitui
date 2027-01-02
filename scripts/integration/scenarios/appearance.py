@@ -39,6 +39,38 @@ await app.setViewport(1140,740)
 await app.setColorScheme("dark")
 await app.wait(250)
 SHOT appearance-workspace-dark
+await app.keyboard.press("mod+,")
+await app.press("Appearance")
+await app.press("16")
+await app.press("Close")
+for (const width of [760, 1030, 1050, 1160]) {
+  await app.setViewport(width, 740)
+  await app.wait(250)
+  const compact = !!app.layout("Diff options")
+  const wrap = app.layout("Soft Wrap on") || app.layout("Soft Wrap off")
+  if (!compact && !wrap) throw Error("Diff options are unavailable at " + width)
+  for (const label of ["Next Change", "Maximize", "Close diff", compact ? "Diff options" :
+    (app.layout("Soft Wrap on") ? "Soft Wrap on" : "Soft Wrap off")]) {
+    const r = app.layout(label)
+    if (!r || r.hidden || r.clipped || r.x < 0 || r.y < 0 || r.x+r.width > width+1 || r.y+r.height > 741)
+      throw Error(JSON.stringify({width, label, layout:r}))
+  }
+}
+await app.setViewport(760, 480)
+await app.wait(250)
+await app.press("Maximize")
+await app.waitFor("Restore")
+await app.press("Restore")
+await app.waitFor("Maximize")
+await app.press("Close diff")
+await app.waitUntil(()=>!app.layout("Close diff")).catch(e=>{throw Error("Diff did not close: "+e)})
+await app.press("App.tsx")
+await app.waitFor("Diff options")
+await app.press("Diff options")
+await app.waitUntil(()=>app.menu()?.some(item=>item.label==="Soft Wrap off" || item.label==="Soft Wrap on"))
+  .catch(e=>{throw Error("Diff options menu missing: "+JSON.stringify(app.menu())+" "+e)})
+await app.chooseMenuItem(app.menu().some(item=>item.label==="Soft Wrap off") ? "Soft Wrap off" : "Soft Wrap on")
+await app.waitUntil(()=>!app.menu()?.length).catch(e=>{throw Error("Diff options menu did not close: "+e)})
 """
 
 
