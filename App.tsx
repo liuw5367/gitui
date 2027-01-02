@@ -9,9 +9,11 @@ import { cleanup, keymap, mount, signal } from "nsh";
 import { Application, Window } from "nsh/desktop";
 import { openGallery } from "./src/ui/Gallery";
 import { Browser, exitGuard } from "./src/repository/Browser";
+import { useRelativeClock } from "./src/settings/format";
 
 function App() {
   installUiTheme();
+  useRelativeClock();
   if (!isolatedStorage()) startDiagnostics();
   Application.setQuitMode("lastWindowClosed");
   const visible = signal(true);

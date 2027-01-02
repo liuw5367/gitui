@@ -14,6 +14,20 @@ test("absolute and relative formats use the selected timestamp", () => {
   expect(formatDate(instant, false, "Relative", instant * 1000 + 7200000)).toBe("2h ago");
 });
 
+test("relative dates switch to local calendar dates after seven full days", () => {
+  const now = new Date(2027, 0, 10, 12).getTime();
+  const ago = (ms: number) => (now - ms) / 1000;
+  const minute = 60000;
+  const day = 86400000;
+  expect(formatDate(ago(59000), false, "Relative", now)).toBe("Just now");
+  expect(formatDate(ago(minute), false, "Relative", now)).toBe("1m ago");
+  expect(formatDate(ago(60 * minute - 1), false, "Relative", now)).toBe("59m ago");
+  expect(formatDate(ago(60 * minute), false, "Relative", now)).toBe("1h ago");
+  expect(formatDate(ago(7 * day - 1), false, "Relative", now)).toBe("6d ago");
+  expect(formatDate(ago(7 * day), false, "Relative", now)).toBe("Jan 3");
+  expect(formatDate(ago(11 * day), false, "Relative", now)).toBe("Dec 30, 2026");
+});
+
 import { due, frequency } from "../src/settings/schedule";
 test("update preferences migrate and weekly checks wait seven full days", () => {
   const start = 1700000000000,

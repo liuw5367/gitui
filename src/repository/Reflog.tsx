@@ -6,7 +6,7 @@ import { Menu } from "nsh/desktop";
 import type { InputRef, ListRef } from "nsh/types";
 import { colors, layout, rowHover, rowSelection } from "../design/theme";
 import { reflogPage, reflogTime, sameEntry, type ReflogEntry } from "../git/reflog";
-import { formatDate } from "../settings/format";
+import { formatDate, formatExactDate } from "../settings/format";
 import { t } from "../settings/i18n";
 import { settings } from "../settings/store";
 import { Button, FilterField, Hint, Label, ListStatus, searchStyle } from "../ui/Controls";
@@ -28,7 +28,7 @@ function Columns(p: { entry?: ReflogEntry; width: number }) {
           style={{ width: p.width > 670 ? 158 : 75 }}
           tooltip={
             p.entry && Number.isFinite(reflogTime(p.entry.date)) ? (
-              <Hint literal label={formatDate(reflogTime(p.entry.date), true, "Absolute")} />
+              <Hint literal label={formatExactDate(reflogTime(p.entry.date))} />
             ) : undefined
           }
         >

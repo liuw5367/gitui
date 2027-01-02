@@ -10,7 +10,7 @@ import { stashMenu } from "./StashManager";
 import { splitPreference } from "../ui/split";
 import { t } from "../settings/i18n";
 import { settings } from "../settings/store";
-import { formatDate } from "../settings/format";
+import { formatDate, formatExactDate } from "../settings/format";
 import { context, refMenu } from "./BranchMenu";
 import { graph, linearRuns, graphWidth as laneWidth } from "../git/graph";
 import { canShowHistoryGraph } from "../git/history";
@@ -871,7 +871,7 @@ export function Timeline(p: { w: Workbench }) {
                     <If when={showDate()}>
                       <View
                         style={{ width: dateWidth() }}
-                        tooltip={<Hint label={formatDate(c().time, true, "Absolute")} />}
+                        tooltip={<Hint literal label={formatExactDate(c().time)} />}
                       >
                         <Label
                           text={formatDate(
