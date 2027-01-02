@@ -24,13 +24,14 @@ export function SelectControl(p: {
       value={p.value}
       disabled={p.disabled}
       size={p.compact ? "xs" : undefined}
-      placeholder={p.value || p.placeholder}
+      placeholder={p.placeholder ?? p.value}
       searchable={p.searchable}
       searchPlaceholder={p.searchPlaceholder}
       empty={p.emptyText ? <Text>{p.emptyText}</Text> : undefined}
       contentStyle={p.popupWidth === undefined ? undefined : { width: p.popupWidth }}
       onChange={(e) => {
-        if (e.value !== null) p.change(e.value);
+        const item = p.items.find((item) => item.value === e.value);
+        if (!p.disabled && item && !item.disabled) p.change(item.value);
       }}
     />
   );
