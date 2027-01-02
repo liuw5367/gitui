@@ -147,6 +147,27 @@ await app.waitFor("Search in Repository")
 if(app.count("id:active-search-result")) throw Error("Closed search published a delayed result")
 """, {"ROOT":f.repo}, shots),env=f.env)
 
+def search_preview(shots=False):
+    with Fixture(scroll=True) as f:
+        run_steps(render("""
+await app.type("Repository path","ROOT")
+await app.press("Open")
+await app.waitFor("Update workspace")
+await app.keyboard.press("mod+shift+f")
+await app.waitFor("Search in Repository")
+await app.type("Search in Repository","999")
+await app.waitFor("scroll.ts:6")
+await app.wait(300)
+const visible = () => app.texts("id:search-preview-editor").join(" ");
+if(!visible().includes("const value5 = 999;")) throw Error("First hit is not revealed in preview")
+await app.press("scroll.ts:276")
+await app.wait(300)
+if(!visible().includes("const value275 = 999;")) throw Error("Switching hits in the same file did not scroll preview")
+await app.press("scroll.ts:6")
+await app.wait(300)
+if(!visible().includes("const value5 = 999;")) throw Error("Returning to an earlier hit did not scroll preview")
+""", {"ROOT":f.repo}, shots),env=f.env)
+
 def arrows(shots=False):
     with Fixture() as f:
         f.file.write_text("""import { Theme } from "./theme";

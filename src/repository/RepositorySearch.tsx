@@ -499,7 +499,8 @@ export function SearchPreview(p: {
   wrap?: boolean;
   toggleWrap?: () => void;
 }) {
-  let editor: EditorRef | undefined;
+  // ref 会在属性更新时重新回调，因此用信号保存当前编辑器实例，避免用过期的节点定位。
+  const editor = signal<EditorRef | undefined>();
   const prefs = codeStyle;
   const position = computed(() => (p.text == null ? null : hitPosition(p.text, p.hit)));
   const decorations = computed((): EditorDecoration[] => {
@@ -525,14 +526,11 @@ export function SearchPreview(p: {
     return marks;
   });
   effect(() => {
+    const node = editor();
     const text = p.text;
     const hit = p.hit;
-    if (!editor || text == null) return;
-    const node = editor;
-    const timer = setTimeout(() => {
-      if (editor === node) revealHit(node, hit, text);
-    }, 0);
-    cleanup(() => clearTimeout(timer));
+    if (!node || text == null) return;
+    revealHit(node, hit, text);
   });
   return (
     <View
@@ -573,9 +571,7 @@ export function SearchPreview(p: {
         </If>
         <If when={p.text != null}>
           <Editor
-            ref={(node) => {
-              editor = node;
-            }}
+            ref={(node) => editor.set(node)}
             class="flex-1"
             testID="search-preview-editor"
             accessibilityLabel="Search preview"

@@ -7,6 +7,7 @@ SCENARIOS = {
     "history-dates": ("日期范围选择、手动输入与快捷日期", history.dates),
     "search-arrows": ("搜索框保留焦点并用方向键选择结果", repos.arrows),
     "repo-search": ("分支创建与全文搜索", repos.search),
+    "search-preview": ("同文件多条搜索结果的预览定位", repos.search_preview),
     "write-undo": ("撤销本地提交", write.undo_commit),
     "workspace": ("工作区、暂存与提交详情", workspace.run),
     "diff": ("差异视图、工具栏与输出日志入口", diff.run),
