@@ -2,6 +2,7 @@ import { signal, View } from "nsh";
 import { Navigation } from "../../settings/Navigation";
 import { WorkspaceNavigation } from "../../repository/Panel";
 import { SearchModes } from "../../repository/SearchModes";
+import { DocumentModes, type DocumentMode } from "../files/DocumentModes";
 import { Button, Label } from "../Controls";
 import { colors } from "../../design/theme";
 
@@ -9,7 +10,8 @@ export function NavigationExample() {
   const page = signal("General");
   const disabled = signal(false);
   const workspace = signal("Changes");
-  const narrow = signal(false);
+  const width = signal(360);
+  const documentMode = signal<DocumentMode>("Code");
   const mode = signal<"Commands" | "Files" | "Text">("Commands");
   return (
     <View class="gap-4">
@@ -17,20 +19,32 @@ export function NavigationExample() {
       <View
         testID="gallery-workspace-navigation"
         class="px-3 py-2"
-        style={{ width: narrow() ? 264 : 360, backgroundColor: colors().sidebar }}
+        style={{ width: width(), backgroundColor: colors().sidebar }}
       >
         <WorkspaceNavigation
-          width={narrow() ? 264 : 360}
+          width={width()}
           value={workspace()}
           change={workspace.set}
           badge={{ item: "Changes", text: "4", hint: "4 changed files", warning: false }}
         />
       </View>
-      <Button
-        label={narrow() ? "Widen sidebar" : "Narrow sidebar"}
-        action={() => narrow.set(!narrow())}
-      />
+      <View class="flex-row flex-wrap gap-2">
+        <Button
+          label={width() === 360 ? "Narrow sidebar" : "Widen sidebar"}
+          action={() => width.set(width() === 360 ? 264 : 360)}
+        />
+        <Button
+          label={width() === 200 ? "Show sidebar labels" : "Use icon sidebar"}
+          action={() => width.set(width() === 200 ? 264 : 200)}
+        />
+      </View>
+      <Label tone="muted" size="meta" text={"Sidebar width · " + width()} />
       <Label tone="muted" size="meta" text={"Workspace · " + workspace()} />
+      <Label bold text="Document toolbar" />
+      <View class="flex-row items-center gap-2">
+        <DocumentModes wide={width() === 360} mode={documentMode()} change={documentMode.set} />
+        <Label size="meta" tone="muted" text={"Document · " + documentMode()} />
+      </View>
       <Label bold text="Search modes" />
       <View testID="gallery-search-modes">
         <SearchModes mode={mode()} change={mode.set} shortcuts={false} />

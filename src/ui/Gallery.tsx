@@ -474,10 +474,17 @@ const tones: Tone[] = [
   "accentHover",
   "selected",
   "selectedHover",
+  "inactiveSelected",
+  "rowHover",
   "focusRing",
+  "contrast",
+  "chip",
   "positive",
   "negative",
   "modified",
+  "addition",
+  "removal",
+  "warningSurface",
 ];
 
 function Section(p: { name: string; children?: import("nsh/types").JSX.Element }) {
