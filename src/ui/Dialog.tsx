@@ -23,15 +23,15 @@ export function Modal(p: {
   label: string;
   width: number;
   testID?: string;
-  autoFocus?: boolean;
   closeOnEscape?: boolean;
   close: () => void;
   children?: JSX.Element;
 }) {
+  // 由输入控件显式申请焦点，避免不可用的主操作让回车触发取消。
   return (
     <Dialog
       open
-      autoFocus={p.autoFocus !== false}
+      autoFocus={false}
       accessibilityLabel={p.label}
       closeOnEscape={p.closeOnEscape !== false}
       closeOnBackdropPress

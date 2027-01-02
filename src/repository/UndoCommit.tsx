@@ -37,9 +37,8 @@ export function UndoCommit(p: { w: Workbench; target: UndoTarget }) {
       w.recoveredMessage.set(plan.message);
     });
   }
-  // 预览失败时主操作不可用，初始焦点不能落在取消按钮上。
   return (
-    <Modal label={t(key)} width={450} close={close} autoFocus={false}>
+    <Modal label={t(key)} width={450} close={close}>
       <ModalHeading icon="ArrowLeft" text={t(key)} />
       <Label mono text={target.branch.slice(11) + " · " + shortSha(target.sha)} />
       <If

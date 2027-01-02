@@ -27,3 +27,10 @@ test("escape closes a file form without applying its edited name", async () => {
   await app.press("Rename fixture");
   expect(app.value("File name")).toBe("file.txt");
 });
+
+test("a file form still focuses its input when opened", async () => {
+  const app = await open("./WorkingFileDialogPreview.tsx", { platform: "macos" });
+  await app.press("Rename fixture");
+  await app.keyboard.press("x");
+  await app.waitUntil(() => app.value("File name") === "x");
+});
