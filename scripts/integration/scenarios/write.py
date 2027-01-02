@@ -362,8 +362,57 @@ await app.press("OK")
         assert f.git_strip("--git-dir=" + str(remote), "rev-parse", "main") == previous
 
 
+def stale_selection(mode):
+    """选好文件后，模拟另一客户端切换分支或暂存文件。"""
+    from concurrent.futures import ThreadPoolExecutor
+    from pathlib import Path
+    import time
+
+    with Fixture() as f, ThreadPoolExecutor(max_workers=1) as worker:
+        head = f.git_strip("rev-parse", "HEAD")
+        # 宿主截图完成即表示已选中文件，不需要在应用中增加测试入口。
+        marker = Path("files.local/shots") / (f.folder.name + "-selected.png")
+        marker.parent.mkdir(parents=True, exist_ok=True)
+
+        def change():
+            for _ in range(600):
+                if marker.exists():
+                    break
+                time.sleep(.05)
+            else:
+                raise TimeoutError("Changes did not signal selection")
+            if mode == "branch":
+                f.git("switch", "-qc", "external")
+            else:
+                (f.repo / "external").write_text("staged externally\n")
+                f.git("add", "external")
+            return f.git("ls-files", "--stage")
+
+        changed = worker.submit(change)
+        try:
+            drive(f, """
+await app.press("Include untracked:new-file.txt")
+await app.type("Draft","Keep this draft")
+await app.screenshot("MARKER")
+await app.wait(700)
+await app.press("Commit changes")
+await app.waitFor("View errors")
+await app.press("View errors")
+await app.waitUntil(()=>app.texts().some(t=>t.includes("HEAD or index changed")))
+await app.press("OK")
+await app.waitUntil(()=>app.value("Draft")==="Keep this draft")
+""".replace("MARKER", str(marker)))
+            assert f.git("ls-files", "--stage") == changed.result()
+            assert f.git_strip("rev-parse", "HEAD") == head
+            assert f.git_strip("branch", "--show-current") == ("external" if mode == "branch" else "main")
+        finally:
+            marker.unlink(missing_ok=True)
+
+
 def guarded(shots=False):
     """外部锁和切换冲突均不得改变分支、索引、草稿或工作区。"""
+    for mode in ("branch", "index"):
+        stale_selection(mode)
     with Fixture() as f:
         head = f.git_strip("rev-parse", "HEAD")
         index = f.git("ls-files", "--stage")
