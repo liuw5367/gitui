@@ -6,6 +6,7 @@ import { command } from "../settings/commands";
 import { Menu } from "nsh/desktop";
 import { CommitPreview } from "./CommitPreview";
 import { Hint } from "../ui/Controls";
+import { FeedbackContext } from "../ui/Feedback";
 import { t } from "../settings/i18n";
 import { shortSha } from "../git/parse";
 import { Scroll, View, signal, effect } from "nsh";
@@ -70,6 +71,7 @@ export function commitOptions(
 
 export function SyncMenu(p: { w: Workbench; available: () => boolean }) {
   const w = p.w;
+  const notify = FeedbackContext();
   const locked = () =>
     !!w.writing() || !!w.pending() || w.busy().includes("Changes") || !w.remotes().length;
   const upstream = () => w.remotes().find((remote) => remote === w.current()?.remote);
@@ -131,7 +133,7 @@ export function SyncMenu(p: { w: Workbench; available: () => boolean }) {
               const remote = upstream();
               if (label === "Push" && !target()) return advanced();
               if (!remote) {
-                w.notice.set("No upstream remote. Right-click Fetch to choose one.");
+                notify("No upstream remote. Right-click Fetch to choose one.", "warning");
                 return;
               }
               run(w, request(w, label, remote));
