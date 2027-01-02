@@ -31,7 +31,7 @@ import { workspaceNavigationMode } from "./workspaceNavigation";
 
 const gutter = 12;
 export function sidebarStyle(width: number) {
-  return { width, paddingHorizontal: gutter, backgroundColor: colors().sidebar };
+  return { width, paddingHorizontal: gutter, backgroundColor: colors().canvas };
 }
 
 export function WorkspaceNavigation(p: {

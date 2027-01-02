@@ -44,7 +44,7 @@ export function Sidebar(p: { model: Workspace }) {
       class="px-3 py-3 gap-4"
       style={{
         width: layout.sidebar,
-        backgroundColor: colors().sidebar,
+        backgroundColor: colors().canvas,
         borderRightWidth: 1,
         borderColor: colors().line,
       }}
