@@ -247,6 +247,7 @@ function Preview(p: {
     !mergeHeader() &&
     w.fileNavigationOrder().length > 1 &&
     w.fileNavigationOrder().some((f) => f.path === file()?.path);
+  const separatePath = () => width() < 540;
   const canJump = () => w.canNavigate() && shortcutEnabled() && !!patch();
   const tracked = () => w.canNavigate() && !covered() && !!file() && showHistory();
   command("fileHistory", () => w.follow(file()), tracked);
@@ -529,6 +530,14 @@ function Preview(p: {
                 <View style={{ height: 1, backgroundColor: colors().line }} />
               </View>
             </If>
+            <If when={separatePath()}>
+              <View
+                class="flex-row items-center px-3"
+                style={{ backgroundColor: colors().toolbar, minHeight: 28 }}
+              >
+                <CopyPath path={file().path} oldPath={file().oldPath} bold textWidth />
+              </View>
+            </If>
             <View
               class="flex-row items-center pl-3 pr-1 gap-1 h-10"
               style={{
@@ -584,12 +593,14 @@ function Preview(p: {
                   />
                 </View>
               </If>
-              <View
-                class="flex-row flex-1 min-w-0 items-center"
-                style={{ paddingLeft: file().source === "commit" ? 8 : 0 }}
-              >
-                <CopyPath path={file().path} oldPath={file().oldPath} bold textWidth />
-              </View>
+              <If when={!separatePath()}>
+                <View
+                  class="flex-row flex-1 min-w-0 items-center"
+                  style={{ paddingLeft: file().source === "commit" ? 8 : 0 }}
+                >
+                  <CopyPath path={file().path} oldPath={file().oldPath} bold textWidth />
+                </View>
+              </If>
               <If when={snapshot()}>
                 <DocumentModes
                   wide={width() >= 630}

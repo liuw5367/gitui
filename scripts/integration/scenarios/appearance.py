@@ -25,6 +25,9 @@ for (const density of ["Compact","Default","Relaxed"]) {
             r.x+r.width > width+1 || r.y+r.height > height+1)
           throw Error(JSON.stringify({density,scheme,width,height,label,layout:r}))
       }
+      const path=app.layout("Copy path: src/shell/App.tsx")
+      if (!path || path.hidden || path.clipped || path.width < 80)
+        throw Error("Diff path is too narrow: "+JSON.stringify({density,scheme,width,height,path}))
     }
   }
 }
