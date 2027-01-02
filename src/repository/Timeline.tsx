@@ -337,7 +337,11 @@ export function Timeline(p: { w: Workbench }) {
         compactFilters.set(width < 530 + Math.max(0, type.body - 13) * 15);
       }}
     >
-      <View testID="history-filters" class="flex-row items-center px-3 gap-2 h-10">
+      <View
+        testID="history-filters"
+        class="flex-row items-center px-3 gap-2 h-10"
+        style={{ borderBottomWidth: 1, borderBottomColor: colors().line }}
+      >
         <View class="flex-row">
           <Button
             compact
