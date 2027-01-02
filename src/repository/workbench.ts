@@ -306,6 +306,7 @@ export class Workbench extends Session {
   }
   // 清理历史筛选与选中状态，不改变当前面板，用于写入后定位结果提交。
   private clearHistoryNavigation() {
+    if (this.reflog()) this.showReflog(false);
     this.range.set(null);
     this.selectedStash.set(null);
     this.target.set(null);
@@ -669,6 +670,7 @@ export class Workbench extends Session {
   showReflog(open: boolean) {
     if (open) {
       if (this.editorPath() !== null) this.switchPanel("Changes");
+      this.version.set(null);
       this.full.set(false);
       this.reading.set(false);
       this.reflogRefresh.update((n) => n + 1);
@@ -1222,6 +1224,7 @@ export class Workbench extends Session {
   }
   private fileOrigin?: Visit;
   follow(file: Change | null) {
+    const originCommit = this.selected();
     if (this.reflog()) this.showReflog(false);
     if (!file && this.fileOrigin) {
       const origin = this.fileOrigin;
@@ -1235,7 +1238,7 @@ export class Workbench extends Session {
     this.filtering.set(false);
     const revision =
       file?.source === "commit"
-        ? (file.range?.to?.sha ?? (file.revision ?? this.selected())?.sha)
+        ? (file.range?.to?.sha ?? (file.revision ?? originCommit)?.sha)
         : "HEAD";
     if (this.tab() === "Files") this.switchPanel("Changes");
     const path = file?.source === "commit" ? file.path : (file?.oldPath ?? file?.path);
@@ -1689,6 +1692,7 @@ export class Workbench extends Session {
     this.showTab("Commit");
   }
   locate(ref: Ref) {
+    if (this.reflog()) this.showReflog(false);
     this.remember();
     this.selectedStash.set(null);
     this.filtering.set(false);

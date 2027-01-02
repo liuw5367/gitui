@@ -152,6 +152,8 @@ export function Reflog(p: { w: Workbench }) {
             ref={(node) => {
               input = node;
             }}
+            class="flex-1"
+            accessibilityLabel="Search HEAD reflog"
             placeholder={t("Search HEAD reflog")}
             style={searchStyle()}
             onChange={(e) => {
@@ -161,6 +163,7 @@ export function Reflog(p: { w: Workbench }) {
               start = 0;
               more = false;
               rows.set([]);
+              ref?.scrollToOffset({ offset: 0, animated: false });
               timer = setTimeout(() => {
                 timer = undefined;
                 load();
@@ -213,7 +216,7 @@ export function Reflog(p: { w: Workbench }) {
         }}
       >
         {(row) => {
-          const active = () => selected()?.id === row().id;
+          const active = () => selected()?.id === row().id && sameEntry(selected()!, row());
           return (
             <View
               class="flex-row items-center px-4 gap-3"
@@ -222,6 +225,7 @@ export function Reflog(p: { w: Workbench }) {
                 height: layout.historyRow,
                 backgroundColor: rowSelection(active(), focused()),
               }}
+              accessibilityLabel={row().id}
               accessibilityState={{ selected: active() }}
               onPress={() => {
                 ref?.focus();

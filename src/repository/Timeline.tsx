@@ -64,6 +64,7 @@ export function Timeline(p: { w: Workbench }) {
   const listHeight = signal(0);
   const rowsHeight = () => displayRows().length * layout.historyRow;
   const wide = signal(true);
+  const showTabs = signal(true);
   const showAuthor = signal(true);
   const showDate = signal(true);
   const narrow = signal(false);
@@ -111,6 +112,7 @@ export function Timeline(p: { w: Workbench }) {
   });
   // 进入文件历史后搜索框卸载，旧的延迟查询不能覆盖新历史。
   effect(() => {
+    if (p.w.reflog()) clearTimeout(delay);
     if (p.w.fileScope()) {
       clearTimeout(delay);
       input = undefined;
@@ -332,6 +334,7 @@ export function Timeline(p: { w: Workbench }) {
         // 收窄时依次让出 SHA、作者、时间的位置，优先保证提交说明可读。
         const width = e.bounds.size.width;
         wide.set(width > 670);
+        showTabs.set(width > 810);
         showAuthor.set(width >= 560);
         showDate.set(width >= 375);
         narrow.set(e.bounds.size.width < 530);
@@ -378,7 +381,7 @@ export function Timeline(p: { w: Workbench }) {
           when={p.w.fileScope()}
           else={
             <If
-              when={wide()}
+              when={showTabs()}
               else={
                 <Button
                   label="Reflog"

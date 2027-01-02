@@ -291,7 +291,7 @@ CommitPreview 用于同步和分支操作中的历史提交列表。预览关闭
 - **Merge Actions**　逐侧接受或忽略更改，重置冲突块
 - **Conflict Recovery**　解决冲突后继续，或确认中止与重新开始
 - **Git Console**　检索命令、展开失败详情与清空示例日志
-- **Reflog**　检索 HEAD 移动记录并选取恢复起点
+- **Reflog**　选择 HEAD 移动记录，查看操作时间与提交详情
 - **Stash**　查看储藏内容，比较应用、弹出与删除行为
 - **Sync Preview**　对照推送、拉取和分叉时的提交范围
 - **Settings**　切换 Git 和性能设置，恢复示例默认值

@@ -390,7 +390,7 @@ const pages = [
     layout: "scroll",
     name: "Reflog",
     icon: "Search",
-    hint: "检索 HEAD 移动记录并选取恢复起点",
+    hint: "选择 HEAD 移动记录，查看操作时间与提交详情",
   },
   {
     id: "g25",

@@ -688,9 +688,10 @@ function SessionToolbar(
       }
     },
     undefined,
-    () => ready(true) && !!detailTarget() && w.tab() !== "Commit",
+    () => ready(true) && !w.reflog() && !!detailTarget() && w.tab() !== "Commit",
   );
-  const historyVisible = () => ready(true) && !w.fileScope() && !w.full() && !w.reading();
+  const historyVisible = () =>
+    ready(true) && (w.reflog() || !w.fileScope()) && !w.full() && !w.reading();
   function searchHistory() {
     p.restoreContent();
     if (w.editorPath() !== null) w.switchPanel("Changes");
@@ -710,7 +711,10 @@ function SessionToolbar(
       () => w.travel(next),
       { when: "notEditing" },
       () =>
-        ready(true) && !w.busy().includes("History") && (next ? w.trail.forward() : w.trail.back()),
+        ready(true) &&
+        !w.reflog() &&
+        !w.busy().includes("History") &&
+        (next ? w.trail.forward() : w.trail.back()),
     );
   }
   bind("sidebar", sidebar);

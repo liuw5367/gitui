@@ -196,8 +196,9 @@ const zh: Record<string, string> = {
   "Open in terminal": "在终端打开",
   "Quick open": "快速打开",
   "Search HEAD reflog": "搜索 HEAD 引用日志",
-  "Last 200 HEAD entries · Enter to preview and create a branch":
-    "最近 200 条 HEAD 变更 · 回车预览提交并新建分支",
+  "Reflog Info": "引用日志详情",
+  "Copy Reflog Selector": "复制引用日志序号",
+  "Copy Reflog Message": "复制引用日志消息",
   "No reflog entries": "暂无引用日志",
   "Find Action": "查找操作",
   "File name or path:line": "文件名或路径:行号",

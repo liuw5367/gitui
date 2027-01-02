@@ -79,7 +79,7 @@ export function Viewer(p: { w: Workbench }) {
           <Timeline w={p.w} />
         </View>
         <View class="flex-1" style={{ display: p.w.reflog() ? "flex" : "none" }}>
-          <Reflog w={p.w} />
+          <Each of={[p.w]}>{(item) => <Reflog w={item()} />}</Each>
         </View>
       </View>
       <Each of={[p.w]}>

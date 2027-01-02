@@ -1,4 +1,4 @@
-import { test, expect } from "nsh/test";
+import { test, expect, open } from "nsh/test";
 import { reflogPage } from "../src/git/reflog";
 import type { Git } from "../src/git/executor";
 
@@ -41,4 +41,50 @@ test("reflog pages retain repeated commits, original selectors and event dates a
     expect(result.rows[0].id).toBe("HEAD@{204}");
   }
   expect((await reflogPage(git, 201, 2, sha)).rows[0].id).toBe("HEAD@{201}");
+});
+
+import { Workbench } from "../src/repository/workbench";
+import { reflogMenu } from "../src/repository/BranchMenu";
+
+test("Reflog selection restores History and the menu targets a commit outside loaded history", async () => {
+  const w = new Workbench({ root: "/tmp/reflog-state", name: "test", version: "" });
+  const [row, other] = (await reflogPage(git, 0, 2)).rows;
+  const original = { ...row.commit, sha: "b".repeat(40) };
+  w.read = async (key, _load, apply) => {
+    if (key === "Details") apply({ body: "message", files: [] } as never);
+  };
+  w.select(original);
+  w.showReflog(true);
+  w.selectReflog(row);
+  w.selectReflog(other);
+  expect(w.reflogEntry()?.id).toBe(other.id);
+  expect(w.selected()?.sha).toBe(sha);
+  const menu = reflogMenu(w, row, () => {});
+  const create = menu[0];
+  if ("onSelect" in create) create.onSelect?.();
+  const request = w.dialog();
+  if (!request || typeof request === "string" || !("action" in request))
+    throw Error("Expected branch dialog");
+  expect(request.target.name).toBe(row.id);
+  expect(request.commits?.[0].sha).toBe(sha);
+  w.dialog.set(null);
+  w.showReflog(false);
+  expect(w.selected()?.sha).toBe(original.sha);
+  expect(w.reflogEntry()).toBe(null);
+  w.dispose();
+});
+
+test("Reflog rows open commit details and support keyboard selection", async () => {
+  const app = await open("./ReflogPreview.tsx", { platform: "macos", width: 1250, height: 700 });
+  await app.press("Reflog");
+  await app.waitFor("id:reflog-list");
+  await app.press("HEAD@{0}");
+  await app.waitFor("Reflog Info");
+  await app.waitFor("Reflog detail body");
+  expect(app.count("id:commit-compare")).toBe(0);
+  await app.keyboard.press("down");
+  await app.waitFor("HEAD@{1} · 2027-01-02 12:30:00");
+  await app.press("History");
+  await app.waitFor("id:history-list");
+  expect(app.count("Reflog Info")).toBe(0);
 });
