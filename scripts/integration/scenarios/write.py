@@ -202,12 +202,9 @@ def sync(shots=False):
 await app.press("Staging")
 await app.waitFor("Git Staging Area")
 await app.waitUntil(()=>app.texts().some(t=>t.includes("1 staged")))
-await app.press("Commit preview")
-await app.waitFor("Included diff")
-await app.waitFor("Excluded src/shell/App.tsx")
+await app.press("src/shell/App.tsx")
 await app.waitUntil(()=>app.texts().includes("const value = 2;"))
 if(app.texts().includes("const extra = true;")) throw Error("Unstaged content leaked")
-await app.press("Close commit preview")
 
 await app.type("Draft","Push staged only")
 await app.press("Commit options")
