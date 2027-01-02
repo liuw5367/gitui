@@ -501,7 +501,8 @@ export class Workbench extends Session {
       }
       completed = true;
       this.finishOperation(operationId, "Succeeded");
-      this.notice.set(label + " succeeded");
+      // 编辑器已在内容区显示保存状态，频繁保存无需弹出通知。
+      if (label !== "Save file") this.notice.set(label + " succeeded");
       if (!preserveChecks) this.checkFiles(new Set());
     } catch (e) {
       if (e instanceof ReviewWarnings) {

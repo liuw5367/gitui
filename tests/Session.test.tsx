@@ -353,6 +353,8 @@ test("local writes skip history and refs, failures and pending activation reconc
   reads.length = 0;
   w.activationPending.set(true);
   await w.write("Save file", async () => {}, true, "changes");
+  expect(w.notice()).toBe("");
+  expect(w.operations()[0]?.state).toBe("Succeeded");
   expect(reads.filter((k) => k === "History").length).toBe(1);
   expect(w.activationPending()).toBe(false);
   reads.length = 0;
