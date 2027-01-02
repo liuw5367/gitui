@@ -12,7 +12,6 @@ import { colors } from "../design/theme";
 import { t } from "../settings/i18n";
 import { Label } from "../ui/Controls";
 import { ShortcutCaps } from "../ui/ShortcutCaps";
-import { shade } from "../ui/Dialog";
 import { listNavigation, pickerEscape } from "../ui/listNavigation";
 
 export interface Choice {
@@ -53,8 +52,13 @@ export function ActionPicker(p: {
   );
   return (
     <>
-      <View class="absolute inset-0" style={shade()} onPress={p.close} />
-      <View class="absolute gap-1.5 p-3 shadow-lg" style={paletteSurface()}>
+      <View
+        testID="palette-backdrop"
+        class="absolute inset-0"
+        style={{ backgroundColor: "transparent" }}
+        onPress={p.close}
+      />
+      <View class="absolute gap-1.5 p-3" style={paletteSurface()}>
         <If when={p.changeMode}>
           {(change) => <SearchModes mode="Commands" change={(mode) => change()(mode, query())} />}
         </If>

@@ -15,9 +15,6 @@ export function surface(kind: "popover" | "panel") {
     borderRadius: popover ? token("popover-radius") : token("card-radius"),
   };
 }
-export function shade() {
-  return { backgroundColor: token("dialog-overlay") };
-}
 // 调用方按业务状态挂载弹窗。点遮罩和 Esc 只关闭，不触发主操作。
 export function Modal(p: {
   label: string;

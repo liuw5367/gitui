@@ -113,6 +113,10 @@ const paletteHeight = () => {
   return find(app.layoutTree(), []);
 };
 const palette = paletteHeight();
+await app.press("id:palette-backdrop", {"position": {"x": 570, "y": 600}})
+await app.waitUntil(()=>!app.count("id:search-modes"))
+await app.keyboard.press("mod+p")
+await app.waitFor("Find Action")
 SHOT palette-actions
 await app.type("Find Action","App")
 await app.press("id:search-modes >> Files")

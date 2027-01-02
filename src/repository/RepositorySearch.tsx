@@ -16,7 +16,6 @@ import * as Storage from "../settings/storage";
 import { codeStyle } from "../settings/code";
 import { Check } from "../ui/Check";
 import { Button, Hint, Label, ListStatus } from "../ui/Controls";
-import { shade } from "../ui/Dialog";
 import { listNavigation, pickerEscape } from "../ui/listNavigation";
 import { Icon } from "../ui/Icon";
 import { shortPath } from "../ui/shortPath";
@@ -233,9 +232,14 @@ export function RepositorySearch(p: {
   }
   return (
     <>
-      <View class="absolute inset-0" style={shade()} onPress={close} />
       <View
-        class="absolute gap-1.5 p-3 shadow-lg"
+        testID="palette-backdrop"
+        class="absolute inset-0"
+        style={{ backgroundColor: "transparent" }}
+        onPress={close}
+      />
+      <View
+        class="absolute gap-1.5 p-3"
         onLayout={(e) => compact.set(e.bounds.size.width < 680)}
         style={paletteSurface()}
       >

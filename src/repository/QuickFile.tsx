@@ -12,7 +12,6 @@ import { Input } from "nsh/base";
 import { colors } from "../design/theme";
 import { t } from "../settings/i18n";
 import type { Change } from "../git/parse";
-import { shade } from "../ui/Dialog";
 import { Button, Hint, Label, ListStatus } from "../ui/Controls";
 import { Icon } from "../ui/Icon";
 import { fileIcon } from "../ui/files/appearance";
@@ -83,8 +82,13 @@ export function QuickFile(p: {
   );
   return (
     <>
-      <View class="absolute inset-0" style={shade()} onPress={p.close} />
-      <View class="absolute gap-1.5 p-3 shadow-lg" style={paletteSurface()}>
+      <View
+        testID="palette-backdrop"
+        class="absolute inset-0"
+        style={{ backgroundColor: "transparent" }}
+        onPress={p.close}
+      />
+      <View class="absolute gap-1.5 p-3" style={paletteSurface()}>
         <If when={p.changeMode}>
           {(change) => <SearchModes mode="Files" change={(mode) => change()(mode, query())} />}
         </If>
