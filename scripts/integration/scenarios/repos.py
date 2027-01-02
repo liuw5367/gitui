@@ -87,8 +87,16 @@ await app.type("Find branch","topic/new")
 await app.waitFor("Create matching branch")
 await app.keyboard.press("Enter")
 await app.waitUntil(()=>app.value("Branch name")==="topic/new")
+await app.setViewport(760,480)
+await app.waitFor("Switch to new branch")
+for (const label of ["Cancel", "Create >> nth=" + (app.count("Create") - 1)]) {
+  const r = app.layout(label)
+  if (!r || r.hidden || r.clipped || r.y < 0 || r.y + r.height > 480)
+    throw Error("Branch confirmation action is not reachable: " + JSON.stringify({label,r}))
+}
 await app.keyboard.press("Escape")
 await app.waitUntil(()=>!app.count("Branch name"))
+await app.setViewport(1140,740)
 await app.keyboard.press("mod+p")
 await app.waitFor("Find Action")
 SHOT palette-actions
