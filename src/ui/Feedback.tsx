@@ -63,12 +63,12 @@ export function FeedbackExamples() {
       <Button
         label="Success"
         icon="CircleCheck"
-        action={() => notify("Copied to clipboard", "success", 10000)}
+        action={() => notify("Fetch succeeded", "success", 10000)}
       />
       <Button
         label="Warning"
         icon="CircleAlert"
-        action={() => notify("Warning", "warning", 10000)}
+        action={() => notify("No changes to stash", "warning", 10000)}
       />
       <Button label="Error" icon="X" action={() => notify("Could not copy", "error", 10000)} />
     </View>

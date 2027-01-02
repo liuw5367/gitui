@@ -58,7 +58,7 @@ import { ChangeStats } from "./files/ChangeStats";
 import { fileIcon, statusTone } from "./files/appearance";
 import type { Change } from "../git/parse";
 import { FileTree } from "./files/FileTree";
-import { Feedback, FeedbackExamples } from "./Feedback";
+import { Feedback } from "./Feedback";
 import { CopyButton, Selectable } from "./Copy";
 import { cleanup, colorScheme, effect, setColorScheme, signal, Scroll, Text, View } from "nsh";
 import { Window } from "nsh/desktop";
@@ -605,9 +605,6 @@ function Examples() {
           />
         </View>
         <Label text={"Selected · " + tab()} size="meta" tone="muted" />
-      </Section>
-      <Section name="Feedback">
-        <FeedbackExamples />
       </Section>
       <Section name="Inputs">
         <View class="flex-row gap-3">

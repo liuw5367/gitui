@@ -24,9 +24,11 @@ test("feedback shows success, warning and error in both appearances", async () =
       height: 640,
       colorScheme,
     });
+    await app.press("Feedback");
+    await app.waitFor("Notifications");
     for (const [button, message] of [
-      ["Success", "Copied to clipboard"],
-      ["Warning", "Warning"],
+      ["Success", "Fetch succeeded"],
+      ["Warning", "No changes to stash"],
       ["Error", "Could not copy"],
     ]) {
       const before = app.count(message);
