@@ -23,6 +23,7 @@ export function Modal(p: {
   label: string;
   width: number;
   testID?: string;
+  autoFocus?: boolean;
   closeOnEscape?: boolean;
   close: () => void;
   children?: JSX.Element;
@@ -30,6 +31,7 @@ export function Modal(p: {
   return (
     <Dialog
       open
+      autoFocus={p.autoFocus !== false}
       accessibilityLabel={p.label}
       closeOnEscape={p.closeOnEscape !== false}
       closeOnBackdropPress
