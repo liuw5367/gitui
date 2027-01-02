@@ -33,6 +33,8 @@ test("Gallery workspace navigation retains selection when its width changes", as
   await app.type("Search components", "Navigation & tabs");
   await app.keyboard.press("enter");
   await app.waitFor("Workspace · Changes");
+  // 横向导航增高后，选中线与文字之间应保留空间。
+  expect((app.layout("id:gallery-workspace-navigation >> Changes")?.height ?? 0) >= 30).toBe(true);
   await app.press("Branches");
   await app.waitFor("Workspace · Branches");
   await app.press("Narrow sidebar");

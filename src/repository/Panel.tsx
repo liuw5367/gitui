@@ -1,4 +1,4 @@
-import { Progress } from "nsh-ui";
+import { Progress, ThemeScope } from "nsh-ui";
 import { recorded, workingFileKeys } from "../settings/actions";
 import { settings } from "../settings/store";
 import { command } from "../settings/commands";
@@ -22,7 +22,7 @@ import { Input, Textarea } from "nsh-ui";
 import { Draft } from "./Draft";
 import { Details } from "./Details";
 import { Branches } from "./Branches";
-import { cleanup, computed, effect, signal, untracked, View } from "nsh";
+import { cleanup, computed, effect, signal, token, untracked, View } from "nsh";
 import { colors, layout, type } from "../design/theme";
 import { Label, Button, NavigationTabs } from "../ui/Controls";
 import { FileTree, type GroupCheck } from "../ui/files/FileTree";
@@ -45,18 +45,21 @@ export function WorkspaceNavigation(p: {
   // 先让出装饰图标，保留名称和数量；空间继续缩小时才使用带提示的图标。
   const mode = () => workspaceNavigationMode(p.width ?? layout.sidebar, type.body);
   return (
-    <NavigationTabs
-      label="Workspace"
-      options={["Changes", "Branches", "Files"]}
-      icons={{ Changes: "List", Branches: "GitBranch", Files: "FolderTree" }}
-      iconsOnly={mode() === "icons"}
-      hideIcons={mode() === "text"}
-      value={p.value}
-      change={p.change}
-      inactive={p.inactive}
-      badge={p.badge}
-      shortcuts={p.shortcuts}
-    />
+    // 增加横向导航高度，让文字与选中线之间留出空间。
+    <ThemeScope class="w-full" tokens={{ "tabs-list-height-sm": token("control-height") + 4 }}>
+      <NavigationTabs
+        label="Workspace"
+        options={["Changes", "Branches", "Files"]}
+        icons={{ Changes: "List", Branches: "GitBranch", Files: "FolderTree" }}
+        iconsOnly={mode() === "icons"}
+        hideIcons={mode() === "text"}
+        value={p.value}
+        change={p.change}
+        inactive={p.inactive}
+        badge={p.badge}
+        shortcuts={p.shortcuts}
+      />
+    </ThemeScope>
   );
 }
 

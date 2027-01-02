@@ -254,6 +254,8 @@ Files 独立保存筛选、折叠与视图模式，离开时释放文件列表�
 
 工作区导航随侧栏可用宽度和界面字号调整。空间不足时先隐藏装饰图标，保留名称和变更数。文字仍无法容纳时使用图标，保留可访问名称和提示。Gallery 的 Navigation & tabs 可检查宽窄导航，Commit Graph 可检查选中、悬停和键盘焦点。
 
+Changes、Branches、Files 使用 line 标签样式，工作区局部提高标签高度，为文字与选中线留出空间。高度随应用控件密度调整。
+
 工作区读取 NSH 解析后的主题实色。工作区左右面板共用画布色，保留分栏线。画布、辅助侧栏、文字、分隔线和焦点环分别使用 background、sidebar、foreground、border 和 ring。选中背景以画布为底，浅色混入 14% 的 primary，深色混入 26%。Git 状态与差异色独立维护。主按钮悬停使用 `accentHover`，选中按钮悬停使用 `selectedHover`，键盘焦点环使用 `focusRing`。Gallery 的 Colors 页显示当前色值。
 
 Gallery 的 Control states 页使用真实按钮、复选框、单选、搜索单选和命令菜单。三组分别以普通、选中和禁用状态打开。可移动指针检查悬停，按 Tab 对照焦点环。菜单只更新预览文字，不执行 Git 命令。
