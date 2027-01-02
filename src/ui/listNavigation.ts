@@ -47,13 +47,18 @@ export function listNavigation<T>(
       ref = node;
     },
     visible(items: { index: number }[]) {
-      if (items.length) {
-        first = items[0].index;
-        last = items[items.length - 1].index;
+      first = Infinity;
+      last = -1;
+      for (const { index } of items) {
+        first = Math.min(first, index);
+        last = Math.max(last, index);
       }
+      if (!items.length) first = 0;
     },
     reset() {
       picked.set(null);
+      first = 0;
+      last = -1;
       ref?.scrollToOffset({ offset: 0, animated: false });
     },
     select(item: T) {
