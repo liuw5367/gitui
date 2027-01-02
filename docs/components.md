@@ -97,6 +97,24 @@ History 的分支、作者和高级筛选使用同一弹层，三页共享待应
 
 普通文字用 ink，补充信息用 muted，交互强调用 accent。编辑器与只读预览共用底部状态栏，复用 `layout.status` 高度和工具栏底色，右侧行列、编码、路径与图片元信息统一使用 meta 字号和 muted 颜色；图标操作使用 22 点点击区域、13 点 muted 图标，开启或强调状态改用 accent，保留完整辅助功能名称。图片透明区域统一使用棋盘格，适应窗口与实际大小共用一个切换图标。文件名与状态字母共用 statusTone，增删数分别使用 positive 和 negative，保留符号和状态字母；未跟踪文件（status ?）在界面中按新增 A 展示并使用 positive，内部仍保留 untracked。文件图标按类型选择，目录使用方向箭头。选中背景使用 selected，图标按钮保留可访问名称，禁用时不触发操作。
 
+## Gallery 索引
+
+Gallery 左侧搜索匹配页面名称、分组和说明，忽略大小写。可输入官方组件名或业务功能名，再按回车打开首个匹配页面。
+
+| 组件或功能                          | Gallery 入口                         |
+| ----------------------------------- | ------------------------------------ |
+| Input、Field、NumberInput、Textarea | Controls → Inputs & fields           |
+| Select、MenuButton                  | Controls → Select & menus            |
+| Tabs                                | Controls → Navigation & tabs         |
+| ToggleGroup                         | Controls → Segments comparison       |
+| Card、Popover、Dialog               | Controls → Cards & overlays、Dialogs |
+| Tooltip、HoverCard                  | Controls → Hints & previews          |
+| Alert、Badge、Toast                 | Feedback → Alerts & badges、Feedback |
+| List、文件树                        | Git → File Tree                      |
+| Checkbox、Switch、FilterChip        | Controls → NSH UI                    |
+
+提交说明框保留原生多行编辑和固定高度，使用应用的画布、文字、光标和选区颜色。输入边框圆角与水平留白读取主题令牌。面板边框与应用分隔线使用相同的语义色。图表配色、图片棋盘格和主题预览图保留各自的数据颜色。
+
 ## 验收
 
 用 ⌘⇧D 打开 Gallery。检查按钮禁用、分段选择、文件状态、搜索输入及文本复制。运行仓库根目录的 scripts/check-ui.sh 和 scripts/check-ui.sh --target macos，再用 scripts/integration/shots.sh 自动生成临时仓库截图。检查常规和深色窄窗口的工具栏、SHA、文件统计及 Diff。截图只保留在 files.local/shots/，原生菜单、键盘和动态行为另做交互验证。

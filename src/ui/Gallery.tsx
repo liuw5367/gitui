@@ -149,7 +149,7 @@ const pages = [
     layout: "scroll",
     name: "Segments comparison",
     icon: "Box",
-    hint: "Official outline, light outline and neutral track",
+    hint: "ToggleGroup · official outline, light outline and neutral track",
   },
   {
     id: "date-picker",
@@ -239,7 +239,7 @@ const pages = [
     layout: "scroll",
     name: "Dialogs",
     icon: "Box",
-    hint: "Batch confirmation · no files are changed",
+    hint: "Dialog · batch confirmation, no files are changed",
   },
   {
     id: "feedback",
@@ -247,7 +247,7 @@ const pages = [
     layout: "scroll",
     name: "Feedback",
     icon: "CircleAlert",
-    hint: "Notifications, actions and Git error details",
+    hint: "Toast · notifications, actions and Git error details",
   },
   {
     id: "graph",
@@ -455,7 +455,7 @@ const pages = [
     layout: "scroll",
     name: "NSH UI",
     icon: "Box",
-    hint: "Shared controls in Zars",
+    hint: "Shared controls · Checkbox, Switch, FilterChip and input states",
   },
   {
     id: "states",
