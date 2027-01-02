@@ -291,7 +291,8 @@ export function RepositorySearch(p: { initialQuery?: string; w: Workbench }) {
         />
       </If>
       <List
-        class="flex-1 min-h-0"
+        testID="search-results"
+        style={{ flex: 2, minHeight: 0 }}
         estimatedItemSize={28}
         each={rows()}
         keyExtractor={id}
@@ -471,11 +472,12 @@ export function SearchPreview(p: {
   });
   return (
     <View
+      testID="search-preview"
       class="rounded-md overflow-hidden"
       style={{
         backgroundColor: colors().sidebar,
         flexShrink: p.fill ? undefined : 0,
-        flex: p.fill ? 1 : undefined,
+        flex: p.fill ? 3 : undefined,
         minHeight: p.fill ? 0 : undefined,
         height: p.fill ? undefined : 220,
       }}
