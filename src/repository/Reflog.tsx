@@ -1,3 +1,5 @@
+import { useCopy } from "../ui/Copy";
+import { reflogMenu } from "./BranchMenu";
 import { cleanup, effect, untracked, List, signal, View } from "nsh";
 import { Input } from "nsh/base";
 import { Menu } from "nsh/desktop";
@@ -136,13 +138,7 @@ export function Reflog(p: { w: Workbench }) {
     clearTimeout(timer);
     w.cancel("Reflog");
   });
-  function create(row: ReflogEntry) {
-    w.request(
-      "Create",
-      { kind: "Commit", name: row.id, sha: row.commit.sha, current: false },
-      false,
-    );
-  }
+  const copy = useCopy();
   return (
     <View class="flex-1" onLayout={(e) => width.set(e.bounds.size.width)}>
       <View
@@ -232,10 +228,8 @@ export function Reflog(p: { w: Workbench }) {
                 w.selectReflog(row());
               }}
               onContextMenu={(e) => {
-                const target = row();
-                void Menu.popup(
-                  [{ label: t("Create Branch…"), onSelect: () => create(target) }],
-                  e.pagePosition,
+                void Menu.popup(reflogMenu(w, row(), copy), e.pagePosition).catch((error) =>
+                  w.errors.update((old) => ({ ...old, Menu: String(error) })),
                 );
               }}
             >

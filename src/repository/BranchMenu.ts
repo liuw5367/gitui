@@ -1,3 +1,4 @@
+import type { ReflogEntry } from "../git/reflog";
 import { menuGroups } from "../ui/menu";
 import { shortSha } from "../git/parse";
 import { t } from "../settings/i18n";
@@ -198,6 +199,58 @@ function commitRefs(w: Workbench, sha: string, copy: Copy): MenuItem[] {
   );
 }
 
+function copyMessages(w: Workbench, ids: string[], copy: Copy) {
+  void w.read(
+    "Copy commit message",
+    (git) =>
+      git.run(["log", "--no-show-signature", "--no-walk=unsorted", "--format=%B", ...ids, "--"]),
+    (text) => copy(text.trimEnd()),
+  );
+}
+
+export function reflogMenu(w: Workbench, entry: ReflogEntry, copy: Copy) {
+  const { commit, id, message } = entry;
+  const target: Target = { kind: "Commit", name: id, sha: commit.sha, current: false, commit };
+  const busy = !!w.writing() || !!w.pending();
+  const action = (key: Action, label: string, branch = false) => ({
+    label: t(label),
+    disabled: busy || (branch && !w.current()),
+    onSelect: () => w.request(key, target, key === "Create" ? false : undefined, true),
+  });
+  return menuGroups(
+    [action("Create", "New branch"), action("Tag", "New tag")],
+    [
+      action("Detach", "Check Out Detached HEAD"),
+      action("Cherry-pick", "Cherry-Pick", true),
+      action("Revert", "Revert Commit", true),
+      {
+        label: t("Reset to This Commit"),
+        disabled: busy || !w.current(),
+        submenu: resetModes.map((mode) => ({
+          ...action(mode.action, mode.label, true),
+          destructive: mode.action === "Reset hard",
+        })),
+      },
+    ],
+    [
+      {
+        label: t("Show in History"),
+        disabled: busy,
+        onSelect: () => {
+          w.showReflog(false);
+          w.jump(commit.sha);
+        },
+      },
+    ],
+    [
+      { label: t("Copy Commit Hash"), onSelect: () => copy(commit.sha) },
+      { label: t("Copy Reflog Selector"), onSelect: () => copy(id) },
+      { label: t("Copy Reflog Message"), onSelect: () => copy(message) },
+      { label: t("Copy commit message"), onSelect: () => copyMessages(w, [commit.sha], copy) },
+    ],
+  );
+}
+
 export function context(w: Workbench, target: Target, e: ContextMenuEvent, copy: Copy) {
   const busy = !!w.writing() || !!w.pending();
   const show = (items: Parameters<typeof Menu.popup>[0]) => {
@@ -256,19 +309,7 @@ export function context(w: Workbench, target: Target, e: ContextMenuEvent, copy:
       label: t(multiple ? "Copy Commit Messages" : "Copy commit message"),
       onSelect: () => {
         const ids = multiple ? selected.map((c) => c.sha) : [target.sha];
-        void w.read(
-          "Copy commit message",
-          (git) =>
-            git.run([
-              "log",
-              "--no-show-signature",
-              "--no-walk=unsorted",
-              "--format=%B",
-              ...ids,
-              "--",
-            ]),
-          (text) => copy(text.trimEnd()),
-        );
+        copyMessages(w, ids, copy);
       },
     },
   ]);

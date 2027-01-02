@@ -11,7 +11,9 @@ export interface Base {
   sha: string;
   ref?: Ref;
 }
-export type Target = Ref | { kind: "Commit"; name: string; sha: string; current: false };
+export type Target =
+  | Ref
+  | { kind: "Commit"; name: string; sha: string; current: false; commit?: Commit };
 export const resetModes = [
   {
     action: "Reset soft",

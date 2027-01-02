@@ -238,9 +238,11 @@ export class Workbench extends Session {
     // 历史按拓扑逆序显示，重放时先应用祖先。右键未选行仅操作该行。
     const commits =
       target.kind === "Commit"
-        ? action === "Cherry-pick" && this.picked().some((c) => c.sha === target.sha)
-          ? [...this.picked()].reverse()
-          : this.history().filter((c) => c.sha === target.sha)
+        ? target.commit?.sha === target.sha
+          ? [target.commit]
+          : action === "Cherry-pick" && this.picked().some((c) => c.sha === target.sha)
+            ? [...this.picked()].reverse()
+            : this.history().filter((c) => c.sha === target.sha)
         : [];
     const request: Request = {
       action,
