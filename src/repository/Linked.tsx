@@ -3,7 +3,7 @@ import { repositoryKey } from "../platform";
 import { pickerEscape } from "../ui/listNavigation";
 import { cleanup, computed, effect, signal, Text, View } from "nsh";
 import { Menu, type MenuItem } from "nsh/desktop";
-import { Input } from "nsh-ui";
+import { Field, FieldLabel, Input } from "nsh-ui";
 import { changeLinked, submodules, worktrees, type LinkedAction } from "../git/linked";
 import { colors } from "../design/theme";
 import { t } from "../settings/i18n";
@@ -241,25 +241,28 @@ export function LinkedDialog(p: { w: Workbench; request: LinkedAction }) {
         <Heading icon="FolderGit2" text={t(request.kind)} />
         {request.kind === "New worktree" ? (
           <>
-            <Label
-              text={t(existing() ? "Existing local branch" : "New branch from HEAD")}
-              size="meta"
-            />
-            <Input
-              autoFocus
-              onCompositionChange={(e) => composing.set(e.composing)}
-              accessibilityLabel="Worktree branch"
-              value={branch()}
-              onChange={(e) => branch.set(e.value)}
-            />
-            <Label text={t("Absolute directory path")} size="meta" />
-            <Input
-              onCompositionChange={(e) => composing.set(e.composing)}
-              accessibilityLabel="Worktree path"
-              placeholder={suggestion()}
-              value={location()}
-              onChange={(e) => location.set(e.value)}
-            />
+            <Field class="gap-1">
+              <FieldLabel>
+                {t(existing() ? "Existing local branch" : "New branch from HEAD")}
+              </FieldLabel>
+              <Input
+                autoFocus
+                onCompositionChange={(e) => composing.set(e.composing)}
+                accessibilityLabel="Worktree branch"
+                value={branch()}
+                onChange={(e) => branch.set(e.value)}
+              />
+            </Field>
+            <Field class="gap-1">
+              <FieldLabel>{t("Absolute directory path")}</FieldLabel>
+              <Input
+                onCompositionChange={(e) => composing.set(e.composing)}
+                accessibilityLabel="Worktree path"
+                placeholder={suggestion()}
+                value={location()}
+                onChange={(e) => location.set(e.value)}
+              />
+            </Field>
             <View class="flex-row items-center gap-2">
               <Button
                 small

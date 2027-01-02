@@ -8,7 +8,7 @@ import { sizes, spacings, type Preferences } from "../../ui/diff/preferences";
 import { chinese as zh, t } from "../i18n";
 import { FontSelect } from "./FontSelect";
 import { card } from "../card";
-import { SettingsCard } from "../SettingsCard";
+import { SettingsCard, SettingsField } from "../SettingsCard";
 
 type Props = { value: Preferences; change: (v: Partial<Preferences>) => void };
 const example = [
@@ -60,8 +60,7 @@ export function EditorPage(p: Props) {
     <Scroll testID="editor-settings-scroll" class="flex-1" style={{ marginRight: -20 }}>
       <View class="gap-3" style={{ paddingRight: 20 }}>
         <SettingsCard>
-          <View class="flex-row items-center">
-            <Label grow text={t("Font family")} />
+          <SettingsField label={t("Font family")}>
             <FontSelect
               label="Font family"
               code
@@ -69,9 +68,8 @@ export function EditorPage(p: Props) {
               width={180}
               choose={(family) => p.change({ family })}
             />
-          </View>
-          <View class="flex-row items-center">
-            <Label grow text={t("Font size")} />
+          </SettingsField>
+          <SettingsField label={t("Font size")}>
             <SelectControl
               label="Font size"
               value={String(p.value.size)}
@@ -79,9 +77,8 @@ export function EditorPage(p: Props) {
               width={180}
               change={(v) => p.change({ size: Number(v) })}
             />
-          </View>
-          <View class="flex-row items-center">
-            <Label grow text={t("Line spacing")} />
+          </SettingsField>
+          <SettingsField label={t("Line spacing")}>
             <NumberInput
               size="sm"
               accessibilityLabel="Line spacing"
@@ -98,7 +95,7 @@ export function EditorPage(p: Props) {
               onBlur={restore}
               onSubmit={restore}
             />
-          </View>
+          </SettingsField>
         </SettingsCard>
         <SettingsCard>
           <Toggle

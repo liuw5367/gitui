@@ -9,6 +9,7 @@ test("Gallery finds form controls by type and validates the example", async () =
   await app.type("Search components", "InputGroup");
   await app.waitFor("Inputs & fields");
   await app.press("Inputs & fields");
+  await app.waitFor("Enter a Git remote URL.");
   await app.clear("Example remote name");
   await app.press("Validate");
   await app.waitFor("Enter a name without spaces.");

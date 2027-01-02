@@ -4,7 +4,7 @@ import { Scroll, View } from "nsh";
 import { Label, Segments } from "../../ui/Controls";
 import { chinese as zh } from "../i18n";
 import type { GitPreferences } from "../git";
-import { SettingsCard } from "../SettingsCard";
+import { SettingsCard, SettingsField } from "../SettingsCard";
 import { layout } from "../../design/theme";
 
 export function FileManagementChoice(p: { staging: boolean; change: (staging: boolean) => void }) {
@@ -27,15 +27,14 @@ export function GitPage(p: { value: GitPreferences; change: (git: GitPreferences
     cn: string,
   ) {
     return (
-      <View class="flex-row items-center" style={{ minHeight: layout.field }}>
-        <Label grow text={zh() ? cn : en} />
+      <SettingsField label={zh() ? cn : en} minHeight={layout.field}>
         <Switch
           size="sm"
           accessibilityLabel={zh() ? cn : en}
           checked={p.value[key]}
           onChange={(e) => patch({ [key]: e.checked })}
         />
-      </View>
+      </SettingsField>
     );
   }
   return (

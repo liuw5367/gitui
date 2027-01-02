@@ -98,7 +98,6 @@ export function ToolsPage(p: { tools: Tools; change: (tools: Tools) => void }) {
                     size="sm"
                     autoCorrect={false}
                     cleanable
-                    invalid={!!report()[name()]?.error}
                     onChange={(e) => {
                       clear();
                       p.change({ ...p.tools, [name()]: e.value });

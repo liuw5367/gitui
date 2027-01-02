@@ -1,6 +1,7 @@
 import { signal, View } from "nsh";
 import {
   Field,
+  FieldDescription,
   FieldError,
   FieldLabel,
   Input,
@@ -50,6 +51,7 @@ export function FormFieldsExample() {
           value={url()}
           onChange={(e) => url.set(e.value)}
         />
+        <FieldDescription>Enter a Git remote URL.</FieldDescription>
       </Field>
       <Field>
         <FieldLabel>Search with an addon</FieldLabel>

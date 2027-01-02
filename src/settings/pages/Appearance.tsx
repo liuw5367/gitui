@@ -4,7 +4,7 @@ import { densities, type Appearance } from "../../design/appearance";
 import { Label, Segments } from "../../ui/Controls";
 import { chinese as zh } from "../i18n";
 import { FontSelect } from "./FontSelect";
-import { SettingsCard } from "../SettingsCard";
+import { SettingsCard, SettingsField } from "../SettingsCard";
 
 export function AppearancePage(p: { value: Appearance; change: (v: Appearance) => void }) {
   const patch = (v: Partial<Appearance>) => p.change({ ...p.value, ...v });
@@ -12,8 +12,7 @@ export function AppearancePage(p: { value: Appearance; change: (v: Appearance) =
     <Scroll class="flex-1" style={{ marginRight: -20 }}>
       <View class="gap-3" style={{ paddingRight: 20 }}>
         <SettingsCard>
-          <View class="flex-row items-center gap-2">
-            <Label grow text={zh() ? "界面字体" : "Interface font"} />
+          <SettingsField label={zh() ? "界面字体" : "Interface font"}>
             <FontSelect
               label="Interface font"
               code={false}
@@ -21,7 +20,7 @@ export function AppearancePage(p: { value: Appearance; change: (v: Appearance) =
               width={180}
               choose={(family) => patch({ family })}
             />
-          </View>
+          </SettingsField>
           <View class="flex-row items-center">
             <Label grow text={zh() ? "字号" : "Text size"} />
             <View style={{ width: 290 }}>

@@ -1,7 +1,7 @@
 import { pickerEscape } from "../ui/listNavigation";
 import { Heading, Modal, footer } from "../ui/Dialog";
 import { signal, View } from "nsh";
-import { Input } from "nsh-ui";
+import { Field, FieldDescription, FieldLabel, Input } from "nsh-ui";
 import { changeRemote } from "../git/remotes";
 import { Button, Label } from "../ui/Controls";
 import { t } from "../settings/i18n";
@@ -52,18 +52,20 @@ export function RemoteDialog(p: {
           />
         }
       >
-        <Label text={t("Remote URL")} size="meta" />
-        <Input
-          autoFocus
-          selectTextOnFocus
-          onCompositionChange={(e) => composing.set(e.composing)}
-          accessibilityLabel="Remote URL"
-          value={url()}
-          onChange={(e) => url.set(e.value)}
-        />
-        <If when={remote.fetch.length > 1 || remote.push.length > 1}>
-          <Label text={t("Other URLs stay unchanged.")} size="meta" tone="muted" />
-        </If>
+        <Field class="gap-1">
+          <FieldLabel>{t("Remote URL")}</FieldLabel>
+          <Input
+            autoFocus
+            selectTextOnFocus
+            onCompositionChange={(e) => composing.set(e.composing)}
+            accessibilityLabel={t("Remote URL")}
+            value={url()}
+            onChange={(e) => url.set(e.value)}
+          />
+          <If when={remote.fetch.length > 1 || remote.push.length > 1}>
+            <FieldDescription>{t("Other URLs stay unchanged.")}</FieldDescription>
+          </If>
+        </Field>
       </If>
       <View class="flex-row justify-end items-center gap-2" style={footer()}>
         <Button dialog label="Cancel" action={close} />

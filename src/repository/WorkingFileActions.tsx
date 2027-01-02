@@ -7,7 +7,7 @@ import { menuGroups } from "../ui/menu";
 import { windowsAction } from "../windows";
 import { macTools, windows, revealLabel } from "../platform";
 import { signal, View, cleanup } from "nsh";
-import { Input } from "nsh-ui";
+import { Field, FieldError, FieldLabel, Input } from "nsh-ui";
 import { FileDialog as Picker, type MenuItem } from "nsh/desktop";
 import { run } from "process";
 import { destination, within, type FileRequest, type Operation } from "../git/fileOperation";
@@ -168,13 +168,14 @@ export function FileDialog(p: {
   const suggested =
     dot > 0 && !r.folder ? base.slice(0, dot) + " copy" + base.slice(dot) : base + " copy";
   const name = signal(r.action === "Rename…" ? base : r.action === "Duplicate…" ? suggested : "");
-  const error = signal("");
+  const readError = signal("");
+  const nameError = signal("");
   let stamp = "";
   const inspect = p.w.read(
     "File operation",
     (git) =>
       git.fileStamp(r.path, r.folder).catch((e) => {
-        error.set(String(e));
+        readError.set(String(e));
         return "";
       }),
     (value) => {
@@ -191,7 +192,7 @@ export function FileDialog(p: {
     try {
       destination(r, name());
     } catch (e) {
-      error.set(String(e));
+      nameError.set(String(e));
       return;
     }
     const value = name();
@@ -221,17 +222,23 @@ export function FileDialog(p: {
             />
           }
         >
-          <Input
-            autoFocus
-            selectTextOnFocus
-            onCompositionChange={(e) => composing.set(e.composing)}
-            accessibilityLabel="File name"
-            value={name()}
-            onChange={(e) => name.set(e.value)}
-          />
+          <Field invalid={!!nameError()} class="gap-1">
+            <FieldLabel>{t("File name")}</FieldLabel>
+            <Input
+              autoFocus
+              selectTextOnFocus
+              onCompositionChange={(e) => composing.set(e.composing)}
+              accessibilityLabel={t("File name")}
+              value={name()}
+              onChange={(e) => name.set(e.value)}
+            />
+            <If when={nameError()}>
+              <FieldError>{nameError()}</FieldError>
+            </If>
+          </Field>
         </If>
-        <If when={error()}>
-          <Label text={error()} tone="negative" />
+        <If when={readError()}>
+          <Label text={readError()} tone="negative" />
         </If>
         <View class="flex-row justify-end gap-2" style={footer()}>
           <Button dialog label="Cancel" action={close} />

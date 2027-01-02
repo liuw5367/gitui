@@ -344,6 +344,7 @@ const zh: Record<string, string> = {
   "Tag name": "标签名称",
   "Add to selection": "添加到选区",
   "File Name": "文件名",
+  "File name": "文件名",
   "Relative Path": "相对路径",
   "Absolute Path": "绝对路径",
   Applications: "应用程序",
