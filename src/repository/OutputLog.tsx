@@ -18,6 +18,7 @@ import {
   type OperationLog,
 } from "../git/commandLog";
 import type { Workbench } from "./workbench";
+import { BottomPanelHeader } from "./BottomPanelHeader";
 
 function commandColor(kind: CommandKind) {
   const c = colors();
@@ -221,15 +222,8 @@ export function OutputLog(p: {
     });
   }
   return (
-    <View class="flex-1 overflow-hidden" style={{ backgroundColor: colors().canvas }}>
-      <View
-        class="flex-row items-center pl-3 pr-1 gap-1 h-10"
-        style={{
-          backgroundColor: colors().toolbar,
-          borderBottomWidth: 1,
-          borderColor: colors().line,
-        }}
-      >
+    <View class="flex-col flex-1 overflow-hidden" style={{ backgroundColor: colors().canvas }}>
+      <BottomPanelHeader>
         <Label text={t("Git Console")} bold size="meta" />
         <Label text={w.repo.version + " · " + w.repo.root} tone="muted" size="meta" grow />
         <If when={w.consoleTarget() !== null}>
@@ -281,10 +275,10 @@ export function OutputLog(p: {
           action={p.resize}
         />
         <Button compact label="Hide Git Console" icon="X" action={p.close} />
-      </View>
+      </BottomPanelHeader>
       <Each of={[w.consoleTarget() ?? 0]}>
         {() => (
-          <Scroll class="flex-1">
+          <Scroll testID="git-console-content" class="flex-1">
             <View>
               <If when={!visible().length}>
                 <View class="px-3 py-3">

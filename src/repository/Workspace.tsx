@@ -253,6 +253,7 @@ export function Workspace(p: {
           </View>
           <View
             testID={output() === "console" ? "output-log" : "bottom-panel"}
+            class="flex-col"
             style={{
               display: output() ? "flex" : "none",
               height: maximized() ? contentHeight() : consoleHeight(),
@@ -260,11 +261,12 @@ export function Workspace(p: {
           >
             <If when={!maximized()}>
               <View
+                testID="bottom-panel-divider"
                 accessibilityLabel={
                   output() === "terminal" ? "Resize Terminal" : "Resize Git Console"
                 }
                 hitSlop={{ top: 3, bottom: 3 }}
-                style={{ height: 1, cursor: "row-resize", backgroundColor: colors().line }}
+                style={{ height: 1, flexShrink: 0, cursor: "row-resize" }}
                 onTouchStart={(e) => {
                   consoleSize.begin();
                   dragStart = consoleHeight() + e.pageY;
@@ -273,7 +275,9 @@ export function Workspace(p: {
                   consoleSize.move(Math.min(heightLimit(), Math.round(dragStart - e.pageY)))
                 }
                 onTouchEnd={() => consoleSize.save()}
-              />
+              >
+                <View style={{ height: 1, backgroundColor: colors().line }} />
+              </View>
             </If>
             <If when={terminalRoot()}>
               <TerminalPanel
@@ -318,7 +322,7 @@ export function Workspace(p: {
             <Button dialog label="Cancel" action={() => switchTerminal.set(false)} />
             <Button
               dialog
-              primary
+              tone="negative"
               dialogKey="enter"
               label="Switch Terminal"
               action={replaceTerminal}

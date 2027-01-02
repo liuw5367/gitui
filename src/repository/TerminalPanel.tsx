@@ -7,6 +7,7 @@ import { Pty } from "zars-pty";
 import { colors } from "../design/theme";
 import { t } from "../settings/i18n";
 import { Button, Label } from "../ui/Controls";
+import { BottomPanelHeader } from "./BottomPanelHeader";
 
 export function TerminalPanel(p: {
   root: string;
@@ -118,12 +119,12 @@ export function TerminalPanel(p: {
   return (
     <View
       onFocusOut={() => p.refresh?.()}
-      class="flex-1"
+      class="flex-col flex-1"
       style={{ display: p.visible ? "flex" : "none" }}
     >
-      <View class="flex-row items-center px-3 gap-2 h-8">
-        <Label bold text={t("Terminal")} />
-        <If when={windows} else={<Label tone="muted" text={shell()} />}>
+      <BottomPanelHeader>
+        <Label bold size="meta" text={t("Terminal")} />
+        <If when={windows} else={<Label tone="muted" size="meta" text={shell()} />}>
           <MenuTrigger
             small
             accessibilityLabel="Shell"
@@ -141,6 +142,7 @@ export function TerminalPanel(p: {
         <Label
           grow
           tone="muted"
+          size="meta"
           text={confirming() ? t("End this terminal and its tasks?") : status() || p.root}
         />
         <If
@@ -177,37 +179,46 @@ export function TerminalPanel(p: {
           <Button small label="Cancel" action={() => confirming.set(false)} />
           <Button
             small
+            tone="negative"
             label={nextShell() ? "Switch Shell" : "End Terminal"}
             action={switchShell}
           />
         </If>
-      </View>
+      </BottomPanelHeader>
       <If when={ready()}>
-        <Terminal
-          class="flex-1"
-          accessibilityLabel="Terminal input"
-          ref={(node) => {
-            terminal = node;
-          }}
-          palette={{ foreground: colors().ink, background: colors().canvas }}
-          onData={(e) => {
-            try {
-              if (running) Pty.write(e.data);
-            } catch (error) {
-              fail(error);
-            }
-          }}
-          onResize={({ cols, rows }) => {
-            if (!p.visible || cols < 1 || rows < 1) return;
-            size = { cols, rows };
-            try {
-              if (running) Pty.resize(cols, rows);
-              else if (!status()) void start();
-            } catch (error) {
-              fail(error);
-            }
-          }}
-        />
+        <View
+          testID="terminal-content"
+          class="flex-col flex-1"
+          style={{ minHeight: 0, paddingHorizontal: 8, paddingBottom: 6 }}
+        >
+          <View testID="terminal-viewport" class="flex-col flex-1" style={{ minHeight: 0 }}>
+            <Terminal
+              class="flex-1"
+              accessibilityLabel="Terminal input"
+              ref={(node) => {
+                terminal = node;
+              }}
+              palette={{ foreground: colors().ink, background: colors().canvas }}
+              onData={(e) => {
+                try {
+                  if (running) Pty.write(e.data);
+                } catch (error) {
+                  fail(error);
+                }
+              }}
+              onResize={({ cols, rows }) => {
+                if (!p.visible || cols < 1 || rows < 1) return;
+                size = { cols, rows };
+                try {
+                  if (running) Pty.resize(cols, rows);
+                  else if (!status()) void start();
+                } catch (error) {
+                  fail(error);
+                }
+              }}
+            />
+          </View>
+        </View>
       </If>
     </View>
   );
