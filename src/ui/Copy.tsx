@@ -1,5 +1,5 @@
 import { FeedbackContext } from "./Feedback";
-import { Clipboard, effect, keymap, signal, Text, View } from "nsh";
+import { cleanup, Clipboard, effect, keymap, signal, Text, View } from "nsh";
 import type { JSX } from "nsh/types";
 import { Button, Hint, Label } from "./Controls";
 import { t } from "../settings/i18n";
@@ -11,13 +11,19 @@ export function useCopy() {
   return async (text: string, warning?: string) => {
     try {
       const result = await Clipboard.writeText(text);
-      if (result === "written")
-        return warning ? notify(warning, "warning") : notify("Copied to clipboard");
-      if (result === "requested") return notify("Copy requested", "warning");
+      if (result === "written") {
+        if (warning) notify(warning, "warning");
+        return true;
+      }
+      if (result === "requested") {
+        notify("Copy requested", "warning");
+        return false;
+      }
     } catch {
       // 权限被拒绝时与写入失败使用相同的用户提示。
     }
     notify("Could not copy", "error");
+    return false;
   };
 }
 
@@ -47,16 +53,30 @@ export function Selectable(p: { children?: JSX.Element; compact?: boolean }) {
   );
 }
 
-export function CopyButton(p: { label: string; text: string; tiny?: boolean }) {
+export function CopyButton(p: { label: string; text: string; tiny?: boolean; shortcut?: string }) {
   const copyText = useCopy();
+  const copied = signal(false);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let mounted = true;
+  cleanup(() => {
+    mounted = false;
+    clearTimeout(timer);
+  });
+  async function copy() {
+    if (!(await copyText(p.text)) || !mounted) return;
+    copied.set(true);
+    clearTimeout(timer);
+    timer = setTimeout(() => copied.set(false), 1500);
+  }
   return (
     <Button
       label={p.label}
-      icon="Copy"
+      icon={copied() ? "Check" : "Copy"}
       compact
       tiny={p.tiny}
+      shortcut={p.shortcut}
       action={() => {
-        void copyText(p.text);
+        void copy();
       }}
     />
   );

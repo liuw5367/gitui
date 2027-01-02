@@ -72,9 +72,8 @@ test("copy the selected SHA and file path", async () => {
   await app.press("Copy Commit Hash");
   expect(app.clipboard()).toBe("ea9c26e".padEnd(40, "0"));
   await app.press("Copy path: src/workspace.ts");
-  await app.waitUntil(() =>
-    app.texts().some((t) => t === "Copied to clipboard" || t === "Copy requested"),
-  );
+  await app.waitUntil(() => app.clipboard() === "src/workspace.ts");
+  expect(app.texts().includes("Copied to clipboard")).toBe(false);
   expect(app.clipboard()).toBe("src/workspace.ts");
 });
 
