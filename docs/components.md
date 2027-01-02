@@ -18,7 +18,7 @@ Zars 采用 macOS Native Pro 风格。主工作区以连续画布、实色侧栏
 ## 新组件接入
 
 1. 按用途选择锁定版本的 nsh-ui 组件，先用官方变体和尺寸。允许保留完整属性、行为和样式的转导出。页面控制外层宽度、对齐和间距。不要为改名或固定属性包装组件，也不要复制官方实现或为单页新增公共变体。
-2. 重复的业务行为或布局在 `src/ui` 组合。普通表单用 Field，表单弹窗用 Dialog，必须回答的确认问题用 AlertDialog，锚点浮层用 Popover。
+2. 重复的业务行为或布局在 `src/ui` 组合。普通表单用 Field，表单弹窗用 Dialog，必须回答的确认问题用 AlertDialog 或禁止遮罩关闭的 Modal，锚点浮层用 Popover。
 3. 设置分组导航等局部差异优先用 ThemeScope。官方能力不足时再用 `nsh/base`，在组件旁说明所需交互，沿用主题角色和键盘行为。
 4. Diff、Merge、Blame、提交图、文件树、历史列表和编辑器按专业需求保留独立渲染、滚动同步、选区及快捷键。外围工具栏、搜索、弹窗和反馈优先复用公共组件，悬停、选中和焦点沿用统一语义。Spinner 在减少动态效果时显示静态图标。
 5. 同步核对 Gallery 和真实页面。检查明暗、窄窗口、键盘、悬停、按下、选中、禁用、加载和错误。换主题时对照 Colors、Controls、设置导航和工作区，确认 Git 状态含义不变。
@@ -31,7 +31,7 @@ Zars 采用 macOS Native Pro 风格。主工作区以连续画布、实色侧栏
 
 ## 在 Gallery 中检查组件
 
-在 macOS 按 ⇧⌘D 打开独立的组件示例窗口。左侧按 Foundations、Controls、Feedback、Git、Code、Repositories、History、Files、Operations 和 Preferences 分组，空间不足时可滚动。输入页面名称、分组或说明关键词可忽略大小写筛选，回车打开首项，清空搜索恢复全部分组。打开 NSH UI 可试用路径重置确认框、字段校验、快捷键搜索、行距输入、Git 开关、默认文件管理方式、改写说明和附注标签详情。还可检查快捷键键帽、仓库状态徽标、分隔线、检测异常、搜索空状态、历史筛选、冲突进度。打开 Diff Viewer 可对照补丁和完整文本，打开 Merge Preview 可切换两侧控件并检查三栏滚动。示例使用内置数据。涉及实际文件写入、提交或冲突状态的检查请使用[临时仓库专项验证](testing.md#专项验证)。
+在 macOS 按 ⇧⌘D 打开独立的组件示例窗口。左侧分为 Components（基础组件）和 Features（业务功能）。搜索匹配名称、分组、说明和组件关键词，回车优先打开同名页面，否则打开首个匹配项。Dialogs 展示重置路径和批量丢弃，Inputs & fields 展示校验和快捷键搜索，Controls 展示复制反馈和快捷键，Git details 展示附注标签。打开 Diff Viewer 可对照补丁和完整文本，打开 Merge Preview 可切换两侧控件并检查三栏滚动。示例使用内置数据。涉及实际文件写入、提交或冲突状态的检查请使用[临时仓库专项验证](testing.md#专项验证)。
 
 - [Diff 修改块和选区操作](diff.md#原生选区和局部操作)
 - [Merge 三栏联动](conflicts.md#三栏联动)
@@ -67,15 +67,15 @@ Dialogs 可检查长路径、两侧同时选中、未跟踪文件和禁用确认
 
 Dialog 不自动聚焦第一个按钮，避免主操作不可用时回车触发取消。输入框按需显式申请焦点，用户可通过 Tab 聚焦取消按钮。带输入法的表单在组词期间禁用 Dialog 的 Esc 关闭和确认快捷键，结束组词后恢复。弹窗关闭由原生层处理，嵌套弹层优先关闭。草稿保存期间忽略关闭请求，失败后保留草稿供重试或取消。
 
-普通输入使用 nsh-ui Input 的默认边框、圆角和字号。Git Console 搜索使用 InputGroup 与搜索图标。分支列表使用 FilterField 和紧凑的原生 Input，保留搜索图标与侧栏宽度约束。历史筛选与仓库搜索保留搜索导航、输入法和布局逻辑。代码编辑器内的紧凑搜索栏和固定工具栏输入继续使用专用尺寸。遮罩读取 Dialog 的主题令牌。
+普通输入使用 nsh-ui Input 的默认边框、圆角和字号。Git Console 搜索使用 InputGroup 与搜索图标。文件树和分支列表使用带细边框与焦点色的 FilterField 和紧凑的原生 Input，保留搜索图标与侧栏宽度约束。历史筛选与仓库搜索保留搜索导航、输入法和布局逻辑。代码编辑器内的紧凑搜索栏和固定工具栏输入继续使用专用尺寸。遮罩读取 Dialog 的主题令牌。
 
 普通表单使用 Field、FieldLabel、FieldDescription 和 FieldError 关联标签、说明与校验结果。设置中的字体、字号、行距和开关通过 SettingsField 保留横向布局及控件宽度。工具路径表单保留状态行和可选择的错误文本。分段选择、工具栏和专业预览继续使用各自布局。
 
 窗口级选择器会根据窗口大小调整高度或与工具栏对齐，继续使用 Popover 表面令牌。Gallery 的 Dialogs 可检查批量确认与必须回答的提示，Cards & overlays 可检查嵌套 Popover 和 Dialog。弹层关闭顺序与草稿保存失败由专项测试覆盖。
 
-外观、Git、性能、代码、差异和工具设置中的普通分组使用 nsh-ui Card 的表面及间距。通用设置的更新卡片也使用同一组件。固定高度的编辑器预览、可展开的许可内容和带独立滚动的仓库设置保留各自布局，表面使用 Card 令牌。Gallery 的 Controls / Cards & overlays 可检查卡片、对话框和弹出层，以及当前主题的间距值。
+外观、Git、性能、代码、差异和工具设置中的普通分组使用 nsh-ui Card 的表面及间距。普通行最小高度 44 点，描述可换行增高，分隔线仅出现在行间。行距输入保留 NumberInput 默认样式，外层限制为 120 点以容纳数值和单位。通用设置的更新卡片也使用同一组件。固定高度的编辑器预览、可展开的许可内容和带独立滚动的仓库设置保留各自布局，表面使用 Card 令牌。Gallery 的 Components / Cards & overlays 可检查卡片、对话框和弹出层，以及当前主题的间距值。
 
-Gallery 的 Foundations / Control density 顶部使用应用级外观预览，下面展示当前外观和 Compact、Default、Relaxed 三种局部主题。应用级预览会暂时影响其他窗口，离开该页或点击 Restore appearance 后恢复预览前的外观。设置打开时接管外观和明暗，Gallery 预览控件禁用，设置关闭后可继续预览。其他来源更新外观后，Gallery 不会用旧值覆盖。局部示例的输入和选择状态独立。预览不保存设置。
+Gallery 的 Components / Control density 顶部使用应用级外观预览，下面展示当前外观和 Compact、Default、Relaxed 三种局部主题。应用级预览会暂时影响其他窗口，离开该页或点击 Restore appearance 后恢复预览前的外观。设置打开时接管外观和明暗，Gallery 预览控件禁用，设置关闭后可继续预览。其他来源更新外观后，Gallery 不会用旧值覆盖。局部示例的输入和选择状态独立。预览不保存设置。
 
 复选框使用 nsh-ui Checkbox 的尺寸、状态和焦点样式。`src/ui/Check.tsx` 封装常用标签和提示，文件树及差异列表直接使用同一控件并保留行布局。标签可点击，同行选项和提交区的换行间距由容器控制。Gallery 提供三态、禁用和暂存弹窗示例，Control states 可对照开关的普通、选中和禁用状态。
 
@@ -113,7 +113,7 @@ Gallery 的 Foundations / Control density 顶部使用应用级外观预览，�
 
 History 的分支、作者和高级筛选使用同一弹层，三页共享待应用的选择。按分支、姓名或邮箱搜索后全选只追加匹配项。示例中先选择两个同名邮箱身份，再选择同一域名下的两人，若其中一人重合，最终保留三人。取消、Esc 和点击弹层外部均不应用草稿。列表方向键逐行移动，Home 与 End 定位当前加载范围首尾，配合 Shift 连选。
 
-历史列表显示八位短 SHA。左侧分支树省略 SHA 和复制按钮，叶子显示末段名称，保留完整引用用于定位和右键操作。详情可以展开完整值。详情的复制按钮紧邻短 SHA，始终复制完整 ID。正文用 Selectable，输入框和原生 DiffView 自行处理选区与快捷键。单行 Label 仅用于可截断的短标签。
+历史列表显示八位短 SHA。左侧分支树省略 SHA 和复制按钮，叶子显示末段名称，保留完整引用用于定位和右键操作。详情可以展开完整值。详情的复制按钮紧邻短 SHA，始终复制完整 ID。CopyButton 复制成功后显示勾号，1.5 秒后复原，连续成功重新计时。复制成功不弹通知，保留警告和失败提示。正文用 Selectable，输入框和原生 DiffView 自行处理选区与快捷键。单行 Label 仅用于可截断的短标签。
 
 ## 组件边界
 
@@ -128,7 +128,7 @@ History 的分支、作者和高级筛选使用同一弹层，三页共享待应
 | src/ui/files             | 文件图标、状态、层级和选择规则                             |
 | src/repository           | Git 操作、写入保护、筛选节流、键盘命令和布局               |
 
-通用按钮、复选框、提示、对话框和徽标优先使用 nsh-ui 的变体与 `theme.json`。搜索模式和设置导航使用 nsh-ui Tabs，页面状态由业务层管理。分段选择使用 nsh-ui ToggleGroup 的单选 outline 模式，选中边框与背景通过局部主题设置，圆角沿用主题，计数文字跟随应用字号。控件保留快捷键、禁用状态和计数提示。NSH 原生 MenuButton、List、DiffView 保留各自的交互。菜单项、确认条件和异步写入锁由业务代码决定。
+通用按钮、复选框、提示、对话框和徽标优先使用 nsh-ui 的变体与 `theme.json`。工作区、搜索模式和设置导航使用 nsh-ui Tabs，页面状态由业务层管理。设置值和筛选条件使用 nsh-ui ToggleGroup 单选模式，中性底轨衬托选中项，圆角沿用主题，计数文字跟随应用字号。控件保留快捷键、禁用状态和计数提示。NSH 原生 MenuButton、List、DiffView 保留各自的交互。菜单项、确认条件和异步写入锁由业务代码决定。
 
 设置左侧导航按应用、代码、Git 和高级分组。选中项使用应用强调色和对应的前景色，图标随选中状态变化。导航内的主题范围保留官方 Tabs 的焦点与方向键行为，菜单间距由局部 tabs-line-gap 控制，按主题的 tabs-list-padding 派生。设置卡片圆角使用 card-radius，性能设置卡片使用官方 Card 和主题间距。
 
@@ -140,19 +140,19 @@ History 的分支、作者和高级筛选使用同一弹层，三页共享待应
 
 ## Gallery 索引
 
-Gallery 左侧搜索匹配页面名称、分组和说明，忽略大小写。可输入官方组件名或业务功能名，再按回车打开首个匹配页面。
+Gallery 左侧搜索匹配页面名称、分组和说明，忽略大小写。可输入官方组件名或业务功能名，再按回车优先打开同名页面，否则打开首个匹配页面。
 
-| 组件或功能                          | Gallery 入口                         |
-| ----------------------------------- | ------------------------------------ |
-| Input、Field、NumberInput、Textarea | Controls → Inputs & fields           |
-| Select、MenuButton                  | Controls → Select & menus            |
-| Tabs                                | Controls → Navigation & tabs         |
-| ToggleGroup                         | Controls → Segments comparison       |
-| Card、Popover、Dialog               | Controls → Cards & overlays、Dialogs |
-| Tooltip、HoverCard                  | Controls → Hints & previews          |
-| Alert、Badge、Toast                 | Feedback → Alerts & badges、Feedback |
-| List、文件树                        | Git → File Tree                      |
-| Checkbox、Switch、FilterChip        | Controls → NSH UI                    |
+| 组件或功能                          | Gallery 入口                                                      |
+| ----------------------------------- | ----------------------------------------------------------------- |
+| Input、Field、NumberInput、Textarea | Components → Inputs & fields                                      |
+| Select、MenuButton                  | Components → Select & menus                                       |
+| Tabs                                | Components → Navigation & tabs                                    |
+| ToggleGroup                         | Components → Segments                                             |
+| Card、Popover、Dialog               | Components → Cards & overlays、Dialogs                            |
+| Tooltip、HoverCard                  | Components → Hints & previews                                     |
+| Alert、Badge、Toast                 | Components → Alerts & badges、Feedback                            |
+| List、文件树                        | Features → File Tree                                              |
+| Checkbox、Switch、FilterChip        | Components → Controls、Control states，Features → History Filters |
 
 提交说明框保留原生多行编辑和固定高度，使用应用的画布、文字、光标和选区颜色。输入边框圆角与水平留白读取主题令牌。面板边框与应用分隔线使用相同的语义色。图表配色、图片棋盘格和主题预览图保留各自的数据颜色。
 
@@ -171,15 +171,15 @@ Gallery 左侧搜索匹配页面名称、分组和说明，忽略大小写。可
 - 路径、分支名和确认输入优先用官方 Input。专用原生输入可复用 `fieldStyle`，背景根据承载面选择 sidebar 或 canvas。多行提交消息保留独立的高度和提交行为。
 - 表单和工具栏中的单选使用 `SelectControl`，默认撑满父容器，指定 `width` 时使用该宽度。紧凑模式用于工具栏和变基列表。字体选择在同一弹层顶部提供搜索框。未列出的当前值可继续显示，选择事件只接受当前可用的选项。命令菜单使用 `MenuTrigger`，图标按钮保留提示，文字按钮使用向下箭头。分组、勾选和键盘操作交由原生 `MenuButton` 处理，命令执行前核对当前菜单状态。
 
-Gallery 的 Controls → Select & menus 展示搜索、分组、空列表、禁用项和原生菜单的勾选与单选状态。
+Gallery 的 Components → Select & menus 展示搜索、分组、空列表、禁用项和原生菜单的勾选与单选状态。
 
-Controls → Navigation & tabs 展示搜索模式和设置侧栏的实际导航，示例不注册应用快捷键。Git → File Tree 使用原生虚拟 List 展示文件树，支持展开、选择和模式切换。Gallery 搜索可按 Tabs、List 等组件名称查找相关页面。
+Components → Navigation & tabs 展示搜索模式和设置侧栏的实际导航，示例不注册应用快捷键。Features → File Tree 使用原生虚拟 List 展示文件树，支持展开、选择和模式切换。Gallery 搜索可按 Tabs、List 等组件名称查找相关页面。
 
 ## 业务组件与示例
 
 列表用 HistorySha，详情和工具栏用 Sha。两者共享缩写格式，历史行悬停变色，点击复制完整 ID 并显示与详情一致的提示。ChangeStats 在文件行省略零值，在汇总模式显示两侧计数。文件与历史行高分别使用 layout.fileRow 和 layout.historyRow。文件列表估算行高另计 2 点间隔。
 
-Gallery 的 Controls 页用于核对图标按钮、禁用状态和分段选择。Controls → Inputs & fields 集中展示 Input、Field、InputGroup、NumberInput 和 Textarea 的校验及禁用状态。Git、Code、Repositories 等分组继续按实际功能展示业务示例。Controls → Segments comparison 使用相同选项对照官方 outline、轻量描边和中性底轨，选择会同步到三组。正式页面采用轻量描边，选中颜色随应用强调色变化。Gallery 侧栏可切换深浅色以检查控件，切换会临时影响宿主外观，关闭 Gallery 后恢复设置中的外观。Git details 页对照列表与详情的版本展示、文件类型图标、状态色和统计。File Tree 页验证实际的多选、展开收起与模式切换。自动截图额外生成 gallery-git.png 和 gallery-files-dark.png。
+Gallery 的 Controls 页用于核对图标按钮、禁用状态和分段选择。Components → Inputs & fields 集中展示 Input、Field、InputGroup、NumberInput 和 Textarea 的校验及禁用状态。Features 按实际功能展示业务示例。Components → Segments 用界面密度和差异布局演示中性底轨。Gallery 侧栏可切换深浅色以检查控件，切换会临时影响宿主外观，关闭 Gallery 后恢复设置中的外观。Git details 页对照列表与详情的版本展示、文件类型图标、状态色和统计。File Tree 页验证实际的多选、展开收起与模式切换。自动截图额外生成 gallery-git.png 和 gallery-files-dark.png。
 
 ## 分隔线和窗口适配
 
@@ -254,7 +254,7 @@ Files 独立保存筛选、折叠与视图模式，离开时释放文件列表�
 
 工作区导航随侧栏可用宽度和界面字号调整。空间不足时先隐藏装饰图标，保留名称和变更数。文字仍无法容纳时使用图标，保留可访问名称和提示。Gallery 的 Navigation & tabs 可检查宽窄导航，Commit Graph 可检查选中、悬停和键盘焦点。
 
-工作区读取 NSH 解析后的主题实色。画布、侧栏、文字、分隔线和焦点环分别使用 background、sidebar、foreground、border 和 ring。选中背景以画布为底，浅色混入 14% 的 primary，深色混入 26%。Git 状态与差异色独立维护。主按钮悬停使用 `accentHover`，选中按钮悬停使用 `selectedHover`，键盘焦点环使用 `focusRing`。Gallery 的 Colors 页显示当前色值。
+工作区读取 NSH 解析后的主题实色。工作区左右面板共用画布色，保留分栏线。画布、辅助侧栏、文字、分隔线和焦点环分别使用 background、sidebar、foreground、border 和 ring。选中背景以画布为底，浅色混入 14% 的 primary，深色混入 26%。Git 状态与差异色独立维护。主按钮悬停使用 `accentHover`，选中按钮悬停使用 `selectedHover`，键盘焦点环使用 `focusRing`。Gallery 的 Colors 页显示当前色值。
 
 Gallery 的 Control states 页使用真实按钮、复选框、单选、搜索单选和命令菜单。三组分别以普通、选中和禁用状态打开。可移动指针检查悬停，按 Tab 对照焦点环。菜单只更新预览文字，不执行 Git 命令。
 
