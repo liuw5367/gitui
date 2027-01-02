@@ -1,8 +1,9 @@
 """原生页面测试场景注册表。"""
-from . import appearance, diff, file_menu, history, navigation, output, repos, stress, toolbar, workspace, write
+from . import appearance, diff, file_menu, history, keyboard, navigation, output, repos, stress, toolbar, workspace, write
 
 SCENARIOS = {
     "appearance": ("宽窄窗口、深浅色和密度下的工作区布局", appearance.run),
+    "keyboard": ("设置、菜单、搜索与差异视图的键盘关闭顺序", keyboard.run),
     "history-dates": ("日期范围选择、手动输入与快捷日期", history.dates),
     "search-arrows": ("搜索框保留焦点并用方向键选择结果", repos.arrows),
     "repo-search": ("分支创建与全文搜索", repos.search),
