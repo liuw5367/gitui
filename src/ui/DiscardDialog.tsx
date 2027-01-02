@@ -1,5 +1,5 @@
 import { colors, glyph } from "../design/theme";
-import { Scroll, View } from "nsh";
+import { Scroll, token, View } from "nsh";
 import type { Change } from "../git/parse";
 import { t } from "../settings/i18n";
 import { Button, Hint, Label } from "./Controls";
@@ -30,14 +30,14 @@ export function DiscardDialog(p: {
       <View class="shrink-0">
         <Label text={t("Files") + " · " + new Set(p.files.map((f) => f.path)).size} bold />
       </View>
-      <Scroll class="shrink" style={{ minHeight: 0, marginRight: -16 }}>
-        <View class="gap-3" style={{ paddingRight: 16 }}>
+      <Scroll class="shrink" style={{ minHeight: 0, marginRight: -token("dialog-padding") }}>
+        <View class="gap-3" style={{ paddingRight: token("dialog-padding") }}>
           <Scroll
             class="shrink-0"
             style={{
               maxHeight: 128,
               backgroundColor: colors().sidebar,
-              borderRadius: 7,
+              borderRadius: token("radius"),
             }}
           >
             <View class="py-1 pr-3" selectable>

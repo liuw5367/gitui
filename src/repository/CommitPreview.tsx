@@ -1,4 +1,4 @@
-import { List, View } from "nsh";
+import { List, token, View } from "nsh";
 import { colors } from "../design/theme";
 import { shortSha, type Commit } from "../git/parse";
 import { Label } from "../ui/Controls";
@@ -17,7 +17,7 @@ export function CommitPreview(p: {
         height: Math.min(150, p.rows.length * 25),
         flexShrink: 1,
         backgroundColor: colors().sidebar,
-        borderRadius: 7,
+        borderRadius: token("radius"),
       }}
     >
       {(row) => (

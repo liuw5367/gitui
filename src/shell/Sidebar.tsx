@@ -1,5 +1,5 @@
 import { CopyButton, Selectable } from "../ui/Copy";
-import { Scroll, Text, View } from "nsh";
+import { Scroll, Text, token, View } from "nsh";
 import { Input } from "nsh/base";
 import { colors, layout, type } from "../design/theme";
 import { Button, Label, Segments } from "../ui/Controls";
@@ -71,7 +71,7 @@ export function Sidebar(p: { model: Workspace }) {
             style={{
               height: 82,
               padding: 9,
-              borderRadius: 7,
+              borderRadius: token("input-radius"),
               backgroundColor: colors().canvas,
               borderWidth: 1,
               borderColor: colors().line,

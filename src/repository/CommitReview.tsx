@@ -20,7 +20,7 @@ import { navigation } from "../ui/diff/navigation";
 import { shortcut, settingsOpen } from "../settings/shortcuts";
 import { saveCodeStyle } from "../settings/code";
 import { CopyPath } from "../ui/Copy";
-import { cleanup, computed, signal, View, List } from "nsh";
+import { cleanup, computed, signal, token, View, List } from "nsh";
 import { DiffView, type DiffHunk } from "nsh/base";
 import { Git } from "../git/executor";
 import { commit } from "../git/write";
@@ -275,7 +275,7 @@ export function CommitReview(p: {
                     width: "33%",
                     maxWidth: 360,
                     backgroundColor: colors().sidebar,
-                    borderRadius: 8,
+                    borderRadius: token("radius"),
                   }}
                   class="p-2"
                 >

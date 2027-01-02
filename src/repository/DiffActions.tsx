@@ -5,7 +5,7 @@ import { command } from "../settings/commands";
 import { buttonGroups } from "../ui/menu";
 import { MenuTrigger } from "../ui/MenuTrigger";
 import { identity } from "../ui/files/tree";
-import { cleanup, computed, effect, keymap, signal, View } from "nsh";
+import { cleanup, computed, effect, keymap, signal, token, View } from "nsh";
 import { type DiffHunkBounds, type DiffHunk, type DiffLineRange, type DiffViewRef } from "nsh/base";
 import { colors, layout } from "../design/theme";
 import { Checkbox } from "nsh-ui";
@@ -681,7 +681,7 @@ export function diffActions(
               right: position() === null ? 38 : 13,
               top: position() ?? 5,
               height: toolbarHeight(),
-              borderRadius: 8,
+              borderRadius: token("popover-radius"),
               overflow: "hidden",
               backgroundColor: colors().canvas,
               borderColor: colors().line,

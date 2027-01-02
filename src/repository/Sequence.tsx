@@ -1,5 +1,5 @@
 import { t } from "../settings/i18n";
-import { List, View } from "nsh";
+import { List, token, View } from "nsh";
 import { colors } from "../design/theme";
 import { shortSha } from "../git/parse";
 import type { Row, Step } from "../git/rewrite";
@@ -25,7 +25,7 @@ export function Sequence(p: { rows: Row[]; change: (rows: Row[]) => void }) {
         style={{
           height: Math.min(170, p.rows.length * 34),
           backgroundColor: colors().sidebar,
-          borderRadius: 7,
+          borderRadius: token("radius"),
         }}
         each={p.rows}
         estimatedItemSize={34}
