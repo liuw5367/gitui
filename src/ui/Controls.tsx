@@ -102,6 +102,21 @@ export function FilterField(p: {
         backgroundColor: colors().canvas,
         borderWidth: 1,
         borderColor: focused() ? colors().focusRing : colors().line,
+        boxShadow: focused()
+          ? [
+              {
+                x: 0,
+                y: 0,
+                blur: 0,
+                spread: token("ring-width"),
+                color:
+                  colors().focusRing +
+                  Math.round(token("ring-opacity") * 255)
+                    .toString(16)
+                    .padStart(2, "0"),
+              },
+            ]
+          : undefined,
       }}
     >
       <Icon name="Search" size={p.iconSize ?? glyph.small} color={colors().muted} />
