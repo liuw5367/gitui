@@ -391,7 +391,7 @@ function Confirm(p: {
     });
   }
   return (
-    <View class="gap-3">
+    <View class="gap-3 shrink">
       <ModalHeading
         icon="GitBranch"
         text={
