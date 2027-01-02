@@ -78,7 +78,7 @@ export function ListStatus(p: {
   );
 }
 
-// flex-1 负责在横向容器里撑满宽度；高度锁定为搜索框尺寸，避免在纵向容器中被拉高。
+// 固定高度，避免历史工具栏的纵向提示容器将搜索框压成一条线。
 export function FilterField(p: {
   children?: JSX.Element;
   width?: number;
@@ -92,9 +92,12 @@ export function FilterField(p: {
       onFocusIn={() => focused.set(true)}
       onFocusOut={() => focused.set(false)}
       style={{
-        flex: p.width ? 0 : 1,
+        flexGrow: p.width ? 0 : 1,
+        flexShrink: p.width ? 0 : 1,
+        minWidth: 0,
         width: p.width,
         height: p.height ?? layout.search,
+        minHeight: p.height ?? layout.search,
         maxHeight: p.height ?? layout.search,
         backgroundColor: colors().canvas,
         borderWidth: 1,
