@@ -1,14 +1,14 @@
 export const prefixes = [
   ["feat", "Feature", "新功能"],
   ["fix", "Bug fix", "修复问题"],
+  ["chore", "Maintenance", "其他维护"],
   ["refactor", "Refactoring", "代码重构"],
   ["perf", "Performance", "性能优化"],
-  ["style", "Code style", "代码格式"],
   ["docs", "Documentation", "文档修改"],
-  ["test", "Tests", "测试相关"],
+  ["style", "Code style", "代码格式"],
   ["build", "Build", "构建与依赖"],
+  ["test", "Tests", "测试相关"],
   ["ci", "Continuous integration", "持续集成"],
-  ["chore", "Maintenance", "其他维护"],
   ["revert", "Revert", "回退提交"],
 ] as const;
 export function commitPrefix(text: string) {

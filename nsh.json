@@ -1,8 +1,8 @@
 {
   "name": "Zars",
   "id": "com.liuw5367.gitui",
-  "version": "0.10.0",
-  "build": 1,
+  "version": "0.11.0",
+  "build": 1100,
   "nsh": ">=0.12",
   "appearance": "system",
   "theme": "theme.json",
