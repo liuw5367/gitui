@@ -52,6 +52,7 @@
       "dialog-max-width": "384px",
       "tabs-list-padding": "2px",
       "tabs-trigger-radius": "8px",
+      "tabs-outline-radius": "10px",
       "tabs-trigger-padding-x": "12px",
       "table-cell-padding-y": "8px",
       "table-head-height-md": "40px",
@@ -84,7 +85,7 @@
     "light": {
       "button-link-foreground": "var(--primary)",
       "card-border": "color-mix(in oklab, var(--foreground) 10%, transparent)",
-      "popover-border": "color-mix(in oklab, var(--foreground) 38%, transparent)",
+      "popover-border": "var(--border)",
       "dialog": "var(--popover)",
       "dialog-border": "color-mix(in oklab, var(--foreground) 10%, transparent)",
       "dialog-overlay": "oklch(0 0 0 / 25%)",
@@ -164,7 +165,7 @@
     "dark": {
       "button-link-foreground": "var(--primary)",
       "card-border": "color-mix(in oklab, var(--foreground) 10%, transparent)",
-      "popover-border": "color-mix(in oklab, var(--foreground) 38%, transparent)",
+      "popover-border": "var(--border)",
       "dialog": "var(--popover)",
       "dialog-border": "color-mix(in oklab, var(--foreground) 10%, transparent)",
       "dialog-overlay": "oklch(0 0 0 / 50%)",
