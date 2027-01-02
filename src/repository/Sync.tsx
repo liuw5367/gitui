@@ -1,3 +1,4 @@
+import { SyncCommitRange } from "./SyncCommitRange";
 import { Spinner } from "../ui/Spinner";
 import { ModalBody, ModalHeading, Modal, ModalFooter } from "../ui/Dialog";
 import { Check } from "../ui/Check";
@@ -254,37 +255,11 @@ export function SyncDialog(p: { w: Workbench }) {
                         size="small"
                         tone="muted"
                       />
-                      <Label
-                        text={t("Local only") + " · " + (data().counts[0] || req().head)}
-                        tone="accent"
-                        bold
-                        size="meta"
+                      <SyncCommitRange
+                        data={data()}
+                        tracking={!!req().lease}
+                        force={req().action === "Force push"}
                       />
-                      <If when={data().tips.length}>
-                        <CommitPreview rows={data().tips} />
-                      </If>
-                      <If when={data().outgoing.length}>
-                        <CommitPreview rows={data().outgoing} />
-                      </If>
-                      <If when={req().lease}>
-                        <Label
-                          text={
-                            t(
-                              req().action === "Force push"
-                                ? "Remote commits to replace"
-                                : "Remote only",
-                            ) +
-                            " · " +
-                            data().counts[1]
-                          }
-                          tone={req().action === "Force push" ? "negative" : "modified"}
-                          bold
-                          size="meta"
-                        />
-                        <If when={data().incoming.length}>
-                          <CommitPreview rows={data().incoming} />
-                        </If>
-                      </If>
                     </>
                   )}
                 </If>
@@ -460,27 +435,7 @@ function PushDialog(p: { w: Workbench; request: SyncRequest }) {
               >
                 {(data) => (
                   <>
-                    <Label
-                      text={t("Local only") + " · " + (data().counts[0] || p.request.head)}
-                      tone="accent"
-                      bold
-                      size="meta"
-                    />
-                    <If when={data().tips.length}>
-                      <CommitPreview rows={data().tips} />
-                    </If>
-                    <If when={data().outgoing.length}>
-                      <CommitPreview rows={data().outgoing} />
-                    </If>
-                    <Label
-                      text={t("Remote commits to replace") + " · " + data().counts[1]}
-                      tone="negative"
-                      bold
-                      size="meta"
-                    />
-                    <If when={data().incoming.length}>
-                      <CommitPreview rows={data().incoming} />
-                    </If>
+                    <SyncCommitRange data={data()} tracking force />
                   </>
                 )}
               </If>

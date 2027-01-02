@@ -96,6 +96,8 @@ const zh: Record<string, string> = {
   "Last fetched": "基于本地跟踪引用 · 每侧最多显示 5 条",
   "No tracking ref · latest local commits": "无跟踪引用 · 仅显示最近本地提交",
   "Local only": "仅本地",
+  "Shared commit": "共同提交",
+  "Latest local commit": "最近本地提交",
   "Remote only": "仅远端",
   "Remote commits to replace": "将被替换的远端提交",
   "File versions": "文件版本",
