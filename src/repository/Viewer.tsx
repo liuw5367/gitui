@@ -715,6 +715,9 @@ function Preview(p: {
                 <If when={snapshotMode() !== "Preview"}>
                   <DiffPane />
                 </If>
+                <If when={snapshotSplit()}>
+                  <View style={{ width: 1, flexShrink: 0, backgroundColor: colors().line }} />
+                </If>
                 <If when={snapshotMode() === "Preview" || snapshotSplit()}>
                   <RenderedPreview
                     root={w.repo.root}
