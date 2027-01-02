@@ -1,8 +1,8 @@
 import { surface } from "../ui/Dialog";
 import { History } from "./History";
 import { keymap, signal, View, windowSize } from "nsh";
-import { Input } from "nsh/base";
-import { colors, layout, type } from "../design/theme";
+import { Input } from "nsh-ui";
+import { colors, layout } from "../design/theme";
 import { Button, Label } from "../ui/Controls";
 import { Icon } from "../ui/Icon";
 
@@ -91,11 +91,11 @@ export function Shell() {
           style={{ ...surface("popover"), top: 41, left: 48, width: 294 }}
         >
           <Input
+            accessibilityLabel="Find a repository"
             placeholder="Find a repository"
             autoFocus
             value={query()}
             onChange={(e) => query.set(e.value)}
-            style={{ height: 32, paddingHorizontal: 8, fontSize: type.body, color: colors().ink }}
           />
           <Each
             of={repositories.filter((r) =>

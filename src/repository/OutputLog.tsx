@@ -2,11 +2,11 @@ import { monoFamily } from "../platform";
 import { uiFamily } from "../design/appearance";
 import { t } from "../settings/i18n";
 import { Spinner } from "../ui/Spinner";
-import { Input } from "nsh/base";
+import { Input, InputGroup, InputGroupAddon } from "nsh-ui";
 import { computed, cleanup, Scroll, Text, View, signal } from "nsh";
 import { Icon } from "../ui/Icon";
 import { colors, glyph, type } from "../design/theme";
-import { searchStyle, Button, Label } from "../ui/Controls";
+import { Button, Label } from "../ui/Controls";
 import { CopyButton, Selectable } from "../ui/Copy";
 import { formatDuration, formatTimestamp } from "../settings/format";
 import {
@@ -244,20 +244,17 @@ export function OutputLog(p: {
           />
         </If>
         <If when={w.consoleTarget() === null}>
-          <View
-            class="flex-row items-center gap-1 px-1.5 rounded-md"
-            style={{ width: 180, backgroundColor: colors().canvas }}
-          >
-            <Icon name="Search" size={glyph.small} color={colors().muted} />
+          <InputGroup size="sm" style={{ width: 180 }}>
+            <InputGroupAddon>
+              <Icon name="Search" size={glyph.small} color={colors().muted} />
+            </InputGroupAddon>
             <Input
               accessibilityLabel="Filter Git Console"
               placeholder={t("Filter Git Console")}
               value={query()}
               onChange={(e) => query.set(e.value)}
-              class="flex-1"
-              style={searchStyle()}
             />
-          </View>
+          </InputGroup>
           <Button
             compact
             icon="CircleAlert"

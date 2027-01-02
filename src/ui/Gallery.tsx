@@ -41,7 +41,7 @@ import { DensityExample } from "./gallery/DensityExample";
 import { HintsExample } from "./gallery/HintsExample";
 import { AlertsExample } from "./gallery/AlertsExample";
 import { Heading, footer, Modal } from "./Dialog";
-import { Input as UiInput } from "nsh-ui";
+import { Input as UiInput, InputGroup, InputGroupAddon } from "nsh-ui";
 import { Check, selectionState } from "./Check";
 import { graph } from "../git/graph";
 import { Graph } from "./Graph";
@@ -61,16 +61,7 @@ import { Selectable } from "./Copy";
 import { cleanup, colorScheme, setColorScheme, signal, Scroll, Text, View } from "nsh";
 import { Window } from "nsh/desktop";
 import { colors, glyph, layout, transition, type, type Tone } from "../design/theme";
-import {
-  Button,
-  fieldStyle,
-  Hint,
-  Label,
-  ListStatus,
-  FilterField,
-  searchStyle,
-  Segments,
-} from "./Controls";
+import { Button, Hint, Label, ListStatus, FilterField, searchStyle, Segments } from "./Controls";
 import { SelectControl } from "./Select";
 import { Icon, type IconName } from "./Icon";
 
@@ -646,23 +637,23 @@ function Examples() {
           </Each>
         </View>
         <View class="flex-row items-center gap-3">
-          <FilterField>
-            <Input
-              class="flex-1"
+          <InputGroup size="sm" class="flex-1 min-w-0">
+            <InputGroupAddon>
+              <Icon name="Search" size={glyph.small} color={colors().muted} />
+            </InputGroupAddon>
+            <UiInput
               accessibilityLabel="Gallery search"
               placeholder="Filter files"
               value={query()}
               onChange={(e) => query.set(e.value)}
-              style={searchStyle()}
             />
-          </FilterField>
-          <Input
-            class="flex-1"
+          </InputGroup>
+          <UiInput
+            class="flex-1 min-w-0"
             accessibilityLabel="Gallery branch"
             placeholder="New branch name"
             value={name()}
             onChange={(e) => name.set(e.value)}
-            style={fieldStyle()}
           />
         </View>
         <ListStatus empty="No files" filtered={!!query().trim()} noMatch="No matching files" />

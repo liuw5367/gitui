@@ -11,9 +11,9 @@ import { refRows } from "./refTree";
 import { context } from "./BranchMenu";
 import { cleanup, computed, effect, signal, Scroll, View } from "nsh";
 import { Menu } from "nsh/desktop";
-import { Input } from "nsh/base";
-import { colors } from "../design/theme";
-import { Button, FilterField, searchStyle, Hint, Label } from "../ui/Controls";
+import { Input, InputGroup, InputGroupAddon } from "nsh-ui";
+import { colors, glyph } from "../design/theme";
+import { Button, Hint, Label } from "../ui/Controls";
 import { Icon } from "../ui/Icon";
 import type { Workbench } from "./workbench";
 
@@ -216,16 +216,17 @@ export function Branches(p: { openLinked: (path: string) => void; w: Workbench; 
   return (
     <View class="flex-1 gap-2">
       <View class="flex-row">
-        <FilterField>
+        <InputGroup size="sm" class="flex-1 min-w-0">
+          <InputGroupAddon>
+            <Icon name="Search" size={glyph.small} color={colors().muted} />
+          </InputGroupAddon>
           <Input
-            class="flex-1"
             accessibilityLabel="Search branches and tags"
             placeholder={t("Search branches, tags and paths")}
             value={query()}
             onChange={(e) => query.set(e.value)}
-            style={searchStyle()}
           />
-        </FilterField>
+        </InputGroup>
         <Button
           compact
           icon="GitMerge"

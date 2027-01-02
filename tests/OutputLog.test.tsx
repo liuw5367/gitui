@@ -12,6 +12,16 @@ import {
 import { formatDuration, formatTimestamp } from "../src/settings/format";
 import { Workbench } from "../src/repository/workbench";
 
+test("console filter matches command output and restores the operation after editing", async () => {
+  const app = await open("./OutputLogPreview.tsx", { platform: "macos", width: 850, height: 420 });
+  await app.type("Filter Git Console", "missing operation");
+  await app.waitFor("No matching operations");
+  await app.keyboard.press("mod+a");
+  await app.type("Filter Git Console", "conflict");
+  await app.waitFor("Copy command");
+  expect(app.count("No matching operations")).toBe(0);
+});
+
 test("console operation header responds at its edge and command copy does not fold it", async () => {
   const app = await open("./OutputLogPreview.tsx", { platform: "macos", width: 850, height: 420 });
   await app.waitFor("Copy command");
