@@ -1110,7 +1110,7 @@ function TreeCheck(p: {
       accessibilityLabel={
         (p.staging ? (state() === true ? "Unstage " : "Stage ") : "Include ") + p.id
       }
-      class="items-center justify-center disabled:opacity-50"
+      class="items-center justify-center"
       style={{ width: 20, height: layout.fileRow }}
       onChange={p.toggle}
       size="sm"

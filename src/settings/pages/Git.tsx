@@ -31,7 +31,7 @@ export function GitPage(p: { value: GitPreferences; change: (git: GitPreferences
         <Label grow text={zh() ? cn : en} />
         <Switch
           size="sm"
-          accessibilityLabel={en}
+          accessibilityLabel={zh() ? cn : en}
           checked={p.value[key]}
           onChange={(e) => patch({ [key]: e.checked })}
         />

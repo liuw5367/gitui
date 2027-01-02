@@ -63,7 +63,7 @@ Dialogs 可检查长路径、两侧同时选中、未跟踪文件和禁用确认
 
 Gallery 的 Foundations / Control density 展示当前外观和 Compact、Default、Relaxed 三种局部主题。各示例的输入和选择状态独立，不修改应用设置。可切换明暗模式检查控件间距、禁用状态和键盘焦点。
 
-复选框使用 nsh-ui Checkbox 的尺寸、状态和焦点样式。`src/ui/Check.tsx` 封装常用标签和提示，文件树及差异列表直接使用同一控件并保留行布局。标签可点击，同行选项和提交区的换行间距由容器控制。Gallery 提供三态、禁用和暂存弹窗示例。
+复选框使用 nsh-ui Checkbox 的尺寸、状态和焦点样式。`src/ui/Check.tsx` 封装常用标签和提示，文件树及差异列表直接使用同一控件并保留行布局。标签可点击，同行选项和提交区的换行间距由容器控制。Gallery 提供三态、禁用和暂存弹窗示例，Control states 可对照开关的普通、选中和禁用状态。
 
 ## 滚动容器与滚动条
 

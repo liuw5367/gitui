@@ -1,4 +1,5 @@
 import { signal, View } from "nsh";
+import { Switch } from "nsh-ui";
 import { Check } from "./Check";
 import { Button, Label } from "./Controls";
 import { SelectControl } from "./Select";
@@ -55,6 +56,15 @@ export function ControlStates() {
                   disabled={disabled}
                   action={toggle}
                 />
+                <Switch
+                  size="sm"
+                  accessibilityLabel={state() + " switch"}
+                  checked={selected()}
+                  disabled={disabled}
+                  onChange={toggle}
+                >
+                  Switch
+                </Switch>
                 <MenuTrigger
                   accessibilityLabel={state() + " actions"}
                   text="Actions"

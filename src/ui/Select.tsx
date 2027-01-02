@@ -1,5 +1,6 @@
 import { Select, type SelectItem } from "nsh-ui";
 import { Text } from "nsh";
+import { t } from "../settings/i18n";
 
 export function SelectControl(p: {
   label: string;
@@ -19,14 +20,14 @@ export function SelectControl(p: {
     <Select
       class={p.width === undefined ? "w-full" : undefined}
       style={p.width === undefined ? undefined : { width: p.width }}
-      accessibilityLabel={p.label}
+      accessibilityLabel={t(p.label)}
       items={p.items}
       value={p.value}
       disabled={p.disabled}
       size={p.compact ? "xs" : undefined}
-      placeholder={p.placeholder ?? p.value}
+      placeholder={p.placeholder === undefined ? p.value : t(p.placeholder)}
       searchable={p.searchable}
-      searchPlaceholder={p.searchPlaceholder}
+      searchPlaceholder={p.searchPlaceholder === undefined ? undefined : t(p.searchPlaceholder)}
       empty={p.emptyText ? <Text>{p.emptyText}</Text> : undefined}
       contentStyle={p.popupWidth === undefined ? undefined : { width: p.popupWidth }}
       onChange={(e) => {

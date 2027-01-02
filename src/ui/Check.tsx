@@ -23,11 +23,10 @@ export function Check(p: {
       checked={p.checked === true}
       indeterminate={p.checked === "mixed"}
       disabled={p.disabled}
-      class="items-center"
       style={{ flexShrink: 1 }}
       onChange={() => p.action()}
     >
-      {t(p.label)}
+      {p.label ? t(p.label) : undefined}
     </Checkbox>
   );
 }
