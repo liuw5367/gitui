@@ -52,6 +52,7 @@ function Pane(p: {
   fit: (scale: number) => void;
   toggle: () => void;
   chrome: boolean;
+  divider: boolean;
 }) {
   const failed = signal(false);
   const width = signal(320);
@@ -59,7 +60,11 @@ function Pane(p: {
     <View
       class="flex-1 min-w-0"
       onLayout={(e) => width.set(e.bounds.size.width)}
-      style={{ backgroundColor: p.chrome ? colors().sidebar : colors().canvas }}
+      style={{
+        backgroundColor: p.chrome ? colors().sidebar : colors().canvas,
+        borderLeftWidth: p.divider ? 1 : 0,
+        borderLeftColor: colors().line,
+      }}
     >
       <If when={p.chrome}>
         <View
@@ -175,7 +180,7 @@ export function ImagePreview(p: {
         if (e.key === "-") step(-1);
       }}
     >
-      <View class="flex-row gap-1 flex-1" style={{ backgroundColor: colors().line }}>
+      <View class="flex-row flex-1">
         <Each of={mode() === "Side by Side" ? p.files : p.files.slice(0, 1)}>
           {(file, index) => (
             <Pane
@@ -191,6 +196,7 @@ export function ImagePreview(p: {
               fit={(value) => fitted[index()].set(value)}
               toggle={toggle}
               chrome={showChrome()}
+              divider={mode() === "Side by Side" && index() > 0}
             />
           )}
         </Each>
