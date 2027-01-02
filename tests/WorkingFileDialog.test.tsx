@@ -34,3 +34,18 @@ test("a file form still focuses its input when opened", async () => {
   await app.keyboard.press("x");
   await app.waitUntil(() => app.value("File name") === "x");
 });
+
+test("editing clears only the previous name error", async () => {
+  const app = await open("./WorkingFileDialogPreview.tsx", { platform: "macos" });
+  await app.press("Rename fixture");
+  await app.type("File name", "bad/name");
+  await app.press("Apply");
+  await app.waitFor("Error: Invalid file name");
+  await app.type("File name", "valid.txt");
+  await app.waitUntil(() => app.count("Error: Invalid file name") === 0);
+  await app.press("Cancel");
+  await app.press("Rename unreadable fixture");
+  await app.waitFor("Error: Fixture read failed");
+  await app.type("File name", "other.txt");
+  expect(app.count("Error: Fixture read failed") > 0).toBe(true);
+});

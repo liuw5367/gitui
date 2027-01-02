@@ -27,6 +27,13 @@ mount(() => {
         }}
       />
       <Button
+        label="Rename unreadable fixture"
+        action={() => {
+          fail = true;
+          w.fileRequest.set({ action: "Rename…", path: "file.txt", folder: false });
+        }}
+      />
+      <Button
         label="Trash unreadable fixture"
         action={() => {
           fail = true;
