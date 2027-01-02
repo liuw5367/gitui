@@ -184,16 +184,13 @@ export function LinkedGroups(p: {
                       >
                         <View style={{ width: 12 }} />
                         <Icon
-                          name={isTree ? "GitBranch" : "FolderGit2"}
+                          name={isTree ? (current() ? "Check" : "GitPullRequest") : "FolderGit2"}
                           size={14}
                           color={colors().accent}
                         />
-                        <Label text={row().name} grow size="meta" />
+                        <Label text={row().name} grow size="meta" bold={current()} />
                         <If when={!!row().status}>
                           <Label text={t(row().status)} size="meta" tone="muted" />
-                        </If>
-                        <If when={current()}>
-                          <Icon name="Check" size={13} color={colors().accent} />
                         </If>
                       </View>
                     );
