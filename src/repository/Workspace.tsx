@@ -101,7 +101,7 @@ export function Workspace(p: {
   const panelWidth = () => Math.min(sidebar.value(), Math.max(264, width() - 482));
   let origin = 0;
   const tools: EditorTools = signal<null | (() => import("nsh/types").JSX.Element)>(null);
-  const output = signal(false);
+  const output = signal<"console" | "terminal" | null>(null);
   const maximized = signal(false);
   const contentHeight = signal(0);
   const contentWidth = signal(0);
@@ -213,34 +213,37 @@ export function Workspace(p: {
               {(item) => <VersionView w={p.w} request={item()} />}
             </Each>
           </View>
-          <If when={output()}>
-            <View
-              testID="output-log"
-              style={{ height: maximized() ? contentHeight() : consoleHeight() }}
-            >
-              <If when={!maximized()}>
-                <View
-                  accessibilityLabel="Resize Git Console"
-                  hitSlop={{ top: 3, bottom: 3 }}
-                  style={{ height: 1, cursor: "row-resize", backgroundColor: colors().line }}
-                  onTouchStart={(e) => {
-                    consoleSize.begin();
-                    dragStart = consoleHeight() + e.pageY;
-                  }}
-                  onTouchMove={(e) =>
-                    consoleSize.move(Math.min(heightLimit(), Math.round(dragStart - e.pageY)))
-                  }
-                  onTouchEnd={() => consoleSize.save()}
-                />
-              </If>
+          <View
+            testID={output() === "console" ? "output-log" : "bottom-panel"}
+            style={{
+              display: output() ? "flex" : "none",
+              height: maximized() ? contentHeight() : consoleHeight(),
+            }}
+          >
+            <If when={!maximized()}>
+              <View
+                accessibilityLabel="Resize Git Console"
+                hitSlop={{ top: 3, bottom: 3 }}
+                style={{ height: 1, cursor: "row-resize", backgroundColor: colors().line }}
+                onTouchStart={(e) => {
+                  consoleSize.begin();
+                  dragStart = consoleHeight() + e.pageY;
+                }}
+                onTouchMove={(e) =>
+                  consoleSize.move(Math.min(heightLimit(), Math.round(dragStart - e.pageY)))
+                }
+                onTouchEnd={() => consoleSize.save()}
+              />
+            </If>
+            <If when={output() === "console"}>
               <OutputLog
                 w={p.w}
-                close={() => output.set(false)}
+                close={() => output.set(null)}
                 maximized={maximized()}
                 resize={() => maximized.set(!maximized())}
               />
-            </View>
-          </If>
+            </If>
+          </View>
         </View>
       </View>
       <Each of={[p.w]}>
@@ -335,7 +338,7 @@ export function Workspace(p: {
               <If when={errorsOpen()}>
                 <ErrorDialog
                   tools={() => p.settings("Tools")}
-                  console={() => output.set(true)}
+                  console={() => output.set("console")}
                   w={w}
                   close={() => errorsOpen.set(false)}
                 />
@@ -379,7 +382,7 @@ function SessionToolbar(
     narrow: boolean;
     measure: (width: number) => void;
     restoreContent: () => void;
-    output: ReturnType<typeof signal<boolean>>;
+    output: ReturnType<typeof signal<"console" | "terminal" | null>>;
     errorsOpen: ReturnType<typeof signal<boolean>>;
     closeEditor: () => void;
   },
@@ -389,7 +392,7 @@ function SessionToolbar(
   const errorsOpen = p.errorsOpen;
   // 关闭仅隐藏本次会话中的提醒，保留 Git 储藏及其内容。
   const dismissedStashes = signal(new Set<string>());
-  output.set(false);
+  output.set(null);
   errorsOpen.set(false);
   effect(() => {
     p.onWriting(!!w.writing());
@@ -412,7 +415,7 @@ function SessionToolbar(
   function toggleReading() {
     transition();
     if (!w.reading()) {
-      output.set(false);
+      output.set(null);
       p.restoreContent();
     }
     w.reading.set(!w.reading());
@@ -437,7 +440,7 @@ function SessionToolbar(
     }
   }
   function toggleOutput() {
-    output.set(!output());
+    output.set(output() === "console" ? null : "console");
   }
   function panel(tab: string) {
     w.reading.set(false);
@@ -490,7 +493,7 @@ function SessionToolbar(
             w.revealStashes.update((n) => n + 1);
           } else {
             w.consoleTarget.set(operation.id);
-            output.set(true);
+            output.set("console");
           }
         },
       });
@@ -759,7 +762,7 @@ function SessionToolbar(
         else if (w.filtering()) {
           transition();
           w.filtering.set(false);
-        } else if (output()) output.set(false);
+        } else if (output()) output.set(null);
         else if (w.reading()) toggleReading();
         else if (w.full()) {
           transition();
@@ -914,7 +917,7 @@ function SessionToolbar(
               shortcut={shortcutLabel("activity")}
               icon="RotateCcwClock"
               compact
-              selected={output()}
+              selected={output() === "console"}
               action={toggleOutput}
             />
             <Button
