@@ -158,7 +158,7 @@ Gallery 左侧搜索匹配页面名称、分组和说明，忽略大小写。可
 
 ## 验收
 
-用 ⌘⇧D 打开 Gallery。检查按钮禁用、分段选择、文件状态、搜索输入及文本复制。按[改动风险](testing.md#检查入口)选择测试，需对照截图时运行 `sh scripts/integration/shots.sh`。检查常规和深色窄窗口的工具栏、SHA、文件统计及 Diff。截图只保留在 files.local/shots/，原生菜单、键盘和动态行为另做交互验证。
+用 ⌘⇧D 打开 Gallery。检查按钮禁用、分段选择、文件状态、搜索输入及文本复制。按[改动风险](testing.md#检查入口)选择测试，需对照截图时运行 `sh scripts/integration/shots.sh`。检查常规和深色窄窗口的工具栏、SHA、文件统计及 Diff。测试截图保存在 .tmp/shots/，原生菜单、键盘和动态行为另做交互验证。
 
 ## 密度与度量
 

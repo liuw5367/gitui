@@ -50,7 +50,7 @@ def prepare(case):
             (repo / f"row-{index:02}.txt").touch()
     if case == "guard-save":
         path.write_text("new text")
-    Path("files.local/shots").mkdir(parents=True, exist_ok=True)
+    Path(".tmp/shots").mkdir(parents=True, exist_ok=True)
 
     def drive(actions, ready="id:changes-clean"):
         start = f"""
@@ -89,7 +89,7 @@ if (app.count("hidden.txt")) throw Error("Editor expanded nested folder by defau
 await app.waitFor("src")
 if(!app.count("id:segment-count >> 8"))throw Error("Duplicate staged and unstaged path")
 if(app.count("deep")||app.count("inner.ts"))throw Error("Merged root directory")
-await app.screenshot("files.local/shots/editor-root.png")
+await app.screenshot(".tmp/shots/editor-root.png")
 if(!app.layout("id:folder-changes:nested/") || !app.layout("id:folder-changes:src/")) throw Error("Missing folder change summaries")
 await app.keyboard.press("mod+o")
 await app.type("Find file by name","sdchints:2")
@@ -135,7 +135,7 @@ await app.press("Actual size")
 await app.waitFor("100%")
 await app.press("Fit")
 await app.waitFor("Auto")
-await app.screenshot("files.local/shots/editor-image.png")
+await app.screenshot(".tmp/shots/editor-image.png")
 await app.press("图 片.png")
 await app.waitFor("Image dimensions exceed preview limit")
 await app.waitFor("PNG · 13 B")
@@ -149,7 +149,7 @@ await app.waitUntil(()=>app.texts().some(t=>t.startsWith("Binary file · 4 B · 
 if(app.texts().some(t=>t.includes("755")))throw Error("Raw permissions shown")
 const area=app.layout("id:editor-placeholder")!, card=app.layout("id:editor-unsupported")!
 if(Math.abs(area.x+area.width/2-card.x-card.width/2)>2||Math.abs(area.y+area.height/2-card.y-card.height/2)>2||app.count("File contents"))throw Error("Binary preview layout")
-await app.screenshot("files.local/shots/editor-binary.png")
+await app.screenshot(".tmp/shots/editor-binary.png")
 await app.setViewport(1100,720)
 await app.press("例 file.txt")
 await app.waitFor("File contents")
@@ -171,7 +171,7 @@ await app.waitUntil(()=>app.texts().some(text=>text.endsWith(" / 1")))
 await app.press("Next match")
 await app.type("Replace with","new")
 await app.wait(200)
-await app.screenshot("files.local/shots/editor-search.png")
+await app.screenshot(".tmp/shots/editor-search.png")
 await app.press("Replace all")
 await app.waitUntil(()=>app.texts().includes("new text"))
 await app.keyboard.press("Escape")
@@ -179,7 +179,7 @@ await app.waitUntil(()=>!app.count("Close search") && !!app.count("File contents
 await app.press("Compare with Saved")
 await app.waitFor("Draft diff")
 await app.wait(250)
-await app.screenshot("files.local/shots/editor-preview.png")
+await app.screenshot(".tmp/shots/editor-preview.png")
 await app.press("Back to editor")
 await app.waitFor("File contents")
 await app.waitUntil(()=>app.texts().some(t=>t.startsWith("Draft ·")))
@@ -196,7 +196,7 @@ for (const [width,height] of [[1100,720],[760,480]]) {
   const a=app.layout("id:editor-tab:例 file.txt")!, b=app.layout("id:editor-tab:empty")!
   if(Math.abs(a.x+a.width-b.x)>1) throw Error("Tabs have a gap")
 }
-await app.screenshot("files.local/shots/editor-flush.png")
+await app.screenshot(".tmp/shots/editor-flush.png")
 await app.setViewport(1100,720)
 await app.press("Close tab empty")
 if(app.count("Tab empty"))throw Error("Tab did not close")
@@ -262,7 +262,7 @@ for (const name of ["row-01.txt","row-02.txt","row-03.txt","row-04.txt","row-05.
   await app.waitFor("Tab "+name)
   await app.waitUntil(()=>tabVisible(name))
 }
-await app.screenshot("files.local/shots/editor-tabs.png")
+await app.screenshot(".tmp/shots/editor-tabs.png")
 await app.press("Quick open")
 await app.type("Find file by name","row-79.txt")
 await app.waitFor("Open row-79.txt")
@@ -620,7 +620,7 @@ await app.waitFor("File contents")
 await app.clear("File contents")
 await app.type("File contents","# Live draft")
 await app.wait(500)
-await app.screenshot("files.local/shots/markdown-split.png")
+await app.screenshot(".tmp/shots/markdown-split.png")
 await app.press("Preview")
 await app.waitFor("id:markdown-preview")
 if(app.count("File contents"))throw Error("Preview still editing")
@@ -757,7 +757,7 @@ def external(deleted=False):
     import threading
     folder, repo, path, git, drive = prepare("external")
     # 截图作为两个进程间的同步点，确保磁盘修改发生在编辑器已写入草稿之后。
-    marker=Path("files.local/shots")/(repo.name+"-draft.png")
+    marker=Path(".tmp/shots")/(repo.name+"-draft.png")
     done=threading.Event()
     def change():
         while not done.wait(.02):

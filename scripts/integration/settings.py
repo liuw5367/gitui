@@ -206,7 +206,7 @@ await app.press("Hook verification")
 await app.waitFor("Compare revision")
 await app.waitFor("Go to HEAD")
 await app.waitUntil(()=>!app.layout("id:containing-branches") && app.texts().includes("变更文件"))
-await app.screenshot("files.local/shots/history-zh.png")
+await app.screenshot(".tmp/shots/history-zh.png")
 """
     run_steps(steps, env=env)
     assert git("log","-1","--format=%s")=="Hook verification"

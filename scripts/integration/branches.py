@@ -637,11 +637,11 @@ await app.waitUntil(() => app.texts().includes("New branch"))
 """)
 
     if suite("sidebar"):
-        Path("files.local/shots").mkdir(parents=True,exist_ok=True)
+        Path(".tmp/shots").mkdir(parents=True,exist_ok=True)
         drive("""
 await app.press("Switch branch")
 await app.wait(300)
-await app.screenshot("files.local/shots/branch-picker.png")
+await app.screenshot(".tmp/shots/branch-picker.png")
 await app.press("New branch")
 await app.type("Branch name","quick-start")
 await app.press("Create")

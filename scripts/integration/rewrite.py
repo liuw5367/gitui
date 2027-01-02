@@ -131,7 +131,7 @@ await app.waitUntil(() => app.texts().includes("Squash succeeded") && app.texts(
 
 
 def interactive():
-    Path("files.local/shots").mkdir(parents=True,exist_ok=True)
+    Path(".tmp/shots").mkdir(parents=True,exist_ok=True)
     for title in ["Alpha","Beta","Gamma","Delta"]:
         add(title.lower(),title)
     drive("""
@@ -140,7 +140,7 @@ await app.chooseMenuItem("Interactive Rebase…")
 await app.waitUntil(() => app.texts().includes("Replay order · oldest first"))
 await app.press("Earlier Beta")
 await app.wait(200)
-await app.screenshot("files.local/shots/interactive-rebase.png")
+await app.screenshot(".tmp/shots/interactive-rebase.png")
 await app.press("Action Gamma")
 await app.press("fixup")
 await app.wait(300)
@@ -553,7 +553,7 @@ await app.waitFor("Feature task")
 
 
 def hunk_lists():
-    Path("files.local/shots").mkdir(parents=True,exist_ok=True)
+    Path(".tmp/shots").mkdir(parents=True,exist_ok=True)
     file=repo/"part.txt"
     before="".join(str(i)+"\n" for i in range(20))
     file.write_text(before)
@@ -607,7 +607,7 @@ await app.waitUntil(()=>app.texts().includes("Commit succeeded"))
     git("restore","part.txt")
 
 def direct():
-    Path("files.local/shots").mkdir(parents=True,exist_ok=True)
+    Path(".tmp/shots").mkdir(parents=True,exist_ok=True)
     file=repo/"part.txt"
     before="".join(str(i)+"\n" for i in range(20))
     file.write_text(before)
@@ -651,7 +651,7 @@ await app.chooseMenuItem("Copy patch")
 await app.waitUntil(()=>!!app.clipboard()?.includes("+updated"))
 if (app.clipboard().includes("+inserted")) throw Error("unrelated change")
 await app.press("Dismiss")
-await app.screenshot("files.local/shots/diff-direct.png")
+await app.screenshot(".tmp/shots/diff-direct.png")
 await app.press("Staging")
 await app.waitFor("Stage 2")
 await app.press("Stage 2")
@@ -666,7 +666,7 @@ await app.waitFor("Switch to unified diff")
 await app.wait(350)
 await app.press("Include 1")
 await app.press("Include 2")
-await app.screenshot("files.local/shots/diff-checked.png")
+await app.screenshot(".tmp/shots/diff-checked.png")
 await app.press("Staging")
 await app.waitFor("Stage 1")
 await app.press("Stage 1")

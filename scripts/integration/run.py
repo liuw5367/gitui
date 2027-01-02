@@ -143,7 +143,7 @@ def usage():
     print()
     print("组合别名:")
     print(f"  {'write':<20} 全部写入场景: {' '.join(name for name in SCENARIOS if name.startswith('write-'))}")
-    print(f"  {'shots':<20} 运行截图场景并写入 files.local/shots/")
+    print(f"  {'shots':<20} 运行截图场景并写入 .tmp/shots/")
     print()
     print("提示: 模块后可跟子用例，例如 `run.py branches tag-order`；")
     print("      多个模块可用空格分隔，例如 `run.py workspace diff`。")

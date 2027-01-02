@@ -60,8 +60,10 @@ CARGO_NET_OFFLINE=true sh scripts/nsh.sh test tests/UiTheme.test.tsx tests/Galle
 python3 scripts/integration/run.py --list  # 查看按功能拆分的页面场景、专项模块与子用例
 python3 scripts/integration/run.py workspace # 只运行指定页面场景或模块
 python3 scripts/integration/run.py branches tag-order # 只运行模块内的指定子用例
-sh scripts/integration/shots.sh            # 运行截图场景并写入 files.local/shots/
+sh scripts/integration/shots.sh            # 运行截图场景并写入 .tmp/shots/
 ```
+
+README 展示图可在 macOS 图形桌面运行 `python3 scripts/integration/readme_shots.py` 重新生成。此脚本需要 Python 的 Pillow，输出无损 WebP 到 `screenshots/`。
 
 原生页面测试已按功能和模块拆分，每个场景使用独立临时仓库与内存测试存储，可按改动范围只运行相关部分，不会读取或改动本机 Zars 配置。`python3 scripts/integration/run.py all` 运行全部常规原生测试，`python3 scripts/integration/integration.py --list` 列出页面场景。原生测试需要登录 macOS 图形桌面。集成测试使用一次性 Git 仓库；需要持久的手工验收样例时，可运行 `bash scripts/fixtures/gen-repo.sh`，默认生成到 `.tmp/fixtures/repo`。
 
@@ -123,7 +125,7 @@ python3 scripts/integration/run.py rewrite commit_tree commit_parts  # 提交范
 python3 scripts/integration/run.py branches tag-order  # 只跑分支模块的标签排序
 python3 scripts/integration/run.py rewrite cherry conflict
 python3 scripts/integration/run.py all                 # 全部常规模块与页面场景
-python3 scripts/integration/run.py shots               # 生成 files.local/shots/ 截图
+python3 scripts/integration/run.py shots               # 生成 .tmp/shots/ 截图
 python3 scripts/integration/run.py stress              # 连续切换提交与仓库压力
 ```
 

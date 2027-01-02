@@ -29,7 +29,7 @@ def render(steps, mapping, shots=False):
     for line in steps.splitlines():
         if line.startswith("SHOT "):
             if shots:
-                lines.append(f'await app.screenshot("files.local/shots/{line[5:]}.png")')
+                lines.append(f'await app.screenshot(".tmp/shots/{line[5:]}.png")')
             continue
         lines.append(line)
     return "\n".join(lines)
@@ -37,6 +37,8 @@ def render(steps, mapping, shots=False):
 
 def run_steps(steps, *, timeout=180000, env=None):
     """在独立 NSH 测试存储中打开应用并执行页面步骤。"""
+    if ".tmp/shots/" in steps:
+        (Path.cwd() / ".tmp" / "shots").mkdir(parents=True, exist_ok=True)
     body = "\n".join("  " + line for line in steps.strip().splitlines())
     with tempfile.NamedTemporaryFile(
         mode="w", dir=".", prefix="gitui-scenario-", suffix=".test.tsx"
@@ -60,6 +62,8 @@ def run_steps(steps, *, timeout=180000, env=None):
 
 def run_preview(entry, steps, *, env=None):
     """通过 stdin 向指定原生测试入口发送页面步骤。"""
+    if ".tmp/shots/" in steps:
+        (Path.cwd() / ".tmp" / "shots").mkdir(parents=True, exist_ok=True)
     subprocess.run(
         [NSH, "test", "--target", "macos", entry],
         text=True,

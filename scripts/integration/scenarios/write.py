@@ -371,7 +371,7 @@ def stale_selection(mode):
     with Fixture() as f, ThreadPoolExecutor(max_workers=1) as worker:
         head = f.git_strip("rev-parse", "HEAD")
         # 宿主截图完成即表示已选中文件，不需要在应用中增加测试入口。
-        marker = Path("files.local/shots") / (f.folder.name + "-selected.png")
+        marker = Path(".tmp/shots") / (f.folder.name + "-selected.png")
         marker.parent.mkdir(parents=True, exist_ok=True)
 
         def change():
