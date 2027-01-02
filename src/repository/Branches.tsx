@@ -12,7 +12,7 @@ import { context } from "./BranchMenu";
 import { cleanup, computed, effect, signal, Scroll, View } from "nsh";
 import { Menu } from "nsh/desktop";
 import { Input } from "nsh/base";
-import { colors, focusRing, rowHover, rowSelection } from "../design/theme";
+import { colors, focusRing, rowHover, rowSelection, type } from "../design/theme";
 import { Button, FilterField, Hint, Label, ListStatus, searchStyle } from "../ui/Controls";
 import { Icon } from "../ui/Icon";
 import type { Workbench } from "./workbench";
@@ -149,7 +149,7 @@ export function Branches(p: { openLinked: (path: string) => void; w: Workbench; 
         <Label text={t("Remotes") + " · " + remotes().length} tone="muted" size="meta" bold />
       </View>
       <If when={searching() || !closed().has("Remotes")}>
-        <If when={p.w.errors()["Remote URLs"]}>
+        <If when={!searching() && p.w.errors()["Remote URLs"]}>
           <Label text={t("Could not read remote addresses")} tone="negative" size="meta" />
         </If>
         <Each of={remotes()}>
@@ -223,7 +223,8 @@ export function Branches(p: { openLinked: (path: string) => void; w: Workbench; 
             class="flex-1"
             style={searchStyle()}
             accessibilityLabel="Search branches and tags"
-            placeholder={t("Search branches, tags and paths")}
+            tooltip={<Hint label="Search branches, tags and paths" />}
+            placeholder={t(type.body >= 15 ? "Search branches" : "Search branches, tags and paths")}
             value={query()}
             onChange={(e) => query.set(e.value)}
           />
@@ -352,7 +353,18 @@ export function Branches(p: { openLinked: (path: string) => void; w: Workbench; 
                     </Each>
                   </If>
                 </If>
-                <LinkedGroups w={p.w} query={query()} open={p.openLinked} toggle={toggle} />
+                <LinkedGroups
+                  w={p.w}
+                  query={query()}
+                  focused={focused()}
+                  otherMatches={
+                    [...groups().values()].some((rows) => rows.length > 0) ||
+                    remotes().length > 0 ||
+                    stashes().length > 0
+                  }
+                  open={p.openLinked}
+                  toggle={toggle}
+                />
               </>
             }
           >

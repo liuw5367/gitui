@@ -4,9 +4,9 @@ import { cleanup, computed, effect, signal, Text, View } from "nsh";
 import { Menu, type MenuItem } from "nsh/desktop";
 import { Field, FieldLabel, Input } from "nsh-ui";
 import { changeLinked, submodules, worktrees, type LinkedAction } from "../git/linked";
-import { colors } from "../design/theme";
+import { colors, focusRing, rowHover, rowSelection } from "../design/theme";
 import { t } from "../settings/i18n";
-import { Button, Hint, Label } from "../ui/Controls";
+import { Button, Hint, Label, ListStatus } from "../ui/Controls";
 import { Selectable, useCopy } from "../ui/Copy";
 import { ModalBody, ModalHeading, Modal, ModalFooter } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
@@ -16,6 +16,8 @@ export function LinkedGroups(p: {
   w: Workbench;
   open: (path: string) => void;
   query: string;
+  otherMatches: boolean;
+  focused: boolean;
   toggle: (name: string) => void;
 }) {
   const w = p.w,
@@ -88,111 +90,129 @@ export function LinkedGroups(p: {
       },
     ];
   });
+  // 搜索覆盖引用、储藏、工作树和子模块，所有来源完成后才能报告无结果。
+  const searchKeys = ["Branches", "Remotes", "Remote URLs", "Stash", "Worktrees", "Submodules"];
+  const loading = () => searchKeys.some((key) => w.busy().includes(key));
+  const error = () =>
+    [...new Set(searchKeys.map((key) => w.errors()[key]).filter(Boolean))].join("\n");
+  const matches = () => p.otherMatches || groups().some((group) => group.rows.length > 0);
   return (
-    <Each of={groups()}>
-      {(group) => {
-        const title = group().title;
-        const isTree = title === "Worktrees";
-        const expanded = () => !!p.query.trim() || !w.closedGroups().has(title);
-        return (
-          <If when={group().rows.length > 0 || (isTree && !p.query.trim())}>
-            <View class="flex-row items-center">
-              <View
-                class="flex-1 flex-row items-center gap-1 py-2"
-                role="button"
-                focusable
-                accessibilityLabel={title}
-                onPress={() => p.toggle(title)}
-              >
-                <Icon
-                  name={expanded() ? "ChevronDown" : "ChevronRight"}
-                  color={colors().muted}
-                  size={13}
-                />
-                <Label
-                  text={t(title) + " · " + group().rows.length}
-                  tone="muted"
-                  size="meta"
-                  bold
-                />
+    <>
+      <Each of={groups()}>
+        {(group) => {
+          const title = group().title;
+          const isTree = title === "Worktrees";
+          const expanded = () => !!p.query.trim() || !w.closedGroups().has(title);
+          return (
+            <If when={group().rows.length > 0 || (isTree && !p.query.trim())}>
+              <View class="flex-row items-center">
+                <View
+                  class="flex-1 flex-row items-center gap-1 py-2"
+                  role="button"
+                  focusable
+                  accessibilityLabel={title}
+                  onPress={() => p.toggle(title)}
+                >
+                  <Icon
+                    name={expanded() ? "ChevronDown" : "ChevronRight"}
+                    color={colors().muted}
+                    size={13}
+                  />
+                  <Label
+                    text={t(title) + " · " + group().rows.length}
+                    tone="muted"
+                    size="meta"
+                    bold
+                  />
+                </View>
+                <If when={isTree}>
+                  <Button
+                    compact
+                    icon="Plus"
+                    label="New worktree"
+                    disabled={!w.headSha() || !!w.writing()}
+                    action={() => w.linkedDialog.set({ kind: "New worktree" })}
+                  />
+                </If>
               </View>
-              <If when={isTree}>
-                <Button
-                  compact
-                  icon="Plus"
-                  label="New worktree"
-                  disabled={!w.headSha() || !!w.writing()}
-                  action={() => w.linkedDialog.set({ kind: "New worktree" })}
-                />
+              <If when={expanded()}>
+                <Each of={group().rows}>
+                  {(row) => {
+                    const current = () => repositoryKey(row().path) === repositoryKey(w.repo.root);
+                    const open = () => {
+                      if (!row().disabled && !current() && !w.writing()) p.open(row().path);
+                    };
+                    return (
+                      <View
+                        role="button"
+                        focusable
+                        accessibilityLabel={"Open " + title + " " + row().name}
+                        tooltip={<Hint literal label={row().path} />}
+                        class="flex-row gap-1 items-center px-1 rounded-md"
+                        focusVisibleStyle={{ ...focusRing(), outlineOffset: -2 }}
+                        hoverStyle={rowHover(current(), p.focused)}
+                        style={{
+                          height: 24,
+                          backgroundColor: rowSelection(current(), p.focused),
+                        }}
+                        onPress={open}
+                        onContextMenu={(e) => {
+                          const { action, path, tree, disabled } = row();
+                          const menu: MenuItem[] = [
+                            {
+                              label: t("Open"),
+                              disabled: disabled || current() || !!w.writing(),
+                              onSelect: open,
+                            },
+                            { label: t("Copy path"), onSelect: () => void copy(path) },
+                          ];
+                          if (tree?.head)
+                            menu.push({
+                              label: t("Show in History"),
+                              onSelect: () => w.jump(tree.head),
+                            });
+                          if (action)
+                            menu.push({
+                              label: t(action.kind) + "…",
+                              disabled: !!w.writing(),
+                              onSelect: () => w.linkedDialog.set(action),
+                            });
+                          void Menu.popup(menu, e.pagePosition).catch((error) =>
+                            w.errors.update((old) => ({ ...old, Menu: String(error) })),
+                          );
+                        }}
+                      >
+                        <View style={{ width: 12 }} />
+                        <Icon
+                          name={isTree ? "GitBranch" : "FolderGit2"}
+                          size={14}
+                          color={colors().accent}
+                        />
+                        <Label text={row().name} grow size="meta" />
+                        <If when={!!row().status}>
+                          <Label text={t(row().status)} size="meta" tone="muted" />
+                        </If>
+                        <If when={current()}>
+                          <Icon name="Check" size={13} color={colors().accent} />
+                        </If>
+                      </View>
+                    );
+                  }}
+                </Each>
               </If>
-            </View>
-            <If when={expanded()}>
-              <Each of={group().rows}>
-                {(row) => {
-                  const current = () => repositoryKey(row().path) === repositoryKey(w.repo.root);
-                  const open = () => {
-                    if (!row().disabled && !current() && !w.writing()) p.open(row().path);
-                  };
-                  return (
-                    <View
-                      role="button"
-                      focusable
-                      accessibilityLabel={"Open " + title + " " + row().name}
-                      tooltip={<Hint literal label={row().path} />}
-                      class="flex-row gap-1 items-center px-1 rounded-md hover:bg-black/5 dark:hover:bg-white/10"
-                      style={{
-                        height: 24,
-                        backgroundColor: current() ? colors().selected : undefined,
-                      }}
-                      onPress={open}
-                      onContextMenu={(e) => {
-                        const { action, path, tree, disabled } = row();
-                        const menu: MenuItem[] = [
-                          {
-                            label: t("Open"),
-                            disabled: disabled || current() || !!w.writing(),
-                            onSelect: open,
-                          },
-                          { label: t("Copy path"), onSelect: () => void copy(path) },
-                        ];
-                        if (tree?.head)
-                          menu.push({
-                            label: t("Show in History"),
-                            onSelect: () => w.jump(tree.head),
-                          });
-                        if (action)
-                          menu.push({
-                            label: t(action.kind) + "…",
-                            disabled: !!w.writing(),
-                            onSelect: () => w.linkedDialog.set(action),
-                          });
-                        void Menu.popup(menu, e.pagePosition).catch((error) =>
-                          w.errors.update((old) => ({ ...old, Menu: String(error) })),
-                        );
-                      }}
-                    >
-                      <View style={{ width: 12 }} />
-                      <Icon
-                        name={isTree ? "GitBranch" : "FolderGit2"}
-                        size={14}
-                        color={colors().accent}
-                      />
-                      <Label text={row().name} grow size="meta" />
-                      <If when={!!row().status}>
-                        <Label text={t(row().status)} size="meta" tone="muted" />
-                      </If>
-                      <If when={current()}>
-                        <Icon name="Check" size={13} color={colors().accent} />
-                      </If>
-                    </View>
-                  );
-                }}
-              </Each>
             </If>
-          </If>
-        );
-      }}
-    </Each>
+          );
+        }}
+      </Each>
+      <If
+        when={
+          !!p.query.trim() &&
+          ((!matches() && loading()) || (!loading() && (!!error() || !matches())))
+        }
+      >
+        <ListStatus loading={loading()} error={error()} empty="No results" />
+      </If>
+    </>
   );
 }
 
