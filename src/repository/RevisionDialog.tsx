@@ -4,9 +4,8 @@ import { shortSha } from "../git/parse";
 import { resolveCommit } from "../git/history";
 import { t } from "../settings/i18n";
 import { Button, Label } from "../ui/Controls";
-import { footer, Heading, Modal } from "../ui/Dialog";
+import { ModalFooter, ModalHeading, Modal } from "../ui/Dialog";
 import { MenuTrigger } from "../ui/MenuTrigger";
-import { pickerEscape } from "../ui/listNavigation";
 import type { Workbench } from "./workbench";
 
 export function RevisionDialog(p: {
@@ -23,7 +22,7 @@ export function RevisionDialog(p: {
   const close = () => {
     if (w.revisionDialog() === p.request) w.revisionDialog.set(null);
   };
-  const composing = pickerEscape(close);
+  const composing = signal(false);
   cleanup(() => w.cancel(key));
   function apply() {
     const id = value().trim();
@@ -103,9 +102,12 @@ export function RevisionDialog(p: {
       label={t(pair ? "Compare Revisions…" : "Compare with Commit…")}
       width={460}
       close={close}
-      closeOnEscape={false}
+      closeOnEscape={!composing()}
     >
-      <Heading icon="GitCompare" text={t(pair ? "Compare Revisions…" : "Compare with Commit…")} />
+      <ModalHeading
+        icon="GitCompare"
+        text={t(pair ? "Compare Revisions…" : "Compare with Commit…")}
+      />
       <If when={pair}>
         <Label text={t("From revision")} size="meta" tone="muted" />
         {revisionField(source, true)}
@@ -124,7 +126,7 @@ export function RevisionDialog(p: {
       <If when={error()}>
         <Label text={error()} tone="negative" size="meta" />
       </If>
-      <View class="flex-row items-center justify-end gap-2" style={footer()}>
+      <ModalFooter class="flex-row items-center justify-end gap-2">
         <Button dialog label="Cancel" action={close} />
         <Button
           dialog
@@ -140,7 +142,7 @@ export function RevisionDialog(p: {
           loading={w.busy().includes(key)}
           action={apply}
         />
-      </View>
+      </ModalFooter>
     </Modal>
   );
 }

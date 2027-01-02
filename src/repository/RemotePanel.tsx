@@ -1,5 +1,4 @@
-import { pickerEscape } from "../ui/listNavigation";
-import { Heading, Modal, footer } from "../ui/Dialog";
+import { ModalHeading, Modal, ModalFooter } from "../ui/Dialog";
 import { signal, View } from "nsh";
 import { Field, FieldDescription, FieldLabel, Input } from "nsh-ui";
 import { changeRemote } from "../git/remotes";
@@ -14,7 +13,7 @@ export function RemoteDialog(p: {
   const { remote, remove } = p.request;
   const url = signal(remote.fetch[0] ?? "");
   const close = () => p.w.remoteDialog.set(null);
-  const composing = pickerEscape(close);
+  const composing = signal(false);
   const disabled = () =>
     !!p.w.writing() || p.w.busy().includes("Changes") || (!remove && !url().trim());
   function submit() {
@@ -37,9 +36,9 @@ export function RemoteDialog(p: {
       label={t(remove ? "Remove remote" : "Edit remote URL")}
       width={460}
       close={close}
-      closeOnEscape={false}
+      closeOnEscape={!composing()}
     >
-      <Heading
+      <ModalHeading
         icon="Cloud"
         text={t(remove ? "Remove remote" : "Edit remote URL") + " · " + remote.name}
       />
@@ -67,7 +66,7 @@ export function RemoteDialog(p: {
           </If>
         </Field>
       </If>
-      <View class="flex-row justify-end items-center gap-2" style={footer()}>
+      <ModalFooter class="flex-row justify-end items-center gap-2">
         <Button dialog label="Cancel" action={close} />
         <Button
           dialog
@@ -78,7 +77,7 @@ export function RemoteDialog(p: {
           disabled={disabled()}
           action={submit}
         />
-      </View>
+      </ModalFooter>
     </Modal>
   );
 }

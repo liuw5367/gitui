@@ -27,6 +27,7 @@ import { GraphGallery } from "./GraphGallery";
 import { FeedbackGallery } from "./FeedbackGallery";
 import { ComponentExamples } from "./ComponentExamples";
 import { DiscardDialog } from "./DiscardDialog";
+import { ResetPaths } from "./ResetPaths";
 import { BlameGallery } from "./BlameGallery";
 import { monoFamily, windows } from "../platform";
 import { settings } from "../settings/store";
@@ -40,7 +41,7 @@ import { SurfacesExample } from "./gallery/SurfacesExample";
 import { DensityExample } from "./gallery/DensityExample";
 import { HintsExample } from "./gallery/HintsExample";
 import { AlertsExample } from "./gallery/AlertsExample";
-import { Heading, footer, Modal } from "./Dialog";
+import { ModalHeading, ModalFooter, Modal } from "./Dialog";
 import { Input as UiInput, InputGroup, InputGroupAddon } from "nsh-ui";
 import { Check, selectionState } from "./Check";
 import { graph } from "../git/graph";
@@ -566,7 +567,7 @@ function Examples() {
         <Button label="Open stash dialog" action={() => showStash.set(true)} />
         <If when={showStash()}>
           <Modal label="Stash changes" width={420} close={closeStash}>
-            <Heading icon="Archive" text="Stash changes" />
+            <ModalHeading icon="Archive" text="Stash changes" />
             <UiInput accessibilityLabel="Example stash message" placeholder="Message" />
             <View class="flex-row">
               <Check
@@ -575,7 +576,7 @@ function Examples() {
                 action={() => include.set(!include())}
               />
             </View>
-            <View class="flex-row justify-end gap-2" style={footer()}>
+            <ModalFooter class="flex-row justify-end gap-2">
               <Button
                 dialog
                 label="Cancel"
@@ -594,7 +595,7 @@ function Examples() {
                   feedback.set("Stash pressed");
                 }}
               />
-            </View>
+            </ModalFooter>
           </Modal>
         </If>
       </Section>
@@ -734,6 +735,7 @@ function GitExamples() {
 
 function DialogExamples() {
   const mode = signal("");
+  const reset = signal(false);
   const close = () => mode.set("");
   const files: Change[] = Array.from({ length: 24 }, (_, i) => ({
     path: "src/long directory/示例项目/components/Settings/Preferences" + i + ".tsx",
@@ -744,6 +746,10 @@ function DialogExamples() {
   const fresh: Change[] = files.map((f) => ({ ...f, source: "untracked", status: "?" }));
   return (
     <View class="gap-2 pt-3">
+      <ResetPaths custom reset={() => reset.set(true)} />
+      <If when={reset()}>
+        <Label text="Example paths reset" tone="muted" />
+      </If>
       <Each of={["Mixed changes", "Untracked files", "Disabled confirmation"]}>
         {(label) => <Button label={label()} action={() => mode.set(label())} />}
       </Each>

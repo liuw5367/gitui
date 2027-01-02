@@ -1,5 +1,5 @@
 import { reason } from "../git/errors";
-import { Heading, footer, Modal } from "../ui/Dialog";
+import { ModalHeading, ModalFooter, Modal } from "../ui/Dialog";
 import { ErrorDetails } from "../ui/ErrorDetails";
 import { chinese, failedLabel, t } from "../settings/i18n";
 import { effect, Scroll, View } from "nsh";
@@ -41,7 +41,7 @@ export function ErrorDialog(p: {
   }
   return (
     <Modal label={failedLabel(w.failure())} testID="error-dialog" width={460} close={p.close}>
-      <Heading icon="CircleAlert" text={failedLabel(w.failure())} tone="negative" />
+      <ModalHeading icon="CircleAlert" text={failedLabel(w.failure())} tone="negative" />
       <Scroll class="shrink">
         <View class="gap-3">
           <Each of={messages()}>
@@ -54,7 +54,7 @@ export function ErrorDialog(p: {
           </Each>
         </View>
       </Scroll>
-      <View class="flex-row flex-wrap items-center justify-end gap-2" style={footer()}>
+      <ModalFooter class="flex-row flex-wrap items-center justify-end gap-2">
         <If when={messages().some(([, msg]) => ["gitMissing", "hookPath"].includes(reason(msg)))}>
           <Button
             dialog
@@ -160,7 +160,7 @@ export function ErrorDialog(p: {
           )}
         </If>
         <Button dialog primary dialogKey="enter" label="OK" action={acknowledge} />
-      </View>
+      </ModalFooter>
     </Modal>
   );
 }

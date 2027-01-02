@@ -3,7 +3,7 @@ import type { Ref } from "../git/refs";
 import { t } from "../settings/i18n";
 import { Button, Label } from "../ui/Controls";
 import { TagMetadata } from "../ui/TagMetadata";
-import { Heading, Modal } from "../ui/Dialog";
+import { ModalHeading, Modal } from "../ui/Dialog";
 import { Sha } from "../ui/Sha";
 
 import type { Workbench } from "./workbench";
@@ -34,7 +34,7 @@ export function TagDetails(p: { w: Workbench; tag: Ref }) {
   }
   return (
     <Modal label={tag.name} width={440} close={close}>
-      <Heading icon="Tag" text={tag.name} />
+      <ModalHeading icon="Tag" text={tag.name} />
       <Label text={t(annotated ? "Annotated tag" : "Lightweight tag")} />
       <Sha value={tag.sha} />
       <If when={annotated}>

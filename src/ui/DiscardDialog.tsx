@@ -4,7 +4,7 @@ import type { Change } from "../git/parse";
 import { t } from "../settings/i18n";
 import { Button, Hint, Label } from "./Controls";
 import { CopyButton } from "./Copy";
-import { Heading, Modal, footer } from "./Dialog";
+import { ModalHeading, Modal, ModalFooter } from "./Dialog";
 import { fileIcon, statusTone } from "./files/appearance";
 import { Icon } from "./Icon";
 
@@ -26,7 +26,7 @@ export function DiscardDialog(p: {
   const displayPath = (f: Change) => (f.oldPath ? f.oldPath + " → " : "") + f.path;
   return (
     <Modal label={title()} width={520} close={p.close}>
-      <Heading icon="CircleAlert" tone="negative" text={title()} />
+      <ModalHeading icon="CircleAlert" tone="negative" text={title()} />
       <View class="shrink-0">
         <Label text={t("Files") + " · " + new Set(p.files.map((f) => f.path)).size} bold />
       </View>
@@ -91,7 +91,7 @@ export function DiscardDialog(p: {
           </View>
         </View>
       </Scroll>
-      <View class="flex-row justify-end gap-2" style={footer()}>
+      <ModalFooter class="flex-row justify-end gap-2">
         <Button dialog label="Cancel" action={p.close} />
         <Button
           dialog
@@ -103,7 +103,7 @@ export function DiscardDialog(p: {
           disabled={p.disabled}
           action={p.confirm}
         />
-      </View>
+      </ModalFooter>
     </Modal>
   );
 }

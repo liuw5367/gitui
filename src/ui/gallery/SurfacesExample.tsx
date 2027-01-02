@@ -1,7 +1,7 @@
 import { signal, token, View } from "nsh";
 import { Button as UiButton, Card, CardContent, Popover, PopoverTitle } from "nsh-ui";
 import { Button, Label } from "../Controls";
-import { Modal } from "../Dialog";
+import { Modal, ModalFooter, ModalHeading } from "../Dialog";
 
 export function SurfacesExample() {
   const open = signal(false);
@@ -26,11 +26,15 @@ export function SurfacesExample() {
       </View>
       <If when={open()}>
         <Modal label="Surface example" width={360} close={() => open.set(false)}>
-          <Label bold text="Dialog" />
+          <ModalHeading icon="Layers" text="Dialog" />
           <Label size="meta" tone="muted" text={`Padding ${token("dialog-padding")}`} />
-          <View class="flex-row">
+          <Popover trigger={<UiButton variant="outline">Open nested popover</UiButton>}>
+            <PopoverTitle>Nested popover</PopoverTitle>
+            <Label text="Contextual controls" />
+          </Popover>
+          <ModalFooter>
             <Button label="Close example" action={() => open.set(false)} />
-          </View>
+          </ModalFooter>
         </Modal>
       </If>
     </View>

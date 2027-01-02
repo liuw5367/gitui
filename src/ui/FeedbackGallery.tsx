@@ -1,6 +1,6 @@
 import { Scroll, signal, View } from "nsh";
 import { Button, Label } from "./Controls";
-import { Heading, footer, Modal } from "./Dialog";
+import { ModalHeading, ModalFooter, Modal } from "./Dialog";
 import { ErrorDetails } from "./ErrorDetails";
 import { FeedbackContext, FeedbackExamples } from "./Feedback";
 
@@ -46,7 +46,7 @@ export function FeedbackGallery() {
       <Label text={result()} tone="muted" />
       <If when={!!scene()}>
         <Modal label={scene()} width={460} close={close}>
-          <Heading icon="CircleAlert" tone="negative" text={scene()} />
+          <ModalHeading icon="CircleAlert" tone="negative" text={scene()} />
           <Scroll class="shrink">
             <View class="gap-3">
               <ErrorDetails
@@ -63,11 +63,11 @@ export function FeedbackGallery() {
               </If>
             </View>
           </Scroll>
-          <View class="flex-row flex-wrap gap-2 justify-end" style={footer()}>
+          <ModalFooter class="flex-row flex-wrap gap-2 justify-end">
             <Button dialog label="View Git Console" action={() => finish("Console requested")} />
             <Button dialog label="Retry push" action={() => finish("Retry requested")} />
             <Button dialog primary dialogKey="enter" label="OK" action={close} />
-          </View>
+          </ModalFooter>
         </Modal>
       </If>
     </View>
