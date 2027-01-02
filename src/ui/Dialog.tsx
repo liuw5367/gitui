@@ -1,6 +1,6 @@
 import { Dialog, DialogContent } from "nsh-ui";
 import type { JSX } from "nsh/types";
-import { colorScheme, token, View } from "nsh";
+import { token, View } from "nsh";
 import { colors, layout } from "../design/theme";
 import { Label } from "./Controls";
 import { Icon, type IconName } from "./Icon";
@@ -16,9 +16,7 @@ export function surface(kind: "dialog" | "popover" | "panel" = "dialog") {
       ? token("dialog-border")
       : popover
         ? token("popover-border")
-        : colorScheme() === "dark"
-          ? "#FFFFFF30"
-          : "#15192324",
+        : colors().line,
     borderRadius: dialog
       ? token("dialog-radius")
       : popover
@@ -76,7 +74,7 @@ export function Heading(p: { icon: IconName; text: string; tone?: "accent" | "ne
         style={{
           width: 26,
           height: 26,
-          borderRadius: 7,
+          borderRadius: layout.radius,
           backgroundColor: p.tone === "negative" ? colors().removal : colors().selected,
         }}
       >

@@ -1,5 +1,5 @@
 import { Input } from "nsh/base";
-import { signal, View } from "nsh";
+import { signal, token, View } from "nsh";
 import type { InputRef } from "nsh/types";
 import { uiFamily } from "../design/appearance";
 import { colors, type } from "../design/theme";
@@ -22,7 +22,7 @@ export function CommitMessage(p: {
         height: p.height,
         minHeight: 0,
         flexShrink: 0,
-        borderRadius: 6,
+        borderRadius: token("input-radius"),
         borderWidth: 1,
         borderColor: focused() ? colors().accent : colors().line,
         backgroundColor: colors().canvas,
@@ -48,7 +48,8 @@ export function CommitMessage(p: {
         style={{
           flex: 1,
           minHeight: 0,
-          padding: 8,
+          paddingHorizontal: token("input-padding-x-md"),
+          paddingVertical: 8,
           color: colors().ink,
           placeholderColor: colors().muted,
           caretColor: colors().accent,

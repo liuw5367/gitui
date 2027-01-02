@@ -71,7 +71,7 @@ export function CommitBar(p: {
       <If when={!p.amend ? p.options : undefined}>
         {(options) => (
           <>
-            <View style={{ width: 1, backgroundColor: "#FFFFFF", opacity: 0.38 }} />
+            <View style={{ width: 1, backgroundColor: colors().contrast, opacity: 0.38 }} />
             <MenuButton
               accessibilityLabel="Commit options"
               tooltip={<Hint label="Commit options" />}
