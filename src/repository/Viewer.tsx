@@ -11,7 +11,6 @@ import { ExternalStatusActions } from "../ui/files/ExternalFileActions";
 import { diffSearch } from "./DiffSearch";
 import { DiffToolbar, PreviewButton } from "./DiffToolbar";
 import { localVersionActions, versionGroups } from "./VersionView";
-import { Filters } from "./Filters";
 import { Hint } from "../ui/Controls";
 import { command } from "../settings/commands";
 import { shortcut, settingsOpen } from "../settings/shortcuts";
@@ -747,11 +746,6 @@ function Preview(p: {
             </If>
           </View>
         )}
-      </If>
-      {/* 筛选弹层覆盖列表和差异，不卸载原生视图，保留滚动位置和导航状态。 */}
-      <If when={w.filtering()}>
-        <View class="absolute inset-0" onPress={() => w.filtering.set(false)} />
-        <Filters w={w} width={width()} height={height()} close={() => w.filtering.set(false)} />
       </If>
     </>
   );

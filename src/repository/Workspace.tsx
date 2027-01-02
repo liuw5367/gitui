@@ -31,6 +31,7 @@ import { BranchDialog } from "./BranchPicker";
 import { OutputLog } from "./OutputLog";
 import { ErrorDialog } from "./Errors";
 import { Viewer } from "./Viewer";
+import { Filters } from "./Filters";
 import { VersionView } from "./VersionView";
 import { cleanup, effect, keymap, lifecycle, signal, untracked, View } from "nsh";
 import { colors, glyph, layout, transition } from "../design/theme";
@@ -103,6 +104,7 @@ export function Workspace(p: {
   const output = signal(false);
   const maximized = signal(false);
   const contentHeight = signal(0);
+  const contentWidth = signal(0);
   const consoleSize = splitPreference("layout.consoleHeight", 0, 120, 4096);
   const heightLimit = () => Math.max(0, Math.min(contentHeight() * 0.7, contentHeight() - 160));
   const consoleHeight = () =>
@@ -189,7 +191,10 @@ export function Workspace(p: {
         </Each>
         <View
           class="flex-1 overflow-hidden"
-          onLayout={(e) => contentHeight.set(e.bounds.size.height)}
+          onLayout={(e) => {
+            contentHeight.set(e.bounds.size.height);
+            contentWidth.set(e.bounds.size.width);
+          }}
         >
           <View class="flex-1 overflow-hidden" style={{ display: maximized() ? "none" : "flex" }}>
             <View class="flex-1" style={{ display: p.w.editorPath() === null ? "flex" : "none" }}>
@@ -241,6 +246,16 @@ export function Workspace(p: {
           const w = item();
           return (
             <>
+              {/* 筛选弹层覆盖整个窗口，点击工具栏、侧栏等外部区域也能关闭。 */}
+              <If when={w.filtering()}>
+                <View class="absolute inset-0" onPress={() => w.filtering.set(false)} />
+                <Filters
+                  w={w}
+                  width={contentWidth()}
+                  height={contentHeight()}
+                  close={() => w.filtering.set(false)}
+                />
+              </If>
               <If when={w.reflog()}>
                 <Reflog w={w} />
               </If>
