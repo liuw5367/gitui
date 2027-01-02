@@ -39,6 +39,7 @@ import { DiffView, Editor } from "nsh/base";
 import { colors, transition } from "../design/theme";
 import { Button, Label } from "../ui/Controls";
 import { CopyPath } from "../ui/Copy";
+import { Reflog } from "./Reflog";
 import { Timeline } from "./Timeline";
 import type { Workbench } from "./workbench";
 
@@ -74,7 +75,12 @@ export function Viewer(p: { w: Workbench }) {
           height: !p.w.active() && !pending() ? height() : p.w.full() || p.w.reading() ? 0 : top(),
         }}
       >
-        <Timeline w={p.w} />
+        <View class="flex-1" style={{ display: p.w.reflog() ? "none" : "flex" }}>
+          <Timeline w={p.w} />
+        </View>
+        <View class="flex-1" style={{ display: p.w.reflog() ? "flex" : "none" }}>
+          <Reflog w={p.w} />
+        </View>
       </View>
       <Each of={[p.w]}>
         {(item) => <Preview w={item()} width={width} height={height} ratio={ratio} top={top} />}

@@ -1,55 +1,248 @@
-import { cleanup, signal } from "nsh";
-import { reflogPage } from "../git/reflog";
-import { settings } from "../settings/store";
+import { cleanup, effect, untracked, List, signal, View } from "nsh";
+import { Input } from "nsh/base";
+import { Menu } from "nsh/desktop";
+import type { InputRef, ListRef } from "nsh/types";
+import { colors, layout, rowHover, rowSelection } from "../design/theme";
+import { reflogPage, sameEntry, type ReflogEntry } from "../git/reflog";
 import { t } from "../settings/i18n";
-import { ActionPicker, type Choice } from "./ActionPicker";
+import { settings } from "../settings/store";
+import {
+  Button,
+  FilterField,
+  Hint,
+  Label,
+  ListStatus,
+  NavigationTabs,
+  searchStyle,
+} from "../ui/Controls";
+import { HistorySha } from "../ui/Sha";
 import type { Workbench } from "./workbench";
+
+export function HistoryTabs(p: { w: Workbench }) {
+  return (
+    <View style={{ width: 158 }}>
+      <NavigationTabs
+        label="History view"
+        options={["History", "Reflog"]}
+        value={p.w.reflog() ? "Reflog" : "History"}
+        change={(value) => p.w.showReflog(value === "Reflog")}
+      />
+    </View>
+  );
+}
+
+export function ReflogRow(p: { entry: ReflogEntry; width: number }) {
+  return (
+    <>
+      <Label mono size="meta" tone="muted" text={p.entry.id} />
+      <View class="flex-1" tooltip={<Hint literal label={p.entry.message} />}>
+        <Label text={p.entry.message} />
+      </View>
+      <If when={p.width >= 470}>
+        <HistorySha value={p.entry.commit.sha} />
+      </If>
+      <If when={p.width >= 360}>
+        <Label size="meta" tone="muted" text={p.entry.date.slice(p.width >= 610 ? 0 : 11, 19)} />
+      </If>
+    </>
+  );
+}
 
 export function Reflog(p: { w: Workbench }) {
   const w = p.w;
-  const rows = signal<Choice[]>([]);
-  function close() {
-    w.reflog.set(false);
-    w.restoreFocus();
+  const rows = signal<ReflogEntry[]>([]);
+  const width = signal(800);
+  const focused = signal(false);
+  const selected = signal<ReflogEntry | null>(null);
+  let ref: ListRef | undefined, input: InputRef | undefined;
+  let timer: number | undefined;
+  let start = 0,
+    more = false;
+  let query = "";
+  const { pageSize, pages } = settings().performance;
+  const busy = () => w.busy().includes("Reflog");
+  function load(direction: "older" | "newer" | "refresh" = "refresh") {
+    const older = direction === "older",
+      newer = direction === "newer";
+    if (
+      !w.reflog() ||
+      (direction !== "refresh" && (busy() || timer !== undefined || w.errors().Reflog))
+    )
+      return;
+    if ((older && !more) || (newer && !start)) return;
+    const old = rows();
+    // 翻页重读相邻一条，HEAD 移动时不能直接拼接不同时间的序号。
+    const offset = older ? start + old.length - 1 : newer ? start - pageSize : start;
+    const count = older || newer ? pageSize + 1 : Math.max(pageSize, old.length);
+    void w.read(
+      "Reflog",
+      (git) => reflogPage(git, offset, count, query),
+      (page) => {
+        const part = page.rows;
+        if (
+          (older && (!part.length || !sameEntry(old[old.length - 1], part[0]))) ||
+          (newer && (!part[pageSize] || !sameEntry(old[0], part[pageSize]))) ||
+          (!part.length && offset > 0 && !older && !newer)
+        ) {
+          start = 0;
+          rows.set([]);
+          load();
+          return;
+        }
+        const next = older
+          ? [...old, ...part.slice(1)]
+          : newer
+            ? [...part.slice(0, pageSize), ...old]
+            : part;
+        const limit = pages * pageSize;
+        start = newer ? offset : start;
+        if (!newer) more = page.more;
+        if (next.length > limit) {
+          if (older) {
+            next.splice(0, pageSize);
+            start += pageSize;
+          } else {
+            next.length = limit;
+            more = true;
+          }
+        }
+        rows.set(next);
+        if (!older && !newer) {
+          const current = selected();
+          if (current)
+            selected.set(
+              next.find((row) => row.id === current.id && sameEntry(row, current)) ??
+                next.find((row) => sameEntry(row, current)) ??
+                null,
+            );
+        }
+      },
+    );
   }
-  void w.read(
-    "Reflog",
-    (git) => reflogPage(git, 0, settings().performance.pageSize),
-    ({ rows: page }) => {
-      const entries: Choice[] = [];
-      for (const {
-        id,
-        message,
-        date,
-        commit: { sha },
-      } of page) {
-        entries.push({
-          id,
-          title: id + "  " + message,
-          detail: sha.slice(0, 8) + "  " + date.slice(0, 19),
-          keywords: sha,
-          run: () => {
-            close();
-            // 列表打开后 HEAD 仍可能移动，始终使用读取时的完整提交 ID。
-            w.request("Create", { kind: "Commit", name: id, sha, current: false }, false);
-          },
-        });
-      }
-      rows.set(entries);
-    },
-  );
-  cleanup(() => w.cancel("Reflog"));
+  effect(() => {
+    const version = w.reflogRefresh();
+    if (w.reflog() && version) untracked(() => load());
+    else untracked(() => w.cancel("Reflog"));
+  });
+  effect(() => {
+    if (w.focusSearch() && untracked(() => w.reflog())) {
+      input?.focus();
+      input?.selectAll();
+    }
+  });
+  cleanup(() => {
+    clearTimeout(timer);
+    w.cancel("Reflog");
+  });
+  function create(row: ReflogEntry) {
+    w.request(
+      "Create",
+      { kind: "Commit", name: row.id, sha: row.commit.sha, current: false },
+      false,
+    );
+  }
   return (
-    <ActionPicker
-      label="Search HEAD reflog"
-      rows={rows()}
-      close={close}
-      hint={t("Create Branch…")}
-      status={
-        w.busy().includes("Reflog")
-          ? t("Loading…")
-          : w.errors()["Reflog"] || (!rows().length ? t("No reflog entries") : "")
-      }
-    />
+    <View class="flex-1" onLayout={(e) => width.set(e.bounds.size.width)}>
+      <View
+        class="flex-row items-center px-3 gap-2 h-10"
+        style={{ borderBottomWidth: 1, borderBottomColor: colors().line }}
+      >
+        <HistoryTabs w={w} />
+        <View class="flex-1" />
+        <FilterField width={Math.min(235, Math.max(80, width() - 240))}>
+          <Input
+            ref={(node) => {
+              input = node;
+            }}
+            placeholder={t("Search HEAD reflog")}
+            style={searchStyle()}
+            onChange={(e) => {
+              query = e.value;
+              clearTimeout(timer);
+              w.cancel("Reflog");
+              start = 0;
+              more = false;
+              rows.set([]);
+              timer = setTimeout(() => {
+                timer = undefined;
+                load();
+              }, 180);
+            }}
+          />
+        </FilterField>
+        <Button
+          label="Refresh"
+          compact
+          icon="RefreshCw"
+          loading={busy()}
+          disabled={busy()}
+          action={() => load()}
+        />
+      </View>
+      <If when={!rows().length || !!w.errors().Reflog}>
+        <View class="px-3">
+          <ListStatus loading={busy()} error={w.errors().Reflog} empty="No reflog entries" />
+        </View>
+      </If>
+      <List
+        testID="reflog-list"
+        class="flex-1"
+        each={rows()}
+        keyExtractor={(row) => row.id}
+        ref={(node) => {
+          ref = node;
+        }}
+        estimatedItemSize={layout.historyRow}
+        maintainVisibleContentPosition={{}}
+        onLoadMore={() => load("older")}
+        onLoadMoreAtStart={() => load("newer")}
+        loadMoreThreshold={1}
+        focusable
+        onFocusIn={() => focused.set(true)}
+        onFocusOut={() => focused.set(false)}
+        captureKeys={["up", "down", "enter"]}
+        onKeyDown={(e) => {
+          if (e.isComposing) return;
+          const current = selected();
+          if (e.key === "Enter" && current) return create(current);
+          const step = e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : 0;
+          if (!step) return;
+          const i = rows().findIndex((row) => row.id === current?.id);
+          const index = i < 0 ? 0 : i + step;
+          if (rows()[index]) {
+            selected.set(rows()[index]);
+            ref?.scrollToIndex({ index, viewPosition: 0.5, animated: false });
+          }
+        }}
+      >
+        {(row) => {
+          const active = () => selected()?.id === row().id;
+          return (
+            <View
+              class="flex-row items-center px-4 gap-3"
+              hoverStyle={rowHover(active(), focused())}
+              style={{
+                height: layout.historyRow,
+                backgroundColor: rowSelection(active(), focused()),
+              }}
+              accessibilityState={{ selected: active() }}
+              onPress={() => {
+                ref?.focus();
+                selected.set(row());
+              }}
+              onContextMenu={(e) => {
+                const target = row();
+                void Menu.popup(
+                  [{ label: t("Create Branch…"), onSelect: () => create(target) }],
+                  e.pagePosition,
+                );
+              }}
+            >
+              <ReflogRow entry={row()} width={width()} />
+            </View>
+          );
+        }}
+      </List>
+    </View>
   );
 }

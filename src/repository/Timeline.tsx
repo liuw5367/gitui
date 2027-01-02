@@ -1,3 +1,4 @@
+import { HistoryTabs } from "./Reflog";
 import { FilterChip } from "nsh-ui";
 import { primaryModifier } from "../platform";
 import { Menu, type MenuItem } from "nsh/desktop";
@@ -103,7 +104,7 @@ export function Timeline(p: { w: Workbench }) {
     input = undefined;
   });
   effect(() => {
-    if (p.w.focusSearch()) {
+    if (p.w.focusSearch() && untracked(() => !p.w.reflog())) {
       input?.focus();
       input?.selectAll();
     }
@@ -376,8 +377,18 @@ export function Timeline(p: { w: Workbench }) {
         <If
           when={p.w.fileScope()}
           else={
-            <If when={wide()}>
-              <Label text={t("History")} size="title" bold />
+            <If
+              when={wide()}
+              else={
+                <Button
+                  label="Reflog"
+                  compact
+                  icon="RotateCcwClock"
+                  action={() => p.w.showReflog(true)}
+                />
+              }
+            >
+              <HistoryTabs w={p.w} />
             </If>
           }
         >

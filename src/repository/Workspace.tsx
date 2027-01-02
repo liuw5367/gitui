@@ -7,7 +7,6 @@ import { openDirectory } from "../reveal";
 import { FileDialog } from "./WorkingFileActions";
 import { t } from "../settings/i18n";
 import { MergeViewer } from "./MergeViewer";
-import { Reflog } from "./Reflog";
 import { ActionPicker } from "./ActionPicker";
 import { openSearchMode } from "./SearchModes";
 import { SearchPalette } from "./SearchPalette";
@@ -258,9 +257,6 @@ export function Workspace(p: {
                   height={contentHeight()}
                   close={() => w.filtering.set(false)}
                 />
-              </If>
-              <If when={w.reflog()}>
-                <Reflog w={w} />
               </If>
               <If when={w.conflictReview()}>
                 <ConflictReview w={w} />
@@ -554,8 +550,8 @@ function SessionToolbar(
   command(
     "reflog",
     () => {
-      w.rememberFocus();
-      w.reflog.set(true);
+      p.restoreContent();
+      w.showReflog(true);
     },
     branchReady,
   );
@@ -756,7 +752,7 @@ function SessionToolbar(
         )
           return;
         else if (w.version()) w.version.set(null);
-        else if (w.conflictReview() || w.moveDialog() || w.actionChoices() || w.reflog()) return;
+        else if (w.conflictReview() || w.moveDialog() || w.actionChoices()) return;
         else if (w.quickFile()) w.closeQuickFile();
         else if (w.discard().length) w.discard.set([]);
         else if (w.filtering()) {

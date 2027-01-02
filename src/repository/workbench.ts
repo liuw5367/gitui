@@ -101,7 +101,6 @@ export class Workbench extends Session {
       !this.discard().length &&
       !this.promptOpen() &&
       !this.fileRequest() &&
-      !this.reflog() &&
       !this.conflictReview() &&
       !this.actionChoices() &&
       !this.searchOpen() &&
@@ -633,6 +632,16 @@ export class Workbench extends Session {
   filesTree: FileTreeState = {};
   workingFiles = signal<Change[]>([]);
   reflog = signal(false);
+  reflogRefresh = signal(0);
+  showReflog(open: boolean) {
+    if (open) {
+      if (this.editorPath() !== null) this.switchPanel("Changes");
+      this.full.set(false);
+      this.reading.set(false);
+      this.reflogRefresh.update((n) => n + 1);
+    }
+    this.reflog.set(open);
+  }
   conflictReview = signal(false);
   actionChoices = signal<import("./ActionPicker").Choice[] | null>(null);
   undoTarget = signal<import("../git/undoCommit").UndoTarget | null>(null);
@@ -2055,6 +2064,7 @@ export class Workbench extends Session {
     this.historyAfterWrite = "";
     if (focus) this.clearHistoryNavigation();
     if (full) {
+      if (this.reflog()) this.reflogRefresh.update((n) => n + 1);
       const top = this.historyTop;
       const index = this.historyIndex(top);
       const preserve = !focus && index >= 0 && (this.start() > 0 || index > 0);
