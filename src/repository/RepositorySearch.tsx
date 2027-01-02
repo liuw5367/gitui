@@ -239,7 +239,7 @@ export function RepositorySearch(p: {
         onPress={close}
       />
       <View
-        class="absolute gap-1.5 p-3"
+        class="absolute gap-2 p-3"
         onLayout={(e) => compact.set(e.bounds.size.width < 680)}
         style={paletteSurface()}
       >

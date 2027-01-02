@@ -58,7 +58,7 @@ export function ActionPicker(p: {
         style={{ backgroundColor: "transparent" }}
         onPress={p.close}
       />
-      <View class="absolute gap-1.5 p-3" style={paletteSurface()}>
+      <View class="absolute gap-2 p-3" style={paletteSurface()}>
         <If when={p.changeMode}>
           {(change) => <SearchModes mode="Commands" change={(mode) => change()(mode, query())} />}
         </If>

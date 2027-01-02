@@ -81,6 +81,7 @@ export function paletteSurface() {
     top: 54,
     height: "60%",
     maxHeight: "84%",
+    boxShadow: [{ x: 0, y: 4, blur: 18, color: "oklch(0 0 0 / 16%)" }],
   } as const;
 }
 
