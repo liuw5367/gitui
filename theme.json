@@ -84,7 +84,7 @@
     "light": {
       "button-link-foreground": "var(--primary)",
       "card-border": "color-mix(in oklab, var(--foreground) 10%, transparent)",
-      "popover-border": "color-mix(in oklab, var(--foreground) 10%, transparent)",
+      "popover-border": "var(--border)",
       "dialog": "var(--popover)",
       "dialog-border": "color-mix(in oklab, var(--foreground) 10%, transparent)",
       "dialog-overlay": "oklch(0 0 0 / 25%)",
@@ -164,7 +164,7 @@
     "dark": {
       "button-link-foreground": "var(--primary)",
       "card-border": "color-mix(in oklab, var(--foreground) 10%, transparent)",
-      "popover-border": "color-mix(in oklab, var(--foreground) 10%, transparent)",
+      "popover-border": "var(--border)",
       "dialog": "var(--popover)",
       "dialog-border": "color-mix(in oklab, var(--foreground) 10%, transparent)",
       "dialog-overlay": "oklch(0 0 0 / 50%)",
