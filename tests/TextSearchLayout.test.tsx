@@ -6,4 +6,11 @@ test("Text search gives results and preview two and three parts of available hei
   const results = app.layout("id:search-results")!.height;
   const preview = app.layout("id:search-preview")!.height;
   expect(results > 0 && Math.abs(results - (preview * 2) / 3) < 2).toBe(true);
+  await app.drag("id:search-divider", { y: 60 });
+  const larger = app.layout("id:search-results")!.height;
+  expect(Math.abs(larger - results - 60) < 3).toBe(true);
+  expect(Math.abs(app.layout("id:search-preview")!.height - preview + 60) < 3).toBe(true);
+  await app.drag("id:search-divider", { y: -90 });
+  expect(Math.abs(app.layout("id:search-results")!.height - results + 30) < 3).toBe(true);
+  await app.waitFor("id:search-preview-editor");
 });

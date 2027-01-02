@@ -1,3 +1,4 @@
+import { splitPreference } from "../ui/split";
 import { PaletteField, paletteField } from "./SearchModes";
 import { Empty, EmptyHeader, EmptyTitle, Input } from "nsh-ui";
 import { Editor, Input as SearchInput, type EditorDecoration, type EditorRef } from "nsh/base";
@@ -22,6 +23,18 @@ export function RepositorySearch(p: { initialQuery?: string; w: Workbench }) {
   const key = "Search in Repository";
   const previewKey = "Search preview";
   const options = w.searchOptions;
+  const split = splitPreference("search.preview.ratio", 0.4, 0.1, 0.9);
+  const height = signal(0);
+  const dividerHeight = 7;
+  const available = () => Math.max(0, height() - dividerHeight);
+  // 小窗口优先留出一行命中和预览标题，缩放时保留用户选定的比例。
+  const resultHeight = () => {
+    const total = available();
+    const lower = Math.min(52, total * 0.4);
+    const upper = total - Math.min(80, total * 0.6);
+    return Math.round(Math.max(lower, Math.min(upper, total * split.value())));
+  };
+  let dragStart = 0;
   const results = signal(w.lastSearch?.results);
   const page = signal(w.lastSearch?.page ?? 0);
   const rows = computed(() => results()?.hits.slice(page() * 50, page() * 50 + 50) ?? []);
@@ -290,85 +303,108 @@ export function RepositorySearch(p: { initialQuery?: string; w: Workbench }) {
           }
         />
       </If>
-      <List
-        testID="search-results"
-        style={{ flex: 2, minHeight: 0 }}
-        estimatedItemSize={28}
-        each={rows()}
-        keyExtractor={id}
-        ref={(node) => nav.bind(node)}
-        onViewableItemsChange={(e) => nav.visible(e.viewableItems)}
+      <View
+        class="flex-1 min-h-0 overflow-hidden"
+        onLayout={(e) => height.set(e.bounds.size.height)}
       >
-        {(hit) => (
-          <View>
-            <If when={groups().get(hit().path)?.first === hit()}>
+        <List
+          testID="search-results"
+          style={{ height: nav.active() ? resultHeight() : height(), flexShrink: 0 }}
+          estimatedItemSize={28}
+          each={rows()}
+          keyExtractor={id}
+          ref={(node) => nav.bind(node)}
+          onViewableItemsChange={(e) => nav.visible(e.viewableItems)}
+        >
+          {(hit) => (
+            <View>
+              <If when={groups().get(hit().path)?.first === hit()}>
+                <View
+                  class="px-2 py-1 mt-1 flex-row items-center gap-2 rounded-md"
+                  style={{ backgroundColor: colors().sidebar }}
+                  tooltip={<Hint literal label={hit().path} />}
+                >
+                  <Icon name="FileText" size={14} color={colors().muted} />
+                  <Label
+                    bold
+                    text={hit().path.slice(hit().path.lastIndexOf("/") + 1)}
+                    textOverflow="ellipsis-middle"
+                  />
+                  <Label
+                    grow
+                    size="meta"
+                    tone="muted"
+                    textOverflow="ellipsis-middle"
+                    text={shortPath(hit().path.slice(0, hit().path.lastIndexOf("/") + 1))}
+                  />
+                  <Label
+                    size="small"
+                    tone="muted"
+                    text={String(groups().get(hit().path)?.count ?? 0)}
+                  />
+                </View>
+              </If>
               <View
-                class="px-2 py-1 mt-1 flex-row items-center gap-2 rounded-md"
-                style={{ backgroundColor: colors().sidebar }}
+                class="flex-row items-center gap-2 px-2 rounded-md"
+                role="button"
+                accessibilityLabel={hit().path + ":" + hit().line}
+                testID={hit() === nav.active() ? "active-search-result" : undefined}
                 tooltip={<Hint literal label={hit().path} />}
+                onPress={(e) => {
+                  if (e.clickCount === 2) open(hit());
+                  else nav.select(hit());
+                }}
+                style={{
+                  height: 24,
+                  backgroundColor: hit() === nav.active() ? colors().selected : undefined,
+                }}
               >
-                <Icon name="FileText" size={14} color={colors().muted} />
-                <Label
-                  bold
-                  text={hit().path.slice(hit().path.lastIndexOf("/") + 1)}
-                  textOverflow="ellipsis-middle"
-                />
-                <Label
-                  grow
-                  size="meta"
-                  tone="muted"
-                  textOverflow="ellipsis-middle"
-                  text={shortPath(hit().path.slice(0, hit().path.lastIndexOf("/") + 1))}
-                />
-                <Label
-                  size="small"
-                  tone="muted"
-                  text={String(groups().get(hit().path)?.count ?? 0)}
-                />
+                <View style={{ width: 40 }}>
+                  <Label mono size="meta" tone="muted" text={String(hit().line)} />
+                </View>
+                <MatchedText hit={hit()} />
               </View>
-            </If>
-            <View
-              class="flex-row items-center gap-2 px-2 rounded-md"
-              role="button"
-              accessibilityLabel={hit().path + ":" + hit().line}
-              testID={hit() === nav.active() ? "active-search-result" : undefined}
-              tooltip={<Hint literal label={hit().path} />}
-              onPress={(e) => {
-                if (e.clickCount === 2) open(hit());
-                else nav.select(hit());
-              }}
-              style={{
-                height: 24,
-                backgroundColor: hit() === nav.active() ? colors().selected : undefined,
-              }}
-            >
-              <View style={{ width: 40 }}>
-                <Label mono size="meta" tone="muted" text={String(hit().line)} />
-              </View>
-              <MatchedText hit={hit()} />
             </View>
+          )}
+        </List>
+        <If when={nav.active()}>
+          <View
+            accessibilityLabel="Resize search results"
+            testID="search-divider"
+            class="justify-center hover:bg-black/5 dark:hover:bg-white/10"
+            style={{ height: dividerHeight, flexShrink: 0, cursor: "row-resize" }}
+            onTouchStart={(e) => {
+              split.begin();
+              dragStart = resultHeight() - e.pageY;
+            }}
+            onTouchMove={(e) => {
+              if (available()) split.move((dragStart + e.pageY) / available());
+            }}
+            onTouchEnd={() => split.save()}
+          >
+            <View style={{ height: 1, backgroundColor: colors().line }} />
           </View>
-        )}
-      </List>
-      <If when={nav.active()}>
-        {(hit) => {
-          const data = () => {
-            const item = preview();
-            return item && item.key === id(hit()) ? item : null;
-          };
-          return (
-            <SearchPreview
-              hit={hit()}
-              text={data()?.text}
-              loading={!data()?.text && !data()?.error}
-              error={data()?.error}
-              wrap={wrap()}
-              toggleWrap={toggleWrap}
-              fill
-            />
-          );
-        }}
-      </If>
+        </If>
+        <If when={nav.active()}>
+          {(hit) => {
+            const data = () => {
+              const item = preview();
+              return item && item.key === id(hit()) ? item : null;
+            };
+            return (
+              <SearchPreview
+                hit={hit()}
+                text={data()?.text}
+                loading={!data()?.text && !data()?.error}
+                error={data()?.error}
+                wrap={wrap()}
+                toggleWrap={toggleWrap}
+                fill
+              />
+            );
+          }}
+        </If>
+      </View>
     </>
   );
 }
@@ -477,7 +513,7 @@ export function SearchPreview(p: {
       style={{
         backgroundColor: colors().sidebar,
         flexShrink: p.fill ? undefined : 0,
-        flex: p.fill ? 3 : undefined,
+        flex: p.fill ? 1 : undefined,
         minHeight: p.fill ? 0 : undefined,
         height: p.fill ? undefined : 220,
       }}

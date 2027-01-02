@@ -1,7 +1,9 @@
-import { mount, View } from "nsh";
+import { useTestStorage } from "../src/settings/storage";
+import { mount, View, Storage } from "nsh";
 import { Workbench } from "../src/repository/workbench";
 import { RepositorySearch } from "../src/repository/RepositorySearch";
 
+useTestStorage(Storage);
 mount(() => {
   const w = new Workbench({ root: "/tmp/search-preview", name: "test", version: "" });
   const options = { ...w.searchOptions(), query: "sample" };
