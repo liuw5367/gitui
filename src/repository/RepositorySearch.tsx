@@ -1,5 +1,6 @@
 import { PaletteField, paletteField, SearchModes, type ChangeMode } from "./SearchModes";
 import { Empty, EmptyHeader, EmptyTitle, Input } from "nsh-ui";
+import { Input as SearchInput } from "nsh/base";
 import { keymap, effect, cleanup, computed, List, signal, View } from "nsh";
 import { colors } from "../design/theme";
 import { searchRepository, type SearchHit, type SearchOptions } from "../git/search";
@@ -166,7 +167,7 @@ export function RepositorySearch(p: {
             680,
             190 +
               (rows().length ? 40 + Math.max(...rows().map((hit) => hit.context.length)) * 19 : 0) +
-              rows().length * 34 +
+              rows().length * 30 +
               groups().size * 42,
           ),
           maxHeight: "84%",
@@ -179,7 +180,7 @@ export function RepositorySearch(p: {
         </If>
         <View class="flex-row items-center gap-2">
           <PaletteField>
-            <Input
+            <SearchInput
               autoFocus
               selectTextOnFocus
               accessibilityLabel={key}
@@ -287,7 +288,7 @@ export function RepositorySearch(p: {
           onViewableItemsChange={(e) => nav.visible(e.viewableItems)}
         >
           {(hit) => (
-            <View>
+            <View style={{ paddingBottom: 2 }}>
               <If when={groups().get(hit().path)?.first === hit()}>
                 <View
                   class="px-2 py-1 mt-2 mb-1 flex-row items-center gap-2 rounded-md"
@@ -325,7 +326,7 @@ export function RepositorySearch(p: {
                   else nav.select(hit());
                 }}
                 style={{
-                  height: 34,
+                  height: 28,
                   backgroundColor: hit() === nav.active() ? colors().selected : undefined,
                 }}
               >
