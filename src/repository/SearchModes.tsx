@@ -72,15 +72,10 @@ export function SearchModes(p: { mode: Mode; change: (mode: Mode) => void; short
 }
 export type ChangeMode = (mode: Mode, query: string) => void;
 
-// 三个搜索模式共用弹层尺寸，切换标签或结果数量变化时不改变窗口高度。
+// 三个搜索模式共用弹层外观；位置与尺寸由 SearchPalette 计算并持久化。
 export function paletteSurface() {
   return {
     ...surface("popover"),
-    left: "16%",
-    right: "16%",
-    top: 54,
-    height: "60%",
-    maxHeight: "84%",
     boxShadow: "0 4px 18px oklch(0 0 0 / 16%)",
   } as const;
 }
