@@ -70,7 +70,7 @@ Dialog 不自动聚焦第一个按钮，避免主操作不可用时回车触发�
 
 外观、Git、性能、代码、差异和工具设置中的普通分组使用 nsh-ui Card 的表面及间距。通用设置的更新卡片也使用同一组件。固定高度的编辑器预览、可展开的许可内容和带独立滚动的仓库设置保留各自布局，表面使用 Card 令牌。Gallery 的 Controls / Cards & overlays 可检查卡片、对话框和弹出层，以及当前主题的间距值。
 
-Gallery 的 Foundations / Control density 顶部使用应用级外观预览，下面展示当前外观和 Compact、Default、Relaxed 三种局部主题。应用级预览会暂时影响其他窗口，离开该页或点击 Restore appearance 后恢复进入时的外观。局部示例的输入和选择状态独立。预览不保存设置。
+Gallery 的 Foundations / Control density 顶部使用应用级外观预览，下面展示当前外观和 Compact、Default、Relaxed 三种局部主题。应用级预览会暂时影响其他窗口，离开该页或点击 Restore appearance 后恢复预览前的外观。设置打开时接管外观和明暗，Gallery 预览控件禁用，设置关闭后可继续预览。其他来源更新外观后，Gallery 不会用旧值覆盖。局部示例的输入和选择状态独立。预览不保存设置。
 
 复选框使用 nsh-ui Checkbox 的尺寸、状态和焦点样式。`src/ui/Check.tsx` 封装常用标签和提示，文件树及差异列表直接使用同一控件并保留行布局。标签可点击，同行选项和提交区的换行间距由容器控制。Gallery 提供三态、禁用和暂存弹窗示例，Control states 可对照开关的普通、选中和禁用状态。
 
@@ -83,13 +83,14 @@ Gallery 的 Foundations / Control density 顶部使用应用级外观预览，�
 3. 在 Commit Graph 选中一行，用 Tab 移入和移出列表，检查活动选中、非活动选中、悬停和键盘焦点。到 Control states 检查禁用和加载状态。打开 Cards & overlays，先打开对话框内的浮层，连续按 Esc，确认先关闭浮层再关闭对话框，焦点回到触发控件。
 4. 将 Gallery 窗口缩至允许的最小宽度，打开 Navigation & tabs。依次点击 Narrow sidebar、Use icon sidebar、Widen sidebar，核对工作区选择保留，文档工具栏在窄态隐藏 Split，恢复宽度后恢复选择。检查 Settings navigation 的方向键切换及禁用状态。
 5. 点击 Restore appearance，核对外观回到进入页面时的值。再次调整密度后切换到 Colors，再返回 Control density，确认自动恢复。关闭 Gallery，确认应用恢复设置中的明暗选择。预览不会保存设置。
+6. 打开 Gallery 并预览密度和明暗，再从主窗口打开设置。确认 Gallery 预览控件禁用，设置从已保存值开始。修改设置中的外观和明暗，关闭 Gallery，再关闭设置。重新打开 Gallery 核对新值。也可先关闭设置，再离开 Gallery 预览页，确认新值保留。
 
 需要验证 Theme Studio 导出的主题时，先备份根目录的 `theme.json`，将导出文件放到该位置并重新启动开发宿主。按步骤 1～4 检查控件、设置导航和工作区。验证后用备份恢复文件并重新启动，再核对 Colors 和 Control density 的基准值。保留主题中的 `control-height` 和 `text-control` 基准及派生变量关系。
 
 需要自动回归时，在仓库根目录运行以下原生用例。焦点和布局仍需在图形桌面按上述步骤检查。
 
 ```sh
-CARGO_NET_OFFLINE=true sh scripts/nsh.sh test tests/GalleryAppearance.test.tsx tests/GalleryNavigation.test.tsx tests/WorkspacePresentation.test.tsx tests/Surfaces.test.tsx --target macos
+CARGO_NET_OFFLINE=true sh scripts/nsh.sh test tests/GalleryAppearance.test.tsx tests/GalleryOverlap.test.tsx tests/GalleryNavigation.test.tsx tests/WorkspacePresentation.test.tsx tests/Surfaces.test.tsx --target macos
 ```
 
 ## 滚动容器与滚动条

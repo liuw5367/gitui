@@ -46,6 +46,9 @@ import { frequencies, type Frequency } from "./schedule";
 import { checkRelease, checkingRelease, openRepository, version } from "./release";
 
 export function SettingsPanel(p: { close: () => void; open: (path: string) => void }) {
+  // 设置接管外观预览时从已保存值开始，清除 Gallery 的临时预览。
+  setColorScheme(settings().scheme);
+  appearance.set(settings().appearance);
   const page = signal(initialPage());
   const draft = signal(settings());
   const code = signal(codeStyle());

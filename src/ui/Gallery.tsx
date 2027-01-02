@@ -31,6 +31,7 @@ import { ResetPaths } from "./ResetPaths";
 import { BlameGallery } from "./BlameGallery";
 import { monoFamily, windows } from "../platform";
 import { settings } from "../settings/store";
+import { settingsOpen } from "../settings/shortcuts";
 import { DocumentModes, type DocumentMode } from "./files/DocumentModes";
 import { ControlStates } from "./ControlStates";
 import { SegmentsComparison } from "./gallery/SegmentsComparison";
@@ -59,7 +60,7 @@ import type { Change } from "../git/parse";
 import { FileTree } from "./files/FileTree";
 import { Feedback, FeedbackExamples } from "./Feedback";
 import { Selectable } from "./Copy";
-import { cleanup, colorScheme, setColorScheme, signal, Scroll, Text, View } from "nsh";
+import { cleanup, colorScheme, effect, setColorScheme, signal, Scroll, Text, View } from "nsh";
 import { Window } from "nsh/desktop";
 import { colors, glyph, layout, transition, type, type Tone } from "../design/theme";
 import { Button, Hint, Label, ListStatus, FilterField, searchStyle, Segments } from "./Controls";
@@ -778,14 +779,27 @@ export function Gallery() {
   const page = signal<(typeof pages)[number]>(pages[0]);
   const search = signal("");
   const composing = signal(false);
-  let previewScheme = false;
+  let previewScheme:
+    | { value: "light" | "dark"; saved: ReturnType<typeof settings>["scheme"] }
+    | undefined;
   function toggleScheme() {
-    previewScheme = true;
-    setColorScheme(colorScheme() === "dark" ? "light" : "dark");
+    if (settingsOpen()) return;
+    const value = colorScheme() === "dark" ? "light" : "dark";
+    previewScheme = { value, saved: settings().scheme };
+    setColorScheme(value);
   }
-  // Gallery 的预览使用宿主全局外观，关闭时恢复设置中的选择。
+  // 设置打开后接管明暗，Gallery 关闭时不再恢复旧预览。
+  effect(() => {
+    if (settingsOpen()) previewScheme = undefined;
+  });
   cleanup(() => {
-    if (previewScheme) setColorScheme(settings().scheme);
+    if (
+      previewScheme &&
+      !settingsOpen() &&
+      settings().scheme === previewScheme.saved &&
+      colorScheme() === previewScheme.value
+    )
+      setColorScheme(settings().scheme);
   });
   const matches = () =>
     pages.filter((item) => {
@@ -868,6 +882,7 @@ export function Gallery() {
           <Button
             label={colorScheme() === "dark" ? "Switch to light" : "Switch to dark"}
             icon="Palette"
+            disabled={settingsOpen()}
             action={toggleScheme}
           />
         </View>
