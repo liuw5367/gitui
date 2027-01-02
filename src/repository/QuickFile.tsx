@@ -1,10 +1,4 @@
-import {
-  PaletteField,
-  paletteField,
-  paletteSurface,
-  SearchModes,
-  type ChangeMode,
-} from "./SearchModes";
+import { PaletteField, paletteField } from "./SearchModes";
 import { shortPath } from "../ui/shortPath";
 import { listNavigation, pickerEscape } from "../ui/listNavigation";
 import { computed, List, signal, View } from "nsh";
@@ -61,7 +55,6 @@ export function fileQuery(files: Change[], value: string) {
 }
 export function QuickFile(p: {
   initialQuery?: string;
-  changeMode?: ChangeMode;
   loading: boolean;
   error?: string;
   retry: () => void;
@@ -69,6 +62,7 @@ export function QuickFile(p: {
   open: (f: Change, line: number | null) => void;
   recent?: string[];
   close: () => void;
+  onQuery?: (query: string) => void;
 }) {
   const query = signal(p.initialQuery ?? ""),
     target = computed(() => fileQuery(p.files, query())),
@@ -82,104 +76,95 @@ export function QuickFile(p: {
   );
   return (
     <>
-      <View
-        testID="palette-backdrop"
-        class="absolute inset-0"
-        style={{ backgroundColor: "transparent" }}
-        onPress={p.close}
-      />
-      <View class="absolute gap-2 p-3" style={paletteSurface()}>
-        <If when={p.changeMode}>
-          {(change) => <SearchModes mode="Files" change={(mode) => change()(mode, query())} />}
-        </If>
-        <PaletteField>
-          <Input
-            autoFocus
-            accessibilityLabel="Find file by name"
-            style={paletteField()}
-            placeholder={t("File name or path:line")}
-            value={query()}
-            onChange={(e) => {
-              query.set(e.value);
-              nav.reset();
+      <PaletteField>
+        <Input
+          autoFocus
+          accessibilityLabel="Find file by name"
+          style={paletteField()}
+          placeholder={t("File name or path:line")}
+          value={query()}
+          onChange={(e) => {
+            query.set(e.value);
+            p.onQuery?.(e.value);
+            nav.reset();
+          }}
+          onCompositionChange={(e) => composing.set(e.composing)}
+          onFocus={nav.onFocus}
+          onBlur={nav.onBlur}
+          onSubmit={() => {
+            const f = nav.active();
+            if (f && !composing()) p.open(f, target().line);
+          }}
+        />
+      </PaletteField>
+      <If when={p.loading}>
+        <Label text={t("Loading…")} tone="muted" />
+      </If>
+      <If when={!p.loading && p.error}>
+        <View class="flex-row items-center gap-2" selectable>
+          <Label text={p.error ?? ""} tone="negative" grow />
+          <Button small label="Retry" action={p.retry} />
+        </View>
+      </If>
+      <If when={!p.loading && !p.error && !hits().length}>
+        <View class="flex-row items-center justify-between">
+          <ListStatus filtered={!!query().trim()} empty="No files" noMatch="No matching files" />
+          <If when={query().trim()}>
+            <Button
+              small
+              label="Clear"
+              action={() => {
+                query.set("");
+                p.onQuery?.("");
+                nav.reset();
+              }}
+            />
+          </If>
+        </View>
+      </If>
+      <List
+        class="flex-1 min-h-0"
+        each={hits()}
+        keyExtractor={(file) => file.path}
+        estimatedItemSize={34}
+        ref={(node) => nav.bind(node)}
+        onViewableItemsChange={(e) => nav.visible(e.viewableItems)}
+      >
+        {(file) => (
+          <View
+            class="flex-row items-center gap-2 px-2 rounded-md hover:bg-black/5 dark:hover:bg-white/10"
+            role="button"
+            accessibilityLabel={"Open " + file().path}
+            testID={file().path === nav.active()?.path ? "active-search-result" : undefined}
+            tooltip={<Hint literal label={file().path} />}
+            onPress={() => p.open(file(), target().line)}
+            style={{
+              height: 34,
+              backgroundColor: file().path === nav.active()?.path ? colors().selected : undefined,
             }}
-            onCompositionChange={(e) => composing.set(e.composing)}
-            onFocus={nav.onFocus}
-            onBlur={nav.onBlur}
-            onSubmit={() => {
-              const f = nav.active();
-              if (f && !composing()) p.open(f, target().line);
-            }}
-          />
-        </PaletteField>
-        <If when={p.loading}>
-          <Label text={t("Loading…")} tone="muted" />
-        </If>
-        <If when={!p.loading && p.error}>
-          <View class="flex-row items-center gap-2" selectable>
-            <Label text={p.error ?? ""} tone="negative" grow />
-            <Button small label="Retry" action={p.retry} />
-          </View>
-        </If>
-        <If when={!p.loading && !p.error && !hits().length}>
-          <View class="flex-row items-center justify-between">
-            <ListStatus filtered={!!query().trim()} empty="No files" noMatch="No matching files" />
-            <If when={query().trim()}>
-              <Button
-                small
-                label="Clear"
-                action={() => {
-                  query.set("");
-                  nav.reset();
-                }}
-              />
+          >
+            <Icon name={fileIcon(file())} size={16} color={colors().muted} />
+            <Label
+              bold
+              text={file().path.slice(file().path.lastIndexOf("/") + 1)}
+              textOverflow="ellipsis-middle"
+            />
+            <Label
+              grow
+              size="meta"
+              tone="muted"
+              textOverflow="ellipsis-middle"
+              text={shortPath(file().path.slice(0, file().path.lastIndexOf("/") + 1))}
+            />
+            <If when={target().line}>
+              {(line) => <Label size="meta" tone="muted" text={":" + line()} />}
+            </If>
+            <If when={!query() && p.recent?.includes(file().path)}>
+              <Icon name="RotateCcwClock" size={12} color={colors().muted} />
             </If>
           </View>
-        </If>
-        <List
-          class="flex-1 min-h-0"
-          each={hits()}
-          keyExtractor={(file) => file.path}
-          estimatedItemSize={34}
-          ref={(node) => nav.bind(node)}
-          onViewableItemsChange={(e) => nav.visible(e.viewableItems)}
-        >
-          {(file) => (
-            <View
-              class="flex-row items-center gap-2 px-2 rounded-md hover:bg-black/5 dark:hover:bg-white/10"
-              role="button"
-              accessibilityLabel={"Open " + file().path}
-              testID={file().path === nav.active()?.path ? "active-search-result" : undefined}
-              tooltip={<Hint literal label={file().path} />}
-              onPress={() => p.open(file(), target().line)}
-              style={{
-                height: 34,
-                backgroundColor: file().path === nav.active()?.path ? colors().selected : undefined,
-              }}
-            >
-              <Icon name={fileIcon(file())} size={16} color={colors().muted} />
-              <Label
-                bold
-                text={file().path.slice(file().path.lastIndexOf("/") + 1)}
-                textOverflow="ellipsis-middle"
-              />
-              <Label
-                grow
-                size="meta"
-                tone="muted"
-                textOverflow="ellipsis-middle"
-                text={shortPath(file().path.slice(0, file().path.lastIndexOf("/") + 1))}
-              />
-              <If when={target().line}>
-                {(line) => <Label size="meta" tone="muted" text={":" + line()} />}
-              </If>
-              <If when={!query() && p.recent?.includes(file().path)}>
-                <Icon name="RotateCcwClock" size={12} color={colors().muted} />
-              </If>
-            </View>
-          )}
-        </List>
-      </View>
+        )}
+      </List>
     </>
   );
 }

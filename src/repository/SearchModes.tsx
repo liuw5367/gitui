@@ -14,7 +14,7 @@ const modes = {
   Files: "quickFile",
   Text: "repositorySearch",
 } as const;
-type Mode = keyof typeof modes;
+export type Mode = keyof typeof modes;
 
 // 切换模式不覆盖进入面板前的焦点。收起旧视图后再获取当前可执行命令。
 export function openSearchMode(w: Workbench, mode: Mode, query = "") {
@@ -81,7 +81,7 @@ export function paletteSurface() {
     top: 54,
     height: "60%",
     maxHeight: "84%",
-    boxShadow: [{ x: 0, y: 4, blur: 18, color: "oklch(0 0 0 / 16%)" }],
+    boxShadow: "0 4px 18px oklch(0 0 0 / 16%)",
   } as const;
 }
 

@@ -10,6 +10,7 @@ import { MergeViewer } from "./MergeViewer";
 import { Reflog } from "./Reflog";
 import { ActionPicker } from "./ActionPicker";
 import { openSearchMode } from "./SearchModes";
+import { SearchPalette } from "./SearchPalette";
 import { command } from "../settings/commands";
 import { FeedbackContext } from "../ui/Feedback";
 import { shortcut, shortcutLabel } from "../settings/shortcuts";
@@ -105,6 +106,8 @@ export function Workspace(p: {
   const maximized = signal(false);
   const contentHeight = signal(0);
   const contentWidth = signal(0);
+  const paletteCompact = signal(false);
+  const paletteMode = () => (p.w.actionChoices() ? "Commands" : p.w.quickFile() ? "Files" : "Text");
   const consoleSize = splitPreference("layout.consoleHeight", 0, 120, 4096);
   const heightLimit = () => Math.max(0, Math.min(contentHeight() * 0.7, contentHeight() - 160));
   const consoleHeight = () =>
@@ -263,48 +266,57 @@ export function Workspace(p: {
                 <ConflictReview w={w} />
               </If>
               <If when={w.moveDialog()}>{(req) => <MoveList w={w} request={req()} />}</If>
-              <If when={w.actionChoices()}>
-                {(rows) => (
-                  <ActionPicker
-                    initialQuery={w.paletteQuery}
-                    changeMode={(mode, query) => openSearchMode(w, mode, query)}
-                    ranked
-                    label="Find Action"
-                    rows={rows()}
-                    close={() => {
-                      w.actionChoices.set(null);
-                      w.restoreFocus();
-                    }}
-                  />
-                )}
-              </If>
-              <If when={w.searchOpen()}>
-                <RepositorySearch
-                  initialQuery={w.paletteQuery}
-                  changeMode={(mode, query) => openSearchMode(w, mode, query)}
+              <If when={!!w.actionChoices() || w.searchOpen() || w.quickFile()}>
+                <SearchPalette
+                  mode={paletteMode()}
                   w={w}
-                />
-              </If>
-              <If when={w.quickFile()}>
-                <QuickFile
-                  initialQuery={w.paletteQuery}
-                  changeMode={(mode, query) => openSearchMode(w, mode, query)}
-                  loading={w.busy().includes("Working files")}
-                  error={w.errors()["Working files"]}
-                  retry={() => w.loadWorkingFiles()}
-                  files={recentFirst(w.workingFiles(), w.recentFiles())}
-                  recent={w.recentFiles()}
-                  open={(file, line) => {
-                    w.closeQuickFile();
-                    if (w.files().some((f) => f.path === file.path && f.source === "conflict"))
-                      w.showInChanges(file.path);
-                    else w.openEditor(file.path, line);
-                  }}
-                  close={() => {
-                    w.closeQuickFile();
-                    w.restoreFocus();
-                  }}
-                />
+                  compact={paletteCompact}
+                  change={(mode, query) => openSearchMode(w, mode, query)}
+                >
+                  <If when={w.actionChoices()}>
+                    {(rows) => (
+                      <ActionPicker
+                        initialQuery={w.paletteQuery}
+                        ranked
+                        label="Find Action"
+                        rows={rows()}
+                        close={() => {
+                          w.actionChoices.set(null);
+                          w.restoreFocus();
+                        }}
+                        onQuery={(query) => {
+                          w.paletteQuery = query;
+                        }}
+                      />
+                    )}
+                  </If>
+                  <If when={w.searchOpen()}>
+                    <RepositorySearch initialQuery={w.paletteQuery} w={w} />
+                  </If>
+                  <If when={w.quickFile()}>
+                    <QuickFile
+                      initialQuery={w.paletteQuery}
+                      loading={w.busy().includes("Working files")}
+                      error={w.errors()["Working files"]}
+                      retry={() => w.loadWorkingFiles()}
+                      files={recentFirst(w.workingFiles(), w.recentFiles())}
+                      recent={w.recentFiles()}
+                      open={(file, line) => {
+                        w.closeQuickFile();
+                        if (w.files().some((f) => f.path === file.path && f.source === "conflict"))
+                          w.showInChanges(file.path);
+                        else w.openEditor(file.path, line);
+                      }}
+                      close={() => {
+                        w.closeQuickFile();
+                        w.restoreFocus();
+                      }}
+                      onQuery={(query) => {
+                        w.paletteQuery = query;
+                      }}
+                    />
+                  </If>
+                </SearchPalette>
               </If>
               <If when={w.stashAction()}>{(req) => <StashConfirmation w={w} request={req()} />}</If>
               <SyncDialog w={w} />

@@ -646,6 +646,16 @@ export class Workbench extends Session {
     page: number;
     selected?: string;
   };
+  searchOptions = signal<SearchOptions>(
+    this.lastSearch?.options ?? {
+      query: "",
+      folder: "",
+      extension: "",
+      word: false,
+      matchCase: false,
+      untracked: false,
+    },
+  );
   editorHit?: SearchHit;
   quickFile = signal(false);
   private lastEditor: string | null = null;

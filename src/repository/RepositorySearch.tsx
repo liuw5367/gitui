@@ -1,10 +1,4 @@
-import {
-  PaletteField,
-  paletteField,
-  paletteSurface,
-  SearchModes,
-  type ChangeMode,
-} from "./SearchModes";
+import { PaletteField, paletteField } from "./SearchModes";
 import { Empty, EmptyHeader, EmptyTitle, Input } from "nsh-ui";
 import { Editor, Input as SearchInput, type EditorDecoration, type EditorRef } from "nsh/base";
 import { keymap, effect, cleanup, computed, List, signal, token, View } from "nsh";
@@ -14,7 +8,6 @@ import { openDocument } from "../git/editor";
 import { chinese, t } from "../settings/i18n";
 import * as Storage from "../settings/storage";
 import { codeStyle } from "../settings/code";
-import { Check } from "../ui/Check";
 import { Button, Hint, Label, ListStatus } from "../ui/Controls";
 import { listNavigation, pickerEscape } from "../ui/listNavigation";
 import { Icon } from "../ui/Icon";
@@ -24,25 +17,11 @@ import type { Workbench } from "./workbench";
 
 const wrapKey = "search.preview.wrap";
 
-export function RepositorySearch(p: {
-  initialQuery?: string;
-  changeMode?: ChangeMode;
-  w: Workbench;
-}) {
+export function RepositorySearch(p: { initialQuery?: string; w: Workbench }) {
   const w = p.w;
-  const compact = signal(false);
   const key = "Search in Repository";
   const previewKey = "Search preview";
-  const options = signal<SearchOptions>(
-    w.lastSearch?.options ?? {
-      query: "",
-      folder: "",
-      extension: "",
-      word: false,
-      matchCase: false,
-      untracked: false,
-    },
-  );
+  const options = w.searchOptions;
   const results = signal(w.lastSearch?.results);
   const page = signal(w.lastSearch?.page ?? 0);
   const rows = computed(() => results()?.hits.slice(page() * 50, page() * 50 + 50) ?? []);
@@ -167,17 +146,25 @@ export function RepositorySearch(p: {
         { when: "always", overFocused: true },
       );
   });
-  function update(patch: Partial<SearchOptions>) {
+  // 搜索条件提升到 Workbench，标签栏上的选项与输入区共用同一信号；变化时统一重置结果并排队搜索。
+  let appliedOptions = options();
+  effect(() => {
+    const current = options();
+    if (current === appliedOptions) return;
+    appliedOptions = current;
     w.cancel(key);
     previewCache.clear();
-    options.set({ ...options(), ...patch });
     results.set(undefined);
     error.set("");
     page.set(0);
     nav.reset();
-    w.lastSearch = { options: options(), page: 0 };
-    pending = !!options().query;
+    w.lastSearch = { options: current, page: 0 };
+    w.paletteQuery = current.query;
+    pending = !!current.query;
     schedule();
+  });
+  function update(patch: Partial<SearchOptions>) {
+    options.set({ ...options(), ...patch });
   }
   if (p.initialQuery && p.initialQuery !== options().query) update({ query: p.initialQuery });
   function search() {
@@ -232,204 +219,155 @@ export function RepositorySearch(p: {
   }
   return (
     <>
-      <View
-        testID="palette-backdrop"
-        class="absolute inset-0"
-        style={{ backgroundColor: "transparent" }}
-        onPress={close}
-      />
-      <View
-        class="absolute gap-2 p-3"
-        onLayout={(e) => compact.set(e.bounds.size.width < 680)}
-        style={paletteSurface()}
-      >
-        <View class="flex-row items-center gap-2">
-          <If when={p.changeMode}>
-            {(change) => (
-              <SearchModes mode="Text" change={(mode) => change()(mode, options().query)} />
-            )}
-          </If>
-          <View class="flex-1" />
-          <View class="flex-row items-center gap-2">
-            <Check
-              small
-              name="Match case"
-              hint="Match case"
-              label={compact() ? "Aa" : "Match case"}
-              checked={options().matchCase}
-              action={() => update({ matchCase: !options().matchCase })}
+      <View class="flex-row items-center gap-2">
+        <View style={{ flex: 3, minWidth: 0 }}>
+          <PaletteField>
+            <SearchInput
+              autoFocus
+              selectTextOnFocus
+              accessibilityLabel={key}
+              placeholder={t(key)}
+              style={paletteField()}
+              value={options().query}
+              onFocus={nav.onFocus}
+              onBlur={nav.onBlur}
+              onCompositionChange={(e) => composition(e.composing)}
+              onChange={(e) => update({ query: e.value })}
             />
-            <Check
-              small
-              name="Whole word"
-              hint="Whole word"
-              label={compact() ? (chinese() ? "全词" : "Word") : "Whole word"}
-              checked={options().word}
-              action={() => update({ word: !options().word })}
-            />
-            <Check
-              small
-              name="Include untracked"
-              hint="Include untracked"
-              label={compact() ? "Untracked" : "Include untracked"}
-              checked={options().untracked}
-              action={() => update({ untracked: !options().untracked })}
-            />
-            <If when={busy()}>
-              <Button label="Cancel" action={() => w.cancel(key)} />
-            </If>
-          </View>
+          </PaletteField>
         </View>
-        <View class="flex-row items-center gap-2">
-          <View style={{ flex: 3, minWidth: 0 }}>
-            <PaletteField>
-              <SearchInput
-                autoFocus
-                selectTextOnFocus
-                accessibilityLabel={key}
-                placeholder={t(key)}
-                style={paletteField()}
-                value={options().query}
-                onFocus={nav.onFocus}
-                onBlur={nav.onBlur}
-                onCompositionChange={(e) => composition(e.composing)}
-                onChange={(e) => update({ query: e.value })}
-              />
-            </PaletteField>
-          </View>
-          {filter("folder", "Relative folder", 2)}
-          {filter("extension", "File extension", 1)}
-        </View>
-        <If when={busy() || !!error()}>
-          <If when={!!error() && !busy()}>
-            <Button label="Retry" action={search} />
-          </If>
-          <ListStatus loading={busy()} error={error()} empty="No results" />
-        </If>
-        <If when={!busy() && !error() && !!results() && !rows().length}>
-          <Empty class="py-3">
-            <EmptyHeader>
-              <EmptyTitle>{t("No results")}</EmptyTitle>
-            </EmptyHeader>
-          </Empty>
-        </If>
-        <If when={rows().length}>
-          <View class="flex-row items-center gap-1">
-            <Label grow size="meta" tone="muted" text={summary()} />
-            <If when={(results()?.hits.length ?? 0) > 50}>
-              <Button
-                compact
-                small
-                icon="ArrowLeft"
-                label="Previous page"
-                disabled={!page()}
-                action={() => move(-1)}
-              />
-              <Label
-                size="meta"
-                text={page() + 1 + " / " + Math.ceil((results()?.hits.length ?? 0) / 50)}
-              />
-              <Button
-                compact
-                small
-                icon="ArrowRight"
-                label="Next page"
-                disabled={(page() + 1) * 50 >= (results()?.hits.length ?? 0)}
-                action={() => move(1)}
-              />
-            </If>
-          </View>
-        </If>
-        <If when={results()?.limited}>
-          <Label
-            size="meta"
-            tone="modified"
-            text={
-              chinese()
-                ? "仅显示前 1000 条结果，请缩小搜索范围"
-                : "Showing the first 1,000 matches. Narrow your search."
-            }
-          />
-        </If>
-        <List
-          class="flex-1 min-h-0"
-          estimatedItemSize={28}
-          each={rows()}
-          keyExtractor={id}
-          ref={(node) => nav.bind(node)}
-          onViewableItemsChange={(e) => nav.visible(e.viewableItems)}
-        >
-          {(hit) => (
-            <View>
-              <If when={groups().get(hit().path)?.first === hit()}>
-                <View
-                  class="px-2 py-1 mt-1 flex-row items-center gap-2 rounded-md"
-                  style={{ backgroundColor: colors().sidebar }}
-                  tooltip={<Hint literal label={hit().path} />}
-                >
-                  <Icon name="FileText" size={14} color={colors().muted} />
-                  <Label
-                    bold
-                    text={hit().path.slice(hit().path.lastIndexOf("/") + 1)}
-                    textOverflow="ellipsis-middle"
-                  />
-                  <Label
-                    grow
-                    size="meta"
-                    tone="muted"
-                    textOverflow="ellipsis-middle"
-                    text={shortPath(hit().path.slice(0, hit().path.lastIndexOf("/") + 1))}
-                  />
-                  <Label
-                    size="small"
-                    tone="muted"
-                    text={String(groups().get(hit().path)?.count ?? 0)}
-                  />
-                </View>
-              </If>
-              <View
-                class="flex-row items-center gap-2 px-2 rounded-md"
-                role="button"
-                accessibilityLabel={hit().path + ":" + hit().line}
-                testID={hit() === nav.active() ? "active-search-result" : undefined}
-                tooltip={<Hint literal label={hit().path} />}
-                onPress={(e) => {
-                  if (e.clickCount === 2) open(hit());
-                  else nav.select(hit());
-                }}
-                style={{
-                  height: 24,
-                  backgroundColor: hit() === nav.active() ? colors().selected : undefined,
-                }}
-              >
-                <View style={{ width: 40 }}>
-                  <Label mono size="meta" tone="muted" text={String(hit().line)} />
-                </View>
-                <MatchedText hit={hit()} />
-              </View>
-            </View>
-          )}
-        </List>
-        <If when={nav.active()}>
-          {(hit) => {
-            const data = () => {
-              const item = preview();
-              return item && item.key === id(hit()) ? item : null;
-            };
-            return (
-              <SearchPreview
-                hit={hit()}
-                text={data()?.text}
-                loading={!data()?.text && !data()?.error}
-                error={data()?.error}
-                wrap={wrap()}
-                toggleWrap={toggleWrap}
-                fill
-              />
-            );
-          }}
-        </If>
+        {filter("folder", "Relative folder", 2)}
+        {filter("extension", "File extension", 1)}
       </View>
+      <If when={busy() || !!error()}>
+        <If when={!!error() && !busy()}>
+          <Button label="Retry" action={search} />
+        </If>
+        <ListStatus loading={busy()} error={error()} empty="No results" />
+      </If>
+      <If when={!busy() && !error() && !!results() && !rows().length}>
+        <Empty class="py-3">
+          <EmptyHeader>
+            <EmptyTitle>{t("No results")}</EmptyTitle>
+          </EmptyHeader>
+        </Empty>
+      </If>
+      <If when={rows().length}>
+        <View class="flex-row items-center gap-1">
+          <Label grow size="meta" tone="muted" text={summary()} />
+          <If when={(results()?.hits.length ?? 0) > 50}>
+            <Button
+              compact
+              small
+              icon="ArrowLeft"
+              label="Previous page"
+              disabled={!page()}
+              action={() => move(-1)}
+            />
+            <Label
+              size="meta"
+              text={page() + 1 + " / " + Math.ceil((results()?.hits.length ?? 0) / 50)}
+            />
+            <Button
+              compact
+              small
+              icon="ArrowRight"
+              label="Next page"
+              disabled={(page() + 1) * 50 >= (results()?.hits.length ?? 0)}
+              action={() => move(1)}
+            />
+          </If>
+        </View>
+      </If>
+      <If when={results()?.limited}>
+        <Label
+          size="meta"
+          tone="modified"
+          text={
+            chinese()
+              ? "仅显示前 1000 条结果，请缩小搜索范围"
+              : "Showing the first 1,000 matches. Narrow your search."
+          }
+        />
+      </If>
+      <List
+        class="flex-1 min-h-0"
+        estimatedItemSize={28}
+        each={rows()}
+        keyExtractor={id}
+        ref={(node) => nav.bind(node)}
+        onViewableItemsChange={(e) => nav.visible(e.viewableItems)}
+      >
+        {(hit) => (
+          <View>
+            <If when={groups().get(hit().path)?.first === hit()}>
+              <View
+                class="px-2 py-1 mt-1 flex-row items-center gap-2 rounded-md"
+                style={{ backgroundColor: colors().sidebar }}
+                tooltip={<Hint literal label={hit().path} />}
+              >
+                <Icon name="FileText" size={14} color={colors().muted} />
+                <Label
+                  bold
+                  text={hit().path.slice(hit().path.lastIndexOf("/") + 1)}
+                  textOverflow="ellipsis-middle"
+                />
+                <Label
+                  grow
+                  size="meta"
+                  tone="muted"
+                  textOverflow="ellipsis-middle"
+                  text={shortPath(hit().path.slice(0, hit().path.lastIndexOf("/") + 1))}
+                />
+                <Label
+                  size="small"
+                  tone="muted"
+                  text={String(groups().get(hit().path)?.count ?? 0)}
+                />
+              </View>
+            </If>
+            <View
+              class="flex-row items-center gap-2 px-2 rounded-md"
+              role="button"
+              accessibilityLabel={hit().path + ":" + hit().line}
+              testID={hit() === nav.active() ? "active-search-result" : undefined}
+              tooltip={<Hint literal label={hit().path} />}
+              onPress={(e) => {
+                if (e.clickCount === 2) open(hit());
+                else nav.select(hit());
+              }}
+              style={{
+                height: 24,
+                backgroundColor: hit() === nav.active() ? colors().selected : undefined,
+              }}
+            >
+              <View style={{ width: 40 }}>
+                <Label mono size="meta" tone="muted" text={String(hit().line)} />
+              </View>
+              <MatchedText hit={hit()} />
+            </View>
+          </View>
+        )}
+      </List>
+      <If when={nav.active()}>
+        {(hit) => {
+          const data = () => {
+            const item = preview();
+            return item && item.key === id(hit()) ? item : null;
+          };
+          return (
+            <SearchPreview
+              hit={hit()}
+              text={data()?.text}
+              loading={!data()?.text && !data()?.error}
+              error={data()?.error}
+              wrap={wrap()}
+              toggleWrap={toggleWrap}
+              fill
+            />
+          );
+        }}
+      </If>
     </>
   );
 }
