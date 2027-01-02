@@ -505,7 +505,6 @@ function Preview(p: {
             <If when={!w.full() && !w.reading()}>
               <View
                 accessibilityLabel="Resize history"
-                class="hover:bg-black/5 dark:hover:bg-white/10"
                 hitSlop={{ top: 3, bottom: 3 }}
                 style={{ height: 1, cursor: "row-resize", justifyContent: "center" }}
                 onTouchStart={(e) => {

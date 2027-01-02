@@ -25,7 +25,7 @@ export function RepositorySearch(p: { initialQuery?: string; w: Workbench }) {
   const options = w.searchOptions;
   const split = splitPreference("search.preview.ratio", 0.4, 0.1, 0.9);
   const height = signal(0);
-  const dividerHeight = 7;
+  const dividerHeight = 1;
   const available = () => Math.max(0, height() - dividerHeight);
   // 小窗口优先留出一行命中和预览标题，缩放时保留用户选定的比例。
   const resultHeight = () => {
@@ -371,7 +371,7 @@ export function RepositorySearch(p: { initialQuery?: string; w: Workbench }) {
           <View
             accessibilityLabel="Resize search results"
             testID="search-divider"
-            class="justify-center hover:bg-black/5 dark:hover:bg-white/10"
+            hitSlop={{ top: 3, bottom: 3 }}
             style={{ height: dividerHeight, flexShrink: 0, cursor: "row-resize" }}
             onTouchStart={(e) => {
               split.begin();
@@ -509,7 +509,7 @@ export function SearchPreview(p: {
   return (
     <View
       testID="search-preview"
-      class="rounded-md overflow-hidden"
+      class="rounded-b-md overflow-hidden"
       style={{
         backgroundColor: colors().sidebar,
         flexShrink: p.fill ? undefined : 0,
