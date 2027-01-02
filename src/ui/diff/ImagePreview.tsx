@@ -218,6 +218,16 @@ export function ImagePreview(p: {
             tone="muted"
           />
           <If when={pair()}>
+            <If when={mode() === "Side by Side"}>
+              <Button
+                small
+                compact
+                icon="UnfoldVertical"
+                label="Sync pan"
+                selected={linked()}
+                action={view.toggleLinked}
+              />
+            </If>
             <Button
               small
               compact={narrow()}
@@ -241,19 +251,6 @@ export function ImagePreview(p: {
                 )
               }
             />
-            <If when={mode() === "Side by Side"}>
-              <Button
-                small
-                compact={narrow()}
-                icon={narrow() ? "UnfoldVertical" : undefined}
-                label="Sync pan"
-                selected={linked()}
-                action={() => {
-                  if (!linked()) offsets[1].set(offsets[0]());
-                  linked.set(!linked());
-                }}
-              />
-            </If>
           </If>
           <Button
             compact={narrow()}
@@ -288,6 +285,14 @@ export function ImageViewBar(p: { view: ImageView }) {
   return (
     <View class="flex-row items-center gap-1">
       <If when={v.pair()}>
+        <If when={v.mode() === "Side by Side"}>
+          <StatusIcon
+            icon="UnfoldVertical"
+            label="Sync pan"
+            selected={v.linked()}
+            onPress={v.toggleLinked}
+          />
+        </If>
         <StatusIcon
           icon={
             v.mode() === "Side by Side"
@@ -299,14 +304,6 @@ export function ImageViewBar(p: { view: ImageView }) {
           label={v.mode()}
           onPress={v.cycleMode}
         />
-        <If when={v.mode() === "Side by Side"}>
-          <StatusIcon
-            icon="UnfoldVertical"
-            label="Sync pan"
-            selected={v.linked()}
-            onPress={v.toggleLinked}
-          />
-        </If>
       </If>
       <StatusIcon
         icon={v.scale() ? "Maximize2" : "Square"}
