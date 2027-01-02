@@ -118,12 +118,14 @@ await app.waitUntil(()=>!app.count("id:search-modes"))
 await app.keyboard.press("mod+p")
 await app.waitFor("Find Action")
 SHOT palette-actions
+const itemHeight = app.layout("id:active-search-result")!.height;
 await app.type("Find Action","App")
 await app.press("id:search-modes >> Files")
 await app.waitFor("Find file by name")
 if(app.layout("Find file by name")!.y - (tabs.y + tabs.height) !== inputGap) throw Error("Files input gap differs from Commands")
 if(paletteHeight() !== palette) throw Error("Files palette height differs from Commands")
 await app.waitFor("Open src/shell/App.tsx")
+if(app.layout("id:active-search-result")!.height !== itemHeight) throw Error("Files item height differs from Commands")
 await app.waitUntil(()=>app.value("Find file by name")==="App")
 await app.clear("Find file by name")
 SHOT palette-files

@@ -123,10 +123,10 @@ export function QuickFile(p: {
         </View>
       </If>
       <List
-        class="flex-1 min-h-0"
+        class="flex-1"
         each={hits()}
         keyExtractor={(file) => file.path}
-        estimatedItemSize={34}
+        estimatedItemSize={30}
         ref={(node) => nav.bind(node)}
         onViewableItemsChange={(e) => nav.visible(e.viewableItems)}
       >
@@ -139,13 +139,12 @@ export function QuickFile(p: {
             tooltip={<Hint literal label={file().path} />}
             onPress={() => p.open(file(), target().line)}
             style={{
-              height: 34,
+              height: 30,
               backgroundColor: file().path === nav.active()?.path ? colors().selected : undefined,
             }}
           >
             <Icon name={fileIcon(file())} size={16} color={colors().muted} />
             <Label
-              bold
               text={file().path.slice(file().path.lastIndexOf("/") + 1)}
               textOverflow="ellipsis-middle"
             />
