@@ -34,6 +34,7 @@ import { DocumentModes, type DocumentMode } from "./files/DocumentModes";
 import { ControlStates } from "./ControlStates";
 import { SegmentsComparison } from "./gallery/SegmentsComparison";
 import { FormFieldsExample } from "./gallery/FormFieldsExample";
+import { SelectionMenusExample } from "./gallery/SelectionMenusExample";
 import { SurfacesExample } from "./gallery/SurfacesExample";
 import { DensityExample } from "./gallery/DensityExample";
 import { HintsExample } from "./gallery/HintsExample";
@@ -124,6 +125,14 @@ const pages = [
     name: "Inputs & fields",
     icon: "Box",
     hint: "Input, Field, InputGroup, NumberInput and Textarea",
+  },
+  {
+    id: "selection-menus",
+    group: "Controls",
+    layout: "scroll",
+    name: "Select & menus",
+    icon: "Box",
+    hint: "Select, MenuButton · search, empty, disabled, groups and checks",
   },
   {
     id: "segments-comparison",
@@ -937,6 +946,9 @@ export function Gallery() {
               </If>
               <If when={page().id === "form-fields"}>
                 <FormFieldsExample />
+              </If>
+              <If when={page().id === "selection-menus"}>
+                <SelectionMenusExample />
               </If>
               <If when={page().id === "surfaces"}>
                 <SurfacesExample />
