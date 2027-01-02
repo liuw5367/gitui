@@ -49,7 +49,7 @@ export function Theme(p: { value: Scheme; change: (v: Scheme) => void }) {
                               >
                                 <View
                                   class="m-1 rounded"
-                                  style={{ height: 9, backgroundColor: "#2780e7" }}
+                                  style={{ height: 9, backgroundColor: colors().accent }}
                                 />
                               </View>
                             </If>
