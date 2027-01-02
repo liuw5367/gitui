@@ -58,6 +58,12 @@ export function RepositorySearch(p: {
   });
   const error = signal("");
   const busy = () => w.busy().includes(key);
+  // 结果列表与预览各占一半高度；小结果集也保证预览内容不被压缩。
+  const previewHeight = () =>
+    rows().length ? 40 + Math.max(...rows().map((hit) => hit.context.length)) * 19 : 0;
+  const resultsHeight = () => rows().length * 30 + groups().size * 42;
+  const popupHeight = () =>
+    Math.min(680, 190 + Math.max(previewHeight() + resultsHeight(), previewHeight() * 2));
   const close = () => {
     w.searchOpen.set(false);
     w.restoreFocus();
@@ -163,13 +169,7 @@ export function RepositorySearch(p: {
           top: 54,
           left: "16%",
           right: "16%",
-          height: Math.min(
-            680,
-            190 +
-              (rows().length ? 40 + Math.max(...rows().map((hit) => hit.context.length)) * 19 : 0) +
-              rows().length * 30 +
-              groups().size * 42,
-          ),
+          height: popupHeight(),
           maxHeight: "84%",
         }}
       >
@@ -280,7 +280,7 @@ export function RepositorySearch(p: {
           />
         </If>
         <List
-          class="flex-1"
+          class="flex-1 min-h-0"
           estimatedItemSize={34}
           each={rows()}
           keyExtractor={id}
@@ -338,7 +338,7 @@ export function RepositorySearch(p: {
             </View>
           )}
         </List>
-        <If when={nav.active()}>{(hit) => <SearchPreview hit={hit()} />}</If>
+        <If when={nav.active()}>{(hit) => <SearchPreview hit={hit()} fill />}</If>
       </View>
     </>
   );
@@ -363,12 +363,17 @@ function MatchedText(p: { hit: SearchHit; preserveIndent?: boolean }) {
   );
 }
 
-export function SearchPreview(p: { hit: SearchHit }) {
+export function SearchPreview(p: { hit: SearchHit; fill?: boolean }) {
   return (
     <View
-      class="rounded-md py-1"
+      class={p.fill ? "rounded-md py-1 overflow-hidden" : "rounded-md py-1"}
       selectable
-      style={{ backgroundColor: colors().sidebar, flexShrink: 0 }}
+      style={{
+        backgroundColor: colors().sidebar,
+        flexShrink: p.fill ? undefined : 0,
+        flex: p.fill ? 1 : undefined,
+        minHeight: p.fill ? 0 : undefined,
+      }}
     >
       <View class="px-2 flex-row gap-2 items-center" style={{ height: 24 }}>
         <Icon name="FileText" size={14} color={colors().muted} />
