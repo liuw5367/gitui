@@ -29,6 +29,7 @@ import {
   setColorScheme,
   View,
   Scroll,
+  token,
   windowSize,
 } from "nsh";
 import { Input } from "nsh-ui";
@@ -291,8 +292,25 @@ export function SettingsPanel(p: { close: () => void; open: (path: string) => vo
                     action={() => folders.update((rows) => [...rows, folderRow("")])}
                   />
                 </View>
-                <Scroll style={{ maxHeight: 180, flexShrink: 1, marginRight: -12 }}>
-                  <View class="gap-2" style={{ paddingRight: 12 }}>
+                <Scroll
+                  style={{
+                    maxHeight: 180,
+                    flexShrink: 1,
+                    marginLeft: -token("ring-width"),
+                    marginTop: -token("ring-width"),
+                    marginBottom: -token("ring-width"),
+                    marginRight: -12,
+                  }}
+                >
+                  <View
+                    class="gap-2"
+                    style={{
+                      paddingLeft: token("ring-width"),
+                      paddingTop: token("ring-width"),
+                      paddingBottom: token("ring-width"),
+                      paddingRight: 12,
+                    }}
+                  >
                     <Each of={folders()}>
                       {(row, i) => (
                         <View class="flex-row gap-2 items-center">
