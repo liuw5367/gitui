@@ -7,7 +7,6 @@ import { openDirectory } from "../reveal";
 import { FileDialog } from "./WorkingFileActions";
 import { t } from "../settings/i18n";
 import { MergeViewer } from "./MergeViewer";
-import { CommitReview } from "./CommitReview";
 import { Reflog } from "./Reflog";
 import { ActionPicker } from "./ActionPicker";
 import { openSearchMode } from "./SearchModes";
@@ -26,7 +25,6 @@ import { RevisionDialog } from "./RevisionDialog";
 import { MoveList } from "./MoveList";
 import { StashConfirmation } from "./StashManager";
 import { RewriteDialog, RestoreDialog } from "./RewriteDialog";
-import { LinePicker } from "./LinePicker";
 import { Recovery } from "./Recovery";
 import { SyncMenu, SyncDialog } from "./Sync";
 import { BranchDialog } from "./BranchPicker";
@@ -309,14 +307,6 @@ export function Workspace(p: {
               <RestoreDialog w={w} />
               <If when={w.historyMerge()}>
                 <HistoryResolution w={w} />
-              </If>
-              <If when={w.review()}>
-                {(r) => (
-                  <CommitReview w={w} amend={r().amend} message={r().message} edit={r().edit} />
-                )}
-              </If>
-              <If when={w.lines()}>
-                <LinePicker w={w} />
               </If>
               <If when={w.rewrite()}>{(req) => <RewriteDialog w={w} request={req()} />}</If>
               <If when={errorsOpen()}>
@@ -739,8 +729,6 @@ function SessionToolbar(
         else if (w.version()) w.version.set(null);
         else if (w.conflictReview() || w.moveDialog() || w.actionChoices() || w.reflog()) return;
         else if (w.quickFile()) w.closeQuickFile();
-        else if (w.review()) w.review.set(null);
-        else if (w.lines()) w.lines.set(false);
         else if (w.discard().length) w.discard.set([]);
         else if (w.filtering()) {
           transition();

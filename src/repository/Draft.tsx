@@ -7,7 +7,6 @@ import { draftHeight } from "./draftHeight";
 import type { InputRef } from "nsh/types";
 import { prefixes, commitPrefix, withPrefix } from "./commitPrefix";
 import { ChangeStats } from "../ui/files/ChangeStats";
-import { Icon } from "../ui/Icon";
 import { parsePatch } from "../git/partial";
 import { identity } from "../ui/files/tree";
 
@@ -20,10 +19,9 @@ import { settings } from "../settings/store";
 import { chinese, t } from "../settings/i18n";
 import { commit, upstream } from "../git/write";
 import { CommitMessage } from "../ui/CommitMessage";
-import { Button, Label, Hint } from "../ui/Controls";
+import { Button, Label } from "../ui/Controls";
 import { effect, untracked, cleanup, computed, View, signal } from "nsh";
 import * as Storage from "../settings/storage";
-import { colors } from "../design/theme";
 import type { Workbench } from "./workbench";
 
 // 目录、分组组成稳定键，快速切换时不能把迟到结果写给其他分组。
@@ -201,7 +199,7 @@ export function Draft(p: { w: Workbench; group: string; groupCheck: GroupCheck |
     !!amend() &&
     !!w.commitState() &&
     (amend() !== w.commitState()?.head || amendBranch() !== w.commitState()?.branch);
-  function reason(preview = false) {
+  function reason() {
     if (staleAmend())
       return chinese() ? "HEAD 已变化，请重新选择修订" : "HEAD changed. Select Amend again.";
     if (!w.commitState()) return chinese() ? "请先刷新更改" : "Refresh changes first";
@@ -209,11 +207,7 @@ export function Draft(p: { w: Workbench; group: string; groupCheck: GroupCheck |
       return chinese() ? "请先解决冲突" : "Resolve conflicts first";
     if (w.pending())
       return chinese() ? "请先完成当前 Git 操作" : "Finish the current Git operation";
-    if (
-      preview
-        ? w.writing()
-        : !w.canNavigate() || w.busy().includes("Changes") || w.busy().includes("Amend")
-    )
+    if (!w.canNavigate() || w.busy().includes("Changes") || w.busy().includes("Amend"))
       return chinese() ? "请等待当前操作完成" : "Wait for the current operation";
     if (!amend() && !included().length)
       return w.lists().staging
@@ -223,10 +217,9 @@ export function Draft(p: { w: Workbench; group: string; groupCheck: GroupCheck |
         : chinese()
           ? "请先勾选文件"
           : "Check files first";
-    if (!preview && !text().trim()) return chinese() ? "请输入提交信息" : "Enter a commit message";
+    if (!text().trim()) return chinese() ? "请输入提交信息" : "Enter a commit message";
     return "";
   }
-  const canReview = () => !reason(true);
   const disabled = () => !!reason();
   // 强推保存选择时的上游和租约，确认提交警告时也不能换成新的远端目标。
   type CommitSync = "push" | SyncRequest | null;
@@ -237,7 +230,6 @@ export function Draft(p: { w: Workbench; group: string; groupCheck: GroupCheck |
   function submitMode(sync: CommitSync, acknowledged = "") {
     if (disabled()) return;
     const plan = w.planCommit(amend());
-    const reviewed = w.reviewed();
     const message = text();
     flush();
     const target = amend(),
@@ -258,7 +250,6 @@ export function Draft(p: { w: Workbench; group: string; groupCheck: GroupCheck |
       await commit(git, plan, {
         message,
         skip: bypass,
-        reviewed,
         inspectTree: async (tree) => {
           const items = await commitWarnings(git, plan.state.head, tree, w.fileDrafts);
           const key = JSON.stringify([
@@ -348,17 +339,7 @@ export function Draft(p: { w: Workbench; group: string; groupCheck: GroupCheck |
             />
           )}
         </If>
-        <View
-          role="button"
-          accessibilityLabel="Commit preview"
-          tooltip={<Hint label={reason(true) || t("Commit preview")} />}
-          disabled={!canReview()}
-          class="flex-1 flex-row items-center gap-1 rounded-md hover:bg-black/5 dark:hover:bg-white/10"
-          style={{ height: 24 }}
-          onPress={() => {
-            if (canReview()) w.review.set({ amend: amend(), message: text, edit });
-          }}
-        >
+        <View class="flex-1 flex-row items-center gap-1" style={{ height: 24 }}>
           <If when={!w.lists().staging && p.group !== "default"}>
             <View style={{ maxWidth: "35%" }}>
               <Label
@@ -387,9 +368,6 @@ export function Draft(p: { w: Workbench; group: string; groupCheck: GroupCheck |
           />
           <If when={!!included().length && totals().known}>
             <ChangeStats summary added={totals().added} deleted={totals().deleted} />
-          </If>
-          <If when={canReview()}>
-            <Icon name="GitCompare" color={colors().muted} size={14} />
           </If>
         </View>
         <MenuTrigger
@@ -437,7 +415,7 @@ export function Draft(p: { w: Workbench; group: string; groupCheck: GroupCheck |
         }}
         label="Draft"
         placeholder={
-          canReview() && !text().trim()
+          !text().trim()
             ? chinese()
               ? "请输入提交信息"
               : "Enter a commit message"
@@ -531,8 +509,9 @@ export function Draft(p: { w: Workbench; group: string; groupCheck: GroupCheck |
                 id: String(i),
                 label: [item.path, t(item.reason)].filter(Boolean).join(" · "),
               }))}
-              onSelect={() => {
-                if (canReview()) w.review.set({ amend: amend(), message: text, edit });
+              onSelect={(event) => {
+                const item = entry().items[Number(event.id)];
+                if (item?.path) w.showInChanges(item.path);
               }}
             />
             <View class="flex-row items-center gap-1">

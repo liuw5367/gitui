@@ -108,7 +108,7 @@ python3 scripts/integration/run.py editor external manage  # 外部修改、草�
 python3 scripts/integration/run.py file_operations     # 在临时目录验证重名、文件替换与废纸篓操作
 python3 scripts/integration/run.py blob_export         # 历史对象原始字节、只读副本和禁止覆盖
 python3 scripts/integration/run.py media               # 透明图、冲突版本、暂存图片与真实索引保护
-python3 scripts/integration/run.py rewrite preview_tree stale_review  # 待提交树与过期预览保护
+python3 scripts/integration/run.py rewrite commit_tree commit_parts  # 提交范围与部分提交
 python3 scripts/integration/run.py branches tag-order  # 只跑分支模块的标签排序
 python3 scripts/integration/run.py rewrite cherry conflict
 python3 scripts/integration/run.py all                 # 全部常规模块与页面场景
@@ -130,13 +130,13 @@ python3 scripts/performance/memory.py --cycles 30
 
 压力模式额外切换提交 100 次、仓库 20 次。`large.py` 检查历史搜索及快照末尾的文件读取，`memory.py` 在独立应用副本中采样。更多场景和结果见[性能说明](performance.md)。
 
-`python3 scripts/integration/run.py rewrite commit_parts amend_lines` 在临时仓库检查部分块、部分行、外部暂存、钩子拒绝、Amend 和预览结果。提交后对照 HEAD、暂存内容、工作树和临时索引清理。
+`python3 scripts/integration/run.py rewrite commit_parts amend_lines single_line_commit` 在临时仓库检查部分块、单行选择、外部暂存、钩子拒绝和 Amend。提交后对照 HEAD、暂存内容、工作树和临时索引清理。
 
-`python3 scripts/integration/run.py rewrite stale_review retry_push reject_message` 用临时仓库验证预览后文件被改、切到同 SHA 的另一分支、外部暂存、钩子改写后拒绝以及临时裸仓库首次拒绝推送后重试。检查本地只产生一个新提交。
+`python3 scripts/integration/run.py rewrite commit_tree retry_push reject_message` 用临时仓库验证提交范围、外部暂存、钩子拒绝以及临时裸仓库首次拒绝推送后重试。检查本地只产生一个新提交。
 
 `python3 scripts/integration/run.py change-lists file-menu write-commit write-actions` 覆盖批量新建并移动、活动列表草稿切换、刷新、Blame、暂存切换、提交和回滚。拖入未跟踪文件和目录后刷新，核对列表归属、Git 状态与真实索引树。
 
-`python3 scripts/integration/run.py rewrite preview_tree` 覆盖空仓库首提，随后同时预览和提交重命名、删除、二进制与新增文件。校验 HEAD 路径、最终索引树和临时文件清理。
+`python3 scripts/integration/run.py rewrite commit_tree` 覆盖空仓库首提，随后在 Changes 查看并提交重命名、删除、二进制与新增文件。校验 HEAD 路径、最终索引树和临时文件清理。
 
 `history-details` 还会检查检出分支、标签、包含分支的上下顺序，复制完整 SHA 和长正文展开。settings 在宽窗口验证中文历史日期列，窄窗口验证只有一个当前分支时的提交详情。
 
@@ -150,12 +150,12 @@ python3 scripts/performance/memory.py --cycles 30
 python3 scripts/integration/run.py settings branches
 python3 scripts/integration/run.py toolbar file-menu history
 python3 scripts/integration/run.py rewrite workspace_cycles mode_guard message_template
-python3 scripts/integration/run.py rewrite partial_lines direct_line dense direct commit_parts amend_lines push_parts
-python3 scripts/integration/run.py rewrite stale_review preview_tree independent_commit temp_failure reject_message retry_push
+python3 scripts/integration/run.py rewrite partial_lines direct_line dense direct commit_parts amend_lines single_line_commit push_parts
+python3 scripts/integration/run.py rewrite commit_tree independent_commit temp_failure reject_message retry_push
 python3 scripts/integration/run.py stress
 ```
 
-`workspace_cycles` 在同一窗口连续 20 轮打开部分行提交预览、返回 Changes、往返 Staging，检查每轮的草稿和选择，最后比较索引原始字节、工作区内容和提交数。`mode_guard` 在 Staging 中实际暂存文件，确认返回时不误用旧选行。
+`workspace_cycles` 在同一窗口连续 20 轮往返 Changes 和 Staging，检查每轮的草稿和选择，最后比较索引原始字节、工作区内容和提交数。`mode_guard` 在 Staging 中实际暂存文件，确认返回时不误用旧选行。
 
 性能探针按需传入本地 macOS 应用可执行文件。下例中 `ZARS_RUNNER` 为该文件的绝对路径。
 
@@ -176,7 +176,7 @@ python3 scripts/integration/run.py editor manage markdown basics guard guard-tab
 python3 scripts/integration/media.py
 ```
 
-菜单测试覆盖空查询、输入法组词、输入后方向键、单次 Esc、返回草稿继续编辑和保留底层 Commit。历史与文件菜单场景检查比较分支、筛选和消息搜索的取消。Markdown 场景覆盖分栏拖动、长文翻页、窄窗口、撤销重做、切换文件和只读历史版本。图片场景分别验证工作树、索引、提交预览、纯重命名、无效图片和冲突两侧。
+菜单测试覆盖空查询、输入法组词、输入后方向键、单次 Esc、返回草稿继续编辑和保留底层 Commit。历史与文件菜单场景检查比较分支、筛选和消息搜索的取消。Markdown 场景覆盖分栏拖动、长文翻页、窄窗口、撤销重做、切换文件和只读历史版本。图片场景分别验证工作树、索引、版本比较、纯重命名、无效图片和冲突两侧。
 
 ## Windows x64 试用包手动验收
 

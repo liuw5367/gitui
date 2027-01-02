@@ -418,39 +418,6 @@ export class Git {
     if (result.trim() !== "free") throw Error("Git index.lock exists. Commit was not started.");
   }
 
-  // write-tree 即使使用 --no-optional-locks 也可能回写缓存树。预览只操作独立副本，
-  // 保留真实索引中的 skip-worktree、intent-to-add、分离索引等信息。
-  async previewIndexTree() {
-    const script = `
-      ObjC.import("Foundation");
-      function run(args){
-        const fm=$.NSFileManager.defaultManager;
-        const attrs=fm.attributesOfItemAtPathError(args[0],null);
-        if(!attrs||attrs.isNil())return "missing";
-        if(ObjC.unwrap(attrs.objectForKey("NSFileType"))!=="NSFileTypeRegular"||
-           !fm.copyItemAtPathToPathError(args[0],args[1],null))throw Error("Cannot snapshot Git index");
-        return "copied";
-      }`;
-    return this.withTemporaryIndex(async (indexFile, root) => {
-      const state = windows
-        ? await this.execute(
-            "snapshot",
-            "git",
-            indexArgs("snapshot", root + "/index", indexFile),
-            {},
-          )
-        : await this.execute(
-            "snapshot",
-            "osascript",
-            ["-l", "JavaScript", "-e", script, root + "/index", indexFile],
-            {},
-          );
-      if (windows && !["missing", "copied"].includes(state.trim()))
-        throw Error("Cannot snapshot Git index");
-      if (state.trim() === "missing") await this.run(["read-tree", "--empty"], { indexFile });
-      return (await this.run(["write-tree"], { indexFile })).trim();
-    });
-  }
   async exportBlob(oid: string, name: string, dest: string) {
     checkName(name);
     // 只允许完整的 SHA-1 或 SHA-256 对象 ID，禁止引用、路径及参数。

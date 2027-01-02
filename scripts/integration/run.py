@@ -90,8 +90,7 @@ SCRIPTS = {
         "rewrite.py",
         [
             "temp_failure",
-            "preview_tree",
-            "stale_review",
+            "commit_tree",
             "retry_push",
             "reject_message",
             "independent_commit",
@@ -107,6 +106,7 @@ SCRIPTS = {
             "merge_pick",
             "blocked",
             "partial_lines",
+            "single_line_commit",
             "workspace_cycles",
             "mode_guard",
             "message_template",

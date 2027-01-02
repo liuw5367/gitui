@@ -307,8 +307,6 @@ export function diffActions(
   const busy = () =>
     !!w.writing() ||
     w.busy().includes("Changes") ||
-    !!w.review() ||
-    w.lines() ||
     (combined() && w.busy().some((task) => ["Diff", "Other Diff", "Staging Diff"].includes(task)));
   async function run(action: PartialAction | "Copy patch" | "Copy text") {
     const node = view,

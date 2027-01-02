@@ -7,13 +7,7 @@ import { openDocument as readRenamed } from "../git/editor";
 import { resolvedPatch, type HistoryMerge } from "../git/historyMerge";
 import { finishHistoryMerge, applyHistoryPatch, type HistoryPatch } from "../git/historyPatch";
 import { push, type PendingPush } from "../git/write";
-import {
-  checkState,
-  commitState,
-  type CommitState,
-  type ReviewedCommit,
-  type CommitPlan,
-} from "../git/commitScope";
+import { checkState, commitState, type CommitState, type CommitPlan } from "../git/commitScope";
 import { rangeDetails, fromBase, type Range } from "../git/range";
 import { graph, emptyBoundary, type GraphBoundary } from "../git/graph";
 import { readHistoryPage, type HistoryRequest } from "./historyPage";
@@ -104,8 +98,6 @@ export class Workbench extends Session {
       !this.rewrite() &&
       !this.restoring() &&
       !this.historyMerge() &&
-      !this.review() &&
-      !this.lines() &&
       !this.discard().length &&
       !this.promptOpen() &&
       !this.fileRequest() &&
@@ -894,9 +886,7 @@ export class Workbench extends Session {
     this.preview.set({});
     this.stagingDiff.set(null);
     this.otherDiff.set(null);
-    this.lineSelection.set(null);
     this.checkFiles(new Set());
-    this.review.set(null);
     this.commitState.set(null);
     this.retryPush.set(null);
     this.discard.set([]);
@@ -909,9 +899,6 @@ export class Workbench extends Session {
     this.branches.set([]);
   }
   commitState = signal<CommitState | null>(null);
-  review = signal<{ amend: string; message: () => string; edit: (value: string) => void } | null>(
-    null,
-  );
   commitFiles() {
     return this.lists().staging
       ? this.files().filter((f) => f.source === "index")
@@ -929,7 +916,6 @@ export class Workbench extends Session {
       parts: independent ? this.parts() : new Map(),
     };
   }
-  reviewed = signal<ReviewedCommit | null>(null);
   invalidSelection = signal("");
   checked = signal(new Set<string>());
   committedPaths = new Set<string>();
@@ -1008,13 +994,11 @@ export class Workbench extends Session {
   }
   parts = signal(new Map<string, Part>());
   checkFiles(next: Set<string>, touched: string[] = []) {
-    this.reviewed.set(null);
     const reset = new Set(touched);
     this.parts.set(new Map([...this.parts()].filter(([id]) => next.has(id) && !reset.has(id))));
     this.checked.set(next);
   }
   setPart(id: string, part?: Part) {
-    this.reviewed.set(null);
     const next = new Set(this.checked()),
       parts = new Map(this.parts());
     if (part) {
@@ -1846,7 +1830,6 @@ export class Workbench extends Session {
   }
   expandedDiff = signal(false);
   diffOptions = codeStyle;
-  lines = signal(false);
   reading = signal(false);
   full = signal(false);
   revisionDialog = signal<{
@@ -1949,7 +1932,6 @@ export class Workbench extends Session {
   preview = signal<Preview>({});
   stagingDiff = signal<string | null>(null);
   otherDiff = signal<{ file: Change; preview: Preview; error?: string } | null>(null);
-  lineSelection = signal<{ file: Change; patch: string } | null>(null);
   showFile(file: Change | null, expanded = false, zoom = -1, compareConflict = false) {
     if (this.disposed) return;
     if (file !== this.revealChange()) this.revealChange.set(null);
@@ -1966,8 +1948,6 @@ export class Workbench extends Session {
     // 切换文件或刷新同一补丁时保持面板静止。
     if (!!file !== !!this.active() && !this.holdDiff()) transition();
     if (file) this.holdDiff.set(false);
-    this.lines.set(false);
-    this.lineSelection.set(null);
     this.cancel("Diff");
     this.cancel("Other Diff");
     this.otherDiff.set(null);
@@ -2081,7 +2061,6 @@ export class Workbench extends Session {
   }
   private refreshChanges() {
     this.cancel("Statistics");
-    this.review.set(null);
     this.commitState.set(null);
     void this.read(
       "Changes",
@@ -2237,10 +2216,8 @@ export class Workbench extends Session {
           if (this.checked().has(old) && !this.parts().has(old) && !kept.has(old))
             kept.add(identity(file));
         }
-        const reviewed = this.reviewed();
         this.checkFiles(kept);
-        // 后台刷新不能默许更小的提交范围。只有用户重新勾选或预览才能替换旧计划。
-        this.reviewed.set(reviewed);
+        // 后台刷新不能默许更小的提交范围。只有用户重新勾选才能替换旧计划。
         if (stale.size) {
           const paths = rows.filter((f) => stale.has(identity(f))).map((f) => f.path);
           this.invalidSelection.set(paths[0] ?? "");

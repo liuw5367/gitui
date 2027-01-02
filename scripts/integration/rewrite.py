@@ -260,38 +260,25 @@ await app.waitUntil(()=>app.texts().includes("Commit & Push succeeded"))
 
 def amend_lines():
     f=repo/"lines.txt"
-    f.write_text("base\n")
+    before="".join(str(i)+"\n" for i in range(20))
+    f.write_text(before)
     git("add",f.name)
     git("commit","-qm","Before")
     parent=git("rev-parse","HEAD^")
-    f.write_text("first\nsecond\nbase\n")
+    f.write_text("first\n"+before.replace("18\n","second\n"))
     drive("""
 await app.press("lines.txt")
 await app.waitFor("Include 1")
-await app.press("Select Changes…")
-await app.waitFor("Line 6")
-await app.press("Line 6")
-await app.press("Include")
-await app.waitUntil(()=>app.texts().some(t=>t.includes("1 included")))
-await app.press("Select Changes…")
-await app.waitFor("Line 6")
-if(app.accessibility("Line 6")?.checked!=="true")throw Error("Lost partial line")
-await app.press("Line 6")
-await app.waitFor("Exclude")
-await app.press("Cancel")
+await app.press("Include 1")
 await app.press("Amend")
 await app.waitUntil(()=>app.value("Draft")==="Before")
-await app.press("Commit preview")
-await app.waitFor("Included diff")
-await app.waitUntil(()=>app.texts().includes("Lines") && app.texts().includes("first"))
-await app.keyboard.press("Escape")
 await app.press("Amend commit")
 await app.waitUntil(()=>app.texts().includes("Amend succeeded"))
 ""","Changes")
     assert git("rev-parse","HEAD^")==parent
-    assert git("show","HEAD:lines.txt")=="first\nbase"
-    assert git("show",":lines.txt")=="first\nbase"
-    assert f.read_text()=="first\nsecond\nbase\n"
+    assert git("show","HEAD:lines.txt")==("first\n"+before).strip()
+    assert git("show",":lines.txt")==("first\n"+before).strip()
+    assert f.read_text()=="first\n"+before.replace("18\n","second\n")
     git("add",f.name)
     git("commit","-qm","Remaining")
 
@@ -328,22 +315,9 @@ await app.waitFor("Unstage index:other.txt")
 await app.press("Changelists")
 await app.waitUntil(()=>app.texts().some(t=>t.includes("1 partial")))
 if(app.value("Draft")!=="Partial")throw Error("Mode switch lost message")
-await app.press("Commit preview")
-await app.waitFor("Preview part.txt")
-await app.waitFor("Excluded other.txt")
-await app.waitFor("Included diff")
-await app.waitUntil(()=>app.texts().includes("updated") && app.texts().includes("Hunks"))
-await app.screenshot("files.local/shots/commit-review.png")
-await app.press("Show in Changes")
+await app.press("part.txt")
 await app.waitFor("Include 2")
-if(app.value("Draft")!=="Partial")throw Error("Lost draft on return from review")
-await app.press("Commit preview")
-await app.waitFor("Preview part.txt")
-await app.press("Excluded other.txt")
-await app.waitUntil(()=>!app.count("Close commit preview"))
-await app.press("Commit preview")
-await app.waitFor("Preview part.txt")
-await app.press("Close commit preview")
+if(app.value("Draft")!=="Partial")throw Error("Lost draft on return from Staging")
 await app.press("Commit changes")
 """
     tree=git("write-tree")
@@ -761,31 +735,29 @@ def partial_lines():
     git("commit","-qm","Twenty lines")
     after="inserted\n"+before.replace("18\n","updated\n")
     file.write_text(after)
-    def select(action,selector,finish=""):
+    def select(action, selector, finish=""):
         drive(f"""
-if (app.count("Staging")) await app.press("Staging")
+if ({'!!app.count("Git Staging Area")' if selector.startswith('Include') else '!app.count("Git Staging Area")'})
+  await app.press("{'Changelists' if selector.startswith('Include') else 'Staging'}")
 await app.press("part.txt")
-await app.wait(500)
-await app.press("Select Changes…")
-await app.waitUntil(() => app.texts().includes("0 lines selected"))
+await app.waitFor("{selector}")
 await app.press("{selector}")
-await app.press("{action}")
 {finish}
 await app.waitUntil(() => app.texts().includes("{action} succeeded"))
 ""","Changes")
-    select("Stage lines","Line 6")
+    select("Stage lines","Stage 1")
     assert git("show",":part.txt")=="inserted\n"+before.strip()
     assert file.read_text()==after
     git("add","part.txt")
-    select("Unstage lines","Block 2")
+    select("Unstage lines","Unstage 2")
     assert git("show",":part.txt")=="inserted\n"+before.strip()
     assert file.read_text()==after
     git("reset","-q","--","part.txt")
-    select("Discard lines","Block 2",'await app.press("Confirm discard")')
+    select("Discard lines","Include 2",'await app.press("Discard…")\nawait app.press("Discard changes")')
     assert file.read_text()=="inserted\n"+before
     assert git("show",":part.txt")==before.strip()
     file.write_text(after)
-    select("Stage lines","Line 6")
+    select("Stage lines","Stage 1")
     drive("""
 if (app.count("Staging")) await app.press("Staging")
 if (app.count("Include index:part.txt")) throw Error("Staging mode shows a commit checkbox")
@@ -796,11 +768,35 @@ await app.waitUntil(() => app.texts().includes("Commit succeeded"))
     assert git("show","HEAD:part.txt")=="inserted\n"+before.strip()
     assert file.read_text()==after
     file.write_text("")
-    select("Stage lines","Block 1")
+    select("Stage lines","Stage 1")
     assert git("show",":part.txt")==""
-    select("Unstage lines","Block 1")
+    select("Unstage lines","Unstage 1")
     assert git("show",":part.txt")=="inserted\n"+before.strip()
     git("restore","part.txt")
+
+
+def single_line_commit():
+    # 同一修改块新增两行，只从原生行号选中第一行并提交。
+    file=repo/"selected.txt"
+    file.write_text("base\n")
+    git("add",file.name)
+    git("commit","-qm","Line base")
+    file.write_text("first\nsecond\nbase\n")
+    drive("""
+await app.press("selected.txt")
+await app.waitFor("Include 1")
+await app.drag("text:first",{x:0,y:0},{hold:0})
+await app.waitFor("Include")
+await app.press("Include")
+await app.waitUntil(()=>app.texts().some(t=>t.includes("1 partial")))
+await app.type("Draft","One line")
+await app.press("Commit changes")
+await app.waitUntil(()=>app.texts().includes("Commit succeeded"))
+""","Changes")
+    assert git("show","HEAD:selected.txt")=="first\nbase"
+    assert git("show",":selected.txt")=="first\nbase"
+    assert file.read_text()=="first\nsecond\nbase\n"
+    git("restore",file.name)
 
 
 def discard_guard():
@@ -1047,140 +1043,6 @@ await app.waitUntil(()=>app.value("Draft")==="Try again")
     assert not list((repo/".git").glob("gitui-partial-*"))
     git("restore","base")
 
-def stale_review():
-    # 用原生预览截图作为进程之间的就绪信号，再模拟其他客户端写入。
-    import threading
-    import time
-    for mode in ["file","branch","index","temp"]:
-        f=repo/"base"
-        f.write_text("proposed\n")
-        sha=git("rev-parse","HEAD")
-        signal=Path("files.local/shots")/("commit-guard-"+mode+".png")
-        old=signal.stat().st_mtime_ns if signal.exists() else None
-        def change():
-            for _ in range(500):
-                if signal.exists() and signal.stat().st_mtime_ns!=old:
-                    break
-                time.sleep(.04)
-            else:
-                return
-            if mode=="file":
-                f.write_text("external\n")
-            elif mode=="branch":
-                git("switch","-qc","other")
-            elif mode=="index":
-                (repo/"external").write_text("staged\n")
-                git("add","external")
-            else:
-                hook=repo/".git/hooks/pre-commit"
-                hook.write_text('#!/bin/sh\necho "index aborted" >&2\nexit 1\n')
-                hook.chmod(0o755)
-        worker=threading.Thread(target=change)
-        worker.start()
-        message={"file":"Files changed since preview","branch":"HEAD or index changed","index":"HEAD or index changed","temp":"index aborted"}[mode]
-        try:
-            drive("""
-await app.press("Include work:base")
-await app.type("Draft","Review")
-await app.press("Commit preview")
-await app.waitFor("Included diff")
-await app.screenshot("SIGNAL")
-await app.press("Close commit preview")
-await app.wait(700)
-REFRESH
-await app.press("Commit changes")
-await app.waitFor("View errors")
-await app.press("View errors")
-await app.waitUntil(()=>app.texts().some(t=>t.includes("REASON")))
-await app.press("OK")
-await app.waitUntil(()=>app.value("Draft")==="Review")
-""".replace("SIGNAL",str(signal)).replace("REASON",message).replace("REFRESH",'await app.press("Refresh")\nawait app.waitFor("Refresh")' if mode=="branch" else ""),"Changes")
-        finally:
-            worker.join()
-        assert git("rev-parse","HEAD")==sha and not list((repo/".git").glob("gitui-partial-*"))
-        assert f.read_text()==("external\n" if mode=="file" else "proposed\n")
-        if mode=="branch":
-            git("switch","-q","main")
-        if mode=="index":
-            assert git("show",":external")=="staged"
-            git("restore","--staged","external")
-            (repo/"external").unlink()
-        git("restore","base")
-
-def preview_tree():
-    # 首次提交使用空树。下一次包含重命名、删除、新文件与二进制内容。
-    (repo/"a").write_text("rename me\n")
-    (repo/"b").write_text("remove me\n")
-    drive("""
-await app.press("Include untracked:a")
-await app.press("Include untracked:b")
-await app.press("Commit preview")
-await app.waitFor("Preview a")
-await app.waitFor("Preview b")
-await app.press("Next File")
-await app.waitUntil(()=>app.texts().includes("remove me"))
-if(app.enabled("Next File")) throw Error("Preview navigation wrapped at end")
-await app.press("Previous File")
-await app.waitUntil(()=>app.texts().includes("rename me"))
-await app.waitFor("Included diff")
-await app.setViewport(760,480)
-await app.waitFor("Next Change")
-await app.press("Next Change")
-await app.press("Previous Change")
-await app.press("Find in Changes")
-await app.type("Find in Changes","rename")
-await app.waitUntil(()=>app.texts().includes("1 · Matching change blocks"))
-await app.press("Next matching change")
-await app.press("Close diff search")
-await app.press("Switch to split diff")
-await app.waitFor("Switch to unified diff")
-await app.press("Switch to unified diff")
-const wrap = app.count("Soft Wrap on")>0
-await app.press(wrap?"Soft Wrap on":"Soft Wrap off")
-await app.waitFor(wrap?"Soft Wrap off":"Soft Wrap on")
-await app.press("Show Full File")
-await app.waitFor("Collapse Unchanged Lines")
-await app.press("Collapse Unchanged Lines")
-await app.waitFor("Show Full File")
-await app.press("Preview b")
-await app.waitUntil(()=>app.texts().includes("remove me"))
-await app.screenshot("files.local/shots/preview-tools.png")
-await app.press("Close commit preview")
-await app.type("Draft","Seed")
-await app.press("Commit changes")
-await app.waitFor("Commit succeeded")
-""","Changelists","Changes")
-    assert git("rev-list","--count","HEAD")=="1"
-    git("mv","a","renamed")
-    (repo/"b").unlink()
-    (repo/"logo.bin").write_bytes(bytes(range(256)))
-    (repo/"new").write_text("new file\n")
-    drive("""
-await app.rightClick("Changes >> nth=1")
-await app.chooseMenuItem("Include · 2")
-await app.waitFor("2 included")
-await app.press("Include untracked:logo.bin")
-await app.waitFor("3 included")
-await app.press("Include untracked:new")
-await app.waitFor("4 included")
-await app.press("Commit preview")
-await app.waitFor("Preview renamed")
-await app.waitFor("Preview b")
-await app.press("Preview logo.bin")
-await app.waitFor("Binary file · Commit Preview · 256 B")
-await app.press("Preview new")
-await app.waitFor("Included diff")
-await app.waitUntil(()=>app.texts().includes("new file"))
-await app.press("Close commit preview")
-await app.type("Draft","Mixed")
-await app.press("Commit changes")
-await app.waitFor("Commit succeeded")
-""","Changes")
-    assert git("ls-tree","--name-only","HEAD").splitlines()==["logo.bin","new","renamed"]
-    assert git("show","HEAD:renamed")=="rename me"
-    assert git("write-tree")==git("rev-parse","HEAD^{tree}")
-    assert not list((repo/".git").glob("gitui-partial-*"))
-
 def temp_failure():
     # 未跟踪文件只在临时索引 add 时触发 clean 过滤器，失败后需原样保留文件和外部暂存。
     f=repo/"filtered"
@@ -1226,18 +1088,58 @@ await app.waitUntil(()=>app.value("Draft")==="Original")
 """)
     assert git("rev-list","--count","HEAD")=="1"
 
+def commit_tree():
+    # 文件直接在 Changes 中查看，提交后检查重命名、删除和二进制内容。
+    (repo/"a").write_text("rename me\n")
+    (repo/"b").write_text("remove me\n")
+    drive("""
+await app.press("Include untracked:a")
+await app.press("Include untracked:b")
+await app.press("a")
+await app.waitUntil(()=>app.texts().includes("rename me"))
+await app.press("b")
+await app.waitUntil(()=>app.texts().includes("remove me"))
+await app.type("Draft","Seed")
+await app.press("Commit changes")
+await app.waitFor("Commit succeeded")
+""","Changelists","Changes")
+    assert git("rev-list","--count","HEAD")=="1"
+    git("mv","a","renamed")
+    (repo/"b").unlink()
+    (repo/"logo.bin").write_bytes(bytes(range(256)))
+    (repo/"new").write_text("new file\n")
+    drive("""
+await app.rightClick("Changes >> nth=1")
+await app.chooseMenuItem("Include · 2")
+await app.waitFor("2 included")
+await app.press("Include untracked:logo.bin")
+await app.waitFor("3 included")
+await app.press("Include untracked:new")
+await app.waitFor("4 included")
+await app.press("logo.bin")
+await app.waitUntil(()=>app.texts().some(t=>t.includes("Binary file")))
+await app.press("new")
+await app.waitUntil(()=>app.texts().includes("new file"))
+await app.type("Draft","Mixed")
+await app.press("Commit changes")
+await app.waitFor("Commit succeeded")
+""","Changes")
+    assert git("ls-tree","--name-only","HEAD").splitlines()==["logo.bin","new","renamed"]
+    assert git("show","HEAD:renamed")=="rename me"
+
+
 def mode_guard():
     f=repo/"base"
-    original=f.read_text()
-    f.write_text("first\nsecond\n"+original)
+    original="".join(str(i)+"\n" for i in range(20))
+    f.write_text(original)
+    git("add","base")
+    git("commit","-qm","Long base")
+    f.write_text("first\n"+original.replace("18\n","second\n"))
     drive("""
 await app.press("base")
 await app.waitFor("Include 1")
-await app.press("Select Changes…")
-await app.waitFor("Line 6")
-await app.press("Line 6")
-await app.press("Include")
-await app.waitUntil(()=>app.texts().some(t=>t.includes("1 partial")))
+await app.press("Include 1")
+await app.waitUntil(()=>app.texts().some(t=>t.includes("1 included")))
 await app.press("Staging")
 await app.waitFor("Stage work:base")
 await app.press("Stage work:base")
@@ -1258,7 +1160,11 @@ if(app.accessibility("Include 1")?.checked!=="false")throw Error("Stale range re
 def workspace_cycles():
     # 连续切换时核对勾选、预览源和草稿，最后用真实索引和 HEAD 检查只读性。
     f=repo/"base"
-    f.write_text("first\nsecond\n"+f.read_text())
+    original="".join(str(i)+"\n" for i in range(20))
+    f.write_text(original)
+    git("add","base")
+    git("commit","-qm","Long base")
+    f.write_text("first\n"+original.replace("18\n","second\n"))
     index=repo/".git/index"
     before=index.read_bytes()
     from scenarios.common import run_steps
@@ -1269,17 +1175,9 @@ await app.waitFor("Include work:base")
 await app.type("Draft","Keep across cycles")
 await app.press("base")
 await app.waitFor("Include 1")
-await app.press("Select Changes…")
-await app.waitFor("Line 6")
-await app.press("Line 6")
-await app.press("Include")
+await app.press("Include 1")
 for(let i=0;i<20;i++){
-  await app.waitUntil(()=>app.texts().some(t=>t.includes("1 partial")))
-  await app.press("Commit preview")
-  await app.waitFor("Preview base")
-  await app.waitUntil(()=>app.texts().includes("first")&&app.texts().includes("Lines"))
-  await app.press("Show in Changes")
-  await app.waitFor("Include 1")
+  await app.waitUntil(()=>app.texts().some(t=>t.includes("1 included")))
   await app.press("Staging")
   await app.waitFor("Stage work:base")
   await app.waitFor("Refresh")
@@ -1289,40 +1187,17 @@ for(let i=0;i<20;i++){
   if(app.value("Draft")!=="Keep across cycles")throw Error("Lost draft at "+i)
 }
 """.replace("ROOT",str(repo)),env=env)
-    assert index.read_bytes()==before and git("rev-list","--count","HEAD")=="1"
-    assert f.read_text().startswith("first\nsecond\n")
+    assert index.read_bytes()==before and git("rev-list","--count","HEAD")=="2"
+    assert f.read_text().startswith("first\n")
     git("restore","base")
 
-def preview_adjust():
-    (repo/"base").write_text("first\nsecond\n")
-    index=repo/".git/index"
-    before=index.read_bytes()
-    drive("""
-await app.press("Include work:base")
-await app.press("Commit preview")
-await app.waitFor("Remove from preview base")
-await app.press("Remove from preview base")
-await app.press("Add to preview base")
-await app.waitFor("Select lines base")
-await app.press("Select lines base")
-await app.waitFor("Line 6")
-await app.press("Line 6")
-await app.press("Update preview")
-await app.waitUntil(()=>app.texts().includes("Lines"))
-await app.type("Preview message","Keep draft")
-await app.press("Close commit preview")
-await app.waitUntil(()=>app.value("Draft")==="Keep draft")
-""",ready="Include work:base")
-    assert index.read_bytes()==before
-    git("restore","base")
-
-for case in [preview_adjust,workspace_cycles,mode_guard,message_template,temp_failure,preview_tree,stale_review,retry_push,reject_message,independent_commit,discard_guard,rollback_groups,revert_reset,edges,cherry,conflict,reword,squash,interactive,undo,merge_pick,blocked,partial_lines,stash_selection,list_moves,hunk_lists,commit_parts,amend_lines,push_parts,dense,direct,direct_line]:
+for case in [workspace_cycles,mode_guard,message_template,temp_failure,commit_tree,retry_push,reject_message,independent_commit,discard_guard,rollback_groups,revert_reset,edges,cherry,conflict,reword,squash,interactive,undo,merge_pick,blocked,partial_lines,single_line_commit,stash_selection,list_moves,hunk_lists,commit_parts,amend_lines,push_parts,dense,direct,direct_line]:
     if len(sys.argv)>1 and case.__name__ not in sys.argv[1:]:
         continue
     with tempfile.TemporaryDirectory(dir=TEMP,prefix="gitui-history-") as folder:
         repo=Path(folder)
         git("init","-qb","main")
-        if case!=preview_tree:
+        if case!=commit_tree:
             add("base","Seed")
         case()
         assert not git("status","--porcelain")

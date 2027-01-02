@@ -72,7 +72,7 @@ export async function statistics(git: Git, files: Change[]) {
     withStats(rows, data).forEach((row, i) => result.set(rows[i], row));
   }
   const fresh = files.filter((f) => f.source === "untracked" && !f.path.endsWith("/"));
-  // 未跟踪项每个文件都需要一次独立 Git diff。大批量生成文件保留未知行数，提交预览按实际树统一统计。
+  // 未跟踪项每个文件都需要一次独立 Git diff。大批量生成文件保留未知行数。
   if (fresh.length > 200) return result.size ? files.map((f) => result.get(f) ?? f) : files;
   let next = 0;
   await Promise.all(

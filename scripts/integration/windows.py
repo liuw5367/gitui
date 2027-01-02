@@ -91,11 +91,13 @@ async function probe() {
   }
   try {
     check(await call(...indexArgs("lock", index + ".lock")), "locked");
-    check(await call(...indexArgs("snapshot", index, temp)), "copied");
     const git = (...args: string[]) => call(...indexArgs("git", temp, "--literal-pathspecs", "-C", root, ...args));
+    const original = await call("-C", root, "ls-files", "--stage");
+    await git("read-tree", "--empty");
     const before = await git("write-tree");
     await git("add", "--", FILE_NAME);
     check((await git("write-tree")) === before, false);
+    check(await call("-C", root, "ls-files", "--stage"), original);
   } finally {
     await call(...indexArgs("clean", temp));
   }
@@ -116,7 +118,6 @@ async function probe() {
     const configured = new Git(root,undefined,true);
     check((await configured.run(["--version"])).trim(),await toolVersion(tools,"git"));
     check((await configured.run(["ls-files","-z"])),FILE_NAME+"\\0");
-    check((await configured.previewIndexTree()).length,40);
     check((await scan(root)).found, [root]);
     check(JSON.parse(await windowsAction("folders",root)), ["empty"]);
     check(JSON.parse(await windowsAction("size",root,FILE_NAME)).size, 8);
@@ -132,6 +133,7 @@ async function probe() {
   const folder = SCAN_ROOT;
   check((await scan(folder+"/")).found.sort(),[folder+"/nested/sample",folder+"/worktree"]);
   const repo = new Git(root, undefined, true);
+  check(await repo.run(["diff","--cached","--name-only","-z"]),FILE_NAME+"\\0");
   const disk = JSON.parse(await repo.mediaInfo("version.png","","pair"));
   check(disk.width,32);
   check(disk.base64.startsWith("iVBOR"),true);

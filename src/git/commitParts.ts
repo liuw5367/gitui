@@ -1,4 +1,4 @@
-import { checkTree, checkState, commitState, scope, type CommitPlan } from "./commitScope";
+import { checkState, commitState, type CommitPlan } from "./commitScope";
 import { type Git } from "./executor";
 import type { Change } from "./parse";
 import { diff } from "./diff";
@@ -16,10 +16,9 @@ export async function commitParts(
   git: Git,
   all: Change[],
   plan: CommitPlan,
-  write?: {
+  write: {
     args: string[];
     message: string;
-    expectedTree?: string;
     inspectTree?: (tree: string) => Promise<void>;
     onCommit?: () => void;
   },
@@ -39,8 +38,7 @@ export async function commitParts(
     if (!independent && base && (!fullIndex.some((s) => s.path === base.path) || base.oldPath))
       throw Error("Include the complete staged version first: " + f.path);
   }
-  const tree = async () =>
-    write ? (await git.run(["write-tree"])).trim() : git.previewIndexTree();
+  const tree = async () => (await git.run(["write-tree"])).trim();
   const before = state.head,
     original = await tree();
   return git.withTemporaryIndex(async (indexFile) => {
@@ -90,11 +88,9 @@ export async function commitParts(
           "Selected changes overlap externally staged changes. Use Staging mode or unstage them first.",
         );
     }
-    await write?.inspectTree?.(proposed);
-    if (write) await git.checkIndexLock();
+    await write.inspectTree?.(proposed);
+    await git.checkIndexLock();
     checkState(state, await commitState(git));
-    checkTree(write?.expectedTree, proposed);
-    if (!write) return scope(git, before, proposed, all, files, parts);
     write.onCommit?.();
     await temp(write.args, write.message);
     // 只有工作区来源需要推进真实索引。部分暂存项保留原索引，剩余差异自然留在 Staged。

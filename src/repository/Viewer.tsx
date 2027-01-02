@@ -155,13 +155,7 @@ function Preview(p: {
   const patch = () => (rendered() ? undefined : preview().patch);
   const covered = () => w.editorPath() !== null || !!w.version();
   const shortcutEnabled = () =>
-    !rendered() &&
-    !covered() &&
-    !w.historyMerge() &&
-    !w.stashAction() &&
-    !w.filtering() &&
-    !w.review() &&
-    !w.lines();
+    !rendered() && !covered() && !w.historyMerge() && !w.stashAction() && !w.filtering();
   function externalFallback() {
     const change = file();
     if (
@@ -292,35 +286,6 @@ function Preview(p: {
     void saveCodeStyle(change === defaults ? defaults : { ...options(), ...change }).catch(() => {
       if (alive) w.errors.update((e) => ({ ...e, DiffSettings: "Could not save Diff settings" }));
     });
-  }
-  function linePart() {
-    if (net()) {
-      if (!w.otherDiff()) return parts()[0];
-      const selected = actions.selectedPart();
-      return (
-        selected &&
-        parts().find(({ file, patch }) => file === selected.file && patch === selected.patch)
-      );
-    }
-    const file = w.active();
-    const patch = preview().patch;
-    return file && patch ? { file, patch } : undefined;
-  }
-  const maySelectLines = () => {
-    const file = actions.selectedPart()?.file ?? w.active();
-    return file?.status === "M" && (file.source === "index" || file.source === "work");
-  };
-  function canSelectLines() {
-    return (
-      !w.expandedDiff() &&
-      maySelectLines() &&
-      !!linePart() &&
-      !options().ignore &&
-      !w.writing() &&
-      !w.pending() &&
-      !w.review() &&
-      !w.lines()
-    );
   }
   const pending = () => w.holdDiff() && !w.active() && w.busy().includes("Details");
   function DiffPane(p: { error?: string }) {
@@ -631,21 +596,6 @@ function Preview(p: {
                   wide={width() >= 630}
                   mode={snapshotMode()}
                   change={snapshotMode.set}
-                />
-              </If>
-              <If when={!!patch() && !rendered() && maySelectLines()}>
-                <Button
-                  compact
-                  label="Select Changes…"
-                  icon="SquareCheck"
-                  disabled={!canSelectLines()}
-                  action={() => {
-                    const part = linePart();
-                    if (part && canSelectLines()) {
-                      w.lineSelection.set(part);
-                      w.lines.set(true);
-                    }
-                  }}
                 />
               </If>
               <If when={!!patch() && !rendered() && !compactNav()}>

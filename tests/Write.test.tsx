@@ -16,12 +16,11 @@ test("partial paths never silently include the other side", () => {
   expect(selection(all, all).names.join()).toBe("a,b");
 });
 
-import { checkState, checkTree } from "../src/git/commitScope";
+import { checkState } from "../src/git/commitScope";
 
-test("commit guards compare the branch, HEAD, index contents and reviewed tree", () => {
+test("commit guards compare the branch, HEAD, index contents", () => {
   const state = { head: "abc", branch: "refs/heads/main", staged: "abc M file" };
   checkState(state, { ...state });
-  checkTree("one", "one");
   let rejected = 0;
   for (const change of [
     { head: "def" },
@@ -34,10 +33,5 @@ test("commit guards compare the branch, HEAD, index contents and reviewed tree",
       rejected++;
     }
   }
-  try {
-    checkTree("one", "two");
-  } catch {
-    rejected++;
-  }
-  expect(rejected).toBe(4);
+  expect(rejected).toBe(3);
 });

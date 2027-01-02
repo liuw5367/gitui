@@ -165,7 +165,7 @@ with tempfile.TemporaryDirectory(dir=TEMP, prefix="gitui-perf-") as directory:
         + w.mergeDrafts.size + w.workViews.size + w.expandedFolders().size
         + w.resolvedFiles().size + w.operations().length + w.fileNavigationOrder().length
         + w.files().length + w.workingFiles().length + w.detail().files.length
-        + Number(!!w.revealChange() || !!w.otherDiff() || !!w.stagingDiff() || !!w.lineSelection())
+        + Number(!!w.revealChange() || !!w.otherDiff() || !!w.stagingDiff())
         + Number(!!preview.media || !!preview.patch || !!preview.text || !!preview.conflict);
     });""")
     inject("src/repository/Workspace.tsx","  w.refresh();", """  w.refresh();

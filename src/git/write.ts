@@ -1,14 +1,7 @@
 import { t } from "../settings/i18n";
 import { perform } from "./fileOperation";
 import { absoluteFolder } from "../platform";
-import {
-  checkTree,
-  checkState,
-  commitState,
-  scope,
-  type CommitPlan,
-  type ReviewedCommit,
-} from "./commitScope";
+import { checkState, commitState, type CommitPlan } from "./commitScope";
 
 import { commitParts } from "./commitParts";
 import { changes, diffFlags, workingChanges } from "./changes";
@@ -68,25 +61,21 @@ export function selection(all: Change[], files: Change[]) {
   return { index: false, names };
 }
 
-// 不传入写入请求时只准备预览，同一份计划决定两条路径使用的索引和文件。
+// 提交前核对分支和索引，按选择范围准备提交并执行钩子。
 export async function commit(
   git: Git,
   plan: CommitPlan,
-  write?: {
+  write: {
     message: string;
     skip: boolean;
-    reviewed: ReviewedCommit | null;
     inspectTree?: (tree: string) => Promise<void>;
     onCommit?: () => void;
   },
 ) {
   const { files, state, amend, parts, independent } = plan;
-  if (write?.reviewed) checkState(write.reviewed.state, state);
-  const message = write?.message ?? null;
-  const expectedTree = write?.reviewed?.tree;
+  const message = write.message;
   checkState(state, await commitState(git));
-  if ((message !== null && !message.trim()) || (!files.length && !amend))
-    throw Error("Check files and enter a message");
+  if (!message.trim() || (!files.length && !amend)) throw Error("Check files and enter a message");
   if (amend && (await git.run(["rev-parse", "HEAD"])).trim() !== amend)
     throw Error("HEAD changed. Toggle Amend again.");
   // Git 在合并或拣选中会把普通提交解释为继续操作，不能复用这里的提交按钮。
@@ -107,37 +96,27 @@ export async function commit(
     "-F",
     "-",
     ...(amend ? ["--amend"] : []),
-    ...(write?.skip ? ["--no-verify"] : []),
+    ...(write.skip ? ["--no-verify"] : []),
   ];
   if (independent || parts.size) {
     if (independent && files.some((f) => f.netRecreated))
       throw Error("Use Staging mode for a deleted and recreated file.");
     validate(independent ? await workingChanges(git, all) : all, files);
-    return commitParts(
-      git,
-      all,
-      plan,
-      write
-        ? {
-            args,
-            message: write.message,
-            expectedTree,
-            inspectTree: write.inspectTree,
-            onCommit: write.onCommit,
-          }
-        : undefined,
-    );
+    return commitParts(git, all, plan, {
+      args,
+      message,
+      inspectTree: write.inspectTree,
+      onCommit: write.onCommit,
+    });
   }
   const selected = selection(all, files);
   // Staging 始终提交整个真实索引。仅修改消息且没有暂存项时也走同一条路径。
   if (!selected.index && (files.length || all.some((f) => f.source === "index")))
     throw Error("Review the staged files again.");
-  const tree = write ? (await git.run(["write-tree"])).trim() : await git.previewIndexTree();
-  await write?.inspectTree?.(tree);
+  const tree = (await git.run(["write-tree"])).trim();
+  await write.inspectTree?.(tree);
   checkState(state, await commitState(git));
-  checkTree(expectedTree, tree);
-  if (message === null) return scope(git, state.head, tree, all, files, parts);
-  write?.onCommit?.();
+  write.onCommit?.();
   await git.run(args, { input: message, timeout: 120000 });
 }
 

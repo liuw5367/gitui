@@ -203,7 +203,7 @@ export async function sizes(git: Git, sides: Target[]): Promise<Preview> {
   };
 }
 
-// 版本比较和提交预览由调用方明确指定两侧，避免把待提交树误读为磁盘文件。
+// 版本比较由调用方明确指定两侧，避免把 Git 对象误读为磁盘文件。
 export async function comparePreview(
   git: Git,
   sides: Target[],
