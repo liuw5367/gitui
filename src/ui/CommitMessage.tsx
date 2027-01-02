@@ -25,7 +25,7 @@ export function CommitMessage(p: {
         borderRadius: 6,
         borderWidth: 1,
         borderColor: focused() ? colors().accent : colors().line,
-        backgroundColor: "#FFFFFF",
+        backgroundColor: colors().canvas,
       }}
     >
       <Input
@@ -49,10 +49,10 @@ export function CommitMessage(p: {
           flex: 1,
           minHeight: 0,
           padding: 8,
-          color: "#202329",
-          placeholderColor: "#626A75",
-          caretColor: "#0071E3",
-          selectionColor: "#DCEBFF",
+          color: colors().ink,
+          placeholderColor: colors().muted,
+          caretColor: colors().accent,
+          selectionColor: colors().selected,
           fontFamily: uiFamily(),
           fontSize: type.body,
         }}
