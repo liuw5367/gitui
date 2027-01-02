@@ -2,6 +2,7 @@ import { MenuButton, type MenuButtonProps } from "nsh/base";
 import { colors, focusRing, glyph, layout, type Tone } from "../design/theme";
 import { Hint, Label, iconButtonClass } from "./Controls";
 import { Icon, type IconName } from "./Icon";
+import { enabledMenuAction } from "./menu";
 
 // 只统一触发器。原生菜单仍负责键盘、分组、勾选和命令分发。
 export function MenuTrigger(
@@ -21,7 +22,9 @@ export function MenuTrigger(
       accessibilityLabel={p.accessibilityLabel}
       items={p.items}
       disabled={p.disabled}
-      onSelect={p.onSelect}
+      onSelect={(event) => {
+        if (!p.disabled && enabledMenuAction(p.items, event.id)) p.onSelect?.(event);
+      }}
       tooltip={p.hint || !p.text ? <Hint label={p.hint ?? p.accessibilityLabel} /> : undefined}
       class={iconButtonClass + " gap-1"}
       focusVisibleStyle={focusRing()}

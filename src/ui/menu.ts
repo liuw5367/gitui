@@ -44,3 +44,16 @@ export function buttonGroups(...groups: MenuButtonItem[][]): MenuButtonItem[] {
       items,
     }));
 }
+
+// 桌面菜单打开后可能保留旧的项目，执行前按当前状态核对命令。
+export function enabledMenuAction(items: MenuButtonItem[] | undefined, id: string): boolean {
+  for (const item of items ?? []) {
+    if (item.disabled) continue;
+    if (item.items?.length) {
+      if (enabledMenuAction(item.items, id)) return true;
+    } else if (item.id === id) {
+      return true;
+    }
+  }
+  return false;
+}
