@@ -14,7 +14,15 @@ import { fileIcon, statusLabel, statusTitle, statusTone, type FolderSummary } fr
 import { cleanup, computed, effect, List, signal, untracked, View } from "nsh";
 import { Input } from "nsh/base";
 import type { ViewRef, InputRef, ListRef, Modifiers } from "nsh/types";
-import { colors, glyph, layout, transition } from "../../design/theme";
+import {
+  colors,
+  focusRing,
+  glyph,
+  layout,
+  rowHover,
+  rowSelection,
+  transition,
+} from "../../design/theme";
 import { FilterField, searchStyle, Button, Label, ListStatus } from "../Controls";
 import { Icon } from "../Icon";
 import { useCopy } from "../Copy";
@@ -81,6 +89,7 @@ export function FileTree(p: {
   root?: string;
 }) {
   const copy = useCopy();
+  const focused = signal(false);
   const summaryOf = (row: Row) =>
     !row.file && row.directory ? p.folderChanges?.get(row.directory) : undefined;
   const summaryText = (summary: FolderSummary) =>
@@ -571,6 +580,14 @@ export function FileTree(p: {
       }),
     );
   });
+  function rowSelected(row: Row) {
+    return row.file
+      ? selected().size
+        ? selected().has(row.id) || (p.samePath && p.current?.path === row.file.path)
+        : !!p.current &&
+          (p.samePath ? p.current.path === row.file.path : identity(p.current) === row.id)
+      : !row.heading && cursor() === row.id;
+  }
   return (
     <View class="flex-1 gap-1">
       <View class="flex-row items-center">
@@ -708,28 +725,13 @@ export function FileTree(p: {
           (!p.hidePlaceholder || (!p.loading && !!query().trim()))
         }
       >
-        <If
-          when={p.loading}
-          else={
-            <ListStatus
-              error={p.loadError}
-              filtered={!!query().trim()}
-              empty={p.empty ?? "No changes"}
-              noMatch="No matching files"
-            />
-          }
-        >
-          <View class="items-center gap-2 py-5" accessibilityLabel={t("Loading…")}>
-            <View
-              class="items-center justify-center rounded-lg"
-              style={{ width: 32, height: 32, backgroundColor: colors().chip }}
-            >
-              <Icon name="RefreshCw" size={18} color={colors().muted} />
-            </View>
-            <Label text={t("Loading…")} bold size="meta" />
-            <View style={{ height: 16 }} />
-          </View>
-        </If>
+        <ListStatus
+          loading={p.loading}
+          error={p.loadError}
+          filtered={!!query().trim()}
+          empty={p.empty ?? "No changes"}
+          noMatch="No matching files"
+        />
       </If>
       <If when={!!p.check && !!hiddenCountNow()}>
         <View class="flex-row items-center gap-1">
@@ -746,6 +748,9 @@ export function FileTree(p: {
         class="flex-1"
         // 让列表容器持有键盘焦点，虚拟列表回收行后仍可继续导航。
         focusable
+        onFocusIn={() => focused.set(true)}
+        onFocusOut={() => focused.set(false)}
+        focusVisibleStyle={{ ...focusRing(), outlineOffset: -2 }}
         ref={(node) => {
           treeFocus = node;
         }}
@@ -839,8 +844,9 @@ export function FileTree(p: {
                 class={
                   row().heading
                     ? "flex-1 flex-row items-center gap-1"
-                    : "flex-1 flex-row items-center gap-1 rounded-md hover:bg-black/5 dark:hover:bg-white/10 data-dragging:opacity-50"
+                    : "flex-1 flex-row items-center gap-1 rounded-md data-dragging:opacity-50"
                 }
+                hoverStyle={row().heading ? undefined : rowHover(!!rowSelected(row()), focused())}
                 dragValue={drag(row())}
                 dragPreview={
                   drag(row()) ? (
@@ -902,16 +908,8 @@ export function FileTree(p: {
                   backgroundColor:
                     dropTarget()?.id === row().id
                       ? colors().selected
-                      : (row().file &&
-                            (selected().size
-                              ? selected().has(row().id) ||
-                                (p.samePath && p.current?.path === row().file!.path)
-                              : p.current &&
-                                (p.samePath
-                                  ? p.current.path === row().file!.path
-                                  : identity(p.current) === row().id))) ||
-                          (!row().heading && !row().file && cursor() === row().id)
-                        ? colors().selected
+                      : rowSelected(row())
+                        ? rowSelection(true, focused())
                         : undefined,
                 }}
                 onContextMenu={(e) => {

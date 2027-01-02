@@ -11,14 +11,15 @@ import { refRows } from "./refTree";
 import { context } from "./BranchMenu";
 import { cleanup, computed, effect, signal, Scroll, View } from "nsh";
 import { Menu } from "nsh/desktop";
-import { Input, InputGroup, InputGroupAddon } from "nsh-ui";
-import { colors, glyph } from "../design/theme";
-import { Button, Hint, Label } from "../ui/Controls";
+import { Input } from "nsh/base";
+import { colors, focusRing, rowHover, rowSelection } from "../design/theme";
+import { Button, FilterField, Hint, Label, ListStatus, searchStyle } from "../ui/Controls";
 import { Icon } from "../ui/Icon";
 import type { Workbench } from "./workbench";
 
 export function Branches(p: { openLinked: (path: string) => void; w: Workbench; gutter: number }) {
   const query = signal("");
+  const focused = signal(false);
   const merged = signal(false);
   const candidates = signal<string[]>([]);
   const key = "Merged branches";
@@ -193,6 +194,7 @@ export function Branches(p: { openLinked: (path: string) => void; w: Workbench; 
                   <View class="pl-2">
                     <RefTree
                       w={p.w}
+                      focused={focused()}
                       rows={refRows(
                         item().refs,
                         expanded(),
@@ -216,17 +218,16 @@ export function Branches(p: { openLinked: (path: string) => void; w: Workbench; 
   return (
     <View class="flex-1 gap-2">
       <View class="flex-row">
-        <InputGroup size="sm" class="flex-1 min-w-0">
-          <InputGroupAddon>
-            <Icon name="Search" size={glyph.small} color={colors().muted} />
-          </InputGroupAddon>
+        <FilterField>
           <Input
+            class="flex-1"
+            style={searchStyle()}
             accessibilityLabel="Search branches and tags"
             placeholder={t("Search branches, tags and paths")}
             value={query()}
             onChange={(e) => query.set(e.value)}
           />
-        </InputGroup>
+        </FilterField>
         <Button
           compact
           icon="GitMerge"
@@ -236,7 +237,12 @@ export function Branches(p: { openLinked: (path: string) => void; w: Workbench; 
           action={() => merged.set(!merged())}
         />
       </View>
-      <Scroll class="flex-1" style={{ marginRight: -p.gutter }}>
+      <Scroll
+        class="flex-1"
+        style={{ marginRight: -p.gutter }}
+        onFocusIn={() => focused.set(true)}
+        onFocusOut={() => focused.set(false)}
+      >
         <View style={{ paddingRight: p.gutter }}>
           <If
             when={merged()}
@@ -268,6 +274,7 @@ export function Branches(p: { openLinked: (path: string) => void; w: Workbench; 
                         <If when={searching() || !closed().has(group())}>
                           <RefTree
                             w={p.w}
+                            focused={focused()}
                             rows={refRows(refs(group()), expanded(), group(), searching())}
                             expanded={expanded()}
                             searching={searching()}
@@ -319,12 +326,17 @@ export function Branches(p: { openLinked: (path: string) => void; w: Workbench; 
                           focusable
                           onPress={() => p.w.locateStash(stash())}
                           onContextMenu={(e) => stashMenu(p.w, stash(), e)}
-                          class="flex-row gap-1 items-center px-1 rounded-md hover:bg-black/5 dark:hover:bg-white/10"
+                          class="flex-row gap-1 items-center px-1 rounded-md"
+                          focusVisibleStyle={{ ...focusRing(), outlineOffset: -2 }}
+                          hoverStyle={rowHover(
+                            p.w.target()?.sha === stashRowKey(stash()),
+                            focused(),
+                          )}
                           style={{
                             height: 24,
                             backgroundColor:
                               p.w.target()?.sha === stashRowKey(stash())
-                                ? colors().selected
+                                ? rowSelection(true, focused())
                                 : undefined,
                           }}
                         >
@@ -355,9 +367,10 @@ export function Branches(p: { openLinked: (path: string) => void; w: Workbench; 
                 )}
               />
               <If when={!cleanupRows().length}>
-                <Label
-                  tone="muted"
-                  text={t(p.w.busy().includes(key) ? "Loading…" : "No matching branches")}
+                <ListStatus
+                  loading={p.w.busy().includes(key)}
+                  error={p.w.errors()[key]}
+                  empty="No matching branches"
                 />
               </If>
               <Each of={cleanupRows()}>
@@ -388,6 +401,7 @@ export function Branches(p: { openLinked: (path: string) => void; w: Workbench; 
 
 function RefTree(p: {
   w: Workbench;
+  focused: boolean;
   rows: ReturnType<typeof refRows>;
   expanded: ReadonlySet<string>;
   searching: boolean;
@@ -426,10 +440,10 @@ function RefTree(p: {
               return (
                 <View
                   onContextMenu={(e) => context(p.w, r(), e, copy)}
-                  class="flex-row items-center px-1 rounded-md hover:bg-black/5 dark:hover:bg-white/10"
+                  class="flex-row items-center px-1 rounded-md"
+                  hoverStyle={rowHover(p.w.target()?.full === r().full, p.focused)}
                   style={{
-                    backgroundColor:
-                      p.w.target()?.full === r().full ? colors().selected : undefined,
+                    backgroundColor: rowSelection(p.w.target()?.full === r().full, p.focused),
                   }}
                 >
                   <View
@@ -437,6 +451,7 @@ function RefTree(p: {
                     style={{ height: 24, paddingLeft: 16 }}
                     role="button"
                     focusable
+                    focusVisibleStyle={{ ...focusRing(), outlineOffset: -2 }}
                     accessibilityLabel={"Locate " + r().full}
                     tooltip={<Hint literal label={r().name} />}
                     onPress={() => p.w.locate(r())}

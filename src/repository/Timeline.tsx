@@ -21,8 +21,8 @@ import { cleanup, computed, effect, untracked, List, signal, View } from "nsh";
 import { Input } from "nsh/base";
 import { shortcutLabel } from "../settings/shortcuts";
 import type { InputRef, ListRef } from "nsh/types";
-import { colors, glyph, layout, type } from "../design/theme";
-import { searchStyle, Hint, ListStatus, Label, Button } from "../ui/Controls";
+import { colors, focusRing, glyph, layout, rowHover, rowSelection, type } from "../design/theme";
+import { FilterField, searchStyle, Hint, ListStatus, Label, Button } from "../ui/Controls";
 import { Icon } from "../ui/Icon";
 import { MenuTrigger } from "../ui/MenuTrigger";
 import type { Workbench } from "./workbench";
@@ -172,6 +172,7 @@ export function Timeline(p: { w: Workbench }) {
     return result;
   });
   const hover = signal("");
+  const listFocused = signal(false);
   const focus = computed(() => {
     const over = hover();
     const sha = (over && lanes().has(over) ? over : p.w.selected()?.sha) ?? "";
@@ -519,47 +520,45 @@ export function Timeline(p: { w: Workbench }) {
           </If>
         </If>
         <If when={!p.w.fileScope()}>
-          <View
-            tooltip={<Hint label="Search commits" shortcut={shortcutLabel("searchHistory")} />}
-            class="flex-row items-center px-2 gap-1 rounded-md"
-            style={{ backgroundColor: colors().sidebar }}
-          >
-            <Icon name="Search" color={colors().muted} size={glyph.small} />
-            <Input
-              ref={(node) => {
-                input = node;
-              }}
-              accessibilityLabel="Search commits"
-              onFocus={() => {
-                p.w.focusedControl = restoreSearch;
-              }}
-              onBlur={() => {
-                if (p.w.focusedControl === restoreSearch) p.w.focusedControl = undefined;
-              }}
-              onSubmit={() => {
-                clearTimeout(delay);
-                p.w.submitSearch();
-                input?.blur();
-              }}
-              value={p.w.search()}
-              placeholder={t(wide() ? "Message or SHA" : "Search commits")}
-              onChange={(e) => {
-                p.w.exactSha.set("");
-                p.w.search.set(e.value);
-                p.w.cancel("History");
-                p.w.cancel("History count");
-                p.w.historyTotal.set(null);
-                p.w.more.set(false);
-                clearTimeout(delay);
-                const owner = p.w;
-                const text = e.value;
-                delay = setTimeout(() => {
-                  if (p.w === owner && owner.search() === text && !owner.fileScope())
-                    owner.submitSearch();
-                }, 240);
-              }}
-              style={searchStyle(wide() ? 190 : 104)}
-            />
+          <View tooltip={<Hint label="Search commits" shortcut={shortcutLabel("searchHistory")} />}>
+            <FilterField width={wide() ? 212 : 122}>
+              <Input
+                class="flex-1"
+                ref={(node) => {
+                  input = node;
+                }}
+                accessibilityLabel="Search commits"
+                onFocus={() => {
+                  p.w.focusedControl = restoreSearch;
+                }}
+                onBlur={() => {
+                  if (p.w.focusedControl === restoreSearch) p.w.focusedControl = undefined;
+                }}
+                onSubmit={() => {
+                  clearTimeout(delay);
+                  p.w.submitSearch();
+                  input?.blur();
+                }}
+                value={p.w.search()}
+                placeholder={t(wide() ? "Message or SHA" : "Search commits")}
+                onChange={(e) => {
+                  p.w.exactSha.set("");
+                  p.w.search.set(e.value);
+                  p.w.cancel("History");
+                  p.w.cancel("History count");
+                  p.w.historyTotal.set(null);
+                  p.w.more.set(false);
+                  clearTimeout(delay);
+                  const owner = p.w;
+                  const text = e.value;
+                  delay = setTimeout(() => {
+                    if (p.w === owner && owner.search() === text && !owner.fileScope())
+                      owner.submitSearch();
+                  }, 240);
+                }}
+                style={searchStyle()}
+              />
+            </FilterField>
           </View>
         </If>
       </View>
@@ -569,17 +568,19 @@ export function Timeline(p: { w: Workbench }) {
           class="flex-row items-center h-7 px-4 gap-3"
           style={{
             backgroundColor: colors().toolbar,
-            borderTopWidth: 1,
             borderBottomWidth: 1,
             borderColor: colors().line,
           }}
         >
-          <Label
-            text={t("Commit") + (picked().size > 1 ? " · " + picked().size : "")}
-            tone="muted"
-            size="meta"
-            grow
-          />
+          <View class="flex-row items-center gap-3 flex-1">
+            <View style={{ width: showGraph() ? graphWidth() : glyph.normal }} />
+            <Label
+              text={t("Commit") + (picked().size > 1 ? " · " + picked().size : "")}
+              tone="muted"
+              size="meta"
+              grow
+            />
+          </View>
           <If when={foldable().some(canFold)}>
             <Button
               compact
@@ -637,7 +638,12 @@ export function Timeline(p: { w: Workbench }) {
             />
           </View>
         </If>
-        <View class="flex-1" onLayout={(e) => listHeight.set(e.bounds.size.height)}>
+        <View
+          class="flex-1"
+          onFocusIn={() => listFocused.set(true)}
+          onFocusOut={() => listFocused.set(false)}
+          onLayout={(e) => listHeight.set(e.bounds.size.height)}
+        >
           <List
             testID="history-list"
             accessibilityLabel={
@@ -672,6 +678,7 @@ export function Timeline(p: { w: Workbench }) {
             onLoadMore={() => p.w.loadHistory({ direction: "older" })}
             loadMoreThreshold={1}
             focusable
+            focusVisibleStyle={{ ...focusRing(), outlineOffset: -2 }}
             captureKeys={["left", "right", "shift+left", "shift+right", "up", "down"]}
             onKeyDown={(e) => {
               if (
@@ -697,170 +704,173 @@ export function Timeline(p: { w: Workbench }) {
               if (step) move(step, e.modifiers.shift);
             }}
           >
-            {(c) => (
-              <View
-                class="flex-row items-center px-4 gap-3 hover:bg-black/5 dark:hover:bg-white/10"
-                style={{
-                  height: layout.historyRow,
-                  backgroundColor: (
-                    stashes().has(c().sha)
-                      ? (p.w.selectedStash()?.oid === stashes().get(c().sha)?.oid &&
-                          p.w.selectedStash()?.index === stashes().get(c().sha)?.index) ||
-                        p.w.target()?.sha === c().sha
-                      : picked().size
-                        ? picked().has(c().sha)
-                        : p.w.selected()?.sha === c().sha
-                  )
-                    ? colors().selected
-                    : undefined,
-                }}
-                onContextMenu={(e) => {
-                  if (!summaries().has(c().sha)) rowMenu(c(), e);
-                }}
-                accessibilityLabel={
-                  summaries().has(c().sha) ? "Expand commits " + shortSha(c().sha) : undefined
-                }
-                tooltip={
-                  <Hint
-                    literal
-                    label={
-                      summaries().has(c().sha)
-                        ? t("Expand linear history")
-                        : stashes().has(c().sha)
-                          ? c().title
-                          : c().title + " · " + c().author + " <" + c().email + ">"
-                    }
-                  />
-                }
-                role="button"
-                focusable
-                onPress={(e) => {
-                  if (summaries().has(c().sha)) return expand(c().sha);
-                  // 跨折叠区间的 Shift 操作先展开，避免隐式选中不可见提交。
-                  if (e.modifiers.shift && shownFolds().length) return changeFolds([]);
-                  const stash = stashes().get(c().sha);
-                  ref?.focus();
-                  if (stash) p.w.selectStash(stash, c());
-                  else if (currentRow(c().sha))
-                    p.w.select(c(), {
-                      platform: primaryModifier(e.modifiers),
-                      shift: e.modifiers.shift,
-                    });
-                }}
-              >
-                <If
-                  when={!summaries().has(c().sha)}
-                  else={
-                    <View class="flex-row items-center gap-3 flex-1">
-                      <Graph
-                        row={lanes().get(c().sha)!}
-                        index={rawIndex(c().sha)}
-                        width={graphWidth()}
-                        folded
-                      />
-                      <Icon name="UnfoldVertical" size={12} color={colors().muted} />
-                      <Label
-                        text={String(summaries().get(c().sha)?.length ?? 0) + " " + t("commits")}
-                        tone="accent"
-                        size="meta"
-                      />
-                    </View>
+            {(c) => {
+              const selected = () =>
+                stashes().has(c().sha)
+                  ? (p.w.selectedStash()?.oid === stashes().get(c().sha)?.oid &&
+                      p.w.selectedStash()?.index === stashes().get(c().sha)?.index) ||
+                    p.w.target()?.sha === c().sha
+                  : picked().size
+                    ? picked().has(c().sha)
+                    : p.w.selected()?.sha === c().sha;
+              return (
+                <View
+                  class="flex-row items-center px-4 gap-3"
+                  hoverStyle={rowHover(selected(), listFocused())}
+                  focusVisibleStyle={{ ...focusRing(), outlineOffset: -2 }}
+                  style={{
+                    height: layout.historyRow,
+                    backgroundColor: rowSelection(!!selected(), listFocused()),
+                  }}
+                  accessibilityState={{ selected: !!selected() }}
+                  onContextMenu={(e) => {
+                    if (!summaries().has(c().sha)) rowMenu(c(), e);
+                  }}
+                  accessibilityLabel={
+                    summaries().has(c().sha) ? "Expand commits " + shortSha(c().sha) : undefined
                   }
+                  tooltip={
+                    <Hint
+                      literal
+                      label={
+                        summaries().has(c().sha)
+                          ? t("Expand linear history")
+                          : stashes().has(c().sha)
+                            ? c().title
+                            : c().title + " · " + c().author + " <" + c().email + ">"
+                      }
+                    />
+                  }
+                  role="button"
+                  focusable
+                  onPress={(e) => {
+                    if (summaries().has(c().sha)) return expand(c().sha);
+                    // 跨折叠区间的 Shift 操作先展开，避免隐式选中不可见提交。
+                    if (e.modifiers.shift && shownFolds().length) return changeFolds([]);
+                    const stash = stashes().get(c().sha);
+                    ref?.focus();
+                    if (stash) p.w.selectStash(stash, c());
+                    else if (currentRow(c().sha))
+                      p.w.select(c(), {
+                        platform: primaryModifier(e.modifiers),
+                        shift: e.modifiers.shift,
+                      });
+                  }}
                 >
                   <If
-                    when={showGraph() && lanes().has(c().sha)}
+                    when={!summaries().has(c().sha)}
                     else={
-                      <Icon
-                        name={c().parents.length > 1 ? "GitMerge" : "GitCommitHorizontal"}
-                        color={colors().accent}
-                      />
+                      <View class="flex-row items-center gap-3 flex-1">
+                        <Graph
+                          row={lanes().get(c().sha)!}
+                          index={rawIndex(c().sha)}
+                          width={graphWidth()}
+                          folded
+                        />
+                        <Icon name="UnfoldVertical" size={12} color={colors().muted} />
+                        <Label
+                          text={String(summaries().get(c().sha)?.length ?? 0) + " " + t("commits")}
+                          tone="accent"
+                          size="meta"
+                        />
+                      </View>
                     }
                   >
-                    <View
-                      accessibilityLabel="Commit graph"
-                      onMouseEnter={() => hover.set(c().sha)}
-                      onMouseLeave={() => {
-                        if (hover() === c().sha) hover.set("");
-                      }}
-                      tooltip={
-                        <Hint
-                          label={[
-                            describe(c().sha),
-                            ...c().parents.map(
-                              (id, i) =>
-                                t("Parent") +
-                                " " +
-                                (i + 1) +
-                                " · " +
-                                describe(id) +
-                                (i < 2 && c().parents.length > 1 ? (i ? "  ⇧→" : "  ⇧←") : ""),
-                            ),
-                          ].join("\n")}
+                    <If
+                      when={showGraph() && lanes().has(c().sha)}
+                      else={
+                        <Icon
+                          name={c().parents.length > 1 ? "GitMerge" : "GitCommitHorizontal"}
+                          color={colors().accent}
                         />
                       }
-                      role="image"
-                      testID={"graph:" + shortSha(c().sha)}
-                      onContextMenu={(e) => rowMenu(c(), e)}
                     >
-                      <Graph
-                        index={rawIndex(c().sha)}
-                        focus={focus()}
-                        row={lanes().get(c().sha)!}
-                        width={graphWidth()}
+                      <View
+                        accessibilityLabel="Commit graph"
+                        onMouseEnter={() => hover.set(c().sha)}
+                        onMouseLeave={() => {
+                          if (hover() === c().sha) hover.set("");
+                        }}
+                        tooltip={
+                          <Hint
+                            label={[
+                              describe(c().sha),
+                              ...c().parents.map(
+                                (id, i) =>
+                                  t("Parent") +
+                                  " " +
+                                  (i + 1) +
+                                  " · " +
+                                  describe(id) +
+                                  (i < 2 && c().parents.length > 1 ? (i ? "  ⇧→" : "  ⇧←") : ""),
+                              ),
+                            ].join("\n")}
+                          />
+                        }
+                        role="image"
+                        testID={"graph:" + shortSha(c().sha)}
+                        onContextMenu={(e) => rowMenu(c(), e)}
+                      >
+                        <Graph
+                          index={rawIndex(c().sha)}
+                          focus={focus()}
+                          row={lanes().get(c().sha)!}
+                          width={graphWidth()}
+                          head={c().sha === p.w.headSha()}
+                        />
+                      </View>
+                    </If>
+                    <Label text={c().title || "(no subject)"} size="body" grow />
+                    <If when={c().sha === p.w.headSha() || badges().has(c().sha)}>
+                      <RefBadges
+                        lane={lanes().get(c().sha)?.tone}
+                        narrow={narrow()}
+                        context={p.w.fileScope() ? undefined : refActions}
                         head={c().sha === p.w.headSha()}
+                        items={badges().get(c().sha) ?? []}
+                        wide={wide()}
                       />
-                    </View>
+                    </If>
+                    <If when={stashes().get(c().sha)}>
+                      {(stash) => (
+                        <Label
+                          text={"stash@{" + stash().index + "}"}
+                          tone="accent"
+                          size="small"
+                          bold
+                        />
+                      )}
+                    </If>
+                    <If when={showAuthor()}>
+                      <View style={{ width: author.value() }}>
+                        <Label text={c().author} size="meta" tone="muted" />
+                      </View>
+                    </If>
+                    <If when={showDate()}>
+                      <View
+                        style={{ width: dateWidth() }}
+                        tooltip={<Hint label={formatDate(c().time, true, "Absolute")} />}
+                      >
+                        <Label
+                          text={formatDate(
+                            c().time,
+                            false,
+                            wide() ? settings().date : narrow() ? "Relative" : "Compact",
+                          )}
+                          size="meta"
+                          tone="muted"
+                        />
+                      </View>
+                    </If>
+                    <If when={wide()}>
+                      <View style={{ width: shaWidth() }}>
+                        <HistorySha value={stashes().get(c().sha)?.oid ?? c().sha} />
+                      </View>
+                    </If>
                   </If>
-                  <If when={c().sha === p.w.headSha() || badges().has(c().sha)}>
-                    <RefBadges
-                      lane={lanes().get(c().sha)?.tone}
-                      narrow={narrow()}
-                      context={p.w.fileScope() ? undefined : refActions}
-                      head={c().sha === p.w.headSha()}
-                      items={badges().get(c().sha) ?? []}
-                      wide={wide()}
-                    />
-                  </If>
-                  <If when={stashes().get(c().sha)}>
-                    {(stash) => (
-                      <Label
-                        text={"stash@{" + stash().index + "}"}
-                        tone="accent"
-                        size="small"
-                        bold
-                      />
-                    )}
-                  </If>
-                  <Label text={c().title || "(no subject)"} size="meta" grow />
-                  <If when={showAuthor()}>
-                    <View style={{ width: author.value() }}>
-                      <Label text={c().author} size="meta" tone="muted" />
-                    </View>
-                  </If>
-                  <If when={showDate()}>
-                    <View
-                      style={{ width: dateWidth() }}
-                      tooltip={<Hint label={formatDate(c().time, true, "Absolute")} />}
-                    >
-                      <Label
-                        text={formatDate(
-                          c().time,
-                          false,
-                          wide() ? settings().date : narrow() ? "Relative" : "Compact",
-                        )}
-                        size="meta"
-                        tone="muted"
-                      />
-                    </View>
-                  </If>
-                  <If when={wide()}>
-                    <View style={{ width: shaWidth() }}>
-                      <HistorySha value={stashes().get(c().sha)?.oid ?? c().sha} />
-                    </View>
-                  </If>
-                </If>
-              </View>
-            )}
+                </View>
+              );
+            }}
           </List>
           <If when={p.w.tab() === "Commit" && rowsHeight() < listHeight()}>
             <View

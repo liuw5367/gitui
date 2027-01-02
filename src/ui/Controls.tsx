@@ -47,26 +47,36 @@ export function ListStatus(p: {
 }) {
   const failure = () => !p.loading && p.error;
   return (
-    <View selectable>
-      <Label
-        wrap={!!failure()}
-        tone={failure() ? "negative" : "muted"}
-        text={
-          p.loading
-            ? t("Loading…")
-            : p.error || (p.filtered ? t(p.noMatch ?? "No results") : t(p.empty))
-        }
-      />
+    <View selectable class="flex-row items-center gap-2 py-2">
+      <If when={p.loading}>
+        <Spinner size={glyph.small} tone="muted" />
+      </If>
+      <If when={!!failure()}>
+        <Icon name="CircleAlert" size={glyph.small} color={colors().negative} />
+      </If>
+      <View class="flex-1">
+        <Label
+          wrap={!!failure()}
+          tone={failure() ? "negative" : "muted"}
+          text={
+            p.loading
+              ? t("Loading…")
+              : p.error || (p.filtered ? t(p.noMatch ?? "No results") : t(p.empty))
+          }
+        />
+      </View>
     </View>
   );
 }
 
 // flex-1 负责在横向容器里撑满宽度；高度锁定为搜索框尺寸，避免在纵向容器中被拉高。
-export function FilterField(p: { children?: JSX.Element }) {
+export function FilterField(p: { children?: JSX.Element; width?: number }) {
   return (
     <View
-      class="flex-row flex-1 items-center gap-1 px-1.5 rounded-md"
+      class="flex-row items-center gap-1 px-1.5 rounded-md"
       style={{
+        flex: p.width ? 0 : 1,
+        width: p.width,
         height: layout.search,
         maxHeight: layout.search,
         backgroundColor: colors().canvas,
@@ -205,6 +215,7 @@ type SegmentsProps = {
   disabled?: string;
   inactive?: boolean;
   spacing?: number;
+  icons?: Record<string, IconName>;
   shortcuts?: Record<string, string>;
   badge?: { item: string; text: string; hint: string; warning: boolean };
 };
@@ -259,6 +270,15 @@ export function SegmentGroup(p: SegmentsProps) {
               ) : undefined
             }
           >
+            <If when={p.icons?.[item()]}>
+              {(icon) => (
+                <Icon
+                  name={icon()}
+                  size={glyph.small}
+                  color={colors()[item() === p.value ? "accent" : "muted"]}
+                />
+              )}
+            </If>
             {t(item())}
             <If when={item() === p.badge?.item}>
               <View testID="segment-count" class="px-1 rounded-md bg-muted">

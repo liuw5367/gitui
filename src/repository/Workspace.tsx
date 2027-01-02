@@ -36,13 +36,13 @@ import { Viewer } from "./Viewer";
 import { VersionView } from "./VersionView";
 import { cleanup, effect, keymap, lifecycle, signal, untracked, View } from "nsh";
 import { colors, glyph, layout, transition } from "../design/theme";
-import { Button, Hint, Label, Segments } from "../ui/Controls";
+import { Button, Hint, Label } from "../ui/Controls";
 import { beforeExit } from "../settings/storage";
 import { OperationStatus } from "../ui/OperationStatus";
 import { Icon } from "../ui/Icon";
 import type { Workbench } from "./workbench";
 import { splitPreference } from "../ui/split";
-import { Panel, sidebarStyle } from "./Panel";
+import { Panel, sidebarStyle, WorkspaceNavigation } from "./Panel";
 
 function toolbarStyle() {
   return {
@@ -79,13 +79,7 @@ export function OpeningWorkspace(p: { name: string; cancel: () => void }) {
       </View>
       <View class="flex-row flex-1">
         <View class="py-2" style={sidebarStyle(layout.sidebar)}>
-          <Segments
-            label="Workspace"
-            options={["Changes", "Branches", "Files"]}
-            value="Changes"
-            inactive
-            change={() => {}}
-          />
+          <WorkspaceNavigation value="Changes" inactive change={() => {}} />
         </View>
         <View style={{ width: 1, backgroundColor: colors().line }} />
       </View>

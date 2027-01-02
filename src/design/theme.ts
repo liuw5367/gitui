@@ -59,8 +59,25 @@ export function selectionColors(night: boolean, canvas: string, accent: string) 
   const selected = mix(canvas, accent, night ? 0.26 : 0.14);
   return {
     selected,
+    inactiveSelected: mix(canvas, night ? "#FFFFFF" : "#000000", night ? 0.12 : 0.08),
+    rowHover: mix(canvas, night ? "#FFFFFF" : "#000000", night ? 0.07 : 0.045),
     accentHover: mix(accent, night ? "#FFFFFF" : "#000000", 0.14),
     selectedHover: mix(selected, accent, 0.13),
+  };
+}
+
+// 列表失去键盘焦点后仍保留选区，使用中性色降低其视觉权重。
+export function rowSelection(selected: boolean, focused: boolean) {
+  return selected ? (focused ? colors().selected : colors().inactiveSelected) : undefined;
+}
+
+export function rowHover(selected: boolean, focused: boolean) {
+  return {
+    backgroundColor: selected
+      ? focused
+        ? colors().selectedHover
+        : colors().selected
+      : colors().rowHover,
   };
 }
 

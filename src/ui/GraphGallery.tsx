@@ -1,6 +1,6 @@
 import { computed, signal, View } from "nsh";
 import { graph, graphWidth } from "../git/graph";
-import { colors, layout } from "../design/theme";
+import { colors, focusRing, layout, rowHover, rowSelection } from "../design/theme";
 import { Graph } from "./Graph";
 import { Label } from "./Controls";
 import { RefBadges } from "./RefBadges";
@@ -35,6 +35,7 @@ const refs = [
 export function GraphGallery() {
   const selected = signal(1),
     hover = signal<number | null>(null),
+    focused = signal(false),
     detached = signal(false),
     compact = signal(false);
   const focus = computed(() => {
@@ -56,7 +57,7 @@ export function GraphGallery() {
         />
         <Check label="Compact graph" checked={compact()} action={() => compact.set(!compact())} />
       </View>
-      <View>
+      <View onFocusIn={() => focused.set(true)} onFocusOut={() => focused.set(false)}>
         <Each of={rows}>
           {(row, i) => {
             const lane = () => lanes.get(row().sha)!;
@@ -69,9 +70,11 @@ export function GraphGallery() {
                 onMouseLeave={() => hover.set(null)}
                 onPress={() => selected.set(i())}
                 class="flex-row items-center gap-2 px-2"
+                focusVisibleStyle={{ ...focusRing(), outlineOffset: -2 }}
+                hoverStyle={rowHover(selected() === i(), focused())}
                 style={{
                   height: layout.historyRow,
-                  backgroundColor: selected() === i() ? colors().selected : undefined,
+                  backgroundColor: rowSelection(selected() === i(), focused()),
                 }}
               >
                 <Graph
@@ -81,6 +84,7 @@ export function GraphGallery() {
                   head={i() === (detached() ? 2 : 0)}
                   focus={focus()}
                 />
+                <Label text={row().title} grow />
                 <RefBadges
                   items={
                     i() === 0
@@ -100,7 +104,6 @@ export function GraphGallery() {
                   lane={lane().tone}
                   head={i() === (detached() ? 2 : 0)}
                 />
-                <Label text={row().title} grow />
                 <Label mono size="meta" tone="muted" text={row().sha} />
               </View>
             );

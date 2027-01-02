@@ -3,7 +3,7 @@ import { Icon } from "./Icon";
 import { Hint, Label } from "./Controls";
 import { Spinner } from "./Spinner";
 import { View } from "nsh";
-import { colors, layout } from "../design/theme";
+import { colors, focusRing, layout } from "../design/theme";
 import { t } from "../settings/i18n";
 
 export type CommitOptions = {
@@ -36,6 +36,8 @@ export function CommitBar(p: {
     >
       <View
         role="button"
+        focusable={!disabled()}
+        focusVisibleStyle={{ ...focusRing(), outlineOffset: -2, outlineColor: colors().contrast }}
         accessibilityState={{ busy: !!p.loading, disabled: disabled() }}
         disabled={disabled()}
         tooltip={
@@ -51,6 +53,7 @@ export function CommitBar(p: {
         class="flex-1 flex-row gap-1 items-center justify-center hover:opacity-90 active:opacity-70"
         style={{ height: layout.button }}
         onPress={() => {
+          if (disabled()) return;
           if (pushOnly()) p.options?.push(false);
           else p.submit();
         }}

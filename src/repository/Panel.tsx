@@ -33,6 +33,27 @@ export function sidebarStyle(width: number) {
   return { width, paddingHorizontal: gutter, backgroundColor: colors().sidebar };
 }
 
+export function WorkspaceNavigation(p: {
+  value: string;
+  change: (value: string) => void;
+  inactive?: boolean;
+  badge?: Parameters<typeof Segments>[0]["badge"];
+  shortcuts?: Record<string, string>;
+}) {
+  return (
+    <Segments
+      label="Workspace"
+      options={["Changes", "Branches", "Files"]}
+      icons={{ Changes: "List", Branches: "GitBranch", Files: "FolderTree" }}
+      value={p.value}
+      change={p.change}
+      inactive={p.inactive}
+      badge={p.badge}
+      shortcuts={p.shortcuts}
+    />
+  );
+}
+
 export function Panel(p: { openLinked: (path: string) => void; w: Workbench; width: number }) {
   const w = p.w;
   const changes = () => w.tab() === "Changes" && !w.discard().length && !prompt();
@@ -665,9 +686,7 @@ export function Panel(p: { openLinked: (path: string) => void; w: Workbench; wid
       class={w.tab() === "Commit" ? "py-2 gap-1" : "py-2 gap-2"}
       style={sidebarStyle(p.width)}
     >
-      <Segments
-        label="Workspace"
-        options={["Changes", "Branches", "Files"]}
+      <WorkspaceNavigation
         shortcuts={{
           Changes: shortcutLabel("changes"),
           Branches: shortcutLabel("branches"),
