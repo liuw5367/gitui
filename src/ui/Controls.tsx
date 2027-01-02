@@ -216,6 +216,8 @@ type SegmentsProps = {
   inactive?: boolean;
   spacing?: number;
   icons?: Record<string, IconName>;
+  iconsOnly?: boolean;
+  hideIcons?: boolean;
   shortcuts?: Record<string, string>;
   badge?: { item: string; text: string; hint: string; warning: boolean };
 };
@@ -263,14 +265,16 @@ export function SegmentGroup(p: SegmentsProps) {
             disabled={item() === p.disabled}
             class={item() === p.badge?.item ? "flex-[1.25]" : "flex-1"}
             tooltip={
-              item() === p.badge?.item ? (
+              p.iconsOnly ? (
+                <Hint label={item()} shortcut={p.shortcuts?.[item()]} />
+              ) : item() === p.badge?.item ? (
                 <Hint label={p.badge?.hint ?? ""} shortcut={p.shortcuts?.[item()]} />
               ) : p.shortcuts?.[item()] ? (
                 <Hint label={item()} shortcut={p.shortcuts[item()]} />
               ) : undefined
             }
           >
-            <If when={p.icons?.[item()]}>
+            <If when={p.hideIcons ? undefined : p.icons?.[item()]}>
               {(icon) => (
                 <Icon
                   name={icon()}
@@ -279,7 +283,7 @@ export function SegmentGroup(p: SegmentsProps) {
                 />
               )}
             </If>
-            {t(item())}
+            <If when={!p.iconsOnly}>{t(item())}</If>
             <If when={item() === p.badge?.item}>
               <View testID="segment-count" class="px-1 rounded-md bg-muted">
                 <Text

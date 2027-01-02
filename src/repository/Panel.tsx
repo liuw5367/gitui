@@ -23,10 +23,11 @@ import { Draft } from "./Draft";
 import { Details } from "./Details";
 import { Branches } from "./Branches";
 import { cleanup, computed, effect, signal, untracked, View } from "nsh";
-import { colors, type } from "../design/theme";
+import { colors, layout, type } from "../design/theme";
 import { Label, Button, Segments } from "../ui/Controls";
 import { FileTree, type GroupCheck } from "../ui/files/FileTree";
 import type { Workbench } from "./workbench";
+import { workspaceNavigationMode } from "./workspaceNavigation";
 
 const gutter = 12;
 export function sidebarStyle(width: number) {
@@ -34,17 +35,22 @@ export function sidebarStyle(width: number) {
 }
 
 export function WorkspaceNavigation(p: {
+  width?: number;
   value: string;
   change: (value: string) => void;
   inactive?: boolean;
   badge?: Parameters<typeof Segments>[0]["badge"];
   shortcuts?: Record<string, string>;
 }) {
+  // 先让出装饰图标，保留名称和数量；空间继续缩小时才使用带提示的图标。
+  const mode = () => workspaceNavigationMode(p.width ?? layout.sidebar, type.body);
   return (
     <Segments
       label="Workspace"
       options={["Changes", "Branches", "Files"]}
       icons={{ Changes: "List", Branches: "GitBranch", Files: "FolderTree" }}
+      iconsOnly={mode() === "icons"}
+      hideIcons={mode() === "text"}
       value={p.value}
       change={p.change}
       inactive={p.inactive}
@@ -687,6 +693,7 @@ export function Panel(p: { openLinked: (path: string) => void; w: Workbench; wid
       style={sidebarStyle(p.width)}
     >
       <WorkspaceNavigation
+        width={p.width}
         shortcuts={{
           Changes: shortcutLabel("changes"),
           Branches: shortcutLabel("branches"),

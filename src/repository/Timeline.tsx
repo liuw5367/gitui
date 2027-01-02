@@ -66,6 +66,7 @@ export function Timeline(p: { w: Workbench }) {
   const showAuthor = signal(true);
   const showDate = signal(true);
   const narrow = signal(false);
+  const compactFilters = signal(false);
   const author = splitPreference("history.author", 105, 80, 200);
   const date = splitPreference("history.date.extra", 0, 0, 75);
   let origin = 0;
@@ -333,6 +334,7 @@ export function Timeline(p: { w: Workbench }) {
         showAuthor.set(width >= 560);
         showDate.set(width >= 375);
         narrow.set(e.bounds.size.width < 530);
+        compactFilters.set(width < 530 + Math.max(0, type.body - 13) * 15);
       }}
     >
       <View testID="history-filters" class="flex-row items-center px-3 gap-2 h-10">
@@ -484,14 +486,27 @@ export function Timeline(p: { w: Workbench }) {
                     />
                   }
                 >
-                  <FilterChip
-                    size="sm"
-                    label={t(tab())}
-                    valueText={count() && wide() ? String(count()) : null}
-                    cleanable={false}
-                    accessibilityLabel={"Filter " + tab()}
-                    onPress={() => openFilter(tab())}
-                  />
+                  <If
+                    when={compactFilters()}
+                    else={
+                      <FilterChip
+                        size="sm"
+                        label={t(tab())}
+                        valueText={count() && wide() ? String(count()) : null}
+                        cleanable={false}
+                        accessibilityLabel={"Filter " + tab()}
+                        onPress={() => openFilter(tab())}
+                      />
+                    }
+                  >
+                    <Button
+                      compact
+                      icon={tab() === "Branches" ? "GitBranch" : "UserRound"}
+                      label={"Filter " + tab()}
+                      selected={count() > 0}
+                      action={() => openFilter(tab())}
+                    />
+                  </If>
                 </View>
               );
             }}
@@ -540,7 +555,9 @@ export function Timeline(p: { w: Workbench }) {
                   input?.blur();
                 }}
                 value={p.w.search()}
-                placeholder={t(wide() ? "Message or SHA" : "Search commits")}
+                placeholder={t(
+                  wide() ? "Message or SHA" : compactFilters() ? "Search" : "Search commits",
+                )}
                 onChange={(e) => {
                   p.w.exactSha.set("");
                   p.w.search.set(e.value);
