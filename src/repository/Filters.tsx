@@ -104,6 +104,7 @@ export function Filters(p: { w: Workbench; width: number; height: number; close:
     >
       <NavigationTabs
         label="Filter by"
+        variant="default"
         value={tab()}
         options={["Branches", "Authors", "More"]}
         change={switchTab}

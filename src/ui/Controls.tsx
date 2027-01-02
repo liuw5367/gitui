@@ -242,6 +242,7 @@ type SegmentsProps = {
 };
 
 type NavigationTabsProps = SegmentsProps & {
+  variant?: "line" | "default";
   icons?: Record<string, IconName>;
   iconsOnly?: boolean;
   hideIcons?: boolean;
@@ -314,7 +315,7 @@ export function NavigationTabs(p: NavigationTabsProps) {
           p.change(value);
       }}
     >
-      <TabsList variant="line" size="sm" accessibilityLabel={p.label} class="w-full">
+      <TabsList variant={p.variant ?? "line"} size="sm" accessibilityLabel={p.label} class="w-full">
         <Each of={p.options}>
           {(item) => (
             <TabsTrigger

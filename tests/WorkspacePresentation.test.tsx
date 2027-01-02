@@ -35,12 +35,16 @@ test("Gallery workspace navigation retains selection when its width changes", as
   await app.waitFor("Workspace · Changes");
   // 横向导航增高后，选中线与文字之间应保留空间。
   expect((app.layout("id:gallery-workspace-navigation >> Changes")?.height ?? 0) >= 30).toBe(true);
-  await app.press("Branches");
+  await app.press("id:gallery-workspace-navigation >> Branches");
   await app.waitFor("Workspace · Branches");
   await app.press("Narrow sidebar");
   await app.waitFor("Workspace · Branches");
   await app.press("id:gallery-workspace-navigation >> Files");
   await app.waitFor("Workspace · Files");
+  await app.press("id:gallery-history-filter-navigation >> Authors");
+  await app.waitFor("History filter · Authors");
+  await app.press("id:gallery-history-filter-navigation >> More");
+  await app.waitFor("History filter · More");
 });
 
 test("commit graph selection remains visible when focus leaves the list", async () => {

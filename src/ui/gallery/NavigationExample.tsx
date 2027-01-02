@@ -3,13 +3,14 @@ import { Navigation } from "../../settings/Navigation";
 import { WorkspaceNavigation } from "../../repository/Panel";
 import { SearchModes } from "../../repository/SearchModes";
 import { DocumentModes, type DocumentMode } from "../files/DocumentModes";
-import { Button, Label } from "../Controls";
+import { Button, Label, NavigationTabs } from "../Controls";
 import { colors } from "../../design/theme";
 
 export function NavigationExample() {
   const page = signal("General");
   const disabled = signal(false);
   const workspace = signal("Changes");
+  const historyFilter = signal("Branches");
   const width = signal(360);
   const documentMode = signal<DocumentMode>("Code");
   const mode = signal<"Commands" | "Files" | "Text">("Commands");
@@ -40,6 +41,17 @@ export function NavigationExample() {
       </View>
       <Label tone="muted" size="meta" text={"Sidebar width · " + width()} />
       <Label tone="muted" size="meta" text={"Workspace · " + workspace()} />
+      <Label bold text="History filters" />
+      <View testID="gallery-history-filter-navigation">
+        <NavigationTabs
+          label="Filter by"
+          variant="default"
+          options={["Branches", "Authors", "More"]}
+          value={historyFilter()}
+          change={historyFilter.set}
+        />
+      </View>
+      <Label tone="muted" size="meta" text={"History filter · " + historyFilter()} />
       <Label bold text="Document toolbar" />
       <View class="flex-row items-center gap-2">
         <DocumentModes wide={width() === 360} mode={documentMode()} change={documentMode.set} />
