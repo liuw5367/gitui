@@ -1,4 +1,10 @@
-import { PaletteField, paletteField, SearchModes, type ChangeMode } from "./SearchModes";
+import {
+  PaletteField,
+  paletteField,
+  paletteSurface,
+  SearchModes,
+  type ChangeMode,
+} from "./SearchModes";
 import { shortPath } from "../ui/shortPath";
 import { listNavigation, pickerEscape } from "../ui/listNavigation";
 import { computed, List, signal, View } from "nsh";
@@ -6,7 +12,7 @@ import { Input } from "nsh/base";
 import { colors } from "../design/theme";
 import { t } from "../settings/i18n";
 import type { Change } from "../git/parse";
-import { shade, surface } from "../ui/Dialog";
+import { shade } from "../ui/Dialog";
 import { Button, Hint, Label, ListStatus } from "../ui/Controls";
 import { Icon } from "../ui/Icon";
 import { fileIcon } from "../ui/files/appearance";
@@ -78,10 +84,7 @@ export function QuickFile(p: {
   return (
     <>
       <View class="absolute inset-0" style={shade()} onPress={p.close} />
-      <View
-        class="absolute gap-1.5 p-3 shadow-lg"
-        style={{ ...surface("popover"), left: "16%", right: "16%", top: 54, maxHeight: "84%" }}
-      >
+      <View class="absolute gap-1.5 p-3 shadow-lg" style={paletteSurface()}>
         <If when={p.changeMode}>
           {(change) => <SearchModes mode="Files" change={(mode) => change()(mode, query())} />}
         </If>
@@ -130,10 +133,10 @@ export function QuickFile(p: {
           </View>
         </If>
         <List
+          class="flex-1 min-h-0"
           each={hits()}
           keyExtractor={(file) => file.path}
           estimatedItemSize={34}
-          style={{ height: hits().length * 34, flexShrink: 1 }}
           ref={(node) => nav.bind(node)}
           onViewableItemsChange={(e) => nav.visible(e.viewableItems)}
         >

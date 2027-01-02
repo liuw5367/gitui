@@ -6,6 +6,7 @@ import type { JSX } from "nsh/types";
 import { Tabs, TabsList, TabsTrigger } from "nsh-ui";
 import { t } from "../settings/i18n";
 import { FilterField, Hint, searchStyle } from "../ui/Controls";
+import { surface } from "../ui/Dialog";
 import type { Workbench } from "./workbench";
 
 const modes = {
@@ -70,6 +71,18 @@ export function SearchModes(p: { mode: Mode; change: (mode: Mode) => void; short
   );
 }
 export type ChangeMode = (mode: Mode, query: string) => void;
+
+// 三个搜索模式共用弹层尺寸，切换标签或结果数量变化时不改变窗口高度。
+export function paletteSurface() {
+  return {
+    ...surface("popover"),
+    left: "16%",
+    right: "16%",
+    top: 54,
+    height: "60%",
+    maxHeight: "84%",
+  } as const;
+}
 
 export function PaletteField(p: { children?: JSX.Element }) {
   return (

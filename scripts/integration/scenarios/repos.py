@@ -101,11 +101,24 @@ await app.keyboard.press("mod+p")
 await app.waitFor("Find Action")
 const tabs = app.layout("id:search-modes")!;
 const inputGap = app.layout("Find Action")!.y - (tabs.y + tabs.height);
+const paletteHeight = () => {
+  const find = (nodes, chain) => {
+    for (const n of nodes) {
+      const next = [...chain, n];
+      if (n.testID === "search-modes") return next.find(x => x.frame.y === 54)!.frame.height;
+      const hit = find(n.children || [], next);
+      if (hit !== undefined) return hit;
+    }
+  };
+  return find(app.layoutTree(), []);
+};
+const palette = paletteHeight();
 SHOT palette-actions
 await app.type("Find Action","App")
 await app.press("id:search-modes >> Files")
 await app.waitFor("Find file by name")
 if(app.layout("Find file by name")!.y - (tabs.y + tabs.height) !== inputGap) throw Error("Files input gap differs from Commands")
+if(paletteHeight() !== palette) throw Error("Files palette height differs from Commands")
 await app.waitFor("Open src/shell/App.tsx")
 await app.waitUntil(()=>app.value("Find file by name")==="App")
 await app.clear("Find file by name")
@@ -115,6 +128,7 @@ await app.waitFor("Find Action")
 await app.press("Text")
 await app.waitFor("Search in Repository")
 if(app.layout("Search in Repository")!.y - (tabs.y + tabs.height) !== inputGap) throw Error("Text input gap differs from Commands")
+if(paletteHeight() !== palette) throw Error("Text palette height differs from Commands")
 await app.type("Search in Repository","extr")
 await app.compose("Search in Repository","pin")
 await app.wait(500)

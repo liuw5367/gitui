@@ -1,4 +1,10 @@
-import { PaletteField, paletteField, SearchModes, type ChangeMode } from "./SearchModes";
+import {
+  PaletteField,
+  paletteField,
+  paletteSurface,
+  SearchModes,
+  type ChangeMode,
+} from "./SearchModes";
 import { Empty, EmptyHeader, EmptyTitle, Input } from "nsh-ui";
 import { Editor, Input as SearchInput, type EditorDecoration, type EditorRef } from "nsh/base";
 import { keymap, effect, cleanup, computed, List, signal, token, View } from "nsh";
@@ -10,7 +16,7 @@ import * as Storage from "../settings/storage";
 import { codeStyle } from "../settings/code";
 import { Check } from "../ui/Check";
 import { Button, Hint, Label, ListStatus } from "../ui/Controls";
-import { shade, surface } from "../ui/Dialog";
+import { shade } from "../ui/Dialog";
 import { listNavigation, pickerEscape } from "../ui/listNavigation";
 import { Icon } from "../ui/Icon";
 import { shortPath } from "../ui/shortPath";
@@ -65,10 +71,6 @@ export function RepositorySearch(p: {
   });
   const error = signal("");
   const busy = () => w.busy().includes(key);
-  // 搜索结果与只读编辑器预览各占剩余高度的一半。
-  const resultsHeight = () => rows().length * 24 + groups().size * 34;
-  const popupHeight = () =>
-    rows().length ? Math.min(680, Math.max(360, 160 + resultsHeight() * 2)) : 220;
   // 搜索预览的换行独立保存，不随其他编辑器的 Soft Wrap 设置变化。
   const wrap = signal(false);
   let wrapChanged = false,
@@ -235,14 +237,7 @@ export function RepositorySearch(p: {
       <View
         class="absolute gap-1.5 p-3 shadow-lg"
         onLayout={(e) => compact.set(e.bounds.size.width < 680)}
-        style={{
-          ...surface("popover"),
-          top: 54,
-          left: "16%",
-          right: "16%",
-          height: popupHeight(),
-          maxHeight: "84%",
-        }}
+        style={paletteSurface()}
       >
         <View class="flex-row items-center gap-2">
           <If when={p.changeMode}>

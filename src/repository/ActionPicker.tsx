@@ -1,4 +1,10 @@
-import { PaletteField, paletteField, SearchModes, type ChangeMode } from "./SearchModes";
+import {
+  PaletteField,
+  paletteField,
+  paletteSurface,
+  SearchModes,
+  type ChangeMode,
+} from "./SearchModes";
 import { searchActions } from "../settings/actionSearch";
 import { computed, List, signal, View } from "nsh";
 import { Input } from "nsh/base";
@@ -6,7 +12,7 @@ import { colors } from "../design/theme";
 import { t } from "../settings/i18n";
 import { Label } from "../ui/Controls";
 import { ShortcutCaps } from "../ui/ShortcutCaps";
-import { shade, surface } from "../ui/Dialog";
+import { shade } from "../ui/Dialog";
 import { listNavigation, pickerEscape } from "../ui/listNavigation";
 
 export interface Choice {
@@ -48,10 +54,7 @@ export function ActionPicker(p: {
   return (
     <>
       <View class="absolute inset-0" style={shade()} onPress={p.close} />
-      <View
-        class="absolute gap-1.5 p-3 shadow-lg"
-        style={{ ...surface("popover"), left: "16%", right: "16%", top: 54, height: "60%" }}
-      >
+      <View class="absolute gap-1.5 p-3 shadow-lg" style={paletteSurface()}>
         <If when={p.changeMode}>
           {(change) => <SearchModes mode="Commands" change={(mode) => change()(mode, query())} />}
         </If>
