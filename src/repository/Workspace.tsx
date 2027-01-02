@@ -76,7 +76,7 @@ export function OpeningWorkspace(p: { name: string; cancel: () => void }) {
         </If>
       </View>
       <View class="flex-row flex-1">
-        <View class="py-2" style={sidebarStyle(layout.sidebar)}>
+        <View class="pb-2" style={sidebarStyle(layout.sidebar)}>
           <WorkspaceNavigation value="Changes" inactive change={() => {}} />
         </View>
         <View style={{ width: 1, backgroundColor: colors().line }} />

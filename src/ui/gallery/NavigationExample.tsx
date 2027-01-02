@@ -19,7 +19,7 @@ export function NavigationExample() {
       <Label bold text="Workspace navigation" />
       <View
         testID="gallery-workspace-navigation"
-        class="px-3 py-2"
+        class="px-3 pb-2"
         style={{ width: width(), backgroundColor: colors().sidebar }}
       >
         <WorkspaceNavigation

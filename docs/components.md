@@ -254,7 +254,7 @@ Files 独立保存筛选、折叠与视图模式，离开时释放文件列表�
 
 工作区导航随侧栏可用宽度和界面字号调整。空间不足时先隐藏装饰图标，保留名称和变更数。文字仍无法容纳时使用图标，保留可访问名称和提示。Gallery 的 Navigation & tabs 可检查宽窄导航，Commit Graph 可检查选中、悬停和键盘焦点。
 
-Changes、Branches、Files 使用 line 标签样式，工作区局部提高标签高度，为文字与选中线留出空间。高度随应用控件密度调整。
+Changes、Branches、Files 使用 line 标签样式，工作区局部提高标签高度，为文字与选中线留出空间。标签栏紧接工具栏下方，底部保留与面板内容的间距。高度随应用控件密度调整。
 
 History 筛选窗口的 Branches、Authors、More 使用 default 标签样式，以底轨和选中背景区分分类。Gallery 的 Navigation & tabs 提供相同示例。
 
