@@ -8,7 +8,10 @@ Zars 是一款桌面 Git 客户端。沿分支图查看提交历史，在同一�
 
 [下载安装](#下载安装) · [使用说明](docs/usage.md) · [文档索引](docs/README.md)
 
-![浅色模式下的分支、标签和提交历史](files.local/shots/atlas-light.webp)
+<p>
+  <img src="screenshots/zars-light.webp" width="49%" alt="Zars 浅色模式下的提交历史和差异预览" />
+  <img src="screenshots/zars-dark.webp" width="49%" alt="Zars 深色模式下的提交历史和差异预览" />
+</p>
 
 ## 日常操作
 
@@ -25,8 +28,6 @@ Zars 是一款桌面 Git 客户端。沿分支图查看提交历史，在同一�
 - 仓库选择器仅检测可见仓库。领先和落后基于本地跟踪引用，不会自动 fetch。
 - ⌘P 在 Commands、Files、Text 之间切换。Text 输入后自动搜索，单击结果预览上下文，双击或按回车打开文件。全文搜索每页按文件分组，标题显示本页命中数，最多显示 1000 条，失败后可按原条件重试。
 - 从编辑器打开 Git Blame 会尝试定位光标对应的 HEAD 行。未提交的新行没有历史归属，回退到附近行。Git Blame 支持 ⌘F 只读查找、区分大小写、上下匹配和按行号跳转，Esc 优先关闭查找。
-
-![深色模式下的变更列表和代码差异](files.local/shots/atlas-dark.webp)
 
 ## 下载安装
 
