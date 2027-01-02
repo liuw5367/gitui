@@ -21,7 +21,7 @@ Zars 采用 macOS Native Pro 风格。主工作区以连续画布、实色侧栏
 
 根目录的 `theme.json` 通过 `nsh.json` 加载，定义 nsh-ui 的控件样式及明暗颜色。自绘界面的蓝色强调色与主题保持一致，启用系统强调色时使用系统颜色。提交消息输入框使用画布背景，隐藏内部滚动条，长文本仍可滚动。
 
-外观设置在应用级覆盖 nsh-ui 的字体、字号、控件高度、常用组件间距和动画时长。每次预览从主题文件的尺寸重新计算。字号以 13 点为基准，放大时控件高度同步增加。紧凑模式将控件高度减少 4 点、常用间距减少 2 点，宽松模式按相同幅度增加。替换 Theme Studio 导出文件时保留 control-height 和 text-control 两项基准，变量引用保留主题派生关系。默认设置使用文件中的原始主题，取消设置预览时恢复原值。系统强调色同时应用于控件、焦点环和侧栏，前景色按亮度选择。独立窗口和通知共用应用主题。
+外观设置在应用级覆盖 nsh-ui 的字体、字号、控件高度、常用组件间距和动画时长。每次预览从主题文件的尺寸重新计算。字号以 13 点为基准，放大时控件高度同步增加。紧凑模式将控件高度减少 4 点、常用间距减少 2 点，宽松模式按相同幅度增加。主题配色可从 Theme Studio 导出的 `cssVars.light` 和 `cssVars.dark` 按组覆盖到项目主题。导出可能只包含配色，直接替换前须保留完整的项目主题契约。完整替换时应保留 `control-height`、`text-control`、`font-sans` 及应用消费的组件键，例如 `card-padding`、`card-gap` 和 `dialog-padding`，并检查派生变量仍指向正确基准。工作区自绘色读取解析后的颜色，画布、侧栏和强调色须为不透明实色，透明色需要先与承载表面合成。默认设置使用文件中的原始主题，取消设置预览时恢复原值。系统强调色同时应用于控件、焦点环和侧栏，前景色按亮度选择。独立窗口和通知共用应用主题。
 
 ## 在 Gallery 中检查组件
 
@@ -76,22 +76,14 @@ Gallery 的 Foundations / Control density 顶部使用应用级外观预览，�
 
 ## Gallery 验收步骤
 
-在仓库根目录运行 `nsh run --target macos`，按 ⇧⌘D 打开 Gallery。以下步骤使用内置示例，不写入 Git 仓库。
+在仓库根目录运行 `nsh run --target macos`，按 ⇧⌘D 打开 Gallery。示例使用内置数据。
 
-1. 在左下角切换浅色和深色。打开 Colors，核对画布、强调色、选中、非活动选中、焦点环和 Git 状态的色块。打开 Typography，检查各级字号与等宽文字可选择。
-2. 打开 Control density，依次选择 Compact、Default、Relaxed，切换 Larger text 和 System accent。观察顶部的控件高度、卡片间距及强调色，再检查当前外观与下方局部示例。System accent 使用系统当前强调色，验证换色时可先在 macOS 外观设置中调整系统强调色。
-3. 在 Commit Graph 选中一行，用 Tab 移入和移出列表，检查活动选中、非活动选中、悬停和键盘焦点。到 Control states 检查禁用和加载状态。打开 Cards & overlays，先打开对话框内的浮层，连续按 Esc，确认先关闭浮层再关闭对话框，焦点回到触发控件。
-4. 将 Gallery 窗口缩至允许的最小宽度，打开 Navigation & tabs。依次点击 Narrow sidebar、Use icon sidebar、Widen sidebar，核对工作区选择保留，文档工具栏在窄态隐藏 Split，恢复宽度后恢复选择。检查 Settings navigation 的方向键切换及禁用状态。
-5. 点击 Restore appearance，核对外观回到进入页面时的值。再次调整密度后切换到 Colors，再返回 Control density，确认自动恢复。关闭 Gallery，确认应用恢复设置中的明暗选择。预览不会保存设置。
-6. 打开 Gallery 并预览密度和明暗，再从主窗口打开设置。确认 Gallery 预览控件禁用，设置从已保存值开始。修改设置中的外观和明暗，关闭 Gallery，再关闭设置。重新打开 Gallery 核对新值。也可先关闭设置，再离开 Gallery 预览页，确认新值保留。
+1. 在 Colors 切换明暗，检查画布、强调色、选中、焦点和 Git 状态。到 Typography 检查字号与文字选择。
+2. 在 Control density 切换密度、字号和系统强调色，检查控件与工作区。点击 Restore appearance，或离开该页再返回，确认预览恢复。
+3. 在 Commit Graph 和 Control states 检查悬停、选中、禁用与键盘焦点。缩窄 Gallery，在 Navigation & tabs 检查导航和方向键。打开 Cards & overlays，检查 Esc 先关闭内层弹层。
+4. 预览外观后打开设置，确认 Gallery 预览禁用。修改并保存设置，关闭 Gallery 后确认新设置保留。
 
-需要验证 Theme Studio 导出的主题时，先备份根目录的 `theme.json`，将导出文件放到该位置并重新启动开发宿主。按步骤 1～4 检查控件、设置导航和工作区。验证后用备份恢复文件并重新启动，再核对 Colors 和 Control density 的基准值。保留主题中的 `control-height` 和 `text-control` 基准及派生变量关系。
-
-需要自动回归时，在仓库根目录运行以下原生用例。焦点和布局仍需在图形桌面按上述步骤检查。
-
-```sh
-CARGO_NET_OFFLINE=true sh scripts/nsh.sh test tests/GalleryAppearance.test.tsx tests/GalleryOverlap.test.tsx tests/GalleryNavigation.test.tsx tests/WorkspacePresentation.test.tsx tests/Surfaces.test.tsx --target macos
-```
+验证 Theme Studio 配色时，先备份项目的 `theme.json`，将导出中的明暗配色按组覆盖到项目文件，保留项目基准和组件键。运行 `sh scripts/check-ui.sh` 后重新启动宿主，检查上述场景和设置导航。完整主题替换也须通过相同检查。验证结束后恢复备份并重新启动。自动回归入口见[测试与验证](testing.md#检查入口)。
 
 ## 滚动容器与滚动条
 

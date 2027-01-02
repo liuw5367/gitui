@@ -35,6 +35,7 @@ pnpm run hooks:install
 ```sh
 sh scripts/check-ui.sh                     # 类型检查、全部无头测试和 Release 构建
 sh scripts/check-ui.sh --target macos      # 类型检查、App 与 Diff 原生用例和 Release 构建
+CARGO_NET_OFFLINE=true sh scripts/nsh.sh test tests/UiTheme.test.tsx tests/GalleryAppearance.test.tsx tests/GalleryOverlap.test.tsx # 主题预览与恢复
 python3 scripts/integration/run.py --list  # 查看按功能拆分的页面场景、专项模块与子用例
 python3 scripts/integration/run.py workspace # 只运行指定页面场景或模块
 python3 scripts/integration/run.py branches tag-order # 只运行模块内的指定子用例
@@ -65,7 +66,7 @@ sh scripts/integration/shots.sh            # 运行截图场景并写入 files.l
 - `python3 scripts/performance/lifecycle.py --cycles 20` 在临时目录构建独立签名测试包，验证写入时关窗保护、Gallery 独立存活、最后窗口退出、重启、配置与日志轮换。脚本使用临时配置，禁用联网检查。
 - `python3 scripts/performance/memory.py --images --image-count 100 --regions` 依次加载 100 对图片。该探针会特意保留无窗口进程以测量资源回收。
 
-以下命令从仓库根目录运行。页面测试按功能和模块拆分，每个场景使用独立临时仓库与内存测试存储，可按改动范围只运行相关部分，不会读取或改动本机 Zars 配置。[组件设计](components.md)和 [Diff 设计](diff.md)列出 Gallery 的验收项。交互依赖由 `nsh.lock` 固定，Lucide SVG 常量和许可位于 `src/ui/`。
+以下命令从仓库根目录运行。页面测试按功能和模块拆分，每个场景使用独立临时仓库与内存测试存储，可按改动范围只运行相关部分，不会读取或改动本机 Zars 配置。[组件设计](components.md#gallery-验收步骤)和 [Diff 设计](diff.md)列出 Gallery 的验收项。交互依赖由 `nsh.lock` 固定，Lucide SVG 常量和许可位于 `src/ui/`。
 
 ```sh
 python3 scripts/integration/run.py --list              # 查看页面场景、专项模块与子用例
