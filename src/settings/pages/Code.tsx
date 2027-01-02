@@ -3,7 +3,6 @@ import { diffStyles } from "../../ui/diff/display";
 import { Scroll, View, signal, effect } from "nsh";
 import { Editor, DiffView } from "nsh/base";
 import { Label, Segments } from "../../ui/Controls";
-import { SelectControl } from "../../ui/Select";
 import { sizes, spacings, type Preferences } from "../../ui/diff/preferences";
 import { chinese as zh, t } from "../i18n";
 import { FontSelect } from "./FontSelect";
@@ -39,10 +38,12 @@ function Toggle(p: { label: string; value: boolean; change: (v: boolean) => void
 
 export function EditorPage(p: Props) {
   // 编辑中允许暂时留空，只将合法整数写入偏好。失焦时还原无效输入。
+  const size = signal<number | null>(p.value.size);
   const spacing = signal<number | null>(p.value.spacing);
-  // 恢复默认值时同步外部偏好，避免输入框仍显示原来的行距。
+  // 恢复默认值时同步外部偏好，避免输入框仍显示原来的字号或行距。
   effect(restore);
   function restore() {
+    size.set(p.value.size);
     spacing.set(p.value.spacing);
   }
   // 原生编辑器修改字号等排版属性后会丢失语法着色，按样式组合重建只读预览。
@@ -69,13 +70,23 @@ export function EditorPage(p: Props) {
             />
           </SettingsField>
           <SettingsField label={t("Font size")}>
-            <SelectControl
-              label="Font size"
-              value={String(p.value.size)}
-              items={sizes.map((size) => ({ value: String(size), title: size + " pt" }))}
-              width={180}
-              change={(v) => p.change({ size: Number(v) })}
-            />
+            <View style={{ width: 120 }}>
+              <NumberInput
+                size="sm"
+                accessibilityLabel="Font size"
+                min={sizes[0]}
+                max={sizes[sizes.length - 1]}
+                step={1}
+                value={size()}
+                suffix={<Label size="meta" text="pt" />}
+                onChange={({ value }) => {
+                  size.set(value);
+                  if (value !== null && sizes.includes(value)) p.change({ size: value });
+                }}
+                onBlur={restore}
+                onSubmit={restore}
+              />
+            </View>
           </SettingsField>
           <SettingsField label={t("Line spacing")}>
             <View style={{ width: 120 }}>
