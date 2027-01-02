@@ -593,7 +593,6 @@ export function Timeline(p: { w: Workbench }) {
           <If when={!!p.w.exactSha() && !p.w.fileScope()}>
             <Button
               small
-              labelSize="small"
               label={"SHA · " + p.w.exactSha().slice(0, 8)}
               action={() => p.w.jump(p.w.exactSha())}
             />

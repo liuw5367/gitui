@@ -169,12 +169,7 @@ export function Filters(p: { w: Workbench; width: number; height: number; close:
             placeholder={t(branch() ? "Find branch" : "Find author or email")}
           />
           <If when={branch() && !!w.current()}>
-            <Button
-              small
-              labelSize="small"
-              label="Current"
-              action={() => branches.set([w.current()!.full])}
-            />
+            <Button small label="Current" action={() => branches.set([w.current()!.full])} />
           </If>
           <Button
             label="Select all"

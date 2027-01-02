@@ -44,7 +44,7 @@ export function StatusIcon(p: {
       style={{
         width: 22,
         height: 22,
-        borderRadius: layout.radius,
+        backgroundColor: p.selected ? colors().selected : undefined,
         opacity: locked() ? 0.48 : 1,
       }}
       onPress={() => {

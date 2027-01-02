@@ -32,7 +32,6 @@ export function MenuTrigger(
         height: p.height ?? size(),
         width: p.text ? undefined : size(),
         paddingHorizontal: p.text ? 5 : 0,
-        borderRadius: layout.radius,
         opacity: p.disabled ? 0.48 : 1,
       }}
     >

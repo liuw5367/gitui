@@ -93,7 +93,6 @@ export function ContainingBranches(p: {
         <If when={!!w.errors()[key]}>
           <Button
             small
-            labelSize="small"
             label={chinese() ? "重试" : "Retry"}
             action={() => retry.update((n) => n + 1)}
           />

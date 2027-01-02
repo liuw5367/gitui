@@ -539,6 +539,17 @@ function Examples() {
           />
           <Button label="Push" icon="MoveUpRight" disabled action={() => {}} />
         </View>
+        <View class="flex-row flex-wrap items-center gap-3">
+          <Button small label="Retry" action={() => feedback.set("Retry pressed")} />
+          <Button
+            compact
+            tiny
+            label="Clear search"
+            icon="X"
+            action={() => feedback.set("Cleared")}
+          />
+          <Button dialog label="Cancel" action={() => feedback.set("Canceled")} />
+        </View>
         <Label text={feedback()} tone="muted" size="meta" />
       </Section>
       <Section name="Checkboxes">

@@ -24,11 +24,10 @@ export function HistoryDates(p: {
     <View class="gap-1">
       <View class="flex-row gap-1 items-center">
         <Label grow text={t("Commit date")} size="meta" />
-        <Button small labelSize="small" label="7 days" action={() => days(7)} />
-        <Button small labelSize="small" label="30 days" action={() => days(30)} />
+        <Button small label="7 days" action={() => days(7)} />
+        <Button small label="30 days" action={() => days(30)} />
         <Button
           small
-          labelSize="small"
           label="Any date"
           action={() => {
             p.change("", "");
@@ -84,7 +83,6 @@ export function HistoryDates(p: {
         </If>
         <Button
           small
-          labelSize="small"
           icon={manual() ? undefined : "Keyboard"}
           label={manual() ? "Pick date range" : "Type dates"}
           action={() => manual.set(!manual())}

@@ -109,14 +109,14 @@ export function Hint(p: { label: string; shortcut?: string; literal?: boolean })
   );
 }
 
-// 工具栏图标按钮共用相同悬停、按压反馈和紧凑尺寸，Button 与 MenuButton 不各自维护样式。
+// 原生菜单和需要处理右键的图标操作共用按钮主题的悬停反馈。
 export const iconHoverClass =
-  "hover:bg-foreground/7 dark:hover:bg-foreground/10 active:bg-foreground/13";
-export const iconButtonClass = "flex-row items-center justify-center rounded-md " + iconHoverClass;
+  "hover:bg-button-ghost-hover active:bg-button-ghost-hover active:opacity-75";
+export const iconButtonClass =
+  "flex-row items-center justify-center rounded-(--button-radius) " + iconHoverClass;
 export const iconButtonStyle = () => ({
   width: layout.button,
   height: layout.button,
-  borderRadius: layout.radius,
 });
 
 export function Button(p: {
@@ -124,7 +124,6 @@ export function Button(p: {
   testID?: string;
   icon?: IconName;
   iconSize?: number;
-  labelSize?: keyof typeof type;
   compact?: boolean;
   small?: boolean;
   tiny?: boolean;
@@ -171,7 +170,6 @@ export function Button(p: {
       disabled={locked()}
       accessibilityState={{ busy: !!p.loading, disabled: locked(), selected: p.selected }}
       style={p.tiny ? { width: 20, height: 20 } : p.dialog ? { minWidth: 72 } : undefined}
-      labelStyle={p.labelSize ? { fontSize: type[p.labelSize] } : undefined}
       onPress={press}
     >
       <If when={p.loading && reduceMotion()}>
