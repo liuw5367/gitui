@@ -33,7 +33,8 @@ with tempfile.TemporaryDirectory(dir=TEMP, prefix="gitui-menu-") as temp:
     assert prompt in source
     release.write_text(source.replace(prompt, 'await Storage.setItem("manualCheck",String(!quiet));'))
     keys = {"Check for Updates…":"mod+alt+u","Keyboard Shortcuts…":"mod+5","Fetch":"mod+6","Pull…":"mod+7",
-            "Push…":"mod+8","Stash Changes…":"mod+9","Force Push with Lease…":"mod+0"}
+            "Push…":"mod+8","Stash Changes…":"mod+9","Force Push with Lease…":"mod+0",
+            "Report an Issue":"mod+alt+i","Release History":"mod+alt+r"}
     file = app/"src/settings/menu.ts"
     code = file.read_text()
     assert "Menu.setApplicationMenu([" in code
@@ -63,6 +64,10 @@ function publish(items:MenuItem[]) {
     git("push","-qu","origin","main")
     steps="""
 await app.setViewport(1100,720)
+await app.keyboard.press("mod+alt+i")
+await app.waitUntil(()=>app.openedUrls().includes("PROJECT_URL/issues"))
+await app.keyboard.press("mod+alt+r")
+await app.waitUntil(()=>app.openedUrls().includes("PROJECT_URL/releases"))
 await app.keyboard.press("mod+alt+u")
 await app.waitUntil(()=>app.count("Check for updates")>0 && app.storage().manualCheck==="true")
 await app.press("Close")
@@ -195,9 +200,10 @@ await app.waitUntil(()=>app.value("Search commits")==="s")
 await app.keyboard.press("mod+shift+1")
 await app.waitUntil(()=>app.value("File contents")===draft)
 """
+    project_url = "https://github.com/" + json.loads((app/"nsh.json").read_text())["updater"]["github"]
     for scenario in (steps, focus):
         subprocess.run([NSH,"test","--target","macos","tests/DesktopPreview.tsx"],
-                   cwd=app,env=env,input=scenario.replace("ROOT",str(repo)),text=True,check=True)
+                   cwd=app,env=env,input=scenario.replace("ROOT",str(repo)).replace("PROJECT_URL",project_url),text=True,check=True)
 
     assert git("rev-parse","recovered")==lost
     assert git("rev-parse","HEAD")==original

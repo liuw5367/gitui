@@ -1,4 +1,4 @@
-import { windows } from "../platform";
+import { macos, windows } from "../platform";
 import { appName } from "../appInfo";
 import { menuItems, keyTitle } from "./commands";
 import { cleanup, effect, signal } from "nsh";
@@ -6,6 +6,7 @@ import { Menu, type MenuItem } from "nsh/desktop";
 import { chinese } from "./i18n";
 import { settings } from "./store";
 import { shortcut } from "./shortcuts";
+import { openRepository } from "./release";
 
 export const initialPage = signal("General");
 export const pendingOpen = signal<"open" | "settings" | "Shortcuts" | "Updates" | null>(null);
@@ -184,7 +185,24 @@ export function installMenu(reopen: () => void, gallery: () => void, closeWindow
       },
       {
         label: title("Help", "帮助"),
-        submenu: [galleryItem()],
+        submenu: [
+          ...(macos
+            ? [
+                {
+                  label: title("Report an Issue", "问题反馈"),
+                  onSelect: () =>
+                    void openRepository("issues").catch((error) => console.warn(String(error))),
+                },
+                {
+                  label: title("Release History", "版本记录"),
+                  onSelect: () =>
+                    void openRepository("releases").catch((error) => console.warn(String(error))),
+                },
+                divider,
+              ]
+            : []),
+          galleryItem(),
+        ],
       },
     ]);
   });

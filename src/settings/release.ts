@@ -9,9 +9,10 @@ const key = "gitui.update.lastAttempt";
 let started = false;
 export const checkingRelease = signal(false);
 
-export async function openRepository() {
-  const result = await openUrl("https://github.com/" + repository);
-  if (!result.opened) throw Error("Could not open GitHub · " + repository);
+export async function openRepository(page?: "issues" | "releases") {
+  const url = "https://github.com/" + repository + (page ? "/" + page : "");
+  const result = await openUrl(url);
+  if (!result.opened) throw Error("Could not open GitHub · " + url);
 }
 
 export async function checkRelease(chinese: boolean, quiet = false) {
