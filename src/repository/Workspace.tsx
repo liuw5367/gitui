@@ -364,6 +364,8 @@ function SessionToolbar(
   const w = p.w;
   const output = p.output;
   const errorsOpen = p.errorsOpen;
+  // 关闭仅隐藏本次会话中的提醒，保留 Git 储藏及其内容。
+  const dismissedStashes = signal(new Set<string>());
   output.set(false);
   errorsOpen.set(false);
   effect(() => {
@@ -913,17 +915,29 @@ function SessionToolbar(
         }
       >
         {(entry) => (
-          <View
-            class="flex-row items-center gap-2 px-3 py-1"
-            style={{ backgroundColor: colors().chip }}
-          >
-            <Label text={"Saved edits · " + entry().title} tone="modified" grow />
-            <Button
-              label="Review stash"
-              disabled={!!w.writing()}
-              action={() => w.locateStash(entry())}
-            />
-          </View>
+          <If when={!dismissedStashes().has(entry().oid)}>
+            <View
+              class="flex-row items-center gap-2 px-3 py-1"
+              style={{
+                backgroundColor: colors().chip,
+                borderBottomWidth: 1,
+                borderBottomColor: colors().line,
+              }}
+            >
+              <Label text={"Saved edits · " + entry().title} tone="modified" grow />
+              <Button
+                label="Review stash"
+                disabled={!!w.writing()}
+                action={() => w.locateStash(entry())}
+              />
+              <Button
+                compact
+                icon="X"
+                label="Dismiss"
+                action={() => dismissedStashes.update((ids) => new Set([...ids, entry().oid]))}
+              />
+            </View>
+          </If>
         )}
       </If>
     </>
