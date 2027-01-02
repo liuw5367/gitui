@@ -139,7 +139,7 @@ export function LinkedGroups(p: {
                       role="button"
                       focusable
                       accessibilityLabel={"Open " + title + " " + row().name}
-                      tooltip={<Hint label={row().path} />}
+                      tooltip={<Hint literal label={row().path} />}
                       class="flex-row gap-1 items-center px-1 rounded-md hover:bg-black/5 dark:hover:bg-white/10"
                       style={{
                         height: 24,

@@ -36,6 +36,7 @@ import { SegmentsComparison } from "./gallery/SegmentsComparison";
 import { FormFieldsExample } from "./gallery/FormFieldsExample";
 import { SurfacesExample } from "./gallery/SurfacesExample";
 import { DensityExample } from "./gallery/DensityExample";
+import { HintsExample } from "./gallery/HintsExample";
 import { Heading, footer, Modal } from "./Dialog";
 import { Input as UiInput } from "nsh-ui";
 import { Check, selectionState } from "./Check";
@@ -89,6 +90,14 @@ const pages = [
     name: "Controls",
     icon: "Box",
     hint: "Actions, navigation and interaction states",
+  },
+  {
+    id: "hints",
+    group: "Controls",
+    layout: "scroll",
+    name: "Hints & previews",
+    icon: "Layers",
+    hint: "Tooltip, HoverCard, Popover · keyboard and selectable commit details",
   },
   {
     id: "surfaces",
@@ -921,6 +930,9 @@ export function Gallery() {
               </If>
               <If when={page().id === "surfaces"}>
                 <SurfacesExample />
+              </If>
+              <If when={page().id === "hints"}>
+                <HintsExample />
               </If>
               <If when={page().id === "density"}>
                 <DensityExample />

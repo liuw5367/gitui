@@ -116,7 +116,10 @@ export function RefBadges(p: {
       ...p.items.flatMap((r) => (r.mergedRemote ? [r.full, r.mergedRemote] : [r.full])),
     ].join(", ");
   return (
-    <View class="flex-row items-center gap-1" tooltip={<Hint literal label={names()} />}>
+    <View
+      class="flex-row items-center gap-1"
+      tooltip={names() ? <Hint literal label={names()} /> : undefined}
+    >
       <If when={p.head}>
         <View
           class="rounded px-1 py-0.5"

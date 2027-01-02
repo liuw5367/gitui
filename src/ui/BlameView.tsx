@@ -1,6 +1,6 @@
 import { HoverCard, Popover, Button as Trigger } from "nsh-ui";
-import { Selectable, CopyButton } from "./Copy";
-import { formatDate } from "../settings/format";
+import { Selectable } from "./Copy";
+import { CommitSummary } from "./CommitSummary";
 import { editorSearch } from "./EditorSearch";
 import { settingsOpen } from "../settings/shortcuts";
 import { fieldStyle } from "./Controls";
@@ -409,21 +409,13 @@ export function BlameView(p: {
                       </View>
                     }
                   >
-                    <View class="gap-2">
-                      <View class="flex-row items-center gap-2">
-                        <Label mono grow text={shortSha(line().sha)} tone="accent" />
-                        <CopyButton label="Copy blame SHA" text={line().sha} />
-                      </View>
-                      <Selectable>
-                        <Label bold wrap text={line().title} />
-                        <Label
-                          wrap
-                          text={line().author + " · " + formatDate(line().time, true)}
-                          size="meta"
-                        />
-                        <Label wrap text={line().path ?? p.path} size="meta" tone="muted" />
-                      </Selectable>
-                    </View>
+                    <CommitSummary
+                      sha={line().sha}
+                      title={line().title}
+                      author={line().author}
+                      time={line().time}
+                      path={line().path ?? p.path}
+                    />
                   </HoverCard>
                   <Popover
                     open={showChange()}
