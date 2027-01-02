@@ -1,12 +1,12 @@
 import { mount, signal, Text, View } from "nsh";
-import { Button, Segments } from "../src/ui/Controls";
+import { Button, NavigationTabs } from "../src/ui/Controls";
 
 mount(() => {
   const value = signal("Changes");
   const locked = signal(true);
   return (
     <View style={{ width: 320 }}>
-      <Segments
+      <NavigationTabs
         label="Workspace"
         options={["Changes", "Branches", "Files"]}
         value={value()}

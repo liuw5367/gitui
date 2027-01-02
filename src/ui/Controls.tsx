@@ -236,7 +236,9 @@ type SegmentsProps = {
   change: (v: string) => void;
   disabled?: string;
   inactive?: boolean;
-  spacing?: number;
+};
+
+type NavigationTabsProps = SegmentsProps & {
   icons?: Record<string, IconName>;
   iconsOnly?: boolean;
   hideIcons?: boolean;
@@ -245,7 +247,7 @@ type SegmentsProps = {
 };
 
 // 单选项使用中性底轨，选中项以卡片表面和细边框区分。
-export function segmentTokens() {
+function segmentTokens() {
   return {
     "toggle-outline-border": "transparent",
     "toggle-pressed": token("card"),
@@ -266,14 +268,40 @@ export function Segments(p: SegmentsProps) {
           padding: token("tabs-list-padding"),
         }}
       >
-        <SegmentGroup {...p} spacing={0.5} />
+        <ToggleGroup
+          accessibilityLabel={p.label}
+          role="radiogroup"
+          variant="outline"
+          size="xs"
+          spacing={0.5}
+          class="w-full"
+          value={[p.value]}
+          disabled={p.inactive}
+          onChange={({ value }) => {
+            const next = value[0];
+            if (next && !p.inactive && next !== p.disabled && next !== p.value) p.change(next);
+          }}
+        >
+          <Each of={p.options}>
+            {(item) => (
+              <ToggleGroupItem
+                value={item()}
+                accessibilityLabel={item()}
+                disabled={item() === p.disabled}
+                class="flex-1"
+              >
+                {t(item())}
+              </ToggleGroupItem>
+            )}
+          </Each>
+        </ToggleGroup>
       </View>
     </ThemeScope>
   );
 }
 
 // 页面切换使用 Tabs，保留窄侧栏的图标、提示和计数。
-export function NavigationTabs(p: SegmentsProps) {
+export function NavigationTabs(p: NavigationTabsProps) {
   return (
     <Tabs
       value={p.value}
@@ -290,8 +318,13 @@ export function NavigationTabs(p: SegmentsProps) {
               value={item()}
               accessibilityLabel={item()}
               disabled={p.inactive || item() === p.disabled}
-              class="flex-1"
-              tooltip={<Hint label={item()} shortcut={p.shortcuts?.[item()]} />}
+              class={item() === p.badge?.item ? "flex-[1.25]" : "flex-1"}
+              tooltip={
+                <Hint
+                  label={item() === p.badge?.item ? p.badge.hint : item()}
+                  shortcut={p.shortcuts?.[item()]}
+                />
+              }
             >
               <If when={!p.hideIcons ? p.icons?.[item()] : undefined}>
                 {(icon) => (
@@ -318,66 +351,5 @@ export function NavigationTabs(p: SegmentsProps) {
         </Each>
       </TabsList>
     </Tabs>
-  );
-}
-
-// Gallery 也使用同一组控件，便于对照官方样式和局部主题。
-export function SegmentGroup(p: SegmentsProps) {
-  return (
-    <ToggleGroup
-      accessibilityLabel={p.label}
-      role="radiogroup"
-      variant="outline"
-      size="xs"
-      spacing={p.spacing}
-      class="w-full"
-      value={[p.value]}
-      disabled={p.inactive}
-      onChange={({ value }) => {
-        const next = value[0];
-        if (next && !p.inactive && next !== p.disabled && next !== p.value) p.change(next);
-      }}
-    >
-      <Each of={p.options}>
-        {(item) => (
-          <ToggleGroupItem
-            value={item()}
-            accessibilityLabel={item()}
-            disabled={item() === p.disabled}
-            class={item() === p.badge?.item ? "flex-[1.25]" : "flex-1"}
-            tooltip={
-              p.iconsOnly ? (
-                <Hint label={item()} shortcut={p.shortcuts?.[item()]} />
-              ) : item() === p.badge?.item ? (
-                <Hint label={p.badge?.hint ?? ""} shortcut={p.shortcuts?.[item()]} />
-              ) : p.shortcuts?.[item()] ? (
-                <Hint label={item()} shortcut={p.shortcuts[item()]} />
-              ) : undefined
-            }
-          >
-            <If when={p.hideIcons ? undefined : p.icons?.[item()]}>
-              {(icon) => (
-                <Icon
-                  name={icon()}
-                  size={glyph.small}
-                  color={colors()[item() === p.value ? "accent" : "muted"]}
-                />
-              )}
-            </If>
-            <If when={!p.iconsOnly}>{t(item())}</If>
-            <If when={item() === p.badge?.item}>
-              <View testID="segment-count" class="px-1 rounded-md bg-muted">
-                <Text
-                  class={p.badge?.warning ? "text-destructive" : "text-muted-foreground"}
-                  style={{ fontSize: type.meta }}
-                >
-                  {p.badge?.text ?? ""}
-                </Text>
-              </View>
-            </If>
-          </ToggleGroupItem>
-        )}
-      </Each>
-    </ToggleGroup>
   );
 }

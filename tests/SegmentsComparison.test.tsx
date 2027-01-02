@@ -12,5 +12,9 @@ test("neutral segments keep independent selections", async () => {
   await app.waitFor("Density: Compact · Diff: Unified");
   await app.press("Split");
   await app.waitFor("Density: Compact · Diff: Split");
+  const first = app.viewStyle("label:Unified");
+  const selected = app.viewStyle("label:Split");
+  expect(!!first?.borderColors && !!selected?.borderColors).toBe(true);
+  expect(first?.backgroundColor === selected?.backgroundColor).toBe(false);
   expect(app.enabled("Unified")).toBe(true);
 });

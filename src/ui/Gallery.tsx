@@ -63,7 +63,15 @@ import { CopyButton, Selectable } from "./Copy";
 import { cleanup, colorScheme, effect, setColorScheme, signal, Scroll, Text, View } from "nsh";
 import { Window } from "nsh/desktop";
 import { colors, glyph, layout, transition, type, type Tone } from "../design/theme";
-import { Button, Hint, Label, ListStatus, FilterField, searchStyle, Segments } from "./Controls";
+import {
+  Button,
+  Hint,
+  Label,
+  ListStatus,
+  FilterField,
+  searchStyle,
+  NavigationTabs,
+} from "./Controls";
 import { SelectControl } from "./Select";
 import { Icon, type IconName } from "./Icon";
 
@@ -585,7 +593,7 @@ function Examples() {
       </Section>
       <Section name="Sidebar navigation">
         <View style={{ maxWidth: 310 }}>
-          <Segments
+          <NavigationTabs
             label="Sidebar"
             options={["Changes", "Branches", "Files"]}
             badge={{ item: "Changes", text: "12", warning: false, hint: "12 changed files" }}
