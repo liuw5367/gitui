@@ -164,7 +164,7 @@ export function Branches(p: { openLinked: (path: string) => void; w: Workbench; 
                     focusable
                     accessibilityLabel={"Remote " + remote().name}
                     onPress={() => toggleFolder(key())}
-                    class="flex-1 flex-row items-center gap-1 h-6 rounded-md hover:bg-black/5 dark:hover:bg-white/10"
+                    class="flex-1 flex-row items-center gap-1 h-6 rounded-md hover:bg-foreground/5 dark:hover:bg-foreground/10"
                   >
                     <Icon
                       name={searching() || expanded().has(key()) ? "ChevronDown" : "ChevronRight"}
@@ -432,7 +432,7 @@ function RefTree(p: {
                 accessibilityLabel={path()}
                 tooltip={<Hint literal label={path()} />}
                 onPress={() => p.toggle(path())}
-                class="flex-row items-center gap-1 px-1 h-6 rounded-md hover:bg-black/5 dark:hover:bg-white/10"
+                class="flex-row items-center gap-1 px-1 h-6 rounded-md hover:bg-foreground/5 dark:hover:bg-foreground/10"
               >
                 <Icon
                   name={!p.searching && !p.expanded.has(path()) ? "ChevronRight" : "ChevronDown"}

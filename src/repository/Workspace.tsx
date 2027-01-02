@@ -806,7 +806,7 @@ function SessionToolbar(
             ).catch((error) => w.errors.update((old) => ({ ...old, Open: String(error) })));
           }}
           style={{ maxWidth: p.narrow ? 150 : 260 }}
-          class="flex-row items-center gap-2 rounded-md h-8 px-2 hover:bg-black/5 dark:hover:bg-white/10"
+          class="flex-row items-center gap-2 rounded-md h-8 px-2 hover:bg-button-ghost-hover"
         >
           <Icon name="FolderGit2" color={colors().accent} size={glyph.repository} />
           <Label text={w.repo.name} bold />
@@ -819,7 +819,7 @@ function SessionToolbar(
             role="button"
             accessibilityLabel="Switch branch"
             tooltip={<Hint label="Switch branch" shortcut={shortcutLabel("switchBranch")} />}
-            class="flex-row items-center gap-1 px-1 h-8 rounded-md hover:bg-black/5 dark:hover:bg-white/10"
+            class="flex-row items-center gap-1 px-1 h-8 rounded-md hover:bg-button-ghost-hover"
             style={{ flexShrink: 1 }}
             onPress={branch}
           >
