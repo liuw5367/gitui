@@ -153,8 +153,13 @@ export function actionChoices(close: () => void) {
         id: h.id,
         title: labels[chinese() ? 1 : 0],
         disabled,
-        keywords: labels.join(" ") + " " + (aliases[h.id] ?? ""),
-        detail: disabled ? requirements[h.id]![chinese() ? 1 : 0] : key ? keymap.label(key) : "",
+        keywords:
+          labels.join(" ") +
+          " " +
+          (aliases[h.id] ?? "") +
+          (!disabled && key ? " " + keymap.label(key) : ""),
+        detail: disabled ? requirements[h.id]![chinese() ? 1 : 0] : "",
+        shortcut: !disabled && key ? key : undefined,
         run: () => {
           if (disabled) return;
           close();

@@ -5,6 +5,7 @@ import { Input } from "nsh/base";
 import { colors } from "../design/theme";
 import { t } from "../settings/i18n";
 import { Label } from "../ui/Controls";
+import { ShortcutCaps } from "../ui/ShortcutCaps";
 import { shade, surface } from "../ui/Dialog";
 import { listNavigation, pickerEscape } from "../ui/listNavigation";
 
@@ -12,6 +13,7 @@ export interface Choice {
   id: string;
   title: string;
   detail: string;
+  shortcut?: string;
   keywords: string;
   disabled?: boolean;
   run: () => void;
@@ -102,7 +104,10 @@ export function ActionPicker(p: {
               }}
             >
               <Label text={row().title} grow />
-              <Label text={row().detail} tone="muted" size="meta" mono />
+              <If when={row().shortcut}>{(binding) => <ShortcutCaps binding={binding()} />}</If>
+              <If when={row().detail}>
+                <Label text={row().detail} tone="muted" size="meta" />
+              </If>
             </View>
           )}
         </List>
