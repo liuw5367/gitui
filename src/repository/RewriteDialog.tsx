@@ -5,7 +5,7 @@ import { t } from "../settings/i18n";
 import { CommitPreview } from "./CommitPreview";
 import { Sequence } from "./Sequence";
 import { cleanup, computed, effect, signal, View } from "nsh";
-import { Textarea } from "nsh-ui";
+import { Alert, AlertDescription, Textarea } from "nsh-ui";
 import { colors } from "../design/theme";
 import { commitById } from "../git/history";
 import { shortSha, type Commit } from "../git/parse";
@@ -134,11 +134,11 @@ export function RewriteDialog(p: { w: Workbench; request: Rewrite }) {
                   />
                 </If>
               </View>
-              <Label
-                text={t("This rewrites local history. Published commits may require a force push.")}
-                size="meta"
-                tone="modified"
-              />
+              <Alert variant="warning" icon="triangle-alert" role="none">
+                <AlertDescription>
+                  {t("This rewrites local history. Published commits may require a force push.")}
+                </AlertDescription>
+              </Alert>
             </>
           )}
         </If>
@@ -201,11 +201,11 @@ export function RestoreDialog(p: { w: Workbench }) {
           >
             <CommitPreview rows={commits()} />
           </If>
-          <Label
-            text={t("This changes local history and files. Remotes stay unchanged.")}
-            tone="modified"
-            size="meta"
-          />
+          <Alert variant="warning" icon="triangle-alert" role="none">
+            <AlertDescription>
+              {t("This changes local history and files. Remotes stay unchanged.")}
+            </AlertDescription>
+          </Alert>
           <View class="flex-row justify-end items-center gap-2" style={footer()}>
             <Button dialog label="Cancel" action={() => w.restoring.set(false)} />
             <Button

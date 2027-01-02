@@ -37,6 +37,7 @@ import { FormFieldsExample } from "./gallery/FormFieldsExample";
 import { SurfacesExample } from "./gallery/SurfacesExample";
 import { DensityExample } from "./gallery/DensityExample";
 import { HintsExample } from "./gallery/HintsExample";
+import { AlertsExample } from "./gallery/AlertsExample";
 import { Heading, footer, Modal } from "./Dialog";
 import { Input as UiInput } from "nsh-ui";
 import { Check, selectionState } from "./Check";
@@ -74,6 +75,7 @@ import { Icon, type IconName } from "./Icon";
 const groups = [
   "Foundations",
   "Controls",
+  "Feedback",
   "Git",
   "Code",
   "Repositories",
@@ -90,6 +92,14 @@ const pages = [
     name: "Controls",
     icon: "Box",
     hint: "Actions, navigation and interaction states",
+  },
+  {
+    id: "alerts",
+    group: "Feedback",
+    layout: "scroll",
+    name: "Alerts & badges",
+    icon: "CircleAlert",
+    hint: "Alert, Badge · persistent warnings and status",
   },
   {
     id: "hints",
@@ -215,7 +225,7 @@ const pages = [
   },
   {
     id: "feedback",
-    group: "Controls",
+    group: "Feedback",
     layout: "scroll",
     name: "Feedback",
     icon: "CircleAlert",
@@ -933,6 +943,9 @@ export function Gallery() {
               </If>
               <If when={page().id === "hints"}>
                 <HintsExample />
+              </If>
+              <If when={page().id === "alerts"}>
+                <AlertsExample />
               </If>
               <If when={page().id === "density"}>
                 <DensityExample />

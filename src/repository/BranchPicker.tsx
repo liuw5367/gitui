@@ -10,7 +10,7 @@ import { t } from "../settings/i18n";
 import { cleanup, computed, List, signal, Text, View } from "nsh";
 import { options, context } from "./BranchMenu";
 import { Input as SearchInput } from "nsh/base";
-import { Input } from "nsh-ui";
+import { Alert, AlertDescription, Input } from "nsh-ui";
 import { colors, glyph, layout } from "../design/theme";
 import { Button, Hint, ListStatus, Label, iconButtonClass, iconButtonStyle } from "../ui/Controls";
 import { SelectControl } from "../ui/Select";
@@ -489,13 +489,13 @@ function Confirm(p: { w: Workbench; request: Request }) {
       </If>
       <If when={local}>
         <If when={req.forceDelete}>
-          <Label
-            text={t(
-              "This branch contains commits not merged into HEAD or its upstream. Force deletion may leave them without a branch reference.",
-            )}
-            tone="negative"
-            wrap
-          />
+          <Alert variant="destructive" icon="triangle-alert" role="none">
+            <AlertDescription>
+              {t(
+                "This branch contains commits not merged into HEAD or its upstream. Force deletion may leave them without a branch reference.",
+              )}
+            </AlertDescription>
+          </Alert>
         </If>
         <View class="flex-row">
           <Check

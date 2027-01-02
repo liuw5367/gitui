@@ -559,7 +559,7 @@ export function Browser() {
                           )}
                         </If>
                         <If when={info() === null}>
-                          <Label size="meta" tone="negative" text={t("Unavailable")} />
+                          <StatusBadge tone="negative" text={t("Unavailable")} />
                         </If>
                       </View>
                       <Label text={path()} textOverflow="ellipsis-start" size="meta" tone="muted" />
