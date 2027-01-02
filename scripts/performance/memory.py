@@ -125,7 +125,8 @@ with tempfile.TemporaryDirectory(dir=TEMP, prefix="gitui-perf-") as directory:
     app=root/"probe"
     shutil.copytree("src",app/"src")
     shutil.copytree("licenses",app/"licenses")
-    for name in ["App.tsx","nsh.lock","icon.png","tsconfig.json","LICENSE","THIRD_PARTY_NOTICES.md"]:
+    shutil.copytree(Path(".")/"ext", app/"ext", ignore=shutil.ignore_patterns("target"))
+    for name in ["App.tsx","theme.json", "nsh.lock","icon.png","tsconfig.json","LICENSE","THIRD_PARTY_NOTICES.md"]:
         shutil.copy(name,app/name)
     config=json.loads(Path("nsh.json").read_text())
     config.update(name="GitUIMemory",id="dev.gitui.memoryprobe."+str(os.getpid()))

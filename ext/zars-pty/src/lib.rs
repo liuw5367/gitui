@@ -220,3 +220,42 @@ mod tests {
         assert!(text.contains("zars-中文"));
     }
 }
+
+#[cfg(all(test, windows))]
+#[test]
+fn windows_shells() {
+    let root = std::env::temp_dir().join(format!("Zars 终端 {}", std::process::id()));
+    std::fs::create_dir(&root).unwrap();
+    for name in Pty::shells() {
+        Pty::start(root.to_string_lossy().into_owned(), name.clone(), 100, 30).unwrap();
+        let rx = SESSION.with(|cell| cell.borrow().as_ref().unwrap().output.clone());
+        let command = if name == "CMD" {
+            "echo ZARS-%CD%\r"
+        } else {
+            "Write-Output ('ZARS-' + $PWD.Path)\r"
+        };
+        Pty::write(command.into()).unwrap();
+        let mut text = String::new();
+        let expected = format!("ZARS-{}", root.display());
+        for _ in 0..500 {
+            while let Ok(chunk) = rx.try_recv() {
+                text.push_str(&chunk);
+                // 测试没有挂载 NSH Terminal，代它答复 ConPTY 起始光标查询。
+                if text.contains("\x1b[6n") {
+                    Pty::write("\x1b[1;1R".into()).unwrap();
+                    text = text.replace("\x1b[6n", "");
+                }
+            }
+            if text.contains(&expected) {
+                break;
+            }
+            thread::sleep(std::time::Duration::from_millis(20));
+        }
+        Pty::close();
+        assert!(
+            text.contains(&expected),
+            "{name} did not echo the working directory"
+        );
+    }
+    std::fs::remove_dir(root).unwrap();
+}

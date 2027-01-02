@@ -20,7 +20,8 @@ with tempfile.TemporaryDirectory(dir=TEMP, prefix="gitui-menu-") as temp:
     app, repo = root/"probe", root/"work"
     shutil.copytree("src",app/"src")
     shutil.copytree("licenses",app/"licenses")
-    for name in ["LICENSE","THIRD_PARTY_NOTICES.md","App.tsx","nsh.lock","nsh.json","icon.png","tsconfig.json"]:
+    shutil.copytree(Path(".")/"ext", app/"ext", ignore=shutil.ignore_patterns("target"))
+    for name in ["LICENSE","THIRD_PARTY_NOTICES.md","App.tsx","theme.json", "nsh.lock","nsh.json","icon.png","tsconfig.json"]:
         shutil.copy(name,app/name)
     (app/"tests").mkdir()
     shutil.copy("tests/DesktopPreview.tsx",app/"tests/DesktopPreview.tsx")

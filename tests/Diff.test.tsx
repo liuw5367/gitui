@@ -23,8 +23,12 @@ test("full text navigation and in-memory hunk actions", async () => {
   const app = await open("./GalleryPreview.tsx", { platform: "macos", width: 980, height: 520 });
   await app.press("Diff Viewer");
   await app.press("Texts");
+  await app.waitFor("Expand and navigate");
   await app.press("Expand and navigate");
-  await app.wait(400);
+  await app.waitUntil(
+    () =>
+      app.texts().includes("Scroll restored") || app.texts().includes("Scroll range unavailable"),
+  );
   expect(app.texts()).toContain("Scroll restored");
   await app.press("Collapse");
   await app.press("Revert first");
@@ -46,7 +50,9 @@ test("invalid or stale preferences cannot change Git context", () => {
 
 test("native side diffs and result editor share navigation and accept either side in memory", async () => {
   const app = await open("./GalleryPreview.tsx", { platform: "macos", width: 1100, height: 620 });
-  await app.press("Merge Preview");
+  await app.type("Search components", "Merge Preview");
+  await app.keyboard.press("enter");
+  await app.waitFor("Accept left block");
   await app.press("Accept left block");
   await app.press("Last");
   await app.wait(400);

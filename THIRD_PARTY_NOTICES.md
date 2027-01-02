@@ -18,6 +18,12 @@ Copyright 2026 Longbridge
 
 Zars 使用 Lucide 图标，包含源自 Feather 的图标。[Lucide](https://lucide.dev/) · [ISC 和 MIT 许可、版权声明及图标清单](src/ui/LUCIDE-LICENSE)
 
+## 内嵌终端
+
+- [portable-pty](https://github.com/wezterm/wezterm/tree/main/pty) 提供系统伪终端接口。[MIT 许可与版权声明](licenses/portable-pty-MIT.txt)
+- [async-channel](https://github.com/smol-rs/async-channel) 传递终端输出。[MIT 许可](licenses/async-channel-MIT.txt)
+- [encoding_rs](https://github.com/hsivonen/encoding_rs) 处理流式 UTF-8 解码。[版权声明、MIT 和 WHATWG 许可](licenses/encoding_rs.txt)
+
 ## 发行范围
 
-以上为应用直接使用的宿主、界面 SDK 和图标。Git、Node.js 和 npx 由用户环境提供。开发时使用的格式化工具和提交钩子不随客户端分发。
+以上为应用直接使用的宿主、界面 SDK、终端依赖和图标。Git、Node.js 和 npx 由用户环境提供。开发时使用的格式化工具和提交钩子不随客户端分发。

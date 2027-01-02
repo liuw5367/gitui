@@ -4,9 +4,13 @@
 
 应用 ID 从 `dev.gitui.desktop` 改为 `com.liuw5367.gitui`，配置文件仍为 `~/.config/gitui/storage.json`。发布前用旧版安装包验证更新、重启和设置保留情况，尤其检查尚未迁移的 NSH Storage 数据。
 
+## 原生扩展
+
+macOS 和 Windows 构建均从 nsh.json 加载本地 ext/zars-pty，保留该目录和 Cargo.lock。升级 NSH 时同步核对扩展的 nsh-core 与宿主版本。安装包在无开发工具的机器上应能打开系统 Shell，无需另装终端组件。
+
 ## macOS 打包
 
-官方 nsh-ui 组件需要编译进宿主，打包时保留包含 cargo 和 rustc 的 PATH。用户无需安装 Rust。以下命令使用临时签名，无需更新签名密钥，也不会上传产物。
+官方 nsh-ui 组件和 ext/zars-pty 扩展需要编译进宿主，打包时保留包含 cargo 和 rustc 的 PATH。用户无需安装 Rust。以下命令使用临时签名，无需更新签名密钥，也不会上传产物。
 
 ```sh
 ./scripts/nsh.sh package --target macos --sign - -o .nsh/package
@@ -70,7 +74,7 @@ python3 scripts/release/release_notes.py --offline --base v0.3.0 --head HEAD \
 
 ## 随包许可
 
-NSH 通过静态资源导入收录项目许可、[第三方软件声明](../THIRD_PARTY_NOTICES.md)、Apache 2.0 正文、SDK NOTICE 和图标许可。macOS 打包脚本与 Windows ZIP 检查逐一核对内容。升级 NSH、界面 SDK 或图标时同步核对上游许可、版权和归属声明。
+NSH 通过静态资源导入收录项目许可、[第三方软件声明](../THIRD_PARTY_NOTICES.md)、Apache 2.0 正文、SDK NOTICE、终端依赖和图标许可。macOS 打包脚本与 Windows ZIP 检查逐一核对内容。升级 NSH、界面 SDK 或图标时同步核对上游许可、版权和归属声明。
 
 ## 发布前验收
 

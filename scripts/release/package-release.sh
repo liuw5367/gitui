@@ -14,7 +14,7 @@ jq -e '.application == true' "$out/$app_name.app/Contents/Resources/nsh/capabili
   echo "Packaged app lacks capabilities.application; installing updates cannot restart the app." >&2
   exit 1
 }
-for name in LICENSE THIRD_PARTY_NOTICES.md licenses/NSH-APACHE-2.0.txt src/ui/LUCIDE-LICENSE; do
+for name in LICENSE THIRD_PARTY_NOTICES.md licenses/NSH-APACHE-2.0.txt licenses/portable-pty-MIT.txt licenses/async-channel-MIT.txt licenses/encoding_rs.txt src/ui/LUCIDE-LICENSE; do
   cmp "$name" "$out/$app_name.app/Contents/Resources/nsh/assets/$name"
 done
 archive="$out/$app_name-$version-macos-aarch64.tar.gz"

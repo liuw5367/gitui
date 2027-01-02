@@ -16,7 +16,8 @@ source=ROOT
 samples=[1,30,60]
 def probe(mode,root):
     shutil.copytree(source/"src",root/"src")
-    for name in ["icon.png","nsh.lock","tsconfig.json"]:
+    shutil.copytree(source/"ext", root/"ext", ignore=shutil.ignore_patterns("target"))
+    for name in ["icon.png","theme.json", "nsh.lock","tsconfig.json"]:
         shutil.copy(source/name,root/name)
     shutil.copy(Path(__file__).with_name("ListProbe.tsx.in"),root/"App.tsx")
     config=json.loads((source/"nsh.json").read_text())

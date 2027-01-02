@@ -2,7 +2,7 @@
 
 ## 开发
 
-下列命令均在仓库根目录运行。Zars 使用 NSH 和 TSX 开发，不依赖应用层 Rust、Node.js 运行时或 WebView。开发和验证环境为 Apple Silicon、macOS 15 或更新版本、Apple Git 和通过 Homebrew 安装的 NSH。官方 nsh-ui 组件需要可用的 cargo 和 rustc，首次运行会编译宿主。原生集成脚本还需要 Python 3。首次运行需要联网下载锁定的依赖。
+下列命令均在仓库根目录运行。Zars 使用 NSH 和 TSX 开发，仅系统伪终端连接使用 Rust 扩展，不依赖 Node.js 运行时或 WebView。开发和验证环境为 Apple Silicon、macOS 15 或更新版本、Apple Git 和通过 Homebrew 安装的 NSH。官方 nsh-ui 组件需要可用的 cargo 和 rustc，首次运行会编译宿主。原生集成脚本还需要 Python 3。首次运行需要联网下载锁定的依赖。
 
 NSH 的 `application` 权限用于注册 [macOS 原生菜单](usage.md#macos-菜单)和处理应用重新打开。
 
@@ -14,6 +14,17 @@ nsh run --target macos
 ```
 
 `nsh run --target macos` 从根目录加载 `App.tsx` 和 `nsh.json`，启动支持热重载的 AppKit 开发宿主。按 ⌘⇧D 打开组件 Gallery。
+
+### 内嵌终端
+
+在临时目录启动真实 Shell，使用以下命令验证工作目录、单会话、UTF-8 输出、尺寸变化以及面板切换。原生测试会运行用户登录 Shell，单独执行。
+
+```sh
+cargo test --locked --manifest-path ext/zars-pty/Cargo.toml
+./scripts/nsh.sh test tests/native/Terminal.test.tsx --target macos
+```
+
+Windows 实机需检查 PowerShell、CMD 和可选的 PowerShell 7。覆盖中文及空格目录、首个提示符、Tab 补全、Ctrl+C、缩放、退出与重新打开。macOS 另从 Finder 启动并检查 PATH、中文输入法和粘贴。两端都要确认收起、切库和切换 Git Console 时保留会话，退出应用后 Shell 已结束。
 
 ### 提交时格式化
 

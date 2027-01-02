@@ -14,6 +14,7 @@ Zars 是一款桌面 Git 客户端。沿分支图查看提交历史，在同一�
 
 - **追溯代码**　选中提交查看改动，通过 Repository files 浏览该提交的完整仓库。通过文件历史和 Git Blame 查找某一行的来源。
 - **整理提交**　用 Changelists 按任务分组，按文件、修改块或行选择提交范围。也可以切换到 Git 暂存区模式。
+- **仓库终端**　从刷新右侧打开[内嵌终端](docs/usage.md#仓库终端)，与 Git Console 共用底部面板。
 - **管理分支**　切换分支、管理标签、同步远程仓库，在 Branches 面板查看工作树和子模块。
 - **解决冲突**　在三栏视图中对照双方改动，逐块选择或直接编辑中间的合并结果。
 - **查看文件**　在 Files 中编辑代码、预览图片，或并排查看 Markdown 源文和渲染结果。
@@ -41,7 +42,7 @@ Zars 是一款桌面 Git 客户端。沿分支图查看提交历史，在同一�
 
 ## 开发与验证
 
-使用 Apple Silicon Mac、macOS 15 或更新版本和 NSH 0.12.0。构建官方 UI 组件需要 Rust 工具链。在仓库根目录运行 `nsh run --target macos` 启动开发宿主，运行 `sh scripts/check-ui.sh` 检查类型、测试和构建。
+使用 Apple Silicon Mac、macOS 15 或更新版本和 NSH 0.12.0。构建官方 UI 组件和内嵌终端扩展需要 Rust 工具链。在仓库根目录运行 `nsh run --target macos` 启动开发宿主，运行 `sh scripts/check-ui.sh` 检查类型、测试和构建。
 
 [开发环境与测试](docs/testing.md) · [打包与发布](docs/release.md)
 

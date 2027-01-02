@@ -152,6 +152,8 @@ export function parseKeys(value?: Partial<Bindings>): Bindings {
     "reading",
     "switchBranch",
     "previousBranch",
+    "terminal",
+    "reflog",
     "activity",
     "changes",
     "branches",

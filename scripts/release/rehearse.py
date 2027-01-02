@@ -15,7 +15,8 @@ with tempfile.TemporaryDirectory(prefix="zars-release-", dir=TEMP) as directory:
     root = Path(directory)
     for name in ("src", "licenses", "scripts"):
         shutil.copytree(ROOT/name, root/name)
-    for name in ("App.tsx","icon.png","nsh.lock","nsh.json","tsconfig.json","LICENSE","THIRD_PARTY_NOTICES.md"):
+    shutil.copytree(ROOT/"ext", root/"ext", ignore=shutil.ignore_patterns("target"))
+    for name in ("App.tsx","icon.png","theme.json", "nsh.lock","nsh.json","tsconfig.json","LICENSE","THIRD_PARTY_NOTICES.md"):
         shutil.copy(ROOT/name, root/name)
     env = dict(os.environ, GITUI_SIGN_IDENTITY="-")
     def run(*args):

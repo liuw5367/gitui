@@ -108,6 +108,7 @@ test("Welcome and invalid path", async () => {
     height: 600,
     storage: {},
   });
+  await app.waitFor("Repository path");
   expect(app.texts()).toContain(appName);
   await app.type("Repository path", "/missing-gitui-test");
   await app.press("Open");

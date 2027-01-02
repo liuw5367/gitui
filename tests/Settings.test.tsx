@@ -54,6 +54,8 @@ test("keyboard mapping rejects reserved and duplicate combinations and preserves
   expect(new Set(assigned).size).toBe(assigned.length);
   for (const key of ["mod+q", "mod+c", "mod+ctrl+f", "a", "shift+s", "escape", "ctrl+ctrl+a"])
     expect(allowed(key)).toBe(false);
+  expect(parseKeys({ refresh: defaultKeys.terminal }).terminal).toBe("");
+  expect(parseKeys({ refresh: defaultKeys.reflog }).reflog).toBe("");
   expect(parseKeys({ refresh: "mod+o" }).quickFile).toBe("");
   expect(
     upgradeKeys({

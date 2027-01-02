@@ -61,10 +61,16 @@ export function DiffGallery() {
     const v = view;
     if (!v) return;
     v.expandAll();
-    await new Promise((resolve) => setTimeout(resolve, 80));
-    v.goToHunk(1);
-    await new Promise((resolve) => setTimeout(resolve, 80));
-    const offset = await v.scrollOffset();
+    // 原生宿主展开全部文本后需重新布局，等第二个修改块实际滚动再验证恢复。
+    let offset = await v.scrollOffset();
+    for (let i = 0; i < 10; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 80));
+      if (view !== v) return;
+      v.goToHunk(1);
+      await new Promise((resolve) => setTimeout(resolve, 80));
+      offset = await v.scrollOffset();
+      if (offset.y > 0) break;
+    }
     v.setScrollOffset({ x: 0, y: 0 });
     const top = await v.scrollOffset();
     v.setScrollOffset(offset);

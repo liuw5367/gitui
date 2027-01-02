@@ -27,7 +27,8 @@ with tempfile.TemporaryDirectory(prefix="zars-exit-", dir=TEMP) as temp:
     subprocess.run([GIT, "init", "-qb", "main", str(repo)], env=env, check=True)
     for name in ["src", "licenses"]:
         shutil.copytree(ROOT / name, app / name)
-    for name in ["App.tsx", "icon.png", "nsh.lock", "tsconfig.json", "LICENSE", "THIRD_PARTY_NOTICES.md"]:
+    shutil.copytree(ROOT/"ext", app/"ext", ignore=shutil.ignore_patterns("target"))
+    for name in ["App.tsx", "icon.png", "theme.json", "nsh.lock", "tsconfig.json", "LICENSE", "THIRD_PARTY_NOTICES.md"]:
         shutil.copy(ROOT / name, app / name)
     config = json.loads((ROOT / "nsh.json").read_text())
     config.update(name="ZarsExit", id="dev.gitui.exitprobe." + str(os.getpid()))
