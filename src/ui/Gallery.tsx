@@ -35,6 +35,7 @@ import { ControlStates } from "./ControlStates";
 import { SegmentsComparison } from "./gallery/SegmentsComparison";
 import { FormFieldsExample } from "./gallery/FormFieldsExample";
 import { SelectionMenusExample } from "./gallery/SelectionMenusExample";
+import { NavigationExample } from "./gallery/NavigationExample";
 import { SurfacesExample } from "./gallery/SurfacesExample";
 import { DensityExample } from "./gallery/DensityExample";
 import { HintsExample } from "./gallery/HintsExample";
@@ -127,6 +128,14 @@ const pages = [
     hint: "Input, Field, InputGroup, NumberInput and Textarea",
   },
   {
+    id: "navigation-tabs",
+    group: "Controls",
+    layout: "scroll",
+    name: "Navigation & tabs",
+    icon: "Columns2",
+    hint: "Tabs · search modes, settings sidebar, keyboard and disabled states",
+  },
+  {
     id: "selection-menus",
     group: "Controls",
     layout: "scroll",
@@ -188,9 +197,9 @@ const pages = [
     layout: "scroll",
     name: "File Tree",
     icon: "ListTree",
-    hint: windows
-      ? "Sidebar width · Ctrl / Shift to select multiple files"
-      : "Sidebar width · ⌘ / Shift to select multiple files",
+    hint:
+      "Virtual List · tree, expansion and selection · " +
+      (windows ? "Ctrl / Shift to select multiple files" : "⌘ / Shift to select multiple files"),
   },
   {
     id: "details",
@@ -949,6 +958,9 @@ export function Gallery() {
               </If>
               <If when={page().id === "selection-menus"}>
                 <SelectionMenusExample />
+              </If>
+              <If when={page().id === "navigation-tabs"}>
+                <NavigationExample />
               </If>
               <If when={page().id === "surfaces"}>
                 <SurfacesExample />

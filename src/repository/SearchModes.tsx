@@ -36,10 +36,11 @@ export function openSearchMode(w: Workbench, mode: Mode, query = "") {
   } else w.searchOpen.set(true);
 }
 
-export function SearchModes(p: { mode: Mode; change: (mode: Mode) => void }) {
+export function SearchModes(p: { mode: Mode; change: (mode: Mode) => void; shortcuts?: boolean }) {
   const options = Object.keys(modes) as Mode[];
   for (const mode of options) {
     effect(() => {
+      if (p.shortcuts === false) return;
       const key = settings().keys[modes[mode]];
       if (mode !== p.mode && key) return keymap.bind(key, () => p.change(mode));
     });

@@ -114,6 +114,8 @@ History 的分支、作者和高级筛选使用同一弹层，三页共享待应
 
 Gallery 的 Controls → Select & menus 展示搜索、分组、空列表、禁用项和原生菜单的勾选与单选状态。
 
+Controls → Navigation & tabs 展示搜索模式和设置侧栏的实际导航，示例不注册应用快捷键。Git → File Tree 使用原生虚拟 List 展示文件树，支持展开、选择和模式切换。Gallery 搜索可按 Tabs、List 等组件名称查找相关页面。
+
 ## 业务组件与示例
 
 列表用 HistorySha，详情和工具栏用 Sha。两者共享缩写格式，历史行悬停变色，点击复制完整 ID 并显示与详情一致的提示。ChangeStats 在文件行省略零值，在汇总模式显示两侧计数。文件与历史行高分别使用 layout.fileRow 和 layout.historyRow。文件列表估算行高另计 2 点间隔。
