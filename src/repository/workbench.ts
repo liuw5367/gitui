@@ -1,3 +1,4 @@
+import type { ReflogEntry } from "../git/reflog";
 import type { SearchHit, SearchOptions } from "../git/search";
 import { diagnostic } from "../diagnostics";
 import { repositoryKey } from "../platform";
@@ -633,6 +634,36 @@ export class Workbench extends Session {
   workingFiles = signal<Change[]>([]);
   reflog = signal(false);
   reflogRefresh = signal(0);
+  reflogEntry = signal<ReflogEntry | null>(null);
+  private restoreHistorySelection?: () => void;
+  selectReflog(entry: ReflogEntry) {
+    if (!this.reflog()) return;
+    if (!this.restoreHistorySelection) {
+      const visit = this.visit(),
+        selected = this.selected(),
+        picked = this.picked(),
+        stash = this.selectedStash();
+      this.restoreHistorySelection = () => {
+        this.selected.set(selected);
+        this.picked.set(picked);
+        this.selectedStash.set(stash);
+        this.range.set(visit.range ?? null);
+        this.tree.set(!!visit.tree);
+        this.anchor = visit.anchor ?? "";
+        this.showTab(visit.tab, visit);
+        this.restoreChange(visit, false);
+      };
+    }
+    this.target.set(null);
+    this.selectedStash.set(null);
+    this.range.set(null);
+    this.tree.set(false);
+    this.picked.set([entry.commit]);
+    this.selected.set(entry.commit);
+    this.reflogEntry.set(entry);
+    this.sidebar.set(true);
+    this.showTab("Commit");
+  }
   showReflog(open: boolean) {
     if (open) {
       if (this.editorPath() !== null) this.switchPanel("Changes");
@@ -641,6 +672,11 @@ export class Workbench extends Session {
       this.reflogRefresh.update((n) => n + 1);
     }
     this.reflog.set(open);
+    if (!open) {
+      this.reflogEntry.set(null);
+      this.restoreHistorySelection?.();
+      this.restoreHistorySelection = undefined;
+    }
   }
   conflictReview = signal(false);
   actionChoices = signal<import("./ActionPicker").Choice[] | null>(null);
@@ -742,6 +778,11 @@ export class Workbench extends Session {
   }
   switchPanel(tab: string) {
     if (tab === this.tab()) return;
+    if (this.reflogEntry()) {
+      this.reflogEntry.set(null);
+      this.restoreHistorySelection = undefined;
+      this.selected.set(null);
+    }
     if (this.tab() === "Commit") {
       // 只保留历史列表的单行定位，不让隐藏的多选或比较继续影响操作范围。
       if (this.selectedStash()) this.selected.set(null);
@@ -841,6 +882,8 @@ export class Workbench extends Session {
     this.conflictReview.set(false);
     this.actionChoices.set(null);
     this.reflog.set(false);
+    this.reflogEntry.set(null);
+    this.restoreHistorySelection = undefined;
     this.range.set(null);
     this.savedWorkspace = undefined;
     this.resumeFile = "";
@@ -1142,6 +1185,7 @@ export class Workbench extends Session {
     this.openVisit({ query: { text: "" }, sha, path, tab: "Commit" });
   }
   private openVisit(to: Visit) {
+    if (this.reflog()) this.showReflog(false);
     const q = to.query;
     this.comparisonOrigin = to.comparisonOrigin;
     this.search.set(q.text);
@@ -1176,6 +1220,7 @@ export class Workbench extends Session {
   }
   private fileOrigin?: Visit;
   follow(file: Change | null) {
+    if (this.reflog()) this.showReflog(false);
     if (!file && this.fileOrigin) {
       const origin = this.fileOrigin;
       this.fileOrigin = undefined;

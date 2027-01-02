@@ -944,7 +944,11 @@ export function Panel(p: { openLinked: (path: string) => void; w: Workbench; wid
           groups={groups()}
           root={w.repo.root}
           repositoryTree={
-            commit() && w.picked().length < 2 && !w.selectedStash() && !w.range()
+            commit() &&
+            !w.reflogEntry() &&
+            w.picked().length < 2 &&
+            !w.selectedStash() &&
+            !w.range()
               ? {
                   active: () => w.tree(),
                   toggle: () => {

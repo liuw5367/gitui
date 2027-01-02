@@ -53,7 +53,7 @@ export function Reflog(p: { w: Workbench }) {
   const rows = signal<ReflogEntry[]>([]);
   const width = signal(800);
   const focused = signal(false);
-  const selected = signal<ReflogEntry | null>(null);
+  const selected = w.reflogEntry;
   let ref: ListRef | undefined, input: InputRef | undefined;
   let timer: number | undefined;
   let start = 0,
@@ -109,12 +109,14 @@ export function Reflog(p: { w: Workbench }) {
         rows.set(next);
         if (!older && !newer) {
           const current = selected();
-          if (current)
-            selected.set(
+          if (current) {
+            const match =
               next.find((row) => row.id === current.id && sameEntry(row, current)) ??
-                next.find((row) => sameEntry(row, current)) ??
-                null,
-            );
+              next.find((row) => sameEntry(row, current)) ??
+              null;
+            if (match) selected.set(match);
+            else w.leaveCommit();
+          }
         }
       },
     );
@@ -200,17 +202,16 @@ export function Reflog(p: { w: Workbench }) {
         focusable
         onFocusIn={() => focused.set(true)}
         onFocusOut={() => focused.set(false)}
-        captureKeys={["up", "down", "enter"]}
+        captureKeys={["up", "down"]}
         onKeyDown={(e) => {
           if (e.isComposing) return;
           const current = selected();
-          if (e.key === "Enter" && current) return create(current);
           const step = e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : 0;
           if (!step) return;
           const i = rows().findIndex((row) => row.id === current?.id);
           const index = i < 0 ? 0 : i + step;
           if (rows()[index]) {
-            selected.set(rows()[index]);
+            w.selectReflog(rows()[index]);
             ref?.scrollToIndex({ index, viewPosition: 0.5, animated: false });
           }
         }}
@@ -228,7 +229,7 @@ export function Reflog(p: { w: Workbench }) {
               accessibilityState={{ selected: active() }}
               onPress={() => {
                 ref?.focus();
-                selected.set(row());
+                w.selectReflog(row());
               }}
               onContextMenu={(e) => {
                 const target = row();

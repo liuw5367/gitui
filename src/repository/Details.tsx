@@ -68,7 +68,11 @@ export function Details(p: { w: Workbench; gutter: number }) {
         <>
           <If when={!w.range()}>
             <View class="flex-row items-center gap-1">
-              <Label grow bold text={t(w.selectedStash() ? "Stash" : "Commit")} />
+              <Label
+                grow
+                bold
+                text={t(w.reflogEntry() ? "Reflog Info" : w.selectedStash() ? "Stash" : "Commit")}
+              />
               <Button
                 compact
                 small
@@ -127,6 +131,18 @@ export function Details(p: { w: Workbench; gutter: number }) {
           <If when={w.picked().length < 2 && !w.range()}>
             <Scroll style={{ maxHeight: "34%", flexShrink: 1, marginRight: -p.gutter }}>
               <View class="gap-1" style={{ paddingRight: p.gutter, paddingTop: 4 }}>
+                <If when={w.reflogEntry()}>
+                  {(entry) => (
+                    <Selectable compact>
+                      <Label
+                        mono
+                        size="meta"
+                        text={entry().id + " · " + entry().date.slice(0, 19)}
+                      />
+                      <Label wrap text={entry().message} />
+                    </Selectable>
+                  )}
+                </If>
                 <View class="flex-row gap-1">
                   <View class="flex-1" tooltip={<Hint literal label={commit().title} />}>
                     <ExpandableText
@@ -205,7 +221,7 @@ export function Details(p: { w: Workbench; gutter: number }) {
                 </Text>
               </Selectable>
             </If>
-            <If when={!w.selectedStash()}>
+            <If when={!w.selectedStash() && !w.reflogEntry()}>
               <View class="gap-1">
                 <If when={tags()}>
                   <View
