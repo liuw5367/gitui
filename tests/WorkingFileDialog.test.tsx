@@ -17,3 +17,13 @@ test("file dialog shows name validation after asynchronous inspection", async ()
   await app.press("Move to Trash");
   expect(app.count("Error: Fixture read failed") > 0).toBe(true);
 });
+
+test("escape closes a file form without applying its edited name", async () => {
+  const app = await open("./WorkingFileDialogPreview.tsx", { platform: "macos" });
+  await app.press("Rename fixture");
+  await app.type("File name", "changed.txt");
+  await app.keyboard.press("escape");
+  expect(app.count("File name")).toBe(0);
+  await app.press("Rename fixture");
+  expect(app.value("File name")).toBe("file.txt");
+});

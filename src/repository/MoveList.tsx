@@ -2,9 +2,8 @@ import { signal, View } from "nsh";
 import { Input } from "nsh-ui";
 import { t } from "../settings/i18n";
 import { Check } from "../ui/Check";
-import { Button, Label } from "../ui/Controls";
-import { shade, surface, footer } from "../ui/Dialog";
-import { pickerEscape } from "../ui/listNavigation";
+import { Button } from "../ui/Controls";
+import { Modal, ModalFooter, ModalHeading } from "../ui/Dialog";
 import { ActionPicker } from "./ActionPicker";
 import type { Workbench } from "./workbench";
 import type { Change } from "../git/parse";
@@ -108,37 +107,34 @@ function NewList(p: {
   const title = signal(""),
     active = signal(false),
     add = () => p.add(title(), active());
-  const composing = pickerEscape(p.close);
+  const composing = signal(false);
   return (
-    <>
-      <View class="absolute inset-0" style={shade()} onPress={p.close} />
-      <View class="absolute self-center gap-3 shadow-lg" style={{ ...surface(), width: 360 }}>
-        <Label text={t("New Changelist…")} bold />
-        <Input
-          autoFocus
-          accessibilityLabel="List name"
-          value={title()}
-          onChange={(e) => title.set(e.value)}
-          onCompositionChange={(e) => composing.set(e.composing)}
+    <Modal label={t("New Changelist…")} width={360} close={p.close} closeOnEscape={!composing()}>
+      <ModalHeading icon="List" text={t("New Changelist…")} />
+      <Input
+        autoFocus
+        accessibilityLabel="List name"
+        value={title()}
+        onChange={(e) => title.set(e.value)}
+        onCompositionChange={(e) => composing.set(e.composing)}
+      />
+      <Check
+        label="Set Active Changelist"
+        checked={active()}
+        action={() => active.set(!active())}
+      />
+      <ModalFooter class="flex-row justify-end gap-2">
+        <Button dialog label="Cancel" action={p.close} />
+        <Button
+          dialog
+          primary
+          dialogKey="enter"
+          dialogKeyDisabled={composing()}
+          label="Add"
+          disabled={!validListName(p.state, title())}
+          action={add}
         />
-        <Check
-          label="Set Active Changelist"
-          checked={active()}
-          action={() => active.set(!active())}
-        />
-        <View class="flex-row justify-end gap-2" style={footer()}>
-          <Button dialog label="Cancel" action={p.close} />
-          <Button
-            dialog
-            primary
-            dialogKey="enter"
-            dialogKeyDisabled={composing()}
-            label="Add"
-            disabled={!validListName(p.state, title())}
-            action={add}
-          />
-        </View>
-      </View>
-    </>
+      </ModalFooter>
+    </Modal>
   );
 }

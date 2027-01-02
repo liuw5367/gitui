@@ -1,8 +1,8 @@
-import { cleanup, keymap, signal, View } from "nsh";
+import { cleanup, signal, View } from "nsh";
 import { colors } from "../design/theme";
 import { t } from "../settings/i18n";
 import { Button, Label } from "../ui/Controls";
-import { footer, Heading, shade, surface } from "../ui/Dialog";
+import { ModalFooter, ModalBody, ModalHeading, Modal } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
 import { saveDraftFiles } from "./draftGuard";
 import type { Workbench } from "./workbench";
@@ -19,11 +19,6 @@ export function DraftPrompt(p: {
   const busy = signal(false),
     error = signal("");
   let alive = true;
-  cleanup(
-    keymap.bind("escape", () => {
-      if (!busy()) p.cancel();
-    }),
-  );
   cleanup(() => {
     alive = false;
   });
@@ -47,20 +42,16 @@ export function DraftPrompt(p: {
     p.proceed();
   }
   return (
-    <>
-      <View
-        class="absolute inset-0"
-        style={shade()}
-        onPress={() => {
-          if (!busy()) p.cancel();
-        }}
-      />
-      <View
-        testID="editor-draft-guard"
-        class="absolute self-center gap-3 shadow-lg shrink"
-        style={{ ...surface(), width: 480, maxHeight: "78%" }}
-      >
-        <Heading icon="CircleAlert" text={t("Unsaved drafts")} tone="negative" />
+    <Modal
+      label={t("Unsaved drafts")}
+      width={480}
+      testID="editor-draft-guard"
+      close={() => {
+        if (!busy()) p.cancel();
+      }}
+    >
+      <ModalHeading icon="CircleAlert" text={t("Unsaved drafts")} tone="negative" />
+      <ModalBody>
         <Label text={t(p.message)} tone="muted" />
         <View class="gap-1.5">
           <Each of={p.paths}>
@@ -75,19 +66,19 @@ export function DraftPrompt(p: {
         <If when={error()}>
           <Label text={error()} tone="negative" size="meta" />
         </If>
-        <View class="flex-row items-center justify-end gap-2" style={footer()}>
-          <Button dialog label="Cancel" disabled={busy()} action={p.cancel} />
-          <Button dialog label="Discard changes" disabled={busy()} action={discard} />
-          <Button
-            dialog
-            primary
-            dialogKey="enter"
-            label="Save all"
-            disabled={busy() || !!p.w.writing()}
-            action={() => void save()}
-          />
-        </View>
-      </View>
-    </>
+      </ModalBody>
+      <ModalFooter class="flex-row items-center justify-end gap-2">
+        <Button dialog label="Cancel" disabled={busy()} action={p.cancel} />
+        <Button dialog label="Discard changes" disabled={busy()} action={discard} />
+        <Button
+          dialog
+          primary
+          dialogKey="enter"
+          label="Save all"
+          disabled={busy() || !!p.w.writing()}
+          action={() => void save()}
+        />
+      </ModalFooter>
+    </Modal>
   );
 }

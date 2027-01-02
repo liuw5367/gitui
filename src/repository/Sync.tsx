@@ -1,6 +1,5 @@
-import { pickerEscape } from "../ui/listNavigation";
 import { Spinner } from "../ui/Spinner";
-import { Heading, surface, shade, footer } from "../ui/Dialog";
+import { ModalBody, ModalHeading, Modal, ModalFooter } from "../ui/Dialog";
 import { Check } from "../ui/Check";
 import { command } from "../settings/commands";
 import { Menu } from "nsh/desktop";
@@ -232,84 +231,86 @@ export function SyncDialog(p: { w: Workbench }) {
     <If when={w.syncDialog()}>
       {(req) => (
         <If when={req().action !== "Push to"} else={<PushDialog w={w} request={req()} />}>
-          <View class="absolute inset-0" style={shade()} onPress={() => w.syncDialog.set(null)} />
-          <View
-            class="absolute self-center gap-3 shadow-lg"
-            style={{ ...surface(), width: 460, maxHeight: "84%" }}
+          <Modal
+            label={req().action + " · " + req().remote}
+            width={460}
+            close={() => w.syncDialog.set(null)}
           >
-            <Heading icon="ArrowDownUp" text={req().action + " · " + req().remote} />
-            <If when={!req().action.startsWith("Fetch")}>
-              <If
-                when={preview()}
-                else={<Label text={w.errors()["Sync preview"] || t("Loading…")} tone="muted" />}
-              >
-                {(data) => (
-                  <>
-                    <Label
-                      text={
-                        req().lease
-                          ? t("Last fetched")
-                          : t("No tracking ref · latest local commits")
-                      }
-                      size="small"
-                      tone="muted"
-                    />
-                    <Label
-                      text={t("Local only") + " · " + (data().counts[0] || req().head)}
-                      tone="accent"
-                      bold
-                      size="meta"
-                    />
-                    <If when={data().tips.length}>
-                      <CommitPreview rows={data().tips} />
-                    </If>
-                    <If when={data().outgoing.length}>
-                      <CommitPreview rows={data().outgoing} />
-                    </If>
-                    <If when={req().lease}>
+            <ModalHeading icon="ArrowDownUp" text={req().action + " · " + req().remote} />
+            <ModalBody>
+              <If when={!req().action.startsWith("Fetch")}>
+                <If
+                  when={preview()}
+                  else={<Label text={w.errors()["Sync preview"] || t("Loading…")} tone="muted" />}
+                >
+                  {(data) => (
+                    <>
                       <Label
                         text={
-                          t(
-                            req().action === "Force push"
-                              ? "Remote commits to replace"
-                              : "Remote only",
-                          ) +
-                          " · " +
-                          data().counts[1]
+                          req().lease
+                            ? t("Last fetched")
+                            : t("No tracking ref · latest local commits")
                         }
-                        tone={req().action === "Force push" ? "negative" : "modified"}
+                        size="small"
+                        tone="muted"
+                      />
+                      <Label
+                        text={t("Local only") + " · " + (data().counts[0] || req().head)}
+                        tone="accent"
                         bold
                         size="meta"
                       />
-                      <If when={data().incoming.length}>
-                        <CommitPreview rows={data().incoming} />
+                      <If when={data().tips.length}>
+                        <CommitPreview rows={data().tips} />
                       </If>
-                    </If>
-                  </>
-                )}
+                      <If when={data().outgoing.length}>
+                        <CommitPreview rows={data().outgoing} />
+                      </If>
+                      <If when={req().lease}>
+                        <Label
+                          text={
+                            t(
+                              req().action === "Force push"
+                                ? "Remote commits to replace"
+                                : "Remote only",
+                            ) +
+                            " · " +
+                            data().counts[1]
+                          }
+                          tone={req().action === "Force push" ? "negative" : "modified"}
+                          bold
+                          size="meta"
+                        />
+                        <If when={data().incoming.length}>
+                          <CommitPreview rows={data().incoming} />
+                        </If>
+                      </If>
+                    </>
+                  )}
+                </If>
               </If>
-            </If>
-            <If when={req().action === "Fetch & prune"}>
-              <Label text={t("Remove stale remote-tracking references.")} tone="modified" />
-            </If>
-            <If when={req().action === "Publish"}>
-              <Label text={req().head + " → " + req().remote + "/" + req().head} tone="accent" />
-              <Label text={t("Set this remote branch as upstream.")} tone="muted" />
-            </If>
-            <If when={req().action === "Push"}>
-              <Label text={req().head + " → " + req().ref?.upstream} tone="accent" />
-            </If>
-            <If when={req().action.startsWith("Pull")}>
-              <Label text={req().ref?.upstream + " → " + req().head} tone="accent" />
-              <View class="flex-row">
-                <Check
-                  label="Auto stash"
-                  checked={!!req().autoStash}
-                  action={() => w.syncDialog.set({ ...req(), autoStash: !req().autoStash })}
-                />
-              </View>
-            </If>
-            <View class="flex-row justify-end items-center gap-2" style={footer()}>
+              <If when={req().action === "Fetch & prune"}>
+                <Label text={t("Remove stale remote-tracking references.")} tone="modified" />
+              </If>
+              <If when={req().action === "Publish"}>
+                <Label text={req().head + " → " + req().remote + "/" + req().head} tone="accent" />
+                <Label text={t("Set this remote branch as upstream.")} tone="muted" />
+              </If>
+              <If when={req().action === "Push"}>
+                <Label text={req().head + " → " + req().ref?.upstream} tone="accent" />
+              </If>
+              <If when={req().action.startsWith("Pull")}>
+                <Label text={req().ref?.upstream + " → " + req().head} tone="accent" />
+                <View class="flex-row">
+                  <Check
+                    label="Auto stash"
+                    checked={!!req().autoStash}
+                    action={() => w.syncDialog.set({ ...req(), autoStash: !req().autoStash })}
+                  />
+                </View>
+              </If>
+            </ModalBody>
+            <ModalFooter class="flex-row justify-end items-center gap-2">
               <Button dialog label="Cancel" action={() => w.syncDialog.set(null)} />
               <Button
                 dialog
@@ -318,8 +319,8 @@ export function SyncDialog(p: { w: Workbench }) {
                 dialogKey="enter"
                 action={() => run(w, req())}
               />
-            </View>
-          </View>
+            </ModalFooter>
+          </Modal>
         </If>
       )}
     </If>
@@ -344,7 +345,7 @@ function PushDialog(p: { w: Workbench; request: SyncRequest }) {
       return r.kind === "Remotes" && to?.remote === remote() ? [to.ref.slice(11)] : [];
     });
   const close = () => w.syncDialog.set(null);
-  const composing = pickerEscape(close);
+  const composing = signal(false);
   const disabled = () =>
     !source() ||
     !targetBranch().trim() ||
@@ -378,180 +379,170 @@ function PushDialog(p: { w: Workbench; request: SyncRequest }) {
   const resetForce = () => force.set(false);
   const forceDisabled = () => disabled() || !forcePreview() || !canForce();
   return (
-    <>
-      <View class="absolute inset-0" style={shade()} onPress={close} />
-      <View
-        class="absolute self-center gap-3 shadow-lg shrink"
-        style={{ ...surface(), width: 460, maxHeight: "84%" }}
-      >
-        <Heading icon="ArrowDownUp" text={t("Push to remote")} />
-        <Scroll class="shrink">
-          <View class="gap-3">
-            <View class="flex-row gap-2">
-              <View class="flex-1 min-w-0 gap-1">
-                <Label text={t("Source branch")} size="meta" tone="muted" />
+    <Modal label={t("Push to remote")} width={460} close={close} closeOnEscape={!composing()}>
+      <ModalHeading icon="ArrowDownUp" text={t("Push to remote")} />
+      <Scroll class="shrink">
+        <View class="gap-3">
+          <View class="flex-row gap-2">
+            <View class="flex-1 min-w-0 gap-1">
+              <Label text={t("Source branch")} size="meta" tone="muted" />
+              <SelectControl
+                label="Source branch"
+                value={source()?.full ?? ""}
+                items={branches().map((r) => ({ value: r.full, title: r.name }))}
+                change={(value) => {
+                  const ref = branches().find((r) => r.full === value);
+                  if (ref) {
+                    source.set(ref);
+                    targetBranch.set(initialTarget(ref, remote()));
+                    resetForce();
+                  }
+                }}
+              />
+            </View>
+            <View class="flex-1 min-w-0 gap-1">
+              <Label text={t("Remote")} size="meta" tone="muted" />
+              <SelectControl
+                label="Push remote"
+                value={remote()}
+                items={w.remotes().map((value) => ({ value, title: value }))}
+                change={(value) => {
+                  remote.set(value);
+                  if (source()) targetBranch.set(initialTarget(source(), value));
+                  resetForce();
+                }}
+              />
+            </View>
+          </View>
+          <View class="gap-1">
+            <Label text={t("Target branch")} size="meta" tone="muted" />
+            <View class="flex-row items-center gap-2">
+              <View class="flex-1 min-w-0">
                 <SelectControl
-                  label="Source branch"
-                  value={source()?.full ?? ""}
-                  items={branches().map((r) => ({ value: r.full, title: r.name }))}
+                  label="Choose target branch"
+                  disabled={!destinations().length}
+                  value={targetBranch()}
+                  items={destinations().map((value) => ({ value, title: value }))}
                   change={(value) => {
-                    const ref = branches().find((r) => r.full === value);
-                    if (ref) {
-                      source.set(ref);
-                      targetBranch.set(initialTarget(ref, remote()));
-                      resetForce();
-                    }
+                    targetBranch.set(value);
+                    resetForce();
                   }}
                 />
               </View>
-              <View class="flex-1 min-w-0 gap-1">
-                <Label text={t("Remote")} size="meta" tone="muted" />
-                <SelectControl
-                  label="Push remote"
-                  value={remote()}
-                  items={w.remotes().map((value) => ({ value, title: value }))}
-                  change={(value) => {
-                    remote.set(value);
-                    if (source()) targetBranch.set(initialTarget(source(), value));
+              <View class="flex-1 min-w-0">
+                <Input
+                  autoFocus
+                  selectTextOnFocus
+                  onCompositionChange={(e) => composing.set(e.composing)}
+                  accessibilityLabel="Target branch"
+                  value={targetBranch()}
+                  onChange={(e) => {
+                    targetBranch.set(e.value);
                     resetForce();
                   }}
                 />
               </View>
             </View>
-            <View class="gap-1">
-              <Label text={t("Target branch")} size="meta" tone="muted" />
-              <View class="flex-row items-center gap-2">
-                <View class="flex-1 min-w-0">
-                  <SelectControl
-                    label="Choose target branch"
-                    disabled={!destinations().length}
-                    value={targetBranch()}
-                    items={destinations().map((value) => ({ value, title: value }))}
-                    change={(value) => {
-                      targetBranch.set(value);
-                      resetForce();
-                    }}
-                  />
-                </View>
-                <View class="flex-1 min-w-0">
-                  <Input
-                    autoFocus
-                    selectTextOnFocus
-                    onCompositionChange={(e) => composing.set(e.composing)}
-                    accessibilityLabel="Target branch"
-                    value={targetBranch()}
-                    onChange={(e) => {
-                      targetBranch.set(e.value);
-                      resetForce();
-                    }}
-                  />
-                </View>
-              </View>
-            </View>
-            <Label
-              text={t("Type a new name to create a remote branch.")}
-              size="meta"
-              tone="muted"
-            />
-            <If when={canForce()}>
-              <View class="flex-row">
-                <Check
-                  label="Force push with lease"
-                  checked={!!force()}
-                  action={() => force.set(!force())}
-                />
-              </View>
-              <If when={force()}>
-                <If
-                  when={forcePreview()}
-                  else={<Label text={w.errors()["Sync preview"] || t("Loading…")} tone="muted" />}
-                >
-                  {(data) => (
-                    <>
-                      <Label
-                        text={t("Local only") + " · " + (data().counts[0] || p.request.head)}
-                        tone="accent"
-                        bold
-                        size="meta"
-                      />
-                      <If when={data().tips.length}>
-                        <CommitPreview rows={data().tips} />
-                      </If>
-                      <If when={data().outgoing.length}>
-                        <CommitPreview rows={data().outgoing} />
-                      </If>
-                      <Label
-                        text={t("Remote commits to replace") + " · " + data().counts[1]}
-                        tone="negative"
-                        bold
-                        size="meta"
-                      />
-                      <If when={data().incoming.length}>
-                        <CommitPreview rows={data().incoming} />
-                      </If>
-                    </>
-                  )}
-                </If>
-                <Label
-                  text={
-                    shortSha(p.request.lease ?? "") +
-                    " → " +
-                    shortSha(p.request.sha) +
-                    " · Force with lease"
-                  }
-                  mono
-                />
-              </If>
-            </If>
           </View>
-        </Scroll>
-        <View class="flex-row items-center gap-2" style={footer()}>
-          <If
-            when={
-              current &&
-              !current.trackingRef &&
-              !current.remote &&
-              source()?.full === current.full &&
-              targetBranch().trim() === current.name
-            }
-          >
-            <Button
-              dialog
-              label="Publish with upstream"
-              disabled={disabled()}
-              action={() => w.syncDialog.set({ ...p.request, remote: remote(), action: "Publish" })}
-            />
+          <Label text={t("Type a new name to create a remote branch.")} size="meta" tone="muted" />
+          <If when={canForce()}>
+            <View class="flex-row">
+              <Check
+                label="Force push with lease"
+                checked={!!force()}
+                action={() => force.set(!force())}
+              />
+            </View>
+            <If when={force()}>
+              <If
+                when={forcePreview()}
+                else={<Label text={w.errors()["Sync preview"] || t("Loading…")} tone="muted" />}
+              >
+                {(data) => (
+                  <>
+                    <Label
+                      text={t("Local only") + " · " + (data().counts[0] || p.request.head)}
+                      tone="accent"
+                      bold
+                      size="meta"
+                    />
+                    <If when={data().tips.length}>
+                      <CommitPreview rows={data().tips} />
+                    </If>
+                    <If when={data().outgoing.length}>
+                      <CommitPreview rows={data().outgoing} />
+                    </If>
+                    <Label
+                      text={t("Remote commits to replace") + " · " + data().counts[1]}
+                      tone="negative"
+                      bold
+                      size="meta"
+                    />
+                    <If when={data().incoming.length}>
+                      <CommitPreview rows={data().incoming} />
+                    </If>
+                  </>
+                )}
+              </If>
+              <Label
+                text={
+                  shortSha(p.request.lease ?? "") +
+                  " → " +
+                  shortSha(p.request.sha) +
+                  " · Force with lease"
+                }
+                mono
+              />
+            </If>
           </If>
-          <View class="flex-1" />
-          <Button dialog label="Cancel" action={close} />
+        </View>
+      </Scroll>
+      <ModalFooter class="flex-row items-center gap-2">
+        <If
+          when={
+            current &&
+            !current.trackingRef &&
+            !current.remote &&
+            source()?.full === current.full &&
+            targetBranch().trim() === current.name
+          }
+        >
           <Button
             dialog
-            label={force() ? "Force push" : "Push"}
-            primary
-            dialogKey="enter"
-            dialogKeyDisabled={composing()}
-            disabled={force() ? forceDisabled() : disabled()}
-            action={() => {
-              if (force()) {
-                if (!forceDisabled())
-                  run(w, {
-                    ...p.request,
-                    action: "Force push",
-                    remote: remote(),
-                    source: source(),
-                    targetBranch: targetBranch().trim(),
-                  });
-              } else if (!disabled())
+            label="Publish with upstream"
+            disabled={disabled()}
+            action={() => w.syncDialog.set({ ...p.request, remote: remote(), action: "Publish" })}
+          />
+        </If>
+        <View class="flex-1" />
+        <Button dialog label="Cancel" action={close} />
+        <Button
+          dialog
+          label={force() ? "Force push" : "Push"}
+          primary
+          dialogKey="enter"
+          dialogKeyDisabled={composing()}
+          disabled={force() ? forceDisabled() : disabled()}
+          action={() => {
+            if (force()) {
+              if (!forceDisabled())
                 run(w, {
                   ...p.request,
+                  action: "Force push",
                   remote: remote(),
                   source: source(),
                   targetBranch: targetBranch().trim(),
                 });
-            }}
-          />
-        </View>
-      </View>
-    </>
+            } else if (!disabled())
+              run(w, {
+                ...p.request,
+                remote: remote(),
+                source: source(),
+                targetBranch: targetBranch().trim(),
+              });
+          }}
+        />
+      </ModalFooter>
+    </Modal>
   );
 }

@@ -4,7 +4,7 @@ import { useCopy } from "../ui/Copy";
 import { listNavigation, pickerEscape } from "../ui/listNavigation";
 import { trackingCounts, type Ref } from "../git/refs";
 import { MenuTrigger } from "../ui/MenuTrigger";
-import { Heading, surface, shade, footer } from "../ui/Dialog";
+import { ModalBody, ModalHeading, Modal, surface, ModalFooter } from "../ui/Dialog";
 import { Check } from "../ui/Check";
 import { t } from "../settings/i18n";
 import { cleanup, computed, List, signal, Text, View } from "nsh";
@@ -295,7 +295,11 @@ export function BranchPicker(p: {
   );
 }
 
-function Confirm(p: { w: Workbench; request: Request }) {
+function Confirm(p: {
+  w: Workbench;
+  request: Request;
+  composing: { (): boolean; set: (value: boolean) => void };
+}) {
   const w = p.w;
   const req = p.request;
   const parent = signal(0);
@@ -335,7 +339,7 @@ function Confirm(p: { w: Workbench; request: Request }) {
   }
   const stash = signal(true);
   const input = ["Track", "Create", "Rename", "Tag"].includes(req.action);
-  const composing = pickerEscape(() => cancelDialog(w));
+  const composing = p.composing;
   const name = signal(
     req.action === "Rename"
       ? req.target.name
@@ -388,7 +392,7 @@ function Confirm(p: { w: Workbench; request: Request }) {
   }
   return (
     <View class="gap-3">
-      <Heading
+      <ModalHeading
         icon="GitBranch"
         text={
           t(req.action === "Push ref" ? "Push" : req.action) +
@@ -396,211 +400,215 @@ function Confirm(p: { w: Workbench; request: Request }) {
           (network || req.action === "Delete tag" || local ? req.target.name : req.head)
         }
       />
-      <If when={applyCommit}>
-        <Label
-          text={
-            req.action === "Revert"
-              ? t("Create a new commit that reverses the selected commit.")
-              : "Apply " + req.commits?.length + " commits in this order"
-          }
-          tone="muted"
-        />
-        <If when={merge}>
-          {(m) => (
-            <If
-              when={req.commits?.length === 1}
-              else={<Label text={t("Select merge commits separately.")} tone="negative" />}
+      <ModalBody>
+        <If when={applyCommit}>
+          <Label
+            text={
+              req.action === "Revert"
+                ? t("Create a new commit that reverses the selected commit.")
+                : "Apply " + req.commits?.length + " commits in this order"
+            }
+            tone="muted"
+          />
+          <If when={merge}>
+            {(m) => (
+              <If
+                when={req.commits?.length === 1}
+                else={<Label text={t("Select merge commits separately.")} tone="negative" />}
+              >
+                <SelectControl
+                  label="Choose mainline"
+                  value={parent() ? String(parent()) : ""}
+                  placeholder="Choose mainline parent…"
+                  items={m().parents.map((id, i) => ({
+                    value: String(i + 1),
+                    title: "Parent " + (i + 1) + " · " + shortSha(id),
+                  }))}
+                  change={(value) => parent.set(Number(value))}
+                />
+              </If>
+            )}
+          </If>
+          <CommitPreview rows={req.commits ?? []} />
+        </If>
+        <If when={!applyCommit}>
+          <If
+            when={preview().length}
+            else={
+              <View class="gap-1">
+                <Label
+                  text={shortSha(req.target.sha) + " · " + req.target.name}
+                  tone="muted"
+                  size="meta"
+                />
+                <Label
+                  text={w.errors()["Commit preview"] || t("Loading…")}
+                  tone="muted"
+                  size="meta"
+                />
+              </View>
+            }
+          >
+            <CommitPreview
+              rows={preview()}
+              target={
+                req.target.kind === "Commit"
+                  ? undefined
+                  : { sha: req.target.sha, name: req.target.name }
+              }
+            />
+          </If>
+        </If>
+        <If when={reset}>
+          {(mode) => (
+            <Text
+              style={{ color: req.action === "Reset hard" ? colors().negative : colors().muted }}
             >
-              <SelectControl
-                label="Choose mainline"
-                value={parent() ? String(parent()) : ""}
-                placeholder="Choose mainline parent…"
-                items={m().parents.map((id, i) => ({
-                  value: String(i + 1),
-                  title: "Parent " + (i + 1) + " · " + shortSha(id),
-                }))}
-                change={(value) => parent.set(Number(value))}
-              />
-            </If>
+              {t(mode().description)}
+            </Text>
           )}
         </If>
-        <CommitPreview rows={req.commits ?? []} />
-      </If>
-      <If when={!applyCommit}>
+        <If when={req.action === "Reset hard"}>
+          <View class="flex-row">
+            <Check
+              label="Confirm hard reset"
+              checked={!!confirmDelete()}
+              action={() => confirmDelete.set(!confirmDelete())}
+            />
+          </View>
+        </If>
+        <If when={req.action === "Merge" || req.action === "Rebase"}>
+          <Label
+            text={
+              req.action === "Merge"
+                ? "Merge selected revision into " + req.head
+                : "Replay " + req.head + " onto selected revision"
+            }
+            tone="modified"
+          />
+        </If>
+        <If when={req.action === "Detach"}>
+          <Label
+            text={t("Detached HEAD · create a branch to keep new commits.")}
+            tone="modified"
+            size="meta"
+          />
+        </If>
+        <If when={local}>
+          <If when={req.forceDelete}>
+            <Alert variant="destructive" icon="triangle-alert" role="none">
+              <AlertDescription>
+                {t(
+                  "This branch contains commits not merged into HEAD or its upstream. Force deletion may leave them without a branch reference.",
+                )}
+              </AlertDescription>
+            </Alert>
+          </If>
+          <View class="flex-row">
+            <Check
+              label="Delete remote"
+              checked={!!removeRemote()}
+              disabled={!upstream}
+              action={() => removeRemote.set(!removeRemote())}
+            />
+          </View>
+          <If when={local?.remote && local.destination}>
+            <Text style={{ color: colors().muted }}>
+              {local!.remote + " · " + local!.destination}
+            </Text>
+          </If>
+        </If>
+        <If when={network}>
+          <If when={choices().length > 1}>
+            <SelectControl
+              label="Choose remote"
+              value={selectedRemote()}
+              items={choices().map((d) => ({
+                value: d.remote,
+                title: t("Remote") + " · " + d.remote,
+              }))}
+              change={selectedRemote.set}
+            />
+          </If>
+          <Label
+            text={
+              destination()
+                ? destination()!.remote + " · " + destination()!.ref
+                : t("No remote destination")
+            }
+            mono
+            tone={req.action === "Delete remote branch" ? "negative" : "accent"}
+          />
+          <If when={req.action === "Delete remote branch"}>
+            <Label
+              text={t("Delete this branch on the remote? Local branches stay unchanged.")}
+              tone="negative"
+            />
+          </If>
+        </If>
+        <If when={req.action === "Delete tag"}>
+          <View class="flex-row">
+            <Check
+              label="Delete remote tag"
+              checked={removeRemote()}
+              disabled={!w.remotes().length}
+              action={() => removeRemote.set(!removeRemote())}
+            />
+          </View>
+          <If when={removeRemote() && w.remotes().length > 1}>
+            <SelectControl
+              label="Choose remote"
+              value={tagRemote()}
+              items={w.remotes().map((remote) => ({
+                value: remote,
+                title: t("Remote") + " · " + remote,
+              }))}
+              change={tagRemote.set}
+            />
+          </If>
+        </If>
+        <If when={input}>
+          <Input
+            autoFocus
+            selectTextOnFocus
+            onCompositionChange={(e) => composing.set(e.composing)}
+            accessibilityLabel={req.action === "Tag" ? "Tag name" : "Branch name"}
+            placeholder={t(req.action === "Tag" ? "Tag name" : "New branch name")}
+            value={name()}
+            onChange={(e) => name.set(e.value)}
+          />
+        </If>
+        <If when={req.action === "Tag"}>
+          <Input
+            onCompositionChange={(e) => composing.set(e.composing)}
+            accessibilityLabel="Tag message"
+            placeholder={t("Tag message (optional)")}
+            value={message()}
+            onChange={(e) => message.set(e.value)}
+          />
+        </If>
         <If
-          when={preview().length}
-          else={
-            <View class="gap-1">
-              <Label
-                text={shortSha(req.target.sha) + " · " + req.target.name}
-                tone="muted"
-                size="meta"
-              />
-              <Label
-                text={w.errors()["Commit preview"] || t("Loading…")}
-                tone="muted"
-                size="meta"
-              />
-            </View>
+          when={
+            !network &&
+            !reset &&
+            !["Rename", "Delete", "Delete tag", "Tag", "Revert"].includes(req.action)
           }
         >
-          <CommitPreview
-            rows={preview()}
-            target={
-              req.target.kind === "Commit"
-                ? undefined
-                : { sha: req.target.sha, name: req.target.name }
-            }
-          />
+          <View class="flex-row">
+            <Check label="Auto stash" checked={!!stash()} action={() => stash.set(!stash())} />
+          </View>
         </If>
-      </If>
-      <If when={reset}>
-        {(mode) => (
-          <Text style={{ color: req.action === "Reset hard" ? colors().negative : colors().muted }}>
-            {t(mode().description)}
-          </Text>
-        )}
-      </If>
-      <If when={req.action === "Reset hard"}>
-        <View class="flex-row">
-          <Check
-            label="Confirm hard reset"
-            checked={!!confirmDelete()}
-            action={() => confirmDelete.set(!confirmDelete())}
-          />
-        </View>
-      </If>
-      <If when={req.action === "Merge" || req.action === "Rebase"}>
-        <Label
-          text={
-            req.action === "Merge"
-              ? "Merge selected revision into " + req.head
-              : "Replay " + req.head + " onto selected revision"
-          }
-          tone="modified"
-        />
-      </If>
-      <If when={req.action === "Detach"}>
-        <Label
-          text={t("Detached HEAD · create a branch to keep new commits.")}
-          tone="modified"
-          size="meta"
-        />
-      </If>
-      <If when={local}>
-        <If when={req.forceDelete}>
-          <Alert variant="destructive" icon="triangle-alert" role="none">
-            <AlertDescription>
-              {t(
-                "This branch contains commits not merged into HEAD or its upstream. Force deletion may leave them without a branch reference.",
-              )}
-            </AlertDescription>
-          </Alert>
+        <If when={req.action === "Create"}>
+          <View class="flex-row">
+            <Check
+              label="Switch to new branch"
+              checked={!!switchAfterCreate()}
+              action={() => switchAfterCreate.set(!switchAfterCreate())}
+            />
+          </View>
         </If>
-        <View class="flex-row">
-          <Check
-            label="Delete remote"
-            checked={!!removeRemote()}
-            disabled={!upstream}
-            action={() => removeRemote.set(!removeRemote())}
-          />
-        </View>
-        <If when={local?.remote && local.destination}>
-          <Text style={{ color: colors().muted }}>
-            {local!.remote + " · " + local!.destination}
-          </Text>
-        </If>
-      </If>
-      <If when={network}>
-        <If when={choices().length > 1}>
-          <SelectControl
-            label="Choose remote"
-            value={selectedRemote()}
-            items={choices().map((d) => ({
-              value: d.remote,
-              title: t("Remote") + " · " + d.remote,
-            }))}
-            change={selectedRemote.set}
-          />
-        </If>
-        <Label
-          text={
-            destination()
-              ? destination()!.remote + " · " + destination()!.ref
-              : t("No remote destination")
-          }
-          mono
-          tone={req.action === "Delete remote branch" ? "negative" : "accent"}
-        />
-        <If when={req.action === "Delete remote branch"}>
-          <Label
-            text={t("Delete this branch on the remote? Local branches stay unchanged.")}
-            tone="negative"
-          />
-        </If>
-      </If>
-      <If when={req.action === "Delete tag"}>
-        <View class="flex-row">
-          <Check
-            label="Delete remote tag"
-            checked={removeRemote()}
-            disabled={!w.remotes().length}
-            action={() => removeRemote.set(!removeRemote())}
-          />
-        </View>
-        <If when={removeRemote() && w.remotes().length > 1}>
-          <SelectControl
-            label="Choose remote"
-            value={tagRemote()}
-            items={w.remotes().map((remote) => ({
-              value: remote,
-              title: t("Remote") + " · " + remote,
-            }))}
-            change={tagRemote.set}
-          />
-        </If>
-      </If>
-      <If when={input}>
-        <Input
-          autoFocus
-          selectTextOnFocus
-          onCompositionChange={(e) => composing.set(e.composing)}
-          accessibilityLabel={req.action === "Tag" ? "Tag name" : "Branch name"}
-          placeholder={t(req.action === "Tag" ? "Tag name" : "New branch name")}
-          value={name()}
-          onChange={(e) => name.set(e.value)}
-        />
-      </If>
-      <If when={req.action === "Tag"}>
-        <Input
-          onCompositionChange={(e) => composing.set(e.composing)}
-          accessibilityLabel="Tag message"
-          placeholder={t("Tag message (optional)")}
-          value={message()}
-          onChange={(e) => message.set(e.value)}
-        />
-      </If>
-      <If
-        when={
-          !network &&
-          !reset &&
-          !["Rename", "Delete", "Delete tag", "Tag", "Revert"].includes(req.action)
-        }
-      >
-        <View class="flex-row">
-          <Check label="Auto stash" checked={!!stash()} action={() => stash.set(!stash())} />
-        </View>
-      </If>
-      <If when={req.action === "Create"}>
-        <View class="flex-row">
-          <Check
-            label="Switch to new branch"
-            checked={!!switchAfterCreate()}
-            action={() => switchAfterCreate.set(!switchAfterCreate())}
-          />
-        </View>
-      </If>
-      <View class="flex-row justify-end items-center gap-2" style={footer()}>
+      </ModalBody>
+      <ModalFooter class="flex-row justify-end items-center gap-2">
         <Button dialog label="Cancel" action={() => cancelDialog(w)} />
         <If when={req.action === "Tag" && w.remotes().length === 1}>
           <Button
@@ -635,7 +643,7 @@ function Confirm(p: { w: Workbench; request: Request }) {
           disabled={disabled()}
           action={() => execute()}
         />
-      </View>
+      </ModalFooter>
     </View>
   );
 }
@@ -654,33 +662,40 @@ export function BranchDialog(p: { w: Workbench; left: number }) {
   return (
     <If when={w.dialog()}>
       {(value) => (
-        <>
-          <View
-            class="absolute inset-0"
-            style={{ backgroundColor: picker() ? undefined : shade().backgroundColor }}
-            onPress={() => cancelDialog(w)}
-          />
-          <View
-            class="absolute self-center shadow-lg"
-            style={{
-              ...(picker()
-                ? { ...surface("popover"), top: layout.toolbar, padding: 12 }
-                : surface()),
-              left: picker() && !compareTo() ? p.left : undefined,
-              width: picker() ? 324 : 460,
-              maxHeight: "84%",
-              height: picker() ? pickerHeight() : undefined,
-            }}
-          >
-            <If when={picker()}>
+        <If when={picker()} else={<BranchConfirm w={w} request={value() as Request} />}>
+          <>
+            <View class="absolute inset-0" onPress={() => cancelDialog(w)} />
+            <View
+              class="absolute self-center shadow-lg"
+              style={{
+                ...surface("popover"),
+                top: layout.toolbar,
+                padding: 12,
+                left: !compareTo() ? p.left : undefined,
+                width: 324,
+                maxHeight: "84%",
+                height: pickerHeight(),
+              }}
+            >
               <BranchPicker w={w} compareTo={compareTo()} />
-            </If>
-            <Each of={!picker() && typeof value() === "object" ? [value() as Request] : []}>
-              {(req) => <Confirm w={w} request={req()} />}
-            </Each>
-          </View>
-        </>
+            </View>
+          </>
+        </If>
       )}
     </If>
+  );
+}
+
+function BranchConfirm(p: { w: Workbench; request: Request }) {
+  const composing = signal(false);
+  return (
+    <Modal
+      label={t(p.request.action)}
+      width={460}
+      close={() => cancelDialog(p.w)}
+      closeOnEscape={!composing()}
+    >
+      <Confirm w={p.w} request={p.request} composing={composing} />
+    </Modal>
   );
 }

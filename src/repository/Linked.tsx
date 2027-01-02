@@ -1,6 +1,5 @@
 import { Check } from "../ui/Check";
 import { repositoryKey } from "../platform";
-import { pickerEscape } from "../ui/listNavigation";
 import { cleanup, computed, effect, signal, Text, View } from "nsh";
 import { Menu, type MenuItem } from "nsh/desktop";
 import { Field, FieldLabel, Input } from "nsh-ui";
@@ -9,7 +8,7 @@ import { colors } from "../design/theme";
 import { t } from "../settings/i18n";
 import { Button, Hint, Label } from "../ui/Controls";
 import { Selectable, useCopy } from "../ui/Copy";
-import { Heading, surface, shade, footer } from "../ui/Dialog";
+import { ModalBody, ModalHeading, Modal, ModalFooter } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
 import type { Workbench } from "./workbench";
 
@@ -208,7 +207,7 @@ export function LinkedDialog(p: { w: Workbench; request: LinkedAction }) {
   const existing = () =>
     w.refs().some((ref) => ref.kind === "Local" && ref.name === branch().trim());
   const close = () => w.linkedDialog.set(null);
-  const composing = pickerEscape(close);
+  const composing = signal(false);
   const disabled = () =>
     !!w.writing() ||
     w.busy().includes("Changes") ||
@@ -235,10 +234,9 @@ export function LinkedDialog(p: { w: Workbench; request: LinkedAction }) {
       });
   }
   return (
-    <>
-      <View class="absolute inset-0" style={shade()} onPress={close} />
-      <View class="absolute self-center gap-3 shadow-lg" style={{ ...surface(), width: 450 }}>
-        <Heading icon="FolderGit2" text={t(request.kind)} />
+    <Modal label={t(request.kind)} width={450} close={close} closeOnEscape={!composing()}>
+      <ModalHeading icon="FolderGit2" text={t(request.kind)} />
+      <ModalBody>
         {request.kind === "New worktree" ? (
           <>
             <Field class="gap-1">
@@ -297,19 +295,19 @@ export function LinkedDialog(p: { w: Workbench; request: LinkedAction }) {
             />
           </>
         )}
-        <View class="flex-row justify-end items-center gap-2" style={footer()}>
-          <Button dialog label="Cancel" action={close} />
-          <Button
-            dialog
-            primary
-            dialogKey="enter"
-            dialogKeyDisabled={composing()}
-            label={create ? "Create" : request.kind === "Remove worktree" ? "Remove" : "Update"}
-            disabled={disabled()}
-            action={submit}
-          />
-        </View>
-      </View>
-    </>
+      </ModalBody>
+      <ModalFooter class="flex-row justify-end items-center gap-2">
+        <Button dialog label="Cancel" action={close} />
+        <Button
+          dialog
+          primary
+          dialogKey="enter"
+          dialogKeyDisabled={composing()}
+          label={create ? "Create" : request.kind === "Remove worktree" ? "Remove" : "Update"}
+          disabled={disabled()}
+          action={submit}
+        />
+      </ModalFooter>
+    </Modal>
   );
 }

@@ -2,7 +2,6 @@ import { openDirectory } from "../reveal";
 import { selectedLines, useRemoteLink } from "./remoteLink";
 import { workingFileKeys } from "../settings/actions";
 import { settings } from "../settings/store";
-import { pickerEscape } from "../ui/listNavigation";
 import { menuGroups } from "../ui/menu";
 import { windowsAction } from "../windows";
 import { macTools, windows, revealLabel } from "../platform";
@@ -15,7 +14,7 @@ import { imagePath } from "../git/media";
 import { t } from "../settings/i18n";
 import { useCopy } from "../ui/Copy";
 import { Button, Label } from "../ui/Controls";
-import { footer, shade, surface } from "../ui/Dialog";
+import { ModalFooter, Modal, ModalHeading } from "../ui/Dialog";
 import { canOpenExternalFile, openExternalFile } from "../ui/files/ExternalFileActions";
 import type { Workbench } from "./workbench";
 
@@ -184,7 +183,7 @@ export function FileDialog(p: {
   );
   cleanup(() => p.w.cancel("File operation"));
   const close = () => p.w.fileRequest.set(null);
-  const composing = pickerEscape(close);
+  const composing = signal(false);
   async function submit() {
     await inspect;
     if (!stamp || p.w.busy().includes("Changes")) return;
@@ -204,57 +203,49 @@ export function FileDialog(p: {
     else apply();
   }
   return (
-    <>
-      <View class="absolute inset-0" style={shade()} onPress={close} />
-      <View
-        class="absolute self-center gap-3 shadow-lg"
-        style={{ ...surface(), width: 420, maxWidth: "90%" }}
-      >
-        <Label bold text={t(r.action)} />
-        <Label text={r.path || p.w.repo.root} tone="muted" />
-        <If
-          when={!trash}
-          else={
-            <Label
-              text={t(
-                r.folder ? "Move folder and all contents to Trash?" : "Move this file to Trash?",
-              )}
-            />
-          }
-        >
-          <Field invalid={!!nameError()} class="gap-1">
-            <FieldLabel>{t("File name")}</FieldLabel>
-            <Input
-              autoFocus
-              selectTextOnFocus
-              onCompositionChange={(e) => composing.set(e.composing)}
-              accessibilityLabel={t("File name")}
-              value={name()}
-              onChange={(e) => name.set(e.value)}
-            />
-            <If when={nameError()}>
-              <FieldError>{nameError()}</FieldError>
-            </If>
-          </Field>
-        </If>
-        <If when={readError()}>
-          <Label text={readError()} tone="negative" />
-        </If>
-        <View class="flex-row justify-end gap-2" style={footer()}>
-          <Button dialog label="Cancel" action={close} />
-          <Button
-            dialog
-            primary
-            dialogKey="enter"
-            dialogKeyDisabled={composing()}
-            label={trash ? "Move to Trash" : "Apply"}
-            disabled={
-              !!p.w.writing() || p.w.busy().includes("Changes") || (!trash && !name().trim())
-            }
-            action={submit}
+    <Modal label={t(r.action)} width={420} close={close} closeOnEscape={!composing()}>
+      <ModalHeading icon="File" text={t(r.action)} />
+      <Label text={r.path || p.w.repo.root} tone="muted" />
+      <If
+        when={!trash}
+        else={
+          <Label
+            text={t(
+              r.folder ? "Move folder and all contents to Trash?" : "Move this file to Trash?",
+            )}
           />
-        </View>
-      </View>
-    </>
+        }
+      >
+        <Field invalid={!!nameError()} class="gap-1">
+          <FieldLabel>{t("File name")}</FieldLabel>
+          <Input
+            autoFocus
+            selectTextOnFocus
+            onCompositionChange={(e) => composing.set(e.composing)}
+            accessibilityLabel={t("File name")}
+            value={name()}
+            onChange={(e) => name.set(e.value)}
+          />
+          <If when={nameError()}>
+            <FieldError>{nameError()}</FieldError>
+          </If>
+        </Field>
+      </If>
+      <If when={readError()}>
+        <Label text={readError()} tone="negative" />
+      </If>
+      <ModalFooter class="flex-row justify-end gap-2">
+        <Button dialog label="Cancel" action={close} />
+        <Button
+          dialog
+          primary
+          dialogKey="enter"
+          dialogKeyDisabled={composing()}
+          label={trash ? "Move to Trash" : "Apply"}
+          disabled={!!p.w.writing() || p.w.busy().includes("Changes") || (!trash && !name().trim())}
+          action={submit}
+        />
+      </ModalFooter>
+    </Modal>
   );
 }

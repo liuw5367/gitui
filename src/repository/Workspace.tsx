@@ -721,7 +721,18 @@ function SessionToolbar(
       "escape",
       () => {
         if (settingsOpen() || p.picking) return;
-        else if (errorsOpen()) errorsOpen.set(false);
+        else if (
+          errorsOpen() ||
+          w.stashAction() ||
+          w.restoring() ||
+          w.rewrite() ||
+          w.tagDetails() ||
+          w.linkedDialog() ||
+          w.remoteDialog() ||
+          w.syncDialog() ||
+          w.dialog()
+        )
+          return;
         else if (
           w.promptOpen() ||
           w.fileRequest() ||
@@ -734,16 +745,8 @@ function SessionToolbar(
         else if (w.version()) w.version.set(null);
         else if (w.conflictReview() || w.moveDialog() || w.actionChoices() || w.reflog()) return;
         else if (w.quickFile()) w.closeQuickFile();
-        else if (w.stashAction()) w.stashAction.set(null);
         else if (w.review()) w.review.set(null);
         else if (w.lines()) w.lines.set(false);
-        else if (w.restoring()) w.restoring.set(false);
-        else if (w.rewrite()) w.rewrite.set(null);
-        else if (w.tagDetails()) w.tagDetails.set(null);
-        else if (w.linkedDialog()) w.linkedDialog.set(null);
-        else if (w.remoteDialog()) w.remoteDialog.set(null);
-        else if (w.syncDialog()) w.syncDialog.set(null);
-        else if (w.dialog()) return;
         else if (w.discard().length) w.discard.set([]);
         else if (w.filtering()) {
           transition();

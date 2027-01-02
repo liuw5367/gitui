@@ -1,5 +1,4 @@
-import { pickerEscape } from "../ui/listNavigation";
-import { Heading, Modal, surface, shade, footer } from "../ui/Dialog";
+import { ModalBody, ModalHeading, Modal, ModalFooter } from "../ui/Dialog";
 import { Check } from "../ui/Check";
 import { t } from "../settings/i18n";
 import { CommitPreview } from "./CommitPreview";
@@ -25,7 +24,7 @@ export function RewriteDialog(p: { w: Workbench; request: Rewrite }) {
   const w = p.w,
     req = p.request;
   const plan = signal<Plan | null>(null);
-  const composing = pickerEscape(() => w.rewrite.set(null));
+  const composing = signal(false);
   const message = signal("");
   const stash = signal(true);
   const dirty = () => w.files().some((f) => f.source !== "untracked");
@@ -65,13 +64,14 @@ export function RewriteDialog(p: { w: Workbench; request: Rewrite }) {
     });
   }
   return (
-    <>
-      <View class="absolute inset-0" style={shade()} onPress={() => w.rewrite.set(null)} />
-      <View
-        class="absolute self-center gap-3 shadow-lg"
-        style={{ ...surface(), width: 548, maxHeight: "84%" }}
-      >
-        <Heading icon="RotateCcwClock" text={req.mode + " · " + req.head} />
+    <Modal
+      label={req.mode + " · " + req.head}
+      width={548}
+      close={() => w.rewrite.set(null)}
+      closeOnEscape={!composing()}
+    >
+      <ModalHeading icon="RotateCcwClock" text={req.mode + " · " + req.head} />
+      <ModalBody>
         <If
           when={plan()}
           else={<Label text={w.errors().Plan || "Checking history…"} tone="muted" />}
@@ -142,26 +142,26 @@ export function RewriteDialog(p: { w: Workbench; request: Rewrite }) {
             </>
           )}
         </If>
-        <View class="flex-row justify-end items-center gap-2" style={footer()}>
-          <Button dialog label="Cancel" action={() => w.rewrite.set(null)} />
-          <Button
-            dialog
-            label={req.mode}
-            primary
-            dialogKey={interactive ? "enter" : "mod+enter"}
-            dialogKeyDisabled={composing()}
-            disabled={
-              (dirty() && !stash()) ||
-              !plan() ||
-              !!warning() ||
-              (!interactive && !message().trim()) ||
-              !!w.writing()
-            }
-            action={submit}
-          />
-        </View>
-      </View>
-    </>
+      </ModalBody>
+      <ModalFooter class="flex-row justify-end items-center gap-2">
+        <Button dialog label="Cancel" action={() => w.rewrite.set(null)} />
+        <Button
+          dialog
+          label={req.mode}
+          primary
+          dialogKey={interactive ? "enter" : "mod+enter"}
+          dialogKeyDisabled={composing()}
+          disabled={
+            (dirty() && !stash()) ||
+            !plan() ||
+            !!warning() ||
+            (!interactive && !message().trim()) ||
+            !!w.writing()
+          }
+          action={submit}
+        />
+      </ModalFooter>
+    </Modal>
   );
 }
 
@@ -188,7 +188,10 @@ export function RestoreDialog(p: { w: Workbench }) {
           width={420}
           close={() => w.restoring.set(false)}
         >
-          <Heading icon="RotateCcwClock" text={"Restore " + point().head + " before rewrite?"} />
+          <ModalHeading
+            icon="RotateCcwClock"
+            text={"Restore " + point().head + " before rewrite?"}
+          />
           <If
             when={commits().length}
             else={
@@ -206,7 +209,7 @@ export function RestoreDialog(p: { w: Workbench }) {
               {t("This changes local history and files. Remotes stay unchanged.")}
             </AlertDescription>
           </Alert>
-          <View class="flex-row justify-end items-center gap-2" style={footer()}>
+          <ModalFooter class="flex-row justify-end items-center gap-2">
             <Button dialog label="Cancel" action={() => w.restoring.set(false)} />
             <Button
               dialog
@@ -224,7 +227,7 @@ export function RestoreDialog(p: { w: Workbench }) {
                 });
               }}
             />
-          </View>
+          </ModalFooter>
         </Modal>
       )}
     </If>

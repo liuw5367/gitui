@@ -1,6 +1,5 @@
-import { pickerEscape } from "../ui/listNavigation";
 import { selectionIssue, saveSelectedStash } from "../git/selectedStash";
-import { Heading, surface, shade, footer } from "../ui/Dialog";
+import { ModalBody, ModalHeading, Modal, ModalFooter } from "../ui/Dialog";
 import { Check } from "../ui/Check";
 import { t } from "../settings/i18n";
 import { Menu } from "nsh/desktop";
@@ -56,7 +55,7 @@ export function StashConfirmation(p: {
       ? !scope().some((f) => include() || f.source !== "untracked")
       : req.action !== "Drop" && w.files().some((f) => f.source !== "untracked"));
   const close = () => w.stashAction.set(null);
-  const composing = pickerEscape(close);
+  const composing = signal(false);
   function execute() {
     if (disabled()) return;
     const paths = selection ? new Set(selected().map((file) => file.path)) : null;
@@ -83,20 +82,17 @@ export function StashConfirmation(p: {
     } else runStash(w, req.stash, req.action);
   }
   return (
-    <>
-      <View class="absolute inset-0" style={shade()} onPress={close} />
-      <View class="absolute self-center gap-3 shadow-lg" style={{ ...surface(), width: 420 }}>
-        <Heading
-          icon="Archive"
-          text={
-            selection
-              ? t("Stash Selected Changes…") + " · " + selected().length
-              : t(req.action) +
-                (req.action === "Save"
-                  ? " · " + t("Stashes")
-                  : " · stash@{" + req.stash.index + "}")
-          }
-        />
+    <Modal label={t(req.action)} width={420} close={close} closeOnEscape={!composing()}>
+      <ModalHeading
+        icon="Archive"
+        text={
+          selection
+            ? t("Stash Selected Changes…") + " · " + selected().length
+            : t(req.action) +
+              (req.action === "Save" ? " · " + t("Stashes") : " · stash@{" + req.stash.index + "}")
+        }
+      />
+      <ModalBody>
         <If
           when={req.action === "Save"}
           else={<Label text={req.action !== "Save" ? req.stash.title : ""} tone="muted" />}
@@ -156,19 +152,19 @@ export function StashConfirmation(p: {
         <If when={req.action === "Drop"}>
           <Label text={t("Drop this stash permanently?")} tone="negative" />
         </If>
-        <View class="flex-row justify-end items-center gap-2" style={footer()}>
-          <Button dialog label="Cancel" action={close} />
-          <Button
-            dialog
-            label={"Confirm " + req.action}
-            primary
-            dialogKey="enter"
-            dialogKeyDisabled={composing()}
-            disabled={disabled()}
-            action={execute}
-          />
-        </View>
-      </View>
-    </>
+      </ModalBody>
+      <ModalFooter class="flex-row justify-end items-center gap-2">
+        <Button dialog label="Cancel" action={close} />
+        <Button
+          dialog
+          label={"Confirm " + req.action}
+          primary
+          dialogKey="enter"
+          dialogKeyDisabled={composing()}
+          disabled={disabled()}
+          action={execute}
+        />
+      </ModalFooter>
+    </Modal>
   );
 }

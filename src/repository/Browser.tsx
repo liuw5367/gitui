@@ -12,7 +12,7 @@ import { diagnostic } from "../diagnostics";
 import { absoluteFolder, hostPath, repositoryKey, revealLabel } from "../platform";
 import { listNavigation, pickerEscape } from "../ui/listNavigation";
 import { appName } from "../appInfo";
-import { footer, Heading, shade, surface } from "../ui/Dialog";
+import { ModalFooter, ModalHeading, Modal, surface } from "../ui/Dialog";
 import { browserMenu, initialPage, pendingOpen } from "../settings/menu";
 import { shortcut, settingsOpen } from "../settings/shortcuts";
 import { uiFamily } from "../design/appearance";
@@ -600,67 +600,67 @@ export function Browser() {
         <View class="absolute inset-0" onPress={() => {}} />
       </If>
       <If when={!!pendingExit()}>
-        <>
-          <View class="absolute inset-0" style={shade()} onPress={cancelGuard} />
-          <View
-            testID="draft-guard"
-            class="absolute self-center gap-3 shadow-lg shrink"
-            style={{ ...surface(), width: 480, maxHeight: "78%" }}
-          >
-            <Heading icon="CircleAlert" text={t("Unsaved drafts")} tone="negative" />
-            <Label text={t("Leaving this repository will discard unsaved work.")} tone="muted" />
-            <Scroll class="shrink">
-              <View class="gap-1.5">
-                <Each of={[...(session()?.fileDrafts.keys() ?? [])]}>
+        <Modal
+          testID="draft-guard"
+          label={t("Unsaved drafts")}
+          width={480}
+          close={() => {
+            if (!guardBusy()) cancelGuard();
+          }}
+        >
+          <ModalHeading icon="CircleAlert" text={t("Unsaved drafts")} tone="negative" />
+          <Label text={t("Leaving this repository will discard unsaved work.")} tone="muted" />
+          <Scroll class="shrink">
+            <View class="gap-1.5">
+              <Each of={[...(session()?.fileDrafts.keys() ?? [])]}>
+                {(path) => (
+                  <View class="flex-row items-center gap-2">
+                    <Icon name="File" size={13} color={colors().modified} />
+                    <Label text={path()} size="meta" grow />
+                  </View>
+                )}
+              </Each>
+              <If when={!!session()?.mergeDrafts.size}>
+                <Label
+                  text={t("Conflict drafts must be confirmed in the conflict view.")}
+                  size="meta"
+                  tone="modified"
+                />
+                <Each of={[...(session()?.mergeDrafts.keys() ?? [])]}>
                   {(path) => (
                     <View class="flex-row items-center gap-2">
-                      <Icon name="File" size={13} color={colors().modified} />
+                      <Icon name="GitMerge" size={13} color={colors().modified} />
                       <Label text={path()} size="meta" grow />
                     </View>
                   )}
                 </Each>
-                <If when={!!session()?.mergeDrafts.size}>
-                  <Label
-                    text={t("Conflict drafts must be confirmed in the conflict view.")}
-                    size="meta"
-                    tone="modified"
-                  />
-                  <Each of={[...(session()?.mergeDrafts.keys() ?? [])]}>
-                    {(path) => (
-                      <View class="flex-row items-center gap-2">
-                        <Icon name="GitMerge" size={13} color={colors().modified} />
-                        <Label text={path()} size="meta" grow />
-                      </View>
-                    )}
-                  </Each>
-                </If>
-              </View>
-            </Scroll>
-            <If when={guardError()}>
-              <Label text={guardError()} tone="negative" size="meta" />
-            </If>
-            <View class="flex-row items-center justify-end gap-2" style={footer()}>
-              <Button
-                dialog
-                label="Cancel"
-                dialogKey="escape"
-                disabled={guardBusy()}
-                action={cancelGuard}
-              />
-              <Button dialog label="Discard changes" disabled={guardBusy()} action={discardGuard} />
-              <If when={!!session()?.fileDrafts.size}>
-                <Button
-                  dialog
-                  primary
-                  dialogKey="enter"
-                  label={session()?.mergeDrafts.size ? "Save files" : "Save all"}
-                  disabled={guardBusy()}
-                  action={() => void saveAllDrafts()}
-                />
               </If>
             </View>
-          </View>
-        </>
+          </Scroll>
+          <If when={guardError()}>
+            <Label text={guardError()} tone="negative" size="meta" />
+          </If>
+          <ModalFooter class="flex-row items-center justify-end gap-2">
+            <Button
+              dialog
+              label="Cancel"
+              dialogKey="escape"
+              disabled={guardBusy()}
+              action={cancelGuard}
+            />
+            <Button dialog label="Discard changes" disabled={guardBusy()} action={discardGuard} />
+            <If when={!!session()?.fileDrafts.size}>
+              <Button
+                dialog
+                primary
+                dialogKey="enter"
+                label={session()?.mergeDrafts.size ? "Save files" : "Save all"}
+                disabled={guardBusy()}
+                action={() => void saveAllDrafts()}
+              />
+            </If>
+          </ModalFooter>
+        </Modal>
       </If>
     </View>
   );
