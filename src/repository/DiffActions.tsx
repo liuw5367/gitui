@@ -684,7 +684,7 @@ export function diffActions(
               overflow: "hidden",
               backgroundColor: colors().canvas,
               borderColor: colors().line,
-              borderWidth: 1,
+              borderWidth: confirm() ? 0 : 1,
             }}
           >
             <If when={confirm()}>
