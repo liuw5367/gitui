@@ -23,7 +23,9 @@ import { CommitEditorGallery } from "./CommitEditorGallery";
 import { ChangesGallery } from "./ChangesGallery";
 import { GraphGallery } from "./GraphGallery";
 import { FeedbackGallery } from "./FeedbackGallery";
-import { ComponentExamples } from "./ComponentExamples";
+import { ShortcutCaps } from "./ShortcutCaps";
+import { TagMetadata } from "./TagMetadata";
+import { ToolFields, StatusExamples } from "./ComponentExamples";
 import { DiscardDialog } from "./DiscardDialog";
 import { ResetPaths } from "./ResetPaths";
 import { BlameGallery } from "./BlameGallery";
@@ -57,7 +59,7 @@ import { fileIcon, statusTone } from "./files/appearance";
 import type { Change } from "../git/parse";
 import { FileTree } from "./files/FileTree";
 import { Feedback, FeedbackExamples } from "./Feedback";
-import { Selectable } from "./Copy";
+import { CopyButton, Selectable } from "./Copy";
 import { cleanup, colorScheme, effect, setColorScheme, signal, Scroll, Text, View } from "nsh";
 import { Window } from "nsh/desktop";
 import { colors, glyph, layout, transition, type, type Tone } from "../design/theme";
@@ -65,38 +67,27 @@ import { Button, Hint, Label, ListStatus, FilterField, searchStyle, Segments } f
 import { SelectControl } from "./Select";
 import { Icon, type IconName } from "./Icon";
 
-const groups = [
-  "Foundations",
-  "Controls",
-  "Feedback",
-  "Git",
-  "Code",
-  "Repositories",
-  "History",
-  "Files",
-  "Operations",
-  "Preferences",
-] as const;
+const groups = ["Components", "Features"] as const;
 const pages = [
   {
     id: "controls",
-    group: "Controls",
+    group: "Components",
     layout: "scroll",
     name: "Controls",
     icon: "Box",
-    hint: "Actions, navigation and interaction states",
+    hint: "Button, Checkbox, Copy and ShortcutCaps",
   },
   {
     id: "alerts",
-    group: "Feedback",
+    group: "Components",
     layout: "scroll",
     name: "Alerts & badges",
     icon: "CircleAlert",
-    hint: "Alert, Badge · persistent warnings and status",
+    hint: "Alert, Badge, Empty and Progress",
   },
   {
     id: "hints",
-    group: "Controls",
+    group: "Components",
     layout: "scroll",
     name: "Hints & previews",
     icon: "Layers",
@@ -104,7 +95,7 @@ const pages = [
   },
   {
     id: "surfaces",
-    group: "Controls",
+    group: "Components",
     layout: "scroll",
     name: "Cards & overlays",
     icon: "Box",
@@ -112,7 +103,7 @@ const pages = [
   },
   {
     id: "form-fields",
-    group: "Controls",
+    group: "Components",
     layout: "scroll",
     name: "Inputs & fields",
     icon: "Box",
@@ -120,7 +111,7 @@ const pages = [
   },
   {
     id: "navigation-tabs",
-    group: "Controls",
+    group: "Components",
     layout: "scroll",
     name: "Navigation & tabs",
     icon: "Columns2",
@@ -128,7 +119,7 @@ const pages = [
   },
   {
     id: "selection-menus",
-    group: "Controls",
+    group: "Components",
     layout: "scroll",
     name: "Select & menus",
     icon: "Box",
@@ -136,15 +127,15 @@ const pages = [
   },
   {
     id: "segments-comparison",
-    group: "Controls",
+    group: "Components",
     layout: "scroll",
-    name: "Segments comparison",
+    name: "Segments",
     icon: "Box",
-    hint: "ToggleGroup · official outline, light outline and neutral track",
+    hint: "ToggleGroup · neutral track",
   },
   {
     id: "date-picker",
-    group: "Controls",
+    group: "Components",
     layout: "scroll",
     name: "DatePicker & Calendar",
     icon: "Box",
@@ -152,7 +143,7 @@ const pages = [
   },
   {
     id: "density",
-    group: "Foundations",
+    group: "Components",
     layout: "scroll",
     name: "Control density",
     icon: "SlidersHorizontal",
@@ -160,7 +151,7 @@ const pages = [
   },
   {
     id: "type",
-    group: "Foundations",
+    group: "Components",
     layout: "scroll",
     name: "Typography",
     icon: "FileText",
@@ -168,7 +159,7 @@ const pages = [
   },
   {
     id: "colors",
-    group: "Foundations",
+    group: "Components",
     layout: "scroll",
     name: "Colors",
     icon: "Palette",
@@ -176,7 +167,7 @@ const pages = [
   },
   {
     id: "icons",
-    group: "Foundations",
+    group: "Components",
     layout: "scroll",
     name: "Icons",
     icon: "Layers",
@@ -184,7 +175,7 @@ const pages = [
   },
   {
     id: "files",
-    group: "Git",
+    group: "Features",
     layout: "scroll",
     name: "File Tree",
     icon: "ListTree",
@@ -194,15 +185,15 @@ const pages = [
   },
   {
     id: "details",
-    group: "Git",
+    group: "Features",
     layout: "scroll",
     name: "Git details",
     icon: "GitCommitHorizontal",
-    hint: "Versions, file types and line counts",
+    hint: "Versions, file types, line counts and DescriptionList",
   },
   {
     id: "blame",
-    group: "Git",
+    group: "Features",
     layout: "fill",
     name: "Git Blame",
     icon: "GitCommitHorizontal",
@@ -210,7 +201,7 @@ const pages = [
   },
   {
     id: "diff",
-    group: "Code",
+    group: "Features",
     layout: "fill",
     name: "Diff Viewer",
     icon: "Columns2",
@@ -218,7 +209,7 @@ const pages = [
   },
   {
     id: "merge",
-    group: "Code",
+    group: "Features",
     layout: "fill",
     name: "Merge Preview",
     icon: "GitMerge",
@@ -226,7 +217,7 @@ const pages = [
   },
   {
     id: "dialogs",
-    group: "Controls",
+    group: "Components",
     layout: "scroll",
     name: "Dialogs",
     icon: "Box",
@@ -234,7 +225,7 @@ const pages = [
   },
   {
     id: "feedback",
-    group: "Feedback",
+    group: "Components",
     layout: "scroll",
     name: "Feedback",
     icon: "CircleAlert",
@@ -242,7 +233,7 @@ const pages = [
   },
   {
     id: "graph",
-    group: "Git",
+    group: "Features",
     layout: "scroll",
     name: "Commit Graph",
     icon: "GitCommitHorizontal",
@@ -250,7 +241,7 @@ const pages = [
   },
   {
     id: "changes",
-    group: "Git",
+    group: "Features",
     layout: "scroll",
     name: "Changes",
     icon: "ListTree",
@@ -258,7 +249,7 @@ const pages = [
   },
   {
     id: "editor-example",
-    group: "Git",
+    group: "Features",
     layout: "scroll",
     name: "Commit Editor",
     icon: "GitCommitHorizontal",
@@ -266,7 +257,7 @@ const pages = [
   },
   {
     id: "g09",
-    group: "Repositories",
+    group: "Features",
     layout: "scroll",
     name: "Repository Picker",
     icon: "FolderGit2",
@@ -274,7 +265,7 @@ const pages = [
   },
   {
     id: "g10",
-    group: "Repositories",
+    group: "Features",
     layout: "scroll",
     name: "Branch Picker",
     icon: "GitBranch",
@@ -282,7 +273,7 @@ const pages = [
   },
   {
     id: "g11",
-    group: "Repositories",
+    group: "Features",
     layout: "scroll",
     name: "Branches & Tags",
     icon: "GitBranch",
@@ -290,7 +281,7 @@ const pages = [
   },
   {
     id: "g12",
-    group: "History",
+    group: "Features",
     layout: "scroll",
     name: "Commit Details",
     icon: "GitCommitHorizontal",
@@ -298,15 +289,16 @@ const pages = [
   },
   {
     id: "g13",
-    group: "History",
+    group: "Features",
     layout: "scroll",
     name: "History Filters",
     icon: "GitCommitHorizontal",
     hint: "组合作者和分支筛选条件，清除筛选",
+    keywords: "FilterChip",
   },
   {
     id: "g14",
-    group: "History",
+    group: "Features",
     layout: "scroll",
     name: "Command Palette",
     icon: "Search",
@@ -314,7 +306,7 @@ const pages = [
   },
   {
     id: "g15",
-    group: "Files",
+    group: "Features",
     layout: "scroll",
     name: "Quick File",
     icon: "FileCode",
@@ -322,7 +314,7 @@ const pages = [
   },
   {
     id: "g16",
-    group: "Files",
+    group: "Features",
     layout: "scroll",
     name: "Repository Search",
     icon: "Search",
@@ -330,7 +322,7 @@ const pages = [
   },
   {
     id: "g17",
-    group: "Files",
+    group: "Features",
     layout: "scroll",
     name: "File Editor",
     icon: "FileCode",
@@ -338,7 +330,7 @@ const pages = [
   },
   {
     id: "g18",
-    group: "Files",
+    group: "Features",
     layout: "scroll",
     name: "Image Preview",
     icon: "FileText",
@@ -346,7 +338,7 @@ const pages = [
   },
   {
     id: "g19",
-    group: "Files",
+    group: "Features",
     layout: "scroll",
     name: "Markdown Preview",
     icon: "FileText",
@@ -354,7 +346,7 @@ const pages = [
   },
   {
     id: "g20",
-    group: "Files",
+    group: "Features",
     layout: "scroll",
     name: "SVG Preview",
     icon: "FileText",
@@ -362,7 +354,7 @@ const pages = [
   },
   {
     id: "g21",
-    group: "Operations",
+    group: "Features",
     layout: "scroll",
     name: "Merge Actions",
     icon: "GitMerge",
@@ -370,7 +362,7 @@ const pages = [
   },
   {
     id: "g22",
-    group: "Operations",
+    group: "Features",
     layout: "scroll",
     name: "Conflict Recovery",
     icon: "GitMerge",
@@ -378,7 +370,7 @@ const pages = [
   },
   {
     id: "g23",
-    group: "Operations",
+    group: "Features",
     layout: "scroll",
     name: "Git Console",
     icon: "FileText",
@@ -386,7 +378,7 @@ const pages = [
   },
   {
     id: "g24",
-    group: "History",
+    group: "Features",
     layout: "scroll",
     name: "Reflog",
     icon: "Search",
@@ -394,7 +386,7 @@ const pages = [
   },
   {
     id: "g25",
-    group: "Operations",
+    group: "Features",
     layout: "scroll",
     name: "Stash",
     icon: "Folder",
@@ -402,7 +394,7 @@ const pages = [
   },
   {
     id: "g26",
-    group: "Operations",
+    group: "Features",
     layout: "scroll",
     name: "Sync Preview",
     icon: "RefreshCw",
@@ -410,7 +402,7 @@ const pages = [
   },
   {
     id: "g27",
-    group: "Preferences",
+    group: "Features",
     layout: "scroll",
     name: "Settings",
     icon: "Box",
@@ -418,27 +410,19 @@ const pages = [
   },
   {
     id: "g28",
-    group: "Preferences",
+    group: "Features",
     layout: "scroll",
     name: "Updates",
     icon: "RefreshCw",
     hint: "模拟检查频率、可用更新和离线重试",
   },
   {
-    id: "components",
-    group: "Controls",
-    layout: "scroll",
-    name: "NSH UI",
-    icon: "Box",
-    hint: "Shared controls · Checkbox, Switch, FilterChip and input states",
-  },
-  {
     id: "states",
-    group: "Controls",
+    group: "Components",
     layout: "scroll",
     name: "Control states",
     icon: "SquareCheck",
-    hint: "Compare enabled, selected and disabled controls",
+    hint: "Switch, radio and menu states",
   },
 ] as const;
 const glyphs: IconName[][] = [
@@ -533,6 +517,13 @@ function Examples() {
           <Button dialog label="Cancel" action={() => feedback.set("Canceled")} />
         </View>
         <Label text={feedback()} tone="muted" size="meta" />
+      </Section>
+      <Section name="Copy & keyboard shortcuts">
+        <View class="flex-row items-center gap-3">
+          <CopyButton label="Copy example" text="git status" />
+          <ShortcutCaps binding="mod+p" />
+          <ShortcutCaps binding="mod+shift+a" changed />
+        </View>
       </Section>
       <Section name="Checkboxes">
         <View class="flex-row flex-wrap items-center gap-3">
@@ -786,7 +777,9 @@ export function Gallery() {
   const matches = () =>
     pages.filter((item) => {
       const query = search().trim().toLowerCase();
-      return [item.name, item.group, item.hint].some((text) => text.toLowerCase().includes(query));
+      return [item.name, item.group, item.hint, "keywords" in item ? item.keywords : ""].some(
+        (text) => text.toLowerCase().includes(query),
+      );
     });
   const visibleGroups = () =>
     groups.filter((group) => matches().some((item) => item.group === group));
@@ -953,14 +946,12 @@ export function Gallery() {
               <If when={page().id === "g28"}>
                 <UpdatesExample />
               </If>
-              <If when={page().id === "components"}>
-                <ComponentExamples />
-              </If>
               <If when={page().id === "states"}>
                 <ControlStates />
               </If>
               <If when={page().id === "form-fields"}>
                 <FormFieldsExample />
+                <ToolFields />
               </If>
               <If when={page().id === "selection-menus"}>
                 <SelectionMenusExample />
@@ -976,6 +967,7 @@ export function Gallery() {
               </If>
               <If when={page().id === "alerts"}>
                 <AlertsExample />
+                <StatusExamples />
               </If>
               <If when={page().id === "density"}>
                 <DensityExample />
@@ -1021,6 +1013,15 @@ export function Gallery() {
               </If>
               <If when={page().id === "details"}>
                 <GitExamples />
+                <Section name="Annotated tag">
+                  <TagMetadata
+                    fields={[
+                      "Alex <alex@example.com>",
+                      "2026-12-31 18:12 +0800",
+                      "Release candidate",
+                    ]}
+                  />
+                </Section>
               </If>
               <If when={page().id === "files"}>
                 <View
