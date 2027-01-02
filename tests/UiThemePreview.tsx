@@ -17,8 +17,7 @@ function Preview() {
   }
   return (
     <View class="gap-3">
-      <Text>{String(token("card-padding")) + " / " + token("font-sans")}</Text>
-      <Text>{String(token("text-control-sm"))}</Text>
+      <Text>{`Metrics ${token("card-padding")} / ${token("text-control-sm")} / ${token("font-sans")}`}</Text>
       <Button
         label="Compact theme"
         action={() =>
@@ -40,19 +39,62 @@ function Preview() {
           setTheme({
             cssVars: {
               ...base.cssVars,
-              light: { ...base.cssVars.light, background: "oklch(1 0 0)", primary: "#aa44dd" },
-              dark: { ...base.cssVars.dark, primary: "#aa44dd" },
+              light: {
+                ...base.cssVars.light,
+                primary: "#aa44dd",
+                ring: "var(--primary)",
+                "button-link-foreground": "var(--primary)",
+              },
+              dark: {
+                ...base.cssVars.dark,
+                primary: "#aa44dd",
+                ring: "var(--primary)",
+                "button-link-foreground": "var(--primary)",
+              },
+            },
+          })
+        }
+      />
+      <Button
+        label="Studio palette"
+        action={() =>
+          setTheme({
+            cssVars: {
+              ...base.cssVars,
+              light: {
+                ...base.cssVars.light,
+                background: "oklch(1 0 0)",
+                primary: "#7245f2",
+                ring: "var(--primary)",
+                card: "var(--background)",
+                "dialog-overlay": "oklch(0 0 0 / 25%)",
+              },
+              dark: {
+                ...base.cssVars.dark,
+                background: "oklch(0 0 0)",
+                primary: "#7245f2",
+                ring: "var(--primary)",
+                card: "var(--background)",
+                "dialog-overlay": "oklch(0 0 0 / 25%)",
+              },
             },
           })
         }
       />
       <Button label="Reset accent" action={() => setTheme(null)} />
       <Text>
-        {[colors().accent, colors().focusRing, token("button-link-foreground").slice(0, 7), other()]
+        {`Colors ${[
+          colors().accent,
+          colors().focusRing,
+          token("button-link-foreground").slice(0, 7),
+          other(),
+        ]
           .join(" ")
-          .toLowerCase()}
+          .toLowerCase()}`}
       </Text>
-      <Text>{[colors().canvas, colors().selected, colors().positive].join(" ").toLowerCase()}</Text>
+      <Text>{`Surface ${[colors().canvas, colors().selected, colors().positive].join(" ").toLowerCase()}`}</Text>
+      <Text>{`Card ${token("card")} / ${token("dialog-overlay")}`}</Text>
+      <Text>{`Git tones ${[colors().positive, colors().negative, colors().modified, colors().addition, colors().removal, colors().inlineAddition, colors().inlineRemoval].join(" ").toLowerCase()}`}</Text>
     </View>
   );
 }

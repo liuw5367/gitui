@@ -1,6 +1,7 @@
 import { expect, open, test } from "nsh/test";
 import { standard } from "../src/design/appearance";
-import { accentContrast } from "../src/design/theme";
+import { accentContrast, selectionColors } from "../src/design/theme";
+import base from "../theme.json";
 import { sizeOverrides, uiTheme } from "../src/design/uiTheme";
 
 test("UI theme preserves the baseline and overrides only selected settings", () => {
@@ -16,8 +17,12 @@ test("UI theme preserves the baseline and overrides only selected settings", () 
     },
     "#FFFF00",
   );
-  expect(theme?.cssVars.theme?.["card-padding"]).toBe("14px");
-  expect(theme?.cssVars.theme?.["text-control-sm"]).toBe("15px");
+  const padding = parseFloat(String(base.cssVars.theme["card-padding"]));
+  const control = parseFloat(String(base.cssVars.theme["text-control"]));
+  const height = parseFloat(String(base.cssVars.theme["control-height"]));
+  expect(theme?.cssVars.theme?.["card-padding"]).toBe(`${Math.max(0, padding - 2)}px`);
+  expect(theme?.cssVars.theme?.["text-control"]).toBe(`${control + 3}px`);
+  expect(theme?.cssVars.theme?.["control-height"]).toBe(`${height - 1}px`);
   expect(theme?.cssVars.theme?.["font-sans"]).toBe("Menlo");
   expect(theme?.cssVars.theme?.duration).toBe(0);
   expect(theme?.cssVars.light?.primary).toBe("#FFFF00");
@@ -28,14 +33,13 @@ test("UI theme preserves the baseline and overrides only selected settings", () 
 
 test("native tokens update and return to the original theme", async () => {
   const app = await open("./UiThemePreview.tsx", { platform: "macos", width: 500, height: 440 });
-  const baseline = app.texts().find((value) => value.includes(" / "));
-  await app.press("Compact theme");
-  await app.waitFor("15");
-  await app.waitFor("14 / Menlo");
-  await app.press("Restore theme");
-  await app.waitFor("12");
+  const baseline = app.texts().find((value) => value.startsWith("Metrics "));
   expect(baseline !== undefined).toBe(true);
-  await app.waitFor(baseline!);
+  const [padding, size, family] = baseline!.slice("Metrics ".length).split(" / ");
+  await app.press("Compact theme");
+  await app.waitFor(`Metrics ${Math.max(0, Number(padding) - 2)} / ${Number(size) + 3} / Menlo`);
+  await app.press("Restore theme");
+  await app.waitFor(`Metrics ${padding} / ${size} / ${family}`);
 });
 
 test("workspace, focus and independent window track accent preview and restore", async () => {
@@ -46,21 +50,63 @@ test("workspace, focus and independent window track accent preview and restore",
       height: 400,
       colorScheme,
     });
-    const light = colorScheme === "light";
-    const initial = Array(4)
-      .fill(light ? "#0071e3" : "#2997ff")
-      .join(" ");
+    const surface = app.texts().find((value) => value.startsWith("Surface "));
+    const gitTones = app.texts().find((value) => value.startsWith("Git tones "));
+    expect(surface !== undefined && gitTones !== undefined).toBe(true);
+    const [canvas, selected, git] = surface!.slice("Surface ".length).split(" ");
     await app.press("Show window");
-    await app.waitFor(initial);
-    await app.waitFor(light ? "#ffffff #dbebfb #19744c" : "#1d1e21 #203d5b #69d8a2");
+    await app.waitUntil(() => {
+      const line = app.texts().find((value) => value.startsWith("Colors "));
+      return !!line && line.trim().split(" ").length === 5;
+    });
+    const windowBaseline = app.texts().find((value) => value.startsWith("Colors "))!;
+    const accent = windowBaseline.split(" ")[1];
+    expect(windowBaseline.split(" ")[4]).toBe(accent);
     for (const button of ["Purple", "Alternate theme"]) {
       await app.press(button);
-      await app.waitFor(Array(4).fill("#aa44dd").join(" "));
-      await app.waitFor(light ? "#ffffff #f3e5fa #19744c" : "#1d1e21 #422852 #69d8a2");
+      await app.waitFor("Colors #aa44dd #aa44dd #aa44dd #aa44dd");
+      const selection = selectionColors(colorScheme === "dark", canvas, "#aa44dd").selected;
+      await app.waitFor(`Surface ${canvas} ${selection} ${git}`);
+      await app.waitFor(gitTones!);
       await app.press("Reset accent");
-      await app.waitFor(initial);
+      await app.waitFor(windowBaseline);
+      await app.waitFor(`Surface ${canvas} ${selected} ${git}`);
+      await app.waitFor(gitTones!);
     }
     await app.window("secondary").pressClose();
+  }
+});
+
+test("Studio color groups preserve the baseline and resolve native color references", async () => {
+  for (const colorScheme of ["light", "dark"] as const) {
+    const app = await open("./UiThemePreview.tsx", {
+      platform: "macos",
+      width: 540,
+      height: 400,
+      colorScheme,
+    });
+    const surface = app.texts().find((value) => value.startsWith("Surface "));
+    const baseline = app.texts().find((value) => value.startsWith("Colors "));
+    const card = app.texts().find((value) => value.startsWith("Card "));
+    const gitTones = app.texts().find((value) => value.startsWith("Git tones "));
+    expect(
+      surface !== undefined &&
+        baseline !== undefined &&
+        card !== undefined &&
+        gitTones !== undefined,
+    ).toBe(true);
+    const git = surface!.split(" ")[3];
+    const canvas = colorScheme === "light" ? "#ffffff" : "#000000";
+    const selected = selectionColors(colorScheme === "dark", canvas, "#7245f2").selected;
+    await app.press("Studio palette");
+    await app.waitFor(`Surface ${canvas} ${selected} ${git}`);
+    await app.waitFor(`Card ${canvas}ff / #00000040`);
+    await app.waitFor(gitTones!);
+    await app.press("Reset accent");
+    await app.waitFor(surface!);
+    await app.waitFor(baseline!);
+    await app.waitFor(card!);
+    await app.waitFor(gitTones!);
   }
 });
 
