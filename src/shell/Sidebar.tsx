@@ -2,7 +2,7 @@ import { CopyButton, Selectable } from "../ui/Copy";
 import { Scroll, Text, token, View } from "nsh";
 import { Input } from "nsh/base";
 import { colors, layout, type } from "../design/theme";
-import { Button, Label, Segments } from "../ui/Controls";
+import { Button, Label, NavigationTabs } from "../ui/Controls";
 import { Icon } from "../ui/Icon";
 import { statusLabel, statusTone } from "../ui/files/appearance";
 import type { Workspace, Change } from "./model";
@@ -49,7 +49,7 @@ export function Sidebar(p: { model: Workspace }) {
         borderColor: colors().line,
       }}
     >
-      <Segments
+      <NavigationTabs
         label="Workspace"
         options={["Changes", "Branches", "Commit"]}
         value={w.tab()}

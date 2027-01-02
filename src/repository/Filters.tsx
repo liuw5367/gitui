@@ -6,7 +6,7 @@ import { Checkbox, Input } from "nsh-ui";
 import { Check } from "../ui/Check";
 import { t } from "../settings/i18n";
 import { cleanup, computed, Scroll, List, signal, View } from "nsh";
-import { Button, ListStatus, Label, Segments } from "../ui/Controls";
+import { Button, ListStatus, Label, NavigationTabs, Segments } from "../ui/Controls";
 import { colors, layout } from "../design/theme";
 import { Icon } from "../ui/Icon";
 import type { Workbench } from "./workbench";
@@ -102,7 +102,7 @@ export function Filters(p: { w: Workbench; width: number; height: number; close:
         height: Math.min(more() ? moreHeight() : height(), p.height - 52),
       }}
     >
-      <Segments
+      <NavigationTabs
         label="Filter by"
         value={tab()}
         options={["Branches", "Authors", "More"]}

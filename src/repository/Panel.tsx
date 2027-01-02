@@ -24,7 +24,7 @@ import { Details } from "./Details";
 import { Branches } from "./Branches";
 import { cleanup, computed, effect, signal, untracked, View } from "nsh";
 import { colors, layout, type } from "../design/theme";
-import { Label, Button, Segments } from "../ui/Controls";
+import { Label, Button, NavigationTabs } from "../ui/Controls";
 import { FileTree, type GroupCheck } from "../ui/files/FileTree";
 import type { Workbench } from "./workbench";
 import { workspaceNavigationMode } from "./workspaceNavigation";
@@ -39,13 +39,13 @@ export function WorkspaceNavigation(p: {
   value: string;
   change: (value: string) => void;
   inactive?: boolean;
-  badge?: Parameters<typeof Segments>[0]["badge"];
+  badge?: Parameters<typeof NavigationTabs>[0]["badge"];
   shortcuts?: Record<string, string>;
 }) {
   // 先让出装饰图标，保留名称和数量；空间继续缩小时才使用带提示的图标。
   const mode = () => workspaceNavigationMode(p.width ?? layout.sidebar, type.body);
   return (
-    <Segments
+    <NavigationTabs
       label="Workspace"
       options={["Changes", "Branches", "Files"]}
       icons={{ Changes: "List", Branches: "GitBranch", Files: "FolderTree" }}

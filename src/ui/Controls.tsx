@@ -1,10 +1,19 @@
 import type { JSX } from "nsh/types";
 import { monoFamily } from "../platform";
-import { Button as ActionButton, ToggleGroup, ToggleGroupItem, Tooltip, ThemeScope } from "nsh-ui";
+import {
+  Button as ActionButton,
+  ToggleGroup,
+  ToggleGroupItem,
+  Tooltip,
+  ThemeScope,
+  Tabs,
+  TabsList,
+  TabsTrigger,
+} from "nsh-ui";
 import { Spinner } from "./Spinner";
 import { uiFamily } from "../design/appearance";
 import { t } from "../settings/i18n";
-import { effect, keymap, reduceMotion, signal, Text, View } from "nsh";
+import { effect, keymap, reduceMotion, signal, Text, token, View } from "nsh";
 import { colors, glyph, layout, type, type Tone } from "../design/theme";
 import { Icon, type IconName } from "./Icon";
 
@@ -235,21 +244,80 @@ type SegmentsProps = {
   badge?: { item: string; text: string; hint: string; warning: boolean };
 };
 
-// 选中背景和边框跟随应用或系统强调色，范围仅限分段控件。
+// 单选项使用中性底轨，选中项以卡片表面和细边框区分。
 export function segmentTokens() {
-  const accent = colors().accent;
   return {
-    "toggle-pressed": accent + "1a",
-    "toggle-pressed-border": accent + "b3",
-    "toggle-pressed-foreground": colors().ink,
+    "toggle-outline-border": "transparent",
+    "toggle-pressed": token("card"),
+    "toggle-pressed-border": token("border"),
+    "toggle-pressed-foreground": token("foreground"),
   };
 }
 
 export function Segments(p: SegmentsProps) {
   return (
     <ThemeScope class="w-full" tokens={segmentTokens()}>
-      <SegmentGroup {...p} />
+      <View
+        style={{
+          backgroundColor: token("muted"),
+          borderColor: token("border"),
+          borderWidth: 1,
+          borderRadius: token("radius"),
+          padding: token("tabs-list-padding"),
+        }}
+      >
+        <SegmentGroup {...p} spacing={0.5} />
+      </View>
     </ThemeScope>
+  );
+}
+
+// 页面切换使用 Tabs，保留窄侧栏的图标、提示和计数。
+export function NavigationTabs(p: SegmentsProps) {
+  return (
+    <Tabs
+      value={p.value}
+      class="w-full"
+      onChange={({ value }) => {
+        if (!p.inactive && value !== p.disabled && value !== p.value && p.options.includes(value))
+          p.change(value);
+      }}
+    >
+      <TabsList variant="line" size="sm" accessibilityLabel={p.label} class="w-full">
+        <Each of={p.options}>
+          {(item) => (
+            <TabsTrigger
+              value={item()}
+              accessibilityLabel={item()}
+              disabled={p.inactive || item() === p.disabled}
+              class="flex-1"
+              tooltip={<Hint label={item()} shortcut={p.shortcuts?.[item()]} />}
+            >
+              <If when={!p.hideIcons ? p.icons?.[item()] : undefined}>
+                {(icon) => (
+                  <Icon
+                    name={icon()}
+                    size={glyph.small}
+                    color={colors()[item() === p.value ? "accent" : "muted"]}
+                  />
+                )}
+              </If>
+              <If when={!p.iconsOnly}>{t(item())}</If>
+              <If when={item() === p.badge?.item}>
+                <View testID="segment-count" class="px-1 rounded-md bg-muted">
+                  <Text
+                    class={p.badge?.warning ? "text-destructive" : "text-muted-foreground"}
+                    style={{ fontSize: type.meta }}
+                  >
+                    {p.badge?.text ?? ""}
+                  </Text>
+                </View>
+              </If>
+            </TabsTrigger>
+          )}
+        </Each>
+      </TabsList>
+    </Tabs>
   );
 }
 

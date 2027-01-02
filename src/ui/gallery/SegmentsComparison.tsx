@@ -1,95 +1,26 @@
-import { signal, token, View } from "nsh";
-import { ThemeScope } from "nsh-ui";
-import { Label, SegmentGroup, segmentTokens } from "../Controls";
+import { signal, View } from "nsh";
+import { Label, Segments } from "../Controls";
 
-// 三组共用选择，便于对照相同状态下的边框和背景。
+// 示例使用与设置和差异视图相同的中性底轨。
 export function SegmentsComparison() {
-  const workspace = signal("Changes");
   const appearance = signal("Default");
   const mode = signal("Unified");
-  const trackStyle = () => ({
-    backgroundColor: token("muted"),
-    borderColor: token("border"),
-    borderWidth: 1,
-    borderRadius: token("radius"),
-    padding: token("tabs-list-padding"),
-  });
   return (
-    <View class="flex-row flex-wrap gap-4">
-      <Each of={["Official outline", "A · Light outline", "B · Neutral track"]}>
-        {(name, index) => (
-          <View class="gap-2" style={{ width: 290 }}>
-            <Label bold text={name()} />
-            <ThemeScope
-              tokens={
-                index() === 1
-                  ? segmentTokens()
-                  : index() === 2
-                    ? {
-                        "toggle-outline-border": "transparent",
-                        "toggle-pressed": token("card"),
-                        "toggle-pressed-border": token("border"),
-                        "toggle-pressed-foreground": token("foreground"),
-                      }
-                    : {}
-              }
-            >
-              <View class="gap-3">
-                <View style={{ width: 278 }}>
-                  <Label size="meta" tone="muted" text="Workspace · 3 options" />
-                  <View style={index() === 2 ? trackStyle() : undefined}>
-                    <SegmentGroup
-                      label={name() + " workspace"}
-                      options={["Changes", "Branches", "Files"]}
-                      value={workspace()}
-                      change={workspace.set}
-                      disabled="Branches"
-                      spacing={index() === 2 ? 0.5 : undefined}
-                      badge={{
-                        item: "Changes",
-                        text: "12",
-                        hint: "12 changed files",
-                        warning: false,
-                      }}
-                    />
-                  </View>
-                </View>
-                <View style={{ width: 210 }}>
-                  <Label size="meta" tone="muted" text="Density · 3 options" />
-                  <View style={index() === 2 ? trackStyle() : undefined}>
-                    <SegmentGroup
-                      label={name() + " density"}
-                      options={["Compact", "Default", "Relaxed"]}
-                      value={appearance()}
-                      change={appearance.set}
-                      spacing={index() === 2 ? 0.5 : undefined}
-                    />
-                  </View>
-                </View>
-                <View style={{ width: 160 }}>
-                  <Label size="meta" tone="muted" text="Diff · 2 options" />
-                  <View style={index() === 2 ? trackStyle() : undefined}>
-                    <SegmentGroup
-                      label={name() + " diff"}
-                      options={["Unified", "Split"]}
-                      value={mode()}
-                      change={mode.set}
-                      spacing={index() === 2 ? 0.5 : undefined}
-                    />
-                  </View>
-                </View>
-              </View>
-            </ThemeScope>
-          </View>
-        )}
-      </Each>
-      <View class="w-full">
-        <Label
-          size="meta"
-          tone="muted"
-          text={"Workspace: " + workspace() + " · Density: " + appearance() + " · Diff: " + mode()}
+    <View class="gap-4">
+      <View style={{ width: 250 }}>
+        <Label size="meta" tone="muted" text="Density · 3 options" />
+        <Segments
+          label="Density"
+          options={["Compact", "Default", "Relaxed"]}
+          value={appearance()}
+          change={appearance.set}
         />
       </View>
+      <View style={{ width: 180 }}>
+        <Label size="meta" tone="muted" text="Diff · 2 options" />
+        <Segments label="Diff" options={["Unified", "Split"]} value={mode()} change={mode.set} />
+      </View>
+      <Label size="meta" tone="muted" text={"Density: " + appearance() + " · Diff: " + mode()} />
     </View>
   );
 }
