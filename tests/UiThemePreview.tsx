@@ -1,3 +1,4 @@
+import base from "../theme.json";
 import { Window } from "nsh/desktop";
 import { colors } from "../src/design/theme";
 import { effect, signal, setTheme, mount, Text, token, View } from "nsh";
@@ -33,6 +34,18 @@ function Preview() {
         action={() => setTheme(uiTheme({ ...standard, systemAccent: true }, "#aa44dd"))}
       />
       <Button label="Restore theme" action={() => appearance.set(standard)} />
+      <Button
+        label="Alternate theme"
+        action={() =>
+          setTheme({
+            cssVars: {
+              ...base.cssVars,
+              light: { ...base.cssVars.light, background: "oklch(1 0 0)", primary: "#aa44dd" },
+              dark: { ...base.cssVars.dark, primary: "#aa44dd" },
+            },
+          })
+        }
+      />
       <Button label="Reset accent" action={() => setTheme(null)} />
       <Text>
         {[colors().accent, colors().focusRing, token("button-link-foreground").slice(0, 7), other()]

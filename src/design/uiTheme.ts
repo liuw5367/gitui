@@ -3,31 +3,47 @@ import base from "../../theme.json";
 import { appearance, standard, type Appearance } from "./appearance";
 import { accentContrast } from "./theme";
 
+// 每次预览都从文件基准计算。派生字号仍由 NSH 跟随父级，避免重复放大。
+export function sizeOverrides(value: Appearance, tokens: Record<string, string | number>) {
+  const result: Record<string, string | number> = {};
+  function adjust(key: string, by: number) {
+    const raw = tokens[key];
+    if (!by || raw === undefined) return;
+    const text = String(raw);
+    const points = Number(text.endsWith("px") ? text.slice(0, -2) : text);
+    if (Number.isFinite(points)) result[key] = `${Math.max(0, points + by)}px`;
+    else if (!text.includes("var(")) {
+      result[key] = `max(0px, calc(${text} ${by > 0 ? "+" : "-"} ${Math.abs(by)}px))`;
+    }
+  }
+  const delta = value.size - standard.size;
+  const spacing = value.density === "Default" ? 0 : value.density === "Compact" ? -2 : 2;
+  for (const key of [
+    "text-control",
+    "text-control-sm",
+    "input-font-size-sm",
+    "menu-item-font-size-sm",
+  ])
+    adjust(key, delta);
+  adjust("control-height", spacing * 2 + Math.max(0, delta));
+  for (const key of [
+    "card-padding",
+    "card-gap",
+    "dialog-padding",
+    "popover-padding",
+    "menu-item-gap",
+    "table-cell-padding-y",
+  ])
+    adjust(key, spacing);
+  return result;
+}
+
 // 保留文件中的明暗主题和组件间距，只覆盖用户调整的项目。
 export function uiTheme(value: Appearance, accent: string | null): Theme | null {
   // 系统强调色只接受以 # 开头的六位十六进制 RGB。
   const system = value.systemAccent && accent && /^#[\da-f]{6}$/i.test(accent) ? accent : null;
-  const theme: Record<string, string | number> = {};
-  const delta = value.size - standard.size;
-  if (delta) {
-    theme["text-control"] = `${14 + delta}px`;
-    theme["text-control-sm"] = `${12 + delta}px`;
-    theme["input-font-size-sm"] = `${14 + delta}px`;
-    theme["menu-item-font-size-sm"] = `${14 + delta}px`;
-  }
+  const theme = sizeOverrides(value, base.cssVars.theme);
   if (value.family) theme["font-sans"] = value.family;
-  if (value.density !== "Default") {
-    const spacing = value.density === "Compact" ? -2 : 2;
-    theme["control-height"] = `${(value.density === "Compact" ? 28 : 36) + Math.max(0, delta)}px`;
-    theme["card-padding"] = `${16 + spacing}px`;
-    theme["card-gap"] = `${16 + spacing}px`;
-    theme["dialog-padding"] = `${20 + spacing}px`;
-    theme["popover-padding"] = `${16 + spacing}px`;
-    theme["menu-item-gap"] = `${6 + spacing}px`;
-    theme["table-cell-padding-y"] = `${8 + spacing}px`;
-  } else if (delta > 0) {
-    theme["control-height"] = `${32 + delta}px`;
-  }
   if (!value.motion) theme.duration = 0;
   if (!Object.keys(theme).length && !system) return null;
   const accentVars = system

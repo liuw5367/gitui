@@ -31,6 +31,6 @@ export function dimension(compact: number, normal: number, relaxed: number) {
   const { size, density } = appearance();
   return (
     (density === "Compact" ? compact : density === "Relaxed" ? relaxed : normal) +
-    Math.max(0, size - 13)
+    Math.max(0, size - standard.size)
   );
 }

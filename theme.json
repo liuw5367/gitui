@@ -3,6 +3,8 @@
   "cssVars": {
     "theme": {
       "radius": "10px",
+      "control-height": "32px",
+      "text-control": "14px",
       "text-control-sm": "12px",
       "input-font-size-sm": "14px",
       "menu-item-font-size-sm": "14px",
@@ -77,7 +79,7 @@
       "menu-item-match-font-weight": "600",
       "slider-thumb-ring-width": "2px",
       "sheet-header-gap": "2px",
-      "font-sans": "Inter, -apple-system, system-ui, sans-serif"
+      "font-sans": "SF Pro Text, Segoe UI, system-ui, sans-serif"
     },
     "light": {
       "button-link-foreground": "var(--primary)",
