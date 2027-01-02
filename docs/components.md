@@ -46,9 +46,9 @@ Commit Graph 使用真实提交图布局和引用徽标，支持悬停、选中�
 
 悬停 Git Blame 底部提交摘要可查看作者、日期、历史路径并复制完整 SHA。Git Blame 示例共用产品视图，可切换连续分组、长作者名、跨页文件、大字号、加载、首次读取失败与重试、分页失败、空文件和二进制状态。点击提交只在示例内显示提交号。可用查找按钮检查只读搜索，或输入有效行号跨页定位。
 
-Feedback / Alerts & badges 可切换持续警告和错误，检查状态徽标的明暗样式。历史改写和恢复使用 warning Alert，强制删除未合并分支使用 destructive Alert。仓库状态不可用显示状态徽标。字段校验、临时通知与确认操作保留各自的交互。
+Components / Alerts & badges 可切换持续警告和错误，检查状态徽标的明暗样式。历史改写和恢复使用 warning Alert，强制删除未合并分支使用 destructive Alert。仓库状态不可用显示状态徽标。字段校验、临时通知与确认操作保留各自的交互。
 
-Controls / Hints & previews 可检查图标提示、提交悬浮预览和可通过按钮打开的提交详情。提交摘要中的标题、作者和路径支持选择，完整 SHA 可复制。没有引用信息的徽标区域不显示空提示。
+Components / Hints & previews 可检查图标提示、提交悬浮预览和可通过按钮打开的提交详情。提交摘要中的标题、作者和路径支持选择，完整 SHA 可复制。没有引用信息的徽标区域不显示空提示。
 
 在 Git Blame 左侧作者栏上下滚动时，右侧保留代码的横向阅读位置。
 
@@ -177,7 +177,7 @@ Components → Navigation & tabs 展示搜索模式和设置侧栏的实际导�
 
 ## 业务组件与示例
 
-列表用 HistorySha，详情和工具栏用 Sha。两者共享缩写格式，历史行悬停变色，点击复制完整 ID 并显示与详情一致的提示。ChangeStats 在文件行省略零值，在汇总模式显示两侧计数。文件与历史行高分别使用 layout.fileRow 和 layout.historyRow。文件列表估算行高另计 2 点间隔。
+列表用 HistorySha，详情和工具栏用 Sha。两者共享缩写格式，历史行悬停变色，点击复制完整 ID。ChangeStats 在文件行省略零值，在汇总模式显示两侧计数。文件与历史行高分别使用 layout.fileRow 和 layout.historyRow。文件列表估算行高另计 2 点间隔。
 
 Gallery 的 Controls 页用于核对图标按钮、禁用状态和分段选择。Components → Inputs & fields 集中展示 Input、Field、InputGroup、NumberInput 和 Textarea 的校验及禁用状态。Features 按实际功能展示业务示例。Components → Segments 用界面密度和差异布局演示中性底轨。Gallery 侧栏可切换深浅色以检查控件，切换会临时影响宿主外观，关闭 Gallery 后恢复设置中的外观。Git details 页对照列表与详情的版本展示、文件类型图标、状态色和统计。File Tree 页验证实际的多选、展开收起与模式切换。自动截图额外生成 gallery-git.png 和 gallery-files-dark.png。
 
