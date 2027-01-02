@@ -1,5 +1,6 @@
 import { cleanup, signal } from "nsh";
-import { redactArgument } from "../git/commandLog";
+import { reflogPage } from "../git/reflog";
+import { settings } from "../settings/store";
 import { t } from "../settings/i18n";
 import { ActionPicker, type Choice } from "./ActionPicker";
 import type { Workbench } from "./workbench";
@@ -13,29 +14,15 @@ export function Reflog(p: { w: Workbench }) {
   }
   void w.read(
     "Reflog",
-    (git) =>
-      git.run([
-        "log",
-        "-g",
-        "-200",
-        "--no-show-signature",
-        "--date=iso-local",
-        "--format=%H%x00%gD%x00%gs",
-        "-z",
-        "HEAD",
-        "--",
-      ]),
-    (raw) => {
-      const fields = raw.split("\0");
+    (git) => reflogPage(git, 0, settings().performance.pageSize),
+    ({ rows: page }) => {
       const entries: Choice[] = [];
-      for (let i = 0; i + 2 < fields.length; i += 3) {
-        const sha = fields[i],
-          selector = fields[i + 1],
-          message = redactArgument(fields[i + 2]);
-        if (!sha) continue;
-        // %gD 中是引用移动的本地时间，提交的作者时间可能早很多。
-        const date = selector.slice(selector.indexOf("{") + 1, selector.lastIndexOf("}"));
-        const id = "HEAD@{" + entries.length + "}";
+      for (const {
+        id,
+        message,
+        date,
+        commit: { sha },
+      } of page) {
         entries.push({
           id,
           title: id + "  " + message,
@@ -57,7 +44,7 @@ export function Reflog(p: { w: Workbench }) {
       label="Search HEAD reflog"
       rows={rows()}
       close={close}
-      hint={t("Last 200 HEAD entries · Enter to preview and create a branch")}
+      hint={t("Create Branch…")}
       status={
         w.busy().includes("Reflog")
           ? t("Loading…")
