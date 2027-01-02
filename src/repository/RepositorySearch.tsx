@@ -233,7 +233,7 @@ export function RepositorySearch(p: {
     <>
       <View class="absolute inset-0" style={shade()} onPress={close} />
       <View
-        class="absolute gap-2 p-3 shadow-lg"
+        class="absolute gap-1.5 p-3 shadow-lg"
         onLayout={(e) => compact.set(e.bounds.size.width < 680)}
         style={{
           ...surface("popover"),
