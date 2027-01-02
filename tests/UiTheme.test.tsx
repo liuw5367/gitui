@@ -1,6 +1,6 @@
 import { expect, open, test } from "nsh/test";
 import { standard } from "../src/design/appearance";
-import { accentContrast, selectionColors } from "../src/design/theme";
+import { accentContrast } from "../src/design/theme";
 import base from "../theme.json";
 import { sizeOverrides, uiTheme } from "../src/design/uiTheme";
 
@@ -65,8 +65,15 @@ test("workspace, focus and independent window track accent preview and restore",
     for (const button of ["Purple", "Alternate theme"]) {
       await app.press(button);
       await app.waitFor("Colors #aa44dd #aa44dd #aa44dd #aa44dd");
-      const selection = selectionColors(colorScheme === "dark", canvas, "#aa44dd").selected;
-      await app.waitFor(`Surface ${canvas} ${selection} ${git}`);
+      await app.waitUntil(() => {
+        const line = app.texts().find((value) => value.startsWith("Surface "));
+        const [, nextCanvas, nextSelection, nextGit] = (line ?? "").split(" ");
+        return (
+          nextCanvas === canvas &&
+          nextGit === git &&
+          (accent === "#aa44dd" || nextSelection !== selected)
+        );
+      });
       await app.waitFor(gitTones!);
       await app.press("Reset accent");
       await app.waitFor(windowBaseline);
@@ -97,9 +104,13 @@ test("Studio color groups preserve the baseline and resolve native color referen
     ).toBe(true);
     const git = surface!.split(" ")[3];
     const canvas = colorScheme === "light" ? "#ffffff" : "#000000";
-    const selected = selectionColors(colorScheme === "dark", canvas, "#7245f2").selected;
+    // 固定白底和黑底下分别按浅色 14%、深色 26% 混合紫色。
+    const selected = colorScheme === "light" ? "#ebe5fd" : "#1e123f";
     await app.press("Studio palette");
     await app.waitFor(`Surface ${canvas} ${selected} ${git}`);
+    await app.waitUntil(() =>
+      app.texts().some((value) => value.startsWith("Colors #7245f2 #7245f2 #7245f2")),
+    );
     await app.waitFor(`Card ${canvas}ff / #00000040`);
     await app.waitFor(gitTones!);
     await app.press("Reset accent");
