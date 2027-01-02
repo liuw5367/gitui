@@ -1,17 +1,9 @@
 import { titleBar } from "nsh/desktop";
 import { appearance, dimension } from "./appearance";
 import { macos, windows } from "../platform";
-import { accentColor, colorScheme, LayoutAnimation, reduceMotion } from "nsh";
+import { computed, token, colorScheme, LayoutAnimation, reduceMotion } from "nsh";
 
 const light = {
-  canvas: "#FFFFFF",
-  sidebar: "#F2F3F5",
-  toolbar: "#F9F9FA",
-  line: "#DDE0E5",
-  ink: "#202329",
-  muted: "#626A75",
-  accent: "#0071E3",
-  selected: "#DCEBFF",
   positive: "#19744C",
   negative: "#C33642",
   modified: "#A05D07",
@@ -20,18 +12,8 @@ const light = {
   addition: "#E0F6E9",
   removal: "#FDE7EA",
   warningSurface: "#FFF1D6",
-  chip: "#E6E8ED",
-  contrast: "#FFFFFF",
 };
 const dark: typeof light = {
-  canvas: "#1D1E21",
-  sidebar: "#242529",
-  toolbar: "#292B2F",
-  line: "#393D43",
-  ink: "#ECEEF2",
-  muted: "#ABB1BD",
-  accent: "#2997FF",
-  selected: "#213E64",
   positive: "#69D8A2",
   negative: "#FF929D",
   modified: "#FFBD66",
@@ -40,11 +22,9 @@ const dark: typeof light = {
   addition: "#16392C",
   removal: "#46262F",
   warningSurface: "#422E17",
-  chip: "#35373E",
-  contrast: "#101B29",
 };
 
-// NSH 提供六位十六进制颜色。混合为不透明色，避免在不同层级的底色上重复叠加。
+// 工作区使用不透明的六位颜色。混合为不透明色，避免在不同层级的底色上重复叠加。
 function mix(from: string, to: string, weight: number) {
   return (
     "#" +
@@ -70,41 +50,49 @@ export function accentContrast(color: string) {
   return luminance > 0.179 ? "#101010" : "#FFFFFF";
 }
 
-export function palette(night: boolean, system?: string | null) {
-  const base = night ? dark : light;
-  const accent = system || base.accent;
-  const selected = system ? mix(base.canvas, accent, night ? 0.26 : 0.14) : base.selected;
+// 主题颜色由 NSH 解析为 #rrggbbaa。基础表面和强调色均为实色，保留六位供图标追加透明度。
+function solid(value: string) {
+  return value.slice(0, 7);
+}
+
+export function selectionColors(night: boolean, canvas: string, accent: string) {
+  const selected = mix(canvas, accent, night ? 0.26 : 0.14);
   return {
-    ...base,
-    contrast: system ? accentContrast(system) : base.contrast,
-    accent,
     selected,
     accentHover: mix(accent, night ? "#FFFFFF" : "#000000", 0.14),
     selectedHover: mix(selected, accent, 0.13),
-    focusRing: mix(accent, base.ink, 0.18),
   };
 }
 
-// 列表每行都会多次取色，仅在明暗模式或系统强调色变化时重新计算。
-let cached: ReturnType<typeof palette> | undefined;
-let previousAccent: string | null | undefined;
-let previousNight: boolean | undefined;
-export const colors = () => {
+// 列表反复取色，共享同一份响应式结果，切换主题或明暗模式时更新。
+export const colors = computed(() => {
   const night = colorScheme() === "dark";
-  const accent = appearance().systemAccent ? accentColor() : null;
-  if (!cached || previousNight !== night || previousAccent !== accent) {
-    cached = palette(night, accent);
-    previousNight = night;
-    previousAccent = accent;
-  }
-  return cached;
-};
+  const canvas = solid(token("background"));
+  const sidebar = solid(token("sidebar"));
+  const accent = solid(token("primary"));
+  const chip = solid(token("secondary"));
+  return {
+    ...(night ? dark : light),
+    canvas,
+    sidebar,
+    toolbar: mix(sidebar, night ? chip : canvas, night ? 0.3 : 0.55),
+    ink: solid(token("foreground")),
+    muted: solid(token("muted-foreground")),
+    line: solid(token("border")),
+    accent,
+    contrast: solid(token("primary-foreground")),
+    focusRing: solid(token("ring")),
+    chip,
+    ...selectionColors(night, canvas, accent),
+  };
+});
+
 export const focusRing = () => ({
   outlineWidth: 2,
   outlineOffset: 1,
   outlineColor: colors().focusRing,
 });
-export type Tone = keyof ReturnType<typeof palette>;
+export type Tone = keyof ReturnType<typeof colors>;
 export const type = {
   get small() {
     return Math.max(10, appearance().size - 2);

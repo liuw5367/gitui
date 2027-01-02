@@ -36,3 +36,27 @@ test("native tokens update and return to the original theme", async () => {
   await app.waitFor("12");
   if (baseline) await app.waitFor(baseline);
 });
+
+test("workspace, focus and independent window track accent preview and restore", async () => {
+  for (const colorScheme of ["light", "dark"] as const) {
+    const app = await open("./UiThemePreview.tsx", {
+      platform: "macos",
+      width: 540,
+      height: 400,
+      colorScheme,
+    });
+    const light = colorScheme === "light";
+    const initial = Array(4)
+      .fill(light ? "#0071e3" : "#2997ff")
+      .join(" ");
+    await app.press("Show window");
+    await app.waitFor(initial);
+    await app.waitFor(light ? "#ffffff #dbebfb #19744c" : "#1d1e21 #203d5b #69d8a2");
+    await app.press("Purple");
+    await app.waitFor(Array(4).fill("#aa44dd").join(" "));
+    await app.waitFor(light ? "#ffffff #f3e5fa #19744c" : "#1d1e21 #422852 #69d8a2");
+    await app.press("Reset accent");
+    await app.waitFor(initial);
+    await app.window("secondary").pressClose();
+  }
+});

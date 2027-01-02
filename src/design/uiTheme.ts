@@ -5,6 +5,7 @@ import { accentContrast } from "./theme";
 
 // 保留文件中的明暗主题和组件间距，只覆盖用户调整的项目。
 export function uiTheme(value: Appearance, accent: string | null): Theme | null {
+  // 系统强调色只接受以 # 开头的六位十六进制 RGB。
   const system = value.systemAccent && accent && /^#[\da-f]{6}$/i.test(accent) ? accent : null;
   const theme: Record<string, string | number> = {};
   const delta = value.size - standard.size;
@@ -33,6 +34,9 @@ export function uiTheme(value: Appearance, accent: string | null): Theme | null 
     ? {
         primary: system,
         "primary-foreground": accentContrast(system),
+        "button-link-foreground": system,
+        "tabs-metric-selected-foreground": system,
+        "tabs-outline-selected-foreground": system,
         ring: system,
         "sidebar-primary": system,
         "sidebar-primary-foreground": accentContrast(system),

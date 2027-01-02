@@ -121,14 +121,15 @@ test("history pagination accepts bounded page sizes and counts", () => {
   });
 });
 
-import { palette } from "../src/design/theme";
-test("selection and focus follow the system accent in both appearances", () => {
-  expect(palette(false).selected).toBe("#DCEBFF");
-  expect(palette(true).selected).toBe("#213E64");
+import { selectionColors } from "../src/design/theme";
+test("selection and hover follow the resolved accent in both appearances", () => {
+  expect(selectionColors(false, "#ffffff", "#0071e3").selected).toBe("#dbebfb");
+  expect(selectionColors(true, "#1d1e21", "#2997ff").selected).toBe("#203d5b");
   for (const night of [false, true]) {
-    const purple = palette(night, "#AA44DD");
-    const green = palette(night, "#338844");
-    for (const key of ["selected", "selectedHover", "accentHover", "focusRing"] as const)
+    const canvas = night ? "#1d1e21" : "#ffffff";
+    const purple = selectionColors(night, canvas, "#AA44DD");
+    const green = selectionColors(night, canvas, "#338844");
+    for (const key of ["selected", "selectedHover", "accentHover"] as const)
       expect(purple[key] !== green[key]).toBe(true);
     expect(purple.selectedHover !== purple.selected).toBe(true);
   }
