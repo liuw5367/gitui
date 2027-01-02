@@ -4,7 +4,7 @@ import { Button as ActionButton, ToggleGroup, ToggleGroupItem, Tooltip, ThemeSco
 import { Spinner } from "./Spinner";
 import { uiFamily } from "../design/appearance";
 import { t } from "../settings/i18n";
-import { effect, keymap, reduceMotion, Text, View } from "nsh";
+import { effect, keymap, reduceMotion, signal, Text, View } from "nsh";
 import { colors, glyph, layout, type, type Tone } from "../design/theme";
 import { Icon, type IconName } from "./Icon";
 
@@ -70,19 +70,29 @@ export function ListStatus(p: {
 }
 
 // flex-1 负责在横向容器里撑满宽度；高度锁定为搜索框尺寸，避免在纵向容器中被拉高。
-export function FilterField(p: { children?: JSX.Element; width?: number }) {
+export function FilterField(p: {
+  children?: JSX.Element;
+  width?: number;
+  height?: number;
+  iconSize?: number;
+}) {
+  const focused = signal(false);
   return (
     <View
       class="flex-row items-center gap-1 px-1.5 rounded-md"
+      onFocusIn={() => focused.set(true)}
+      onFocusOut={() => focused.set(false)}
       style={{
         flex: p.width ? 0 : 1,
         width: p.width,
-        height: layout.search,
-        maxHeight: layout.search,
+        height: p.height ?? layout.search,
+        maxHeight: p.height ?? layout.search,
         backgroundColor: colors().canvas,
+        borderWidth: 1,
+        borderColor: focused() ? colors().focusRing : colors().line,
       }}
     >
-      <Icon name="Search" size={glyph.small} color={colors().muted} />
+      <Icon name="Search" size={p.iconSize ?? glyph.small} color={colors().muted} />
       {p.children}
     </View>
   );
@@ -97,6 +107,9 @@ export function searchStyle(width?: number) {
     fontSize: type.meta,
     color: colors().ink,
     paddingHorizontal: 4,
+    backgroundColor: "transparent",
+    borderWidth: 0,
+    outlineWidth: 0,
   };
 }
 

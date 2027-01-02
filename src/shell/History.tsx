@@ -5,7 +5,7 @@ import { effect, Scroll, signal, View } from "nsh";
 import type { ScrollRef } from "nsh/types";
 import { DiffView, Input } from "nsh/base";
 import { colors, transition, type } from "../design/theme";
-import { Button, Label } from "../ui/Controls";
+import { Button, FilterField, Label, searchStyle } from "../ui/Controls";
 import { Icon } from "../ui/Icon";
 import type { Workspace } from "./model";
 
@@ -37,23 +37,15 @@ export function History(p: { model: Workspace }) {
             <Label text="History" size="title" bold />
             <Label text={String(matches().length)} size="meta" tone="muted" />
             <View class="flex-1" />
-            <View
-              class="flex-row items-center px-2 gap-1 rounded-md"
-              style={{ backgroundColor: colors().sidebar }}
-            >
-              <Icon name="Search" color={colors().muted} size={14} />
+            <FilterField width={compact() ? 128 : 190}>
               <Input
                 value={w.search()}
                 onChange={(e) => w.search.set(e.value)}
                 placeholder="Search commits"
-                style={{
-                  width: compact() ? 128 : 190,
-                  height: 27,
-                  color: colors().ink,
-                  fontSize: type.meta,
-                }}
+                class="flex-1"
+                style={searchStyle()}
               />
-            </View>
+            </FilterField>
           </View>
           <View
             class="flex-row items-center h-7 px-4 gap-3"

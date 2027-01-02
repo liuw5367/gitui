@@ -1,13 +1,11 @@
-import { effect, keymap, View } from "nsh";
+import { effect, keymap } from "nsh";
 import { settings } from "../settings/store";
 import { shortcutLabel } from "../settings/shortcuts";
 import { actionChoices } from "../settings/commands";
 import type { JSX } from "nsh/types";
-import { colors } from "../design/theme";
-import { Icon } from "../ui/Icon";
 import { Tabs, TabsList, TabsTrigger } from "nsh-ui";
 import { t } from "../settings/i18n";
-import { Hint, fieldStyle } from "../ui/Controls";
+import { FilterField, Hint, searchStyle } from "../ui/Controls";
 import type { Workbench } from "./workbench";
 
 const modes = {
@@ -75,23 +73,11 @@ export type ChangeMode = (mode: Mode, query: string) => void;
 
 export function PaletteField(p: { children?: JSX.Element }) {
   return (
-    <View
-      class="flex-row items-center px-2 rounded-lg"
-      style={{
-        flexGrow: 1,
-        flexShrink: 1,
-        height: 36,
-        maxHeight: 36,
-        backgroundColor: colors().canvas,
-        borderWidth: 1,
-        borderColor: colors().line,
-      }}
-    >
-      <Icon name="Search" size={16} color={colors().muted} />
+    <FilterField height={36} iconSize={16}>
       {p.children}
-    </View>
+    </FilterField>
   );
 }
 export function paletteField() {
-  return { ...fieldStyle("canvas"), height: 32, flex: 1 };
+  return { ...searchStyle(), height: 32, flex: 1 };
 }

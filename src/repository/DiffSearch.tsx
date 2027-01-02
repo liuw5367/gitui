@@ -3,7 +3,7 @@ import { computed, signal, View, effect, keymap, cleanup } from "nsh";
 import { Input, type DiffHunk } from "nsh/base";
 import { colors } from "../design/theme";
 import { t } from "../settings/i18n";
-import { Button, Label, searchStyle } from "../ui/Controls";
+import { Button, FilterField, Label, searchStyle } from "../ui/Controls";
 import { matchingChanges } from "../ui/diff/search";
 import type { navigation } from "../ui/diff/navigation";
 
@@ -63,20 +63,22 @@ export function diffSearch(
           borderBottomColor: colors().line,
         }}
       >
-        <Input
-          onCompositionChange={(e) => composing.set(e.composing)}
-          ref={(node) => {
-            input = node;
-          }}
-          autoFocus
-          class="flex-1"
-          style={searchStyle()}
-          value={query()}
-          accessibilityLabel="Find in Changes"
-          placeholder={t("Find in Changes")}
-          onChange={(e) => query.set(e.value)}
-          onSubmit={() => findChange(1)}
-        />
+        <FilterField>
+          <Input
+            onCompositionChange={(e) => composing.set(e.composing)}
+            ref={(node) => {
+              input = node;
+            }}
+            autoFocus
+            class="flex-1"
+            style={searchStyle()}
+            value={query()}
+            accessibilityLabel="Find in Changes"
+            placeholder={t("Find in Changes")}
+            onChange={(e) => query.set(e.value)}
+            onSubmit={() => findChange(1)}
+          />
+        </FilterField>
         <Label
           text={String(results().length) + " · " + t("Matching change blocks")}
           size="meta"
