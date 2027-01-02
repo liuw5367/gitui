@@ -11,6 +11,7 @@ export const actions = {
   previousBranch: ["Application", "Switch to Previous Branch", "切回上一个分支", "mod+shift+b"],
   switchBranch: ["Application", "Switch branch", "切换分支", "mod+b"],
   reflog: ["History", "Show Reflog", "查看引用日志 Reflog", "mod+alt+l"],
+  terminal: ["Application", "Terminal", "终端", windows ? "mod+`" : "ctrl+`"],
   activity: ["Application", "Git Console", "Git 控制台", "mod+shift+l"],
   changes: ["Application", "Show changes panel", "打开更改面板", "mod+2"],
   branches: ["Application", "Show branches panel", "打开分支面板", "mod+3"],

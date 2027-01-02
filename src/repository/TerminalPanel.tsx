@@ -1,42 +1,109 @@
-import { cleanup, signal, View } from "nsh";
+import { cleanup, effect, signal, View } from "nsh";
 import { Terminal, type TerminalRef } from "nsh/base";
 import { Pty } from "zars-pty";
 import { colors } from "../design/theme";
+import { t } from "../settings/i18n";
 import { Button, Label } from "../ui/Controls";
 
-export function TerminalPanel(p: { root: string; close: () => void }) {
+export function TerminalPanel(p: {
+  root: string;
+  visible: boolean;
+  maximized: boolean;
+  resize: () => void;
+  close: () => void;
+}) {
   let terminal: TerminalRef | undefined;
-  let running = false;
-  const status = signal("");
-  function stop() {
+  let generation = 0,
     running = false;
-    Pty.close();
+  let size = { cols: 80, rows: 24 };
+  const status = signal("");
+  const confirming = signal(false);
+  function stop() {
+    generation++;
+    if (running) Pty.close();
+    running = false;
   }
   cleanup(stop);
-  async function start(cols: number, rows: number) {
+  effect(() => {
+    if (!p.visible) {
+      confirming.set(false);
+      return;
+    }
+    const timer = setTimeout(() => terminal?.focus(), 0);
+    return () => clearTimeout(timer);
+  });
+  function fail(error: unknown) {
+    stop();
+    status.set(String(error));
+  }
+  async function start() {
+    const current = ++generation;
+    status.set("");
+    terminal?.reset();
     try {
-      Pty.start(p.root, cols, rows);
+      Pty.start(p.root, size.cols, size.rows);
       running = true;
       terminal?.focus();
-      while (running) {
+      // 旧会话的异步读取可能迟于新会话返回。
+      while (current === generation) {
         const text = await Pty.read();
-        if (!running) return;
+        if (current !== generation) return;
         if (text == null) break;
         terminal?.write(text);
       }
-      status.set("Shell exited");
+      status.set(t("Shell exited"));
     } catch (error) {
-      status.set(String(error));
+      if (current === generation) status.set(String(error));
     } finally {
-      if (running) stop();
+      if (current === generation) {
+        stop();
+        confirming.set(false);
+      }
     }
   }
   return (
-    <View class="flex-1">
+    <View class="flex-1" style={{ display: p.visible ? "flex" : "none" }}>
       <View class="flex-row items-center px-3 gap-2 h-8">
-        <Label bold text="Terminal" />
-        <Label grow tone="muted" text={status() || p.root} />
-        <Button compact label="Close Terminal" icon="X" action={p.close} />
+        <Label bold text={t("Terminal")} />
+        <Label
+          grow
+          tone="muted"
+          text={confirming() ? t("End this terminal and its tasks?") : status() || p.root}
+        />
+        <If
+          when={confirming()}
+          else={
+            <>
+              <If when={!!status()}>
+                <Button small label="Restart" action={() => void start()} />
+              </If>
+              <Button
+                compact
+                label="Clear"
+                icon="Trash2"
+                action={() => {
+                  terminal?.reset();
+                  terminal?.focus();
+                }}
+              />
+              <Button
+                compact
+                label={p.maximized ? "Restore Terminal" : "Maximize Terminal"}
+                icon={p.maximized ? "Minimize2" : "Maximize2"}
+                action={p.resize}
+              />
+              <Button
+                compact
+                label="Close Terminal"
+                icon="X"
+                action={() => (running ? confirming.set(true) : p.close())}
+              />
+            </>
+          }
+        >
+          <Button small label="Cancel" action={() => confirming.set(false)} />
+          <Button small label="End Terminal" action={p.close} />
+        </If>
       </View>
       <Terminal
         class="flex-1"
@@ -46,12 +113,21 @@ export function TerminalPanel(p: { root: string; close: () => void }) {
         }}
         palette={{ foreground: colors().ink, background: colors().canvas }}
         onData={(e) => {
-          if (running) Pty.write(e.data);
+          try {
+            if (running) Pty.write(e.data);
+          } catch (error) {
+            fail(error);
+          }
         }}
         onResize={({ cols, rows }) => {
-          if (cols < 1 || rows < 1) return;
-          if (running) Pty.resize(cols, rows);
-          else if (!status()) void start(cols, rows);
+          if (!p.visible || cols < 1 || rows < 1) return;
+          size = { cols, rows };
+          try {
+            if (running) Pty.resize(cols, rows);
+            else if (!status()) void start();
+          } catch (error) {
+            fail(error);
+          }
         }}
       />
     </View>

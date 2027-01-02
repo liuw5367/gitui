@@ -103,6 +103,7 @@ export function Workspace(p: {
   let origin = 0;
   const tools: EditorTools = signal<null | (() => import("nsh/types").JSX.Element)>(null);
   const output = signal<"console" | "terminal" | null>(null);
+  const terminalRoot = signal("");
   const maximized = signal(false);
   const contentHeight = signal(0);
   const contentWidth = signal(0);
@@ -162,6 +163,10 @@ export function Workspace(p: {
             narrow={narrow()}
             measure={(v) => repositoryWidth.set(v)}
             output={output}
+            terminal={() => {
+              if (!terminalRoot()) terminalRoot.set(p.w.repo.root);
+              output.set("terminal");
+            }}
             restoreContent={() => maximized.set(false)}
             errorsOpen={errorsOpen}
             closeEditor={closeEditor}
@@ -223,7 +228,9 @@ export function Workspace(p: {
           >
             <If when={!maximized()}>
               <View
-                accessibilityLabel="Resize Git Console"
+                accessibilityLabel={
+                  output() === "terminal" ? "Resize Terminal" : "Resize Git Console"
+                }
                 hitSlop={{ top: 3, bottom: 3 }}
                 style={{ height: 1, cursor: "row-resize", backgroundColor: colors().line }}
                 onTouchStart={(e) => {
@@ -236,8 +243,17 @@ export function Workspace(p: {
                 onTouchEnd={() => consoleSize.save()}
               />
             </If>
-            <If when={output() === "terminal"}>
-              <TerminalPanel root={p.w.repo.root} close={() => output.set(null)} />
+            <If when={terminalRoot()}>
+              <TerminalPanel
+                root={terminalRoot()}
+                visible={output() === "terminal"}
+                maximized={maximized()}
+                resize={() => maximized.set(!maximized())}
+                close={() => {
+                  output.set(null);
+                  terminalRoot.set("");
+                }}
+              />
             </If>
             <If when={output() === "console"}>
               <OutputLog
@@ -386,6 +402,7 @@ function SessionToolbar(
     narrow: boolean;
     measure: (width: number) => void;
     restoreContent: () => void;
+    terminal: () => void;
     output: ReturnType<typeof signal<"console" | "terminal" | null>>;
     errorsOpen: ReturnType<typeof signal<boolean>>;
     closeEditor: () => void;
@@ -729,6 +746,11 @@ function SessionToolbar(
     { when: "notEditing" },
     () => ready(true) && !!w.previousBranch(),
   );
+  function toggleTerminal() {
+    if (output() === "terminal") output.set(null);
+    else p.terminal();
+  }
+  shortcut("terminal", toggleTerminal, { when: "always" }, () => ready(true));
   bind("activity", toggleOutput);
   bind("changes", () => panel("Changes"));
   bind("branches", () => panel("Branches"));
@@ -766,7 +788,8 @@ function SessionToolbar(
         else if (w.filtering()) {
           transition();
           w.filtering.set(false);
-        } else if (output()) output.set(null);
+        } else if (output() === "terminal") return;
+        else if (output()) output.set(null);
         else if (w.reading()) toggleReading();
         else if (w.full()) {
           transition();
@@ -921,7 +944,8 @@ function SessionToolbar(
               icon="SquareTerminal"
               compact
               selected={output() === "terminal"}
-              action={() => output.set(output() === "terminal" ? null : "terminal")}
+              shortcut={shortcutLabel("terminal")}
+              action={toggleTerminal}
             />
             <Button
               label="Git Console"
