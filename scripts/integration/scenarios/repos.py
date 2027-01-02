@@ -192,6 +192,42 @@ await app.wait(300)
 if(!visible().includes("const value5 = 999;")) throw Error("Returning to an earlier hit did not scroll preview")
 """, {"ROOT":f.repo}, shots),env=f.env)
 
+def search_resize(shots=False):
+    with Fixture(scroll=True) as f:
+        run_steps(render("""
+await app.type("Repository path","ROOT")
+await app.press("Open")
+await app.waitFor("Update workspace")
+const panel = () => {
+  const walk = (nodes, chain) => {
+    for (const n of nodes) {
+      const next = [...chain, n];
+      if (n.testID === "search-modes") return next.find(x => x.frame.y === 54)!.frame;
+      const hit = walk(n.children || [], next);
+      if (hit) return hit;
+    }
+  };
+  return walk(app.layoutTree(), []);
+};
+await app.keyboard.press("mod+p")
+await app.waitFor("Find Action")
+const before = panel();
+await app.drag("Resize search panel", {x: 100, y: 80})
+const after = panel();
+if(after.width !== before.width + 100 || after.height !== before.height + 80) throw Error("Resize handle did not expand search panel")
+await app.press("id:search-modes >> Files")
+await app.waitFor("Find file by name")
+if(panel().width !== after.width || panel().height !== after.height) throw Error("Files mode changed resized panel")
+await app.press("Text")
+await app.waitFor("Search in Repository")
+if(panel().width !== after.width || panel().height !== after.height) throw Error("Text mode changed resized panel")
+await app.keyboard.press("Escape")
+await app.waitUntil(()=>!app.count("id:search-modes"))
+await app.keyboard.press("mod+p")
+await app.waitFor("Find Action")
+if(panel().width !== after.width || panel().height !== after.height) throw Error("Reopening search panel did not keep size")
+""", {"ROOT":f.repo}, shots),env=f.env)
+
 def arrows(shots=False):
     with Fixture() as f:
         f.file.write_text("""import { Theme } from "./theme";
