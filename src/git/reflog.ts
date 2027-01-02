@@ -13,6 +13,13 @@ export function sameEntry(a: ReflogEntry, b: ReflogEntry) {
   return a.commit.sha === b.commit.sha && a.date === b.date && a.message === b.message;
 }
 
+// Git 的 ISO 本地时间带时区偏移，转换时保留该偏移对应的时间戳。
+export function reflogTime(date: string) {
+  const offset = date.slice(-5);
+  const iso = date.slice(0, -6).replace(" ", "T") + offset.slice(0, 3) + ":" + offset.slice(3);
+  return Date.parse(iso) / 1000;
+}
+
 // 搜索前编号，保留 HEAD 原始序号。%gD 使用引用移动时间，区别于提交时间。
 export async function reflogPage(git: Git, offset: number, size: number, text = "") {
   const query = text.trim().toLowerCase();

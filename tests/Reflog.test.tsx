@@ -1,8 +1,12 @@
 import { test, expect, open } from "nsh/test";
-import { reflogPage } from "../src/git/reflog";
+import { reflogPage, reflogTime } from "../src/git/reflog";
 import type { Git } from "../src/git/executor";
 
 const sha = "a".repeat(40);
+test("reflog dates use the reference movement timestamp and its offset", () => {
+  expect(reflogTime("2027-01-02 12:30:00 +0800")).toBe(Date.UTC(2027, 0, 2, 4, 30) / 1000);
+  expect(reflogTime("2027-01-02 12:30:00 -0530")).toBe(Date.UTC(2027, 0, 2, 18) / 1000);
+});
 const entries = Array.from({ length: 205 }, (_, i) =>
   [
     sha,

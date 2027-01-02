@@ -908,14 +908,14 @@ function SessionToolbar(
             if (!ready(true)) return;
             void Menu.popup(
               [
-                { label: "Reflog", disabled: !branchReady(), onSelect: showReflog },
-                { type: "separator" },
                 { label: t("Open repository path"), onSelect: () => void openRepository() },
                 { label: t("Open in Terminal"), onSelect: p.terminal },
                 {
                   label: t("Open in External Terminal"),
                   onSelect: () => void openRepository(true),
                 },
+                { type: "separator" },
+                { label: "Reflog", disabled: !branchReady(), onSelect: showReflog },
               ],
               e.pagePosition,
             ).catch((error) => w.errors.update((old) => ({ ...old, Open: String(error) })));

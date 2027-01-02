@@ -5,7 +5,8 @@ import { Input } from "nsh/base";
 import { Menu } from "nsh/desktop";
 import type { InputRef, ListRef } from "nsh/types";
 import { colors, layout, rowHover, rowSelection } from "../design/theme";
-import { reflogPage, sameEntry, type ReflogEntry } from "../git/reflog";
+import { reflogPage, reflogTime, sameEntry, type ReflogEntry } from "../git/reflog";
+import { formatDate } from "../settings/format";
 import { t } from "../settings/i18n";
 import { settings } from "../settings/store";
 import { Button, FilterField, Hint, Label, ListStatus, searchStyle } from "../ui/Controls";
@@ -23,11 +24,24 @@ function Columns(p: { entry?: ReflogEntry; width: number }) {
         />
       </View>
       <If when={p.width >= 375}>
-        <View style={{ width: p.width > 670 ? 158 : 75 }}>
+        <View
+          style={{ width: p.width > 670 ? 158 : 75 }}
+          tooltip={
+            p.entry && Number.isFinite(reflogTime(p.entry.date)) ? (
+              <Hint literal label={formatDate(reflogTime(p.entry.date), true, "Absolute")} />
+            ) : undefined
+          }
+        >
           <Label
             size="meta"
             tone="muted"
-            text={p.entry ? p.entry.date.slice(p.width > 670 ? 0 : 11, 19) : t("Date")}
+            text={
+              p.entry
+                ? Number.isFinite(reflogTime(p.entry.date))
+                  ? formatDate(reflogTime(p.entry.date))
+                  : p.entry.date
+                : t("Date")
+            }
           />
         </View>
       </If>
